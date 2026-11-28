@@ -2,6 +2,11 @@
 
 ## 2026-11-28
 
+### Header Threads
+
+- Badge hijau **Live** dihapus dari header desktop dan mobile agar tidak disangka sebagai fitur siaran langsung. Pembaruan Realtime dan tombol **Utas baru** tidak diubah. Tidak ada migrasi database.
+- Build Nitro `node-server`, ESLint terarah, dan 24 tes Threads/Realtime lulus.
+
 ### Threads Realtime
 
 - Linimasa, detail utas, dan profil termasuk tab Tersimpan mengambil ulang data setelah kanal tersambung atau pulih. Hook menunggu `supabase.realtime.setAuth()` sebelum berlangganan dan membuat kanal baru jika kanal ditutup. Rel menampilkan 12 balasan terbaru secara kronologis, mengabaikan respons lama, dan mencegah duplikasi balasan.
@@ -10,7 +15,7 @@
 - **Verifikasi aplikasi lokal**: Typecheck, ESLint pada file yang berubah, dan 65 tes terarah (Threads, chat, lifecycle Realtime, dan regresi dashboard) lulus. Build Nitro `node-server` lulus di salinan sementara tanpa `.env`; manifest dan entrypoint server terbentuk.
 - **Regresi rilis**: Seluruh 837 tes unit lulus. Pengujian Rekber diselaraskan dengan teks dan guard loading/error yang sudah ada di halaman keuangan, tanpa mengubah UI atau logika Rekber.
 - **Audit Supabase produksi (read-only)**: Jalur Management API yang tercatat di handoff Antigravity berhasil lewat `supabase db query --read-only` dengan CLI 3.4.0. Versi `20261128003000` dan `20261128010000` tidak tercatat. `social_posts`, `social_profiles`, dan `social_post_poll_votes` sudah masuk publikasi; role `authenticated` bisa membaca suara mentah. Tabel `social_thread_realtime_signals` belum ada. Histori berhenti pada `20261125123000` walaupun skema Threads sudah ada, jadi jangan jalankan `db push` massal berdasarkan histori saja.
-- **Rencana rilis produksi**: Terapkan hanya `20261128010000`, lalu aktifkan build Threads Realtime di VPS. Pertahankan `ebrystore-20261127-05` untuk rollback web tanpa mengembalikan akses baca suara mentah. Audit di atas dilakukan sebelum migrasi. Uji WebSocket dan reconnect dua akun belum dijalankan.
+- **Rilis produksi**: Commit `7d8b07b` di GitHub `main` aktif sebagai `ebrystore-20261128-01`. Kedua layanan web aktif; beranda dan login di kedua port origin serta beranda publik merespons HTTP 200. Hanya migrasi `20261128010000` diterapkan dan dicatat. Publikasi sinyal dan kedua trigger terverifikasi; suara mentah tidak lagi dipublikasikan atau bisa dibaca oleh role `authenticated`, sedangkan server tetap bisa membacanya. Rilis `ebrystore-20261127-05` tersedia untuk rollback web. Uji WebSocket dan reconnect dua akun belum dijalankan.
 
 ## 2026-11-27
 

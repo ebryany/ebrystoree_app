@@ -527,15 +527,7 @@ export function ThreadsFeedView() {
           </nav>
 
           <div className="flex w-28 shrink-0 items-center justify-end gap-1">
-            {realtimeStatusQ.data === "subscribed" ? (
-              <span
-                title="Pembaruan langsung aktif"
-                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400"
-              >
-                <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                Live
-              </span>
-            ) : realtimeStatusQ.data === "reconnecting" ? (
+            {realtimeStatusQ.data === "reconnecting" ? (
               <span
                 title="Menyambungkan pembaruan langsung"
                 className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-400"
@@ -576,17 +568,7 @@ export function ThreadsFeedView() {
           {/* Mobile Native Threads Sticky Header + Full-Width Underline Tabs */}
           <header className="sticky top-0 z-20 border-b border-border/75 bg-card/95 backdrop-blur-md sm:hidden">
             <div className="flex h-12 items-center justify-between px-4">
-              <div className="flex w-14 items-center">
-                {realtimeStatusQ.data === "subscribed" ? (
-                  <span
-                    title="Pembaruan langsung aktif"
-                    className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
-                  >
-                    <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                    Live
-                  </span>
-                ) : null}
-              </div>
+              <div className="w-14" aria-hidden="true" />
               <span className="inline-flex items-center gap-1.5 font-display text-[15px] font-bold tracking-tight text-foreground">
                 <AtSign className="size-5" strokeWidth={2.5} aria-hidden="true" />
                 <span>Threads</span>
