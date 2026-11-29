@@ -20,6 +20,7 @@ export function ChatListItemContent({
   pinned = false,
   lastMessageMine = false,
   lastMessageRead = false,
+  buyer = false,
 }: {
   title: string;
   /** Konteks singkat (mis. subjek produk/jasa di bawah nama toko). */
@@ -34,6 +35,7 @@ export function ChatListItemContent({
   pinned?: boolean;
   lastMessageMine?: boolean;
   lastMessageRead?: boolean;
+  buyer?: boolean;
 }) {
   const initial = (title.trim()[0] ?? "?").toUpperCase();
   const hasUnread = unread > 0;
@@ -62,7 +64,7 @@ export function ChatListItemContent({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="truncate text-[15.5px] font-semibold leading-tight text-[var(--wa-in-fg)]">
+          <p className={cn("truncate font-semibold leading-tight text-[var(--wa-in-fg)]", buyer ? "text-sm" : "text-[15.5px]")}>
             {title}
           </p>
           <span
@@ -84,7 +86,8 @@ export function ChatListItemContent({
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p
             className={cn(
-              "flex min-w-0 flex-1 items-center gap-1 text-[13.5px] leading-snug",
+              "flex min-w-0 flex-1 items-center gap-1 leading-snug",
+              buyer ? "text-sm" : "text-[13.5px]",
               hasUnread ? "font-medium text-[var(--wa-in-fg)]" : "text-[var(--wa-in-meta)]",
             )}
           >

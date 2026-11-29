@@ -541,6 +541,28 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%23E9EDEF' stroke-opacity='0.06' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 24h20a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H29l-7 6v-6a6 6 0 0 1-6-6V30a6 6 0 0 1 6-6z'/%3E%3Ccircle cx='126' cy='34' r='9'/%3E%3Cpath d='M123 32h.01M129 32h.01M122 37c2 2.5 6 2.5 8 0'/%3E%3Cpath d='M78 20l12 6-12 6 3-6-3-6z'/%3E%3Cpath d='M154 78c0 7-9 15-9 15s-9-8-9-15a9 9 0 1 1 18 0z'/%3E%3Ccircle cx='145' cy='78' r='3'/%3E%3Crect x='24' y='92' width='22' height='16' rx='3'/%3E%3Cpath d='M28 104l5-5 4 4 3-3 4 4'/%3E%3Cpath d='M92 84a8 8 0 0 1 8 8v8a8 8 0 0 1-16 0v-8a8 8 0 0 1 8-8z'/%3E%3Cpath d='M80 100a12 12 0 0 0 24 0M92 112v6'/%3E%3Cpath d='M42 146l8-8 8 8v10H42v-10z'/%3E%3Cpath d='M124 136h20l-2 16h-16l-2-16zM129 136v-3a5 5 0 0 1 10 0v3'/%3E%3Ccircle cx='90' cy='150' r='8'/%3E%3Cpath d='M90 146v4l3 2'/%3E%3C/g%3E%3C/svg%3E");
 }
 
+/* Buyer chat shares the dashboard palette without changing seller/admin chat. */
+.buyer-chat {
+  --wa-panel: var(--card);
+  --wa-panel-hover: var(--muted);
+  --wa-chrome: var(--card);
+  --wa-input: var(--background);
+  --wa-search: var(--muted);
+  --wa-border: var(--border);
+  --wa-action: var(--primary);
+  --wa-action-fg: var(--primary-foreground);
+  --wa-unread: var(--primary);
+  --wa-unread-fg: var(--primary-foreground);
+  --wa-pill-active: var(--muted);
+  --wa-pill-active-fg: var(--primary);
+  --wa-in: var(--card);
+  --wa-in-fg: var(--foreground);
+  --wa-in-meta: var(--muted-foreground);
+  --wa-out-meta: var(--muted-foreground);
+  --chat-out: color-mix(in oklab, var(--primary) 11%, var(--card));
+  --chat-out-foreground: var(--foreground);
+}
+
 /* Scrollbar tipis khas WhatsApp Web (standar CSS + fallback @supports WebKit). */
 .chat-scroll {
   --scrollbar-thumb: oklch(0.54 0.018 225);

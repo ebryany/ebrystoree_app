@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ChevronDown,
+  ChevronLeft,
   Mail,
   MessageSquare,
+  MoreVertical,
   Pin,
   PinOff,
   RefreshCw,
@@ -59,13 +61,15 @@ function RowLink({
   children: ReactNode;
 }) {
   const className = cn(
-    ROW_CLASS,
-    active && "bg-[var(--wa-panel-active)] hover:bg-[var(--wa-panel-active)]",
+    mode === "customer"
+      ? "block min-w-0 flex-1 px-4 py-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      : ROW_CLASS,
+    active && (mode === "customer" ? "bg-primary/8" : "bg-[var(--wa-panel-active)] hover:bg-[var(--wa-panel-active)]"),
   );
   const current = active ? ("page" as const) : undefined;
   if (mode === "customer")
     return (
-      <Link to="/dashboard/chat/$id" params={{ id }} className={className} aria-current={current}>
+      <Link to="/dashboard/chat/$id" params={{ id }} className={className} aria-current={current} data-chat-id={id}>
         {children}
       </Link>
     );
@@ -83,20 +87,28 @@ function RowLink({
 }
 
 function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null }) {
+  const buyer = mode === "customer";
   const { user } = useSession();
   const queryClient = useQueryClient();
   const [term, setTerm] = useState("");
   const [filter, setFilter] = useState<SidebarFilter>("all");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const listOffset = useRef(0);
   const { pinnedIds, isPinned, togglePin } = usePinnedChats(user?.id);
 
-  // Desktop command shortcut: Ctrl/Cmd+K focuses conversation search immediately
+  // The buyer inbox stays mounted while the mobile thread is open.
+  useLayoutEffect(() => {
+    if (buyer && !activeId && listRef.current) listRef.current.scrollTop = listOffset.current;
+  }, [buyer, activeId]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      const input = searchInputRef.current;
+      if (input?.getClientRects().length && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        input.focus();
+        input.select();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -197,10 +209,39 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
           { id: "all", label: "Semua" },
           { id: "unread", label: "Belum dibaca", count: unreadTotal },
         ];
+  const waiting = listQ.isPending || (buyer && filter === "unread" && unreadQ.isPending);
+  const failed = buyer && (listQ.isError || listQ.data?.error ||
+    (filter === "unread" && unreadQ.isError));
+
+  function resetListPosition() {
+    listOffset.current = 0;
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }
 
   return (
-    <aside className="hidden w-[340px] shrink-0 flex-col border-r border-[var(--wa-border)] bg-[var(--wa-panel)] lg:flex xl:w-[390px]">
-      {/* Bilah atas sidebar ala WhatsApp Web */}
+    <aside className={cn(
+      "shrink-0 flex-col",
+      buyer
+        ? "min-h-0 w-full bg-card lg:flex lg:w-80 lg:border-r lg:border-border xl:w-[22rem]"
+        : "hidden w-[340px] border-r border-[var(--wa-border)] bg-[var(--wa-panel)] lg:flex xl:w-[390px]",
+      buyer && (activeId ? "hidden" : "flex"),
+    )}>
+      {buyer ? (
+        <header className="flex min-h-14 shrink-0 items-center gap-1.5 px-4 pt-1 lg:min-h-[3.75rem] lg:px-5">
+          <Link
+            to="/dashboard"
+            aria-label="Kembali ke dashboard"
+            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+          >
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </Link>
+          {activeId ? (
+            <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">Pesan</h2>
+          ) : (
+            <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">Pesan</h1>
+          )}
+        </header>
+      ) : (
       <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-[var(--wa-border)] bg-[var(--wa-chrome)] px-4">
         <div className="flex items-center gap-2.5">
           <span className="grid size-9 place-items-center rounded-full bg-[var(--wa-action)] text-[var(--wa-action-fg)]">
@@ -233,9 +274,9 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
           </button>
         </div>
       </div>
+      )}
 
-      {/* Kotak pencarian + filter chip khas WhatsApp Web */}
-      <div className="border-b border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-2">
+      <div className={buyer ? "shrink-0 border-b border-border px-4 pt-2 lg:px-5" : "border-b border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-2"}>
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--wa-in-meta)]"
@@ -245,14 +286,23 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             ref={searchInputRef}
             type="search"
             value={term}
-            onChange={(e) => setTerm(e.target.value)}
+            onChange={(e) => {
+              if (buyer) resetListPosition();
+              setTerm(e.target.value);
+            }}
             placeholder={
-              mode === "seller" ? "Cari pembeli atau topik..." : "Cari atau mulai chat..."
+              buyer ? "Cari toko, produk, atau pesan" : mode === "seller" ? "Cari pembeli atau topik..." : "Cari atau mulai chat..."
             }
             aria-label="Cari percakapan"
-            className="h-9 w-full rounded-lg bg-[var(--wa-search)] pl-9 pr-14 text-sm text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)] focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+            data-chat-search={buyer ? "" : undefined}
+            className={cn(
+              "w-full rounded-lg pl-9 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden",
+              buyer ? "h-11 border border-border bg-muted/45 text-base text-foreground placeholder:text-muted-foreground lg:text-sm" :
+                "h-9 bg-[var(--wa-search)] pr-14 text-sm text-[var(--wa-in-fg)] placeholder:text-[var(--wa-in-meta)]",
+              buyer && (term ? "pr-11" : "pr-3"),
+            )}
           />
-          {!term ? (
+          {!buyer && !term ? (
             <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--wa-border)] bg-[var(--wa-panel)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wa-in-meta)] xl:inline-block">
               Ctrl K
             </kbd>
@@ -260,9 +310,18 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
           {term ? (
             <button
               type="button"
-              onClick={() => setTerm("")}
+              onClick={() => {
+                if (buyer) {
+                  resetListPosition();
+                  searchInputRef.current?.focus();
+                }
+                setTerm("");
+              }}
               aria-label="Hapus pencarian"
-              className="absolute right-0.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-[var(--wa-in-meta)] hover:text-[var(--wa-in-fg)]"
+              className={cn(
+                "absolute right-0 top-1/2 grid -translate-y-1/2 place-items-center rounded-lg text-[var(--wa-in-meta)] hover:text-[var(--wa-in-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                buyer ? "size-11" : "size-8",
+              )}
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -270,41 +329,74 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
         </div>
 
         <div
-          role="tablist"
+          role={buyer ? "group" : "tablist"}
           aria-label="Filter percakapan"
-          className="mt-2 flex flex-wrap gap-1.5"
+          className={buyer ? "mt-1.5 flex gap-4" : "mt-2 flex flex-wrap gap-1.5"}
         >
           {filterTabs.map((t) => (
             <button
               key={t.id}
               type="button"
-              role="tab"
-              aria-selected={filter === t.id}
-              onClick={() => setFilter(t.id)}
+              role={buyer ? undefined : "tab"}
+              aria-pressed={buyer ? filter === t.id : undefined}
+              aria-selected={buyer ? undefined : filter === t.id}
+              onClick={() => {
+                if (filter === t.id) return;
+                if (buyer) resetListPosition();
+                setFilter(t.id);
+              }}
               className={cn(
-                "inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                filter === t.id
+                "inline-flex items-center gap-1.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                buyer ? "min-h-11 min-w-11 justify-center border-b-2 px-1 text-sm focus-visible:ring-inset" : "min-h-8 rounded-full px-3 text-xs",
+                buyer ? (filter === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground") : filter === t.id
                   ? "bg-[var(--wa-pill-active)] text-[var(--wa-pill-active-fg)]"
                   : "bg-[var(--wa-search)] text-[var(--wa-in-meta)] hover:text-[var(--wa-in-fg)]",
               )}
             >
               <span>{t.label}</span>
-              {t.count ? <span className="tabular-nums">{t.count}</span> : null}
+              {t.count ? <span className={cn("tabular-nums", buyer && "text-xs text-muted-foreground")}>{buyer && t.count > 99 ? "99+" : t.count}</span> : null}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Daftar percakapan bergaris rambut ala WhatsApp */}
       <ul
-        className="chat-scroll flex-1 overflow-y-auto overscroll-contain bg-[var(--wa-panel)]"
+        ref={listRef}
+        onScroll={buyer ? (event) => {
+          const list = event.currentTarget;
+          if (list.clientHeight) listOffset.current = list.scrollTop;
+        } : undefined}
+        className={cn("chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain", buyer ? "bg-card" : "bg-[var(--wa-panel)]")}
         aria-label="Daftar percakapan"
+        aria-busy={buyer && waiting ? true : undefined}
       >
-        {listQ.isPending ? (
+        {failed ? (
+          <li className="px-5 py-8 text-center text-sm">
+            <p role="status" className="text-muted-foreground">{listQ.isError || listQ.data?.error ? "Percakapan tidak dapat dimuat." : "Pesan belum dibaca tidak dapat dimuat."}</p>
+            <button type="button" onClick={() => { void listQ.refetch(); void unreadQ.refetch(); }} className="mt-2 min-h-11 rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Coba lagi
+            </button>
+          </li>
+        ) : waiting ? (
           <li className="p-4 text-sm text-[var(--wa-in-meta)]">Memuat percakapan...</li>
+        ) : buyer && allItems.length === 0 ? (
+          <li className="px-6 py-9 text-center text-sm">
+            <p className="font-semibold">Belum ada percakapan</p>
+            <p className="mt-1 text-muted-foreground">Untuk menghubungi toko, buka produk atau jasa lalu pilih Chat.</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-x-1">
+              <Link to="/produk" className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Lihat katalog produk
+              </Link>
+              <Link to="/layanan" className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Lihat jasa
+              </Link>
+            </div>
+          </li>
         ) : items.length === 0 ? (
-          <li className="p-8 text-center text-sm text-[var(--wa-in-meta)]">
-            {term ? "Percakapan tidak ditemukan." : "Belum ada percakapan."}
+          <li className="px-5 py-8 text-center text-sm text-[var(--wa-in-meta)]">
+            {buyer
+              ? (term.trim() ? "Tidak ada percakapan yang cocok." : "Semua pesan sudah dibaca.")
+              : (term ? "Percakapan tidak ditemukan." : "Belum ada percakapan.")}
           </li>
         ) : (
           items.map((item) => {
@@ -323,10 +415,14 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             return (
               <li
                 key={item.id}
-                className="group relative flex items-center after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:h-px after:bg-[var(--wa-border)] last:after:hidden"
+                className={cn(
+                  "group relative flex items-center",
+                  buyer ? "border-b border-border/70 last:border-0" : "after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:h-px after:bg-[var(--wa-border)] last:after:hidden",
+                )}
               >
                 <RowLink mode={mode} id={item.id} active={item.id === activeId}>
                   <ChatListItemContent
+                    buyer={buyer}
                     title={
                       mode === "customer"
                         ? item.store_name || item.subject
@@ -349,9 +445,11 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                     <button
                       type="button"
                       aria-label={`Opsi percakapan ${item.subject}`}
-                      className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-[var(--wa-panel)]/90 text-[var(--wa-in-meta)] opacity-0 shadow-xs transition-opacity hover:text-[var(--wa-in-fg)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
+                      className={buyer
+                        ? "mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        : "absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-[var(--wa-panel)]/90 text-[var(--wa-in-meta)] opacity-0 shadow-xs transition-opacity hover:text-[var(--wa-in-fg)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"}
                     >
-                      <ChevronDown className="size-4" aria-hidden="true" />
+                      {buyer ? <MoreVertical className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48 rounded-xl p-1">
@@ -381,10 +479,6 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
   );
 }
 
-/**
- * Layout 100% gaya WhatsApp Web: di desktop (lg+) daftar chat permanen di kiri
- * dan ruang percakapan/layar sambutan di kanan; di HP layar penuh native.
- */
 export function ChatSplit({
   mode,
   activeId,
@@ -394,10 +488,41 @@ export function ChatSplit({
   activeId?: string | null;
   children: ReactNode;
 }) {
+  const buyer = mode === "customer";
+  const splitRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const lastActiveId = useRef(activeId);
+
+  useLayoutEffect(() => {
+    const previous = lastActiveId.current;
+    lastActiveId.current = activeId;
+    if (!buyer || previous === activeId || window.matchMedia("(min-width: 64rem)").matches) return;
+
+    if (activeId) {
+      detailRef.current?.focus({ preventScroll: true });
+    } else if (previous) {
+      const split = splitRef.current;
+      const row = split?.querySelector<HTMLElement>(`[data-chat-id="${CSS.escape(previous)}"]`);
+      const search = split?.querySelector<HTMLElement>("[data-chat-search]");
+      (row ?? search)?.focus({ preventScroll: true });
+    }
+  }, [activeId, buyer]);
+
   return (
-    <div className="lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[36rem] lg:overflow-hidden lg:rounded-xl lg:border lg:border-[var(--wa-border)] lg:bg-[var(--wa-panel)] lg:shadow-[var(--elev-2)]">
+    <div ref={splitRef} className={buyer
+      ? cn("buyer-chat mx-auto max-w-2xl rounded-xl border border-border bg-card lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[26rem] lg:max-w-none lg:overflow-hidden",
+          activeId ? "max-md:border-0" : "flex h-[calc(100dvh-10rem)] min-h-[18rem] overflow-hidden md:h-[calc(100dvh-13rem)]")
+      : "lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[36rem] lg:overflow-hidden lg:rounded-xl lg:border lg:border-[var(--wa-border)] lg:bg-[var(--wa-panel)] lg:shadow-[var(--elev-2)]"}>
       <ChatSidebar mode={mode} activeId={activeId} />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div
+        ref={detailRef}
+        role={buyer && activeId ? "region" : undefined}
+        aria-label={buyer && activeId ? "Percakapan" : undefined}
+        tabIndex={buyer && activeId ? -1 : undefined}
+        className={cn("min-w-0 flex-1", buyer && (activeId ? "outline-none" : "hidden lg:block"))}
+      >
+        {children}
+      </div>
     </div>
   );
 }

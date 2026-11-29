@@ -279,9 +279,11 @@ describe("chat source contracts (static)", () => {
     expect(typing).not.toMatch(/from\(|\.insert\(|\.update\(/);
   });
   it("list pages surface unread badges, last message preview, and no double avatar in seller chat", () => {
-    const buyer = readFileSync("src/routes/_authenticated/dashboard.chat.index.tsx", "utf8");
+    const buyerLayout = readFileSync("src/routes/_authenticated/dashboard.chat.tsx", "utf8");
+    const buyer = readFileSync("src/components/chat/chat-split.tsx", "utf8");
     const seller = readFileSync("src/routes/_authenticated/seller.chat.index.tsx", "utf8");
     const admin = readFileSync("src/routes/_authenticated/admin/chat.index.tsx", "utf8");
+    expect(buyerLayout).toContain('<ChatSplit mode="customer"');
     expect(buyer).toContain("ChatListItemContent");
     expect(buyer).toContain("last_message_body");
     expect(buyer).toContain('"inquiry-unread"');

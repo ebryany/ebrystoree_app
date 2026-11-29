@@ -55,6 +55,7 @@ import { Route as AuthenticatedAdminProdukRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin/reports'
 import { Route as AuthenticatedAdminTopupsRouteImport } from './routes/_authenticated/admin/topups'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
+import { Route as AuthenticatedDashboardChatRouteImport } from './routes/_authenticated/dashboard.chat'
 import { Route as AuthenticatedDashboardDisukaiRouteImport } from './routes/_authenticated/dashboard.disukai'
 import { Route as AuthenticatedDashboardNotifikasiRouteImport } from './routes/_authenticated/dashboard.notifikasi'
 import { Route as AuthenticatedDashboardPengaturanRouteImport } from './routes/_authenticated/dashboard.pengaturan'
@@ -374,6 +375,12 @@ const AuthenticatedDashboardIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const AuthenticatedDashboardChatRoute =
+  AuthenticatedDashboardChatRouteImport.update({
+    id: '/chat',
+    path: '/chat',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
 const AuthenticatedDashboardDisukaiRoute =
   AuthenticatedDashboardDisukaiRouteImport.update({
     id: '/disukai',
@@ -662,15 +669,15 @@ const AuthenticatedCheckoutProdukSlugRoute =
   } as any)
 const AuthenticatedDashboardChatIndexRoute =
   AuthenticatedDashboardChatIndexRouteImport.update({
-    id: '/chat/',
-    path: '/chat/',
-    getParentRoute: () => AuthenticatedDashboardRoute,
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedDashboardChatRoute,
   } as any)
 const AuthenticatedDashboardChatIdRoute =
   AuthenticatedDashboardChatIdRouteImport.update({
-    id: '/chat/$id',
-    path: '/chat/$id',
-    getParentRoute: () => AuthenticatedDashboardRoute,
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedDashboardChatRoute,
   } as any)
 const AuthenticatedDashboardJasaIdRoute =
   AuthenticatedDashboardJasaIdRouteImport.update({
@@ -874,6 +881,7 @@ export interface FileRoutesByFullPath {
   '/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/topups': typeof AuthenticatedAdminTopupsRoute
+  '/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
   '/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
   '/dashboard/notifikasi': typeof AuthenticatedDashboardNotifikasiRoute
   '/dashboard/pengaturan': typeof AuthenticatedDashboardPengaturanRoute
@@ -1120,6 +1128,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/topups': typeof AuthenticatedAdminTopupsRoute
+  '/_authenticated/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
   '/_authenticated/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
   '/_authenticated/dashboard/notifikasi': typeof AuthenticatedDashboardNotifikasiRoute
   '/_authenticated/dashboard/pengaturan': typeof AuthenticatedDashboardPengaturanRoute
@@ -1247,6 +1256,7 @@ export interface FileRouteTypes {
     | '/admin/produk'
     | '/admin/reports'
     | '/admin/topups'
+    | '/dashboard/chat'
     | '/dashboard/disukai'
     | '/dashboard/notifikasi'
     | '/dashboard/pengaturan'
@@ -1492,6 +1502,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/produk'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/topups'
+    | '/_authenticated/dashboard/chat'
     | '/_authenticated/dashboard/disukai'
     | '/_authenticated/dashboard/notifikasi'
     | '/_authenticated/dashboard/pengaturan'
@@ -1945,6 +1956,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/chat': {
+      id: '/_authenticated/dashboard/chat'
+      path: '/chat'
+      fullPath: '/dashboard/chat'
+      preLoaderRoute: typeof AuthenticatedDashboardChatRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/disukai': {
       id: '/_authenticated/dashboard/disukai'
       path: '/disukai'
@@ -2290,17 +2308,17 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/dashboard/chat/': {
       id: '/_authenticated/dashboard/chat/'
-      path: '/chat'
+      path: '/'
       fullPath: '/dashboard/chat/'
       preLoaderRoute: typeof AuthenticatedDashboardChatIndexRouteImport
-      parentRoute: typeof AuthenticatedDashboardRoute
+      parentRoute: typeof AuthenticatedDashboardChatRoute
     }
     '/_authenticated/dashboard/chat/$id': {
       id: '/_authenticated/dashboard/chat/$id'
-      path: '/chat/$id'
+      path: '/$id'
       fullPath: '/dashboard/chat/$id'
       preLoaderRoute: typeof AuthenticatedDashboardChatIdRouteImport
-      parentRoute: typeof AuthenticatedDashboardRoute
+      parentRoute: typeof AuthenticatedDashboardChatRoute
     }
     '/_authenticated/dashboard/jasa/$id': {
       id: '/_authenticated/dashboard/jasa/$id'
@@ -2580,7 +2598,24 @@ const AuthenticatedAdminRouteRouteWithChildren =
     AuthenticatedAdminRouteRouteChildren,
   )
 
+interface AuthenticatedDashboardChatRouteChildren {
+  AuthenticatedDashboardChatIdRoute: typeof AuthenticatedDashboardChatIdRoute
+  AuthenticatedDashboardChatIndexRoute: typeof AuthenticatedDashboardChatIndexRoute
+}
+
+const AuthenticatedDashboardChatRouteChildren: AuthenticatedDashboardChatRouteChildren =
+  {
+    AuthenticatedDashboardChatIdRoute: AuthenticatedDashboardChatIdRoute,
+    AuthenticatedDashboardChatIndexRoute: AuthenticatedDashboardChatIndexRoute,
+  }
+
+const AuthenticatedDashboardChatRouteWithChildren =
+  AuthenticatedDashboardChatRoute._addFileChildren(
+    AuthenticatedDashboardChatRouteChildren,
+  )
+
 interface AuthenticatedDashboardRouteChildren {
+  AuthenticatedDashboardChatRoute: typeof AuthenticatedDashboardChatRouteWithChildren
   AuthenticatedDashboardDisukaiRoute: typeof AuthenticatedDashboardDisukaiRoute
   AuthenticatedDashboardNotifikasiRoute: typeof AuthenticatedDashboardNotifikasiRoute
   AuthenticatedDashboardPengaturanRoute: typeof AuthenticatedDashboardPengaturanRoute
@@ -2589,18 +2624,18 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardProfilRoute: typeof AuthenticatedDashboardProfilRoute
   AuthenticatedDashboardSaldoRoute: typeof AuthenticatedDashboardSaldoRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
-  AuthenticatedDashboardChatIdRoute: typeof AuthenticatedDashboardChatIdRoute
   AuthenticatedDashboardJasaIdRoute: typeof AuthenticatedDashboardJasaIdRoute
   AuthenticatedDashboardPesananIdRoute: typeof AuthenticatedDashboardPesananIdRoute
   AuthenticatedDashboardPoIdRoute: typeof AuthenticatedDashboardPoIdRoute
   AuthenticatedDashboardThreadIdRoute: typeof AuthenticatedDashboardThreadIdRoute
-  AuthenticatedDashboardChatIndexRoute: typeof AuthenticatedDashboardChatIndexRoute
   AuthenticatedDashboardPesananIndexRoute: typeof AuthenticatedDashboardPesananIndexRoute
   AuthenticatedDashboardPoIndexRoute: typeof AuthenticatedDashboardPoIndexRoute
 }
 
 const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
+    AuthenticatedDashboardChatRoute:
+      AuthenticatedDashboardChatRouteWithChildren,
     AuthenticatedDashboardDisukaiRoute: AuthenticatedDashboardDisukaiRoute,
     AuthenticatedDashboardNotifikasiRoute:
       AuthenticatedDashboardNotifikasiRoute,
@@ -2612,12 +2647,10 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardProfilRoute: AuthenticatedDashboardProfilRoute,
     AuthenticatedDashboardSaldoRoute: AuthenticatedDashboardSaldoRoute,
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
-    AuthenticatedDashboardChatIdRoute: AuthenticatedDashboardChatIdRoute,
     AuthenticatedDashboardJasaIdRoute: AuthenticatedDashboardJasaIdRoute,
     AuthenticatedDashboardPesananIdRoute: AuthenticatedDashboardPesananIdRoute,
     AuthenticatedDashboardPoIdRoute: AuthenticatedDashboardPoIdRoute,
     AuthenticatedDashboardThreadIdRoute: AuthenticatedDashboardThreadIdRoute,
-    AuthenticatedDashboardChatIndexRoute: AuthenticatedDashboardChatIndexRoute,
     AuthenticatedDashboardPesananIndexRoute:
       AuthenticatedDashboardPesananIndexRoute,
     AuthenticatedDashboardPoIndexRoute: AuthenticatedDashboardPoIndexRoute,

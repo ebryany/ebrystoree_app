@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ChatSplit } from "@/components/chat/chat-split";
 import { InquiryThread } from "@/components/inquiry/inquiry-thread";
 
 export const Route = createFileRoute("/_authenticated/dashboard/chat/$id")({
@@ -23,9 +22,5 @@ export const Route = createFileRoute("/_authenticated/dashboard/chat/$id")({
 
 function ChatDetailPage() {
   const { id } = Route.useParams();
-  return (
-    <ChatSplit mode="customer" activeId={id}>
-      <InquiryThread key={id} id={id} mode="customer" embedded />
-    </ChatSplit>
-  );
+  return <InquiryThread key={id} id={id} mode="customer" embedded />;
 }

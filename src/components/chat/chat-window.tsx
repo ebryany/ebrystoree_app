@@ -591,6 +591,21 @@ export function ChatWindow({
           .slice(unreadDividerIndex)
           .filter((m) => isCounterparty(m.sender_role, viewerRole) && !m.deleted_at).length;
 
+  const buyer = viewerRole === "customer";
+  const [reconnectDelayed, setReconnectDelayed] = useState(false);
+  const buyerReconnecting = buyer && realtimeStatus === "reconnecting" && !isOffline;
+  useEffect(() => {
+    if (!buyerReconnecting) {
+      setReconnectDelayed(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setReconnectDelayed(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [buyerReconnecting]);
+  const connectionProblem = realtimeStatus === "error" || (buyerReconnecting && reconnectDelayed);
+  const headerActionClass = buyer
+    ? "grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    : "grid size-11 shrink-0 place-items-center rounded-full text-[var(--wa-brand-fg)] transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:text-[var(--wa-in-meta)] md:hover:bg-black/5 md:hover:text-[var(--wa-in-fg)] md:focus-visible:ring-ring dark:md:hover:bg-white/10";
   const presence = partnerRecording
     ? "merekam suara..."
     : partnerTyping
@@ -633,17 +648,23 @@ export function ChatWindow({
         </div>
       ) : null}
 
-      {/* Header 100% ala WhatsApp: hijau emerald di HP (light) & bilah abu WhatsApp Web di desktop */}
-      <header className="pt-safe z-10 border-b border-[var(--wa-border)] bg-[var(--wa-brand)] text-[var(--wa-brand-fg)] md:bg-[var(--wa-chrome)] md:text-[var(--wa-in-fg)]">
+      <header className={cn("pt-safe z-10 shrink-0 border-b border-[var(--wa-border)]", buyer
+        ? "bg-card text-foreground"
+        : "bg-[var(--wa-brand)] text-[var(--wa-brand-fg)] md:bg-[var(--wa-chrome)] md:text-[var(--wa-in-fg)]")}>
         <div className="flex min-h-[60px] items-center gap-1 px-1.5 sm:gap-1.5 sm:px-3">
           {backSlot}
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1 text-left transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:hover:bg-black/5 md:focus-visible:ring-ring dark:md:hover:bg-white/10"
+            aria-label={buyer ? `Info dan media percakapan dengan ${partnerName}` : undefined}
+            className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2", buyer
+              ? "hover:bg-muted focus-visible:ring-ring"
+              : "hover:bg-white/10 focus-visible:ring-white md:hover:bg-black/5 md:focus-visible:ring-ring dark:md:hover:bg-white/10")}
           >
             <span className="relative shrink-0" aria-hidden="true">
-              <span className="grid size-10 place-items-center overflow-hidden rounded-full bg-white/20 text-[15px] font-semibold text-[var(--wa-brand-fg)] ring-1 ring-white/25 md:bg-[var(--wa-pill-active)] md:text-[var(--wa-pill-active-fg)] md:ring-black/5 dark:md:ring-white/10">
+              <span className={cn("grid size-10 place-items-center overflow-hidden rounded-full text-[15px] font-semibold", buyer
+                ? "bg-muted text-primary"
+                : "bg-white/20 text-[var(--wa-brand-fg)] ring-1 ring-white/25 md:bg-[var(--wa-pill-active)] md:text-[var(--wa-pill-active-fg)] md:ring-black/5 dark:md:ring-white/10")}>
                 {partnerImg ? (
                   <img
                     src={optimizedMediaUrl(partnerImg, 96)}
@@ -656,32 +677,32 @@ export function ChatWindow({
                   initial
                 )}
               </span>
-              {partnerOnline ? (
+              {!buyer && partnerOnline ? (
                 <span className="absolute bottom-0 right-0 size-3 rounded-full bg-[var(--wa-unread)] ring-2 ring-[var(--wa-brand)] md:ring-[var(--wa-chrome)]" />
               ) : null}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15.5px] font-semibold leading-tight text-[var(--wa-brand-fg)] md:text-[var(--wa-in-fg)]">
+              <span className={cn("block truncate text-[15.5px] font-semibold leading-tight", buyer ? "text-foreground" : "text-[var(--wa-brand-fg)] md:text-[var(--wa-in-fg)]")}>
                 {partnerName}
               </span>
               <span
                 aria-live="polite"
                 className={cn(
                   "block truncate text-[12px] leading-tight",
-                  partnerTyping || partnerRecording
+                   buyer ? (partnerTyping || partnerRecording ? "font-semibold text-primary" : "text-muted-foreground") : partnerTyping || partnerRecording
                     ? "font-semibold text-[#D9FDD3] md:text-[var(--wa-action)]"
                     : partnerOnline
                       ? "text-[#E2F8F3] md:text-[var(--wa-action)]"
                       : "text-[#E2F8F3]/90 md:text-[var(--wa-in-meta)]",
                 )}
               >
-                {presence}
+                {buyer && !partnerTyping && !partnerRecording && !partnerOnline && roleLabel.startsWith("Toko · ") ? "Toko" : presence}
               </span>
             </span>
           </button>
 
           {/* Realtime sync telemetry chip (desktop) */}
-          {!isOffline && realtimeStatus ? (
+          {!buyer && !isOffline && realtimeStatus ? (
             <button
               type="button"
               onClick={onManualSync}
@@ -716,26 +737,26 @@ export function ChatWindow({
             onClick={() => setSearchOpen((v) => !v)}
             aria-label="Cari pesan dalam percakapan"
             aria-expanded={searchOpen}
-            className="grid size-11 shrink-0 place-items-center rounded-full text-[var(--wa-brand-fg)] transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:text-[var(--wa-in-meta)] md:hover:bg-black/5 md:hover:text-[var(--wa-in-fg)] md:focus-visible:ring-ring dark:md:hover:bg-white/10"
+            className={headerActionClass}
           >
             <Search className="size-5" aria-hidden="true" />
           </button>
 
-          <button
+          {!buyer ? <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Info dan media percakapan"
             className="hidden size-11 shrink-0 place-items-center rounded-full text-[var(--wa-in-meta)] transition-colors hover:bg-black/5 hover:text-[var(--wa-in-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10 md:grid"
           >
             <Info className="size-5" aria-hidden="true" />
-          </button>
+          </button> : null}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 aria-label="Menu percakapan"
-                className="grid size-11 shrink-0 place-items-center rounded-full text-[var(--wa-brand-fg)] transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:text-[var(--wa-in-meta)] md:hover:bg-black/5 md:hover:text-[var(--wa-in-fg)] md:focus-visible:ring-ring dark:md:hover:bg-white/10"
+                className={headerActionClass}
               >
                 <MoreVertical className="size-5" aria-hidden="true" />
               </button>
@@ -785,7 +806,7 @@ export function ChatWindow({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari teks di percakapan ini..."
               aria-label="Kata kunci pencarian pesan"
-              className="h-9 min-w-0 flex-1 bg-transparent text-sm text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)]"
+              className={cn("h-9 min-w-0 flex-1 bg-transparent text-sm text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)]", buyer && "rounded-md px-1 focus-visible:ring-2 focus-visible:ring-ring")}
             />
             {searchTerm.trim() ? (
               <span className="shrink-0 text-xs tabular-nums text-[var(--wa-in-meta)]">
@@ -831,7 +852,7 @@ export function ChatWindow({
         {productSlot}
 
         {/* Peringatan offline / koneksi realtime terganggu */}
-        {isOffline || realtimeStatus === "error" || queuedCount > 0 ? (
+        {isOffline || connectionProblem || queuedCount > 0 ? (
           <div
             role="status"
             className="flex flex-wrap items-center justify-between gap-2 border-t border-warning/30 bg-warning/20 px-3 py-1.5 text-xs font-medium text-warning-foreground"
@@ -845,11 +866,11 @@ export function ChatWindow({
               <span>
                 {isOffline
                   ? queuedCount > 0
-                    ? `Offline. ${queuedCount} pesan berada di antrean kirim otomatis.`
+                    ? buyer ? `${queuedCount} pesan akan dikirim saat internet tersambung.` : `Offline. ${queuedCount} pesan berada di antrean kirim otomatis.`
                     : "Koneksi terputus. Pesan yang dikirim akan masuk antrean otomatis."
                   : queuedCount > 0
                     ? `${queuedCount} pesan menunggu pengiriman ulang.`
-                    : "Kanal realtime terputus sementara."}
+                     : buyer ? "Pesan terbaru belum dapat dimuat." : "Kanal realtime terputus sementara."}
               </span>
             </span>
             {onManualSync && !isOffline ? (
@@ -859,7 +880,7 @@ export function ChatWindow({
                 className="inline-flex min-h-7 items-center gap-1 rounded-full bg-background/80 px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <RefreshCw className="size-3" aria-hidden="true" />
-                Sinkronkan
+                 {buyer ? "Coba lagi" : "Sinkronkan"}
               </button>
             ) : null}
           </div>
@@ -888,7 +909,7 @@ export function ChatWindow({
           </div>
         ) : null}
       </header>
-      <span className="sr-only">{title}</span>
+      {buyer ? <h1 className="sr-only">Percakapan: {partnerName}</h1> : <span className="sr-only">{title}</span>}
 
       {/* Area daftar pesan + tombol lompat ke bawah melayang */}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -897,17 +918,19 @@ export function ChatWindow({
           onScroll={handleScroll}
           role="log"
           aria-label="Riwayat pesan"
-          className="chat-wallpaper chat-scroll relative flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-[7%]"
+           className={cn("chat-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-[7%]", buyer ? "bg-background" : "chat-wallpaper")}
         >
           {/* Pil pengingat keamanan khas WhatsApp di atas riwayat percakapan */}
-          <div className="mb-2 flex justify-center">
+           {!buyer ? <div className="mb-2 flex justify-center">
             <p className="inline-flex max-w-md items-center gap-1.5 rounded-lg bg-[var(--wa-notice)] px-3 py-1.5 text-center text-[11.5px] leading-snug text-[var(--wa-notice-fg)] shadow-[0_1px_0.5px_rgba(11,20,26,0.12)]">
               <Lock className="size-3 shrink-0" aria-hidden="true" />
               <span>
                 Percakapan & transaksi dilindungi sistem Ebrystore. Hindari transfer di luar platform.
               </span>
             </p>
-          </div>
+           </div> : messages.length === 0 && pending.length === 0 ? (
+             <p className="py-8 text-center text-sm text-muted-foreground">Belum ada pesan. Gunakan kolom di bawah untuk memulai percakapan.</p>
+           ) : null}
 
           {hasMore ? (
             <div className="pb-2 pt-1 text-center">
@@ -973,6 +996,7 @@ export function ChatWindow({
                 ) : (
                   <Bubble
                     message={message}
+                    buyer={buyer}
                     quoted={quoted}
                     partnerName={partnerName}
                     selfId={selfId}
@@ -1224,6 +1248,7 @@ export function ChatWindow({
 /** Satu bubble pesan (di-memo) lengkap dengan swipe-to-reply, quote, reaksi, edit & soft-delete. */
 const Bubble = memo(function Bubble({
   message,
+  buyer,
   quoted,
   partnerName,
   selfId,
@@ -1247,6 +1272,7 @@ const Bubble = memo(function Bubble({
   onRefreshAttachmentUrl,
 }: {
   message: ChatMessage;
+  buyer: boolean;
   quoted?: Partial<ChatMessage>;
   partnerName: string;
   selfId: string | null | undefined;
@@ -1350,7 +1376,7 @@ const Bubble = memo(function Bubble({
       ) : null}
 
       <div
-        className="flex max-w-[85%] flex-col sm:max-w-[66%]"
+        className={cn("flex max-w-[85%] flex-col sm:max-w-[66%]", buyer && "min-w-0")}
         style={swipeX ? { transform: `translateX(${swipeX}px)` } : undefined}
       >
         <div
@@ -1437,25 +1463,23 @@ const Bubble = memo(function Bubble({
               {body ? (
                 <p
                   className={cn(
-                    "whitespace-pre-line break-words",
+                    "whitespace-pre-line",
+                    buyer ? "flex flex-wrap items-baseline gap-x-2 wrap-anywhere" : "break-words",
                     isFlushCard && !quoted && "px-2 pb-1 pt-1.5",
                   )}
                 >
-                  {renderFormattedChatText(body, searchTerm)}
-                  <span className="invisible ml-2 inline-block align-bottom" aria-hidden="true">
-                    <BubbleMeta
-                      time={time}
-                      mine={mine}
-                      read={read}
-                      edited={Boolean(message.edited_at)}
-                    />
-                  </span>
-                  <span
-                    className={cn(
-                      "absolute bottom-1.5",
-                      isFlushCard && !quoted ? "right-2.5" : "right-2.5",
-                    )}
-                  >
+                  <span className={buyer ? "min-w-0" : undefined}>{renderFormattedChatText(body, searchTerm)}</span>
+                  {!buyer ? (
+                    <span className="invisible ml-2 inline-block align-bottom" aria-hidden="true">
+                      <BubbleMeta
+                        time={time}
+                        mine={mine}
+                        read={read}
+                        edited={Boolean(message.edited_at)}
+                      />
+                    </span>
+                  ) : null}
+                  <span className={buyer ? "ml-auto inline-flex shrink-0" : "absolute bottom-1.5 right-2.5"}>
                     <BubbleMeta
                       time={time}
                       mine={mine}
@@ -2222,7 +2246,13 @@ function Composer({
         </div>
       ) : null}
 
-      <form onSubmit={submit} className="pb-safe flex items-end gap-1.5 px-2 py-2 sm:px-3">
+      <form
+        onSubmit={submit}
+        className={cn(
+          "flex items-end gap-1.5 px-2 pt-2 sm:px-3",
+          viewerRole === "customer" ? "pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]" : "pb-safe py-2",
+        )}
+      >
         {onAttach ? (
           <>
             <input
@@ -2332,7 +2362,10 @@ function Composer({
                   : "Ketik balasan atau / untuk cepat..."
             }
             aria-label="Tulis pesan"
-            className="max-h-32 min-h-[40px] w-full min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-snug text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)] [field-sizing:content]"
+            className={cn(
+              "max-h-32 min-h-[40px] w-full min-w-0 flex-1 resize-none bg-transparent py-2.5 leading-snug text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)] [field-sizing:content]",
+              viewerRole === "customer" ? "text-base lg:text-[15px]" : "text-[15px]",
+            )}
           />
           {draft.length >= 1400 ? (
             <span

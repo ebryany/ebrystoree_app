@@ -619,15 +619,23 @@ export function InquiryThread({
     await queryClient.invalidateQueries({ queryKey: LIST_KEYS[mode] });
   }
 
-  if (isPending) return <AdminLoading />;
-  if (error) return <ErrorState onRetry={() => refetch()} />;
-  if (!data?.inquiry)
-    return (
+  if (isPending || error || !data?.inquiry) {
+    const state = isPending ? <AdminLoading /> : error ? <ErrorState onRetry={() => refetch()} /> : (
       <ErrorState
         title="Percakapan tidak ditemukan"
         description="Percakapan mungkin sudah dihapus atau Anda tidak memiliki akses."
       />
     );
+    if (mode !== "customer") return state;
+    return (
+      <div className="h-full bg-card">
+        <Link to="/dashboard/chat" className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:hidden">
+          <ChevronLeft className="size-5" aria-hidden="true" /> Kembali ke daftar chat
+        </Link>
+        {state}
+      </div>
+    );
+  }
 
   const inquiry = data.inquiry as any;
   const product = data.product as {
@@ -665,11 +673,15 @@ export function InquiryThread({
       ? product.thumbnail_url
       : null;
 
+  const buyer = mode === "customer";
+  const contextLinkClass = buyer
+    ? "flex min-h-11 items-center gap-2.5 border-t border-border bg-muted/30 px-3 py-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
+    : "flex min-h-11 items-center gap-2.5 border-t border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-1.5 transition-colors hover:bg-[var(--wa-panel-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const contextSlot = product ? (
     <Link
       to="/produk/$slug"
       params={{ slug: product.slug }}
-      className="flex min-h-11 items-center gap-2.5 border-t border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-1.5 transition-colors hover:bg-[var(--wa-panel-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={contextLinkClass}
     >
       <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-[var(--wa-border)] bg-[var(--wa-search)] text-[var(--wa-action)]">
         {thumbnail ? (
@@ -680,9 +692,9 @@ export function InquiryThread({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-semibold text-[var(--wa-in-fg)]">
-          {product.name}
+            {product.name}
         </span>
-        <span className="block text-[11px] font-semibold tabular-nums text-price">
+        <span className={cn("block text-[11px] font-semibold tabular-nums", buyer ? "text-muted-foreground" : "text-price")}>
           {formatRupiah(finalPrice)}
         </span>
       </span>
@@ -692,7 +704,7 @@ export function InquiryThread({
     <Link
       to="/jasa/$id"
       params={{ id: service.id }}
-      className="flex min-h-11 items-center gap-2.5 border-t border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-1.5 transition-colors hover:bg-[var(--wa-panel-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={contextLinkClass}
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--wa-border)] bg-[var(--wa-pill-active)] text-[var(--wa-pill-active-fg)]">
         <BriefcaseBusiness className="size-4" aria-hidden="true" />
@@ -702,7 +714,7 @@ export function InquiryThread({
           {service.name}
         </span>
         <span className="block text-[11px] tabular-nums text-[var(--wa-in-meta)]">
-          <strong className="text-price">{formatRupiah(Number(service.price))}</strong>
+          <strong className={buyer ? "text-muted-foreground" : "text-price"}>{formatRupiah(Number(service.price))}</strong>
           {service.duration_days ? ` · ${service.duration_days} hari` : ""}
           {service.revision_limit != null ? ` · ${service.revision_limit} revisi` : ""}
         </span>
@@ -777,7 +789,9 @@ export function InquiryThread({
           to={BACK_ROUTES[mode]}
           aria-label="Kembali ke daftar chat"
           className={cn(
-            "grid size-11 shrink-0 place-items-center rounded-full text-[var(--wa-brand-fg)] hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:text-[var(--wa-in-meta)] md:hover:bg-black/5 md:hover:text-[var(--wa-in-fg)] md:focus-visible:ring-ring dark:md:hover:bg-white/10",
+            "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2",
+            buyer ? "rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring" :
+              "rounded-full text-[var(--wa-brand-fg)] hover:bg-white/15 focus-visible:ring-white md:text-[var(--wa-in-meta)] md:hover:bg-black/5 md:hover:text-[var(--wa-in-fg)] md:focus-visible:ring-ring dark:md:hover:bg-white/10",
             embedded && "lg:hidden",
           )}
         >

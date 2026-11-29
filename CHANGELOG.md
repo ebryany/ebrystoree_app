@@ -1,5 +1,16 @@
 # Catatan pembaruan EBRYSTORE
 
+## 2026-11-29
+
+### Pesan pembeli
+
+- Inbox menggunakan palet netral Ebrystore dan filter bergaris bawah agar nama toko, topik produk/jasa, dan cuplikan pesan mudah dipindai. Mobile membuka satu layar per percakapan; desktop mempertahankan dua panel.
+- Daftar yang sama tetap terpasang saat berpindah ke detail, sehingga pencarian, filter, dan posisi daftar tidak perlu dibangun ulang saat kembali. Pada layar satu panel, fokus keyboard juga mengikuti perpindahan layar. Inbox membedakan keadaan kosong, hasil filter kosong, dan gagal memuat; tautan produk dan jasa tersedia saat belum ada percakapan.
+- Ruang chat memakai kanvas polos dan mempertahankan bubble, centang baca, lampiran, suara, serta panel media yang sudah ada. Jam pesan diberi jarak dari isi bubble, dan kolom tulis punya ruang di tepi bawah layar. Header tidak menampilkan badge teknis; **Coba lagi** tersedia jika koneksi gagal atau penyambungan ulang berlangsung lama. Strip produk/jasa tetap memakai tautan dari data chat, tanpa menebak pesanan.
+- **Verifikasi lokal:** Build Nitro `node-server`, typecheck, 837/837 tes unit, ESLint terarah, dan `git diff --check` lulus. Playwright Chromium memakai data sintetis pada desktop 1440 px, tablet 820 px, dan HP 390 px (mode gelap). Pencarian dan sematan, filter dan posisi gulir, navigasi dan fokus keyboard, tautan produk/jasa, panel media, kontrol penulisan pesan, serta keadaan kosong/gagal diuji. Saat sambungan WebSocket tiruan bermasalah, **Coba lagi** muncul setelah jeda dan benar-benar memuat ulang riwayat pesan. Tidak terlihat badge **Live** atau **Sync**; tidak ada error JavaScript, dengan kegagalan pemuatan aset dikecualikan dari pemeriksaan konsol. Lima pasangan warna teks utama memiliki kontras 5,87:1–17,18:1.
+- Pengiriman pesan, rekaman suara, unggahan, dan pemulihan kanal Realtime dengan dua akun nyata belum diuji end-to-end.
+- Rilis web `ebrystore-20261129-01`: khusus chat pembeli, tanpa perubahan API, database, atau tampilan seller/admin. Rilis sebelumnya `ebrystore-20261128-02` disiapkan sebagai rollback aplikasi.
+
 ## 2026-11-28
 
 ### Header Threads
