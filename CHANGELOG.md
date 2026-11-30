@@ -1,5 +1,25 @@
 # Catatan pembaruan EBRYSTORE
 
+## Belum dirilis
+
+### Isi saldo
+
+- Preset nominal mengikuti lebar panel, bukan lebar layar. Di sidebar Threads, empat tombol sebelumnya dipaksa ke satu baris dan semua label meluber dari tombol 56 px. Panel sempit kini memakai dua kolom; empat kolom hanya tampil jika muat. Aksen ink-teal tetap menandai pilihan aktif, dan nominal memakai angka tabular agar mudah dibaca.
+- Tombol isi saldo menunggu sampai metode dan permintaan tertunda selesai dimuat. Kegagalan koneksi menampilkan pesan dan tidak lagi mengunci tombol pada **Menyiapkan…**. Tidak ada perubahan pada metode yang dikonfigurasi, validasi nominal di server, atau pencatatan saldo.
+- Build Nitro `node-server`, ESLint terarah, dan 837 tes unit lulus. Chromium lokal memakai data sintetis: preset muat di rail desktop 304 px dan halaman saldo 320/390/820 px; kontras teks opsi terendah 5,10:1 dalam mode yang diuji. Pilihan nominal via keyboard, nominal di bawah batas, pemulihan saat koneksi gagal, dan kondisi tanpa metode lulus. Top up manual membuka instruksi untuk metode dan nominal yang dipilih, mendukung salin nominal/rekening, menolak bukti kosong, dan bisa dilanjutkan setelah muat ulang. Typecheck penuh mencapai batas waktu. Belum ada uji transaksi nyata, migrasi, atau deploy.
+
+### Profil, privasi, dan navigasi Threads
+
+- **Pengaturan → Privasi Threads → Tampilkan status Online**: bawaan nonaktif. Saat aktif dan pengguna membuka Threads, anggota Threads yang login dapat melihat lingkaran hijau pada avatarnya. Tidak ada label visual di samping nama, status untuk tamu, atau waktu terakhir aktif.
+- PostgreSQL menyimpan preferensi dan masa aktif singkat di skema privat. Pengaturan tidak memperbarui masa aktif; tab Threads yang terlihat memperbaruinya. Pembacaan berkala terbatas pada 60 avatar terlihat, dan opt-out menghapus masa aktif. Pembaruan feed dan tombol **N utas baru** tidak berubah.
+- **Edit profil** membuka formulir yang sama dari profil dan Pengaturan. Foto dan banner bisa dipilih dan dipratinjau sebelum disimpan; banner bisa dihapus. Foto tetap memakai avatar akun, sedangkan banner tampil pada profil Threads. Pengaturan menempatkan identitas publik dan privasi Threads di atas data transaksi, keamanan, dan pintasan akun. Palet ink-teal dan tipografi tetap mengikuti Ebrystore; posisi foto dan banner di editor mengikuti susunan profil agar mudah dipahami.
+- Header atas berlogo Ebrystore memakai komponen global yang sama di beranda, katalog, dan dashboard. Pencarian tersedia di dashboard, sedangkan checkout dan portal operasional tetap dikecualikan. Sidebar desktop, tab tablet, dan dock HP tidak diganti.
+- **Verifikasi lokal:** Build Nitro, typecheck, ESLint terarah, dan regresi penuh 839/839 tes unit (73 file) lulus. Fixture PostgreSQL meliputi hak akses, opt-in/opt-out, kedaluwarsa, multitab, batas batch, penyimpanan gambar secara atomik, penolakan referensi lintas pengguna, dan rollback ketika username bentrok.
+- **Profil di Chromium (320/390/820/1440 px):** Dua akun sintetis dan satu tamu memverifikasi lingkaran Online, opt-out, pengaturan tanpa heartbeat, pratinjau dan validasi gambar, percobaan ulang unggahan, simpan dan muat ulang profil, hapus banner, pesan RPC belum tersedia, serta Escape dan pemulihan fokus. Penyimpanan gambar pada pengujian ini memakai fixture HTTP loopback dengan CSP dilewati; backend dan CSP produksi tidak diuji.
+- **Header di Chromium:** Beranda, katalog, dashboard, profil sendiri dan publik, serta pengecualian pencarian pada checkout dan halaman seller diuji pada 320/390/820/1440 px. Header beranda dan dashboard juga diuji pada ambang desktop 1024 px. Tidak ada luapan pada header; penanda aktif, pencarian ke katalog, menu Lainnya, akun, drawer, Escape dan pemulihan fokus lulus. Sidebar, strip tablet, dan dock HP tampil sesuai ukurannya. Checkout memakai keadaan produk tidak tersedia; seller memakai keadaan tanpa toko.
+- **Penyebab pesan di localhost:** Konfigurasi `localhost:8081` mengarah ke Supabase produksi. Pemeriksaan hanya-baca mengonfirmasi fungsi preferensi dan lookup Online belum tersedia di sana.
+- **Cakupan rilis web `ebrystore-20261130-01`:** Deploy aplikasi saja, tanpa migrasi Supabase. Status Online dan penyimpanan foto/banner dari editor Threads belum tersedia di produksi. Uji ulang sempat menemukan perbedaan teks saat hidrasi profil publik, termasuk stempel waktu yang berbeda antara server dan browser; perbaikannya tidak termasuk rilis ini. Supabase Realtime dengan dua akun di staging belum diuji.
+
 ## 2026-11-29
 
 ### Pesan pembeli

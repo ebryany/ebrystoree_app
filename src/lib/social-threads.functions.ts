@@ -1008,6 +1008,8 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
         handle: z.string().trim().min(3).max(28),
         displayName: z.string().trim().min(2).max(60),
         bio: z.string().trim().max(160),
+        avatarPath: z.string().max(120).nullable().optional(),
+        bannerPath: z.string().max(120).nullable().optional(),
       })
       .parse(data),
   )
@@ -1020,7 +1022,23 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
         error: "Username hanya boleh huruf kecil, angka, titik, atau garis bawah (3-28 karakter).",
       };
     }
-    const { error } = await supabase.from("social_profiles").upsert(
+    const { ownsThreadsProfileImage } = await import("./threads-profile-media");
+    if (
+      (typeof data.avatarPath === "string" && !ownsThreadsProfileImage(data.avatarPath, userId, "avatar")) ||
+      (typeof data.bannerPath === "string" && !ownsThreadsProfileImage(data.bannerPath, userId, "banner"))
+    ) {
+      return { ok: false as const, error: "Berkas profil tidak valid." };
+    }
+    const mediaChanged = data.avatarPath !== undefined || data.bannerPath !== undefined;
+    const { error } = mediaChanged ? await supabase.rpc("save_threads_profile_media", {
+      p_handle: normalized,
+      p_name: data.displayName,
+      p_bio: data.bio,
+      p_set_avatar: data.avatarPath !== undefined,
+      p_avatar: data.avatarPath ?? null,
+      p_set_banner: data.bannerPath !== undefined,
+      p_banner: data.bannerPath ?? null,
+    }) : await supabase.from("social_profiles").upsert(
       {
         user_id: userId,
         handle: normalized,
@@ -1032,6 +1050,9 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
     if (error) {
       if (error.code === "23505") {
         return { ok: false as const, error: "Username sudah digunakan pengguna lain." };
+      }
+      if (mediaChanged && (error.code === "PGRST202" || error.code === "42883")) {
+        return { ok: false as const, error: "Penyimpanan gambar profil belum tersedia di server ini." };
       }
       return { ok: false as const, error: "Profil sosial gagal disimpan." };
     }
@@ -1398,7 +1419,7 @@ export const getPublicCreatorProfile = createServerFn({ method: "GET" })
         };
       }
 
-      const [authorMap, postsRes, repliesByAuthorRes] = await Promise.all([
+      const [authorMap, postsRes, repliesByAuthorRes, bannerUrl] = await Promise.all([
         hydrateAuthors([userId], viewerId),
         (async () => {
           let r = await supabaseAdmin
@@ -1442,9 +1463,19 @@ export const getPublicCreatorProfile = createServerFn({ method: "GET" })
           }
           return r;
         })(),
+        (async () => {
+          const { data: profile } = await supabaseAdmin.from("social_profiles")
+            .select("banner_path").eq("user_id", userId).maybeSingle();
+          const path = profile?.banner_path;
+          const { ownsThreadsProfileImage } = await import("./threads-profile-media");
+          if (!path || !ownsThreadsProfileImage(path, userId, "banner")) return null;
+          const { data: signed } = await supabaseAdmin.storage.from("avatars").createSignedUrl(path, 1800);
+          return signed?.signedUrl ?? null;
+        })().catch(() => null),
       ]);
 
-      const creator = authorMap.get(userId) ?? null;
+      const author = authorMap.get(userId);
+      const creator = author ? { ...author, bannerUrl } : null;
       const [hydratedPosts, hydratedReplies] = await Promise.all([
         hydrateThreadPosts(postsRes.data ?? [], viewerId),
         hydrateThreadPosts(repliesByAuthorRes.data ?? [], viewerId, { includeReplyPreviews: false }),

@@ -101,6 +101,7 @@ export function ThreadsRightRail({
           <div className="flex items-center gap-3 p-4">
             <Link to="/dashboard/profil" className="shrink-0 transition-transform hover:scale-[1.03]">
               <AuthorAvatar
+                authorId={me.id}
                 displayName={me.displayName}
                 avatarUrl={resolvedAvatar}
                 size="lg"
@@ -236,6 +237,7 @@ export function ThreadsRightRail({
               <li key={creator.id} className="flex items-center gap-2.5">
                 <Link to="/u/$handle" params={{ handle: creator.handle }} className="shrink-0">
                   <AuthorAvatar
+                    authorId={creator.id}
                     displayName={creator.displayName}
                     avatarUrl={creator.avatarUrl}
                     size="sm"

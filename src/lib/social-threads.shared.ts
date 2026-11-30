@@ -19,6 +19,7 @@ export type SocialAuthor = {
   handle: string;
   displayName: string;
   avatarUrl: string | null;
+  bannerUrl?: string | null;
   bio: string;
   followersCount: number;
   followingCount: number;

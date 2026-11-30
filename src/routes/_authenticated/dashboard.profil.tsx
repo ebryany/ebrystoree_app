@@ -5,17 +5,11 @@ import { AtSign, Loader2 } from "lucide-react";
 
 import { ThreadsProfileView } from "@/components/threads/threads-profile-view";
 import { useSession } from "@/hooks/use-session";
-import {
-  getPublicCreatorProfile,
-  getSocialBootstrap,
-} from "@/lib/social-threads.functions";
+import { getPublicCreatorProfile, getSocialBootstrap } from "@/lib/social-threads.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard/profil")({
   head: () => ({
-    meta: [
-      { title: "Profil Threads Saya | Ebrystore" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Profil Threads Saya | Ebrystore" }, { name: "robots", content: "noindex" }],
   }),
   component: MyThreadsProfilePage,
 });

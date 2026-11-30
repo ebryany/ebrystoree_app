@@ -214,11 +214,13 @@ describe("Public storefront", () => {
     expect(html).not.toContain('href="/checkout/layanan/');
   });
 
-  it("provides header search on home and public pages without adding search to account pages", () => {
+  it("provides the same catalogue search on public and customer pages, not checkout", () => {
     expect(renderToStaticMarkup(<SiteHeader />)).toContain("Cari produk di marketplace");
     state.pathname = "/";
     expect(renderToStaticMarkup(<SiteHeader />)).toContain("Cari produk di marketplace");
     state.pathname = "/dashboard";
+    expect(renderToStaticMarkup(<SiteHeader />)).toContain("Cari produk di marketplace");
+    state.pathname = "/checkout/produk/contoh";
     expect(renderToStaticMarkup(<SiteHeader />)).not.toContain("Cari produk di marketplace");
   });
 
@@ -227,6 +229,7 @@ describe("Public storefront", () => {
     const footer = renderToStaticMarkup(<SiteFooter />);
     expect(header).toContain("Ebrystore");
     expect(header).toContain('href="/produk"');
+    expect(header).toContain('href="/dashboard"');
     expect(header).toContain("Buka menu");
     expect(footer).toContain('href="mailto:support@example.test"');
     expect(footer).toContain("Kebijakan");

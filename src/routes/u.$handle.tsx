@@ -4,6 +4,8 @@ import { ArrowLeft, AtSign } from "lucide-react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ThreadsProfileView } from "@/components/threads/threads-profile-view";
+import { ThreadsOnlineProvider } from "@/components/threads/threads-online";
+import { useSession } from "@/hooks/use-session";
 import { getPublicCreatorProfile } from "@/lib/social-threads.functions";
 
 export const Route = createFileRoute("/u/$handle")({
@@ -39,6 +41,19 @@ function PublicCreatorProfilePage() {
   const data = Route.useLoaderData();
   const router = useRouter();
   const creator = data.creator;
+  const { user } = useSession();
+  const profile = creator ? (
+    <ThreadsProfileView
+      creator={creator}
+      threads={data.threads}
+      replies={data.replies}
+      reels={data.reels}
+      products={data.products}
+      services={data.services}
+      isAuthenticated={data.isAuthenticated}
+      onRefresh={() => void router.invalidate()}
+    />
+  ) : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -70,17 +85,12 @@ function PublicCreatorProfilePage() {
               Jelajahi Katalog Ebrystore
             </Link>
           </div>
+        ) : user ? (
+          <ThreadsOnlineProvider key={user.id} userId={user.id} broadcast={false}>
+            {profile}
+          </ThreadsOnlineProvider>
         ) : (
-          <ThreadsProfileView
-            creator={creator}
-            threads={data.threads}
-            replies={data.replies}
-            reels={data.reels}
-            products={data.products}
-            services={data.services}
-            isAuthenticated={data.isAuthenticated}
-            onRefresh={() => void router.invalidate()}
-          />
+          profile
         )}
       </main>
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,9 +9,11 @@ import {
   Check,
   Copy,
   Film,
+  ImagePlus,
   Loader2,
   MessageCircle,
   Package,
+  Pencil,
   Plus,
   ReceiptText,
   Settings,
@@ -48,7 +50,6 @@ import {
   toggleThreadLike,
   toggleThreadRepost,
   toggleUserFollow,
-  updateMySocialProfile,
 } from "@/lib/social-threads.functions";
 import type {
   AttachedCommerceItem,
@@ -57,12 +58,13 @@ import type {
   ThreadPostItem,
   ThreadReportReason,
 } from "@/lib/social-threads.shared";
-import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
-import { ThreadCard, type ThreadCardActions } from "./thread-card";
+import { cn, isRenderableImageUrl } from "@/lib/utils";
+import { AuthorAvatar, ThreadCard, type ThreadCardActions } from "./thread-card";
 import { ThreadComposerModal } from "./thread-composer";
 import { ThreadCommerceCard } from "./thread-commerce-card";
 import { ThreadImageLightbox } from "./thread-lightbox";
 import { ThreadShareModal } from "./thread-share-card";
+import { ThreadsProfileEditor } from "./threads-profile-editor";
 
 type ProfileTab = "threads" | "replies" | "reels" | "catalog" | "bookmarks";
 
@@ -361,13 +363,8 @@ export function ThreadsProfileView({
     onReplyCreated: () => onRefresh?.(),
   };
 
-  const [avatarFailed, setAvatarFailed] = useState(false);
-  useEffect(() => {
-    setAvatarFailed(false);
-  }, [creator.avatarUrl]);
-  const avatarImg =
-    !avatarFailed && isRenderableImageUrl(creator.avatarUrl) ? creator.avatarUrl : null;
-  const initial = (creator.displayName.trim()[0] ?? "E").toUpperCase();
+  const [failedBanner, setFailedBanner] = useState<string | null>(null);
+  const banner = isRenderableImageUrl(creator.bannerUrl) && failedBanner !== creator.bannerUrl ? creator.bannerUrl : null;
   const catalogCount = products.length + services.length;
 
   const tabs: Array<{ id: ProfileTab; label: string }> = creator.isSelf
@@ -390,8 +387,18 @@ export function ThreadsProfileView({
       {/* Elevated Meta Threads Profile Column (edge-to-edge on mobile, rounded-3xl on desktop) */}
       <div className="threads-stage-column -mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-[28px] sm:border">
         {/* Authentic Meta Threads Profile Header */}
-        <header className="px-5 pb-4 pt-6 sm:px-6">
-          <div className="flex items-start justify-between gap-4">
+        <header className="px-5 pb-4 sm:px-6">
+          {banner || creator.isSelf ? (
+            <div className="relative -mx-5 aspect-[3/1] max-h-52 border-b border-border bg-surface-selected sm:-mx-6">
+              {banner ? <img src={banner} alt="" className="size-full object-cover" referrerPolicy="no-referrer" onError={() => setFailedBanner(banner)} /> : null}
+              {creator.isSelf ? (
+                <button type="button" onClick={() => setEditOpen(true)} className="absolute right-3 top-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring">
+                  <ImagePlus className="size-4" aria-hidden="true" /> {banner ? "Edit banner" : "Tambah banner"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className={cn("flex items-start justify-between gap-4", banner || creator.isSelf ? "pt-4" : "pt-6")}>
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex items-center gap-1.5">
                 <h1 className="truncate font-display text-[23px] font-extrabold leading-tight tracking-tight text-foreground sm:text-[26px]">
@@ -415,24 +422,12 @@ export function ThreadsProfileView({
               </div>
             </div>
 
-            {/* Iconic Large 84px Circular Threads Profile Avatar */}
-            <div className="relative size-[76px] shrink-0 sm:size-[84px]">
-              <span className="grid size-full place-items-center overflow-hidden rounded-full border border-border/80 bg-surface-selected font-display text-2xl font-bold text-foreground shadow-xs">
-                {avatarImg ? (
-                  <img
-                    src={optimizedMediaUrl(avatarImg, 240)}
-                    alt={creator.displayName}
-                    width={84}
-                    height={84}
-                    referrerPolicy="no-referrer"
-                    onError={() => setAvatarFailed(true)}
-                    className="block size-full object-cover object-center"
-                  />
-                ) : (
-                  initial
-                )}
-              </span>
-            </div>
+            {creator.isSelf ? (
+              <button type="button" aria-label="Edit foto profil" className="relative shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setEditOpen(true)}>
+                <AuthorAvatar authorId={creator.id} displayName={creator.displayName} avatarUrl={creator.avatarUrl} size="profile" />
+                <span className="absolute bottom-0 right-0 grid size-7 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"><Pencil className="size-3.5" aria-hidden="true" /></span>
+              </button>
+            ) : <AuthorAvatar authorId={creator.id} displayName={creator.displayName} avatarUrl={creator.avatarUrl} size="profile" />}
           </div>
 
           {/* Crisp Threads Bio */}
@@ -626,13 +621,7 @@ export function ThreadsProfileView({
         {/* Quick Compose bar at top of own "Utas" tab (authentic Threads own-profile UX!) */}
         {creator.isSelf && tab === "threads" ? (
           <div className="flex items-center gap-3 border-b border-border/75 px-5 py-3.5">
-            <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border/80 bg-surface-selected text-xs font-bold text-foreground">
-              {avatarImg ? (
-                <img src={optimizedMediaUrl(avatarImg, 96)} alt="" className="size-full object-cover" />
-              ) : (
-                initial
-              )}
-            </span>
+            <AuthorAvatar authorId={creator.id} displayName={creator.displayName} avatarUrl={creator.avatarUrl} />
             <button
               type="button"
               onClick={() => {
@@ -788,15 +777,10 @@ export function ThreadsProfileView({
 
       {/* Edit Profile Modal (own profile) */}
       {creator.isSelf ? (
-        <ProfileEditModal
+        <ThreadsProfileEditor
           open={editOpen}
           onOpenChange={setEditOpen}
           creator={creator}
-          onSaved={() => {
-            void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
-            void queryClient.invalidateQueries({ queryKey: ["threads-feed"] });
-            onRefresh?.();
-          }}
         />
       ) : null}
 
@@ -850,122 +834,5 @@ export function ThreadsProfileView({
         />
       ) : null}
     </div>
-  );
-}
-
-function ProfileEditModal({
-  open,
-  onOpenChange,
-  creator,
-  onSaved,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  creator: SocialAuthor;
-  onSaved: () => void;
-}) {
-  const updateFn = useServerFn(updateMySocialProfile);
-  const [displayName, setDisplayName] = useState(creator.displayName);
-  const [handle, setHandle] = useState(creator.handle);
-  const [bio, setBio] = useState(creator.bio);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setDisplayName(creator.displayName);
-      setHandle(creator.handle);
-      setBio(creator.bio);
-    }
-  }, [open, creator]);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    try {
-      const res = await updateFn({ data: { handle, displayName, bio } });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Profil diperbarui.");
-      onSaved();
-      onOpenChange(false);
-    } catch {
-      toast.error("Gagal menyimpan profil.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-2xl p-5">
-        <DialogHeader>
-          <DialogTitle className="font-display text-base">Edit profil</DialogTitle>
-          <DialogDescription className="text-xs">
-            Perubahan ini tampil di linimasa Threads serta tautan bio publik /u/{handle}.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={(e) => void submit(e)} className="space-y-3.5">
-          <div>
-            <label htmlFor="prof-name" className="text-xs font-semibold text-foreground">
-              Nama
-            </label>
-            <input
-              id="prof-name"
-              required
-              minLength={2}
-              maxLength={60}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-          <div>
-            <label htmlFor="prof-handle" className="text-xs font-semibold text-foreground">
-              Username
-            </label>
-            <div className="mt-1 flex items-center rounded-xl border border-border bg-background px-3.5 focus-within:ring-2 focus-within:ring-ring">
-              <span className="text-sm text-muted-foreground">@</span>
-              <input
-                id="prof-handle"
-                required
-                minLength={3}
-                maxLength={28}
-                value={handle}
-                onChange={(e) => setHandle(e.target.value)}
-                className="h-11 min-w-0 flex-1 bg-transparent pl-1 font-mono text-sm text-foreground outline-none"
-              />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="prof-bio" className="text-xs font-semibold text-foreground">
-              Bio
-            </label>
-            <textarea
-              id="prof-bio"
-              rows={3}
-              maxLength={160}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder="Tulis keahlian, produk digital, atau karya Anda..."
-              className="mt-1 w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <p className="mt-1 text-right font-mono text-[11px] text-muted-foreground">
-              {bio.length}/160
-            </p>
-          </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-sm font-bold text-background hover:opacity-90 disabled:opacity-50"
-          >
-            {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            <span>Selesai</span>
-          </button>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

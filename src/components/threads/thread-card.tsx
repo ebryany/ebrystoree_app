@@ -74,38 +74,43 @@ import {
 import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
 import { ThreadCommerceCard } from "./thread-commerce-card";
 import { InlineReelPreview } from "./threads-reels";
+import { threadsOnlineRing, useThreadsOnlineAvatar } from "./threads-online";
 
 export function AuthorAvatar({
+  authorId,
   displayName,
   avatarUrl,
   size = "md",
   showFollowBadge = false,
   onFollowClick,
 }: {
+  authorId?: string;
   displayName: string;
   avatarUrl: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "profile";
   showFollowBadge?: boolean;
   onFollowClick?: () => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const { ref, online } = useThreadsOnlineAvatar(authorId);
   useEffect(() => {
     setImgFailed(false);
   }, [avatarUrl]);
   const initial = (displayName.trim()[0] ?? "E").toUpperCase();
   const safeImg = !imgFailed && isRenderableImageUrl(avatarUrl) ? avatarUrl : null;
-  const dims = size === "sm" ? "size-7 text-xs" : size === "lg" ? "size-11 text-base" : "size-10 text-sm";
+  const dims = size === "profile" ? "size-[76px] text-2xl sm:size-[84px]" : size === "sm" ? "size-7 text-xs" : size === "lg" ? "size-11 text-base" : "size-10 text-sm";
 
   return (
-    <span className={cn("relative block shrink-0", dims)}>
+    <span ref={ref} className={cn("relative block shrink-0 rounded-full", dims, online && threadsOnlineRing)} data-online={online || undefined}>
+      {online ? <span className="sr-only">Online</span> : null}
       <span className="grid size-full place-items-center overflow-hidden rounded-full border border-border/80 bg-surface-selected font-display font-bold text-foreground">
         {safeImg ? (
           <img
-            src={optimizedMediaUrl(safeImg, 96)}
+            src={optimizedMediaUrl(safeImg, size === "profile" ? 240 : 96)}
             alt={displayName}
             width={44}
             height={44}
-            loading="lazy"
+            loading={size === "profile" ? undefined : "lazy"}
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             className="block size-full object-cover object-center"
@@ -651,6 +656,7 @@ export const ThreadCard = memo(function ThreadCard({
           ) : null}
 
           <AuthorAvatar
+            authorId={post.author.id}
             displayName={post.author.displayName}
             avatarUrl={post.author.avatarUrl}
             size={focal ? "lg" : "md"}

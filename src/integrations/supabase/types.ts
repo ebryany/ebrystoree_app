@@ -4242,6 +4242,10 @@ export type Database = {
         Args: { _product_id: string }
         Returns: number
       }
+      threads_online_members: { Args: { p_ids: string[] }; Returns: string[] }
+      threads_online_preference: { Args: never; Returns: boolean }
+      threads_renew_online: { Args: never; Returns: boolean }
+      threads_set_online_preference: { Args: { p_share: boolean }; Returns: boolean }
       transition_marketplace_service: {
         Args: {
           _action: string

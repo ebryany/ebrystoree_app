@@ -6,6 +6,7 @@ import { AnnouncementPopup } from "@/components/ebry/announcement-popup";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ThreadsDesktopRail, ThreadsMobileDock } from "@/components/threads/threads-nav-rail";
+import { ThreadsOnlineProvider } from "@/components/threads/threads-online";
 import { useSession } from "@/hooks/use-session";
 import { listInquiryUnreadCounts } from "@/lib/inquiries.functions";
 import { listMyNotifications } from "@/lib/orders.functions";
@@ -54,6 +55,8 @@ function DashboardLayout() {
     pathname === "/dashboard/" ||
     pathname.startsWith("/dashboard/profil") ||
     pathname.startsWith("/dashboard/thread/");
+  const needsThreadsOnline =
+    isThreadsSurface || pathname.replace(/\/$/, "") === "/dashboard/pengaturan";
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -85,7 +88,13 @@ function DashboardLayout() {
         <ThreadsDesktopRail unread={unread} unreadChats={unreadChats} />
         <main className="min-w-0 flex-1">
           <div className={isThreadsSurface ? "w-full" : "mx-auto w-full max-w-5xl"}>
-            <Outlet />
+            {needsThreadsOnline && user ? (
+              <ThreadsOnlineProvider key={user.id} userId={user.id} broadcast={isThreadsSurface}>
+                <Outlet />
+              </ThreadsOnlineProvider>
+            ) : (
+              <Outlet />
+            )}
           </div>
         </main>
       </div>
@@ -96,9 +105,7 @@ function DashboardLayout() {
         </div>
       ) : null}
 
-      {!isChatThreadMobile ? (
-        <ThreadsMobileDock unread={unread} unreadChats={unreadChats} />
-      ) : null}
+      {!isChatThreadMobile ? <ThreadsMobileDock unread={unread} unreadChats={unreadChats} /> : null}
 
       <AnnouncementPopup />
     </div>

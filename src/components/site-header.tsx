@@ -2,8 +2,10 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AtSign,
   BookOpen,
   Briefcase,
+  ChevronDown,
   ChevronRight,
   ClipboardList,
   HelpCircle,
@@ -17,13 +19,30 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { CartButton } from "@/components/ebry/cart-button";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useSession } from "@/hooks/use-session";
 import { useSiteNav, useWebsiteSettings } from "@/hooks/use-website-settings";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +53,8 @@ import { cn, optimizedMediaUrl } from "@/lib/utils";
 
 // Match Tailwind's lg breakpoint, where the mobile controls are hidden.
 const DESKTOP_NAV_QUERY = "(min-width: 64rem)";
+const topLink =
+  "relative inline-flex min-h-14 items-center gap-1.5 px-2.5 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-[current=page]:text-primary aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-2.5 aria-[current=page]:after:bottom-0 aria-[current=page]:after:border-b-2 aria-[current=page]:after:border-current";
 
 const NAV_META: Record<string, { description: string; icon: typeof Package }> = {
   "/produk": { description: "Produk digital dari berbagai toko", icon: Package },
@@ -62,21 +83,28 @@ export function SiteHeader({
   const { user } = useSession();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const publicPage = !/^\/(dashboard|admin|seller|operator|checkout|auth)(\/|$)/.test(pathname);
+  const showSearch = !/^\/(admin|seller|operator|checkout|auth)(\/|$)/.test(pathname);
+  const threadsActive = /^\/dashboard\/?$|^\/dashboard\/(thread\/|profil(?:\/|$))|^\/(u|t)\//.test(
+    pathname,
+  );
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [instantClose, setInstantClose] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [term, setTerm] = useState("");
   const drawerId = useId();
   const drawerTitleId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const homeLinkRef = useRef<HTMLAnchorElement>(null);
-  // Header mengecil setelah digulir: di puncak halaman tampil lega, saat
-  // menggulir jadi ramping supaya konten dapat lebih banyak ruang.
   const settings = useWebsiteSettings();
   const navItems = useSiteNav("header", Boolean(user));
+  const primary = navItems.filter(({ url }) => url === "/produk" || url === "/layanan");
+  const secondary = navItems.filter(
+    ({ url }) => !["/dashboard", "/produk", "/layanan"].includes(url),
+  );
   const brandName = String(settings.store_name ?? "Ebrystore");
   const logoUrl = String(settings.site_logo_url ?? "");
   const fetchRoles = useServerFn(getMyRoles);
@@ -106,7 +134,7 @@ export function SiteHeader({
     setOpen(false);
     await queryClient.cancelQueries();
     queryClient.clear();
-    await signOutPortal({}).catch(() => { });
+    await signOutPortal({}).catch(() => {});
     await supabase.auth.signOut();
     void navigate({ to: "/auth", replace: true });
   }
@@ -131,7 +159,10 @@ export function SiteHeader({
   useEffect(() => {
     const desktop = window.matchMedia(DESKTOP_NAV_QUERY);
     function closeMobileOverlays() {
-      if (!desktop.matches) return;
+      if (!desktop.matches) {
+        setMoreOpen(false);
+        return;
+      }
       setInstantClose(true);
       setOpen(false);
       setSearchOpen(false);
@@ -144,7 +175,8 @@ export function SiteHeader({
 
   function restoreMobileOverlayFocus(event: Event) {
     event.preventDefault();
-    restoreDrawerFocus();
+    if (searchTriggerRef.current?.getClientRects().length) searchTriggerRef.current.focus();
+    else restoreDrawerFocus();
   }
 
   // Fokuskan input saat panel pencarian terbuka. Ditunda satu frame supaya
@@ -160,19 +192,20 @@ export function SiteHeader({
     <header className="pt-safe sticky top-0 z-40">
       {/* Navbar diam saat digulir: lebar penuh, tanpa efek mengambang. */}
       <div>
-        <div className="relative w-full border-b border-border bg-card text-foreground shadow-[var(--elev-1)]">
+        <div className="relative w-full border-b border-border bg-card text-foreground">
           <div
             className={cn(
               // Mobile: satu baris ringkas berisi brand, tombol pencarian ala marketplace, dan menu.
-              "mx-auto flex min-h-14 w-full max-w-7xl flex-nowrap items-center gap-x-2 gap-y-1.5 px-3 py-1.5 sm:gap-x-3.5 sm:px-6 lg:flex-wrap lg:px-8 2xl:max-w-[88rem]",
+              "mx-auto flex min-h-14 w-full max-w-7xl items-center gap-1.5 px-3 sm:gap-3 sm:px-6 lg:gap-4 lg:px-8 2xl:max-w-[88rem]",
             )}
           >
             <Link
               ref={homeLinkRef}
               to="/"
+              aria-label={`${brandName}, beranda`}
               className={cn(
                 "flex min-h-11 shrink-0 items-center justify-start gap-2 rounded-md text-base font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5 sm:text-lg",
-                publicPage ? "max-w-[7.5rem] sm:max-w-none" : "min-w-0 shrink",
+                "min-w-0 max-w-40 shrink lg:max-w-48",
               )}
             >
               {logoUrl ? (
@@ -189,52 +222,79 @@ export function SiteHeader({
                   <ShoppingBag className="size-5" aria-hidden="true" />
                 </span>
               )}
-              <span className={cn("truncate", publicPage ? "hidden min-[380px]:inline" : "inline")}>
-                {brandName}
-              </span>
+              <span className="truncate">{brandName}</span>
             </Link>
-            {/* Mobile marketplace search bar: selalu terlihat di baris atas tanpa membuka menu. */}
-            {publicPage ? (
+            {/* Pencarian ringkas di HP, formulir langsung di desktop. */}
+            {showSearch ? (
               <button
+                ref={searchTriggerRef}
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Cari produk di Ebrystore"
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:border sm:border-border sm:bg-surface sm:px-3 lg:hidden"
               >
-                <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate">Cari produk atau jasa...</span>
+                <Search className="size-5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Cari produk</span>
               </button>
             ) : null}
-            {/* Navigasi utama sebaris dengan pencarian, bukan baris terpisah:
-                satu baris membuat navbar terbaca sebagai satu permukaan. */}
-            {navItems.length ? (
-              <nav
-                aria-label="Navigasi utama"
-                className="hidden shrink-0 items-center gap-0.5 lg:flex"
+            <nav
+              aria-label="Threads dan marketplace"
+              className="hidden shrink-0 items-center border-l border-border pl-3 lg:flex"
+            >
+              <Link
+                to="/dashboard"
+                aria-current={threadsActive ? "page" : undefined}
+                activeOptions={{ exact: true }}
+                className={topLink}
               >
-                {navItems.map((item) => (
-                  <Link
-                    key={`${item.url}-${item.label}`}
-                    to={item.url as string}
-                    target={item.open_in_new_tab ? "_blank" : undefined}
-                    rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
-                    className={cn(
-                      "flex min-h-11 items-center rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    )}
-                    activeProps={{ className: "bg-surface-selected font-semibold text-primary" }}
+                <AtSign className="size-4" aria-hidden="true" /> Threads
+              </Link>
+              {primary.map((item) => (
+                <Link
+                  key={`${item.url}-${item.label}`}
+                  to={item.url as string}
+                  target={item.open_in_new_tab ? "_blank" : undefined}
+                  rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
+                  className={topLink}
+                >
+                  <span className="max-w-28 truncate">{item.label}</span>
+                </Link>
+              ))}
+              {secondary.length ? (
+                <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" className={topLink}>
+                      Lainnya <ChevronDown className="size-4" aria-hidden="true" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    aria-label="Tautan lainnya"
+                    className="w-60 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl p-1.5 motion-reduce:animate-none"
                   >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
-            ) : null}
-            {publicPage ? (
+                    {secondary.map((item) => (
+                      <Link
+                        key={`${item.url}-${item.label}`}
+                        to={item.url}
+                        target={item.open_in_new_tab ? "_blank" : undefined}
+                        rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
+                        onClick={() => setMoreOpen(false)}
+                        className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-bold aria-[current=page]:text-primary"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </PopoverContent>
+                </Popover>
+              ) : null}
+            </nav>
+            {showSearch ? (
               <>
                 <form
                   onSubmit={searchProducts}
                   role="search"
                   aria-label="Cari produk di marketplace"
-                  className="hidden min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-background p-1 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 lg:flex"
+                  className="ml-auto hidden min-w-0 max-w-xs flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 lg:flex"
                 >
                   <Search
                     className="ml-2.5 size-4 shrink-0 text-muted-foreground"
@@ -246,17 +306,23 @@ export function SiteHeader({
                     maxLength={80}
                     value={term}
                     onChange={(event) => setTerm(event.target.value)}
-                    placeholder="Cari template, akun AI, atau jasa seller..."
+                    placeholder="Cari produk…"
                     aria-label="Cari produk digital"
                     className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
                   />
-                  <Button type="submit" size="sm" className="min-h-11 rounded-lg px-4">
-                    Cari
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11 px-2.5"
+                    aria-label="Cari produk"
+                  >
+                    <ChevronRight className="size-4" aria-hidden="true" />
                   </Button>
                 </form>
               </>
             ) : null}
-            <div className="ml-auto hidden items-center gap-1 border-l border-border pl-3 lg:flex">
+            <div className="ml-auto hidden shrink-0 items-center gap-0.5 border-l border-border pl-2 lg:flex">
               <CartButton />
               {user ? (
                 <>
@@ -264,11 +330,19 @@ export function SiteHeader({
                     asChild
                     variant="ghost"
                     size="icon"
-                    className="min-h-11 min-w-11"
-                    aria-label="Chat produk"
+                    className="relative min-h-11 min-w-11"
+                    aria-label={chatUnread ? `Pesan, ${chatUnread} belum dibaca` : "Pesan"}
                   >
                     <Link to="/dashboard/chat">
                       <MessagesSquare className="size-5" aria-hidden="true" />
+                      {chatUnread > 0 ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground"
+                        >
+                          {chatUnread > 9 ? "9+" : chatUnread}
+                        </span>
+                      ) : null}
                     </Link>
                   </Button>
                   <NotificationBell />
@@ -277,14 +351,57 @@ export function SiteHeader({
                       <Link to="/operator">Tugas saya</Link>
                     </Button>
                   ) : null}
-                  <Button asChild variant="outline" className="min-h-11">
-                    <Link to="/dashboard">
-                      <UserRound className="size-4" aria-hidden="true" /> Akun saya
-                    </Link>
-                  </Button>
-                  <Button variant="ghost" className="min-h-11" onClick={handleSignOut}>
-                    Keluar
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label="Akun saya"
+                        className="ml-1 min-h-11 gap-1.5 border-l border-border px-2"
+                      >
+                        {avatarUrl ? (
+                          <img
+                            src={avatarUrl}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="size-8 rounded-full object-cover"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="grid size-8 place-items-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground"
+                          >
+                            {displayName.charAt(0).toUpperCase()}
+                          </span>
+                        )}
+                        <ChevronDown
+                          className="size-3.5 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      sideOffset={8}
+                      className="w-56 rounded-xl p-1.5"
+                    >
+                      <DropdownMenuLabel className="truncate">{displayName}</DropdownMenuLabel>
+                      <DropdownMenuItem asChild className="min-h-11">
+                        <Link to="/dashboard/profil">
+                          <UserRound aria-hidden="true" /> Profil saya
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild className="min-h-11">
+                        <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
+                          <ClipboardList aria-hidden="true" /> Pesanan saya
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => void handleSignOut()} className="min-h-11">
+                        <LogOut aria-hidden="true" /> Keluar
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </>
               ) : (
                 <>
@@ -299,9 +416,9 @@ export function SiteHeader({
                 </>
               )}
             </div>
-            {/* Mobile: cukup keranjang, notifikasi, avatar, menu. Pencarian dan
-                chat pindah ke dalam menu supaya baris ini tidak pernah patah. */}
-            <div className="ml-auto flex shrink-0 items-center gap-0.5 lg:hidden">
+            {/* Di HP sempit, akses akun tetap tersedia di drawer. */}
+            <div className={cn("flex shrink-0 items-center lg:hidden", !showSearch && "ml-auto")}>
+              <CartButton />
               {/* Notifikasi (dengan angka) ada di header dashboard; di sini cukup chat. */}
               {user ? (
                 <>
@@ -323,7 +440,7 @@ export function SiteHeader({
                   <Link
                     to="/dashboard"
                     aria-label="Akun saya"
-                    className="grid min-h-11 min-w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="hidden min-h-11 min-w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
                   >
                     {avatarUrl ? (
                       <img
@@ -346,9 +463,7 @@ export function SiteHeader({
                 size="icon"
                 className="relative min-h-11 min-w-11 rounded-lg bg-surface"
                 aria-label={
-                  mobileMenuBadge
-                    ? `Buka menu, ${mobileMenuBadge} perlu tindakan`
-                    : "Buka menu"
+                  mobileMenuBadge ? `Buka menu, ${mobileMenuBadge} perlu tindakan` : "Buka menu"
                 }
                 aria-expanded={open}
                 aria-controls={drawerId}
@@ -398,151 +513,164 @@ export function SiteHeader({
           })
         ) : (
           <>
-        {/* Pencarian & chat mobile (dipindah dari navbar supaya baris atas ringkas). */}
-        <div className="flex gap-2 px-4 pt-4">
-          {publicPage ? (
-            <Button
-              variant="outline"
-              className="min-h-11 flex-1 justify-start gap-2 text-muted-foreground"
-              onClick={() => {
-                setInstantClose(true);
-                setOpen(false);
-                setSearchOpen(true);
-              }}
-            >
-              <Search className="size-4 shrink-0" aria-hidden="true" />
-              Cari produk
-            </Button>
-          ) : null}
-          {user ? (
-            <Button
-              asChild
-              variant="outline"
-              size="icon"
-              className="min-h-11 min-w-11"
-              aria-label="Chat produk"
-            >
-              <Link to="/dashboard/chat" onClick={() => handleDrawerOpenChange(false)}>
-                <MessagesSquare className="size-5" aria-hidden="true" />
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-        {user ? (
-          <Link
-            to="/dashboard"
-            onClick={() => handleDrawerOpenChange(false)}
-            className="m-4 flex min-h-14 items-center gap-3 rounded-lg bg-surface-selected p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <UserRound className="size-5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">{displayName}</span>
-              <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
-            </span>
-          </Link>
-        ) : (
-          <p className="px-4 py-4 text-sm text-muted-foreground">
-            Masuk untuk memesan dan memantau pesanan.
-          </p>
-        )}
-        {user ? (
-          <nav
-            aria-label="Menu akun"
-            className="grid grid-cols-2 gap-2 border-b border-border px-4 pb-4"
-          >
-            <Button asChild variant="outline" className="min-h-11">
-              <Link
-                to="/dashboard/pesanan"
-                search={{ filter: "all" }}
-                onClick={() => handleDrawerOpenChange(false)}
-              >
-                Pesanan
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="min-h-11">
-              <Link to="/dashboard/produk-saya" onClick={() => handleDrawerOpenChange(false)}>
-                Produk dibeli
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" className="min-h-11">
-              <Link to="/dashboard/notifikasi" onClick={() => handleDrawerOpenChange(false)}>
-                Notifikasi
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" className="min-h-11">
-              <Link to="/dashboard/pengaturan" onClick={() => handleDrawerOpenChange(false)}>
-                Pengaturan
-              </Link>
-            </Button>
-          </nav>
-        ) : null}
-        <nav aria-label="Navigasi seluler" className="flex flex-col gap-1 p-3">
-          {navItems.map((item) => {
-            const meta = NAV_META[item.url];
-            const Icon = meta?.icon ?? ChevronRight;
-            return (
-              <Link
-                key={`${item.url}-${item.label}`}
-                to={item.url as string}
-                target={item.open_in_new_tab ? "_blank" : undefined}
-                rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
-                onClick={() => handleDrawerOpenChange(false)}
-                className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-3 hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                activeProps={{ className: "bg-surface-selected" }}
-              >
-                <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{item.label}</span>
-                  {meta ? (
-                    <span className="block text-xs text-muted-foreground">{meta.description}</span>
-                  ) : null}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="mt-auto flex flex-col gap-2 border-t border-border p-4">
-          {user ? (
-            <>
-              {isOperator ? (
-                <Button asChild variant="outline" className="min-h-11 justify-start">
-                  <Link to="/operator" onClick={() => handleDrawerOpenChange(false)}>
-                    <ClipboardList className="size-4" aria-hidden="true" /> Tugas saya
+            {/* Pencarian & chat mobile (dipindah dari navbar supaya baris atas ringkas). */}
+            <div className="flex gap-2 px-4 pt-4">
+              {showSearch ? (
+                <Button
+                  variant="outline"
+                  className="min-h-11 flex-1 justify-start gap-2 text-muted-foreground"
+                  onClick={() => {
+                    setInstantClose(true);
+                    setOpen(false);
+                    setSearchOpen(true);
+                  }}
+                >
+                  <Search className="size-4 shrink-0" aria-hidden="true" />
+                  Cari produk
+                </Button>
+              ) : null}
+              {user ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="icon"
+                  className="min-h-11 min-w-11"
+                  aria-label="Chat produk"
+                >
+                  <Link to="/dashboard/chat" onClick={() => handleDrawerOpenChange(false)}>
+                    <MessagesSquare className="size-5" aria-hidden="true" />
                   </Link>
                 </Button>
               ) : null}
-              <Button asChild className="min-h-11 justify-start">
-                <Link to="/dashboard" onClick={() => handleDrawerOpenChange(false)}>
-                  <LayoutDashboard className="size-4" aria-hidden="true" /> Akun saya
-                </Link>
-              </Button>
-              <Button
-                variant="outline"
-                className="min-h-11 justify-start"
-                onClick={handleSignOut}
+            </div>
+            {user ? (
+              <Link
+                to="/dashboard"
+                onClick={() => handleDrawerOpenChange(false)}
+                className="m-4 flex min-h-14 items-center gap-3 rounded-lg bg-surface-selected p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <LogOut className="size-4" aria-hidden="true" /> Keluar
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button asChild className="min-h-11">
-                <Link
-                  to="/auth"
-                  search={{ mode: "daftar" }}
-                  onClick={() => handleDrawerOpenChange(false)}
-                >
-                  Daftar akun
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="min-h-11">
-                <Link to="/auth" onClick={() => handleDrawerOpenChange(false)}>
-                  Masuk
-                </Link>
-              </Button>
-            </>
-          )}
-        </div>
+                <UserRound className="size-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{displayName}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+                </span>
+              </Link>
+            ) : (
+              <p className="px-4 py-4 text-sm text-muted-foreground">
+                Masuk untuk memesan dan memantau pesanan.
+              </p>
+            )}
+            {user ? (
+              <nav
+                aria-label="Menu akun"
+                className="grid grid-cols-2 gap-2 border-b border-border px-4 pb-4"
+              >
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link
+                    to="/dashboard/pesanan"
+                    search={{ filter: "all" }}
+                    onClick={() => handleDrawerOpenChange(false)}
+                  >
+                    Pesanan
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link to="/dashboard/produk-saya" onClick={() => handleDrawerOpenChange(false)}>
+                    Produk dibeli
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" className="min-h-11">
+                  <Link to="/dashboard/notifikasi" onClick={() => handleDrawerOpenChange(false)}>
+                    Notifikasi
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" className="min-h-11">
+                  <Link to="/dashboard/pengaturan" onClick={() => handleDrawerOpenChange(false)}>
+                    Pengaturan
+                  </Link>
+                </Button>
+              </nav>
+            ) : null}
+            <nav aria-label="Threads dan marketplace" className="flex flex-col gap-1 p-3">
+              <Link
+                to="/dashboard"
+                aria-current={threadsActive ? "page" : undefined}
+                activeOptions={{ exact: true }}
+                onClick={() => handleDrawerOpenChange(false)}
+                className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-surface-selected aria-[current=page]:underline"
+              >
+                <AtSign className="size-5 shrink-0 text-primary" aria-hidden="true" /> Threads
+              </Link>
+              {navItems
+                .filter(({ url }) => url !== "/dashboard")
+                .map((item) => {
+                  const meta = NAV_META[item.url];
+                  const Icon = meta?.icon ?? ChevronRight;
+                  return (
+                    <Link
+                      key={`${item.url}-${item.label}`}
+                      to={item.url as string}
+                      target={item.open_in_new_tab ? "_blank" : undefined}
+                      rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
+                      onClick={() => handleDrawerOpenChange(false)}
+                      className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-3 hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      activeProps={{ className: "bg-surface-selected" }}
+                    >
+                      <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold">{item.label}</span>
+                        {meta ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {meta.description}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  );
+                })}
+            </nav>
+            <div className="mt-auto flex flex-col gap-2 border-t border-border p-4">
+              {user ? (
+                <>
+                  {isOperator ? (
+                    <Button asChild variant="outline" className="min-h-11 justify-start">
+                      <Link to="/operator" onClick={() => handleDrawerOpenChange(false)}>
+                        <ClipboardList className="size-4" aria-hidden="true" /> Tugas saya
+                      </Link>
+                    </Button>
+                  ) : null}
+                  <Button asChild className="min-h-11 justify-start">
+                    <Link to="/dashboard" onClick={() => handleDrawerOpenChange(false)}>
+                      <LayoutDashboard className="size-4" aria-hidden="true" /> Akun saya
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="min-h-11 justify-start"
+                    onClick={handleSignOut}
+                  >
+                    <LogOut className="size-4" aria-hidden="true" /> Keluar
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button asChild className="min-h-11">
+                    <Link
+                      to="/auth"
+                      search={{ mode: "daftar" }}
+                      onClick={() => handleDrawerOpenChange(false)}
+                    >
+                      Daftar akun
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="min-h-11">
+                    <Link to="/auth" onClick={() => handleDrawerOpenChange(false)}>
+                      Masuk
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </div>
           </>
         )}
       </MobileNavDrawer>

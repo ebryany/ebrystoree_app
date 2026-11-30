@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BellRing,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -17,6 +16,7 @@ import {
   MessageSquarePlus,
   MessagesSquare,
   Phone,
+  Pencil,
   ReceiptText,
   UserRound,
   Wallet,
@@ -24,7 +24,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { AvatarUploader } from "@/components/ebry/avatar-uploader";
+import { AuthorAvatar } from "@/components/threads/thread-card";
+import { ThreadsOnlineSetting } from "@/components/threads/threads-online";
+import { ThreadsProfileEditor } from "@/components/threads/threads-profile-editor";
 import { CardSkeleton, ErrorState } from "@/components/ebry/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,20 +46,20 @@ import {
   getCustomerSummary,
   getMyCredit,
   getMyProfile,
-  updateMyAvatar,
   updateMyProfile,
 } from "@/lib/orders.functions";
-import { cn } from "@/lib/utils";
+import { getPublicCreatorProfile, getSocialBootstrap } from "@/lib/social-threads.functions";
+import { cn, isRenderableImageUrl } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/pengaturan")({
   head: () => ({
     meta: [
-      { title: "Profil Saya — Ebrystore" },
+      { title: "Pengaturan Threads | Ebrystore" },
       {
         name: "description",
         content: "Kelola nama, nomor telepon, dan keamanan akun Ebrystore Anda.",
       },
-      { property: "og:title", content: "Profil Saya — Ebrystore" },
+      { property: "og:title", content: "Pengaturan Threads | Ebrystore" },
       { property: "og:description", content: "Perbarui data profil dan kata sandi akun Anda." },
       { property: "og:type", content: "website" },
       { property: "twitter:card", content: "summary" },
@@ -210,7 +212,23 @@ function ProfilSaya() {
   const fetchSummary = useServerFn(getCustomerSummary);
   const fetchCredit = useServerFn(getMyCredit);
   const saveProfile = useServerFn(updateMyProfile);
-  const saveAvatar = useServerFn(updateMyAvatar);
+  const fetchSocial = useServerFn(getSocialBootstrap);
+  const fetchCreator = useServerFn(getPublicCreatorProfile);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const socialQ = useQuery({
+    queryKey: ["social-bootstrap"],
+    queryFn: () => fetchSocial({}),
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
+  const handle = socialQ.data?.me?.handle;
+  const creatorQ = useQuery({
+    queryKey: ["my-threads-profile", handle ?? ""],
+    queryFn: () => fetchCreator({ data: { handle: handle! } }),
+    enabled: Boolean(handle),
+  });
+  const creator = creatorQ.data?.creator ?? socialQ.data?.me;
+  const banner = creator?.bannerUrl;
 
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["my-profile"],
@@ -272,17 +290,6 @@ function ProfilSaya() {
     onError: (err: any) => toast.error(err?.message ?? "Kata sandi gagal diperbarui."),
   });
 
-  async function handleAvatarChange(url: string) {
-    const res: any = await saveAvatar({ data: { avatarUrl: url } });
-    if (!res?.ok) {
-      toast.error(res?.error ?? "Foto profil gagal disimpan.");
-      return;
-    }
-    await queryClient.invalidateQueries({ queryKey: ["my-profile"] });
-    await queryClient.invalidateQueries({ queryKey: ["customer-summary"] });
-    toast.success(url ? "Foto profil diperbarui." : "Foto profil dihapus.");
-  }
-
   async function handleSignOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -294,10 +301,6 @@ function ProfilSaya() {
     setDraft(target === "name" ? fullName : target === "phone" ? phone : "");
     setEditing(target);
   }
-
-  const joined = profile?.created_at
-    ? new Date(profile.created_at).toLocaleDateString("id-ID", { month: "long", year: "numeric" })
-    : null;
 
   // Pintasan akun: ditampilkan sebagai kartu kecil geser horizontal (angka hanya bila ada datanya).
   const shortcuts: { to: string; icon: LucideIcon; label: string; meta?: string }[] = [
@@ -326,51 +329,113 @@ function ProfilSaya() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
-      {/* Bar atas: kembali + judul. Tombol bulat mengikuti referensi. */}
-      <header className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">
+      <header className="flex items-start gap-3 sm:gap-4">
         <Link
-          to="/dashboard"
-          aria-label="Kembali ke beranda akun"
-          className="grid size-11 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          to="/dashboard/profil"
+          aria-label="Kembali ke profil Threads"
+          className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronLeft className="size-5" aria-hidden="true" />
         </Link>
-        <h1 className="text-center text-base font-bold">Profil saya</h1>
-        <span aria-hidden="true" />
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Pengaturan</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Kelola profil Threads, privasi, dan akun Ebrystore.
+          </p>
+        </div>
       </header>
+
+      <section
+        aria-labelledby="threads-profile-heading"
+        className="relative overflow-hidden rounded-2xl border border-border bg-card"
+      >
+        <div className="relative h-24 border-b border-border bg-surface-selected sm:h-32">
+          {isRenderableImageUrl(banner) ? (
+            <img
+              src={banner}
+              alt=""
+              className="size-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : null}
+        </div>
+        <div className="px-4 pb-4 sm:px-5">
+          {creator ? (
+            <div className="relative -mt-6 flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                <AuthorAvatar
+                  displayName={creator.displayName}
+                  avatarUrl={creator.avatarUrl}
+                  size="lg"
+                />
+                <h2 id="threads-profile-heading" className="mt-2 text-lg font-bold wrap-anywhere">
+                  {creator.displayName}
+                </h2>
+                <p className="text-sm text-muted-foreground wrap-anywhere">@{creator.handle}</p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                data-profile-editor-trigger
+                className="min-h-11"
+                onClick={() => setEditorOpen(true)}
+                disabled={creatorQ.isPending}
+              >
+                <Pencil aria-hidden="true" /> Edit profil
+              </Button>
+            </div>
+          ) : (
+            <div className="pt-4">
+              <h2 id="threads-profile-heading" className="font-semibold">
+                Profil Threads
+              </h2>
+              {socialQ.isPending ? (
+                <p role="status" className="mt-1 text-sm text-muted-foreground">
+                  Memuat profil…
+                </p>
+              ) : (
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-muted-foreground">Profil Threads belum bisa dimuat.</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => void socialQ.refetch()}
+                  >
+                    Coba lagi
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+      {creator ? (
+        <ThreadsProfileEditor creator={creator} open={editorOpen} onOpenChange={setEditorOpen} />
+      ) : null}
+
+      <section aria-labelledby="privacy-heading">
+        <h2 id="privacy-heading" className="mb-2 px-1 text-sm font-bold">
+          Privasi Threads
+        </h2>
+        <div className="rounded-2xl border border-border bg-card">
+          <ThreadsOnlineSetting />
+        </div>
+      </section>
 
       {isPending ? <CardSkeleton rows={3} /> : null}
       {error ? <ErrorState onRetry={() => refetch()} /> : null}
 
       {data ? (
         <>
-          <section aria-label="Identitas" className="flex flex-col items-center text-center">
-            <AvatarUploader
-              variant="centered"
-              value={profile?.avatar_url ?? null}
-              userId={profile?.id ?? user?.id ?? ""}
-              name={fullName || email || null}
-              onChange={handleAvatarChange}
-            />
-            <p className="mt-3 max-w-full truncate text-xl font-bold text-foreground">
-              {fullName || "Pengguna Ebrystore"}
-            </p>
-            {joined ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <CalendarDays className="size-3.5" aria-hidden="true" />
-                Bergabung {joined}
-              </p>
-            ) : null}
-          </section>
-
           <section aria-labelledby="info-heading">
-            <h2 id="info-heading" className="sr-only">
-              Data diri
+            <h2 id="info-heading" className="mb-2 px-1 text-sm font-bold">
+              Akun Ebrystore
             </h2>
             <ul className="overflow-hidden rounded-2xl border border-border bg-card">
               <InfoRow
                 icon={UserRound}
-                label="Nama lengkap"
+                label="Nama untuk transaksi"
                 value={fullName}
                 placeholder="Tambahkan nama"
                 onEdit={() => openEdit("name")}

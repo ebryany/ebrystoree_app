@@ -203,6 +203,7 @@ function ReelPlayerCard({
       <div className="absolute bottom-24 right-2.5 z-10 flex flex-col items-center gap-3">
         <div className="relative">
           <AuthorAvatar
+            authorId={post.author.id}
             displayName={post.author.displayName}
             avatarUrl={post.author.avatarUrl}
             size="md"

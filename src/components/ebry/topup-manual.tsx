@@ -99,7 +99,7 @@ function ManualTopupStatus({
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="flex items-start justify-between gap-3 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 p-4">
           <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground">Nominal isi saldo</p>
             <p className="mt-1 text-3xl font-bold tabular-nums tracking-tight">
@@ -122,16 +122,29 @@ function ManualTopupStatus({
             ) : (
               <Clock className="size-3.5" aria-hidden="true" />
             )}
-            {phase === "paid" ? "Berhasil" : failed ? (phase === "expired" ? "Kedaluwarsa" : "Ditolak") : "Diproses"}
+            {phase === "paid"
+              ? "Berhasil"
+              : failed
+                ? phase === "expired"
+                  ? "Kedaluwarsa"
+                  : "Ditolak"
+                : "Diproses"}
           </span>
         </div>
 
-        <div className="mx-5 rounded-lg border border-border bg-muted/40 p-4" role="status" aria-live="polite">
+        <div
+          className="mx-5 rounded-lg border border-border bg-muted/40 p-4"
+          role="status"
+          aria-live="polite"
+        >
           <p className="text-sm font-semibold">{heading}</p>
           <p className="mt-1 text-sm text-muted-foreground">{body}</p>
 
           {/* Progres 4 langkah; label ringkas agar muat di layar 320px. */}
-          <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Progres isi saldo">
+          <ol
+            className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-1.5"
+            aria-label="Progres isi saldo"
+          >
             {STEPS.map((step, i) => {
               const done = i < current;
               const active = i === current && !failed;
@@ -184,7 +197,7 @@ function ManualTopupStatus({
         </dl>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-wrap gap-2">
         {phase === "review" ? (
           <Button
             variant="outline"
@@ -308,7 +321,7 @@ export function ManualTopupInstructions({
     <div className="space-y-4">
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         {/* Nominal: informasi terpenting, bisa disalin tanpa titik/Rp. */}
-        <div className="flex items-end justify-between gap-3 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3 p-4">
           <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground">Total transfer</p>
             <p className="mt-1 text-3xl font-bold tabular-nums tracking-tight">
@@ -320,10 +333,14 @@ export function ManualTopupInstructions({
 
         {/* Rekening tujuan dikelompokkan sebagai satu blok. */}
         <div className="mx-5 rounded-lg border border-border bg-muted/40 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold">{method.name}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 text-sm font-semibold wrap-anywhere">{method.name}</p>
             <span className="text-xs text-muted-foreground">
-              {method.type === "bank" ? "Transfer bank" : method.type === "ewallet" ? "E-wallet" : "Transfer"}
+              {method.type === "bank"
+                ? "Transfer bank"
+                : method.type === "ewallet"
+                  ? "E-wallet"
+                  : "Transfer"}
             </span>
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
@@ -364,31 +381,31 @@ export function ManualTopupInstructions({
       </p>
 
       <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="topup-sender">Nama pengirim</Label>
-            <Input
-              id="topup-sender"
-              maxLength={100}
-              value={sender}
-              onChange={(e) => setSender(e.target.value)}
-              className="min-h-11"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="topup-proof">Bukti transfer</Label>
-            <Input
-              id="topup-proof"
-              type="file"
-              accept={ACCEPT.join(",")}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="min-h-11"
-            />
-            <p className="text-xs text-muted-foreground">JPG, PNG, WEBP, atau PDF maks 5 MB.</p>
-          </div>
-          <Button className="min-h-11 w-full sm:w-auto" disabled={busy} onClick={() => void send()}>
-            {busy ? "Mengirim…" : "Kirim bukti transfer"}
-          </Button>
+        <div className="space-y-1.5">
+          <Label htmlFor="topup-sender">Nama pengirim</Label>
+          <Input
+            id="topup-sender"
+            maxLength={100}
+            value={sender}
+            onChange={(e) => setSender(e.target.value)}
+            className="min-h-11"
+          />
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="topup-proof">Bukti transfer</Label>
+          <Input
+            id="topup-proof"
+            type="file"
+            accept={ACCEPT.join(",")}
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="min-h-11"
+          />
+          <p className="text-xs text-muted-foreground">JPG, PNG, WEBP, atau PDF maks 5 MB.</p>
+        </div>
+        <Button className="min-h-11 w-full sm:w-auto" disabled={busy} onClick={() => void send()}>
+          {busy ? "Mengirim…" : "Kirim bukti transfer"}
+        </Button>
+      </div>
 
       <Button variant="ghost" className="min-h-11" onClick={onNew}>
         Buat isi saldo baru
