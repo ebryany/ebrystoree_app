@@ -14,13 +14,24 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { confirmDigitalReceipt, getMyDigitalReceipt } from "@/lib/orders.functions";
+import { StockCodeAccess } from "./stock-code-access";
+
+const supplierMessage: Record<string, string> = {
+  awaiting_approval: "Pembayaran sudah terverifikasi. Kami sedang menyiapkan produk Anda.",
+  approved: "Produk Anda sedang diproses. Muat ulang status untuk melihat perkembangannya.",
+  processing: "Kami sedang menunggu hasil produk. Muat ulang status untuk mengecek ketersediaannya.",
+  review: "Pesanan sedang diperiksa. Hasil produk belum bisa dibuka.",
+  ready: "Produk siap dibuka. Periksa hasilnya sebelum mengonfirmasi penerimaan.",
+};
 
 export function DigitalReceiptPanel({
   orderId,
   onConfirmed,
+  entitlementId,
 }: {
   orderId: string;
   onConfirmed: () => Promise<void>;
+  entitlementId?: string;
 }) {
   const fetchReceipt = useServerFn(getMyDigitalReceipt);
   const confirmReceipt = useServerFn(confirmDigitalReceipt);
@@ -55,9 +66,19 @@ export function DigitalReceiptPanel({
 
   if (!isPending && !error && !data?.error && !data?.receipt) return null;
   const receipt = data?.receipt;
+  const progress = data?.supplierProgress;
+  const message = progress ? supplierMessage[progress] : null;
   return (
     <section className="rounded-xl border border-border bg-card p-5">
       <h2 className="font-semibold">Penerimaan produk</h2>
+      {message && !error && !data?.error ? (
+        <div className="mt-3 space-y-2">
+          <p className="text-sm text-muted-foreground" role="status">{message}</p>
+          {progress === "ready" && entitlementId ? (
+            <StockCodeAccess key={entitlementId} entitlementId={entitlementId} locked={false} />
+          ) : null}
+        </div>
+      ) : null}
       {isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
           Memuat status penerimaan…
@@ -81,10 +102,12 @@ export function DigitalReceiptPanel({
         </p>
       ) : receipt ? (
         <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Periksa seluruh produk di pustaka sebelum mengonfirmasi. Mengunduh produk tidak otomatis
-            menyelesaikan pesanan. Dana seller ditahan sampai Anda mengonfirmasi penerimaan.
-          </p>
+          {!message ? (
+            <p className="text-sm text-muted-foreground">
+              Periksa seluruh produk di pustaka sebelum mengonfirmasi. Mengunduh produk tidak otomatis
+              menyelesaikan pesanan. Dana seller ditahan sampai Anda mengonfirmasi penerimaan.
+            </p>
+          ) : null}
           <ul className="space-y-2 text-sm">
             {receipt.items.map((item) => (
               <li key={item.item_id} className="flex flex-wrap justify-between gap-2">
@@ -102,9 +125,9 @@ export function DigitalReceiptPanel({
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="min-h-11">
+            {!message ? <Button asChild variant="outline" className="min-h-11">
               <Link to="/dashboard/produk-saya">Periksa produk saya</Link>
-            </Button>
+            </Button> : null}
             <Button
               className="min-h-11"
               disabled={busy || !receipt.can_confirm}

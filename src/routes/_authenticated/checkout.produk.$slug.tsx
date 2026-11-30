@@ -98,7 +98,8 @@ function CheckoutProduk() {
   const uniqueStock = (p as { delivery_mode?: string }).delivery_mode === "unique";
   const codeDelivery = (p as { delivery_mode?: string }).delivery_mode === "code";
   const stock = Number((p as { available_stock?: number }).available_stock ?? 0);
-  const soldOut = (uniqueStock || codeDelivery) && stock < 1;
+  const supplier = typeof p.supplierAvailable === "boolean";
+  const soldOut = supplier ? !p.supplierAvailable : (uniqueStock || codeDelivery) && stock < 1;
   const maxQty = uniqueStock || codeDelivery ? 1 : 10;
   const store = (p as any).stores as { name: string; slug: string; is_platform: boolean } | null;
   // Produk bervariasi wajib memilih satu; tanpa param valid jatuh ke variasi pertama
@@ -194,7 +195,7 @@ function CheckoutProduk() {
             <span className="text-muted-foreground/50" aria-hidden="true">
               →
             </span>
-            <StepChip index={3} label="Unduh file" />
+            <StepChip index={3} label={supplier ? "Akses produk" : "Unduh file"} />
           </ol>
         </div>
       </div>
@@ -269,7 +270,7 @@ function CheckoutProduk() {
                   ) : null}
                   <Badge variant="outline" className="gap-1">
                     <Zap className="size-3" aria-hidden="true" />
-                    Akses instan
+                    {supplier ? "Diproses setelah pembayaran" : "Akses instan"}
                   </Badge>
                 </div>
               </div>
@@ -281,7 +282,11 @@ function CheckoutProduk() {
               <div>
                 <Label htmlFor="qty">Jumlah lisensi</Label>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {uniqueStock
+                  {supplier
+                    ? soldOut
+                      ? "Produk ini belum bisa dipesan. Coba lagi nanti."
+                      : "Satu unit per pesanan. Produk diproses setelah pembayaran terverifikasi."
+                    : uniqueStock
                     ? soldOut
                       ? "Stok berkas habis untuk saat ini."
                       : `Produk stok unik: 1 berkas khusus per pesanan. Sisa stok ${stock}.`
@@ -350,7 +355,9 @@ function CheckoutProduk() {
               title="Transaksi aman"
               desc="Verifikasi pembayaran oleh admin."
             />
-            <Assurance icon={Download} title="5 unduhan" desc="Berlaku 365 hari sejak aktif." />
+            {supplier ? (
+              <Assurance icon={Download} title="Akses dari detail pesanan" desc="Buka produk setelah hasil siap." />
+            ) : <Assurance icon={Download} title="5 unduhan" desc="Berlaku 365 hari sejak aktif." />}
             <Assurance icon={BadgeCheck} title="Harga final" desc="Dihitung ulang di server." />
           </ul>
         </div>

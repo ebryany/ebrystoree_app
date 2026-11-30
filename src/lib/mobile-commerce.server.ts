@@ -1287,6 +1287,11 @@ export async function handleMobileCommerceRoute(
     const { data: result, error } = await auth.context.supabase.rpc("get_my_stock_code", {
       _entitlement_id: entIdRes.data,
     });
+    if (error?.message === "DELIVERY_NOT_READY" || error?.message === "INVALID_STATE") {
+      const { readLhieCode } = await import("./lhie-runtime.server");
+      const code = await readLhieCode(auth.context.userId, entIdRes.data);
+      if (code) return h.ok({ code });
+    }
     if (error) return h.err("STOCK_CODE_DENIED", tx.rpcErrorMessage(error.message), 400);
     return h.ok({ code: (result as { code: string }).code });
   }

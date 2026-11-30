@@ -90,4 +90,27 @@ describe("shared public catalog readers", () => {
     expect(q.is).toHaveBeenCalledWith("deleted_at", null);
     expect(result.items[0].image_url).toBeNull();
   });
+
+  it("preserves local code stock if the supplier status RPC is missing or unavailable", async () => {
+    const localStock = { id: "p", delivery_mode: "code", available_stock: 3 };
+    const q = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: localStock, error: null }),
+    };
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { code: "57014" } })
+      .mockResolvedValueOnce({ data: false, error: null });
+    mocks.client.mockReturnValue({ from: vi.fn(() => q), rpc });
+    expect((await readCatalogProduct({ slug: "product" })).product).toMatchObject({
+      supplierAvailable: null,
+      available_stock: 3,
+    });
+    expect((await readCatalogProduct({ slug: "product" })).product).toMatchObject({
+      supplierAvailable: false,
+      available_stock: 3,
+    });
+  });
 });

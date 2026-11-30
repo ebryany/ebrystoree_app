@@ -190,16 +190,26 @@ export async function readCatalogProduct(data: { slug: string }) {
     // Produk tanpa store_id adalah produk platform: tampilkan sebagai toko resmi.
     const { loadStoreCard } = await import("./store-card.server");
     const { seller, sellerStats } = await loadStoreCard(supabase, rest.store_id ?? null);
-
     return {
       product: { ...rest, variants, seller, sellerStats },
       error: null,
     };
   };
 
-  if (process.env.VITEST) return load();
-  return getOrLoad("catalog:product", data.slug, 15_000, load, {
-    maxEntries: 128,
-    shouldCache: (v) => v.error === null && v.product !== null,
-  });
+  const detail = process.env.VITEST
+    ? await load()
+    : await getOrLoad("catalog:product", data.slug, 15_000, load, {
+        maxEntries: 128,
+        shouldCache: (v) => v.error === null && v.product !== null,
+      });
+  if (!detail.product) return { product: null, error: detail.error };
+  let supplierAvailable: boolean | null = null;
+  if (detail.product.delivery_mode === "code") {
+    const { createPublicClient } = await import("./supabase-public.server");
+    const availability = await createPublicClient().rpc("lhie_product_available", {
+      _product_id: detail.product.id,
+    });
+    supplierAvailable = availability.error ? null : availability.data;
+  }
+  return { product: { ...detail.product, supplierAvailable }, error: null };
 }

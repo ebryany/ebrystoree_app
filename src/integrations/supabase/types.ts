@@ -3711,6 +3711,25 @@ export type Database = {
         Returns: Json
       }
       claim_stock_code: { Args: { _entitlement_id: string }; Returns: string }
+      approve_lhie_purchase: { Args: { _actor_id: string; _order_id: string; _amount_idr: string; _credential: string }; Returns: undefined }
+      claim_lhie_job: { Args: { _order_id: string; _credential: string }; Returns: Json }
+      begin_lhie_purchase: { Args: { _order_id: string; _lease: string }; Returns: boolean }
+      finish_lhie_job: {
+        Args: { _order_id: string; _lease: string; _result: string; _supplier_order_id?: string;
+          _invoice?: string; _unit_id?: string; _ciphertext?: string; _retry_after?: number; _reason?: string }
+        Returns: boolean
+      }
+      read_lhie_delivery: { Args: { _buyer_id: string; _entitlement_id: string }; Returns: string | null }
+      lhie_order_progress: { Args: { _order_id: string }; Returns: string | null }
+      lhie_product_available: { Args: { _product_id: string }; Returns: boolean | null }
+      lhie_next_work: { Args: Record<string, never>; Returns: Json }
+      lhie_record_availability: {
+        Args: { _product_id: string; _lhie_product_id: string; _max_cost_idr: string; _available: boolean; _checked_at: string }
+        Returns: undefined
+      }
+      lhie_record_quote: { Args: { _order_id: string; _amount_idr: string; _credential: string; _generation: string }; Returns: boolean }
+      lhie_admin_config: { Args: { _actor_id: string; _paused?: boolean; _product_id?: string; _lhie_product_id?: string; _max_cost_idr?: string }; Returns: undefined }
+      lhie_admin_state: { Args: { _actor_id: string; _order_id?: string }; Returns: Json }
       complete_withdrawal: { Args: { _note?: string | null; _withdrawal_id: string }; Returns: Json }
       confirm_digital_receipt: { Args: { _order_id: string }; Returns: Json }
       consume_download: {

@@ -98,6 +98,7 @@ import { Route as AuthenticatedAdminSellerJasaRouteImport } from './routes/_auth
 import { Route as AuthenticatedAdminSellerLaporanRouteImport } from './routes/_authenticated/admin/seller.laporan'
 import { Route as AuthenticatedAdminSellerProdukRouteImport } from './routes/_authenticated/admin/seller.produk'
 import { Route as AuthenticatedAdminSettingsSecurityRouteImport } from './routes/_authenticated/admin/settings.security'
+import { Route as AuthenticatedAdminSettingsSupplierRouteImport } from './routes/_authenticated/admin/settings.supplier'
 import { Route as AuthenticatedAdminSettingsTransactionsRouteImport } from './routes/_authenticated/admin/settings.transactions'
 import { Route as AuthenticatedAdminSettingsWebsiteRouteImport } from './routes/_authenticated/admin/settings.website'
 import { Route as AuthenticatedAdminTasksIndexRouteImport } from './routes/_authenticated/admin/tasks.index'
@@ -122,6 +123,7 @@ import { Route as ApiMobileV1SplatRouteImport } from './routes/api/mobile/v1/$'
 import { Route as ApiPublicAnalyticsTrackRouteImport } from './routes/api/public/analytics/track'
 import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/public/catalog-image.$'
 import { Route as ApiPublicJobsEmailDispatchRouteImport } from './routes/api/public/jobs/email-dispatch'
+import { Route as ApiPublicJobsLhieFulfillmentRouteImport } from './routes/api/public/jobs/lhie-fulfillment'
 import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/public/jobs/push-dispatch'
 import { Route as ApiPublicJobsShopeepayReconcileRouteImport } from './routes/api/public/jobs/shopeepay-reconcile'
 import { Route as ApiPublicJobsTelegramDispatchRouteImport } from './routes/api/public/jobs/telegram-dispatch'
@@ -625,6 +627,12 @@ const AuthenticatedAdminSettingsSecurityRoute =
     path: '/settings/security',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminSettingsSupplierRoute =
+  AuthenticatedAdminSettingsSupplierRouteImport.update({
+    id: '/settings/supplier',
+    path: '/settings/supplier',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminSettingsTransactionsRoute =
   AuthenticatedAdminSettingsTransactionsRouteImport.update({
     id: '/settings/transactions',
@@ -765,6 +773,12 @@ const ApiPublicJobsEmailDispatchRoute =
   ApiPublicJobsEmailDispatchRouteImport.update({
     id: '/api/public/jobs/email-dispatch',
     path: '/api/public/jobs/email-dispatch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsLhieFulfillmentRoute =
+  ApiPublicJobsLhieFulfillmentRouteImport.update({
+    id: '/api/public/jobs/lhie-fulfillment',
+    path: '/api/public/jobs/lhie-fulfillment',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicJobsPushDispatchRoute =
@@ -918,6 +932,7 @@ export interface FileRoutesByFullPath {
   '/admin/seller/laporan': typeof AuthenticatedAdminSellerLaporanRoute
   '/admin/seller/produk': typeof AuthenticatedAdminSellerProdukRoute
   '/admin/settings/security': typeof AuthenticatedAdminSettingsSecurityRoute
+  '/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
   '/admin/settings/website': typeof AuthenticatedAdminSettingsWebsiteRoute
   '/admin/tasks/$id': typeof AuthenticatedAdminTasksIdRoute
@@ -936,6 +951,7 @@ export interface FileRoutesByFullPath {
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
+  '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -1037,6 +1053,7 @@ export interface FileRoutesByTo {
   '/admin/seller/laporan': typeof AuthenticatedAdminSellerLaporanRoute
   '/admin/seller/produk': typeof AuthenticatedAdminSellerProdukRoute
   '/admin/settings/security': typeof AuthenticatedAdminSettingsSecurityRoute
+  '/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
   '/admin/settings/website': typeof AuthenticatedAdminSettingsWebsiteRoute
   '/admin/tasks/$id': typeof AuthenticatedAdminTasksIdRoute
@@ -1055,6 +1072,7 @@ export interface FileRoutesByTo {
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
+  '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -1165,6 +1183,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/seller/laporan': typeof AuthenticatedAdminSellerLaporanRoute
   '/_authenticated/admin/seller/produk': typeof AuthenticatedAdminSellerProdukRoute
   '/_authenticated/admin/settings/security': typeof AuthenticatedAdminSettingsSecurityRoute
+  '/_authenticated/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/_authenticated/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
   '/_authenticated/admin/settings/website': typeof AuthenticatedAdminSettingsWebsiteRoute
   '/_authenticated/admin/tasks/$id': typeof AuthenticatedAdminTasksIdRoute
@@ -1183,6 +1202,7 @@ export interface FileRoutesById {
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
+  '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -1293,6 +1313,7 @@ export interface FileRouteTypes {
     | '/admin/seller/laporan'
     | '/admin/seller/produk'
     | '/admin/settings/security'
+    | '/admin/settings/supplier'
     | '/admin/settings/transactions'
     | '/admin/settings/website'
     | '/admin/tasks/$id'
@@ -1311,6 +1332,7 @@ export interface FileRouteTypes {
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
     | '/api/public/jobs/email-dispatch'
+    | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
@@ -1412,6 +1434,7 @@ export interface FileRouteTypes {
     | '/admin/seller/laporan'
     | '/admin/seller/produk'
     | '/admin/settings/security'
+    | '/admin/settings/supplier'
     | '/admin/settings/transactions'
     | '/admin/settings/website'
     | '/admin/tasks/$id'
@@ -1430,6 +1453,7 @@ export interface FileRouteTypes {
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
     | '/api/public/jobs/email-dispatch'
+    | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
@@ -1539,6 +1563,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/seller/laporan'
     | '/_authenticated/admin/seller/produk'
     | '/_authenticated/admin/settings/security'
+    | '/_authenticated/admin/settings/supplier'
     | '/_authenticated/admin/settings/transactions'
     | '/_authenticated/admin/settings/website'
     | '/_authenticated/admin/tasks/$id'
@@ -1557,6 +1582,7 @@ export interface FileRouteTypes {
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
     | '/api/public/jobs/email-dispatch'
+    | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
@@ -1618,6 +1644,7 @@ export interface RootRouteChildren {
   ApiPublicAnalyticsTrackRoute: typeof ApiPublicAnalyticsTrackRoute
   ApiPublicCatalogImageSplatRoute: typeof ApiPublicCatalogImageSplatRoute
   ApiPublicJobsEmailDispatchRoute: typeof ApiPublicJobsEmailDispatchRoute
+  ApiPublicJobsLhieFulfillmentRoute: typeof ApiPublicJobsLhieFulfillmentRoute
   ApiPublicJobsPushDispatchRoute: typeof ApiPublicJobsPushDispatchRoute
   ApiPublicJobsShopeepayReconcileRoute: typeof ApiPublicJobsShopeepayReconcileRoute
   ApiPublicJobsTelegramDispatchRoute: typeof ApiPublicJobsTelegramDispatchRoute
@@ -2257,6 +2284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsSecurityRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/settings/supplier': {
+      id: '/_authenticated/admin/settings/supplier'
+      path: '/settings/supplier'
+      fullPath: '/admin/settings/supplier'
+      preLoaderRoute: typeof AuthenticatedAdminSettingsSupplierRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/settings/transactions': {
       id: '/_authenticated/admin/settings/transactions'
       path: '/settings/transactions'
@@ -2425,6 +2459,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsEmailDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/lhie-fulfillment': {
+      id: '/api/public/jobs/lhie-fulfillment'
+      path: '/api/public/jobs/lhie-fulfillment'
+      fullPath: '/api/public/jobs/lhie-fulfillment'
+      preLoaderRoute: typeof ApiPublicJobsLhieFulfillmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/push-dispatch': {
       id: '/api/public/jobs/push-dispatch'
       path: '/api/public/jobs/push-dispatch'
@@ -2536,6 +2577,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminSellerLaporanRoute: typeof AuthenticatedAdminSellerLaporanRoute
   AuthenticatedAdminSellerProdukRoute: typeof AuthenticatedAdminSellerProdukRoute
   AuthenticatedAdminSettingsSecurityRoute: typeof AuthenticatedAdminSettingsSecurityRoute
+  AuthenticatedAdminSettingsSupplierRoute: typeof AuthenticatedAdminSettingsSupplierRoute
   AuthenticatedAdminSettingsTransactionsRoute: typeof AuthenticatedAdminSettingsTransactionsRoute
   AuthenticatedAdminSettingsWebsiteRoute: typeof AuthenticatedAdminSettingsWebsiteRoute
   AuthenticatedAdminTasksIdRoute: typeof AuthenticatedAdminTasksIdRoute
@@ -2576,6 +2618,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminSellerProdukRoute: AuthenticatedAdminSellerProdukRoute,
     AuthenticatedAdminSettingsSecurityRoute:
       AuthenticatedAdminSettingsSecurityRoute,
+    AuthenticatedAdminSettingsSupplierRoute:
+      AuthenticatedAdminSettingsSupplierRoute,
     AuthenticatedAdminSettingsTransactionsRoute:
       AuthenticatedAdminSettingsTransactionsRoute,
     AuthenticatedAdminSettingsWebsiteRoute:
@@ -2811,6 +2855,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAnalyticsTrackRoute: ApiPublicAnalyticsTrackRoute,
   ApiPublicCatalogImageSplatRoute: ApiPublicCatalogImageSplatRoute,
   ApiPublicJobsEmailDispatchRoute: ApiPublicJobsEmailDispatchRoute,
+  ApiPublicJobsLhieFulfillmentRoute: ApiPublicJobsLhieFulfillmentRoute,
   ApiPublicJobsPushDispatchRoute: ApiPublicJobsPushDispatchRoute,
   ApiPublicJobsShopeepayReconcileRoute: ApiPublicJobsShopeepayReconcileRoute,
   ApiPublicJobsTelegramDispatchRoute: ApiPublicJobsTelegramDispatchRoute,

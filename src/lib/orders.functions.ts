@@ -449,12 +449,16 @@ export const getMyDigitalReceipt = createServerFn({ method: "GET" })
   .validator((data: unknown) => z.object({ orderId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const helpers = await tx();
-    const { data: receipt, error } = await (context as Ctx).supabase.rpc("get_my_digital_receipt", {
+    const { data: receipt, error } = await context.supabase.rpc("get_my_digital_receipt", {
       _order_id: data.orderId,
     });
+    const { data: supplierProgress } = receipt && !error
+      ? await context.supabase.rpc("lhie_order_progress", { _order_id: data.orderId })
+      : { data: null };
     return {
       receipt: error ? null : (receipt as DigitalReceipt | null),
       error: error ? helpers.rpcErrorMessage(error.message) : null,
+      supplierProgress,
     };
   });
 
@@ -484,10 +488,17 @@ export const getMyStockCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ entitlementId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
     const helpers = await tx();
     const { data: result, error } = await (context as Ctx).supabase.rpc("get_my_stock_code", {
       _entitlement_id: data.entitlementId,
     });
+    if (error?.message === "DELIVERY_NOT_READY" || error?.message === "INVALID_STATE") {
+      const { readLhieCode } = await import("./lhie-runtime.server");
+      const code = await readLhieCode(context.userId, data.entitlementId);
+      if (code) return { ok: true as const, code };
+    }
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
     return { ok: true as const, code: (result as { code: string }).code };
   });

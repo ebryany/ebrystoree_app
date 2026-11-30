@@ -225,6 +225,13 @@ export const adminNav: AdminNavGroup[] = [
         permission: "settings.view",
         available: true,
       },
+      {
+        to: "/admin/settings/supplier",
+        label: "Supplier Lhie Store",
+        icon: Settings,
+        permission: "settings.manage",
+        available: true,
+      },
     ],
   },
   {

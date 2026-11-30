@@ -15,6 +15,8 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
   INVALID_IDEMPOTENCY_KEY: "Permintaan checkout tidak valid.",
   PRODUCT_UNAVAILABLE: "Produk tidak tersedia atau sudah tidak diterbitkan.",
   OUT_OF_STOCK: "Stok produk ini sudah habis. Silakan pilih produk lain atau hubungi kami.",
+  SUPPLIER_UNAVAILABLE: "Produk ini belum bisa dipesan. Coba lagi nanti.",
+  INVALID_SUPPLIER_QUANTITY: "Produk ini hanya bisa dipesan satu unit.",
   VARIANT_UNAVAILABLE: "Variasi yang dipilih sudah tidak tersedia. Pilih variasi lain.",
   VARIANT_REQUIRED: "Pilih variasi produk terlebih dahulu.",
   VARIANT_UNSUPPORTED:

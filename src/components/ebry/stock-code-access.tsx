@@ -26,7 +26,7 @@ function CopyField({ label, value, secret = false }: { label: string; value: str
     <div>
       <p className="text-xs text-muted-foreground">{label}</p>
       <div className="mt-1 flex items-center gap-1 rounded-lg border border-border bg-background pl-3">
-        <span className="min-w-0 flex-1 select-all break-all py-2 font-mono text-sm">
+        <span className="min-w-0 flex-1 select-all whitespace-pre-wrap break-all py-2 font-mono text-sm">
           {shown ? value : "•".repeat(Math.min(12, value.length))}
         </span>
         {secret ? (

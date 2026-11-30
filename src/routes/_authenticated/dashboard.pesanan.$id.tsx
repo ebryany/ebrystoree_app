@@ -549,7 +549,7 @@ function DetailPesanan() {
           ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
             order.status,
           ) ? (
-            <DigitalReceiptPanel orderId={order.id} onConfirmed={refresh} />
+            <DigitalReceiptPanel orderId={order.id} onConfirmed={refresh} entitlementId={data.entitlements[0]?.id} />
           ) : null}
 
           {showProgress && order.order_type === "marketplace_service" ? (

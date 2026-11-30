@@ -1,0 +1,448 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { describe, expect, it, vi } from "vitest";
+import { decryptSecret } from "../crypto.server";
+import { runLhieJob, type LhieJob, type LhieJobStore } from "../lhie-fulfillment.server";
+import { createLhieStoreClient } from "../lhie-store.server";
+
+const modulePath = process.env["EBRY_PGLITE_MODULE"];
+const buyer = "10000000-0000-4000-8000-000000000001";
+const other = "10000000-0000-4000-8000-000000000002";
+const approver = "10000000-0000-4000-8000-000000000003";
+const sku = "10000000-0000-4000-8000-000000000004";
+const skuLocal = "10000000-0000-4000-8000-000000000005";
+const supplierOrder = "10000000-0000-4000-8000-000000000006";
+
+interface FixtureDb {
+  exec(sql: string): Promise<unknown>;
+  query<T = unknown>(sql: string, args?: unknown[]): Promise<{ rows: T[] }>;
+  close(): Promise<void>;
+}
+
+function definition(file: string, name: string) {
+  const text = readFileSync(`supabase/migrations/${file}`, "utf8");
+  const start = text.indexOf(`FUNCTION public.${name}(`);
+  const tag = text.slice(start).match(/\bAS (\$\w*\$)/)?.[1];
+  if (!tag || start < 0) throw new Error(`SQL fixture cannot find ${name}`);
+  const body = text.indexOf(`AS ${tag}`, start) + 3 + tag.length;
+  return `CREATE ${text.slice(start, text.indexOf(`${tag};`, body) + tag.length + 1)}`;
+}
+
+describe.skipIf(!modulePath)("Lhie pilot PostgreSQL fixture", () => {
+  it("runs checkout, all settlement paths, approval, persisted worker replay and owner-only delivery", async () => {
+    const { PGlite } = createRequire(import.meta.url)(modulePath!) as {
+      PGlite: new () => FixtureDb;
+    };
+    const db = new PGlite();
+    const scalar = async <T>(sql: string, args?: unknown[]) =>
+      (await db.query<{ r: T }>(sql, args)).rows[0]?.r;
+    const act = async (role: "fixture" | "authenticated" | "service_role", actor = "") => {
+      await db.exec(role === "fixture" ? "RESET ROLE" : `RESET ROLE; SET ROLE ${role}`);
+      await db.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [actor]);
+    };
+    try {
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 17).toString("base64"));
+      await db.exec(readFileSync("supabase/tests/lhie_pilot_fixture.sql", "utf8"));
+      await db.exec(
+        readFileSync("supabase/migrations/20261130120000_lhie_supplier_pilot.sql", "utf8"),
+      );
+      for (const [file, name] of [
+        ["20261003120000_marketplace_service_finance_dispatch.sql", "settle_gateway_payment"],
+        ["20261124120000_backend_security_hardening.sql", "verify_manual_payment"],
+        ["20261004170000_credit_autopay.sql", "apply_credit_to_order"],
+        ["20261002120000_digital_order_receipt.sql", "get_my_digital_receipt"],
+        ["20261002120000_digital_order_receipt.sql", "confirm_digital_receipt"],
+      ]) {
+        await db.exec(definition(file, name));
+      }
+      await db.query("INSERT INTO auth.users VALUES ($1),($2),($3)", [buyer, other, approver]);
+      await db.query("INSERT INTO profiles(id) VALUES ($1),($2)", [buyer, other]);
+      await db.query(
+        "INSERT INTO digital_products(id,name,slug) VALUES ($1,'Lhie','lhie'),($2,'Local','local')",
+        [sku, skuLocal],
+      );
+      const available = (id = sku) => scalar("SELECT public.lhie_product_available($1) AS r", [id]);
+      const credential = "a".repeat(64);
+      const replacement = "b".repeat(64);
+      const generation = () =>
+        scalar<string>("SELECT public.lhie_admin_state($1)->>'generation' AS r", [approver]);
+      const quote = (orderId: string, version: string | undefined) =>
+        scalar("SELECT public.lhie_record_quote($1,22000,$2,$3) AS r", [
+          orderId,
+          credential,
+          version,
+        ]);
+      const pause = (paused: boolean, actor = approver) =>
+        scalar("SELECT public.lhie_admin_config($1,$2) AS r", [actor, paused]);
+      const approve = (orderId: string, actor = approver, key = credential) =>
+        scalar("SELECT public.approve_lhie_purchase($1,$2,22000,$3) AS r", [actor, orderId, key]);
+      const claim = (orderId: string, key = credential) =>
+        scalar<LhieJob>("SELECT public.claim_lhie_job($1,$2) AS r", [orderId, key]);
+      const quoteAndApprove = async (orderId: string) => {
+        await act("service_role");
+        expect(await quote(orderId, await generation())).toBe(true);
+        await approve(orderId);
+      };
+      await act("authenticated", buyer);
+      await expect(pause(false)).rejects.toMatchObject({ code: "42501" });
+      await act("service_role");
+      await expect(pause(false, buyer)).rejects.toThrow("FORBIDDEN");
+      await expect(scalar("SELECT public.lhie_admin_state($1) AS r", [buyer])).rejects.toThrow(
+        "FORBIDDEN",
+      );
+      await expect(pause(false)).rejects.toThrow("SUPPLIER_UNAVAILABLE");
+      await scalar("SELECT public.lhie_admin_config($1,NULL,$2,'1234567',24000) AS r", [
+        approver,
+        sku,
+      ]);
+      expect(await available()).toBe(false);
+      expect(await available(skuLocal)).toBeNull();
+      await act("service_role");
+      await scalar(
+        "SELECT public.lhie_record_availability($1,'1234567',24000,true,now() - interval '6 minutes') AS r",
+        [sku],
+      );
+      await expect(pause(false)).rejects.toThrow("SUPPLIER_UNAVAILABLE");
+      await act("service_role");
+      await scalar("SELECT public.lhie_record_availability($1,'1234567',24000,true,now()) AS r", [
+        sku,
+      ]);
+      await pause(false);
+      await act("authenticated", buyer);
+      const checkout = (key: string, product = sku, qty = 1) =>
+        scalar<{ order_id: string; duplicate: boolean }>(
+          "SELECT public.create_digital_order($1,$2,$3) AS r",
+          [product, qty, key],
+        );
+      await expect(checkout("local-order", skuLocal)).rejects.toThrow("OUT_OF_STOCK");
+      await expect(checkout("multi-order", sku, 2)).rejects.toThrow("INVALID_SUPPLIER_QUANTITY");
+      const primary = (await checkout("gateway-fixture"))!.order_id;
+      await expect(checkout("second-order-blocked")).rejects.toThrow("SUPPLIER_UNAVAILABLE");
+      const setStatus = async (id: string, status: string) => {
+        await act("fixture");
+        await db.query("UPDATE orders SET status=$2 WHERE id=$1", [id, status]);
+        await act("authenticated", buyer);
+      };
+      // Release the single slot between fixture orders so each settlement path can be exercised below.
+      await setStatus(primary, "cancelled");
+      const saldo = (await checkout("balance-fixture"))!.order_id;
+      await setStatus(saldo, "cancelled");
+      const manual = (await checkout("manual-fixture"))!.order_id;
+      await setStatus(manual, "cancelled");
+      const inFlight = (await checkout("refund-race-fixture"))!.order_id;
+      expect(await checkout("gateway-fixture")).toEqual({
+        order_id: primary,
+        order_number: expect.any(String),
+        duplicate: true,
+      });
+      await expect(quote(primary, supplierOrder)).rejects.toMatchObject({ code: "42501" });
+      await expect(claim(primary)).rejects.toMatchObject({ code: "42501" });
+      await expect(db.exec("SELECT * FROM lhie_private.jobs")).rejects.toMatchObject({
+        code: "42501",
+      });
+
+      await act("fixture");
+      await db.query("UPDATE orders SET status='awaiting_payment' WHERE id IN ($1,$2,$3)", [
+        primary,
+        saldo,
+        manual,
+      ]);
+      await db.query(
+        "UPDATE lhie_private.product_mapping SET lhie_product_id = '8888888' WHERE product_id = $1",
+        [sku],
+      );
+      await db.query(
+        "INSERT INTO product_stock_codes(product_id,status,code) VALUES ($1,'available','synthetic-local')",
+        [sku],
+      );
+      await act("service_role");
+      expect(await claim(primary)).toBeNull();
+      await act("fixture");
+      const pay = `SELECT public.settle_gateway_payment(id,'gateway','synthetic-reference',expected_amount,'qris') AS r
+        FROM payments WHERE order_id = $1`;
+      expect(await scalar(pay, [primary])).toMatchObject({
+        payment_status: "paid",
+        stock_missing: 0,
+      });
+      expect(await scalar(pay, [primary])).toMatchObject({ already_settled: true });
+      expect(await scalar(pay, [inFlight])).toMatchObject({ payment_status: "paid" });
+      await db.query(
+        "INSERT INTO credit_ledger(user_id,direction,amount) VALUES ($1,'credit',30000)",
+        [buyer],
+      );
+      await act("authenticated", buyer);
+      expect(
+        await scalar("SELECT public.apply_credit_to_order($1,30000) AS r", [saldo]),
+      ).toMatchObject({ settled: true });
+
+      await act("fixture");
+      await db.query("UPDATE orders SET status='payment_under_review' WHERE id=$1", [manual]);
+      const paymentId = await scalar<string>(
+        "UPDATE payments SET status='waiting_verification' WHERE order_id=$1 RETURNING id AS r",
+        [manual],
+      );
+      await db.query(
+        'INSERT INTO storage.objects VALUES (\'payment-proofs\',$1,\'{"size":100,"mimetype":"image/png"}\')',
+        [`${buyer}/synthetic.png`],
+      );
+      await db.query(
+        "INSERT INTO manual_payment_proofs(payment_id,customer_id,status,amount_claimed,file_path) VALUES ($1,$2,'submitted',30000,$3)",
+        [paymentId, buyer, `${buyer}/synthetic.png`],
+      );
+      await act("authenticated", approver);
+      expect(
+        await scalar("SELECT public.verify_manual_payment($1,'approved') AS r", [paymentId]),
+      ).toMatchObject({ payment_status: "paid" });
+      await act("fixture");
+      expect(
+        await scalar(
+          "SELECT count(*)::int AS r FROM lhie_private.jobs WHERE state='awaiting_approval' AND lhie_product_id='1234567'",
+        ),
+      ).toBe(4);
+      expect(
+        await scalar("SELECT status AS r FROM product_stock_codes WHERE product_id=$1", [sku]),
+      ).toBe("available");
+      expect(await scalar("SELECT public.stock_code_demand() AS r")).toEqual(
+        expect.arrayContaining([expect.objectContaining({ product_id: sku, waiting: 0 })]),
+      );
+      const entitlement = await scalar<string>(
+        "SELECT id AS r FROM digital_entitlements WHERE order_id=$1",
+        [primary],
+      );
+
+      await act("authenticated", buyer);
+      await expect(approve(primary)).rejects.toMatchObject({ code: "42501" });
+      await expect(
+        scalar("SELECT public.confirm_digital_receipt($1) AS r", [primary]),
+      ).rejects.toThrow("DELIVERY_NOT_READY");
+      expect(await scalar("SELECT public.lhie_order_progress($1) AS r", [primary])).toBe(
+        "awaiting_approval",
+      );
+      await act("authenticated", other);
+      expect(await scalar("SELECT public.lhie_order_progress($1) AS r", [primary])).toBeNull();
+      await act("service_role");
+      await expect(approve(primary, buyer)).rejects.toThrow("FORBIDDEN");
+      await expect(
+        scalar("SELECT public.approve_lhie_purchase($1,$2,25000,$3) AS r", [
+          approver,
+          primary,
+          credential,
+        ]),
+      ).rejects.toThrow("SUPPLIER_COST_LIMIT");
+      await expect(approve(primary)).rejects.toThrow("SUPPLIER_QUOTE_REQUIRED");
+      expect(await quote(primary, await generation())).toBe(true);
+      await expect(approve(primary, approver, replacement)).rejects.toThrow(
+        "SUPPLIER_QUOTE_REQUIRED",
+      );
+      await quoteAndApprove(primary);
+      await expect(approve(primary)).rejects.toThrow("INVALID_STATE");
+
+      const store: LhieJobStore = {
+        claim: async (id) => {
+          await act("service_role");
+          return (await claim(id)) ?? null;
+        },
+        beginPurchase: async (id, lease) =>
+          Boolean(await scalar("SELECT public.begin_lhie_purchase($1,$2) AS r", [id, lease])),
+        finish: async (args) =>
+          Boolean(
+            await scalar("SELECT public.finish_lhie_job($1,$2,$3,$4,$5,$6,$7,$8,$9) AS r", [
+              args._order_id,
+              args._lease,
+              args._result,
+              "_supplier_order_id" in args ? args._supplier_order_id : null,
+              "_invoice" in args ? args._invoice : null,
+              "_unit_id" in args ? args._unit_id : null,
+              "_ciphertext" in args ? args._ciphertext : null,
+              "_retry_after" in args ? args._retry_after : null,
+              "_reason" in args ? args._reason : null,
+            ]),
+          ),
+      };
+      const abandoned = await store.claim(primary);
+      expect(abandoned?.state).toBe("approved");
+      expect(await store.claim(primary)).toBeNull();
+      const oldGeneration = await generation();
+      await pause(true);
+      await act("authenticated", buyer);
+      expect(await available()).toBe(false);
+      await expect(checkout("paused-checkout")).rejects.toThrow("SUPPLIER_UNAVAILABLE");
+      await act("service_role");
+      expect(await scalar("SELECT public.lhie_next_work() AS r")).toMatchObject({ order_id: null });
+      expect(await store.beginPurchase(primary, abandoned!.lease)).toBe(false);
+      await pause(false);
+      const staleQuote = await store.claim(primary);
+      expect(await store.beginPurchase(primary, staleQuote!.lease)).toBe(false);
+      expect(await quote(primary, oldGeneration)).toBe(false);
+      await quoteAndApprove(primary);
+      const renewed = await store.claim(primary);
+      await act("fixture");
+      await db.query("UPDATE lhie_private.jobs SET next_attempt_at=now() WHERE order_id=$1", [
+        primary,
+      ]);
+
+      const http = vi.fn<typeof fetch>();
+      http.mockRejectedValueOnce(new Error("fixture lost response"));
+      http.mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: supplierOrder,
+            invoice_number: "TEST",
+            currency: "IDR",
+            amount: "22000",
+            quantity: 1,
+            product: { id: "1234567" },
+          },
+          idempotent_replay: true,
+        }),
+      );
+      const run = (id = primary) =>
+        runLhieJob(id, store, createLhieStoreClient("synthetic-key", http));
+      expect(await run()).toBe("retry");
+      await act("fixture");
+      await db.query("UPDATE lhie_private.jobs SET next_attempt_at=now() WHERE order_id=$1", [
+        primary,
+      ]);
+      expect(await run()).toBe("purchased");
+      expect(http.mock.calls[1]?.[1]?.body).toBe(http.mock.calls[0]?.[1]?.body);
+      expect(new Headers(http.mock.calls[1]?.[1]?.headers).get("Idempotency-Key")).toBe(
+        renewed?.state === "approved" ? renewed.purchase_key : "invalid",
+      );
+      await pause(true);
+      await act("service_role");
+      expect(await scalar("SELECT public.lhie_next_work() AS r")).toMatchObject({
+        order_id: primary,
+      });
+
+      const progress = {
+        state: "complete",
+        review_required: false,
+        ordered_units: 1,
+        released_units: 1,
+      };
+      http.mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: supplierOrder,
+            payment_status: "paid",
+            fulfillment: progress,
+            delivery: { available: true, state: "ready" },
+            refund: { state: "none" },
+          },
+        }),
+      );
+      http.mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: supplierOrder,
+            state: "ready",
+            progress,
+            units: [{ id: "700", product_id: "1234567", text: "synthetic-unit" }],
+            pagination: { has_more: false, next_cursor: null },
+          },
+        }),
+      );
+      expect(await run()).toBe("ready");
+      expect(await run()).toBe("skipped");
+      const read = (actor: string) =>
+        scalar<string>("SELECT public.read_lhie_delivery($1,$2) AS r", [actor, entitlement]);
+      expect(await read(other)).toBeNull();
+      const cipher = await read(buyer);
+      expect(cipher).not.toContain("synthetic-unit");
+      expect(decryptSecret(cipher)).toBe("synthetic-unit");
+      await act("authenticated", buyer);
+      expect(await scalar("SELECT public.lhie_order_progress($1) AS r", [primary])).toBe("ready");
+      await expect(read(buyer)).rejects.toMatchObject({ code: "42501" });
+      expect(
+        await scalar("SELECT public.get_my_digital_receipt($1) AS r", [primary]),
+      ).toMatchObject({ status: "pending", can_confirm: true });
+      expect(
+        await scalar("SELECT public.confirm_digital_receipt($1) AS r", [primary]),
+      ).toMatchObject({ status: "accepted" });
+      await act("fixture");
+      await db.query("INSERT INTO refunds VALUES ($1,'requested')", [primary]);
+      await act("service_role");
+      expect(await read(buyer)).toBeNull();
+
+      await pause(false);
+      await quoteAndApprove(saldo);
+      const reserved = await store.claim(saldo);
+      expect(await store.beginPurchase(saldo, reserved!.lease)).toBe(true);
+      const second = "10000000-0000-4000-8000-000000000007";
+      expect(
+        await store.finish({
+          _order_id: saldo,
+          _lease: reserved!.lease,
+          _result: "purchased",
+          _invoice: "TEST-2",
+          _supplier_order_id: second,
+        }),
+      ).toBe(true);
+      const release = await store.claim(saldo);
+      await act("fixture");
+      await db.query("INSERT INTO refunds VALUES ($1,'requested')", [saldo]);
+      await act("service_role");
+      expect(
+        await store.finish({
+          _order_id: saldo,
+          _lease: release!.lease,
+          _result: "ready",
+          _supplier_order_id: second,
+          _unit_id: "701",
+          _ciphertext: cipher!,
+        }),
+      ).toBe(false);
+      await act("fixture");
+      expect(
+        await scalar("SELECT state AS r FROM lhie_private.jobs WHERE order_id=$1", [saldo]),
+      ).toBe("review");
+      await db.query("UPDATE refunds SET status='rejected' WHERE order_id=$1", [saldo]);
+      await act("service_role");
+      const readyToResume = await scalar("SELECT public.lhie_next_work() AS r");
+      expect(readyToResume).toMatchObject({ order_id: saldo });
+      expect(await claim(saldo, replacement)).toBeNull();
+      await act("fixture");
+      expect(
+        await scalar("SELECT reason AS r FROM lhie_private.jobs WHERE order_id=$1", [saldo]),
+      ).toBe("credential_changed");
+      await quoteAndApprove(manual);
+      const expired = await store.claim(manual);
+      await act("fixture");
+      await db.query("UPDATE digital_entitlements SET valid_until=now() WHERE order_id=$1", [
+        manual,
+      ]);
+      await act("service_role");
+      expect(await store.beginPurchase(manual, expired!.lease)).toBe(false);
+
+      await quoteAndApprove(inFlight);
+      const pending = await store.claim(inFlight);
+      expect(await store.beginPurchase(inFlight, pending!.lease)).toBe(true);
+      await act("fixture");
+      await db.query("INSERT INTO refunds VALUES ($1,'requested')", [inFlight]);
+      await act("service_role");
+      const accepted = "10000000-0000-4000-8000-000000000008";
+      expect(
+        await store.finish({
+          _order_id: inFlight,
+          _lease: pending!.lease,
+          _result: "purchased",
+          _invoice: "TEST-3",
+          _supplier_order_id: accepted,
+        }),
+      ).toBe(false);
+      await act("fixture");
+      expect(
+        await scalar("SELECT to_jsonb(j) AS r FROM lhie_private.jobs j WHERE order_id=$1", [
+          inFlight,
+        ]),
+      ).toMatchObject({
+        state: "review",
+        supplier_order_id: accepted,
+        reason: "local_access_hold",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+      await db.close();
+    }
+  }, 20_000);
+});

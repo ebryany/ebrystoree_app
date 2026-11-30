@@ -185,7 +185,10 @@ function DetailProduk() {
       : "file";
   const uniqueStock = p.delivery_mode === "unique" || delivery !== "file";
   const stock = Number(p.available_stock ?? 0);
-  const soldOut = uniqueStock && stock < 1;
+  const supplier = typeof p.supplierAvailable === "boolean";
+  const soldOut = supplier ? !p.supplierAvailable : uniqueStock && stock < 1;
+  const unavailableText = supplier ? "Belum bisa dipesan" : "Stok habis";
+  const stockLabel = soldOut ? unavailableText : supplier ? "Tersedia untuk dipesan" : `${stock} tersedia`;
   const validityDays = p.validity_days ?? 365;
   const store = p.seller as DetailStore;
   const stats = p.sellerStats;
@@ -266,7 +269,7 @@ function DetailProduk() {
       label: "Pengiriman",
       value: "Langsung terkirim ke menu Produk saya setelah transaksi selesai",
     },
-    ...(uniqueStock ? [{ label: "Stok", value: soldOut ? "Habis" : `${stock} tersedia` }] : []),
+    ...(uniqueStock ? [{ label: "Stok", value: stockLabel }] : []),
   ];
 
   return (
@@ -438,7 +441,7 @@ function DetailProduk() {
 
               <dt className="text-muted-foreground">Pengiriman</dt>
               <dd>
-                <p className="font-medium">Instan setelah pembayaran terverifikasi</p>
+                <p className="font-medium">{supplier ? "Diproses setelah pembayaran terverifikasi" : "Instan setelah pembayaran terverifikasi"}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Ke menu Produk saya · {downloadLimit}x unduh · akses {validityDays} hari
                 </p>
@@ -459,7 +462,7 @@ function DetailProduk() {
                 <>
                   <dt className="text-muted-foreground">Stok</dt>
                   <dd className={soldOut ? "font-semibold text-destructive" : "font-medium"}>
-                    {soldOut ? "Stok habis" : `Tersedia ${stock}`}
+                    {stockLabel}
                   </dd>
                 </>
               ) : null}
@@ -476,7 +479,7 @@ function DetailProduk() {
             <div className="mt-5 hidden gap-3 sm:grid sm:grid-cols-2">
               {soldOut ? (
                 <Button disabled className="min-h-11 sm:col-span-2">
-                  Stok habis
+                  {unavailableText}
                 </Button>
               ) : (
                 <>
@@ -641,7 +644,7 @@ function DetailProduk() {
             ) : null}
             {soldOut ? (
               <Button disabled className="min-h-11 shrink-0">
-                Stok habis
+                {unavailableText}
               </Button>
             ) : (
               <Button asChild className="min-h-11 shrink-0 px-5">

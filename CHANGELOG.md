@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Pilot supplier Lhie Store
+
+- Menyiapkan client API server-only dan pekerjaan supplier di PostgreSQL untuk satu unit produk platform. Pembelian hanya setelah pembayaran pembeli lunas dan biaya IDR disetujui. Pengulangan memakai payload dan key yang tersimpan. Hasil disimpan terenkripsi, terikat ke pesanan, dan tidak melewati stok kode umum.
+- Menambahkan dashboard Supplier Lhie Store untuk mapping, cek saldo, persetujuan debit per pesanan, dan antrean review. Checkout memakai status ketersediaan supplier tanpa mengubah angka stok lokal. Pembeli bisa membuka hasil dari detail pesanan sebelum mengonfirmasi penerimaan.
+- Endpoint worker internal menerapkan batas per akun pilot. Persetujuan wajib lewat portal admin; retry tidak beralih ke kredensial lain. Jeda menutup checkout dan dispatch baru, tanpa menghentikan polling pesanan yang sudah dibeli. Pilot masih dijeda dan scheduler belum dipasang.
+- Regresi lokal 851/851 lulus dengan fixture PGlite, termasuk pembatasan checkout, kutipan kedaluwarsa setelah jeda, perubahan kredensial, pengulangan pembelian, dan refund. Typecheck penuh dan build Nitro `node-server` lulus. Chromium terisolasi menguji mapping, cek saldo gagal dan pulih, kutipan/batal/setujui, jeda/lanjut, ketersediaan di detail produk dan checkout, buka dan salin hasil, konfirmasi penerimaan, serta akses akun lain pada 390/1280 px dalam tema terang dan gelap. Kontras teks terukur terendah 5,70:1 pada panel yang diperiksa.
+- Pengujian lokal hanya memakai data dan respons sintetis. Tidak ada pemakaian saldo nyata, commit, push, migrasi produksi, atau deploy.
+- Verifikasi ulang sebelum commit (Antigravity, 30 Nov 2026): 850/851 unit test lulus (1 skipped — konsisten dengan sesi sebelumnya), typecheck `tsc --noEmit` lulus tanpa error. Diff bersih dari credential dan konfigurasi privat.
+
 ### Isi saldo
 
 - Preset nominal mengikuti lebar panel, bukan lebar layar. Di sidebar Threads, empat tombol sebelumnya dipaksa ke satu baris dan semua label meluber dari tombol 56 px. Panel sempit kini memakai dua kolom; empat kolom hanya tampil jika muat. Aksen ink-teal tetap menandai pilihan aktif, dan nominal memakai angka tabular agar mudah dibaca.

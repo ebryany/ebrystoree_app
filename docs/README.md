@@ -6,7 +6,7 @@ Indeks dokumentasi proyek Ebrystore (Marketplace Produk Digital & Jasa — React
 
 | Area | Folder / Dokumen |
 |---|---|
-| **System Design (Acuan Terbaru)** | `system-design/README.md` (`01`–`06`: konteks bisnis, arsitektur, database, API, keamanan, operasional) |
+| **System Design (Acuan Terbaru)** | `system-design/README.md` (`01`–`06`: konteks bisnis, arsitektur, database, API, keamanan, operasional); [pilot Lhie Store](system-design/07-lhie-supplier-pilot.md) |
 | **Produk & Bisnis** | `00-product/product-brief.md`, `01-business/` |
 | **Kebutuhan & Aturan Bisnis** | `02-requirements/user-stories.md`, `business-rules.md`, `mvp-scope.md`, `order-state-machine.md`, `notification-matrix.md` |
 | **UX & Baseline Mobile** | `03-ux/ui-ux-specification.md`, `03-ux/mobile-baseline.md`, `ui/`, `ui-ux/` |
