@@ -8,7 +8,11 @@ export type StatusTone = "success" | "waiting" | "progress" | "danger" | "info" 
 
 const TONE: Record<StatusTone, { className: string; Icon: LucideIcon }> = {
   success: { className: "bg-success/12 text-success border-success/30", Icon: CheckCircle2 },
-  waiting: { className: "bg-warning/15 text-warning-foreground border-warning/40", Icon: Clock },
+  waiting: {
+    className:
+      "bg-warning/15 text-warning-foreground border-warning/40 dark:bg-warning/20 dark:text-warning dark:border-warning/45",
+    Icon: Clock,
+  },
   progress: { className: "bg-info/12 text-info border-info/30", Icon: Loader2 },
   danger: { className: "bg-destructive/10 text-destructive border-destructive/30", Icon: XCircle },
   info: { className: "bg-info/12 text-info border-info/30", Icon: Info },
@@ -23,6 +27,7 @@ const WAITING = [
   "draft",
   "waiting_customer_data",
   "waiting_customer_review",
+  "refund_requested",
   "requested",
   "open",
   "issued",

@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Redesain Anti-Slop Halaman Daftar Pesanan Pembeli (`/dashboard/pesanan`)
+
+- **Perbaikan bug filter status, hitungan nyata, pencarian, dan pratinjau pesanan**:
+  - Memperbaiki cakupan filter status di [orders.functions.ts](src/lib/orders.functions.ts) dan [transaction-labels.ts](src/lib/transaction-labels.ts) (`BUYER_ORDER_FILTER_STATUSES`): memasukkan `waiting_customer_data` dan `waiting_customer_review` ke filter `active` (termasuk di `getCustomerSummary`), serta `refund_requested`, `refund_processing`, dan `disputed` ke filter `cancelled` agar pesanan tidak lagi hilang antar tab.
+  - Menambah dukungan pencarian aman `q` (`sanitizeSearchTerm` + validasi UUID) pada `listMyOrders` untuk mencari nomor pesanan, nama produk/jasa (`order_items.name_snapshot`), dan nama toko (`order_items.store_name_snapshot`) dengan cakupan ketat `.eq("user_id", uid)`, mengembalikan hitungan riil per tab (`counts`), mengurutkan pembayaran terbaru, serta memuat thumbnail produk digital (`digital_products.thumbnail_url`) dan jasa seller (`marketplace_services.media`) secara batch untuk halaman aktif.
+  - Memperbarui `customerAction` di [transaction-labels.ts](src/lib/transaction-labels.ts) agar akurat terhadap seluruh metode bayar (`Selesaikan pembayaran`, `Unggah ulang bukti bayar`), status peninjauan (`Tinjau & konfirmasi hasil`), jenis pesanan (`Buka akses produk` untuk produk digital vs `Lihat hasil & invoice` untuk jasa), dan refund/sengketa, serta menambah `isBuyerActionRequired`.
+  - Memperbaiki kontras dark mode pada `StatusPill` tone `waiting` (`dark:text-warning`) dan memetakan `refund_requested` ke tone `waiting` di [status.tsx](src/components/ebry/status.tsx).
+- **Redesain UI editorial & responsif mobile (`390px` zero overflow)**:
+  - Merombak [dashboard.pesanan.index.tsx](src/routes/_authenticated/dashboard.pesanan.index.tsx) mengikuti `DESIGN.md` (ink-teal, low-elevation `border-border`): menghapus double negative margin `-mt-5`, garis kuning dekoratif di sisi kiri kartu, copy `"Mantap!"`, dan seluruh em-dash (`<title>` memakai `"Pesanan Saya | Ebrystore"`).
+  - Mengganti `SegmentedFilter` tanpa angka menjadi `role="tablist"` 1 baris dengan indikator `.teras-tab-btn` (`aria-selected` + `border-block-end`, navigasi panah dengan *selection by activation*, tanpa `aria-controls`) dan badge hitungan nyata per status, ditambah input pencarian (`text-base sm:text-sm` untuk mencegah auto-zoom iOS Safari, target sentuh `44px`, debounce `250ms` tersinkron ke URL `?q=`).
+  - Membalik hierarki kartu pesanan menjadi produk/jasa terlebih dahulu dengan thumbnail nyata, nama toko, jenis pesanan, kode monospasi `order_number`, tanggal deterministik WIB (aman hidrasi SSR), batas bayar & sisa bayar saat memakai saldo sebagian, serta tata letak adaptif berbasis `@container/order` dan `cv-row` hanya untuk item di bawah lipatan (`index >= 6`).
+  - Menyelaraskan skeleton pemuatan (`OrderSkeleton` berstruktur 1 kontainer dengan `motion-reduce:animate-none`), error state dengan tombol `Coba lagi`, serta empty state kontekstual (pencarian kosong, tab filter kosong, dan akun belum pernah bertransaksi) sambil mempertahankan langganan realtime `orders` per `user_id`.
+- **Verifikasi lokal (2 Des 2026)**: menambah 5 unit & contract test di [buyer-orders-redesign.test.ts](src/lib/__tests__/buyer-orders-redesign.test.ts). Hasil akhir: `tsc --noEmit` lulus (`0` error), ESLint pada seluruh file berubah lulus (`0` error, `0` warning di file baru & `dashboard.pesanan.index.tsx`), Vitest lulus `3/3` file (`21/21` tes termasuk `use-realtime-refresh.test.ts` dan `teras-superapp-ux.test.ts`), build produksi Nitro `node-server` lulus (`37.45s` client + `25.77s` SSR, `.output/nitro.json` terbit), pemeriksaan kontras lulus WCAG AA/AAA (`7.37:1` hingga `9.71:1` di light & dark mode), `0` em-dash, serta `git diff --check` bersih. Status: siap ditinjau lokal sebelum commit, push, dan deploy produksi (tidak memerlukan migrasi SQL baru).
+
 ### Penyempurnaan Anti-Slop Editorial Halaman Sosial Media Teras (`/dashboard`)
 
 - **Menghapus double-carding, chrome bertingkat, dan duplikasi kontrol**:

@@ -64,15 +64,64 @@ export const ORDER_TYPE_LABEL: Record<string, string> = {
   marketplace_service: "Jasa seller",
 };
 
+export const PAYMENT_METHOD_LABEL: Record<string, string> = {
+  qris: "QRIS",
+  manual_transfer: "Transfer manual",
+  bank_transfer: "Transfer manual",
+  credit: "Saldo akun",
+  shopeepay: "ShopeePay",
+};
+
+/** Kelompok status filter untuk halaman daftar pesanan pembeli (`/dashboard/pesanan`). */
+export const BUYER_ORDER_FILTER_STATUSES = {
+  unpaid: ["awaiting_payment", "payment_under_review"],
+  active: [
+    "paid",
+    "waiting_assignment",
+    "assigned",
+    "waiting_customer_data",
+    "queued",
+    "in_progress",
+    "waiting_customer_review",
+  ],
+  completed: ["completed"],
+  cancelled: ["cancelled", "refund_requested", "refund_processing", "refunded", "disputed"],
+} as const;
+
+export type BuyerOrderFilterKey = "all" | keyof typeof BUYER_ORDER_FILTER_STATUSES;
+
+/** Status yang memerlukan tindakan langsung dari pembeli. */
+export function isBuyerActionRequired(orderStatus: string): boolean {
+  return (
+    orderStatus === "awaiting_payment" ||
+    orderStatus === "waiting_customer_data" ||
+    orderStatus === "waiting_customer_review"
+  );
+}
+
 /** Satu tindakan paling relevan bagi pelanggan pada sebuah order. */
-export function customerAction(orderStatus: string, paymentStatus: string | null): string | null {
+export function customerAction(
+  orderStatus: string,
+  paymentStatus: string | null,
+  orderType?: string,
+): string | null {
   if (orderStatus === "awaiting_payment") {
-    return paymentStatus === "rejected" ? "Unggah ulang bukti pembayaran" : "Bayar & unggah bukti";
+    return paymentStatus === "rejected" ? "Unggah ulang bukti bayar" : "Selesaikan pembayaran";
   }
-  if (orderStatus === "payment_under_review") return "Tunggu verifikasi pembayaran";
-  if (orderStatus === "waiting_customer_data") return "Lengkapi data kebutuhan";
-  if (orderStatus === "completed") return "Unduh produk";
-  if (orderStatus === "waiting_assignment") return "Tunggu penugasan operator";
-  if (orderStatus === "in_progress") return "Tunggu hasil pengerjaan";
+  if (orderStatus === "payment_under_review") return "Verifikasi pembayaran diproses";
+  if (orderStatus === "waiting_customer_data") return "Lengkapi data pesanan";
+  if (orderStatus === "waiting_customer_review") return "Tinjau & konfirmasi hasil";
+  if (orderStatus === "completed") {
+    return orderType === "digital_product" || !orderType
+      ? "Buka akses produk"
+      : "Lihat hasil & invoice";
+  }
+  if (orderStatus === "waiting_assignment") return "Menunggu penugasan";
+  if (orderStatus === "assigned" || orderStatus === "queued") return "Masuk antrean pengerjaan";
+  if (orderStatus === "in_progress") return "Sedang dikerjakan";
+  if (orderStatus === "refund_requested" || orderStatus === "refund_processing") {
+    return "Pantau status refund";
+  }
+  if (orderStatus === "disputed") return "Lihat detail sengketa";
   return null;
 }

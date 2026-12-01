@@ -4,6 +4,9 @@ import { z } from "zod";
 import { canSubmitManualProof, PROOF_MAX_BYTES, PROOF_MIME_TYPES } from "./manual-payment";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { DigitalReceipt } from "./digital-receipt";
+import { serviceMediaUrl } from "./marketplace-service";
+import { BUYER_ORDER_FILTER_STATUSES } from "./transaction-labels";
+import { sanitizeSearchTerm } from "./utils";
 
 const tx = () => import("./transaction.server");
 
@@ -126,14 +129,7 @@ export const getCustomerSummary = createServerFn({ method: "GET" })
         count(sb.from("orders")).eq("user_id", uid).eq("status", "payment_under_review"),
         count(sb.from("orders"))
           .eq("user_id", uid)
-          .in("status", [
-            "paid",
-            "waiting_assignment",
-            "assigned",
-            "queued",
-            "in_progress",
-            "waiting_customer_review",
-          ]),
+          .in("status", [...BUYER_ORDER_FILTER_STATUSES.active]),
         count(sb.from("orders")).eq("user_id", uid).eq("status", "completed"),
         count(sb.from("digital_entitlements")).eq("user_id", uid).is("revoked_at", null),
         count(sb.from("refunds"))
@@ -176,6 +172,71 @@ export const getCustomerSummary = createServerFn({ method: "GET" })
     };
   });
 
+export type BuyerOrderCounts = {
+  all: number;
+  unpaid: number;
+  active: number;
+  completed: number;
+  cancelled: number;
+};
+
+export type BuyerOrderListItem = {
+  id: string;
+  order_number: string;
+  order_type: string;
+  status: string;
+  total: number;
+  credit_used: number;
+  amount_due: number;
+  expired_at: string | null;
+  paid_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  preview_image: string | null;
+  order_items: {
+    name_snapshot: string;
+    quantity: number;
+    product_id: string | null;
+    marketplace_service_id: string | null;
+    store_name_snapshot: string | null;
+  }[];
+  payments: {
+    id: string;
+    status: string;
+    method: string;
+    expired_at: string | null;
+    created_at: string;
+  }[];
+};
+
+const EMPTY_BUYER_COUNTS: BuyerOrderCounts = {
+  all: 0,
+  unpaid: 0,
+  active: 0,
+  completed: 0,
+  cancelled: 0,
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function extractFirstServiceImage(media: unknown): string | null {
+  if (!Array.isArray(media)) return null;
+  for (const entry of media) {
+    if (
+      entry &&
+      typeof entry === "object" &&
+      (entry as { kind?: unknown }).kind === "image" &&
+      typeof (entry as { path?: unknown }).path === "string"
+    ) {
+      const path = (entry as { path: string }).path;
+      if (path.startsWith("service-media/") && !path.includes("..")) {
+        return serviceMediaUrl(path);
+      }
+    }
+  }
+  return null;
+}
+
 export const listMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) =>
@@ -183,6 +244,7 @@ export const listMyOrders = createServerFn({ method: "GET" })
       .object({
         filter: z.string().max(30).default("all"),
         page: z.number().int().min(1).default(1),
+        q: z.string().trim().max(80).optional(),
       })
       .parse(data ?? {}),
   )
@@ -191,11 +253,31 @@ export const listMyOrders = createServerFn({ method: "GET" })
     const uid = (context as Ctx).userId;
     const size = 10;
     const from = (data.page - 1) * size;
+    const term = sanitizeSearchTerm(data.q ?? "");
+
+    const countOf = () =>
+      sb.from("orders").select("id", { count: "exact", head: true }).eq("user_id", uid);
+
+    let matchedOrderIds: string[] = [];
+    if (term) {
+      const { data: matchedItems } = await sb
+        .from("order_items")
+        .select("order_id")
+        .or(`name_snapshot.ilike.%${term}%,store_name_snapshot.ilike.%${term}%`)
+        .limit(150);
+      matchedOrderIds = Array.from(
+        new Set(
+          ((matchedItems ?? []) as { order_id: string | null }[])
+            .map((r) => r.order_id)
+            .filter((id): id is string => typeof id === "string" && UUID_RE.test(id)),
+        ),
+      );
+    }
 
     let query = sb
       .from("orders")
       .select(
-        "id, order_number, order_type, status, total, created_at, order_items(name_snapshot, quantity), payments(status, id)",
+        "id, order_number, order_type, status, total, credit_used, amount_due, expired_at, paid_at, completed_at, created_at, order_items(name_snapshot, quantity, product_id, marketplace_service_id, store_name_snapshot), payments(id, status, method, expired_at, created_at)",
         { count: "exact" },
       )
       .eq("user_id", uid)
@@ -206,24 +288,185 @@ export const listMyOrders = createServerFn({ method: "GET" })
     else if (data.filter === "service")
       query = query.in("order_type", ["service", "marketplace_service"]);
     else if (data.filter === "unpaid")
-      query = query.in("status", ["awaiting_payment", "payment_under_review"]);
+      query = query.in("status", [...BUYER_ORDER_FILTER_STATUSES.unpaid]);
     else if (data.filter === "active")
-      query = query.in("status", [
-        "paid",
-        "waiting_assignment",
-        "assigned",
-        "queued",
-        "in_progress",
-      ]);
-    else if (data.filter === "completed") query = query.eq("status", "completed");
-    else if (data.filter === "cancelled") query = query.in("status", ["cancelled", "refunded"]);
+      query = query.in("status", [...BUYER_ORDER_FILTER_STATUSES.active]);
+    else if (data.filter === "completed")
+      query = query.in("status", [...BUYER_ORDER_FILTER_STATUSES.completed]);
+    else if (data.filter === "cancelled")
+      query = query.in("status", [...BUYER_ORDER_FILTER_STATUSES.cancelled]);
 
-    const { data: rows, count, error } = await query;
+    if (term) {
+      if (matchedOrderIds.length > 0) {
+        query = query.or(`order_number.ilike.%${term}%,id.in.(${matchedOrderIds.join(",")})`);
+      } else {
+        query = query.ilike("order_number", `%${term}%`);
+      }
+    }
+
+    const [listRes, allCount, unpaidCount, activeCount, completedCount, cancelledCount] =
+      await Promise.all([
+        query,
+        countOf(),
+        countOf().in("status", [...BUYER_ORDER_FILTER_STATUSES.unpaid]),
+        countOf().in("status", [...BUYER_ORDER_FILTER_STATUSES.active]),
+        countOf().in("status", [...BUYER_ORDER_FILTER_STATUSES.completed]),
+        countOf().in("status", [...BUYER_ORDER_FILTER_STATUSES.cancelled]),
+      ]);
+
+    const { data: rows, count, error } = listRes;
     if (error) {
       console.error("[order] daftar order gagal:", error.message);
-      return { items: [], total: 0, error: "Daftar pesanan tidak dapat dimuat." as const };
+      return {
+        items: [] as BuyerOrderListItem[],
+        total: 0,
+        counts: EMPTY_BUYER_COUNTS,
+        error: "Daftar pesanan tidak dapat dimuat." as const,
+      };
     }
-    return { items: rows ?? [], total: count ?? 0, error: null };
+
+    const counts: BuyerOrderCounts = {
+      all: allCount.count ?? 0,
+      unpaid: unpaidCount.count ?? 0,
+      active: activeCount.count ?? 0,
+      completed: completedCount.count ?? 0,
+      cancelled: cancelledCount.count ?? 0,
+    };
+
+    type RawOrderItem = {
+      name_snapshot?: unknown;
+      quantity?: unknown;
+      product_id?: unknown;
+      marketplace_service_id?: unknown;
+      store_name_snapshot?: unknown;
+    };
+    type RawPayment = {
+      id?: unknown;
+      status?: unknown;
+      method?: unknown;
+      expired_at?: unknown;
+      created_at?: unknown;
+    };
+    type RawOrderRow = {
+      id?: unknown;
+      order_number?: unknown;
+      order_type?: unknown;
+      status?: unknown;
+      total?: unknown;
+      credit_used?: unknown;
+      amount_due?: unknown;
+      expired_at?: unknown;
+      paid_at?: unknown;
+      completed_at?: unknown;
+      created_at?: unknown;
+      order_items?: RawOrderItem[] | null;
+      payments?: RawPayment[] | null;
+    };
+
+    const rawRows = (rows ?? []) as RawOrderRow[];
+    const productIds = Array.from(
+      new Set(
+        rawRows.flatMap((row) =>
+          (row.order_items ?? [])
+            .map((item) => item.product_id)
+            .filter((id): id is string => typeof id === "string" && UUID_RE.test(id)),
+        ),
+      ),
+    );
+    const serviceIds = Array.from(
+      new Set(
+        rawRows.flatMap((row) =>
+          (row.order_items ?? [])
+            .map((item) => item.marketplace_service_id)
+            .filter((id): id is string => typeof id === "string" && UUID_RE.test(id)),
+        ),
+      ),
+    );
+
+    const productThumbMap = new Map<string, string>();
+    const serviceThumbMap = new Map<string, string>();
+    if (productIds.length > 0 || serviceIds.length > 0) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const [productsRes, servicesRes] = await Promise.all([
+          productIds.length > 0
+            ? supabaseAdmin
+                .from("digital_products")
+                .select("id, thumbnail_url")
+                .in("id", productIds)
+            : Promise.resolve({ data: null }),
+          serviceIds.length > 0
+            ? supabaseAdmin.from("marketplace_services").select("id, media").in("id", serviceIds)
+            : Promise.resolve({ data: null }),
+        ]);
+        for (const p of (productsRes.data ?? []) as {
+          id: string;
+          thumbnail_url: string | null;
+        }[]) {
+          if (p.thumbnail_url) productThumbMap.set(p.id, p.thumbnail_url);
+        }
+        for (const s of (servicesRes.data ?? []) as { id: string; media: unknown }[]) {
+          const img = extractFirstServiceImage(s.media);
+          if (img) serviceThumbMap.set(s.id, img);
+        }
+      } catch (mediaErr) {
+        console.warn(
+          "[order] gagal memuat thumbnail pesanan:",
+          mediaErr instanceof Error ? mediaErr.message : "unknown",
+        );
+      }
+    }
+
+    const items: BuyerOrderListItem[] = rawRows.map((row) => {
+      const orderItems = (row.order_items ?? []).map((item) => ({
+        name_snapshot: String(item.name_snapshot ?? ""),
+        quantity: Number(item.quantity ?? 1),
+        product_id: typeof item.product_id === "string" ? item.product_id : null,
+        marketplace_service_id:
+          typeof item.marketplace_service_id === "string" ? item.marketplace_service_id : null,
+        store_name_snapshot:
+          typeof item.store_name_snapshot === "string" ? item.store_name_snapshot : null,
+      }));
+      let previewImage: string | null = null;
+      for (const item of orderItems) {
+        if (item.product_id && productThumbMap.has(item.product_id)) {
+          previewImage = productThumbMap.get(item.product_id) ?? null;
+          break;
+        }
+        if (item.marketplace_service_id && serviceThumbMap.has(item.marketplace_service_id)) {
+          previewImage = serviceThumbMap.get(item.marketplace_service_id) ?? null;
+          break;
+        }
+      }
+      const payments = (row.payments ?? [])
+        .map((p) => ({
+          id: String(p.id),
+          status: String(p.status ?? ""),
+          method: String(p.method ?? ""),
+          expired_at: typeof p.expired_at === "string" ? p.expired_at : null,
+          created_at: String(p.created_at ?? ""),
+        }))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+      return {
+        id: String(row.id),
+        order_number: String(row.order_number ?? ""),
+        order_type: String(row.order_type ?? ""),
+        status: String(row.status ?? ""),
+        total: Number(row.total ?? 0),
+        credit_used: Number(row.credit_used ?? 0),
+        amount_due: Number(row.amount_due ?? row.total ?? 0),
+        expired_at: typeof row.expired_at === "string" ? row.expired_at : null,
+        paid_at: typeof row.paid_at === "string" ? row.paid_at : null,
+        completed_at: typeof row.completed_at === "string" ? row.completed_at : null,
+        created_at: String(row.created_at ?? ""),
+        preview_image: previewImage,
+        order_items: orderItems,
+        payments,
+      };
+    });
+
+    return { items, total: count ?? 0, counts, error: null };
   });
 
 export const getMyOrder = createServerFn({ method: "GET" })
