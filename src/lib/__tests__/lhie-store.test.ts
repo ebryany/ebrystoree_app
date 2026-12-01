@@ -197,6 +197,38 @@ describe("Lhie Store pilot", () => {
     );
     expect(await f.run()).toBe("retry");
     expect(f.http).toHaveBeenCalledTimes(1);
+    expect(f.finish.mock.calls[0]?.[0]).toMatchObject({
+      _result: "retry",
+      _reason: "delivery_pending",
+      _retry_after: 10,
+    });
+  });
+
+  it("polls briefly within the same lease when Lhie takes 1-2s to release delivery", async () => {
+    const f = fixture(processing);
+    f.http.mockResolvedValueOnce(
+      Response.json({ data: { ...ready, delivery: { available: false, state: "not_ready" } } }),
+    );
+    f.http.mockResolvedValueOnce(Response.json({ data: ready }));
+    f.http.mockResolvedValueOnce(Response.json({ data: delivery }));
+    const res = await runLhieJob(
+      localOrder,
+      {
+        claim: vi.fn().mockResolvedValue(processing),
+        beginPurchase: f.beginPurchase,
+        finish: f.finish,
+      },
+      f.client,
+      f.encrypt,
+      { deliveryPollDelaysMs: [0, 0] },
+    );
+    expect(res).toBe("ready");
+    expect(f.http).toHaveBeenCalledTimes(3);
+    expect(f.finish.mock.calls[0]?.[0]).toMatchObject({
+      _result: "ready",
+      _unit_id: "1234",
+      _ciphertext: "synthetic-ciphertext",
+    });
   });
 
   it("stores only encrypted delivery, and does not report ready if the write is refused", async () => {

@@ -453,13 +453,34 @@ export const getMyDigitalReceipt = createServerFn({ method: "GET" })
   .validator((data: unknown) => z.object({ orderId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const helpers = await tx();
-    const { data: receipt, error } = await context.supabase.rpc("get_my_digital_receipt", {
+    let { data: receipt, error } = await context.supabase.rpc("get_my_digital_receipt", {
       _order_id: data.orderId,
     });
-    const { data: supplierProgress } =
+    let { data: supplierProgress } =
       receipt && !error
         ? await context.supabase.rpc("lhie_order_progress", { _order_id: data.orderId })
         : { data: null };
+    if (
+      receipt &&
+      !error &&
+      (supplierProgress === "processing" ||
+        supplierProgress === "approved" ||
+        supplierProgress === "awaiting_approval")
+    ) {
+      const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+      const outcome = await triggerLhieAutoFulfillment({ orderId: data.orderId });
+      if (outcome === "ready") {
+        const [freshReceipt, freshProgress] = await Promise.all([
+          context.supabase.rpc("get_my_digital_receipt", { _order_id: data.orderId }),
+          context.supabase.rpc("lhie_order_progress", { _order_id: data.orderId }),
+        ]);
+        if (!freshReceipt.error && freshReceipt.data) {
+          receipt = freshReceipt.data;
+          error = null;
+          supplierProgress = freshProgress.data ?? "ready";
+        }
+      }
+    }
     return {
       receipt: error ? null : (receipt as DigitalReceipt | null),
       error: error ? helpers.rpcErrorMessage(error.message) : null,

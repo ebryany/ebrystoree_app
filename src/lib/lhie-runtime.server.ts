@@ -202,11 +202,16 @@ async function deferAutoApprove(orderId: string, reason: string, retryAfter: num
   });
 }
 
+const FAST_DELIVERY_POLL_DELAYS_MS = [1000, 1500, 2000, 2500];
+
 async function runLhieOrderToDelivery(orderId: string, connection: LhieConnection) {
   const store = lhieJobStore(connection.fingerprint);
-  const first = await runLhieJob(orderId, store, connection.client);
+  const pollOptions = process.env.VITEST
+    ? undefined
+    : { deliveryPollDelaysMs: FAST_DELIVERY_POLL_DELAYS_MS };
+  const first = await runLhieJob(orderId, store, connection.client, undefined, pollOptions);
   if (first !== "purchased") return first;
-  const second = await runLhieJob(orderId, store, connection.client);
+  const second = await runLhieJob(orderId, store, connection.client, undefined, pollOptions);
   return second === "ready" || second === "review" ? second : "purchased";
 }
 
