@@ -530,6 +530,10 @@ export async function handleMobileCommerceRoute(
       } else if (creditRes) {
         creditUsed = Number((creditRes as { credit_used?: number }).credit_used ?? 0);
         amountDue = Number((creditRes as { amount_due?: number }).amount_due ?? 0);
+        if (amountDue === 0) {
+          const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+          await triggerLhieAutoFulfillment({ orderId: created.order_id });
+        }
       }
     }
 
@@ -620,7 +624,16 @@ export async function handleMobileCommerceRoute(
         _max_credit: (parsed.data.maxCredit ?? null) as unknown as number,
       });
       if (error) return h.err("CREDIT_APPLY_FAILED", rpcErrorMessage(error.message), 400);
-      const r = result as { credit_used: number; amount_due: number; duplicate: boolean };
+      const r = result as {
+        credit_used: number;
+        amount_due: number;
+        duplicate: boolean;
+        settled?: boolean;
+      };
+      if (r.settled || Number(r.amount_due ?? 0) === 0) {
+        const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+        await triggerLhieAutoFulfillment({ orderId });
+      }
       return h.ok({
         creditUsed: Number(r.credit_used ?? 0),
         amountDue: Number(r.amount_due ?? 0),

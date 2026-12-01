@@ -348,6 +348,10 @@ export const verifyPayment = createServerFn({ method: "POST" })
           _reason: data.reason ?? null,
         });
         if (error) return { ok: false, error: helpers.rpcErrorMessage(error.message) };
+        if (data.decision === "approve") {
+          const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+          await triggerLhieAutoFulfillment({ paymentId: data.paymentId });
+        }
         return { ok: true, error: null };
       },
     ),

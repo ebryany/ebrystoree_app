@@ -49,6 +49,10 @@ export default defineTool({
       _reason: reason ?? null,
     });
     if (error) return safeMcpError("verify_manual_payment", error);
+    if (decision === "approve") {
+      const { triggerLhieAutoFulfillment } = await import("@/lib/lhie-runtime.server");
+      await triggerLhieAutoFulfillment({ paymentId: payment_id });
+    }
     return jsonResult({ result: data });
   },
 });

@@ -847,4 +847,315 @@ describe.skipIf(!modulePath)("Lhie pilot PostgreSQL fixture", () => {
       await db.close();
     }
   }, 20_000);
+
+  it("runs full-auto fulfillment end-to-end without manual admin approval while enforcing price, cap, pause, and permission guards", async () => {
+    const { PGlite } = createRequire(import.meta.url)(modulePath!) as {
+      PGlite: new () => FixtureDb;
+    };
+    const db = new PGlite();
+    const scalar = async <T>(sql: string, args?: unknown[]) =>
+      (await db.query<{ r: T }>(sql, args)).rows[0]?.r;
+    const act = async (role: "fixture" | "authenticated" | "service_role", actor = "") => {
+      await db.exec(role === "fixture" ? "RESET ROLE" : `RESET ROLE; SET ROLE ${role}`);
+      await db.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [actor]);
+    };
+    try {
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 31).toString("base64"));
+      await db.exec(readFileSync("supabase/tests/lhie_pilot_fixture.sql", "utf8"));
+      await db.exec(
+        readFileSync("supabase/migrations/20261130120000_lhie_supplier_pilot.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201060000_lhie_admin_credentials.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201070000_lhie_multi_product_catalog.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync(
+          "supabase/migrations/20261201071000_lhie_publish_trigger_search_path.sql",
+          "utf8",
+        ),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201072000_lhie_publish_thumbnail.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201073000_lhie_live_stock_display.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201080000_lhie_auto_fulfillment.sql", "utf8"),
+      );
+      for (const [file, name] of [
+        ["20261003120000_marketplace_service_finance_dispatch.sql", "settle_gateway_payment"],
+        ["20261004170000_credit_autopay.sql", "apply_credit_to_order"],
+        ["20261002120000_digital_order_receipt.sql", "get_my_digital_receipt"],
+      ]) {
+        await db.exec(definition(file, name));
+      }
+
+      await db.query("INSERT INTO auth.users VALUES ($1),($2),($3)", [buyer, other, approver]);
+      await db.query("INSERT INTO profiles(id) VALUES ($1),($2)", [buyer, other]);
+      await db.query("INSERT INTO user_roles(user_id,role) VALUES ($1,'admin')", [approver]);
+
+      const credential = "c".repeat(64);
+      const encryptedKey = encryptSecret("synthetic-lhie-auto-key")!;
+
+      // Permission boundaries: authenticated user cannot call auto-approve RPCs
+      await act("authenticated", buyer);
+      await expect(
+        scalar("SELECT public.lhie_set_auto_approve($1,true,NULL,false) AS r", [buyer]),
+      ).rejects.toMatchObject({ code: "42501" });
+      await expect(
+        scalar("SELECT public.lhie_get_auto_candidate($1,NULL) AS r", [supplierOrder]),
+      ).rejects.toMatchObject({ code: "42501" });
+      await expect(
+        scalar("SELECT public.lhie_auto_approve_purchase($1,1000,$2,$3) AS r", [
+          supplierOrder,
+          credential,
+          supplierOrder,
+        ]),
+      ).rejects.toMatchObject({ code: "42501" });
+
+      // Service role enforcing admin RBAC on lhie_set_auto_approve
+      await act("service_role");
+      await expect(
+        scalar("SELECT public.lhie_set_auto_approve($1,false,NULL,false) AS r", [buyer]),
+      ).rejects.toThrow("FORBIDDEN");
+
+      await scalar("SELECT public.lhie_save_credentials($1,$2,true,false) AS r", [
+        approver,
+        encryptedKey,
+      ]);
+      await scalar("SELECT public.lhie_save_catalog_snapshot($1,$2::jsonb,true) AS r", [
+        approver,
+        JSON.stringify([
+          {
+            lhie_product_id: "501",
+            name: "Hotmail Fresh",
+            plan_label: "Auto",
+            stock_available: 120,
+            is_available: true,
+            quantity_available: true,
+            idr_eligible: true,
+            idr_total: "20000",
+            usd_total: "1.20",
+          },
+        ]),
+      ]);
+      const published = await scalar<{ product_id: string }>(
+        "SELECT public.lhie_publish_product($1,'501','Hotmail Fresh',30000,24000,'custom',30000,NULL,NULL,true,'Akun instan',NULL) AS r",
+        [approver],
+      );
+      await scalar("SELECT public.lhie_admin_config($1,false) AS r", [approver]);
+
+      // Default auto_approve is true with no extra cap
+      const initialAdmin = await scalar<{
+        auto_approve: boolean;
+        auto_approve_max_idr: string | null;
+        generation: string;
+      }>("SELECT public.lhie_admin_state($1) AS r", [approver]);
+      expect(initialAdmin?.auto_approve).toBe(true);
+      expect(initialAdmin?.auto_approve_max_idr).toBeNull();
+
+      // Buyer purchases and settles via saldo (credit)
+      await act("fixture");
+      await db.query(
+        "INSERT INTO credit_ledger(user_id,direction,amount) VALUES ($1,'credit',50000)",
+        [buyer],
+      );
+      await act("authenticated", buyer);
+      const created = await scalar<{ order_id: string }>(
+        "SELECT public.create_digital_order($1,1,'auto-saldo-order') AS r",
+        [published!.product_id],
+      );
+      const orderId = created!.order_id;
+      expect(
+        await scalar("SELECT public.apply_credit_to_order($1,50000) AS r", [orderId]),
+      ).toMatchObject({ settled: true });
+
+      // lhie_next_work and lhie_get_auto_candidate both pick awaiting_approval automatically
+      await act("service_role");
+      const work1 = await scalar<{ order_id: string | null; order_state: string | null }>(
+        "SELECT public.lhie_next_work() AS r",
+      );
+      expect(work1).toMatchObject({ order_id: orderId, order_state: "awaiting_approval" });
+
+      const candidate = await scalar<{
+        order_id: string;
+        state: string;
+        lhie_product_id: string;
+        max_cost_idr: string;
+        auto_approve: boolean;
+        generation: string;
+      }>("SELECT public.lhie_get_auto_candidate($1,NULL) AS r", [orderId]);
+      expect(candidate).toMatchObject({
+        order_id: orderId,
+        state: "awaiting_approval",
+        lhie_product_id: "501",
+        max_cost_idr: "24000",
+        auto_approve: true,
+      });
+
+      // Guard 1: reject price exceeding max_cost_idr (24000)
+      expect(
+        await scalar("SELECT public.lhie_auto_approve_purchase($1,25000,$2,$3) AS r", [
+          orderId,
+          credential,
+          candidate!.generation,
+        ]),
+      ).toBe(false);
+
+      // Guard 2: enforce optional auto_approve_max_idr cap (15000)
+      await scalar("SELECT public.lhie_set_auto_approve($1,true,15000,false) AS r", [approver]);
+      expect(
+        await scalar("SELECT public.lhie_auto_approve_purchase($1,20000,$2,$3) AS r", [
+          orderId,
+          credential,
+          candidate!.generation,
+        ]),
+      ).toBe(false);
+      await scalar(
+        "SELECT public.lhie_defer_auto_approve($1,'auto_approve_cap_exceeded',3600) AS r",
+        [orderId],
+      );
+      expect(await scalar("SELECT public.lhie_next_work() AS r")).toMatchObject({ order_id: null });
+
+      // Clearing cap unlocks held job immediately
+      await scalar("SELECT public.lhie_set_auto_approve($1,true,NULL,true) AS r", [approver]);
+      expect(await scalar("SELECT public.lhie_next_work() AS r")).toMatchObject({
+        order_id: orderId,
+        order_state: "awaiting_approval",
+      });
+
+      // Guard 3: manual mode (auto_approve = false) blocks auto-approve and next_work pick
+      await scalar("SELECT public.lhie_set_auto_approve($1,false,NULL,false) AS r", [approver]);
+      expect(await scalar("SELECT public.lhie_next_work() AS r")).toMatchObject({ order_id: null });
+      expect(
+        await scalar("SELECT public.lhie_auto_approve_purchase($1,20000,$2,$3) AS r", [
+          orderId,
+          credential,
+          candidate!.generation,
+        ]),
+      ).toBe(false);
+
+      // Re-enable full auto and approve automatically without manual admin action
+      await scalar("SELECT public.lhie_set_auto_approve($1,true,NULL,true) AS r", [approver]);
+      const freshGen = await scalar<string>(
+        "SELECT public.lhie_admin_state($1)->>'generation' AS r",
+        [approver],
+      );
+      expect(
+        await scalar("SELECT public.lhie_auto_approve_purchase($1,20000,$2,$3) AS r", [
+          orderId,
+          credential,
+          freshGen,
+        ]),
+      ).toBe(true);
+
+      // Execute purchase + delivery through runLhieJob
+      const store: LhieJobStore = {
+        claim: async (id) =>
+          (await scalar<LhieJob>("SELECT public.claim_lhie_job($1,$2) AS r", [id, credential])) ??
+          null,
+        beginPurchase: async (id, lease) =>
+          Boolean(await scalar("SELECT public.begin_lhie_purchase($1,$2) AS r", [id, lease])),
+        finish: async (args) =>
+          Boolean(
+            await scalar("SELECT public.finish_lhie_job($1,$2,$3,$4,$5,$6,$7,$8,$9) AS r", [
+              args._order_id,
+              args._lease,
+              args._result,
+              "_supplier_order_id" in args ? args._supplier_order_id : null,
+              "_invoice" in args ? args._invoice : null,
+              "_unit_id" in args ? args._unit_id : null,
+              "_ciphertext" in args ? args._ciphertext : null,
+              "_retry_after" in args ? args._retry_after : null,
+              "_reason" in args ? args._reason : null,
+            ]),
+          ),
+      };
+      const http = vi.fn<typeof fetch>();
+      http.mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: supplierOrder,
+            invoice_number: "AUTO-INV-1",
+            currency: "IDR",
+            amount: "20000",
+            quantity: 1,
+            product: { id: "501" },
+          },
+          idempotent_replay: false,
+        }),
+      );
+      const doneProgress = {
+        state: "complete",
+        review_required: false,
+        ordered_units: 1,
+        released_units: 1,
+      };
+      http.mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: supplierOrder,
+            payment_status: "paid",
+            fulfillment: doneProgress,
+            delivery: { available: true, state: "ready" },
+            refund: { state: "none" },
+          },
+        }),
+      );
+      http.mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: supplierOrder,
+            state: "ready",
+            progress: doneProgress,
+            units: [{ id: "9001", product_id: "501", text: "hotmail-user:pass-auto" }],
+            pagination: { has_more: false, next_cursor: null },
+          },
+        }),
+      );
+
+      const client = createLhieStoreClient("synthetic-key", http);
+      expect(await runLhieJob(orderId, store, client)).toBe("purchased");
+      expect(await runLhieJob(orderId, store, client)).toBe("ready");
+
+      // Verify buyer receives decrypted delivery, notification, and auto-approve audit trail
+      await act("fixture");
+      const entId = await scalar<string>(
+        "SELECT id AS r FROM digital_entitlements WHERE order_id=$1",
+        [orderId],
+      );
+      expect(
+        await scalar<number>(
+          "SELECT count(*)::int AS r FROM audit_logs WHERE action='supplier.lhie.auto_approve' AND entity_id=$1",
+          [orderId],
+        ),
+      ).toBe(1);
+      expect(
+        await scalar<number>(
+          "SELECT count(*)::int AS r FROM notifications WHERE recipient_id=$1 AND type='order.digital_ready' AND related_id=$2",
+          [buyer, orderId],
+        ),
+      ).toBe(1);
+
+      await act("service_role");
+      const cipher = await scalar<string>("SELECT public.read_lhie_delivery($1,$2) AS r", [
+        buyer,
+        entId,
+      ]);
+      expect(decryptSecret(cipher)).toBe("hotmail-user:pass-auto");
+
+      await act("authenticated", buyer);
+      expect(await scalar("SELECT public.lhie_order_progress($1) AS r", [orderId])).toBe("ready");
+      expect(
+        await scalar("SELECT public.get_my_digital_receipt($1) AS r", [orderId]),
+      ).toMatchObject({ status: "pending", can_confirm: true });
+    } finally {
+      vi.unstubAllEnvs();
+      await db.close();
+    }
+  }, 20_000);
 });

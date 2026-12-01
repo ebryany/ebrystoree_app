@@ -95,6 +95,10 @@ const REASON_LABELS: Record<string, string> = {
   quote_expired: "Kutipan tidak lagi berlaku. Cek nominal baru.",
   credential_changed: "Konfigurasi akses Lhie berubah. Periksa pesanan sebelum melanjutkan.",
   replay_window_elapsed: "Batas pengulangan otomatis tercapai. Rekonsiliasi debit di Lhie.",
+  auto_approve_cap_exceeded:
+    "Nominal modal melebihi batas auto-buy otomatis. Perlu persetujuan manual admin.",
+  supplier_unavailable:
+    "Produk sedang tidak tersedia di Lhie Store. Sistem mencoba ulang otomatis.",
 };
 
 const ROUND_STEPS: { value: RoundStep; label: string }[] = [
@@ -295,6 +299,10 @@ function SupplierSettings() {
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const apiKeyRef = useRef<HTMLInputElement>(null);
 
+  const [autoDraft, setAutoDraft] = useState<{ enabled: boolean; maxInput: string } | null>(null);
+  const [autoCapError, setAutoCapError] = useState<string>();
+  const autoCapRef = useRef<HTMLInputElement>(null);
+
   const [search, setSearch] = useState("");
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>("all");
   const [marginMode, setMarginMode] = useState<MarginMode>("percent");
@@ -369,6 +377,17 @@ function SupplierSettings() {
         });
         setNotice({
           text: `Produk "${input.name}" berhasil disimpan dan dihubungkan ke SKU Lhie #${input.lhieProductId}.`,
+        });
+        await dashboard.refetch();
+      } else if (res.action === "set_auto_approve") {
+        setAutoDraft(null);
+        setAutoCapError(undefined);
+        setNotice({
+          text: res.autoApprove
+            ? res.maxIdr
+              ? `Mode Full Otomatis aktif dengan batas modal maksimal ${rupiah(res.maxIdr)} per pesanan.`
+              : "Mode Full Otomatis aktif: pesanan lunas langsung dibeli dan dikirim tanpa konfirmasi admin."
+            : "Mode Persetujuan Manual aktif: pesanan baru menunggu persetujuan admin sebelum dibeli ke Lhie.",
         });
         await dashboard.refetch();
       } else if (res.action === "toggle_mapping") {
@@ -579,11 +598,51 @@ function SupplierSettings() {
     );
   }
 
-  const { state, configured, schemaReady, multiProductReady, encryptionReady, keyUnreadable } =
-    result;
+  const {
+    state,
+    configured,
+    schemaReady,
+    multiProductReady,
+    autoApproveReady,
+    encryptionReady,
+    keyUnreadable,
+  } = result;
   const activeReadyCount = mappings.filter((m) => m.active && m.available).length;
   const awaitingCount = state.jobs.filter((j) => j.state === "awaiting_approval").length;
   const reviewCount = state.jobs.filter((j) => j.state === "review").length;
+  const effectiveAutoApprove = autoDraft ? autoDraft.enabled : state.autoApprove;
+  const effectiveAutoMaxInput = autoDraft ? autoDraft.maxInput : (state.autoApproveMaxIdr ?? "");
+
+  function saveAutoApprove(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const raw = effectiveAutoMaxInput.trim();
+    if (raw === "") {
+      setAutoCapError(undefined);
+      command.mutate({
+        action: "set_auto_approve",
+        autoApprove: effectiveAutoApprove,
+        clearMax: true,
+      });
+      return;
+    }
+    if (!/^[0-9.]+$/.test(raw)) {
+      setAutoCapError("Masukkan nominal bulat dalam Rupiah tanpa huruf atau simbol.");
+      autoCapRef.current?.focus();
+      return;
+    }
+    const parsed = parseIntSafe(raw, 0);
+    if (parsed <= 0 || parsed > 1_000_000_000) {
+      setAutoCapError("Batas nominal harus antara Rp1 sampai Rp1.000.000.000.");
+      autoCapRef.current?.focus();
+      return;
+    }
+    setAutoCapError(undefined);
+    command.mutate({
+      action: "set_auto_approve",
+      autoApprove: effectiveAutoApprove,
+      maxIdr: parsed,
+    });
+  }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
     let nextIdx: number | null = null;
@@ -1038,7 +1097,9 @@ function SupplierSettings() {
               ? "Simpan API key di tab Koneksi"
               : state.paused
                 ? "Status pembelian: dijeda"
-                : "Status pembelian: aktif otomatis",
+                : state.autoApprove
+                  ? "Mode: Full Otomatis (tanpa konfirmasi admin)"
+                  : "Mode: Persetujuan Manual admin",
           },
           {
             label: "Produk Terhubung",
@@ -2244,7 +2305,9 @@ function SupplierSettings() {
             <div>
               <h2 className="text-base font-bold">Antrean Pesanan Lhie ({state.jobs.length})</h2>
               <p className="text-xs text-muted-foreground">
-                Cek nominal terbaru dari Lhie sebelum menyetujui debit saldo reseller.
+                {state.autoApprove
+                  ? "Mode Full Otomatis aktif: pesanan lunas langsung dibeli dan dikirim ke pembeli tanpa konfirmasi admin. Pesanan tampil di sini hanya saat diproses, melebihi batas nominal, atau perlu pemeriksaan."
+                  : "Mode Persetujuan Manual aktif: cek nominal terbaru dari Lhie sebelum menyetujui debit saldo reseller."}
               </p>
             </div>
             <Button
@@ -2280,6 +2343,7 @@ function SupplierSettings() {
                           <Badge variant={job.state === "review" ? "destructive" : "outline"}>
                             {JOB_LABEL[job.state] ?? job.state}
                           </Badge>
+                          {job.auto_approved && <Badge variant="secondary">Auto-Buy</Badge>}
                         </div>
                         <p className="text-sm text-muted-foreground">
                           {job.name} · SKU <span className="font-mono">#{job.lhie_product_id}</span>
@@ -2542,8 +2606,10 @@ function SupplierSettings() {
               <p className="text-xs font-medium text-muted-foreground">Status Pembelian Otomatis</p>
               <p className="text-sm font-semibold">
                 {state.paused
-                  ? "Pembelian dijeda (hanya produk tidak akan dibeli otomatis ke Lhie)"
-                  : "Pembelian aktif untuk pesanan kode yang disetujui"}
+                  ? "Pembelian dijeda (produk tidak akan dibeli otomatis ke Lhie)"
+                  : state.autoApprove
+                    ? "Full Otomatis aktif: pesanan lunas langsung dibeli di Lhie dan dikirim ke pembeli"
+                    : "Pembelian aktif dengan persetujuan manual admin di tab Antrean & Laba"}
               </p>
             </div>
 
@@ -2580,6 +2646,125 @@ function SupplierSettings() {
             </div>
           </section>
         </div>
+
+        <section className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h2 id="lhie-auto-buy-heading" className="text-base font-bold">
+                Mode Pemenuhan Otomatis (Auto-Buy)
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Atur apakah pesanan produk API yang sudah lunas langsung dibeli dari Lhie Store dan
+                dikirim ke pembeli tanpa konfirmasi admin.
+              </p>
+            </div>
+            <Badge variant={state.autoApprove ? "default" : "secondary"}>
+              {state.autoApprove ? "Full Otomatis" : "Persetujuan Manual"}
+            </Badge>
+          </div>
+
+          <form
+            aria-labelledby="lhie-auto-buy-heading"
+            onSubmit={saveAutoApprove}
+            noValidate
+            className="space-y-4"
+          >
+            <div className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-surface p-3.5 sm:flex-row sm:items-center">
+              <div className="space-y-0.5">
+                <Label htmlFor="lhie-auto-approve-switch" className="text-sm font-semibold">
+                  Kirim produk API otomatis begitu pembayaran lunas
+                </Label>
+                <p id="lhie-auto-approve-desc" className="text-xs text-muted-foreground">
+                  Berlaku untuk pembayaran saldo, QRIS, maupun transfer yang sudah terverifikasi.
+                  Harga modal tetap dijaga tidak melebihi batas modal produk dan subtotal pesanan.
+                </p>
+              </div>
+              <Switch
+                id="lhie-auto-approve-switch"
+                checked={effectiveAutoApprove}
+                disabled={command.isPending || !autoApproveReady}
+                aria-describedby="lhie-auto-approve-desc"
+                onCheckedChange={(checked) =>
+                  setAutoDraft({
+                    enabled: checked,
+                    maxInput: effectiveAutoMaxInput,
+                  })
+                }
+              />
+            </div>
+
+            <div className="max-w-md space-y-1.5">
+              <Label htmlFor="lhie-auto-approve-max">
+                Batas maksimal modal auto-buy per pesanan (Rp, opsional)
+              </Label>
+              <p id="lhie-auto-approve-max-help" className="text-xs text-muted-foreground">
+                Kosongkan untuk mengizinkan semua pesanan selama modal Lhie masih dalam batas modal
+                produk. Pesanan di atas nominal ini akan menunggu persetujuan manual admin.
+              </p>
+              <Input
+                ref={autoCapRef}
+                id="lhie-auto-approve-max"
+                name="auto_approve_max_idr"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={effectiveAutoMaxInput}
+                disabled={command.isPending || !autoApproveReady}
+                placeholder="Kosong = tanpa batas tambahan"
+                aria-invalid={Boolean(autoCapError)}
+                aria-describedby={
+                  autoCapError
+                    ? "lhie-auto-approve-max-help lhie-auto-approve-max-error"
+                    : "lhie-auto-approve-max-help"
+                }
+                onChange={(event) => {
+                  setAutoDraft({
+                    enabled: effectiveAutoApprove,
+                    maxInput: event.target.value,
+                  });
+                  if (autoCapError) setAutoCapError(undefined);
+                }}
+                className="min-h-11 font-mono tabular-nums"
+              />
+              {autoCapError && (
+                <p
+                  id="lhie-auto-approve-max-error"
+                  role="alert"
+                  className="text-xs font-medium text-destructive"
+                >
+                  {autoCapError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                className="min-h-11"
+                disabled={command.isPending || !autoApproveReady}
+              >
+                Simpan Mode Pemenuhan
+              </Button>
+              {state.autoApproveMaxIdr && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={command.isPending || !autoApproveReady}
+                  onClick={() =>
+                    command.mutate({
+                      action: "set_auto_approve",
+                      autoApprove: effectiveAutoApprove,
+                      clearMax: true,
+                    })
+                  }
+                >
+                  Hapus Batas Nominal
+                </Button>
+              )}
+            </div>
+          </form>
+        </section>
       </section>
 
       {/* Dialog Terbitkan / Perbarui Produk Lhie ke Ebrystore */}

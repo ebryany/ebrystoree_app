@@ -20,6 +20,12 @@ const commands = z.discriminatedUnion("action", [
   z.object({ action: z.literal("fetch_catalog") }),
   z.object({ action: z.literal("pause"), paused: z.boolean() }),
   z.object({
+    action: z.literal("set_auto_approve"),
+    autoApprove: z.boolean(),
+    maxIdr: z.number().int().positive().max(1_000_000_000).nullable().optional(),
+    clearMax: z.boolean().optional(),
+  }),
+  z.object({
     action: z.literal("save_key"),
     apiKey: z
       .string()
@@ -143,6 +149,7 @@ const jobItemSchema = z.object({
   item_total: z.string().nullable().optional(),
   order_subtotal: z.string().nullable().optional(),
   approved_amount: z.string().nullable(),
+  auto_approved: z.boolean().optional(),
   supplier_invoice: z.string().nullable(),
   dispatched_at: z.string().nullable(),
   reason: z.string().nullable(),
@@ -151,6 +158,8 @@ const jobItemSchema = z.object({
 const stateSchema = z.object({
   paused: z.boolean(),
   enabled: z.boolean().optional(),
+  auto_approve: z.boolean().optional(),
+  auto_approve_max_idr: z.string().nullable().optional(),
   has_key: z.boolean().optional(),
   key_updated_at: z.string().nullable().optional(),
   admin_fee: z.number().int().nonnegative().optional(),
@@ -246,7 +255,10 @@ export const loadLhieAdmin = createServerFn({ method: "POST" })
       Array.isArray(state.data.mappings) &&
       Array.isArray(state.data.catalog) &&
       Boolean(state.data.metrics);
+    const autoApproveReady = typeof state.data.auto_approve === "boolean";
     const enabled = state.data.enabled ?? false;
+    const autoApprove = state.data.auto_approve ?? false;
+    const autoApproveMaxIdr = state.data.auto_approve_max_idr ?? null;
     const has_key = state.data.has_key ?? false;
     const key_updated_at = state.data.key_updated_at ?? null;
     const ready = encryptionReady();
@@ -263,6 +275,8 @@ export const loadLhieAdmin = createServerFn({ method: "POST" })
       state: {
         paused,
         enabled,
+        autoApprove,
+        autoApproveMaxIdr,
         hasKey: has_key,
         keyUpdatedAt: key_updated_at,
         adminFee: state.data.admin_fee ?? 0,
@@ -276,6 +290,7 @@ export const loadLhieAdmin = createServerFn({ method: "POST" })
       },
       schemaReady,
       multiProductReady,
+      autoApproveReady,
       configured: Boolean(connection),
       encryptionReady: ready,
       keyUnreadable: has_key && enabled && ready && !connection,
@@ -302,6 +317,11 @@ export const updateLhieAdmin = createServerFn({ method: "POST" })
     const write = (error: { message: string; code?: string } | null) => {
       if (!error) return ok;
       if (error.code === "PGRST202" || error.message.includes("lhie_save_credentials")) {
+        if (error.message.includes("lhie_set_auto_approve")) {
+          return fail(
+            "Migrasi auto-fulfillment supplier (20261201080000) belum diterapkan di database aktif.",
+          );
+        }
         if (
           error.message.includes("lhie_save_catalog_snapshot") ||
           error.message.includes("lhie_publish_product") ||
@@ -408,6 +428,21 @@ export const updateLhieAdmin = createServerFn({ method: "POST" })
         await clearCatalogCache();
         return { ok: true as const, action: "publish_product" as const, product: published };
       }
+      if (data.action === "set_auto_approve") {
+        const { error: autoError } = await sb.rpc("lhie_set_auto_approve", {
+          _actor_id,
+          _auto_approve: data.autoApprove,
+          _max_idr: data.maxIdr ?? undefined,
+          _clear_max: data.clearMax ?? false,
+        });
+        if (autoError) return write(autoError);
+        return {
+          ok: true as const,
+          action: "set_auto_approve" as const,
+          autoApprove: data.autoApprove,
+          maxIdr: data.clearMax ? null : (data.maxIdr ?? null),
+        };
+      }
       if (data.action === "toggle_mapping") {
         if (typeof data.active !== "boolean" && !data.remove) {
           return fail("Pilih aktifkan, nonaktifkan, atau hapus mapping produk.");
@@ -454,16 +489,16 @@ export const updateLhieAdmin = createServerFn({ method: "POST" })
         return fail("API key Lhie Store belum disimpan atau koneksi sedang nonaktif.");
       const { client, fingerprint: _credential } = connection;
       if (data.action === "approve") {
-        return write(
-          (
-            await sb.rpc("approve_lhie_purchase", {
-              _actor_id,
-              _order_id: data.orderId,
-              _amount_idr: data.total,
-              _credential,
-            })
-          ).error,
-        );
+        const approveRes = await sb.rpc("approve_lhie_purchase", {
+          _actor_id,
+          _order_id: data.orderId,
+          _amount_idr: data.total,
+          _credential,
+        });
+        if (approveRes.error) return write(approveRes.error);
+        const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+        await triggerLhieAutoFulfillment({ orderId: data.orderId });
+        return ok;
       }
       if (!(await allowLhieRequest("admin")))
         return fail("Batas pengecekan Lhie tercapai. Coba lagi dalam satu menit.");

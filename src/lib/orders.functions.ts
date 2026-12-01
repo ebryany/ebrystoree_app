@@ -718,8 +718,18 @@ export const applyCreditToOrder = createServerFn({ method: "POST" })
       _max_credit: data.maxCredit ?? null,
     });
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
+    const applied = result as {
+      credit_used: number;
+      amount_due: number;
+      duplicate: boolean;
+      settled?: boolean;
+    };
+    if (applied.settled || Number(applied.amount_due) === 0) {
+      const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+      await triggerLhieAutoFulfillment({ orderId: data.orderId });
+    }
     return {
       ok: true as const,
-      ...(result as { credit_used: number; amount_due: number; duplicate: boolean }),
+      ...applied,
     };
   });

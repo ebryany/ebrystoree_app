@@ -3760,6 +3760,10 @@ export type Database = {
       }
       lhie_stale_mapping: { Args: { _product_id: string }; Returns: Json }
       lhie_toggle_mapping: { Args: { _actor_id: string; _product_id: string; _active?: boolean; _remove?: boolean }; Returns: undefined }
+      lhie_set_auto_approve: { Args: { _actor_id: string; _auto_approve: boolean; _max_idr?: number; _clear_max?: boolean }; Returns: undefined }
+      lhie_get_auto_candidate: { Args: { _order_id?: string; _payment_id?: string }; Returns: Json }
+      lhie_auto_approve_purchase: { Args: { _order_id: string; _amount_idr: string; _credential: string; _generation: string }; Returns: boolean }
+      lhie_defer_auto_approve: { Args: { _order_id: string; _reason: string; _retry_after?: number }; Returns: boolean }
       complete_withdrawal: { Args: { _note?: string | null; _withdrawal_id: string }; Returns: Json }
       confirm_digital_receipt: { Args: { _order_id: string }; Returns: Json }
       consume_download: {

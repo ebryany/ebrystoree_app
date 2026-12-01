@@ -25,8 +25,18 @@ const mapping = z.object({
 });
 const nextWork = z.object({
   order_id: z.string().uuid().nullable(),
+  order_state: z.enum(["awaiting_approval", "approved", "processing"]).nullable().optional(),
   mapping: mapping.nullable(),
   mappings: z.array(mapping).optional(),
+});
+const autoCandidate = z.object({
+  order_id: z.string().uuid(),
+  state: z.enum(["awaiting_approval", "approved", "processing"]),
+  lhie_product_id: z.string(),
+  max_cost_idr: z.string(),
+  auto_approve: z.boolean(),
+  auto_approve_max_idr: z.string().nullable(),
+  generation: z.string().uuid(),
 });
 const credentialsRow = z.object({
   enabled: z.boolean(),
@@ -76,11 +86,11 @@ export async function configuredLhieClient() {
   };
 }
 
-export async function allowLhieRequest(kind: "worker" | "admin") {
+export async function allowLhieRequest(kind: "worker" | "admin" | "order") {
   const { data, error } = await supabaseAdmin.rpc("check_rate_limit", {
     _bucket: `supplier.lhie.${kind}`,
     _subject: "platform-reseller",
-    _limit: kind === "worker" ? 1 : 6,
+    _limit: kind === "worker" ? 1 : kind === "admin" ? 6 : 20,
     _window_seconds: 60,
   });
   if (error) throw new Error("LHIE_LIMIT_UNAVAILABLE");
@@ -182,15 +192,117 @@ export async function fetchAllLhieCatalog(
   return Array.from(byId.values());
 }
 
-export async function runLhieTick({
-  client,
-  fingerprint,
-}: NonNullable<Awaited<ReturnType<typeof configuredLhieClient>>>) {
+type LhieConnection = NonNullable<Awaited<ReturnType<typeof configuredLhieClient>>>;
+
+async function deferAutoApprove(orderId: string, reason: string, retryAfter: number) {
+  await supabaseAdmin.rpc("lhie_defer_auto_approve", {
+    _order_id: orderId,
+    _reason: reason,
+    _retry_after: retryAfter,
+  });
+}
+
+async function runLhieOrderToDelivery(orderId: string, connection: LhieConnection) {
+  const store = lhieJobStore(connection.fingerprint);
+  const first = await runLhieJob(orderId, store, connection.client);
+  if (first !== "purchased") return first;
+  const second = await runLhieJob(orderId, store, connection.client);
+  return second === "ready" || second === "review" ? second : "purchased";
+}
+
+export async function fulfillLhieOrder(
+  target: { orderId?: string; paymentId?: string },
+  existingConnection?: LhieConnection,
+) {
+  if (!target.orderId && !target.paymentId) return "skipped";
+  const { data, error } = await supabaseAdmin.rpc("lhie_get_auto_candidate", {
+    _order_id: target.orderId,
+    _payment_id: target.paymentId,
+  });
+  if (error || !data) return "skipped";
+  const parsed = autoCandidate.safeParse(data);
+  if (!parsed.success) return "skipped";
+  const candidate = parsed.data;
+
+  const connection = existingConnection ?? (await configuredLhieClient());
+  if (!connection) return "disabled";
+
+  if (!existingConnection) {
+    if (!(await allowLhieRequest("order"))) return "throttled";
+  }
+
+  if (candidate.state === "awaiting_approval") {
+    if (!candidate.auto_approve) return "skipped";
+    let total: string | null = null;
+    try {
+      const product = await connection.client.product(candidate.lhie_product_id);
+      total = purchasableIdr(product);
+    } catch (err) {
+      if (!(err instanceof LhieStoreError)) throw err;
+      const transient =
+        err.status === 429 ||
+        err.status === 503 ||
+        err.code === "transport" ||
+        err.code === "api_maintenance" ||
+        err.code === "temporarily_unavailable";
+      await deferAutoApprove(
+        candidate.order_id,
+        err.code,
+        transient ? Math.max(60, err.retryAfterSeconds ?? 60) : 600,
+      );
+      return transient ? "retry" : "deferred";
+    }
+
+    if (!total) {
+      await deferAutoApprove(candidate.order_id, "stock_conflict", 600);
+      return "deferred";
+    }
+    if (BigInt(total) > BigInt(candidate.max_cost_idr)) {
+      await deferAutoApprove(candidate.order_id, "price_changed", 600);
+      return "deferred";
+    }
+    if (candidate.auto_approve_max_idr && BigInt(total) > BigInt(candidate.auto_approve_max_idr)) {
+      await deferAutoApprove(candidate.order_id, "auto_approve_cap_exceeded", 3600);
+      return "deferred";
+    }
+
+    const { data: approved, error: approveError } = await supabaseAdmin.rpc(
+      "lhie_auto_approve_purchase",
+      {
+        _order_id: candidate.order_id,
+        _amount_idr: total,
+        _credential: connection.fingerprint,
+        _generation: candidate.generation,
+      },
+    );
+    if (approveError || approved !== true) return "skipped";
+  }
+
+  return runLhieOrderToDelivery(candidate.order_id, connection);
+}
+
+export async function triggerLhieAutoFulfillment(target: { orderId?: string; paymentId?: string }) {
+  if (process.env.VITEST) return "skipped";
+  try {
+    return await fulfillLhieOrder(target);
+  } catch (err) {
+    console.error(
+      "[lhie] auto-fulfillment deferred:",
+      err instanceof Error ? err.message : "unknown",
+    );
+    return "deferred";
+  }
+}
+
+export async function runLhieTick(connection: LhieConnection) {
+  const { client } = connection;
   const { data, error } = await supabaseAdmin.rpc("lhie_next_work");
   if (error) throw new Error("LHIE_QUEUE_UNAVAILABLE");
   const work = nextWork.parse(data);
   const result = work.order_id
-    ? await runLhieJob(work.order_id, lhieJobStore(fingerprint), client)
+    ? work.order_state === "awaiting_approval"
+      ? await fulfillLhieOrder({ orderId: work.order_id }, connection)
+      : await runLhieOrderToDelivery(work.order_id, connection)
     : "idle";
   const activeMappings = work.mappings ?? (work.mapping ? [work.mapping] : []);
   if (activeMappings.length > 1) {

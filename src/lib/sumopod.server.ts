@@ -220,5 +220,7 @@ export async function settleSumopodPayment(paymentId: string, providerRef: strin
     console.error("[sumopod] settle gagal:", error.message);
     return { ok: false as const, error: error.message };
   }
+  const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+  await triggerLhieAutoFulfillment({ paymentId });
   return { ok: true as const, result: data };
 }

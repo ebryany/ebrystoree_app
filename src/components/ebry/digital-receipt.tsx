@@ -17,10 +17,12 @@ import { confirmDigitalReceipt, getMyDigitalReceipt } from "@/lib/orders.functio
 import { StockCodeAccess } from "./stock-code-access";
 
 const supplierMessage: Record<string, string> = {
-  awaiting_approval: "Pembayaran sudah terverifikasi. Kami sedang menyiapkan produk Anda.",
-  approved: "Produk Anda sedang diproses. Muat ulang status untuk melihat perkembangannya.",
-  processing: "Kami sedang menunggu hasil produk. Muat ulang status untuk mengecek ketersediaannya.",
-  review: "Pesanan sedang diperiksa. Hasil produk belum bisa dibuka.",
+  awaiting_approval:
+    "Pembayaran sudah lunas. Sistem sedang memproses pengiriman otomatis produk Anda.",
+  approved: "Pembayaran terverifikasi. Pesanan sedang diproses ke supplier secara otomatis.",
+  processing:
+    "Produk sedang diambil dari supplier. Status diperbarui otomatis setiap beberapa detik.",
+  review: "Pesanan memerlukan pemeriksaan tim. Hasil produk belum bisa dibuka.",
   ready: "Produk siap dibuka. Periksa hasilnya sebelum mengonfirmasi penerimaan.",
 };
 
@@ -39,6 +41,10 @@ export function DigitalReceiptPanel({
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["digital-receipt", orderId],
     queryFn: () => fetchReceipt({ data: { orderId } }),
+    refetchInterval: (query) => {
+      const p = query.state.data?.supplierProgress;
+      return p === "awaiting_approval" || p === "approved" || p === "processing" ? 4_000 : false;
+    },
   });
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,7 +79,12 @@ export function DigitalReceiptPanel({
       <h2 className="font-semibold">Penerimaan produk</h2>
       {message && !error && !data?.error ? (
         <div className="mt-3 space-y-2">
-          <p className="text-sm text-muted-foreground" role="status">{message}</p>
+          <p
+            className="text-sm text-muted-foreground"
+            role={progress === "ready" || progress === "review" ? "status" : undefined}
+          >
+            {message}
+          </p>
           {progress === "ready" && entitlementId ? (
             <StockCodeAccess key={entitlementId} entitlementId={entitlementId} locked={false} />
           ) : null}

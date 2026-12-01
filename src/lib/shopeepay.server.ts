@@ -493,6 +493,8 @@ export async function settleShopeepayPayment(paymentId: string, providerRef: str
     console.error("[shopeepay] settle gagal:", error.message);
     return { ok: false as const, error: error.message };
   }
+  const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+  await triggerLhieAutoFulfillment({ paymentId });
   return { ok: true as const, result: data };
 }
 

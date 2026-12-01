@@ -369,6 +369,9 @@ describe("Lhie Store dashboard-managed credentials", () => {
       if (fn === "lhie_toggle_mapping") {
         return { data: null, error: null };
       }
+      if (fn === "lhie_set_auto_approve") {
+        return { data: null, error: null };
+      }
       throw new Error(`Unexpected RPC: ${fn}`);
     });
 
@@ -472,6 +475,26 @@ describe("Lhie Store dashboard-managed credentials", () => {
       },
     });
     expect(toggled).toMatchObject({ ok: true, action: "toggle_mapping", active: false });
+
+    const autoSaved = await updateLhieAdmin({
+      data: {
+        action: "set_auto_approve",
+        autoApprove: true,
+        maxIdr: 100000,
+      },
+    });
+    expect(autoSaved).toMatchObject({
+      ok: true,
+      action: "set_auto_approve",
+      autoApprove: true,
+      maxIdr: 100000,
+    });
+    expect(rpc).toHaveBeenCalledWith("lhie_set_auto_approve", {
+      _actor_id: "10000000-0000-4000-8000-000000000003",
+      _auto_approve: true,
+      _max_idr: 100000,
+      _clear_max: false,
+    });
   });
 
   it("degrades gracefully when credential or multi-product migrations have not been applied yet", async () => {
@@ -586,73 +609,242 @@ describe("Lhie Store dashboard-managed credentials", () => {
     );
   });
 
-  it("refreshes stale active mapping on demand via ensureLhieProductFreshness without bursting", async () => {
+  it("auto-approves, purchases, and delivers in one fulfillLhieOrder pass without manual admin approval", async () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-service-role-key-for-hkdf-test");
-    const { encryptSecret } = await import("../crypto.server");
-    const cipher = encryptSecret("lhie_freshness_key_12345");
-    const rpc = vi.fn(async (fn: string) => {
-      if (fn === "lhie_stale_mapping") {
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 23).toString("base64"));
+
+    const orderId = "10000000-0000-4000-8000-000000000091";
+    const generation = "10000000-0000-4000-8000-000000000092";
+    const supplierOrderId = "10000000-0000-4000-8000-000000000093";
+    const lease1 = "10000000-0000-4000-8000-000000000094";
+    const lease2 = "10000000-0000-4000-8000-000000000095";
+    const purchaseKey = "10000000-0000-4000-8000-000000000096";
+    let jobState: "awaiting_approval" | "approved" | "processing" | "ready" = "awaiting_approval";
+
+    const rpc = vi.fn(async (fn: string, args?: Record<string, unknown>) => {
+      if (fn === "lhie_get_auto_candidate") {
         return {
           data: {
-            product_id: "10000000-0000-4000-8000-000000000011",
-            lhie_product_id: "101",
-            max_cost_idr: "30000",
+            order_id: orderId,
+            state: jobState,
+            lhie_product_id: "501",
+            max_cost_idr: "24000",
+            auto_approve: true,
+            auto_approve_max_idr: null,
+            generation,
           },
           error: null,
         };
       }
-      if (fn === "lhie_read_credentials") {
-        return {
-          data: {
-            enabled: true,
-            api_key_enc: cipher,
-            has_key: true,
-            updated_at: "2026-12-01T06:00:00Z",
-          },
-          error: null,
-        };
+      if (fn === "lhie_auto_approve_purchase") {
+        expect(args?._amount_idr).toBe("20000");
+        jobState = "approved";
+        return { data: true, error: null };
       }
-      if (fn === "check_rate_limit") {
-        return { data: { allowed: true }, error: null };
-      }
-      if (fn === "lhie_record_availability") {
+      if (fn === "claim_lhie_job") {
+        if (jobState === "approved") {
+          return {
+            data: {
+              lease: lease1,
+              state: "approved",
+              attempts: 1,
+              lhie_product_id: "501",
+              purchase_key: purchaseKey,
+              purchase_body: JSON.stringify({
+                product_id: "501",
+                quantity: 1,
+                preference: "idr_only",
+                expected_totals: { IDR: "20000" },
+              }),
+            },
+            error: null,
+          };
+        }
+        if (jobState === "processing") {
+          return {
+            data: {
+              lease: lease2,
+              state: "processing",
+              attempts: 1,
+              lhie_product_id: "501",
+              supplier_order_id: supplierOrderId,
+            },
+            error: null,
+          };
+        }
         return { data: null, error: null };
+      }
+      if (fn === "begin_lhie_purchase") {
+        return { data: true, error: null };
+      }
+      if (fn === "finish_lhie_job") {
+        if (args?._result === "purchased") jobState = "processing";
+        if (args?._result === "ready") jobState = "ready";
+        return { data: true, error: null };
       }
       throw new Error(`Unexpected RPC: ${fn}`);
     });
     vi.doMock("@/integrations/supabase/client.server", () => ({
       supabaseAdmin: { rpc },
     }));
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+
+    const http = vi.fn<typeof fetch>();
+    http.mockResolvedValueOnce(
       Response.json({
         data: {
-          id: "101",
+          id: "501",
           name: "Hotmail",
           quantity: 1,
           plan_label: null,
-          stock: { available: 20, is_available: true, quantity_available: true },
+          stock: { available: 10, is_available: true, quantity_available: true },
           quotes: [
-            { currency: "IDR", eligible: true, total: "630" },
+            { currency: "IDR", eligible: true, total: "20000" },
             { currency: "USD", eligible: false, total: null },
           ],
         },
       }),
     );
-
-    const { ensureLhieProductFreshness } = await import("../lhie-runtime.server");
-    const refreshed = await ensureLhieProductFreshness("10000000-0000-4000-8000-000000000011");
-    expect(refreshed).toBe(true);
-    expect(rpc).toHaveBeenCalledWith(
-      "lhie_record_availability",
-      expect.objectContaining({
-        _product_id: "10000000-0000-4000-8000-000000000011",
-        _available: true,
-        _stock_available: 20,
+    http.mockResolvedValueOnce(
+      Response.json({
+        data: {
+          id: supplierOrderId,
+          invoice_number: "AUTO-1",
+          currency: "IDR",
+          amount: "20000",
+          quantity: 1,
+          product: { id: "501" },
+        },
+        idempotent_replay: false,
       }),
+    );
+    const doneProgress = {
+      state: "complete",
+      review_required: false,
+      ordered_units: 1,
+      released_units: 1,
+    };
+    http.mockResolvedValueOnce(
+      Response.json({
+        data: {
+          id: supplierOrderId,
+          payment_status: "paid",
+          fulfillment: doneProgress,
+          delivery: { available: true, state: "ready" },
+          refund: { state: "none" },
+        },
+      }),
+    );
+    http.mockResolvedValueOnce(
+      Response.json({
+        data: {
+          id: supplierOrderId,
+          state: "ready",
+          progress: doneProgress,
+          units: [{ id: "888", product_id: "501", text: "delivered-account:pass" }],
+          pagination: { has_more: false, next_cursor: null },
+        },
+      }),
+    );
+
+    const { createLhieStoreClient } = await import("../lhie-store.server");
+    const { fulfillLhieOrder } = await import("../lhie-runtime.server");
+    const outcome = await fulfillLhieOrder(
+      { orderId },
+      { client: createLhieStoreClient("synthetic-key", http), fingerprint: "d".repeat(64) },
+    );
+
+    expect(outcome).toBe("ready");
+    expect(jobState).toBe("ready");
+    expect(rpc).toHaveBeenCalledWith(
+      "lhie_auto_approve_purchase",
+      expect.objectContaining({ _order_id: orderId, _amount_idr: "20000" }),
     );
   });
 
-  it("matches redesigned UI contracts and removes manual pilot mapping form in settings.supplier.tsx", () => {
+  it("defers auto-buy safely without purchasing when live Lhie price exceeds max_cost_idr or auto cap", async () => {
+    const orderId = "10000000-0000-4000-8000-000000000097";
+    const generation = "10000000-0000-4000-8000-000000000098";
+
+    const rpc = vi.fn(async (fn: string) => {
+      if (fn === "lhie_get_auto_candidate") {
+        return {
+          data: {
+            order_id: orderId,
+            state: "awaiting_approval",
+            lhie_product_id: "501",
+            max_cost_idr: "24000",
+            auto_approve: true,
+            auto_approve_max_idr: "15000",
+            generation,
+          },
+          error: null,
+        };
+      }
+      if (fn === "lhie_defer_auto_approve") {
+        return { data: true, error: null };
+      }
+      throw new Error(`Unexpected RPC: ${fn}`);
+    });
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: { rpc },
+    }));
+
+    const http = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: "501",
+            name: "Hotmail",
+            quantity: 1,
+            plan_label: null,
+            stock: { available: 10, is_available: true, quantity_available: true },
+            quotes: [
+              { currency: "IDR", eligible: true, total: "26000" },
+              { currency: "USD", eligible: false, total: null },
+            ],
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            id: "501",
+            name: "Hotmail",
+            quantity: 1,
+            plan_label: null,
+            stock: { available: 10, is_available: true, quantity_available: true },
+            quotes: [
+              { currency: "IDR", eligible: true, total: "18000" },
+              { currency: "USD", eligible: false, total: null },
+            ],
+          },
+        }),
+      );
+
+    const { createLhieStoreClient } = await import("../lhie-store.server");
+    const { fulfillLhieOrder } = await import("../lhie-runtime.server");
+    const conn = {
+      client: createLhieStoreClient("synthetic-key", http),
+      fingerprint: "e".repeat(64),
+    };
+
+    expect(await fulfillLhieOrder({ orderId }, conn)).toBe("deferred");
+    expect(rpc).toHaveBeenCalledWith("lhie_defer_auto_approve", {
+      _order_id: orderId,
+      _reason: "price_changed",
+      _retry_after: 600,
+    });
+
+    expect(await fulfillLhieOrder({ orderId }, conn)).toBe("deferred");
+    expect(rpc).toHaveBeenCalledWith("lhie_defer_auto_approve", {
+      _order_id: orderId,
+      _reason: "auto_approve_cap_exceeded",
+      _retry_after: 3600,
+    });
+  });
+
+  it("matches redesigned UI contracts and auto-buy controls in settings.supplier.tsx and digital-receipt.tsx", () => {
     const ui = readFileSync("src/routes/_authenticated/admin/settings.supplier.tsx", "utf8");
     expect(ui).not.toContain("Mapping produk pilot");
     expect(ui).not.toContain("Simpan mapping");
@@ -664,6 +856,10 @@ describe("Lhie Store dashboard-managed credentials", () => {
     expect(ui).toContain("Harga jual custom manual (Rp)");
     expect(ui).toContain("ImageUploader");
     expect(ui).toContain("Aktifkan Pembelian Sekarang");
+    expect(ui).toContain("Mode Pemenuhan Otomatis (Auto-Buy)");
+    expect(ui).toContain('id="lhie-auto-approve-switch"');
+    expect(ui).toContain('id="lhie-auto-approve-max"');
+    expect(ui).toContain("Simpan Mode Pemenuhan");
     expect(ui).toContain('role="tablist"');
     expect(ui).toContain('role="tabpanel"');
     expect(ui).toContain('htmlFor="lhie-api-key"');
@@ -674,5 +870,9 @@ describe("Lhie Store dashboard-managed credentials", () => {
     expect(ui).toContain("AlertDialog");
     expect(ui).not.toContain("LHIE_STORE_API_KEY");
     expect(ui).not.toContain("—");
+
+    const receipt = readFileSync("src/components/ebry/digital-receipt.tsx", "utf8");
+    expect(receipt).toContain("refetchInterval");
+    expect(receipt).not.toContain("—");
   });
 });
