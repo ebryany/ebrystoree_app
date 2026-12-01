@@ -464,7 +464,7 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
         </section>
       ) : null}
 
-      {request.result_note || request.result_url ? (
+      {request.result_note || request.result_url || request.result_locked ? (
         <section className="rounded-2xl border border-success/30 bg-success/5 p-5">
           <h2 className="text-sm font-semibold">Hasil pekerjaan</h2>
           {request.result_note ? (
@@ -479,6 +479,10 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
             >
               Buka hasil
             </a>
+          ) : request.result_locked ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Tautan hasil akhir akan terbuka otomatis setelah pembayaran pelunasan diverifikasi.
+            </p>
           ) : null}
         </section>
       ) : null}

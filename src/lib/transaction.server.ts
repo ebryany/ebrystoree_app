@@ -38,6 +38,15 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
   INVALID_REFUND_AMOUNT: "Nominal refund tidak valid.",
   SERVICE_POST_ACCEPTANCE_REFUND_UNAVAILABLE: "Pesanan jasa yang sudah diterima tidak dapat diajukan refund.",
   NO_PAID_PAYMENT: "Belum ada pembayaran lunas pada pesanan ini.",
+  ORDER_NOT_PAYABLE: "Pesanan ini sudah tidak dapat dibayar karena dibatalkan atau sudah selesai.",
+  CREDIT_SETTLE_FAILED: "Saldo belum berhasil melunasi pesanan. Muat ulang halaman sebelum mencoba lagi.",
+  DIGITAL_POST_ACCEPTANCE_REFUND_UNAVAILABLE:
+    "Pesanan produk digital yang sudah dikonfirmasi diterima tidak dapat diajukan refund.",
+  USE_SERVICE_COMPLAINT:
+    "Gunakan fitur komplain pada detail pesanan jasa untuk mengajukan sengketa atau refund.",
+  USER_ORDER_PENDING:
+    "Anda masih memiliki pesanan belum dibayar untuk produk ini. Selesaikan atau batalkan pesanan sebelumnya terlebih dahulu.",
+  CHECKOUT_DISABLED: "Checkout sedang dinonaktifkan sementara oleh admin.",
   DELIVERY_NOT_READY: "Seluruh produk belum tersedia. Konfirmasikan setelah produk dapat diakses.",
   REFUND_ACTIVE: "Pengajuan refund sedang diproses. Penerimaan belum dapat dikonfirmasi.",
   RECEIPT_REQUIRED: "Pendapatan belum dapat dilepas sebelum pembeli mengonfirmasi penerimaan.",

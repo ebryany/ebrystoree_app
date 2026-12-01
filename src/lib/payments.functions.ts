@@ -5,7 +5,7 @@ import { enforceRateLimit } from "./rate-limit.server";
 
 type Ctx = { supabase: any; userId: string };
 
-const PAYABLE = ["waiting_payment", "pending", "rejected", "processing"];
+const PAYABLE = ["waiting_payment", "pending", "rejected"];
 
 type StoredQris = {
   providerPaymentId: string;
@@ -13,6 +13,7 @@ type StoredQris = {
   amount: number;
   fee: number;
   total: number;
+  expectedAmount?: number;
   expiredAt: string;
   qrString?: string;
 };
@@ -29,10 +30,14 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     const sumopod = await import("./sumopod.server");
     const cfg = sumopod.sumopodConfig();
     if (!cfg) return { ok: false as const, error: "Pembayaran QRIS belum dikonfigurasi. Gunakan transfer manual." };
+    const { loadPaymentMethods } = await import("./transaction.server");
+    if (!(await loadPaymentMethods()).qris) {
+      return { ok: false as const, unavailable: true, error: "Pembayaran QRIS sedang tidak aktif." };
+    }
 
     const { data: payment, error } = await (context as Ctx).supabase
       .from("payments")
-      .select("id, payment_number, status, provider, method, expected_amount, qr_reference, payment_url, order_id")
+      .select("id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, payment_url, order_id")
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
       .maybeSingle();
@@ -41,11 +46,33 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     if (payment.status === "paid") return { ok: false as const, error: "Pembayaran ini sudah lunas." };
     if (!PAYABLE.includes(payment.status)) return { ok: false as const, error: "Status pembayaran tidak mengizinkan QRIS." };
 
+    const { data: order } = await (context as Ctx).supabase
+      .from("orders")
+      .select("status, expired_at")
+      .eq("id", payment.order_id)
+      .maybeSingle();
+    if (order?.status !== "awaiting_payment") {
+      return { ok: false as const, error: "Pesanan tidak lagi menunggu pembayaran." };
+    }
+
     const amount = Number(payment.expected_amount);
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      return { ok: false as const, error: "Nominal tagihan tidak valid." };
+    }
+
+    const deadlineIso = payment.expired_at ?? order.expired_at;
+    const deadlineMs = deadlineIso ? new Date(deadlineIso).getTime() : null;
+    if (deadlineMs !== null && deadlineMs <= Date.now() + 60_000) {
+      return { ok: false as const, error: "Batas waktu pembayaran sudah lewat." };
+    }
+
     const existing = parseQr(payment.qr_reference);
+    const cachedAmount = existing?.expectedAmount ?? existing?.total;
     if (
       !data.refresh &&
+      payment.status !== "rejected" &&
       existing?.qrString &&
+      cachedAmount === amount &&
       new Date(existing.expiredAt).getTime() > Date.now() + 60_000
     ) {
       return { ok: true as const, qris: existing, payUrl: existing.payUrl };
@@ -68,6 +95,7 @@ export const startQrisPayment = createServerFn({ method: "POST" })
       amount: created.netAmount || amount,
       fee: created.fee,
       total,
+      expectedAmount: amount,
       expiredAt:
         qr?.expiresAt ??
         created.expiresAt ??
@@ -79,6 +107,7 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     const { data: updated, error: updateError } = await supabaseAdmin
       .from("payments")
       .update({
+        ...(payment.status === "rejected" ? { status: "waiting_payment" } : {}),
         provider: "sumopod",
         method: "qris",
         qr_reference: JSON.stringify(qris),
@@ -124,8 +153,6 @@ export const checkQrisPayment = createServerFn({ method: "POST" })
 
     const detail = await sumopod.getPaymentStatus(cfg, providerId);
     if (!detail) {
-      // Provider tidak menyediakan endpoint status: andalkan webhook yang mungkin
-      // sudah melunasi pembayaran ini beberapa detik lalu.
       const { data: fresh } = await (context as Ctx).supabase
         .from("payments")
         .select("status")
@@ -138,15 +165,26 @@ export const checkQrisPayment = createServerFn({ method: "POST" })
       return { ok: true as const, status: detail.status };
     }
 
-    const settled = await sumopod.settleSumopodPayment(payment.id, providerId, Number(payment.expected_amount));
+    const expected = Number(payment.expected_amount);
+    const reported = Number(detail.amount);
+    if (Number.isFinite(reported) && reported > 0 && reported < expected) {
+      return {
+        ok: true as const,
+        status: "failed" as const,
+        message: "Nominal pembayaran kurang dari tagihan. Hubungi tim Ebrystore.",
+      };
+    }
+
+    const paidAmount = Number.isFinite(reported) && reported > 0 ? Math.trunc(reported) : expected;
+    const settled = await sumopod.settleSumopodPayment(payment.id, providerId, paidAmount);
     if (!settled.ok) return { ok: false as const, error: "Pembayaran terdeteksi, namun gagal diproses. Hubungi admin." };
     return { ok: true as const, status: "paid" as const };
   });
 
-/* ------------------------------ ShopeePay (API resmi) ------------------------------ */
+/* ShopeePay (API resmi) */
 
 const SHOPEEPAY_OFF = "ShopeePay QRIS belum aktif. Gunakan metode pembayaran lain.";
-const SHOPEEPAY_PAYABLE = ["waiting_payment", "pending"];
+const SHOPEEPAY_PAYABLE = ["waiting_payment", "pending", "rejected"];
 
 /**
  * Membuat / mengambil Dynamic QR ShopeePay. Status awal tetap pending: pembayaran
@@ -203,6 +241,7 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
     const existing = sp.parseStoredQr(payment.qr_reference);
     if (
       !data.refresh &&
+      payment.status !== "rejected" &&
       existing &&
       existing.amount === amount &&
       new Date(existing.expiredAt).getTime() > Date.now() + 60_000
@@ -260,6 +299,7 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
     const { data: updated, error: updateError } = await supabaseAdmin
       .from("payments")
       .update({
+        ...(payment.status === "rejected" ? { status: "waiting_payment" } : {}),
         provider: "shopeepay",
         method: "qris",
         qr_reference: JSON.stringify(stored),
@@ -319,6 +359,39 @@ export const checkShopeepayPayment = createServerFn({ method: "POST" })
       };
     }
     return { ok: true as const, status: state };
+  });
+
+/** Mengembalikan metode tagihan dari QRIS ke transfer manual DANA sebelum lunas. */
+export const switchPaymentToManual = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => z.object({ paymentId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const limited = await enforceRateLimit(context.userId, "qris.create");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const { data: payment } = await (context as Ctx).supabase
+      .from("payments")
+      .select("id, provider, qr_reference")
+      .eq("id", data.paymentId)
+      .eq("user_id", (context as Ctx).userId)
+      .maybeSingle();
+
+    const { rpcErrorMessage } = await import("./transaction.server");
+    const { error } = await (context as Ctx).supabase.rpc("switch_payment_to_manual", {
+      _payment_id: data.paymentId,
+    });
+    if (error) return { ok: false as const, error: rpcErrorMessage(error.message) };
+
+    if (payment?.provider === "shopeepay" && payment.qr_reference) {
+      const sp = await import("./shopeepay.server");
+      const cfg = sp.shopeepayConfig();
+      const stored = sp.parseStoredQr(payment.qr_reference);
+      if (cfg && stored?.partnerReferenceNo) {
+        await sp.invalidateQr(cfg, stored.partnerReferenceNo, "switched to manual").catch(() => {});
+      }
+    }
+
+    return { ok: true as const };
   });
 
 function toClientQr(stored: import("./shopeepay.server").ShopeepayStoredQr) {

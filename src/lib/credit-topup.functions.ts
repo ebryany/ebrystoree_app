@@ -41,6 +41,9 @@ export const createCreditTopup = createServerFn({ method: "POST" })
     const cfg = sumopod.sumopodConfig();
     if (!cfg)
       return { ok: false as const, error: "Pembayaran QRIS belum dikonfigurasi. Coba lagi nanti." };
+    const { loadPaymentMethods } = await import("./transaction.server");
+    if (!(await loadPaymentMethods()).qris)
+      return { ok: false as const, error: "Pembayaran QRIS sedang tidak aktif." };
 
     const { data: topup, error } = await (context as Ctx).supabase.rpc("create_credit_topup", {
       _amount: data.amount,
@@ -142,8 +145,17 @@ export const checkCreditTopup = createServerFn({ method: "POST" })
       return { ok: true as const, status: detail.status };
     }
 
+    const expectedAmount = Number(topup.amount);
+    const reportedAmount = Number(detail.amount);
+    if (Number.isFinite(reportedAmount) && reportedAmount > 0 && reportedAmount !== expectedAmount) {
+      return {
+        ok: false as const,
+        error: "Nominal pembayaran tidak sesuai tagihan isi saldo. Hubungi admin.",
+      };
+    }
+
     const { settleCreditTopup } = await import("./credit-topup.server");
-    const settled = await settleCreditTopup(String(topup.id), providerId, Number(topup.amount));
+    const settled = await settleCreditTopup(String(topup.id), providerId, expectedAmount);
     if (!settled.ok)
       return {
         ok: false as const,

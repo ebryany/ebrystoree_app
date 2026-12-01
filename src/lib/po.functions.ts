@@ -6,9 +6,14 @@ import { enforceRateLimit } from "./rate-limit.server";
 
 type Ctx = { supabase: any; userId: string };
 
-function rpcError(message: string) {
+async function rpcError(message: string) {
+  const { rpcErrorMessage } = await import("./transaction.server");
+  const mapped = rpcErrorMessage(message);
+  if (mapped !== "Terjadi kesalahan pada server. Coba lagi.") return mapped;
   const clean = message.replace(/^.*?:\s*/, "").trim();
-  return clean.length > 3 ? clean : "Aksi gagal diproses. Coba lagi.";
+  return clean.length > 3 && !/relation|column|constraint|syntax|violates/i.test(clean)
+    ? clean
+    : "Aksi gagal diproses. Coba lagi.";
 }
 
 const REQUEST_FIELDS =
@@ -54,7 +59,7 @@ export const createPoRequest = createServerFn({ method: "POST" })
       .select("id, request_number")
       .maybeSingle();
     if (error || !row)
-      return { ok: false as const, error: rpcError(error?.message ?? "Permintaan gagal dibuat.") };
+      return { ok: false as const, error: await rpcError(error?.message ?? "Permintaan gagal dibuat.") };
 
     await supabase.from("po_messages").insert({
       request_id: row.id,
@@ -153,11 +158,13 @@ export const getPoRequest = createServerFn({ method: "GET" })
       supabase.from("profiles").select("full_name, email").eq("id", request.user_id).maybeSingle(),
     ]);
 
+    const isOwner = request.user_id === userId;
+    const resultLocked = isOwner && request.status !== "completed" && Boolean(request.result_url);
     return {
-      request,
+      request: resultLocked ? { ...request, result_url: null, result_locked: true } : { ...request, result_locked: false },
       messages: messages ?? [],
       payments: payments ?? [],
-      isOwner: request.user_id === userId,
+      isOwner,
       customerName: profile?.full_name || profile?.email || "Pelanggan",
     };
   });
@@ -187,7 +194,7 @@ export const sendPoMessage = createServerFn({ method: "POST" })
       sender_role: isOwner ? "customer" : "staff",
       body: data.body,
     });
-    if (error) return { ok: false as const, error: rpcError(error.message) };
+    if (error) return { ok: false as const, error: await rpcError(error.message) };
 
     if (!isOwner) {
       // Staff sudah terverifikasi (pesan staff lolos RLS di atas); notifikasi ditulis via admin client
@@ -221,7 +228,7 @@ export const respondPoQuote = createServerFn({ method: "POST" })
       _accept: data.accept,
       _note: data.note ?? null,
     });
-    if (error) return { ok: false as const, error: rpcError(error.message) };
+    if (error) return { ok: false as const, error: await rpcError(error.message) };
     return { ok: true as const };
   });
 
@@ -244,7 +251,7 @@ export const submitPoProof = createServerFn({ method: "POST" })
       _sender_name: data.senderName,
       _note: data.note ?? null,
     });
-    if (error) return { ok: false as const, error: rpcError(error.message) };
+    if (error) return { ok: false as const, error: await rpcError(error.message) };
     return { ok: true as const };
   });
 
@@ -260,7 +267,7 @@ export const cancelPoRequest = createServerFn({ method: "POST" })
       _request_id: data.requestId,
       _reason: data.reason,
     });
-    if (error) return { ok: false as const, error: rpcError(error.message) };
+    if (error) return { ok: false as const, error: await rpcError(error.message) };
     return { ok: true as const };
   });
 
@@ -285,7 +292,7 @@ export const submitPoQuote = createServerFn({ method: "POST" })
       _dp_percent: data.dpPercent,
       _note: data.note ?? null,
     });
-    if (error) return { ok: false as const, error: rpcError(error.message) };
+    if (error) return { ok: false as const, error: await rpcError(error.message) };
     return { ok: true as const };
   });
 
@@ -306,7 +313,7 @@ export const verifyPoPayment = createServerFn({ method: "POST" })
       _decision: data.decision,
       _reason: data.reason ?? null,
     });
-    if (error) return { ok: false as const, error: rpcError(error.message) };
+    if (error) return { ok: false as const, error: await rpcError(error.message) };
     return { ok: true as const };
   });
 
@@ -333,7 +340,7 @@ export const deliverPoResult = createServerFn({ method: "POST" })
       _note: data.note ?? null,
       _result_url: data.resultUrl || null,
     });
-    if (error) return { ok: false as const, error: rpcError(error.message) };
+    if (error) return { ok: false as const, error: await rpcError(error.message) };
     return { ok: true as const };
   });
 

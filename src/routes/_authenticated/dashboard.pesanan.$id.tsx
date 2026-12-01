@@ -40,6 +40,7 @@ import {
   getMyOrder,
   requestMyRefund,
 } from "@/lib/orders.functions";
+import { switchPaymentToManual } from "@/lib/payments.functions";
 import { getOrderFulfillment, reviewJobResult } from "@/lib/fulfillment.functions";
 import { getServiceOrderDetail } from "@/lib/marketplace-service.functions";
 import { formatRupiah } from "@/lib/format";
@@ -89,8 +90,10 @@ function DetailPesanan() {
 
   const fetchCredit = useServerFn(getMyCredit);
   const applyCredit = useServerFn(applyCreditToOrder);
+  const switchManual = useServerFn(switchPaymentToManual);
   const { data: credit } = useQuery({ queryKey: ["my-credit"], queryFn: () => fetchCredit({}) });
   const [applyingCredit, setApplyingCredit] = useState(false);
+  const [switchingManual, setSwitchingManual] = useState(false);
   const [useQris, setUseQris] = useState(false);
   const [qrisChoice, setQrisChoice] = useState<QrisProvider | null>(null);
 
@@ -154,22 +157,29 @@ function DetailPesanan() {
           ? "sumopod"
           : "shopeepay";
 
-  const manualReady =
+  const manualConfigured =
     manualEnabled &&
-    payment &&
-    canSubmitManualProof(payment, order.status, Date.now(), data.manualAccount.reuploadLimit) &&
     data.manualAccount.method.toLowerCase() === "dana" &&
     Boolean(data.manualAccount.number.trim() && data.manualAccount.holder.trim());
+  const manualEligible =
+    manualConfigured &&
+    Boolean(payment) &&
+    order.status === "awaiting_payment" &&
+    ["waiting_payment", "pending", "rejected"].includes(payment.status) &&
+    payment.reupload_count <= data.manualAccount.reuploadLimit &&
+    (!payment.expired_at || new Date(payment.expired_at).getTime() > Date.now());
+  const manualReady =
+    manualConfigured &&
+    payment &&
+    canSubmitManualProof(payment, order.status, Date.now(), data.manualAccount.reuploadLimit);
 
-  // QRIS tampil bila diaktifkan admin DAN (pembeli memilihnya, ATAU metode manual
-  // tidak siap). Bila admin mematikan QRIS, tidak ada cara menampilkannya.
   const showQris = qrisEnabled && (useQris || !manualReady);
-
-  // Tidak ada satu pun metode yang bisa dipakai: beri tahu jujur, jangan diam.
-  const noMethodAvailable = canPay && !manualReady && !qrisEnabled;
+  const noMethodAvailable = canPay && !manualEligible && !qrisEnabled;
   const canCancel = order.status === "awaiting_payment";
   const canRefund =
-    order.order_type !== "marketplace_service" && ["paid", "completed"].includes(order.status);
+    order.order_type === "digital_product"
+      ? order.status === "paid"
+      : order.order_type !== "marketplace_service" && ["paid", "completed"].includes(order.status);
   // Sebelum bukti transfer diunggah, halaman hanya menampilkan item dan cara bayar.
   // Lini masa dan rincian jasa muncul setelah pembayaran masuk proses verifikasi.
   const showProgress =
@@ -193,8 +203,27 @@ function DetailPesanan() {
     setApplyingCredit(false);
     if (!result.ok) return toast.error(result.error);
     toast.success(
-      `Saldo terpakai ${formatRupiah(result.credit_used)}. Sisa: ${formatRupiah(result.amount_due)}.`,
+      result.settled || Number(result.amount_due) === 0
+        ? `Pesanan lunas dibayar saldo ${formatRupiah(result.credit_used)}.`
+        : `Saldo terpakai ${formatRupiah(result.credit_used)}. Sisa: ${formatRupiah(result.amount_due)}.`,
     );
+    await refresh();
+  }
+
+  async function handleSelectMethod(nextQris: boolean) {
+    if (nextQris) {
+      setUseQris(true);
+      return;
+    }
+    if (manualReady || !payment) {
+      setUseQris(false);
+      return;
+    }
+    setSwitchingManual(true);
+    const res = await switchManual({ data: { paymentId: payment.id } });
+    setSwitchingManual(false);
+    if (!res.ok) return toast.error(res.error);
+    setUseQris(false);
     await refresh();
   }
 
@@ -257,7 +286,7 @@ function DetailPesanan() {
   const creditUsed = Number(order.credit_used ?? 0);
   const balance = credit?.balance ?? 0;
   const creditCoversAll = balance >= amountDue;
-  const showMethodSwitch = manualReady && qrisEnabled;
+  const showMethodSwitch = manualEligible && qrisEnabled;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -322,40 +351,58 @@ function DetailPesanan() {
                 </p>
               </div>
 
-              {/* Pakai saldo Ebrystore (opsional) */}
-              {balance > 0 && creditUsed === 0 ? (
-                <div className="mt-4 flex flex-col gap-3 rounded-xl border border-accent/40 bg-accent/5 p-3.5 sm:flex-row sm:items-center">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
-                    <Wallet className="size-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">Saldo Ebrystore {formatRupiah(balance)}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {creditCoversAll
-                        ? "Cukup untuk melunasi pesanan ini tanpa transfer."
-                        : "Pakai untuk mengurangi tagihan, sisanya dibayar di bawah."}
-                    </p>
+              {creditUsed === 0 ? (
+                balance > 0 ? (
+                  <div className="mt-4 flex flex-col gap-3 rounded-xl border border-accent/40 bg-accent/5 p-3.5 sm:flex-row sm:items-center">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
+                      <Wallet className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">Saldo Ebrystore {formatRupiah(balance)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {creditCoversAll
+                          ? "Cukup untuk melunasi pesanan ini tanpa transfer."
+                          : "Pakai untuk mengurangi tagihan, sisanya dibayar di bawah."}
+                      </p>
+                    </div>
+                    <Button
+                      className="min-h-11 w-full sm:w-auto"
+                      disabled={applyingCredit}
+                      onClick={handleUseCredit}
+                    >
+                      {applyingCredit ? (
+                        <>
+                          <Loader2
+                            className="size-4 animate-spin motion-reduce:animate-none"
+                            aria-hidden="true"
+                          />
+                          Menerapkan…
+                        </>
+                      ) : creditCoversAll ? (
+                        `Bayar pakai saldo`
+                      ) : (
+                        `Pakai saldo ${formatRupiah(Math.min(balance, amountDue))}`
+                      )}
+                    </Button>
                   </div>
-                  <Button
-                    className="min-h-11 w-full sm:w-auto"
-                    disabled={applyingCredit}
-                    onClick={handleUseCredit}
-                  >
-                    {applyingCredit ? (
-                      <>
-                        <Loader2
-                          className="size-4 animate-spin motion-reduce:animate-none"
-                          aria-hidden="true"
-                        />
-                        Menerapkan…
-                      </>
-                    ) : creditCoversAll ? (
-                      `Bayar pakai saldo`
-                    ) : (
-                      `Pakai saldo ${formatRupiah(Math.min(balance, amountDue))}`
-                    )}
-                  </Button>
-                </div>
+                ) : (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                        <Wallet className="size-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">Saldo Ebrystore {formatRupiah(0)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Isi saldo untuk bayar instan tanpa transfer per pesanan.
+                        </p>
+                      </div>
+                    </div>
+                    <Button asChild variant="outline" size="sm" className="min-h-11">
+                      <Link to="/dashboard/saldo">Isi saldo</Link>
+                    </Button>
+                  </div>
+                )
               ) : null}
 
               {creditUsed > 0 ? (
@@ -368,7 +415,7 @@ function DetailPesanan() {
                 </div>
               ) : null}
 
-              {balance > 0 && creditUsed === 0 && (manualReady || qrisEnabled) ? (
+              {creditUsed === 0 && (manualEligible || qrisEnabled) ? (
                 <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="h-px flex-1 bg-border" aria-hidden="true" />
                   atau bayar langsung
@@ -389,24 +436,45 @@ function DetailPesanan() {
                       [false, `Transfer ${data.manualAccount.method}`, Banknote],
                       [true, "QRIS", QrCode],
                     ] as const
-                  ).map(([value, label, Icon]) => (
-                    <button
-                      key={label}
-                      type="button"
-                      role="radio"
-                      aria-checked={useQris === value}
-                      onClick={() => setUseQris(value)}
-                      className={cn(
-                        "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
-                        useQris === value
-                          ? "bg-card text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <Icon className="size-4" aria-hidden="true" />
-                      {label}
-                    </button>
-                  ))}
+                  ).map(([value, label, Icon]) => {
+                    const selected = value ? showQris : !showQris && Boolean(manualReady);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        role="radio"
+                        disabled={switchingManual}
+                        aria-checked={selected}
+                        onClick={() => void handleSelectMethod(value)}
+                        className={cn(
+                          "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60",
+                          selected
+                            ? "bg-card text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <Icon className="size-4" aria-hidden="true" />
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {!qrisEnabled && manualEligible && !manualReady ? (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-4">
+                  <p className="text-sm text-muted-foreground">
+                    Tagihan ini sebelumnya memakai QRIS. Beralih ke transfer {data.manualAccount.method} untuk mengunggah bukti pembayaran.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={switchingManual}
+                    onClick={() => void handleSelectMethod(false)}
+                  >
+                    {switchingManual ? "Mengalihkan…" : `Gunakan transfer ${data.manualAccount.method}`}
+                  </Button>
                 </div>
               ) : null}
 
@@ -450,7 +518,7 @@ function DetailPesanan() {
               {showQris ? (
                 <div className={sumopodEnabled && shopeepayEnabled ? "mt-4" : undefined}>
                   <QrisPayment
-                    key={qrisProvider}
+                    key={`${qrisProvider}:${payment.expected_amount}`}
                     paymentId={payment.id}
                     provider={qrisProvider}
                     onPaid={refresh}
@@ -595,18 +663,26 @@ function DetailPesanan() {
                 <dt className="text-muted-foreground">Biaya admin</dt>
                 <dd className="tabular-nums">{formatRupiah(Number(order.admin_fee))}</dd>
               </div>
-              {creditUsed > 0 ? (
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Saldo terpakai</dt>
-                  <dd className="tabular-nums text-success">−{formatRupiah(creditUsed)}</dd>
-                </div>
-              ) : null}
               <div className="flex items-end justify-between gap-4 pt-1">
-                <dt className="font-semibold">Total</dt>
+                <dt className="font-semibold">Total pesanan</dt>
                 <dd className="font-display text-lg font-bold tabular-nums">
                   {formatRupiah(Number(order.total))}
                 </dd>
               </div>
+              {creditUsed > 0 ? (
+                <>
+                  <div className="flex justify-between gap-4 border-t border-border/60 pt-1.5">
+                    <dt className="text-muted-foreground">Saldo terpakai</dt>
+                    <dd className="tabular-nums text-success">−{formatRupiah(creditUsed)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 font-semibold">
+                    <dt>Sisa tagihan</dt>
+                    <dd className="tabular-nums">
+                      {amountDue === 0 ? "Lunas pakai saldo" : formatRupiah(amountDue)}
+                    </dd>
+                  </div>
+                </>
+              ) : null}
             </dl>
 
             {data.payments.length > 0 ? (
@@ -618,7 +694,9 @@ function DetailPesanan() {
                       <div className="min-w-0">
                         <p className="truncate font-mono text-xs">{p.payment_number}</p>
                         <p className="text-xs text-muted-foreground tabular-nums">
-                          {formatRupiah(Number(p.expected_amount))}
+                          {p.provider === "credit" && Number(p.expected_amount) === 0
+                            ? `Dibayar saldo (${formatRupiah(creditUsed)})`
+                            : formatRupiah(Number(p.expected_amount))}
                         </p>
                       </div>
                       <StatusPill

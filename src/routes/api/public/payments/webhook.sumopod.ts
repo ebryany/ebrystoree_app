@@ -79,7 +79,7 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: byProvider } = await supabaseAdmin
           .from("payments")
-          .select("id, status, expected_amount, payment_number")
+          .select("id, order_id, status, expected_amount, payment_number")
           .eq("external_transaction_id", parsed.data.payment_id)
           .maybeSingle();
 
@@ -89,7 +89,7 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
           ? { data: null }
           : await supabaseAdmin
               .from("payments")
-              .select("id, status, expected_amount, payment_number")
+              .select("id, order_id, status, expected_amount, payment_number")
               .eq("payment_number", paymentNumber)
               .maybeSingle();
 
@@ -127,13 +127,13 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
           await logEvent("duplicate", "already settled");
           return new Response("ok");
         }
-        if (Number(parsed.data.amount) !== Number(payment.expected_amount)) {
+        const paidAmount = Number(parsed.data.amount);
+        const expectedAmount = Number(payment.expected_amount);
+        if (!Number.isFinite(paidAmount) || paidAmount < expectedAmount) {
           await logEvent("failed", "amount mismatch");
           return new Response("ok");
         }
 
-        // Validasi ulang ke API provider bila tersedia; jika endpoint status tidak ada,
-        // gunakan status dari payload webhook yang sudah terverifikasi tanda tangannya.
         const detail = await sumopod.getPaymentStatus(cfg, parsed.data.payment_id);
         const effectiveStatus = (detail?.status ?? parsed.data.status ?? "").toLowerCase();
         const ok = ["completed", "paid", "success", "settled"].includes(effectiveStatus);
@@ -142,12 +142,39 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
           return new Response("ok");
         }
 
+        const verifiedAmount =
+          detail && Number.isFinite(detail.amount) && detail.amount > 0
+            ? Math.trunc(detail.amount)
+            : Math.trunc(paidAmount);
+        if (verifiedAmount < expectedAmount) {
+          await logEvent("failed", "verified amount mismatch");
+          return new Response("ok");
+        }
+
         const settled = await sumopod.settleSumopodPayment(
           payment.id,
           parsed.data.payment_id,
-          Number(payment.expected_amount),
+          verifiedAmount,
         );
         await logEvent(settled.ok ? "processed" : "failed", settled.ok ? undefined : settled.error);
+
+        if (!settled.ok && (settled.error.includes("ORDER_NOT_PAYABLE") || settled.error.includes("INVALID_STATE"))) {
+          await supabaseAdmin
+            .from("admin_tasks")
+            .insert({
+              task_type: "late_payment_reconciliation",
+              source_type: "payment",
+              source_id: payment.id,
+              title: `Rekonsiliasi pembayaran terlambat ${payment.payment_number}`,
+              description: `Dana QRIS Rp${verifiedAmount} masuk untuk tagihan ${payment.payment_number}, namun status tidak dapat dilunasi (${settled.error}). Periksa dan kembalikan ke saldo pembeli bila sah.`,
+              priority: "urgent",
+            })
+            .then(({ error }) => {
+              if (error && error.code !== "23505") {
+                console.error("[sumopod] catat task rekonsiliasi gagal:", error.message);
+              }
+            });
+        }
 
         if (settled.ok) {
           // Beritahu pemilik toko lewat Telegram bila pesanan jasa baru saja lunas.
