@@ -19,23 +19,23 @@ import { Button } from "@/components/ui/button";
 const PERKS = [
   {
     icon: Store,
-    title: "Toko sendiri",
-    body: "Halaman toko dengan daftar produk dan jasa yang bisa dibuka pembeli.",
+    title: "Toko & profil Teras",
+    body: "Halaman toko dan profil kreator di Teras untuk menautkan produk dan video Klip langsung ke pembeli.",
   },
   {
     icon: MessagesSquare,
-    title: "Chat sebelum pesan",
-    body: "Pembeli bisa bertanya dulu, jadi kesepakatan jelas sejak awal.",
+    title: "Chat ala WhatsApp & Auto-DM",
+    body: "Balas komentar kata kunci otomatis dan kirim kartu katalog langsung di dalam ruang obrolan.",
   },
   {
     icon: BarChart3,
-    title: "Pesanan terpantau",
-    body: "Setiap pesanan punya status dan riwayat yang bisa kamu lihat kapan saja.",
+    title: "Pesanan & escrow terpantau",
+    body: "Setiap pesanan punya status, riwayat revisi, dan perlindungan escrow yang jelas bagi kedua pihak.",
   },
   {
     icon: Wallet,
-    title: "Pendapatan tercatat",
-    body: "Pendapatan masuk ke saldo toko setelah pembeli menerima hasil, bukan saat pembayaran masuk.",
+    title: "Pendapatan tercatat rapi",
+    body: "Hasil penjualan masuk ke saldo toko setelah transaksi tuntas dan pembeli menerima hasil.",
   },
 ];
 

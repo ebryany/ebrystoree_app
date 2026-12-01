@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowUp,
-  AtSign,
   Film,
   Hash,
   Loader2,
@@ -28,6 +28,8 @@ import {
   type RealtimeConnectionStatus,
 } from "@/hooks/use-realtime-refresh";
 import { useSession } from "@/hooks/use-session";
+import { getProductDetail } from "@/lib/orders.functions";
+import { getProductSlugById } from "@/lib/social.functions";
 import {
   dispatchThreadsPostDeleted,
   dispatchThreadsRepliesResync,
@@ -48,6 +50,7 @@ import {
   toggleUserFollow,
 } from "@/lib/social-threads.functions";
 import type {
+  AttachedCommerceItem,
   SocialMediaItem,
   ThreadFeedTab,
   ThreadPostItem,
@@ -55,6 +58,10 @@ import type {
   ThreadReportReason,
 } from "@/lib/social-threads.shared";
 import { cn } from "@/lib/utils";
+import { TerasActiveStrip } from "./teras-active-strip";
+import { TerasMark } from "./teras-brand";
+import { TerasEtalaseShelf } from "./teras-etalase-shelf";
+import { TerasUtilityStrip } from "./teras-utility-strip";
 import { ThreadCard, type ThreadCardActions } from "./thread-card";
 import { InlineThreadPrompt, ThreadComposerModal } from "./thread-composer";
 import { ThreadImageLightbox } from "./thread-lightbox";
@@ -65,20 +72,23 @@ import { ThreadsRightRail } from "./threads-right-rail";
 const PRIMARY_TABS: Array<{ id: ThreadFeedTab; label: string; isReels?: boolean }> = [
   { id: "for_you", label: "Untuk Anda" },
   { id: "following", label: "Mengikuti" },
-  { id: "reels", label: "Reels", isReels: true },
-  { id: "commerce", label: "Katalog" },
+  { id: "reels", label: "Klip", isReels: true },
+  { id: "commerce", label: "Etalase" },
 ];
 
 /**
- * Staff-grade Meta Threads Web & Mobile feed replacing `/dashboard` home:
- * - Desktop: Centered floating feed switcher ABOVE a single elevated `rounded-[28px]` column
- *   + calm right utility column + iconic bottom-right floating `[+]` squircle compose button.
- * - Mobile: True native edge-to-edge hairline feed (`-mx-4 rounded-none`) with clean full-width tabs.
+ * Teras social-commerce web & mobile feed on `/dashboard`:
+ * - Desktop: Centered ink-teal switcher above the feed column + right utility rail + compose button.
+ * - Mobile: Edge-to-edge feed with scroll-aware compact header, wallet utility strip, and 4 tabs.
  */
 export function ThreadsFeedView() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const locationSearch = useRouterState({
+    select: (s) => s.location.search as { reviewProductId?: string; tab?: ThreadFeedTab },
+  });
   const { user } = useSession();
-  const [tab, setTab] = useState<ThreadFeedTab>("for_you");
+  const [tab, setTab] = useState<ThreadFeedTab>(locationSearch.tab ?? "for_you");
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -89,6 +99,10 @@ export function ThreadsFeedView() {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeMode, setComposeMode] = useState<ThreadPostKind>("thread");
   const [composeWithCommerce, setComposeWithCommerce] = useState(false);
+  const [composePrefillCommerce, setComposePrefillCommerce] = useState<AttachedCommerceItem | null>(
+    null,
+  );
+  const [composePrefillBody, setComposePrefillBody] = useState("");
   const [replyTarget, setReplyTarget] = useState<ThreadPostItem | null>(null);
   const [quoteTarget, setQuoteTarget] = useState<ThreadPostItem | null>(null);
 
@@ -107,6 +121,57 @@ export function ThreadsFeedView() {
   const followFn = useServerFn(toggleUserFollow);
   const deleteFn = useServerFn(deleteThreadPost);
   const reportFn = useServerFn(reportThreadPost);
+  const slugByIdFn = useServerFn(getProductSlugById);
+  const productDetailFn = useServerFn(getProductDetail);
+  const handledReviewProductRef = useRef<string | null>(null);
+
+  // Sync optional `?tab=` search param
+  useEffect(() => {
+    if (locationSearch.tab && locationSearch.tab !== tab) {
+      setTab(locationSearch.tab);
+    }
+  }, [locationSearch.tab]);
+
+  // Review flywheel: pre-attach purchased product when arriving from `?reviewProductId=<uuid>`
+  useEffect(() => {
+    const pid = locationSearch.reviewProductId;
+    if (!pid || handledReviewProductRef.current === pid) return;
+    handledReviewProductRef.current = pid;
+    let active = true;
+    void (async () => {
+      try {
+        const slugRes = await slugByIdFn({ data: { productId: pid } });
+        if (!active || !slugRes?.slug) return;
+        const detailRes = await productDetailFn({ data: { slug: slugRes.slug } });
+        const p = detailRes?.product;
+        if (!active || !p) return;
+        setReplyTarget(null);
+        setQuoteTarget(null);
+        setComposeMode("thread");
+        setComposeWithCommerce(false);
+        setComposePrefillCommerce({
+          kind: "product",
+          id: p.id,
+          slug: p.slug,
+          name: p.name,
+          price: Number(p.price),
+          discountPrice: p.discount_price != null ? Number(p.discount_price) : null,
+          thumbnailUrl: p.thumbnail_url ?? null,
+          storeId: p.store_id ?? null,
+          storeName: (p.stores as { name?: string } | null)?.name ?? "Ebrystore",
+          storeSlug: (p.stores as { slug?: string } | null)?.slug ?? null,
+        });
+        setComposePrefillBody(`Baru saja mencoba ${p.name}: `);
+        setComposeOpen(true);
+        void navigate({ to: "/dashboard", search: {}, replace: true });
+      } catch {
+        // Ignore silent handoff errors; user stays on Teras cleanly
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [locationSearch.reviewProductId, navigate, productDetailFn, slugByIdFn]);
 
   const bootstrapQ = useQuery({
     queryKey: ["social-bootstrap"],
@@ -142,6 +207,8 @@ export function ThreadsFeedView() {
     const onOpenEvent = () => {
       setReplyTarget(null);
       setQuoteTarget(null);
+      setComposePrefillCommerce(null);
+      setComposePrefillBody("");
       setComposeMode(tab === "reels" ? "reel" : "thread");
       setComposeWithCommerce(false);
       setComposeOpen(true);
@@ -435,10 +502,32 @@ export function ThreadsFeedView() {
   const openNewComposer = useCallback((mode: ThreadPostKind, withCommerce = false) => {
     setReplyTarget(null);
     setQuoteTarget(null);
+    setComposePrefillCommerce(null);
+    setComposePrefillBody("");
     setComposeMode(mode);
     setComposeWithCommerce(withCommerce);
     setComposeOpen(true);
   }, []);
+
+  // Selection by activation (modern-web-guidance: tabs): panah memindahkan fokus tanpa
+  // menembak fetch feed untuk setiap tab yang dilewati; Enter/Space/klik baru mengaktifkan.
+  const handleTabKeyDown = useCallback((e: KeyboardEvent<HTMLElement>) => {
+    const tabsEl = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    if (!tabsEl.length) return;
+    const focusedIdx = tabsEl.findIndex((el) => el === document.activeElement);
+    const baseIdx = focusedIdx >= 0 ? focusedIdx : PRIMARY_TABS.findIndex((t) => t.id === tab);
+    if (baseIdx < 0) return;
+    let next = -1;
+    if (e.key === "ArrowRight") next = (baseIdx + 1) % tabsEl.length;
+    else if (e.key === "ArrowLeft") next = (baseIdx - 1 + tabsEl.length) % tabsEl.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabsEl.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    const target = tabsEl[next];
+    target?.focus();
+    target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
 
   const cardActions: ThreadCardActions = useMemo(
     () => ({
@@ -488,104 +577,17 @@ export function ThreadsFeedView() {
   }, [bootstrapQ.data?.me, user]);
 
   return (
-    <div className="flex w-full items-start justify-center gap-8">
-      {/* Main Meta Threads Stage */}
+    <div className="flex w-full items-start justify-center gap-7">
+      {/* Kolom Editorial Utama Teras: menyatu penuh tanpa kotak melayang atau header bertingkat */}
       <div className="w-full min-w-0 max-w-[640px]">
-        {/* Desktop Floating Top Switcher ABOVE the rounded column (Threads.net signature!) */}
-        <div className="mb-3 hidden items-center justify-between gap-2 px-1 sm:flex">
-          <div className="w-28 shrink-0" aria-hidden="true" />
-          <nav
-            role="tablist"
-            aria-label="Kategori linimasa Threads"
-            className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.045] p-1"
-          >
-            {PRIMARY_TABS.map((t) => {
-              const selected = tab === t.id && !activeTag && !authorFilter;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => {
-                    setTab(t.id);
-                    setActiveTag(null);
-                    setAuthorFilter(null);
-                  }}
-                  className={cn(
-                    "inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {t.isReels ? <Film className="size-3.5 text-accent" aria-hidden="true" /> : null}
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="flex w-28 shrink-0 items-center justify-end gap-1">
-            {realtimeStatusQ.data === "reconnecting" ? (
-              <span
-                title="Menyambungkan pembaruan langsung"
-                className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-400"
-              >
-                <span className="size-1.5 animate-pulse rounded-full bg-amber-500" aria-hidden="true" />
-                Sync
-              </span>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Cari utas"
-              aria-expanded={searchOpen}
-              className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-            >
-              <Search className="size-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLiveNewCount(0);
-                void feedQ.refetch();
-                void bootstrapQ.refetch();
-              }}
-              aria-label="Segarkan linimasa"
-              className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-            >
-              <RefreshCw
-                className={cn("size-4", feedQ.isFetching && "animate-spin")}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* Single Elevated Threads Column (edge-to-edge full-bleed on mobile, rounded-[28px] on desktop) */}
-        <div className="threads-stage-column -mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-[28px] sm:border">
-          {/* Mobile Native Threads Sticky Header + Full-Width Underline Tabs */}
-          <header className="sticky top-0 z-20 border-b border-border/75 bg-card/95 backdrop-blur-md sm:hidden">
-            <div className="flex h-12 items-center justify-between px-4">
-              <div className="w-14" aria-hidden="true" />
-              <span className="inline-flex items-center gap-1.5 font-display text-[15px] font-bold tracking-tight text-foreground">
-                <AtSign className="size-5" strokeWidth={2.5} aria-hidden="true" />
-                <span>Threads</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setSearchOpen((v) => !v)}
-                aria-label="Cari utas"
-                className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-foreground"
-              >
-                <Search className="size-4" aria-hidden="true" />
-              </button>
-            </div>
+        <div className="threads-stage-column min-h-[calc(100dvh-3.6rem)] sm:border-x sm:border-border">
+          {/* 1 Sticky Top Bar terpadu untuk desktop & mobile */}
+          <header className="sticky top-[56px] z-20 flex items-center justify-between gap-1 border-b border-border bg-card px-2 sm:px-3">
             <nav
               role="tablist"
-              aria-label="Kategori linimasa mobile"
-              className="grid grid-cols-4 border-t border-border/50"
+              aria-label="Kategori linimasa Teras"
+              onKeyDown={handleTabKeyDown}
+              className="flex min-w-0 flex-1 flex-nowrap items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {PRIMARY_TABS.map((t) => {
                 const selected = tab === t.id && !activeTag && !authorFilter;
@@ -595,29 +597,79 @@ export function ThreadsFeedView() {
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() => {
+                    tabIndex={selected ? 0 : -1}
+                    onClick={(ev) => {
                       setTab(t.id);
                       setActiveTag(null);
                       setAuthorFilter(null);
+                      ev.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                     }}
-                    className={cn(
-                      "threads-tab min-h-11 text-center text-[13px] font-semibold transition-colors",
-                      selected ? "text-foreground" : "text-muted-foreground",
-                    )}
+                    className="teras-tab-btn inline-flex min-h-12 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-[13.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-none sm:px-4"
                   >
-                    {t.label}
+                    {t.isReels ? (
+                      <Film className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : null}
+                    <span>{t.label}</span>
                   </button>
                 );
               })}
             </nav>
+
+            <div className="flex shrink-0 items-center gap-0.5 pl-1">
+              {realtimeStatusQ.data === "reconnecting" ? (
+                <span
+                  title="Menyambungkan pembaruan langsung"
+                  className="hidden rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
+                >
+                  Menyambung
+                </span>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setSearchOpen((v) => !v)}
+                aria-label="Cari kiriman di Teras"
+                aria-expanded={searchOpen}
+                className={cn(
+                  "grid size-11 place-items-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  searchOpen
+                    ? "bg-surface-selected text-primary"
+                    : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                )}
+              >
+                <Search className="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLiveNewCount(0);
+                  void feedQ.refetch();
+                  void bootstrapQ.refetch();
+                }}
+                aria-label="Segarkan linimasa Teras"
+                className="hidden size-11 place-items-center rounded-control text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+              >
+                <RefreshCw
+                  className={cn("size-4", feedQ.isFetching && "animate-spin")}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </header>
+
+          {/* Compact Wallet & Active Order Strip for < xl (mobile, tablet, 1024px laptop) */}
+          <TerasUtilityStrip />
+
+          {/* Real Active Stores & Creators Strip for < xl only (auto-hidden when empty) */}
+          {!setupRequired && tab === "for_you" && !activeTag && !authorFilter && !normalizedSearch ? (
+            <TerasActiveStrip creators={bootstrapQ.data?.suggestedCreators ?? []} />
+          ) : null}
 
           {/* Expandable clean search bar */}
           {searchOpen ? (
-            <div className="border-b border-border/75 px-4 py-3 sm:px-5">
+            <div className="border-b border-border px-4 py-3 sm:px-5">
               <div className="relative">
                 <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <input
@@ -627,14 +679,14 @@ export function ThreadsFeedView() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Cari utas, produk digital, atau topik..."
                   aria-label="Kata kunci pencarian utas"
-                  className="h-10 w-full rounded-xl bg-foreground/[0.05] pl-10 pr-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-10 w-full rounded-control border border-border bg-surface pl-9 pr-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/35"
                 />
                 {searchTerm ? (
                   <button
                     type="button"
                     onClick={() => setSearchTerm("")}
                     aria-label="Bersihkan pencarian"
-                    className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+                    className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -645,11 +697,11 @@ export function ThreadsFeedView() {
 
           {/* Active #hashtag or creator filter chip */}
           {activeTag || authorFilter ? (
-            <div className="flex items-center justify-between gap-2 border-b border-border/75 bg-foreground/[0.025] px-4 py-2.5 text-xs sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-b border-border bg-surface/65 px-4 py-2.5 text-xs sm:px-5">
               <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
                 {activeTag ? (
                   <>
-                    <Hash className="size-3.5 text-accent" aria-hidden="true" />
+                    <Hash className="size-3.5 text-primary" aria-hidden="true" />
                     <span>Topik #{activeTag}</span>
                   </>
                 ) : (
@@ -662,7 +714,7 @@ export function ThreadsFeedView() {
                   setActiveTag(null);
                   setAuthorFilter(null);
                 }}
-                className="inline-flex min-h-7 items-center gap-1 rounded-full bg-foreground/[0.07] px-2.5 text-xs font-semibold text-foreground hover:bg-foreground/[0.12]"
+                className="inline-flex min-h-8 items-center gap-1 rounded-control border border-border bg-card px-2.5 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3" aria-hidden="true" />
                 <span>Reset</span>
@@ -670,9 +722,9 @@ export function ThreadsFeedView() {
             </div>
           ) : null}
 
-          {/* Live Realtime new-posts pill */}
+          {/* Live Realtime new-posts banner */}
           {liveNewCount > 0 ? (
-            <div className="flex justify-center border-b border-border/60 py-2.5">
+            <div className="flex justify-center border-b border-border py-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -680,7 +732,7 @@ export function ThreadsFeedView() {
                   void feedQ.refetch();
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background shadow-sm transition-transform hover:scale-[1.02]"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowUp className="size-3.5" aria-hidden="true" />
                 <span>{liveNewCount} utas baru</span>
@@ -688,7 +740,7 @@ export function ThreadsFeedView() {
             </div>
           ) : null}
 
-          {/* Inline "Apa yang baru?" composer bar (desktop & mobile, exact Meta Threads top row) */}
+          {/* Inline composer bar */}
           {!setupRequired && tab !== "reels" ? (
             <InlineThreadPrompt
               me={me}
@@ -698,14 +750,19 @@ export function ThreadsFeedView() {
             />
           ) : null}
 
-          {/* Main Feed Content */}
+          {/* Hybrid Etalase Ready-to-Buy Digital Product Shelf */}
+          {!setupRequired && tab === "commerce" && !activeTag && !authorFilter && !normalizedSearch ? (
+            <TerasEtalaseShelf />
+          ) : null}
+
+          {/* Main Feed Content (termasuk Error State eksplisit R-27) */}
           {setupRequired ? (
             <div className="space-y-3 px-6 py-14 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-foreground/[0.06] text-muted-foreground">
-                <AtSign className="size-5" aria-hidden="true" />
+              <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface-selected text-primary">
+                <TerasMark className="size-5" />
               </span>
               <h2 className="font-display text-sm font-bold text-foreground">
-                Linimasa sedang disiapkan
+                Teras sedang disiapkan
               </h2>
               <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted-foreground">
                 Fitur komunitas sedang dalam pemeliharaan singkat. Silakan muat ulang halaman
@@ -717,21 +774,38 @@ export function ThreadsFeedView() {
                   void bootstrapQ.refetch();
                   void feedQ.refetch();
                 }}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-4 text-xs font-semibold text-foreground hover:bg-foreground/[0.04]"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <RefreshCw className="size-3.5" aria-hidden="true" />
                 <span>Muat ulang</span>
               </button>
             </div>
+          ) : feedQ.isError ? (
+            <div role="alert" className="space-y-3 px-6 py-12 text-center">
+              <h2 className="font-display text-sm font-bold text-foreground">
+                Linimasa Teras gagal dimuat
+              </h2>
+              <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted-foreground">
+                Koneksi ke server terganggu atau sesi perlu diperbarui. Coba muat ulang linimasa.
+              </p>
+              <button
+                type="button"
+                onClick={() => void feedQ.refetch()}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>Coba lagi</span>
+              </button>
+            </div>
           ) : feedQ.isPending ? (
-            <div className="divide-y divide-border/60">
+            <div aria-label="Memuat kiriman Teras" className="divide-y divide-border/70">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="grid grid-cols-[42px_minmax(0,1fr)] gap-3 px-4 py-4 sm:px-5">
-                  <div className="size-10 animate-pulse rounded-full bg-muted" />
+                  <div className="size-10 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
                   <div className="space-y-2.5">
-                    <div className="h-3.5 w-32 animate-pulse rounded bg-muted" />
-                    <div className="h-3.5 w-full animate-pulse rounded bg-muted" />
-                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted" />
+                    <div className="h-3.5 w-32 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-3.5 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
                   </div>
                 </div>
               ))}
@@ -749,63 +823,87 @@ export function ThreadsFeedView() {
                 {isFetchingNextPage ? (
                   <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    Memuat Reel lainnya...
+                    Memuat Klip lainnya...
                   </span>
                 ) : null}
               </div>
             </>
           ) : items.length === 0 ? (
-            <div className="space-y-3 px-6 py-14 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-foreground/[0.05] text-muted-foreground">
+            <div className="space-y-3 px-6 py-12 text-center">
+              <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface-selected text-primary">
                 {tab === "commerce" ? (
                   <ShoppingBag className="size-5" aria-hidden="true" />
                 ) : (
-                  <AtSign className="size-5" aria-hidden="true" />
+                  <TerasMark className="size-5" />
                 )}
               </span>
               <h2 className="font-display text-sm font-bold text-foreground">
-                {tab === "following"
-                  ? "Belum ada utas dari akun yang diikuti"
-                  : tab === "commerce"
-                    ? "Belum ada utas produk atau jasa"
-                    : "Mulai percakapan pertama"}
+                {normalizedSearch
+                  ? `Tidak ada kiriman untuk "${normalizedSearch}"`
+                  : tab === "following"
+                    ? "Belum ada kiriman dari akun yang diikuti"
+                    : tab === "commerce"
+                      ? "Belum ada ulasan atau showcase produk di Teras"
+                      : "Belum ada kiriman di Teras"}
               </h2>
               <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted-foreground">
-                {tab === "following"
-                  ? "Ikuti kreator dan toko favorit Anda agar pembaruan mereka muncul di sini."
-                  : "Bagikan ide, ulasan produk digital, demo Reel, atau polling komunitas."}
+                {normalizedSearch
+                  ? "Coba kata kunci lain atau bersihkan filter pencarian."
+                  : tab === "following"
+                    ? "Ikuti kreator dan toko pilihan agar pembaruan mereka tampil di sini."
+                    : "Bagikan catatan, ulasan produk digital, demo Klip, atau polling komunitas."}
               </p>
-              <button
-                type="button"
-                onClick={() => openNewComposer("thread", tab === "commerce")}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-foreground px-5 text-xs font-bold text-background hover:opacity-90"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                <span>{tab === "commerce" ? "Bagikan Produk" : "Tulis Utas"}</span>
-              </button>
+              {normalizedSearch ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-surface"
+                >
+                  Bersihkan pencarian
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openNewComposer("thread", tab === "commerce")}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>{tab === "commerce" ? "Bagikan produk" : "Tulis kiriman"}</span>
+                </button>
+              )}
             </div>
           ) : (
             <div>
-              {items.map((post) => (
-                <ThreadCard key={post.id} post={post} actions={cardActions} viewer={me} />
+              {tab === "commerce" ? (
+                <div className="border-b border-border/75 px-4 py-2.5 sm:px-5">
+                  <p className="text-xs font-bold text-foreground">Ulasan &amp; showcase komunitas</p>
+                </div>
+              ) : null}
+              {items.map((post, idx) => (
+                <div
+                  key={post.id}
+                  className={idx >= 4 ? "teras-feed-item-deferred" : undefined}
+                >
+                  <ThreadCard post={post} actions={cardActions} viewer={me} />
+                </div>
               ))}
 
               <div ref={loadMoreSentinelRef} className="p-5 text-center">
                 {isFetchingNextPage ? (
                   <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    Memuat utas lainnya...
+                    Memuat kiriman lainnya...
                   </span>
                 ) : hasNextPage ? (
                   <button
                     type="button"
                     onClick={() => void fetchNextPage()}
-                    className="min-h-10 rounded-xl border border-border px-4 text-xs font-semibold text-foreground hover:bg-foreground/[0.04]"
+                    className="min-h-10 rounded-control border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Muat lebih banyak
                   </button>
                 ) : (
-                  <p className="text-xs text-muted-foreground/75">Anda sudah sampai akhir linimasa.</p>
+                  <p className="text-xs text-muted-foreground">Anda sudah sampai akhir linimasa.</p>
                 )}
               </div>
             </div>
@@ -813,7 +911,7 @@ export function ThreadsFeedView() {
         </div>
       </div>
 
-      {/* Calm Minimal Right Column (xl+) */}
+      {/* Panel kanan editorial (xl+) */}
       <ThreadsRightRail
         me={me}
         trendingTags={bootstrapQ.data?.trendingTags ?? []}
@@ -826,38 +924,34 @@ export function ThreadsFeedView() {
         onFollowCreator={(uid) => void handleFollow(uid)}
       />
 
-      {/* Iconic Threads.net Desktop Floating Bottom-Right Compose Squircle */}
-      {!setupRequired ? (
-        <button
-          type="button"
-          onClick={() => openNewComposer(tab === "reels" ? "reel" : "thread", false)}
-          aria-label={tab === "reels" ? "Buat Video Reel baru" : "Buat utas baru"}
-          className="fixed bottom-7 right-7 z-30 hidden h-14 w-17 place-items-center rounded-2xl border border-border/90 bg-card text-foreground shadow-[0_8px_28px_-8px_rgba(0,0,0,0.22)] transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid"
-        >
-          <Plus className="size-6" strokeWidth={2.2} aria-hidden="true" />
-        </button>
-      ) : null}
-
       {/* Full Composer Modal */}
       <ThreadComposerModal
         open={composeOpen}
-        onOpenChange={setComposeOpen}
+        onOpenChange={(next) => {
+          setComposeOpen(next);
+          if (!next) {
+            setComposePrefillCommerce(null);
+            setComposePrefillBody("");
+          }
+        }}
         me={me}
         replyTo={replyTarget}
         quotePost={quoteTarget}
         initialMode={composeMode}
         initialOpenCommerce={composeWithCommerce}
+        initialCommerceItem={composePrefillCommerce}
+        initialBody={composePrefillBody}
         onPublished={() => {
           void queryClient.invalidateQueries({ queryKey: ["threads-feed"] });
           void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
         }}
       />
 
-      {/* Reels Comments Modal */}
+      {/* Klip Comments Modal */}
       <Dialog open={Boolean(reelCommentsPost)} onOpenChange={(v) => !v && setReelCommentsPost(null)}>
         <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto rounded-2xl p-0">
           <DialogHeader className="border-b border-border px-5 py-3.5">
-            <DialogTitle className="font-display text-base">Balasan & Diskusi Reel</DialogTitle>
+            <DialogTitle className="font-display text-base">Balasan & Diskusi Klip</DialogTitle>
             <DialogDescription className="text-xs">
               Tulis balasan langsung atau ketik kata kunci Auto-DM jika tersedia.
             </DialogDescription>

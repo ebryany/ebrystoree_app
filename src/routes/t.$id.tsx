@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, AtSign, Share2, Sparkles, Store } from "lucide-react";
+import { ArrowLeft, Share2, Store } from "lucide-react";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { TerasMark } from "@/components/threads/teras-brand";
 import { ThreadCard, type ThreadCardActions } from "@/components/threads/thread-card";
 import { ThreadImageLightbox } from "@/components/threads/thread-lightbox";
 import { ThreadShareModal } from "@/components/threads/thread-share-card";
@@ -16,11 +17,11 @@ export const Route = createFileRoute("/t/$id")({
   },
   head: ({ loaderData }) => {
     const post = loaderData?.post;
-    const authorLabel = post ? `@${post.author.handle}` : "Ebrystore Threads";
-    const snippet = post?.body?.slice(0, 140) || "Lihat utas dan produk digital di Ebrystore.";
+    const authorLabel = post ? `@${post.author.handle}` : "Teras Ebrystore";
+    const snippet = post?.body?.slice(0, 140) || "Lihat kiriman dan produk digital di Teras Ebrystore.";
     const title = post
-      ? `${authorLabel}: "${snippet.slice(0, 56)}" | Ebrystore Threads`
-      : "Utas Komunitas | Ebrystore Threads";
+      ? `${authorLabel}: "${snippet.slice(0, 56)}" | Teras Ebrystore`
+      : "Kiriman Komunitas | Teras Ebrystore";
     const ogImg =
       post?.media[0]?.url ||
       (post?.attachedCommerce?.kind === "product" ? post.attachedCommerce.thumbnailUrl : null) ||
@@ -74,7 +75,7 @@ function PublicThreadPage() {
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
-            <span>{data.isAuthenticated ? "Kembali ke Threads" : "Jelajahi Ebrystore"}</span>
+            <span>{data.isAuthenticated ? "Kembali ke Teras" : "Jelajahi Ebrystore"}</span>
           </Link>
 
           {post ? (
@@ -92,8 +93,8 @@ function PublicThreadPage() {
         <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[var(--elev-1)]">
           {!post ? (
             <div className="space-y-3 p-10 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-surface text-muted-foreground">
-                <AtSign className="size-5" aria-hidden="true" />
+              <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+                <TerasMark className="size-5" />
               </span>
               <h1 className="font-display text-base font-bold text-foreground">
                 Utas tidak ditemukan
@@ -174,22 +175,22 @@ function PublicThreadPage() {
           )}
         </div>
 
-        {/* Viral Creator Acquisition Banner (converts visitors from Meta Threads / X / WA!) */}
+        {/* Creator Acquisition Banner */}
         <section
           aria-label="Ajakan bergabung untuk kreator produk digital"
-          className="mt-5 rounded-2xl border border-accent/35 bg-card p-5 shadow-[var(--elev-1)]"
+          className="mt-5 rounded-2xl border border-primary/25 bg-card p-5"
         >
           <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
-              <Sparkles className="size-5" aria-hidden="true" />
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">
+              <TerasMark className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-sm font-bold text-foreground">
                 Punya template, e-book, source code, atau jasa digital?
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Di Ebrystore, toko produk digital, Auto-DM ke Chat, Video Reels, dan linimasa
-                Threads sudah menyatu dalam satu tempat. Pengiriman file otomatis dan pembayaran
+                Di Ebrystore, toko produk digital, Auto-DM ke Chat, Video Klip, dan komunitas
+                Teras sudah menyatu dalam satu tempat. Pengiriman file otomatis dan pembayaran
                 QRIS instan.
               </p>
               <div className="mt-3.5 flex flex-wrap gap-2">

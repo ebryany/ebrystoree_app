@@ -95,35 +95,35 @@ export function TwoPathSection() {
 const trackingStates = [
   {
     label: "Menunggu pembayaran",
-    note: "Pesanan dibuat, batas pembayaran 24 jam.",
+    note: "Pesanan dibuat. Pilih bayar lewat QRIS, Saldo Ebrystore, atau kanal tersedia.",
     icon: Clock,
     badge: "Dimulai",
     tone: "muted" as const,
   },
   {
-    label: "Pembayaran diverifikasi",
-    note: "Bukti transfer diperiksa tim keuangan.",
+    label: "Pembayaran terverifikasi",
+    note: "Pembayaran QRIS dan Saldo terkonfirmasi otomatis, atau diperiksa tim untuk transfer manual.",
     icon: CreditCard,
-    badge: "Diverifikasi",
+    badge: "Lunas",
     tone: "success" as const,
   },
   {
     label: "Diproses",
-    note: "Produk digital terbit, atau layanan ditugaskan ke operator.",
+    note: "Akses produk digital terbit otomatis, atau pesanan jasa mulai dikerjakan dengan dana di escrow.",
     icon: Package,
-    badge: "Dikerjakan",
+    badge: "Berjalan",
     tone: "warning" as const,
   },
   {
     label: "Menunggu review kamu",
-    note: "Hasil pengerjaan dikirim untuk kamu periksa.",
+    note: "Hasil pengerjaan dan ruang chat pesanan tersedia untuk kamu periksa atau ajukan revisi.",
     icon: FileCheck,
     badge: "Review",
     tone: "info" as const,
   },
   {
     label: "Selesai",
-    note: "Pesanan ditutup dan tersimpan di riwayat akun.",
+    note: "Pesanan ditutup, dana jasa diteruskan ke seller, dan invoice tersimpan di riwayat akun.",
     icon: CheckCircle2,
     badge: "Selesai",
     tone: "success" as const,
@@ -332,28 +332,28 @@ export function TrustSection() {
 
 const faqs = [
   {
-    q: "Bagaimana cara membayar?",
-    a: "Saat ini pembayaran memakai transfer manual ke kanal yang ditampilkan pada halaman pembayaran pesanan, lalu kamu mengunggah bukti transfer. Nominal harus sama persis dengan total pesanan.",
-  },
-  {
-    q: "Berapa lama pembayaran diverifikasi?",
-    a: "Bukti transfer diperiksa tim keuangan. Selama menunggu, status pesanan tetap terlihat di akunmu dan berubah begitu keputusan verifikasi dibuat.",
+    q: "Bagaimana cara membayar di Ebrystore?",
+    a: "Kamu bisa membayar langsung memakai QRIS, Saldo Ebrystore, atau kanal transfer yang aktif pada halaman pembayaran. Total pesanan selalu dihitung di sisi server agar nominal persis.",
   },
   {
     q: "Kapan produk digital bisa diunduh?",
-    a: "Setelah pembayaran diverifikasi, akses unduhan terbit otomatis. Kuota default 5 kali unduh dan berlaku 365 hari.",
+    a: "Setelah pembayaran terkonfirmasi lewat QRIS atau Saldo, akses produk digital langsung terbit otomatis di menu Produk Saya. Untuk transfer manual, akses aktif begitu tim keuangan memverifikasi bukti bayar.",
   },
   {
-    q: "Bagaimana jika hasil layanan belum sesuai?",
-    a: "Ajukan revisi dari halaman pesanan. Jumlah revisi gratis mengikuti paket yang kamu pilih; kelebihannya mengikuti kebijakan paket tersebut.",
+    q: "Bagaimana cara kerja Teras dan chat toko?",
+    a: "Di Teras, kreator dan seller bisa mengunggah utas atau video Klip yang menautkan produk katalog secara langsung. Kamu bisa langsung bertanya lewat chat bergaya WhatsApp atau menekan tombol Beli tanpa keluar aplikasi.",
   },
   {
-    q: "Apakah bisa refund?",
-    a: "Refund diajukan dari halaman pesanan dan memerlukan persetujuan admin. Refund parsial dimungkinkan dan total refund tidak melebihi nilai yang sudah dibayar.",
+    q: "Bagaimana keamanan dana saat memesan jasa seller?",
+    a: "Dana pesanan jasa ditahan di escrow Ebrystore sampai hasil pengerjaan dikirim dan kamu konfirmasi terima. Jika hasil belum sesuai lingkup kerja, kamu bisa mengajukan revisi sesuai kesepakatan paket.",
   },
   {
-    q: "Berapa lama batas pembayaran?",
-    a: "Pembayaran manual memiliki batas 24 jam sejak pesanan dibuat. Lewat batas itu, pembayaran menjadi kedaluwarsa dan pesanan perlu dibuat ulang.",
+    q: "Apakah tersedia kebijakan refund?",
+    a: "Refund dapat diajukan dari halaman detail pesanan dan diperiksa oleh admin. Refund parsial dimungkinkan dan nilainya tidak pernah melebihi nominal yang sudah dibayar.",
+  },
+  {
+    q: "Berapa lama batas waktu pembayaran?",
+    a: "QRIS memiliki batas waktu pembayaran sesuai masa berlaku kode bayar, sedangkan transfer manual memiliki batas 24 jam sejak pesanan dibuat sebelum otomatis kedaluwarsa.",
   },
 ];
 

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Briefcase, Home, Package, ShoppingCart, UserRound } from "lucide-react";
 
+import { TerasMark } from "@/components/threads/teras-brand";
 import { useSession } from "@/hooks/use-session";
 import { hydrateCart, setCartOwner, useCart } from "@/lib/cart-store";
 import { cn } from "@/lib/utils";
@@ -62,9 +63,9 @@ export function MobileBottomNav() {
     },
     {
       key: "account",
-      label: user ? "Akun" : "Masuk",
+      label: user ? "Teras" : "Masuk",
       to: (user ? "/dashboard" : "/auth") as "/dashboard" | "/auth",
-      icon: UserRound,
+      icon: user ? TerasMark : UserRound,
       active: pathname.startsWith("/dashboard"),
       badge: 0,
     },
@@ -100,11 +101,15 @@ export function MobileBottomNav() {
                   />
                 ) : null}
                 <span className="relative">
-                  <Icon
-                    className="size-5"
-                    strokeWidth={item.active ? 2.25 : 1.75}
-                    aria-hidden="true"
-                  />
+                  {item.icon === TerasMark ? (
+                    <TerasMark className="size-5" />
+                  ) : (
+                    <Icon
+                      className="size-5"
+                      strokeWidth={item.active ? 2.25 : 1.75}
+                      aria-hidden="true"
+                    />
+                  )}
                   {item.badge > 0 ? (
                     <span
                       aria-hidden="true"

@@ -52,6 +52,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1427,6 +1428,7 @@ const Bubble = memo(function Bubble({
                   <AttachmentView
                     attachment={attachment}
                     attachmentUrls={attachmentUrls}
+                    buyer={buyer}
                     mine={mine}
                     locationMeta={
                       isLocation && !body ? (
@@ -1644,6 +1646,7 @@ function BubbleActionsMenu({
 function AttachmentView({
   attachment,
   attachmentUrls,
+  buyer = false,
   mine,
   locationMeta,
   onOpenLightbox,
@@ -1652,6 +1655,7 @@ function AttachmentView({
 }: {
   attachment: ChatAttachment;
   attachmentUrls?: Record<string, string>;
+  buyer?: boolean;
   mine: boolean;
   locationMeta?: ReactNode;
   onOpenLightbox: (items: Array<{ url: string; name: string }>, index: number) => void;
@@ -1696,33 +1700,66 @@ function AttachmentView({
     const thumb = isRenderableImageUrl(attachment.thumbnailUrl) ? attachment.thumbnailUrl : null;
     const displayPrice = attachment.discountPrice ?? attachment.price ?? 0;
     return (
-      <Link
-        to="/produk/$slug"
-        params={{ slug: attachment.slug ?? "" }}
+      <div
         className={cn(
-          "flex min-w-[220px] items-center gap-2.5 rounded-xl border p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "min-w-[228px] overflow-hidden rounded-xl border",
           mine
-            ? "border-chat-out-foreground/15 bg-card/85 text-foreground hover:bg-card"
-            : "border-border bg-surface/80 text-foreground hover:bg-surface",
+            ? "border-chat-out-foreground/15 bg-card/90 text-foreground"
+            : "border-border bg-surface/85 text-foreground",
         )}
       >
-        <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-surface-selected text-primary">
-          {thumb ? (
-            <img src={optimizedMediaUrl(thumb, 128)} alt="" className="size-full object-cover" />
-          ) : (
-            <Package className="size-5" aria-hidden="true" />
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-primary">
-            Produk digital
+        <Link
+          to="/produk/$slug"
+          params={{ slug: attachment.slug ?? "" }}
+          className="flex items-center gap-2.5 p-2 transition-colors hover:bg-surface-selected/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-surface-selected text-primary">
+            {thumb ? (
+              <img src={optimizedMediaUrl(thumb, 128)} alt="" className="size-full object-cover" />
+            ) : (
+              <Package className="size-5" aria-hidden="true" />
+            )}
           </span>
-          <span className="line-clamp-1 text-xs font-semibold">{attachment.name}</span>
-          <span className="block text-xs font-bold tabular-nums text-price">
-            {formatRupiah(displayPrice)}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-primary">
+              Produk digital
+            </span>
+            <span className="line-clamp-1 text-xs font-semibold">{attachment.name}</span>
+            <span className="block text-xs font-bold tabular-nums text-price">
+              {formatRupiah(displayPrice)}
+            </span>
           </span>
-        </span>
-      </Link>
+        </Link>
+        {buyer && attachment.slug ? (
+          <div className="flex items-center gap-1.5 border-t border-border/70 px-2 py-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                openQuickCheckout({
+                  kind: "product",
+                  id: attachment.productId,
+                  slug: attachment.slug!,
+                  name: attachment.name ?? "Produk digital",
+                  price: attachment.price ?? displayPrice,
+                  discountPrice: attachment.discountPrice ?? null,
+                  thumbnailUrl: attachment.thumbnailUrl ?? null,
+                });
+              }}
+              className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ShoppingBag className="size-3.5" aria-hidden="true" />
+              <span>Beli cepat</span>
+            </button>
+            <Link
+              to="/produk/$slug"
+              params={{ slug: attachment.slug }}
+              className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Detail
+            </Link>
+          </div>
+        ) : null}
+      </div>
     );
   }
 

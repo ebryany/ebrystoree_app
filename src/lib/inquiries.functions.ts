@@ -1251,3 +1251,118 @@ export const searchLocationPlaces = createServerFn({ method: "POST" })
       return { items: [] };
     }
   });
+
+export type BuyerChatStoreContext = {
+  store: {
+    id: string;
+    name: string;
+    slug: string | null;
+    logoUrl: string | null;
+    isPlatform: boolean;
+  } | null;
+  products: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    price: number;
+    discountPrice: number | null;
+    thumbnailUrl: string | null;
+    soldCount: number;
+  }>;
+  services: Array<{
+    id: string;
+    name: string;
+    price: number;
+    durationDays: number;
+    revisionLimit: number;
+  }>;
+  orders: Array<{
+    id: string;
+    orderNumber: string;
+    status: string;
+    total: number;
+    createdAt: string;
+    firstItemName: string;
+  }>;
+};
+
+/**
+ * Panel konteks kanan (3-kolom desktop) untuk buyer chat:
+ * katalog aktif toko lawan bicara + riwayat pesanan buyer di toko tersebut (terbatas RLS).
+ */
+export const getBuyerChatStoreContext = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => z.object({ storeId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }): Promise<BuyerChatStoreContext> => {
+    const { supabase, userId } = context as Ctx;
+
+    const [storeRes, prodsRes, svcsRes, ordersRes] = await Promise.all([
+      supabase
+        .from("stores")
+        .select("id, name, slug, logo_url, is_platform")
+        .eq("id", data.storeId)
+        .eq("status", "active")
+        .maybeSingle(),
+      supabase
+        .from("digital_products")
+        .select("id, name, slug, price, discount_price, thumbnail_url, sold_count")
+        .eq("store_id", data.storeId)
+        .eq("status", "published")
+        .is("deleted_at", null)
+        .order("sold_count", { ascending: false })
+        .limit(4),
+      supabase
+        .from("marketplace_services")
+        .select("id, name, price, agreement")
+        .eq("store_id", data.storeId)
+        .eq("status", "approved")
+        .order("created_at", { ascending: false })
+        .limit(2),
+      supabase
+        .from("orders")
+        .select("id, order_number, status, total, created_at, order_items!inner(store_id, name_snapshot)")
+        .eq("user_id", userId)
+        .eq("order_items.store_id", data.storeId)
+        .order("created_at", { ascending: false })
+        .limit(5),
+    ]);
+
+    return {
+      store: storeRes.data
+        ? {
+            id: String(storeRes.data.id),
+            name: String(storeRes.data.name),
+            slug: storeRes.data.slug ? String(storeRes.data.slug) : null,
+            logoUrl: storeRes.data.logo_url ? String(storeRes.data.logo_url) : null,
+            isPlatform: Boolean(storeRes.data.is_platform),
+          }
+        : null,
+      products: (prodsRes.data ?? []).map((p: any) => {
+        const pd = priceDetails(p.price, p.discount_price);
+        return {
+          id: String(p.id),
+          slug: String(p.slug),
+          name: String(p.name),
+          price: pd.basePrice,
+          discountPrice: pd.hasDiscount ? pd.price : null,
+          thumbnailUrl: p.thumbnail_url ? String(p.thumbnail_url) : null,
+          soldCount: Number(p.sold_count ?? 0),
+        };
+      }),
+      services: (svcsRes.data ?? []).map((s: any) => ({
+        id: String(s.id),
+        name: String(s.name),
+        price: Number(s.price),
+        durationDays: Number(s.agreement?.duration_days ?? s.agreement?.estimated_days ?? 1),
+        revisionLimit: Number(s.agreement?.revision_limit ?? s.agreement?.revisions ?? 0),
+      })),
+      orders: (ordersRes.data ?? []).map((o: any) => ({
+        id: String(o.id),
+        orderNumber: String(o.order_number),
+        status: String(o.status),
+        total: Number(o.total ?? 0),
+        createdAt: String(o.created_at),
+        firstItemName: String(o.order_items?.[0]?.name_snapshot ?? "Pesanan"),
+      })),
+    };
+  });

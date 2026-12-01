@@ -1,15 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AtSign, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
+import { TerasMark } from "@/components/threads/teras-brand";
 import { ThreadsProfileView } from "@/components/threads/threads-profile-view";
 import { useSession } from "@/hooks/use-session";
 import { getPublicCreatorProfile, getSocialBootstrap } from "@/lib/social-threads.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard/profil")({
   head: () => ({
-    meta: [{ title: "Profil Threads Saya | Ebrystore" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Profil Teras Saya | Ebrystore" }, { name: "robots", content: "noindex" }],
   }),
   component: MyThreadsProfilePage,
 });
@@ -38,7 +39,7 @@ function MyThreadsProfilePage() {
     return (
       <div className="mx-auto flex max-w-[640px] items-center justify-center py-20 text-xs text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-        Memuat profil Threads...
+        Memuat profil Teras...
       </div>
     );
   }
@@ -47,7 +48,7 @@ function MyThreadsProfilePage() {
   if (!creator) {
     return (
       <div className="mx-auto max-w-[640px] space-y-3 rounded-3xl border border-border bg-card p-10 text-center">
-        <AtSign className="mx-auto size-6 text-muted-foreground" aria-hidden="true" />
+        <TerasMark className="mx-auto size-6 text-primary" />
         <p className="text-sm font-semibold text-foreground">Profil belum tersedia</p>
         <Link
           to="/dashboard"

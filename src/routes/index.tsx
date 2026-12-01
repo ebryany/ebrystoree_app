@@ -1,11 +1,19 @@
-import { Component, Suspense, type ReactNode } from "react";
+import { Component, Suspense, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { Briefcase, FileText, ListChecks, MessagesSquare, Wallet } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
 import { RouteError } from "@/components/route-fallback";
-import { HomeHero } from "@/components/home/hero";
+import { HomeHero, PromoBannerCarousel, type HomePillarKey } from "@/components/home/hero";
+import { EcosystemStrip } from "@/components/home/ecosystem-strip";
+import { PillarShowcase } from "@/components/home/pillar-showcase";
+import { EcosystemCapsules } from "@/components/home/ecosystem-capsules";
 import { SellerJoinSection } from "@/components/home/home-hero";
 import { FaqSection, TrackingPreviewSection } from "@/components/home/sections";
 import { ReviewMarqueeSection } from "@/components/home/review-marquee-section";
@@ -20,14 +28,23 @@ import { SectionHeader } from "@/components/home/section-header";
 import { RecentlyViewedShelf } from "@/components/ebry/recently-viewed-shelf";
 import { priceDetails } from "@/lib/format";
 import {
+  getHomeEcosystemStats,
   listProductShelves,
   listServices,
   listPublicMarketplaceServices,
   listCatalogCategories,
 } from "@/lib/catalog.functions";
 import { CategoryRail } from "@/components/home/category-rail";
+import { useSession } from "@/hooks/use-session";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
+import { clampBannerPosition, homeBannerSlides } from "@/lib/website-settings";
 import { SITE_ORIGIN } from "@/lib/seo-url";
+
+const homeStatsQuery = queryOptions({
+  queryKey: ["home-ecosystem-stats"],
+  queryFn: () => getHomeEcosystemStats(),
+  staleTime: 60_000,
+});
 
 const shelvesQuery = queryOptions({
   queryKey: ["storefront-shelves"],
@@ -53,28 +70,36 @@ const homeCategoriesQuery = queryOptions({
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Ebrystore | Marketplace Produk Digital" },
+      { title: "Ebrystore | Teras, Marketplace Produk Digital, Jasa & Chat Toko" },
       {
         name: "description",
         content:
-          "Marketplace produk digital dan jasa: template, akun premium, jasa website, desain, IT, sampai akademik. Bandingkan harga dan toko, bayar lewat QRIS.",
+          "Satu ruang untuk konten di Teras dan Klip, jual beli produk digital dan jasa seller dengan escrow, serta chat toko bergaya WhatsApp. Bayar lewat QRIS dan Saldo Ebrystore.",
       },
       {
         name: "keywords",
-        content: "ebrystore, marketplace, produk digital, template, pendampingan akademik",
+        content:
+          "ebrystore, teras, klip, marketplace produk digital, jasa seller, chat toko, qris, escrow",
       },
-      { property: "og:title", content: "Ebrystore | Marketplace Produk Digital" },
+      {
+        property: "og:title",
+        content: "Ebrystore | Teras, Marketplace Produk Digital, Jasa & Chat Toko",
+      },
       {
         property: "og:description",
         content:
-          "Pilih produk digital berdasarkan kategori, harga, dan toko. Pesanan tercatat di akunmu.",
+          "Unggah karya di Teras, belanja produk digital dan jasa seller ber-escrow, lalu diskusi langsung lewat chat bergaya WhatsApp dalam satu akun.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Ebrystore | Marketplace Produk Digital" },
+      {
+        name: "twitter:title",
+        content: "Ebrystore | Teras, Marketplace Produk Digital, Jasa & Chat Toko",
+      },
       {
         name: "twitter:description",
-        content: "Cari produk digital dan layanan pendampingan akademik di Ebrystore.",
+        content:
+          "Platform social commerce yang menyatukan Teras, marketplace produk digital dan jasa, serta chat toko bergaya WhatsApp.",
       },
     ],
     // og:url dan canonical diisi root dari seo_canonical_base.
@@ -87,7 +112,8 @@ export const Route = createFileRoute("/")({
           name: "Ebrystore",
           url: `${SITE_ORIGIN}/`,
           inLanguage: "id-ID",
-          description: "Marketplace produk digital dan layanan pendampingan akademik.",
+          description:
+            "Platform social commerce yang menyatukan Teras, marketplace produk digital dan jasa, serta chat toko bergaya WhatsApp.",
           potentialAction: {
             "@type": "SearchAction",
             target: `${SITE_ORIGIN}/produk?q={search_term_string}`,
@@ -102,13 +128,15 @@ export const Route = createFileRoute("/")({
           "@type": "Organization",
           name: "Ebrystore",
           url: `${SITE_ORIGIN}/`,
-          description: "Platform produk digital dan layanan pendampingan akademik.",
+          description:
+            "Ekosistem Teras, marketplace produk digital dan jasa seller, serta chat toko real-time.",
         }),
       },
     ],
   }),
   loader: async ({ context }) => {
     await Promise.allSettled([
+      context.queryClient.ensureQueryData(homeStatsQuery),
       context.queryClient.ensureQueryData(shelvesQuery),
       context.queryClient.ensureQueryData(servicesQuery),
       context.queryClient.ensureQueryData(sellerServicesQuery),
@@ -132,17 +160,26 @@ export const Route = createFileRoute("/")({
 });
 
 function Beranda() {
+  const { user } = useSession();
   const settings = useWebsiteSettings();
+  const [activePillar, setActivePillar] = useState<HomePillarKey>("teras");
   const showProducts = settings.storefront_show_products !== false;
   const showServices = settings.storefront_show_services !== false;
-  // Bukti toko untuk section CTA seller: diambil dari katalog jasa yang memang
-  // sudah dimuat homepage (tanpa query baru). De-duplikasi per slug, maks 6.
+  const bannerSlides = homeBannerSlides(settings);
+  const bannerPosX = clampBannerPosition(settings.home_banner_position_x);
+  const bannerPosY = clampBannerPosition(settings.home_banner_position_y);
+
+  const { data: ecosystemStats } = useQuery(homeStatsQuery);
+  const { data: shelvesPreview } = useQuery(shelvesQuery);
+  const sampleProduct = shelvesPreview?.latest?.[0] ?? null;
+
+  // Bukti toko untuk hero & CTA seller: diambil dari katalog jasa yang sudah dimuat homepage.
   const sellerServices = useSuspenseQuery(sellerServicesQuery);
   const proofStores = Array.from(
     new Map(
       (sellerServices.data.items ?? [])
         .map((item) => item.store)
-        .filter((store): store is { name: string; slug: string } =>
+        .filter((store): store is { name: string; slug: string; logo_url?: string | null } =>
           Boolean(store?.slug && store?.name),
         )
         .map((store) => [store.slug, store]),
@@ -151,11 +188,36 @@ function Beranda() {
 
   return (
     <PageShell>
-      <HomeHero />
-      {/* Alur belanja marketplace: kategori pilihan, terakhir dilihat, pita promo/terlaris,
-          katalog produk bertab, lalu jasa seller, toko pilihan, ulasan, dan ajakan jualan. */}
-      <div className="w-full px-3 pb-12 pt-5 sm:px-6 sm:pb-14 sm:pt-7 lg:px-8">
+      {/* Babak 1: Panggung SaaS 3-Pilar (Teras & Klip, Marketplace Digital & Jasa, Chat Toko) */}
+      <HomeHero
+        isAuthenticated={Boolean(user)}
+        stats={ecosystemStats ?? null}
+        stores={proofStores.map((s) => ({
+          name: s.name,
+          slug: s.slug,
+          logoUrl: s.logo_url ?? null,
+        }))}
+        activePillar={activePillar}
+        onSelectPillar={setActivePillar}
+      />
+      <EcosystemStrip />
+      <PillarShowcase
+        activePillar={activePillar}
+        onSelectPillar={setActivePillar}
+        sampleProduct={sampleProduct}
+        isAuthenticated={Boolean(user)}
+      />
+      <EcosystemCapsules stats={ecosystemStats ?? null} />
+
+      {/* Babak 2: Banner Promo Admin (kondisional) + Etalase Live Produk & Jasa */}
+      <div
+        id="etalase-langsung"
+        className="scroll-mt-16 w-full px-3 pb-12 pt-8 sm:px-6 sm:pb-14 sm:pt-10 lg:px-8"
+      >
         <div className="mx-auto w-full max-w-7xl space-y-8 sm:space-y-10 2xl:max-w-[88rem]">
+          {bannerSlides.length > 0 ? (
+            <PromoBannerCarousel slides={bannerSlides} posX={bannerPosX} posY={bannerPosY} />
+          ) : null}
           <SectionSuspense
             fallback={
               <div className="h-32 animate-pulse rounded-2xl bg-muted/60 motion-reduce:animate-none" />

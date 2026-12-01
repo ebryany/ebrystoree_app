@@ -36,7 +36,7 @@ import { ChatListItemContent } from "./chat-list-item";
 import { broadcastReadChange, subscribeChatSync, usePinnedChats } from "./chat-prefs";
 
 type Mode = "customer" | "seller" | "staff";
-type SidebarFilter = "all" | "unread" | "open" | "closed";
+type SidebarFilter = "all" | "unread" | "open" | "closed" | "pinned";
 
 // Query key sama dengan halaman daftar masing-masing supaya cache dipakai bersama.
 const LIST_KEY: Record<Mode, readonly unknown[]> = {
@@ -161,16 +161,21 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
     [allItems, unreadById],
   );
   const openTotal = useMemo(
-    () => allItems.filter((i) => i.status === "open").length,
-    [allItems],
+    () => allItems.filter((i) => i.status === "open" || (buyer && i.status === "answered")).length,
+    [allItems, buyer],
+  );
+  const pinnedTotal = useMemo(
+    () => allItems.filter((i) => pinnedIds.includes(i.id)).length,
+    [allItems, pinnedIds],
   );
 
   const items = useMemo(() => {
     const q = term.trim().toLowerCase();
     const filtered = allItems.filter((i) => {
       if (filter === "unread" && !(unreadById.get(i.id) ?? 0)) return false;
-      if (filter === "open" && i.status !== "open") return false;
+      if (filter === "open" && (buyer ? i.status === "closed" : i.status !== "open")) return false;
       if (filter === "closed" && i.status !== "closed") return false;
+      if (filter === "pinned" && !pinnedIds.includes(i.id)) return false;
       if (!q) return true;
       return `${i.store_name ?? ""} ${i.customer_name ?? ""} ${i.subject ?? ""} ${i.last_message_body ?? ""}`
         .toLowerCase()
@@ -183,7 +188,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
       if (pa !== pb) return pa - pb;
       return new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime();
     });
-  }, [allItems, filter, term, unreadById, pinnedIds]);
+  }, [allItems, buyer, filter, term, unreadById, pinnedIds]);
 
   async function handleMarkUnread(inquiryId: string) {
     const res = await setUnread({ data: { inquiryId } });
@@ -205,10 +210,17 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
           { id: "open", label: "Terbuka", count: openTotal },
           { id: "closed", label: "Ditutup" },
         ]
-      : [
-          { id: "all", label: "Semua" },
-          { id: "unread", label: "Belum dibaca", count: unreadTotal },
-        ];
+      : mode === "customer"
+        ? [
+            { id: "all", label: "Semua" },
+            { id: "unread", label: "Belum dibaca", count: unreadTotal },
+            { id: "open", label: "Aktif", count: openTotal },
+            ...(pinnedTotal > 0 ? [{ id: "pinned" as const, label: "Disematkan", count: pinnedTotal }] : []),
+          ]
+        : [
+            { id: "all", label: "Semua" },
+            { id: "unread", label: "Belum dibaca", count: unreadTotal },
+          ];
   const waiting = listQ.isPending || (buyer && filter === "unread" && unreadQ.isPending);
   const failed = buyer && (listQ.isError || listQ.data?.error ||
     (filter === "unread" && unreadQ.isError));
@@ -227,19 +239,45 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
       buyer && (activeId ? "hidden" : "flex"),
     )}>
       {buyer ? (
-        <header className="flex min-h-14 shrink-0 items-center gap-1.5 px-4 pt-1 lg:min-h-[3.75rem] lg:px-5">
-          <Link
-            to="/dashboard"
-            aria-label="Kembali ke dashboard"
-            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-          >
-            <ChevronLeft className="size-5" aria-hidden="true" />
-          </Link>
-          {activeId ? (
-            <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">Pesan</h2>
-          ) : (
-            <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">Pesan</h1>
-          )}
+        <header className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4 lg:min-h-[3.75rem] lg:px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link
+              to="/dashboard"
+              aria-label="Kembali ke Teras"
+              className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </Link>
+            <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary lg:grid">
+              <MessageSquare className="size-4" aria-hidden="true" />
+            </span>
+            {activeId ? (
+              <h2 className="font-display text-lg font-bold tracking-tight text-foreground">Pesan</h2>
+            ) : (
+              <h1 className="font-display text-lg font-bold tracking-tight text-foreground">Pesan</h1>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {unreadTotal > 0 ? (
+              <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold tabular-nums text-primary-foreground">
+                {unreadTotal > 99 ? "99+" : unreadTotal}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                void listQ.refetch();
+                void unreadQ.refetch();
+              }}
+              aria-label="Muat ulang daftar percakapan"
+              className="grid size-10 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <RefreshCw
+                className={cn("size-4", listQ.isFetching && "animate-spin")}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </header>
       ) : (
       <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-[var(--wa-border)] bg-[var(--wa-chrome)] px-4">
@@ -331,7 +369,11 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
         <div
           role={buyer ? "group" : "tablist"}
           aria-label="Filter percakapan"
-          className={buyer ? "mt-1.5 flex gap-4" : "mt-2 flex flex-wrap gap-1.5"}
+          className={
+            buyer
+              ? "mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              : "mt-2 flex flex-wrap gap-1.5"
+          }
         >
           {filterTabs.map((t) => (
             <button
@@ -346,15 +388,30 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                 setFilter(t.id);
               }}
               className={cn(
-                "inline-flex items-center gap-1.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                buyer ? "min-h-11 min-w-11 justify-center border-b-2 px-1 text-sm focus-visible:ring-inset" : "min-h-8 rounded-full px-3 text-xs",
-                buyer ? (filter === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground") : filter === t.id
-                  ? "bg-[var(--wa-pill-active)] text-[var(--wa-pill-active-fg)]"
-                  : "bg-[var(--wa-search)] text-[var(--wa-in-meta)] hover:text-[var(--wa-in-fg)]",
+                "inline-flex shrink-0 items-center gap-1.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                buyer
+                  ? "min-h-9 rounded-full border px-3 text-xs"
+                  : "min-h-8 rounded-full px-3 text-xs",
+                buyer
+                  ? filter === t.id
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                  : filter === t.id
+                    ? "bg-[var(--wa-pill-active)] text-[var(--wa-pill-active-fg)]"
+                    : "bg-[var(--wa-search)] text-[var(--wa-in-meta)] hover:text-[var(--wa-in-fg)]",
               )}
             >
               <span>{t.label}</span>
-              {t.count ? <span className={cn("tabular-nums", buyer && "text-xs text-muted-foreground")}>{buyer && t.count > 99 ? "99+" : t.count}</span> : null}
+              {t.count ? (
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    buyer && (filter === t.id ? "text-[11px] opacity-90" : "text-[11px] text-muted-foreground"),
+                  )}
+                >
+                  {buyer && t.count > 99 ? "99+" : t.count}
+                </span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -395,8 +452,16 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
         ) : items.length === 0 ? (
           <li className="px-5 py-8 text-center text-sm text-[var(--wa-in-meta)]">
             {buyer
-              ? (term.trim() ? "Tidak ada percakapan yang cocok." : "Semua pesan sudah dibaca.")
-              : (term ? "Percakapan tidak ditemukan." : "Belum ada percakapan.")}
+              ? term.trim()
+                ? "Tidak ada percakapan yang cocok."
+                : filter === "pinned"
+                  ? "Belum ada percakapan yang disematkan."
+                  : filter === "open"
+                    ? "Belum ada percakapan aktif."
+                    : "Semua pesan sudah dibaca."
+              : term
+                ? "Percakapan tidak ditemukan."
+                : "Belum ada percakapan."}
           </li>
         ) : (
           items.map((item) => {

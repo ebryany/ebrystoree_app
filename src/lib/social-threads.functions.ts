@@ -58,7 +58,7 @@ const postSegmentSchema = z
       .max(500)
       .refine(
         (u) => u.startsWith("/api/public/social-reel/"),
-        "URL video Reel harus berasal dari unggahan resmi Ebrystore.",
+        "URL video Klip harus berasal dari unggahan resmi Ebrystore.",
       )
       .nullable()
       .optional(),
@@ -98,7 +98,7 @@ const postSegmentSchema = z
       Boolean(s.freebieUrl) ||
       Boolean(s.attachedProductId) ||
       Boolean(s.attachedServiceId),
-    "Setiap utas harus berisi teks, foto, video Reel, polling, atau tautan produk/jasa.",
+    "Setiap kiriman harus berisi teks, foto, video Klip, polling, atau tautan produk/jasa.",
   );
 
 const POST_SELECT_V2 =
@@ -816,7 +816,7 @@ async function triggerAutoDmIfMatched(params: {
           store_id: storeId,
           product_id: parentPost.attached_product_id ?? null,
           service_id: parentPost.attached_service_id ?? null,
-          subject: `Info otomatis "${parentPost.auto_dm_keyword}" dari Threads`.slice(0, 150),
+          subject: `Info otomatis "${parentPost.auto_dm_keyword}" dari Teras`.slice(0, 150),
         })
         .select("id")
         .single();
@@ -1785,7 +1785,7 @@ export const createThreadChain = createServerFn({ method: "POST" })
           recipient_id: notifyAuthorId,
           type: "social_thread",
           title: data.parentId ? `${actorName} membalas utas Anda` : `${actorName} mengutip utas Anda`,
-          message: String(data.segments[0]?.body || "Lihat utas terbaru di Ebrystore Threads.").slice(0, 140),
+          message: String(data.segments[0]?.body || "Lihat kiriman terbaru di Teras Ebrystore.").slice(0, 140),
           related_type: "social_post",
           related_id: createdRows[0].id,
         });
@@ -1825,7 +1825,7 @@ export const prepareReelUpload = createServerFn({ method: "POST" })
     const normalizedMime = data.mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
     const ext = REEL_MIME_EXT[normalizedMime];
     if (!ext) {
-      return { ok: false as const, error: "Format video Reel harus MP4 atau WebM." };
+      return { ok: false as const, error: "Format video Klip harus MP4 atau WebM." };
     }
 
     const path = `${userId}/${crypto.randomUUID()}.${ext}`;
@@ -1836,7 +1836,7 @@ export const prepareReelUpload = createServerFn({ method: "POST" })
     if (error || !signed?.token) {
       return {
         ok: false as const,
-        error: "Unggahan video Reel belum tersedia. Coba lagi beberapa saat lagi.",
+        error: "Unggahan video Klip belum tersedia. Coba lagi beberapa saat lagi.",
       };
     }
 

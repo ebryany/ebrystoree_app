@@ -85,11 +85,15 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("@/lib/catalog.functions", () => ({
+  getHomeEcosystemStats: vi.fn(),
   listProducts: vi.fn(),
   listProductShelves: vi.fn(),
   listServices: vi.fn(),
   listPublicMarketplaceServices: vi.fn(),
   listCatalogCategories: vi.fn(),
+}));
+vi.mock("@/hooks/use-session", () => ({
+  useSession: () => ({ user: null, session: null, loading: false }),
 }));
 vi.mock("@/components/page-shell", () => ({
   PageShell: ({ children }: { children: ReactNode }) => children,

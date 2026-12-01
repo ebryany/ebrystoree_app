@@ -152,7 +152,7 @@ function renderShareCardToCanvas(
   // Post body text
   const bodyText =
     post.body.trim() ||
-    (post.postKind === "reel" ? "Tonton Reel produk digital terbaru di Ebrystore." : "Lihat utas terbaru di Ebrystore.");
+    (post.postKind === "reel" ? "Tonton Klip produk digital terbaru di Ebrystore." : "Lihat kiriman terbaru di Teras Ebrystore.");
   ctx.fillStyle = "#102026";
   ctx.font = "500 36px system-ui, -apple-system, sans-serif";
   const lines = wrapCanvasText(ctx, bodyText, contentW, 8);
@@ -232,7 +232,7 @@ function renderShareCardToCanvas(
 
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "700 28px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Punya produk digital? Jual + Chat + Threads di 1 tempat.", 100, ctaY + 58);
+  ctx.fillText("Punya produk digital? Jual + Chat + Teras di 1 tempat.", 100, ctaY + 58);
 
   ctx.fillStyle = "#5CE0C4";
   ctx.font = "600 24px ui-monospace, monospace";
@@ -281,7 +281,7 @@ export function ThreadShareModal({
 
   const shareText = post.attachedCommerce
     ? `${post.body.slice(0, 140)} (${post.attachedCommerce.name}) di Ebrystore:\n${shareUrl}`
-    : `${post.body.slice(0, 180) || "Lihat utas ini di Ebrystore Threads"}\n${shareUrl}`;
+    : `${post.body.slice(0, 180) || "Lihat kiriman ini di Teras Ebrystore"}\n${shareUrl}`;
 
   function handleDownloadPng() {
     if (!previewUrl) return;

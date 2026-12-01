@@ -2,7 +2,6 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  AtSign,
   BookOpen,
   Briefcase,
   ChevronDown,
@@ -33,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { CartButton } from "@/components/ebry/cart-button";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
+import { TerasMark } from "@/components/threads/teras-brand";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -72,6 +72,10 @@ export type SiteHeaderProps = {
   mobileMenuBadge?: number;
   /** Tujuan ikon chat di navbar (default: /dashboard/chat). */
   chatTo?: string;
+  /** Mode terpadu untuk shell `/dashboard/*`: hindari duplikasi ikon Chat & Notifikasi dengan rail/dock. */
+  dashboardShell?: boolean;
+  /** Callback pembuka Omni-Search terpadu (Ctrl+K). */
+  onOpenOmniSearch?: () => void;
 };
 
 export function SiteHeader({
@@ -79,6 +83,8 @@ export function SiteHeader({
   mobileDrawerTitle,
   mobileMenuBadge,
   chatTo = "/dashboard/chat",
+  dashboardShell = false,
+  onOpenOmniSearch,
 }: SiteHeaderProps = {}) {
   const { user } = useSession();
   const navigate = useNavigate();
@@ -224,21 +230,21 @@ export function SiteHeader({
               )}
               <span className="truncate">{brandName}</span>
             </Link>
-            {/* Pencarian ringkas di HP, formulir langsung di desktop. */}
+            {/* Pencarian ringkas di HP, formulir / omni-search di desktop. */}
             {showSearch ? (
               <button
                 ref={searchTriggerRef}
                 type="button"
-                onClick={() => setSearchOpen(true)}
-                aria-label="Cari produk di Ebrystore"
+                onClick={() => (onOpenOmniSearch ? onOpenOmniSearch() : setSearchOpen(true))}
+                aria-label={onOpenOmniSearch ? "Buka pencarian cepat" : "Cari produk di Ebrystore"}
                 className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:border sm:border-border sm:bg-surface sm:px-3 lg:hidden"
               >
                 <Search className="size-5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Cari produk</span>
+                <span className="hidden sm:inline">{onOpenOmniSearch ? "Cari cepat" : "Cari produk"}</span>
               </button>
             ) : null}
             <nav
-              aria-label="Threads dan marketplace"
+              aria-label="Teras dan marketplace"
               className="hidden shrink-0 items-center border-l border-border pl-3 lg:flex"
             >
               <Link
@@ -247,7 +253,7 @@ export function SiteHeader({
                 activeOptions={{ exact: true }}
                 className={topLink}
               >
-                <AtSign className="size-4" aria-hidden="true" /> Threads
+                <TerasMark className="size-4" /> Teras
               </Link>
               {primary.map((item) => (
                 <Link
@@ -289,7 +295,20 @@ export function SiteHeader({
               ) : null}
             </nav>
             {showSearch ? (
-              <>
+              onOpenOmniSearch ? (
+                <button
+                  type="button"
+                  onClick={onOpenOmniSearch}
+                  aria-label="Cari produk, Teras, kreator, atau chat (Ctrl+K)"
+                  className="ml-auto hidden min-h-10 min-w-0 max-w-sm flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
+                >
+                  <Search className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">Cari produk, Teras, atau chat...</span>
+                  <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    Ctrl K
+                  </kbd>
+                </button>
+              ) : (
                 <form
                   onSubmit={searchProducts}
                   role="search"
@@ -320,32 +339,36 @@ export function SiteHeader({
                     <ChevronRight className="size-4" aria-hidden="true" />
                   </Button>
                 </form>
-              </>
+              )
             ) : null}
             <div className="ml-auto hidden shrink-0 items-center gap-0.5 border-l border-border pl-2 lg:flex">
               <CartButton />
               {user ? (
                 <>
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="icon"
-                    className="relative min-h-11 min-w-11"
-                    aria-label={chatUnread ? `Pesan, ${chatUnread} belum dibaca` : "Pesan"}
-                  >
-                    <Link to="/dashboard/chat">
-                      <MessagesSquare className="size-5" aria-hidden="true" />
-                      {chatUnread > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground"
-                        >
-                          {chatUnread > 9 ? "9+" : chatUnread}
-                        </span>
-                      ) : null}
-                    </Link>
-                  </Button>
-                  <NotificationBell />
+                  {!dashboardShell ? (
+                    <>
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        className="relative min-h-11 min-w-11"
+                        aria-label={chatUnread ? `Pesan, ${chatUnread} belum dibaca` : "Pesan"}
+                      >
+                        <Link to="/dashboard/chat">
+                          <MessagesSquare className="size-5" aria-hidden="true" />
+                          {chatUnread > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground"
+                            >
+                              {chatUnread > 9 ? "9+" : chatUnread}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </Button>
+                      <NotificationBell />
+                    </>
+                  ) : null}
                   {isOperator ? (
                     <Button asChild variant="ghost" className="min-h-11">
                       <Link to="/operator">Tugas saya</Link>
@@ -419,43 +442,46 @@ export function SiteHeader({
             {/* Di HP sempit, akses akun tetap tersedia di drawer. */}
             <div className={cn("flex shrink-0 items-center lg:hidden", !showSearch && "ml-auto")}>
               <CartButton />
-              {/* Notifikasi (dengan angka) ada di header dashboard; di sini cukup chat. */}
               {user ? (
-                <>
-                  <Link
-                    to={chatTo}
-                    aria-label={chatUnread ? `Chat, ${chatUnread} belum dibaca` : "Chat"}
-                    className="relative grid min-h-11 min-w-11 place-items-center rounded-full text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <MessagesSquare className="size-5" aria-hidden="true" />
-                    {chatUnread ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground shadow-sm"
-                      >
-                        {chatUnread > 9 ? "9+" : chatUnread}
-                      </span>
-                    ) : null}
-                  </Link>
-                  <Link
-                    to="/dashboard"
-                    aria-label="Akun saya"
-                    className="hidden min-h-11 min-w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
-                  >
-                    {avatarUrl ? (
-                      <img
-                        src={avatarUrl}
-                        alt=""
-                        className="size-8 rounded-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                        {displayName.charAt(0).toUpperCase()}
-                      </span>
-                    )}
-                  </Link>
-                </>
+                dashboardShell ? (
+                  <NotificationBell />
+                ) : (
+                  <>
+                    <Link
+                      to={chatTo}
+                      aria-label={chatUnread ? `Chat, ${chatUnread} belum dibaca` : "Chat"}
+                      className="relative grid min-h-11 min-w-11 place-items-center rounded-full text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <MessagesSquare className="size-5" aria-hidden="true" />
+                      {chatUnread ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground shadow-sm"
+                        >
+                          {chatUnread > 9 ? "9+" : chatUnread}
+                        </span>
+                      ) : null}
+                    </Link>
+                    <Link
+                      to="/dashboard"
+                      aria-label="Akun saya"
+                      className="hidden min-h-11 min-w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+                    >
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt=""
+                          className="size-8 rounded-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                          {displayName.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                    </Link>
+                  </>
+                )
               ) : null}
               <Button
                 ref={menuTriggerRef}
@@ -591,7 +617,7 @@ export function SiteHeader({
                 </Button>
               </nav>
             ) : null}
-            <nav aria-label="Threads dan marketplace" className="flex flex-col gap-1 p-3">
+            <nav aria-label="Teras dan marketplace" className="flex flex-col gap-1 p-3">
               <Link
                 to="/dashboard"
                 aria-current={threadsActive ? "page" : undefined}
@@ -599,7 +625,7 @@ export function SiteHeader({
                 onClick={() => handleDrawerOpenChange(false)}
                 className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-surface-selected aria-[current=page]:underline"
               >
-                <AtSign className="size-5 shrink-0 text-primary" aria-hidden="true" /> Threads
+                <TerasMark className="size-5 shrink-0 text-primary" /> Teras
               </Link>
               {navItems
                 .filter(({ url }) => url !== "/dashboard")

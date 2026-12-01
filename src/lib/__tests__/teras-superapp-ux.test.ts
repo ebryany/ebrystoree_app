@@ -1,0 +1,171 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import {
+  notificationCategory,
+  notificationHref,
+  notificationSegment,
+  notificationTone,
+} from "@/components/ebry/notification-meta";
+
+describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", () => {
+  const siteHeaderSrc = readFileSync("src/components/site-header.tsx", "utf8");
+  const dashboardLayoutSrc = readFileSync("src/routes/_authenticated/dashboard.tsx", "utf8");
+  const dashboardIndexSrc = readFileSync("src/routes/_authenticated/dashboard.index.tsx", "utf8");
+  const navRailSrc = readFileSync("src/components/threads/threads-nav-rail.tsx", "utf8");
+  const rightRailSrc = readFileSync("src/components/threads/threads-right-rail.tsx", "utf8");
+  const feedSrc = readFileSync("src/components/threads/threads-feed.tsx", "utf8");
+  const reelsSrc = readFileSync("src/components/threads/threads-reels.tsx", "utf8");
+  const cardSrc = readFileSync("src/components/threads/thread-card.tsx", "utf8");
+  const commerceCardSrc = readFileSync("src/components/threads/thread-commerce-card.tsx", "utf8");
+  const composerSrc = readFileSync("src/components/threads/thread-composer.tsx", "utf8");
+  const profileViewSrc = readFileSync("src/components/threads/threads-profile-view.tsx", "utf8");
+  const utilityStripSrc = readFileSync("src/components/threads/teras-utility-strip.tsx", "utf8");
+  const etalaseShelfSrc = readFileSync("src/components/threads/teras-etalase-shelf.tsx", "utf8");
+  const activeStripSrc = readFileSync("src/components/threads/teras-active-strip.tsx", "utf8");
+  const quickCheckoutSrc = readFileSync("src/components/ebry/quick-checkout-sheet.tsx", "utf8");
+  const omniSearchSrc = readFileSync("src/components/ebry/omni-search-dialog.tsx", "utf8");
+  const digitalReceiptSrc = readFileSync("src/components/ebry/digital-receipt.tsx", "utf8");
+  const chatSplitSrc = readFileSync("src/components/chat/chat-split.tsx", "utf8");
+  const chatWindowSrc = readFileSync("src/components/chat/chat-window.tsx", "utf8");
+  const chatContextSrc = readFileSync("src/components/chat/chat-store-context.tsx", "utf8");
+  const miniChatSrc = readFileSync("src/components/chat/mini-chat-dock.tsx", "utf8");
+  const inquiryThreadSrc = readFileSync("src/components/inquiry/inquiry-thread.tsx", "utf8");
+  const inquiriesFnSrc = readFileSync("src/lib/inquiries.functions.ts", "utf8");
+  const notifPageSrc = readFileSync("src/routes/_authenticated/dashboard.notifikasi.tsx", "utf8");
+  const publicThreadSrc = readFileSync("src/routes/t.$id.tsx", "utf8");
+  const publicProfileSrc = readFileSync("src/routes/u.$handle.tsx", "utf8");
+
+  it("classifies Teras community notifications and routes social_post clicks to thread detail", () => {
+    expect(notificationCategory("social_thread")).toBe("komunitas");
+    expect(notificationSegment("social_thread")).toBe("komunitas");
+    expect(notificationSegment("product_inquiry.reply")).toBe("komunitas");
+    expect(notificationSegment("order.paid")).toBe("transaksi");
+    expect(notificationSegment("payment.verified")).toBe("transaksi");
+    expect(notificationSegment("credit.topup")).toBe("transaksi");
+    expect(notificationTone("social_thread").label).toBe("Teras");
+    expect(
+      notificationHref(
+        {
+          type: "social_thread",
+          related_type: "social_post",
+          related_id: "11111111-2222-4333-8444-555555555555",
+        },
+        false,
+      ),
+    ).toEqual({
+      to: "/dashboard/thread/$id",
+      params: { id: "11111111-2222-4333-8444-555555555555" },
+    });
+    expect(notifPageSrc).toContain("Transaksi & Produk");
+    expect(notifPageSrc).toContain("Komunitas & Chat");
+  });
+
+  it("completes Teras & Klip rebrand without trademarked Threads/Reels UI labels", () => {
+    expect(siteHeaderSrc).toContain("TerasMark");
+    expect(siteHeaderSrc).not.toContain("> Threads");
+    expect(dashboardLayoutSrc).toContain('label: "Teras"');
+    expect(dashboardIndexSrc).toContain("Teras Komunitas | Ebrystore");
+    expect(navRailSrc).toContain("TerasMark");
+    expect(navRailSrc).toContain("Beranda Teras");
+    expect(feedSrc).toContain('label: "Klip"');
+    expect(feedSrc).toContain('label: "Etalase"');
+    expect(feedSrc).not.toContain(">Threads<");
+    expect(reelsSrc).toContain("Belum ada Video Klip");
+    expect(reelsSrc).not.toContain("Belum ada Video Reels");
+    expect(profileViewSrc).toContain('label: "Klip"');
+    expect(profileViewSrc).not.toContain('label: "Reels"');
+    expect(publicThreadSrc).toContain("Kembali ke Teras");
+    expect(publicProfileSrc).toContain("Kembali ke Teras");
+  });
+
+  it("eliminates dashboard header double-chrome and mounts unified super-app hosts", () => {
+    expect(siteHeaderSrc).toContain("dashboardShell");
+    expect(siteHeaderSrc).toContain("onOpenOmniSearch");
+    expect(dashboardLayoutSrc).toContain("<SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />");
+    expect(dashboardLayoutSrc).toContain("<QuickCheckoutHost />");
+    expect(dashboardLayoutSrc).toContain("<OmniSearchDialog />");
+    expect(dashboardLayoutSrc).toContain("<MiniChatDock />");
+    expect(feedSrc).toContain("<TerasUtilityStrip />");
+    expect(feedSrc).toContain("<TerasActiveStrip");
+    expect(feedSrc).toContain("<TerasEtalaseShelf />");
+    expect(utilityStripSrc).toContain("xl:hidden");
+  });
+
+  it("implements Quick-Checkout Sheet, Omni-Search, and Top-Up with native <dialog> best practices", () => {
+    for (const src of [quickCheckoutSrc, omniSearchSrc, utilityStripSrc]) {
+      expect(src).toContain("<dialog");
+      expect(src).toContain("dialog.showModal()");
+      expect(src).toContain('closedby: "any"');
+      expect(src).toContain("getBoundingClientRect()");
+      expect(src).toContain('returnValue = ""');
+      expect(src).not.toContain('role="dialog"');
+      expect(src).not.toContain("aria-modal");
+    }
+    expect(quickCheckoutSrc).toContain("createDigitalOrder");
+    expect(quickCheckoutSrc).toContain("applyCreditToOrder");
+    expect(quickCheckoutSrc).toContain("DigitalReceiptPanel");
+    expect(quickCheckoutSrc).toContain("QrisPayment");
+    expect(commerceCardSrc).toContain("openQuickCheckout");
+    expect(commerceCardSrc).toContain("openMiniChat");
+    expect(chatWindowSrc).toContain("openQuickCheckout");
+    expect(etalaseShelfSrc).toContain("openQuickCheckout");
+    expect(etalaseShelfSrc).toContain("listProductShelves");
+    expect(activeStripSrc).toContain("if (creators.length === 0) return null");
+  });
+
+  it("wires review flywheel, 3-column buyer chat store context, buyer filters, and progressive clamp", () => {
+    expect(digitalReceiptSrc).toContain("reviewProductId");
+    expect(digitalReceiptSrc).toContain("Bagikan ke Teras");
+    expect(composerSrc).toContain("initialCommerceItem");
+    expect(inquiriesFnSrc).toContain("export const getBuyerChatStoreContext");
+    expect(chatContextSrc).toContain("getBuyerChatStoreContext");
+    expect(chatContextSrc).toContain("Info Toko & Pesanan");
+    expect(inquiryThreadSrc).toContain("ChatStoreContextPanel");
+    expect(inquiryThreadSrc).toContain("hideContextPanel");
+    expect(miniChatSrc).toContain("hideContextPanel");
+    expect(chatSplitSrc).toContain("Disematkan");
+    expect(chatSplitSrc).toContain('label: "Aktif"');
+    expect(cardSrc).toContain("Lihat selengkapnya");
+    expect(cardSrc).toContain("line-clamp-5");
+  });
+
+  it("enforces anti-slop editorial discipline across Teras feed, cards, and rails", () => {
+    // Explicit feed error state (R-27) + off-screen content-visibility deferral
+    expect(feedSrc).toContain("feedQ.isError");
+    expect(feedSrc).toContain("Linimasa Teras gagal dimuat");
+    expect(feedSrc).toContain("teras-feed-item-deferred");
+    expect(feedSrc).toContain("teras-tab-btn");
+    // No duplicate floating compose FAB competing with rail + MiniChatDock
+    expect(feedSrc).not.toContain("fixed bottom-7 right-7");
+    // No generic Zap/lightning icon or hardcoded off-palette emerald pills on post cards
+    expect(cardSrc).not.toContain("<Zap");
+    expect(cardSrc).not.toContain("emerald-");
+    // No dark fintech box or fake 3rd-column Chat tile in right rail; consistent ink-teal primary
+    expect(rightRailSrc).not.toContain("bg-foreground p-3.5 text-background");
+    expect(rightRailSrc).not.toContain("rounded-[26px]");
+    expect(activeStripSrc).toContain("xl:hidden");
+    expect(activeStripSrc).not.toContain("ring-2 ring-primary/45");
+  });
+
+  it("keeps every new and updated Teras/Chat/Quick-Checkout UI file free of em dashes", () => {
+    for (const src of [
+      utilityStripSrc,
+      etalaseShelfSrc,
+      activeStripSrc,
+      quickCheckoutSrc,
+      omniSearchSrc,
+      chatContextSrc,
+      miniChatSrc,
+      feedSrc,
+      navRailSrc,
+      rightRailSrc,
+      cardSrc,
+      commerceCardSrc,
+      reelsSrc,
+      notifPageSrc,
+    ]) {
+      expect(src).not.toContain("\u2014");
+    }
+  });
+});

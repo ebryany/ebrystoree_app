@@ -19,36 +19,60 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 
-import { HomeHero } from "./hero";
+import { HomeHero, PromoBannerCarousel } from "./hero";
+import { EcosystemStrip } from "./ecosystem-strip";
+import { PillarShowcase } from "./pillar-showcase";
+import { EcosystemCapsules } from "./ecosystem-capsules";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
+import { homeBannerSlides } from "@/lib/website-settings";
 
 beforeEach(() => {
   state.settings = null;
 });
 
-describe("HomeHero (gaya marketplace Tokopedia x Itemku)", () => {
-  const renderHero = () => renderToStaticMarkup(<HomeHero />);
-
-  it("renders one visible heading, quick marketplace links, and real guarantees when no banners uploaded", () => {
-    const html = renderHero();
+describe("HomeHero (SaaS 3-Pilar: Teras, Marketplace Digital, Chat Toko)", () => {
+  it("renders one display heading, all 3 real pillars, guest CTAs, and honest fallback without fake metrics", () => {
+    const html = renderToStaticMarkup(<HomeHero />);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain('aria-labelledby="hero-heading"');
-    expect(html).toContain("Marketplace produk digital &amp; jasa");
+    expect(html).toContain("Satu ruang untuk konten,");
+    expect(html).toContain("Teras &amp; Klip");
+    expect(html).toContain("Marketplace");
+    expect(html).toContain("Chat Toko");
+    expect(html).toContain("Ala WhatsApp");
+    expect(html).toContain('href="/auth"');
+    expect(html).toContain('href="#etalase-langsung"');
     expect(html).toContain('href="/produk"');
     expect(html).toContain('href="/layanan"');
-    expect(html).toContain('href="/dashboard"');
-    expect(html).toContain('href="/auth"');
-    expect(html).toContain("Pembayaran diverifikasi");
-    expect(html).toContain("Dana jasa ditahan sampai hasil diterima");
-    expect(html).toContain("Toko ditinjau sebelum tayang");
-    expect(html).toContain('fetchPriority="high"');
-    expect(html).not.toMatch(/min-h-screen|h-screen|100vh|—/);
+    expect(html).toContain("QRIS &amp; Saldo aktif");
+    expect(html).not.toMatch(/2\.3M|98%|min-h-screen|h-screen|100vh|—/);
   });
 
-  it("renders accessible native scroll-snap promo carousel with LCP fetchPriority when banners exist", () => {
+  it("renders real database catalog counts and authenticated Teras CTA when provided", () => {
+    const html = renderToStaticMarkup(
+      <HomeHero
+        isAuthenticated
+        stats={{
+          productCount: 18,
+          serviceCount: 7,
+          activeStoreCount: 6,
+          publicThreadCount: 14,
+          error: null,
+        }}
+        stores={[{ name: "Studio Karya", slug: "studio-karya", logoUrl: null }]}
+      />,
+    );
+    expect(html).toContain("Buka Teras");
+    expect(html).toContain('href="/dashboard"');
+    expect(html).toContain("25 produk &amp; jasa");
+    expect(html).toContain("Dari 6 toko terverifikasi");
+    expect(html).not.toContain("—");
+  });
+
+  it("renders accessible native scroll-snap PromoBannerCarousel with LCP fetchPriority when admin banners exist", () => {
     const u1 = "0f8f86a1-2b3c-4d5e-6f70-8a9b0c1d2e3f";
     const u2 = "1f8f86a1-2b3c-4d5e-6f70-8a9b0c1d2e3f";
-    state.settings = {
+    const slides = homeBannerSlides({
       home_banner_image_url: `/api/public/catalog-image/branding/home/${u1}.png`,
       home_banner_mobile_image_url: `/api/public/catalog-image/branding/home/${u1}.webp`,
       home_banner_alt: "Promo Ebrystore",
@@ -59,8 +83,8 @@ describe("HomeHero (gaya marketplace Tokopedia x Itemku)", () => {
           alt: "Promo Kedua",
         },
       ],
-    };
-    const html = renderHero();
+    });
+    const html = renderToStaticMarkup(<PromoBannerCarousel slides={slides} posX={50} posY={50} />);
     expect(html).toContain('aria-roledescription="carousel"');
     expect(html).toContain('aria-roledescription="slide"');
     expect(html).toContain('aria-label="Slide 1 dari 2"');
@@ -73,6 +97,77 @@ describe("HomeHero (gaya marketplace Tokopedia x Itemku)", () => {
     expect(html).toContain('fetchPriority="high"');
     expect(html).toContain('fetchPriority="low"');
     expect(html).toContain('loading="lazy"');
+  });
+});
+
+describe("SaaS Homepage 3-pillar supporting sections", () => {
+  it("renders EcosystemStrip with 5 real active capabilities and no fake brand logos", () => {
+    const html = renderToStaticMarkup(<EcosystemStrip />);
+    expect(html).toContain("Teras &amp; Klip");
+    expect(html).toContain("QRIS &amp; Saldo");
+    expect(html).toContain("Auto-Delivery");
+    expect(html).toContain("Escrow Jasa");
+    expect(html).toContain("Chat Real-Time");
+    expect(html).not.toMatch(/Codecraft|CoreOS|Trusted by|—/);
+  });
+
+  it("renders PillarShowcase with accessible tabs and authentic UI cards without duplicating product links", () => {
+    const html = renderToStaticMarkup(
+      <PillarShowcase
+        activePillar="chat"
+        onSelectPillar={vi.fn()}
+        sampleProduct={{
+          id: "p-1",
+          name: "Template UI Kit",
+          slug: "template-ui-kit",
+          thumbnail_url: null,
+          price: 90000,
+          discount_price: 75000,
+          sold_count: 5,
+          store_name: "Studio Karya",
+          store_slug: "studio-karya",
+          store_logo_url: null,
+          is_official: false,
+          store_rating: 4.9,
+          store_presence: { online: true, lastSeenAt: null },
+        }}
+      />,
+    );
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('role="tabpanel"');
+    expect(html).toContain("Template UI Kit");
+    expect(html).toContain("Studio Karya");
+    expect(html).toMatch(/75[.]000/);
+    expect(html).toContain("Chat toko real-time");
+    expect(html).not.toContain('href="/produk/template-ui-kit"');
+    expect(html).not.toContain("—");
+  });
+
+  it("renders EcosystemCapsules with real server counts or honest mechanism fallbacks", () => {
+    const emptyHtml = renderToStaticMarkup(<EcosystemCapsules stats={null} />);
+    expect(emptyHtml).toContain("Auto-Delivery");
+    expect(emptyHtml).toContain("Escrow Jasa");
+    expect(emptyHtml).toContain("Kurasi Toko");
+    expect(emptyHtml).toContain("3 dalam 1");
+    expect(emptyHtml).not.toMatch(/98%|200\+|—/);
+
+    const populatedHtml = renderToStaticMarkup(
+      <EcosystemCapsules
+        stats={{
+          productCount: 42,
+          serviceCount: 11,
+          activeStoreCount: 9,
+          publicThreadCount: 27,
+          error: null,
+        }}
+      />,
+    );
+    expect(populatedHtml).toContain("42");
+    expect(populatedHtml).toContain("11");
+    expect(populatedHtml).toContain("9");
+    expect(populatedHtml).toContain("27");
+    expect(populatedHtml).toContain("3 dalam 1");
+    expect(populatedHtml).not.toContain("—");
   });
 });
 

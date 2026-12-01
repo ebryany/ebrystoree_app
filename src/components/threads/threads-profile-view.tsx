@@ -281,7 +281,7 @@ export function ThreadsProfileView({
         data: {
           storeId: creator.verifiedStore.id,
           subject: `Halo @${creator.handle}`,
-          body: `Halo ${creator.verifiedStore.name}, saya mengunjungi profil Threads Anda di Ebrystore dan ingin bertanya.`,
+          body: `Halo ${creator.verifiedStore.name}, saya mengunjungi profil Teras Anda di Ebrystore dan ingin bertanya.`,
         },
       });
       if (!created.ok) {
@@ -369,17 +369,17 @@ export function ThreadsProfileView({
 
   const tabs: Array<{ id: ProfileTab; label: string }> = creator.isSelf
     ? [
-      { id: "threads", label: "Utas" },
+      { id: "threads", label: "Kiriman" },
       { id: "replies", label: "Balasan" },
-      { id: "reels", label: "Reels" },
-      ...(catalogCount > 0 ? [{ id: "catalog" as const, label: "Katalog" }] : []),
+      { id: "reels", label: "Klip" },
+      ...(catalogCount > 0 ? [{ id: "catalog" as const, label: "Etalase" }] : []),
       { id: "bookmarks", label: "Tersimpan" },
     ]
     : [
-      { id: "threads", label: "Utas" },
+      { id: "threads", label: "Kiriman" },
       { id: "replies", label: "Balasan" },
-      { id: "reels", label: "Reels" },
-      { id: "catalog", label: `Katalog${catalogCount > 0 ? ` (${catalogCount})` : ""}` },
+      { id: "reels", label: "Klip" },
+      { id: "catalog", label: `Etalase${catalogCount > 0 ? ` (${catalogCount})` : ""}` },
     ];
 
   return (
@@ -591,10 +591,10 @@ export function ThreadsProfileView({
           ) : null}
         </header>
 
-        {/* Authentic Full-Width Equal Threads Profile Tabs */}
+        {/* Full-Width Equal Teras Profile Tabs */}
         <nav
           role="tablist"
-          aria-label="Tab profil Threads"
+          aria-label="Tab profil Teras"
           className="grid border-b border-border/80"
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
         >
@@ -673,7 +673,7 @@ export function ThreadsProfileView({
           reels.length === 0 ? (
             <div className="py-14 text-center">
               <Film className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
-              <p className="mt-2.5 text-sm font-semibold text-foreground">Belum ada video Reels</p>
+              <p className="mt-2.5 text-sm font-semibold text-foreground">Belum ada video Klip</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Video demo produk atau jasa pendek akan muncul di tab ini.
               </p>

@@ -6,7 +6,9 @@ import { BriefcaseBusiness, ChevronLeft, Package } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminLoading } from "@/components/admin/admin-ui";
+import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";
 import { ErrorState } from "@/components/ebry/states";
+import { ChatStoreContextPanel } from "@/components/chat/chat-store-context";
 import {
   ChatWindow,
   type ChatAttachInput,
@@ -97,11 +99,14 @@ export function InquiryThread({
   id,
   mode,
   embedded = false,
+  hideContextPanel = false,
 }: {
   id: string;
   mode: "customer" | "staff" | "seller";
   /** Ditampilkan di panel kanan layout dua kolom (desktop). */
   embedded?: boolean;
+  /** Sembunyikan panel konteks 3-kolom (dipakai pada Mini Chat Dock 380px). */
+  hideContextPanel?: boolean;
 }) {
   const queryClient = useQueryClient();
   const { user } = useSession();
@@ -678,28 +683,58 @@ export function InquiryThread({
     ? "flex min-h-11 items-center gap-2.5 border-t border-border bg-muted/30 px-3 py-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
     : "flex min-h-11 items-center gap-2.5 border-t border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-1.5 transition-colors hover:bg-[var(--wa-panel-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const contextSlot = product ? (
-    <Link
-      to="/produk/$slug"
-      params={{ slug: product.slug }}
-      className={contextLinkClass}
-    >
-      <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-[var(--wa-border)] bg-[var(--wa-search)] text-[var(--wa-action)]">
-        {thumbnail ? (
-          <img src={optimizedMediaUrl(thumbnail, 96)} alt="" className="size-full object-cover" />
-        ) : (
-          <Package className="size-4" aria-hidden="true" />
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-semibold text-[var(--wa-in-fg)]">
+    <div className={contextLinkClass}>
+      <Link
+        to="/produk/$slug"
+        params={{ slug: product.slug }}
+        className="flex min-w-0 flex-1 items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+      >
+        <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-[var(--wa-border)] bg-[var(--wa-search)] text-[var(--wa-action)]">
+          {thumbnail ? (
+            <img src={optimizedMediaUrl(thumbnail, 96)} alt="" className="size-full object-cover" />
+          ) : (
+            <Package className="size-4" aria-hidden="true" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs font-semibold text-[var(--wa-in-fg)]">
             {product.name}
+          </span>
+          <span className={cn("block text-[11px] font-semibold tabular-nums", buyer ? "text-muted-foreground" : "text-price")}>
+            {formatRupiah(finalPrice)}
+          </span>
         </span>
-        <span className={cn("block text-[11px] font-semibold tabular-nums", buyer ? "text-muted-foreground" : "text-price")}>
-          {formatRupiah(finalPrice)}
-        </span>
-      </span>
-      <span className="shrink-0 text-xs font-semibold text-[var(--wa-action)]">Lihat produk</span>
-    </Link>
+      </Link>
+      {buyer && inquiry.product_id ? (
+        <button
+          type="button"
+          onClick={() =>
+            openQuickCheckout({
+              kind: "product",
+              id: inquiry.product_id!,
+              slug: product.slug,
+              name: product.name,
+              price: Number(product.price),
+              discountPrice: product.discount_price != null ? Number(product.discount_price) : null,
+              thumbnailUrl: thumbnail,
+              storeId: inquiry.store_id ?? null,
+              storeName: data.store?.name ?? null,
+            })
+          }
+          className="inline-flex min-h-9 shrink-0 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Beli cepat
+        </button>
+      ) : (
+        <Link
+          to="/produk/$slug"
+          params={{ slug: product.slug }}
+          className="shrink-0 text-xs font-semibold text-[var(--wa-action)]"
+        >
+          Lihat produk
+        </Link>
+      )}
+    </div>
   ) : service ? (
     <Link
       to="/jasa/$id"
@@ -723,7 +758,7 @@ export function InquiryThread({
     </Link>
   ) : null;
 
-  return (
+  const chatNode = (
     <ChatWindow
       threadId={id}
       title={inquiry.subject}
@@ -801,4 +836,25 @@ export function InquiryThread({
       productSlot={contextSlot}
     />
   );
+
+  if (buyer && embedded && !hideContextPanel && inquiry.store_id) {
+    return (
+      <div className="flex h-full min-w-0">
+        <div className="min-w-0 flex-1">{chatNode}</div>
+        <ChatStoreContextPanel
+          storeId={inquiry.store_id}
+          disabled={closed}
+          onSendProductCard={(productId, label) =>
+            void sendAttachment({ kind: "product", productId, label })
+          }
+          onSendServiceCard={(serviceId, label) =>
+            void sendAttachment({ kind: "service", serviceId, label })
+          }
+          onSendOrderSummary={(body) => void sendBody(body)}
+        />
+      </div>
+    );
+  }
+
+  return chatNode;
 }

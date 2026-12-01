@@ -3,6 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { AnnouncementPopup } from "@/components/ebry/announcement-popup";
+import { OmniSearchDialog } from "@/components/ebry/omni-search-dialog";
+import { QuickCheckoutHost } from "@/components/ebry/quick-checkout-sheet";
+import { MiniChatDock } from "@/components/chat/mini-chat-dock";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ThreadsDesktopRail, ThreadsMobileDock } from "@/components/threads/threads-nav-rail";
@@ -16,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 const tabs = [
-  { to: "/dashboard", label: "Threads", exact: true },
+  { to: "/dashboard", label: "Teras", exact: true },
   { to: "/dashboard/profil", label: "Profil" },
   { to: "/dashboard/chat", label: "Chat" },
   { to: "/dashboard/pesanan", label: "Pesanan" },
@@ -50,6 +53,7 @@ function DashboardLayout() {
 
   const isChatThreadMobile =
     pathname.startsWith("/dashboard/chat/") && pathname !== "/dashboard/chat/";
+  const isChatSurface = pathname.startsWith("/dashboard/chat");
   const isThreadsSurface =
     pathname === "/dashboard" ||
     pathname === "/dashboard/" ||
@@ -58,9 +62,13 @@ function DashboardLayout() {
   const needsThreadsOnline =
     isThreadsSurface || pathname.replace(/\/$/, "") === "/dashboard/pengaturan";
 
+  function openOmniSearch() {
+    window.dispatchEvent(new CustomEvent("ebry:open-omni-search"));
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <SiteHeader />
+      <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
       {/* Tab strip untuk tablet (md..lg) */}
       <div className="hidden border-b border-border bg-background md:block lg:hidden">
@@ -73,7 +81,7 @@ function DashboardLayout() {
               key={tab.to}
               to={tab.to}
               activeOptions={{ exact: "exact" in tab }}
-              activeProps={{ className: "border-foreground text-foreground" }}
+              activeProps={{ className: "border-primary text-primary" }}
               inactiveProps={{ className: "border-transparent text-muted-foreground" }}
               className="flex items-center whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors hover:text-foreground"
             >
@@ -83,11 +91,17 @@ function DashboardLayout() {
         </nav>
       </div>
 
-      {/* Unified Desktop Sidebar Rail across ALL /dashboard/* pages (zero layout jump when switching menu!) */}
-      <div className="mx-auto flex w-full max-w-[1360px] flex-1 items-start gap-6 px-4 pb-24 pt-2 sm:pt-5 md:pb-12 lg:px-6">
+      {/* Unified Desktop Sidebar Rail across ALL /dashboard/* pages */}
+      <div
+        className={
+          isThreadsSurface
+            ? "mx-auto flex w-full max-w-[1280px] flex-1 items-start gap-0 px-0 pb-20 md:pb-8 lg:gap-7 lg:px-6"
+            : "mx-auto flex w-full max-w-[1360px] flex-1 items-start gap-6 px-4 pb-24 pt-2 sm:pt-5 md:pb-12 lg:px-6"
+        }
+      >
         <ThreadsDesktopRail unread={unread} unreadChats={unreadChats} />
         <main className="min-w-0 flex-1">
-          <div className={isThreadsSurface ? "w-full" : "mx-auto w-full max-w-5xl"}>
+          <div className={isThreadsSurface || isChatSurface ? "w-full" : "mx-auto w-full max-w-5xl"}>
             {needsThreadsOnline && user ? (
               <ThreadsOnlineProvider key={user.id} userId={user.id} broadcast={isThreadsSurface}>
                 <Outlet />
@@ -107,6 +121,9 @@ function DashboardLayout() {
 
       {!isChatThreadMobile ? <ThreadsMobileDock unread={unread} unreadChats={unreadChats} /> : null}
 
+      <QuickCheckoutHost />
+      <OmniSearchDialog />
+      <MiniChatDock />
       <AnnouncementPopup />
     </div>
   );

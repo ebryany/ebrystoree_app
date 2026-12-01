@@ -1,46 +1,86 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  BadgeCheck,
-  Briefcase,
+  ArrowDown,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
-  Package,
+  MessagesSquare,
   ShieldCheck,
+  ShoppingBag,
   Store,
 } from "lucide-react";
 
-import heroMascotUrl from "@/assets/ebrystore-hero-mascot.webp";
+import { TerasMark } from "@/components/threads/teras-brand";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
-import { clampBannerPosition, homeBannerSlides } from "@/lib/website-settings";
-import { cn } from "@/lib/utils";
+import type { HomeEcosystemStats } from "@/lib/catalog.functions";
+import { homeBannerSlides } from "@/lib/website-settings";
+import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
 
 type BannerSlide = ReturnType<typeof homeBannerSlides>[number];
 
-const QUICK_LINKS = [
-  { label: "Produk digital", desc: "Siap unduh", to: "/produk" as const, icon: Package },
-  { label: "Jasa seller", desc: "Sesuai brief", to: "/layanan" as const, icon: Briefcase },
-  { label: "Pesanan saya", desc: "Pantau status", to: "/dashboard" as const, icon: ClipboardList },
-  { label: "Buka toko", desc: "Mulai jualan", to: "/auth" as const, icon: Store },
-] as const;
+export type HomePillarKey = "teras" | "marketplace" | "chat";
 
-const GUARANTEES = [
-  { icon: ShieldCheck, label: "Pembayaran diverifikasi" },
-  { icon: BadgeCheck, label: "Dana jasa ditahan sampai hasil diterima" },
-  { icon: Store, label: "Toko ditinjau sebelum tayang" },
-] as const;
+export type HomeHeroStoreBadge = {
+  name: string;
+  slug: string;
+  logoUrl?: string | null;
+};
+
+export type HomeHeroProps = {
+  isAuthenticated?: boolean;
+  stats?: HomeEcosystemStats | null;
+  stores?: HomeHeroStoreBadge[];
+  activePillar?: HomePillarKey;
+  onSelectPillar?: (pillar: HomePillarKey) => void;
+};
+
+const ORBIT_PILLARS: Array<{
+  key: HomePillarKey;
+  label: string;
+  shortLabel: string;
+  sublabel: string;
+}> = [
+  {
+    key: "teras",
+    label: "Teras & Klip",
+    shortLabel: "Teras",
+    sublabel: "Konten & Auto-DM",
+  },
+  {
+    key: "marketplace",
+    label: "Marketplace",
+    shortLabel: "Katalog",
+    sublabel: "Produk & Jasa",
+  },
+  {
+    key: "chat",
+    label: "Chat Toko",
+    shortLabel: "Chat WA",
+    sublabel: "Ala WhatsApp",
+  },
+];
+
+function PillarIcon({ pillar, className }: { pillar: HomePillarKey; className?: string }) {
+  if (pillar === "teras") {
+    return <TerasMark className={cn("size-5", className)} />;
+  }
+  if (pillar === "marketplace") {
+    return <ShoppingBag className={cn("size-5", className)} aria-hidden="true" />;
+  }
+  return <MessagesSquare className={cn("size-5", className)} aria-hidden="true" />;
+}
 
 /**
  * Carousel banner promo berbasis native CSS scroll-snap.
+ * Tetap dipertahankan dan diekspor agar banner unggahan admin tetap tampil
+ * secara kondisional di awal Babak 2 tanpa menutupi Hero SaaS 3-Pilar.
  * Mengikuti pola Modern Web Guidance:
- * - Slide 0 memakai fetchPriority="high" tanpa loading="lazy" (kandidat LCP);
+ * - Slide 0 memakai fetchPriority="high" tanpa loading="lazy";
  *   slide berikutnya memakai fetchPriority="low" + loading="lazy".
- * - Kontrol Previous/Next berada sebelum track di DOM, mendukung pengalihan fokus
- *   saat tombol mencapai batas akhir, dan marker memiliki indikator bentuk non-warna.
- * - Status pengumuman polite hanya diperbarui setelah perpindahan slide selesai.
+ * - Kontrol Previous/Next berada sebelum track di DOM dengan pengalihan fokus di ujung slide.
  */
-function PromoBannerCarousel({
+export function PromoBannerCarousel({
   slides,
   posX,
   posY,
@@ -98,7 +138,6 @@ function PromoBannerCarousel({
       const next = Math.max(0, Math.min(total - 1, base + dir));
       if (next === base) return;
       scrollToSlide(next);
-      // Redirect fokus ke tombol lawan bila tombol aktif akan nonaktif di ujung slide.
       if (dir === -1 && next === 0) {
         nextRef.current?.focus();
       } else if (dir === 1 && next === total - 1) {
@@ -203,7 +242,7 @@ function PromoBannerCarousel({
             role="group"
             aria-roledescription="slide"
             aria-label={`Slide ${i + 1} dari ${total}`}
-            className="relative aspect-[16/9] w-full shrink-0 snap-center bg-surface sm:aspect-[16/7] lg:aspect-auto lg:min-h-[300px]"
+            className="relative aspect-[16/9] w-full shrink-0 snap-center bg-surface sm:aspect-[16/7] lg:aspect-auto lg:min-h-[260px]"
           >
             <picture>
               {slide.mobileUrl ? (
@@ -264,124 +303,397 @@ function PromoBannerCarousel({
 }
 
 /**
- * Banner pengganti saat admin belum mengunggah gambar banner promo.
- * Tetap berformat banner marketplace dengan kontras tinggi dan aksi langsung.
+ * Hero beranda gaya SaaS modern 3-Pilar (Teras & Klip, Marketplace Digital & Jasa, Chat Toko).
+ * - Memakai bingkai struktural tipis dan palet ink-teal DESIGN.md tanpa glow biru-ungu atau angka fiktif.
+ * - Busur ekosistem semilingkaran tampil penuh pada layar md+ dan beradaptasi rapi ke grid 3 kolom di 390px.
  */
-function DefaultPromoBanner() {
-  return (
-    <div className="relative flex min-h-[220px] min-w-0 items-center overflow-hidden rounded-2xl bg-hero-gradient p-5 text-[#faf8f3] shadow-[var(--elev-1)] sm:min-h-[260px] sm:p-7 lg:min-h-[300px] lg:p-8">
-      <div className="relative z-10 flex max-w-lg flex-col justify-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#faf8f3]/85">
-          Etalase Produk Digital & Jasa
-        </p>
-        <p className="mt-2 font-display text-2xl font-bold leading-tight tracking-tight text-[#faf8f3] sm:text-3xl">
-          Temukan produk siap pakai dan jasa seller terverifikasi
-        </p>
-        <p className="mt-2.5 text-sm leading-relaxed text-[#faf8f3]/85">
-          Bandingkan harga antar toko, bayar lewat kanal resmi, dan pantau progres pesanan langsung
-          dari akunmu.
-        </p>
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          <Link
-            to="/produk"
-            className="inline-flex min-h-11 items-center justify-center rounded-control bg-[#faf8f3] px-4 text-sm font-semibold text-[#003f42] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#faf8f3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#003f42]"
-          >
-            Belanja produk
-          </Link>
-          <Link
-            to="/layanan"
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-[#faf8f3]/50 bg-transparent px-4 text-sm font-semibold text-[#faf8f3] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#faf8f3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#003f42]"
-          >
-            Lihat jasa seller
-          </Link>
-        </div>
-      </div>
-      <div className="ml-auto hidden shrink-0 lg:block">
-        <img
-          src={heroMascotUrl}
-          alt="Maskot Ebrystore membawa laptop"
-          width={320}
-          height={320}
-          fetchPriority="high"
-          decoding="async"
-          className="size-56 object-contain xl:size-64"
-        />
-      </div>
-    </div>
-  );
-}
-
-/**
- * Hero beranda gaya marketplace (Tokopedia x Itemku):
- * - Kiri: Banner promo carousel dari pengaturan admin (atau banner default Ebrystore).
- * - Kanan: Panel akses cepat 2x2 dan jaminan sistem yang benar-benar berjalan.
- */
-export function HomeHero() {
+export function HomeHero({
+  isAuthenticated = false,
+  stats = null,
+  stores = [],
+  activePillar = "teras",
+  onSelectPillar,
+}: HomeHeroProps = {}) {
   const settings = useWebsiteSettings();
-  const slides = homeBannerSlides(settings);
-  const posX = clampBannerPosition(settings.home_banner_position_x);
-  const posY = clampBannerPosition(settings.home_banner_position_y);
+  const brandName = String(settings.store_name ?? "Ebrystore");
+  const logoUrl = isRenderableImageUrl(settings.site_logo_url)
+    ? String(settings.site_logo_url)
+    : null;
+
+  const catalogTotal = (stats?.productCount ?? 0) + (stats?.serviceCount ?? 0);
+  const activeStores = stats?.activeStoreCount ?? 0;
+  const visibleStores = stores.slice(0, 3);
+
+  function handlePickPillar(pillar: HomePillarKey) {
+    onSelectPillar?.(pillar);
+    if (typeof document !== "undefined") {
+      const target = document.getElementById("pilar-ekosistem");
+      if (target) {
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      }
+    }
+  }
 
   return (
     <section
       aria-labelledby="hero-heading"
-      className="border-b border-border bg-surface/65 px-3 py-4 sm:px-6 sm:py-5 lg:px-8"
+      className="relative overflow-x-clip border-b border-border bg-card"
     >
-      <div className="mx-auto grid w-full max-w-7xl gap-3.5 lg:grid-cols-[minmax(0,1.95fr)_minmax(0,1fr)] lg:items-stretch 2xl:max-w-[88rem]">
-        {slides.length > 0 ? (
-          <PromoBannerCarousel slides={slides} posX={posX} posY={posY} />
-        ) : (
-          <DefaultPromoBanner />
-        )}
+      <div className="ebry-saas-hero-wash mx-auto w-full max-w-7xl px-4 pb-8 pt-9 sm:px-6 sm:pb-12 sm:pt-14 lg:border-x lg:border-border/70 lg:px-10 lg:pb-14 lg:pt-16 2xl:max-w-[88rem]">
+        <div className="mx-auto max-w-3xl text-center">
+          <h1
+            id="hero-heading"
+            className="font-display text-[clamp(2rem,1.35rem+2.5vw,3.5rem)] font-bold leading-[1.09] tracking-[-0.03em] text-foreground"
+          >
+            <span className="block">Satu ruang untuk konten,</span>
+            <span className="mt-1 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+              <span>jual beli</span>
+              <span
+                aria-hidden="true"
+                className="inline-flex size-9 items-center justify-center rounded-xl border border-primary/25 bg-surface-selected text-primary align-middle sm:size-11"
+              >
+                <TerasMark className="size-5 sm:size-6" />
+              </span>
+              <span className="text-primary">digital,</span>
+              <span>dan chat toko</span>
+            </span>
+          </h1>
 
-        <aside className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--elev-1)] sm:p-5">
-          <div>
-            <h1
-              id="hero-heading"
-              className="font-display text-lg font-bold leading-snug tracking-tight text-foreground sm:text-xl"
-            >
-              Marketplace produk digital & jasa
-            </h1>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              Pilih produk siap unduh atau pesan jasa seller dalam satu akun.
-            </p>
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:mt-5 sm:text-base">
+            Unggah karya di Teras, jual produk digital dan jasa dengan rekber otomatis, lalu layani
+            pembeli lewat chat bergaya WhatsApp tanpa pindah aplikasi.
+          </p>
+        </div>
 
-            <ul role="list" className="mt-3.5 grid grid-cols-2 gap-2">
-              {QUICK_LINKS.map((item) => (
-                <li key={item.label} className="min-w-0">
+        {/* Panggung Orbit 3-Pilar: Desktop & Tablet (md+), grid deterministik tanpa tumpang tindih */}
+        <div className="relative mx-auto mt-9 hidden max-w-5xl md:block lg:mt-11">
+          {/* Baris atas: Flank Kiri (CTA) | Puncak Orbit (Marketplace) | Flank Kanan (Bukti DB) */}
+          <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+            {/* Flank Kiri: CTA Utama & Sekunder */}
+            <div className="flex flex-col items-start gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {isAuthenticated ? (
                   <Link
-                    to={item.to}
-                    className="group flex min-h-12 items-center gap-2.5 rounded-xl border border-border bg-surface/60 px-2.5 py-2 transition-colors hover:border-primary/45 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                    to="/dashboard"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-primary shadow-[var(--elev-1)]">
-                      <item.icon className="size-4" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold text-foreground group-hover:text-primary">
-                        {item.label}
-                      </span>
-                      <span className="block truncate text-[11px] text-muted-foreground">
-                        {item.desc}
-                      </span>
-                    </span>
+                    <span>Buka Teras</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
-                </li>
-              ))}
-            </ul>
+                ) : (
+                  <Link
+                    to="/auth"
+                    search={{ mode: "daftar" }}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <span>Daftar gratis</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                )}
+                <a
+                  href="#etalase-langsung"
+                  className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Jelajahi katalog
+                </a>
+              </div>
+              <p className="pl-1 text-xs text-muted-foreground">
+                Langsung ke{" "}
+                <Link
+                  to="/produk"
+                  className="font-semibold text-foreground hover:text-primary hover:underline"
+                >
+                  produk digital
+                </Link>{" "}
+                atau{" "}
+                <Link
+                  to="/layanan"
+                  className="font-semibold text-foreground hover:text-primary hover:underline"
+                >
+                  jasa seller
+                </Link>
+                .
+              </p>
+            </div>
+
+            {/* Puncak Busur: Pilar 2 (Marketplace) */}
+            <button
+              type="button"
+              onClick={() => handlePickPillar("marketplace")}
+              aria-pressed={activePillar === "marketplace"}
+              className={cn(
+                "group flex min-h-12 items-center gap-2.5 rounded-2xl border bg-card px-4 py-2 text-left shadow-[var(--elev-2)] transition-[border-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                activePillar === "marketplace"
+                  ? "border-primary/50 ring-2 ring-primary/15"
+                  : "border-border",
+              )}
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-accent">
+                <PillarIcon pillar="marketplace" />
+              </span>
+              <span className="min-w-0">
+                <span className="block whitespace-nowrap text-xs font-bold leading-tight text-foreground group-hover:text-primary">
+                  Marketplace
+                </span>
+                <span className="block whitespace-nowrap text-[11px] leading-tight text-muted-foreground">
+                  Produk &amp; Jasa
+                </span>
+              </span>
+            </button>
+
+            {/* Flank Kanan: Bukti Nyata dari Database (tanpa angka fiktif) */}
+            <div className="flex justify-end">
+              <div className="inline-flex items-center gap-3 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-[var(--elev-1)]">
+                {visibleStores.length > 0 ? (
+                  <div className="flex -space-x-2" aria-hidden="true">
+                    {visibleStores.map((store) => (
+                      <span
+                        key={store.slug}
+                        className="grid size-8 place-items-center overflow-hidden rounded-full border-2 border-card bg-surface-selected text-xs font-bold text-primary"
+                      >
+                        {isRenderableImageUrl(store.logoUrl) ? (
+                          <img
+                            src={optimizedMediaUrl(store.logoUrl!, 96)}
+                            alt=""
+                            width={32}
+                            height={32}
+                            decoding="async"
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          store.name.trim().slice(0, 1).toUpperCase()
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="grid size-9 place-items-center rounded-xl bg-surface-selected text-primary"
+                  >
+                    <ShieldCheck className="size-4" />
+                  </span>
+                )}
+                <div className="min-w-0 text-left">
+                  {catalogTotal > 0 ? (
+                    <>
+                      <p className="font-display text-sm font-bold leading-tight tabular-nums text-foreground">
+                        {catalogTotal.toLocaleString("id-ID")} produk &amp; jasa
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {activeStores > 0
+                          ? `Dari ${activeStores.toLocaleString("id-ID")} toko terverifikasi`
+                          : "Siap dipesan lewat QRIS & Saldo"}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs font-bold leading-tight text-foreground">
+                        QRIS &amp; Saldo aktif
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Auto-delivery &amp; escrow jasa
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <ul
-            aria-label="Jaminan sistem Ebrystore"
-            className="grid gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground"
-          >
-            {GUARANTEES.map((g) => (
-              <li key={g.label} className="flex items-center gap-2">
-                <g.icon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                <span>{g.label}</span>
-              </li>
-            ))}
-          </ul>
-        </aside>
+          {/* Baris orbit bawah: Busur SVG + Pilar Kiri (Teras) | Hub Pusat (Ebrystore) | Pilar Kanan (Chat Toko) */}
+          <div className="relative mt-4 pt-6 pb-2">
+            <svg
+              viewBox="0 0 800 170"
+              fill="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-[155px] w-full max-w-[740px] text-border"
+            >
+              <path d="M 75 162 A 330 220 0 0 1 725 162" stroke="currentColor" strokeWidth="1.25" />
+              <path
+                d="M 165 162 A 240 160 0 0 1 635 162"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeDasharray="4 6"
+                opacity="0.7"
+              />
+            </svg>
+
+            <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-2 lg:px-8">
+              {/* Pilar 1 Kiri: Teras & Klip */}
+              <div className="flex justify-center lg:justify-start lg:pl-6">
+                <button
+                  type="button"
+                  onClick={() => handlePickPillar("teras")}
+                  aria-pressed={activePillar === "teras"}
+                  className={cn(
+                    "group flex min-h-12 items-center gap-2.5 rounded-2xl border bg-card px-4 py-2 text-left shadow-[var(--elev-2)] transition-[border-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                    activePillar === "teras"
+                      ? "border-primary/50 ring-2 ring-primary/15"
+                      : "border-border",
+                  )}
+                >
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-selected text-primary">
+                    <PillarIcon pillar="teras" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block whitespace-nowrap text-xs font-bold leading-tight text-foreground group-hover:text-primary">
+                      Teras &amp; Klip
+                    </span>
+                    <span className="block whitespace-nowrap text-[11px] leading-tight text-muted-foreground">
+                      Konten &amp; Auto-DM
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              {/* Pusat Hub: Emblem Ebrystore + Scroll cue */}
+              <div className="flex flex-col items-center">
+                <div className="grid size-20 place-items-center rounded-3xl border border-border bg-card shadow-[var(--elev-2)]">
+                  {logoUrl ? (
+                    <img
+                      src={optimizedMediaUrl(logoUrl, 128)}
+                      alt={`Logo ${brandName}`}
+                      width={48}
+                      height={48}
+                      fetchPriority="high"
+                      decoding="async"
+                      className="size-12 object-contain"
+                    />
+                  ) : (
+                    <span className="grid size-13 place-items-center rounded-2xl bg-primary text-primary-foreground">
+                      <ShoppingBag className="size-6" aria-hidden="true" />
+                    </span>
+                  )}
+                </div>
+                <a
+                  href="#pilar-ekosistem"
+                  aria-label="Lihat cara kerja tiga pilar Ebrystore"
+                  className="mt-4 grid size-11 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-primary/45 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ArrowDown className="size-4" aria-hidden="true" />
+                </a>
+              </div>
+
+              {/* Pilar 3 Kanan: Chat Toko ala WhatsApp */}
+              <div className="flex justify-center lg:justify-end lg:pr-6">
+                <button
+                  type="button"
+                  onClick={() => handlePickPillar("chat")}
+                  aria-pressed={activePillar === "chat"}
+                  className={cn(
+                    "group flex min-h-12 items-center gap-2.5 rounded-2xl border bg-card px-4 py-2 text-left shadow-[var(--elev-2)] transition-[border-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                    activePillar === "chat"
+                      ? "border-primary/50 ring-2 ring-primary/15"
+                      : "border-border",
+                  )}
+                >
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-chat-out text-wa-brand">
+                    <PillarIcon pillar="chat" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block whitespace-nowrap text-xs font-bold leading-tight text-foreground group-hover:text-primary">
+                      Chat Toko
+                    </span>
+                    <span className="block whitespace-nowrap text-[11px] leading-tight text-muted-foreground">
+                      Ala WhatsApp
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Adaptasi Mobile (< md, dijamin bersih di 390px tanpa horizontal overflow) */}
+        <div className="mt-6 space-y-4 md:hidden">
+          <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+            {isAuthenticated ? (
+              <Link
+                to="/dashboard"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span>Buka Teras</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <Link
+                to="/auth"
+                search={{ mode: "daftar" }}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span>Daftar gratis</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            )}
+            <a
+              href="#etalase-langsung"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Jelajahi katalog
+            </a>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {ORBIT_PILLARS.map((node) => {
+              const selected = activePillar === node.key;
+              const isChat = node.key === "chat";
+              return (
+                <button
+                  key={`m-${node.key}`}
+                  type="button"
+                  onClick={() => handlePickPillar(node.key)}
+                  aria-pressed={selected}
+                  className={cn(
+                    "flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-2 py-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected ? "border-primary/50 bg-surface-selected/50" : "border-border",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "grid size-8 place-items-center rounded-lg",
+                      isChat
+                        ? "bg-chat-out text-wa-brand"
+                        : node.key === "teras"
+                          ? "bg-surface-selected text-primary"
+                          : "bg-primary/10 text-accent",
+                    )}
+                  >
+                    <PillarIcon pillar={node.key} className="size-4" />
+                  </span>
+                  <span className="truncate text-xs font-semibold text-foreground">
+                    {node.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/70 px-3.5 py-2.5 text-xs">
+            <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
+              {catalogTotal > 0 ? (
+                <>
+                  <Store className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="truncate tabular-nums">
+                    {catalogTotal.toLocaleString("id-ID")} produk &amp; jasa aktif
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="truncate">QRIS, Saldo &amp; Escrow aktif</span>
+                </>
+              )}
+            </span>
+            <Link
+              to="/produk"
+              className="shrink-0 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Semua produk
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );

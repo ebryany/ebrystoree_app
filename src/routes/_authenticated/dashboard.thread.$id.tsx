@@ -42,7 +42,7 @@ import type {
 export const Route = createFileRoute("/_authenticated/dashboard/thread/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Utas | Ebrystore Threads" },
+      { title: "Detail Kiriman | Teras Ebrystore" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -306,12 +306,12 @@ function ThreadDetailPage() {
           <div className="flex items-center gap-3">
             <Link
               to="/dashboard"
-              aria-label="Kembali ke Threads"
+              aria-label="Kembali ke Teras"
               className="grid size-9 place-items-center rounded-full text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>
-            <h1 className="font-display text-base font-bold text-foreground">Utas</h1>
+            <h1 className="font-display text-base font-bold text-foreground">Kiriman Teras</h1>
           </div>
           {realtimeStatusQ.data === "subscribed" ? (
             <span

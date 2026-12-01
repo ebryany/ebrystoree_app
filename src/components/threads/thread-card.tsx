@@ -16,6 +16,7 @@ import {
   Loader2,
   Lock,
   MessageCircle,
+  MessagesSquare,
   MoreHorizontal,
   Plus,
   Quote,
@@ -27,7 +28,6 @@ import {
   Unlock,
   UserCheck,
   UserPlus,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -128,7 +128,7 @@ export function AuthorAvatar({
             onFollowClick();
           }}
           aria-label={`Ikuti ${displayName}`}
-          className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border-2 border-card bg-foreground text-background shadow-xs transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="size-3" strokeWidth={2.75} aria-hidden="true" />
         </button>
@@ -146,62 +146,81 @@ function ThreadBodyText({
   large?: boolean;
   onTagClick?: (tag: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const tokens = tokenizeThreadBody(body);
   if (!tokens.length) return null;
 
+  const isLong = !large && (body.length > 260 || body.split("\n").length > 5);
+
   return (
-    <p
-      className={cn(
-        "whitespace-pre-line break-words text-foreground",
-        large ? "text-[16px] leading-[1.52]" : "text-[15px] leading-[1.48]",
-      )}
-    >
-      {tokens.map((tok, idx) => {
-        if (tok.kind === "hashtag") {
-          return (
-            <button
-              key={idx}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onTagClick?.(tok.tag);
-              }}
-              className="rounded-xs font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {tok.value}
-            </button>
-          );
-        }
-        if (tok.kind === "mention") {
-          return (
-            <Link
-              key={idx}
-              to="/u/$handle"
-              params={{ handle: tok.handle }}
-              onClick={(e) => e.stopPropagation()}
-              className="font-medium text-accent hover:underline"
-            >
-              {tok.value}
-            </Link>
-          );
-        }
-        if (tok.kind === "url") {
-          return (
-            <a
-              key={idx}
-              href={tok.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="break-all text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
-            >
-              {tok.value}
-            </a>
-          );
-        }
-        return <span key={idx}>{tok.value}</span>;
-      })}
-    </p>
+    <div>
+      <p
+        className={cn(
+          "whitespace-pre-line break-words text-foreground",
+          large ? "text-[16px] leading-[1.52]" : "text-[15px] leading-[1.48]",
+          isLong && !expanded && "line-clamp-5",
+        )}
+      >
+        {tokens.map((tok, idx) => {
+          if (tok.kind === "hashtag") {
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTagClick?.(tok.tag);
+                }}
+                className="rounded-xs font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {tok.value}
+              </button>
+            );
+          }
+          if (tok.kind === "mention") {
+            return (
+              <Link
+                key={idx}
+                to="/u/$handle"
+                params={{ handle: tok.handle }}
+                onClick={(e) => e.stopPropagation()}
+                className="font-medium text-accent hover:underline"
+              >
+                {tok.value}
+              </Link>
+            );
+          }
+          if (tok.kind === "url") {
+            return (
+              <a
+                key={idx}
+                href={tok.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="break-all text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+              >
+                {tok.value}
+              </a>
+            );
+          }
+          return <span key={idx}>{tok.value}</span>;
+        })}
+      </p>
+      {isLong ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={(e) => {
+            e.stopPropagation();
+            setExpanded((prev) => !prev);
+          }}
+          className="mt-1 inline-flex min-h-8 items-center text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {expanded ? "Ringkas" : "Lihat selengkapnya"}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -382,9 +401,9 @@ function ThreadFreebieCard({
   const { title, unlocked, url } = post.freebie;
 
   return (
-    <div className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl border border-accent/35 bg-accent/8 px-3.5 py-2.5">
+    <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/75 px-3.5 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-card text-primary">
           {unlocked ? (
             <Unlock className="size-4" aria-hidden="true" />
           ) : (
@@ -392,8 +411,8 @@ function ThreadFreebieCard({
           )}
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-accent">
-            {unlocked ? "File Gratis Terbuka" : "Bonus Gratis Kreator"}
+          <p className="text-[11px] font-semibold text-primary">
+            {unlocked ? "File gratis terbuka" : "Bonus gratis kreator"}
           </p>
           <p className="truncate text-xs font-semibold text-foreground">{title}</p>
         </div>
@@ -404,7 +423,7 @@ function ThreadFreebieCard({
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-bold text-background hover:opacity-90"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>Buka</span>
           <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -412,19 +431,19 @@ function ThreadFreebieCard({
       ) : readOnly ? (
         <Link
           to="/auth"
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-bold text-background hover:opacity-90"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Lock className="size-3" aria-hidden="true" />
-          <span>Masuk untuk Buka</span>
+          <span>Masuk untuk buka</span>
         </Link>
       ) : (
         <button
           type="button"
           onClick={onFollowUnlock}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-bold text-background hover:opacity-90"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Lock className="size-3" aria-hidden="true" />
-          <span>Ikuti & Buka</span>
+          <span>Ikuti &amp; buka</span>
         </button>
       )}
     </div>
@@ -717,19 +736,23 @@ export const ThreadCard = memo(function ThreadCard({
                   to="/toko/$slug"
                   params={{ slug: post.author.verifiedStore.slug }}
                   title={`Toko terverifikasi: ${post.author.verifiedStore.name}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/12 px-1.5 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/20"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
                   <BadgeCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="max-w-[110px] truncate">{post.author.verifiedStore.name}</span>
+                  <span className="max-w-[130px] truncate">{post.author.verifiedStore.name}</span>
                 </Link>
               ) : null}
 
               {post.isVerifiedBuyer ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
-                  <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
-                  <span>Pembeli Terverifikasi</span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-success">
+                  <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>Pembeli terverifikasi</span>
                 </span>
               ) : null}
+
+              <span aria-hidden="true" className="text-xs text-muted-foreground/60">
+                ·
+              </span>
 
               <Link
                 to={readOnly ? "/t/$id" : "/dashboard/thread/$id"}
@@ -822,20 +845,23 @@ export const ThreadCard = memo(function ThreadCard({
             </div>
           ) : null}
 
-          {/* Auto-DM Keyword trigger pill ("ManyChat Native Bawaan") */}
+          {/* Auto-DM Keyword trigger (memakai token resmi Ebrystore & ikon relevan Chat, tanpa petir/emerald liar) */}
           {post.autoDm ? (
             <button
               type="button"
               onClick={handleAutoDmShortcut}
-              className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-left text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/15 dark:text-emerald-300"
+              className="mt-2.5 inline-flex flex-wrap items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/45 hover:bg-surface-selected/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Zap className="size-3.5 shrink-0" aria-hidden="true" />
+              <MessagesSquare className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
               <span>
-                Balas <strong className="font-mono uppercase">"{post.autoDm.keyword}"</strong>{" "}
-                untuk terima info & link otomatis di Chat
+                Balas{" "}
+                <strong className="font-mono font-semibold uppercase text-primary">
+                  {post.autoDm.keyword}
+                </strong>{" "}
+                untuk terima tautan otomatis di Chat
               </span>
               {post.autoDm.triggeredCount > 0 ? (
-                <span className="text-[11px] tabular-nums opacity-80">
+                <span className="text-[11px] tabular-nums text-muted-foreground">
                   · {post.autoDm.triggeredCount} terkirim
                 </span>
               ) : null}
@@ -1051,43 +1077,25 @@ export const ThreadCard = memo(function ThreadCard({
             </button>
           </div>
 
-          {/* Replies summary trigger: expands inline thread-line replies right in the feed! */}
-          {!focal && (effectiveRepliesCount > 0 || post.likesCount > 0) ? (
+          {/* Satu pemicu ekspansi balasan bersih tanpa menduplikasi angka suka/balasan */}
+          {!focal && effectiveRepliesCount > 0 && allowInlineReplies ? (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              {effectiveRepliesCount > 0 && allowInlineReplies ? (
-                <button
-                  type="button"
-                  onClick={toggleInlineReplies}
-                  className="inline-flex min-h-7 items-center gap-1 font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
-                >
-                  <span className="tabular-nums">
-                    {repliesExpanded
-                      ? "Sembunyikan balasan"
-                      : `${effectiveRepliesCount} balasan`}
-                  </span>
-                  {repliesExpanded ? (
-                    <ChevronUp className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="size-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              ) : effectiveRepliesCount > 0 ? (
-                <Link
-                  to={readOnly ? "/t/$id" : "/dashboard/thread/$id"}
-                  params={{ id: post.targetPostId }}
-                  className="tabular-nums hover:underline"
-                >
-                  {effectiveRepliesCount} balasan
-                </Link>
-              ) : null}
-
-              {effectiveRepliesCount > 0 && post.likesCount > 0 ? (
-                <span aria-hidden="true">·</span>
-              ) : null}
-
-              {post.likesCount > 0 ? (
-                <span className="tabular-nums">{post.likesCount} suka</span>
-              ) : null}
+              <button
+                type="button"
+                onClick={toggleInlineReplies}
+                className="inline-flex min-h-8 items-center gap-1 rounded-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="tabular-nums">
+                  {repliesExpanded
+                    ? "Sembunyikan balasan"
+                    : `Lihat ${effectiveRepliesCount} balasan`}
+                </span>
+                {repliesExpanded ? (
+                  <ChevronUp className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                )}
+              </button>
 
               {repliesExpanded ? (
                 <>
@@ -1095,9 +1103,9 @@ export const ThreadCard = memo(function ThreadCard({
                   <Link
                     to={readOnly ? "/t/$id" : "/dashboard/thread/$id"}
                     params={{ id: post.targetPostId }}
-                    className="font-semibold text-accent hover:underline"
+                    className="font-semibold text-primary hover:underline"
                   >
-                    Buka halaman utas
+                    Buka utas penuh
                   </Link>
                 </>
               ) : null}
@@ -1161,8 +1169,8 @@ export const ThreadCard = memo(function ThreadCard({
                           />
                         ) : null}
                         {reply.isVerifiedBuyer ? (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                            <ShieldCheck className="size-2.5" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-success">
+                            <ShieldCheck className="size-3" aria-hidden="true" />
                             Pembeli
                           </span>
                         ) : null}
@@ -1247,7 +1255,7 @@ export const ThreadCard = memo(function ThreadCard({
                       size="sm"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 rounded-full border border-border bg-surface/70 py-1 pl-3.5 pr-1.5 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-ring/40">
+                  <div className="flex items-center gap-1.5 rounded-control border border-border bg-surface py-1 pl-3 pr-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/35">
                     <input
                       type="text"
                       value={inlineDraft}
@@ -1264,7 +1272,7 @@ export const ThreadCard = memo(function ThreadCard({
                     <button
                       type="submit"
                       disabled={!inlineDraft.trim() || sendingInline}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-foreground px-3 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:opacity-40"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {sendingInline ? (
                         <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -1290,10 +1298,10 @@ export const ThreadCard = memo(function ThreadCard({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-10 rounded-full">Batal</AlertDialogCancel>
+            <AlertDialogCancel className="min-h-10 rounded-control">Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => actions.onDelete(post.id)}
-              className="min-h-10 rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="min-h-10 rounded-control bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Hapus
             </AlertDialogAction>

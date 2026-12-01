@@ -2,15 +2,14 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  AtSign,
   Bell,
   Film,
   Heart,
-  Home,
   Menu,
   MessageSquarePlus,
   MessagesSquare,
   Package,
+  PenSquare,
   Plus,
   ReceiptText,
   Settings,
@@ -29,11 +28,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getMyStore } from "@/lib/seller.functions";
 import { cn } from "@/lib/utils";
+import { TerasMark } from "./teras-brand";
 
 /**
- * Unified Staff-grade Meta Threads Desktop Icon Rail (`lg+`), consistent across
- * ALL `/dashboard/*` routes so switching between Threads, Chat, Pesanan, Produk,
- * Notifikasi, Profil, and Pengaturan never morphs or jumps the sidebar layout.
+ * Navigasi kiri terpadu untuk seluruh `/dashboard/*`:
+ * - `xl+`: label teks + ikon jernih tanpa kartu melayang atau garis dekoratif.
+ * - `lg`: rail kompak berbasis ikon dengan tooltip agar kolom utama tetap lega.
  */
 export function ThreadsDesktopRail({
   unread = 0,
@@ -78,75 +78,57 @@ export function ThreadsDesktopRail({
     });
   }
 
-  const railBtn = (active: boolean) =>
+  const navItemClass = (active: boolean) =>
     cn(
-      "group relative grid size-11 place-items-center rounded-2xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "group relative flex min-h-11 items-center justify-center gap-3 rounded-control px-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3",
       active
-        ? "bg-foreground/[0.08] text-foreground"
-        : "text-muted-foreground/85 hover:bg-foreground/[0.05] hover:text-foreground",
+        ? "bg-surface-selected font-bold text-primary"
+        : "font-medium text-muted-foreground hover:bg-surface hover:text-foreground",
     );
 
   return (
     <aside
       aria-label="Navigasi utama akun"
-      className="sticky top-[80px] hidden h-[calc(100dvh-6rem)] max-h-[680px] w-[68px] shrink-0 flex-col items-center rounded-3xl border border-border/70 bg-card/85 py-3 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] backdrop-blur-md lg:flex"
+      className="sticky top-[57px] hidden h-[calc(100dvh-3.6rem)] w-[58px] shrink-0 flex-col py-4 lg:flex xl:w-[208px]"
     >
-      {/* Top Threads Brand Anchor */}
-      <Link
-        to="/dashboard"
-        title="Beranda Threads"
-        aria-label="Beranda Ebrystore Threads"
-        className="mb-3 grid size-10 place-items-center rounded-2xl bg-foreground text-background transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <AtSign className="size-5" strokeWidth={2.5} aria-hidden="true" />
-      </Link>
-
-      {/* Primary Icon Stack (consistent on every /dashboard/* page) */}
-      <nav aria-label="Menu utama" className="flex flex-col items-center gap-1.5">
+      <nav aria-label="Menu utama" className="flex flex-col gap-1">
         <Link
           to="/dashboard"
-          title="Beranda Threads"
-          aria-label="Beranda Threads"
+          title="Beranda Teras"
+          aria-label="Beranda Teras"
           aria-current={isHome ? "page" : undefined}
-          className={railBtn(isHome)}
+          className={navItemClass(isHome)}
         >
-          <Home className="size-[21px]" strokeWidth={isHome ? 2.35 : 1.9} aria-hidden="true" />
-          {isHome ? (
-            <span className="absolute -left-[13px] h-5 w-1 rounded-full bg-foreground" aria-hidden="true" />
-          ) : null}
+          <TerasMark className="size-5 shrink-0" />
+          <span className="hidden truncate xl:inline">Beranda Teras</span>
         </Link>
 
         <Link
           to="/dashboard/chat"
-          title="Chat Produk"
-          aria-label="Chat Produk"
+          title="Chat Toko"
+          aria-label={unreadChats > 0 ? `Chat Toko, ${unreadChats} belum dibaca` : "Chat Toko"}
           aria-current={isChat ? "page" : undefined}
-          className={railBtn(isChat)}
+          className={navItemClass(isChat)}
         >
-          <MessagesSquare
-            className="size-[21px]"
-            strokeWidth={isChat ? 2.35 : 1.9}
-            aria-hidden="true"
-          />
+          <span className="relative shrink-0">
+            <MessagesSquare
+              className="size-5"
+              strokeWidth={isChat ? 2.25 : 1.85}
+              aria-hidden="true"
+            />
+            {unreadChats > 0 ? (
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold tabular-nums text-destructive-foreground xl:hidden">
+                {unreadChats > 9 ? "9+" : unreadChats}
+              </span>
+            ) : null}
+          </span>
+          <span className="hidden min-w-0 flex-1 truncate xl:inline">Chat Toko</span>
           {unreadChats > 0 ? (
-            <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold text-destructive-foreground ring-2 ring-card">
+            <span className="hidden h-5 min-w-5 place-items-center rounded-md bg-destructive px-1.5 text-[11px] font-bold tabular-nums text-destructive-foreground xl:grid">
               {unreadChats > 9 ? "9+" : unreadChats}
             </span>
           ) : null}
-          {isChat ? (
-            <span className="absolute -left-[13px] h-5 w-1 rounded-full bg-foreground" aria-hidden="true" />
-          ) : null}
         </Link>
-
-        <button
-          type="button"
-          onClick={handleComposeClick}
-          title="Buat Utas atau Reel Baru"
-          aria-label="Buat Utas atau Reel Baru"
-          className="my-1 grid size-11 place-items-center rounded-2xl bg-foreground/[0.08] text-foreground transition-all hover:bg-foreground hover:text-background active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Plus className="size-5" strokeWidth={2.4} aria-hidden="true" />
-        </button>
 
         <Link
           to="/dashboard/pesanan"
@@ -154,16 +136,14 @@ export function ThreadsDesktopRail({
           title="Pesanan Saya"
           aria-label="Pesanan Saya"
           aria-current={isOrders ? "page" : undefined}
-          className={railBtn(isOrders)}
+          className={navItemClass(isOrders)}
         >
           <ReceiptText
-            className="size-[21px]"
-            strokeWidth={isOrders ? 2.35 : 1.9}
+            className="size-5 shrink-0"
+            strokeWidth={isOrders ? 2.25 : 1.85}
             aria-hidden="true"
           />
-          {isOrders ? (
-            <span className="absolute -left-[13px] h-5 w-1 rounded-full bg-foreground" aria-hidden="true" />
-          ) : null}
+          <span className="hidden truncate xl:inline">Pesanan</span>
         </Link>
 
         <Link
@@ -171,63 +151,81 @@ export function ThreadsDesktopRail({
           title="Produk Saya"
           aria-label="Produk Saya"
           aria-current={isProducts ? "page" : undefined}
-          className={railBtn(isProducts)}
+          className={navItemClass(isProducts)}
         >
           <Package
-            className="size-[21px]"
-            strokeWidth={isProducts ? 2.35 : 1.9}
+            className="size-5 shrink-0"
+            strokeWidth={isProducts ? 2.25 : 1.85}
             aria-hidden="true"
           />
-          {isProducts ? (
-            <span className="absolute -left-[13px] h-5 w-1 rounded-full bg-foreground" aria-hidden="true" />
-          ) : null}
+          <span className="hidden truncate xl:inline">Produk saya</span>
         </Link>
 
         <Link
           to="/dashboard/notifikasi"
           title="Notifikasi"
-          aria-label="Notifikasi"
+          aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : "Notifikasi"}
           aria-current={isNotif ? "page" : undefined}
-          className={railBtn(isNotif)}
+          className={navItemClass(isNotif)}
         >
-          <Bell className="size-[21px]" strokeWidth={isNotif ? 2.35 : 1.9} aria-hidden="true" />
+          <span className="relative shrink-0">
+            <Bell className="size-5" strokeWidth={isNotif ? 2.25 : 1.85} aria-hidden="true" />
+            {unread > 0 ? (
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold tabular-nums text-destructive-foreground xl:hidden">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            ) : null}
+          </span>
+          <span className="hidden min-w-0 flex-1 truncate xl:inline">Notifikasi</span>
           {unread > 0 ? (
-            <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold text-destructive-foreground ring-2 ring-card">
+            <span className="hidden h-5 min-w-5 place-items-center rounded-md bg-destructive px-1.5 text-[11px] font-bold tabular-nums text-destructive-foreground xl:grid">
               {unread > 9 ? "9+" : unread}
             </span>
-          ) : null}
-          {isNotif ? (
-            <span className="absolute -left-[13px] h-5 w-1 rounded-full bg-foreground" aria-hidden="true" />
           ) : null}
         </Link>
 
         <Link
           to="/dashboard/profil"
-          title="Profil Threads Saya"
-          aria-label="Profil Threads Saya"
+          title="Profil Teras Saya"
+          aria-label="Profil Teras Saya"
           aria-current={isProfile ? "page" : undefined}
-          className={railBtn(isProfile)}
+          className={navItemClass(isProfile)}
         >
           <UserRound
-            className="size-[21px]"
-            strokeWidth={isProfile ? 2.35 : 1.9}
+            className="size-5 shrink-0"
+            strokeWidth={isProfile ? 2.25 : 1.85}
             aria-hidden="true"
           />
-          {isProfile ? (
-            <span className="absolute -left-[13px] h-5 w-1 rounded-full bg-foreground" aria-hidden="true" />
-          ) : null}
+          <span className="hidden truncate xl:inline">Profil</span>
         </Link>
       </nav>
 
-      {/* Bottom Seller & More Menu */}
-      <div className="mt-auto flex flex-col items-center gap-1.5 border-t border-border/60 pt-3">
+      {/* Satu tombol utama untuk menulis kiriman di desktop (tidak lagi diduplikasi oleh FAB) */}
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={handleComposeClick}
+          title="Buat Kiriman atau Klip Baru"
+          aria-label="Buat Kiriman atau Klip Baru"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-primary px-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-4"
+        >
+          <PenSquare className="size-4 shrink-0" aria-hidden="true" />
+          <span className="hidden xl:inline">Tulis kiriman</span>
+        </button>
+      </div>
+
+      {/* Menu toko & lainnya di bagian bawah */}
+      <div className="mt-auto flex flex-col gap-1 border-t border-border pt-3">
         <Link
           to="/seller"
           title={storeActive ? "Dashboard Toko" : "Buka Toko"}
           aria-label={storeActive ? "Dashboard Toko" : "Buka Toko"}
-          className="grid size-11 place-items-center rounded-2xl text-accent transition-colors hover:bg-accent/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 items-center justify-center gap-3 rounded-control px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3"
         >
-          <Store className="size-[21px]" strokeWidth={2} aria-hidden="true" />
+          <Store className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden="true" />
+          <span className="hidden truncate xl:inline">
+            {storeActive ? "Dashboard toko" : "Buka toko"}
+          </span>
         </Link>
 
         <DropdownMenu>
@@ -236,41 +234,42 @@ export function ThreadsDesktopRail({
               type="button"
               title="Menu lainnya"
               aria-label="Menu akun lainnya"
-              className={railBtn(isMoreActive)}
+              className={navItemClass(isMoreActive)}
             >
-              <Menu className="size-[21px]" strokeWidth={2} aria-hidden="true" />
+              <Menu className="size-5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              <span className="hidden truncate xl:inline">Lainnya</span>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="end" className="w-56 rounded-2xl p-1.5">
-            <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Menu Lainnya
+          <DropdownMenuContent side="right" align="end" className="w-56 rounded-xl p-1.5">
+            <DropdownMenuLabel className="px-2.5 text-xs font-semibold text-muted-foreground">
+              Menu lainnya
             </DropdownMenuLabel>
-            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-control">
               <Link to="/dashboard/disukai">
-                <Heart className="size-4" /> Disukai & Diikuti
+                <Heart className="size-4" /> Disukai &amp; diikuti
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-control">
               <Link to="/dashboard/po">
                 <MessageSquarePlus className="size-4" /> PO Custom
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-control">
               <Link to="/dashboard/pengaturan">
-                <Settings className="size-4" /> Pengaturan Akun
+                <Settings className="size-4" /> Pengaturan akun
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-control">
               <Link to="/seller">
-                <Store className="size-4 text-accent" />
-                <span>{storeActive ? "Dashboard Seller" : "Buka Toko Gratis"}</span>
+                <Store className="size-4 text-primary" />
+                <span>{storeActive ? "Dashboard seller" : "Buka toko gratis"}</span>
               </Link>
             </DropdownMenuItem>
             {storeActive ? (
-              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-control">
                 <Link to="/seller/keuangan">
-                  <Wallet className="size-4" /> Keuangan Toko
+                  <Wallet className="size-4" /> Keuangan toko
                 </Link>
               </DropdownMenuItem>
             ) : null}
@@ -282,7 +281,7 @@ export function ThreadsDesktopRail({
 }
 
 /**
- * Sleek edge-to-edge native Meta Threads mobile bottom dock (`< md`), consistent on all /dashboard/* routes.
+ * Bilah navigasi bawah mobile (`< md`), konsisten di seluruh `/dashboard/*`.
  */
 export function ThreadsMobileDock({
   unread = 0,
@@ -316,43 +315,57 @@ export function ThreadsMobileDock({
 
   const slotClass = (active: boolean) =>
     cn(
-      "relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-      active ? "text-foreground" : "text-muted-foreground/80 hover:text-foreground",
+      "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      active
+        ? "text-primary after:absolute after:inset-x-4 after:top-0 after:border-t-2 after:border-primary"
+        : "text-muted-foreground hover:text-foreground",
     );
 
   return (
     <nav
-      aria-label="Navigasi Threads mobile"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      aria-label="Navigasi Teras mobile"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="mx-auto flex h-14 max-w-lg items-center px-1">
-        <Link to="/dashboard" aria-label="Beranda Threads" className={slotClass(isHome)}>
-          <Home className="size-[22px]" strokeWidth={isHome ? 2.4 : 1.85} aria-hidden="true" />
+        <Link
+          to="/dashboard"
+          aria-label="Beranda Teras"
+          aria-current={isHome ? "page" : undefined}
+          className={slotClass(isHome)}
+        >
+          <TerasMark className="size-5" />
+          <span>Teras</span>
         </Link>
 
-        <Link to="/dashboard/chat" aria-label="Chat" className={slotClass(isChat)}>
+        <Link
+          to="/dashboard/chat"
+          aria-label={unreadChats > 0 ? `Chat, ${unreadChats} belum dibaca` : "Chat"}
+          aria-current={isChat ? "page" : undefined}
+          className={slotClass(isChat)}
+        >
           <span className="relative">
             <MessagesSquare
-              className="size-[22px]"
-              strokeWidth={isChat ? 2.4 : 1.85}
+              className="size-5"
+              strokeWidth={isChat ? 2.3 : 1.85}
               aria-hidden="true"
             />
             {unreadChats > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold text-destructive-foreground ring-2 ring-background">
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold tabular-nums text-destructive-foreground ring-2 ring-card">
                 {unreadChats > 9 ? "9+" : unreadChats}
               </span>
             ) : null}
           </span>
+          <span>Chat</span>
         </Link>
 
         <div className="flex flex-1 items-center justify-center">
           <button
             type="button"
             onClick={handleComposeClick}
-            aria-label="Buat utas atau Reel baru"
-            className="grid h-10 w-13 place-items-center rounded-2xl bg-foreground/[0.08] text-foreground transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Buat kiriman atau Klip baru"
+            className="grid h-10 w-12 place-items-center rounded-control bg-primary text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Plus className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            <Plus className="size-5" strokeWidth={2.3} aria-hidden="true" />
           </button>
         </div>
 
@@ -360,22 +373,33 @@ export function ThreadsMobileDock({
           to="/dashboard/pesanan"
           search={{ filter: "all" }}
           aria-label="Pesanan"
+          aria-current={isOrders ? "page" : undefined}
           className={slotClass(isOrders)}
         >
           <span className="relative">
             <ReceiptText
-              className="size-[22px]"
-              strokeWidth={isOrders ? 2.4 : 1.85}
+              className="size-5"
+              strokeWidth={isOrders ? 2.3 : 1.85}
               aria-hidden="true"
             />
             {unread > 0 ? (
-              <span className="absolute -right-1.5 -top-1 size-2 rounded-full bg-destructive ring-2 ring-background" />
+              <span
+                className="absolute -right-1.5 -top-1 size-2 rounded-full bg-destructive ring-2 ring-card"
+                aria-hidden="true"
+              />
             ) : null}
           </span>
+          <span>Pesanan</span>
         </Link>
 
-        <Link to="/dashboard/profil" aria-label="Profil Saya" className={slotClass(isProfile)}>
-          <UserRound className="size-[22px]" strokeWidth={isProfile ? 2.4 : 1.85} aria-hidden="true" />
+        <Link
+          to="/dashboard/profil"
+          aria-label="Profil Saya"
+          aria-current={isProfile ? "page" : undefined}
+          className={slotClass(isProfile)}
+        >
+          <UserRound className="size-5" strokeWidth={isProfile ? 2.3 : 1.85} aria-hidden="true" />
+          <span>Profil</span>
         </Link>
       </div>
     </nav>

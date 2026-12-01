@@ -58,6 +58,7 @@ const MAP: Array<{ match: RegExp; tone: NotificationTone }> = [
 /** Tipe dengan prefiks pasti dicocokkan lebih dulu; MAP regex jadi cadangan. */
 const PREFIX_TONE: Array<[RegExp, NotificationTone]> = [
   [/^(credit|payout)/, { icon: Wallet, label: "Saldo", wrap: "bg-success/12 text-success" }],
+  [/^social/, { icon: MessageSquare, label: "Teras", wrap: "bg-primary/10 text-primary" }],
   [/^product_inquiry/, { icon: MessageSquare, label: "Chat", wrap: "bg-primary/10 text-primary" }],
   [
     /^admin_seller\.(status_rejected|status_suspended|compliance_flagged)/,
@@ -80,12 +81,22 @@ export function notificationTone(type?: string | null): NotificationTone {
   return { icon: Bell, label: "Notifikasi", wrap: "bg-muted text-muted-foreground" };
 }
 
-export type NotificationCategory = "pesanan" | "pembayaran" | "saldo" | "chat" | "toko" | "lainnya";
+export type NotificationSegment = "all" | "transaksi" | "komunitas";
+
+export type NotificationCategory =
+  | "pesanan"
+  | "pembayaran"
+  | "saldo"
+  | "komunitas"
+  | "chat"
+  | "toko"
+  | "lainnya";
 
 export const NOTIFICATION_CATEGORIES: Array<{ key: NotificationCategory; label: string; icon: LucideIcon }> = [
   { key: "pesanan", label: "Pesanan", icon: PackageCheck },
   { key: "pembayaran", label: "Pembayaran", icon: CreditCard },
   { key: "saldo", label: "Saldo & penarikan", icon: Wallet },
+  { key: "komunitas", label: "Teras", icon: MessageSquare },
   { key: "chat", label: "Chat", icon: MessageSquare },
   { key: "toko", label: "Toko", icon: Store },
   { key: "lainnya", label: "Lainnya", icon: Megaphone },
@@ -96,9 +107,20 @@ export function notificationCategory(type?: string | null): NotificationCategory
   if (/^(order|service)\./.test(t)) return "pesanan";
   if (/^payment/.test(t)) return "pembayaran";
   if (/^(payout|credit|refund)/.test(t)) return "saldo";
+  if (/^social/.test(t)) return "komunitas";
   if (/^product_inquiry/.test(t)) return "chat";
   if (/^(admin_seller|seller|store)\./.test(t)) return "toko";
   return "lainnya";
+}
+
+export function notificationSegment(type?: string | null): Exclude<NotificationSegment, "all"> {
+  const t = type ?? "";
+  if (/^(social|product_inquiry|store\.new_product)/.test(t)) return "komunitas";
+  const cat = notificationCategory(t);
+  if (cat === "pesanan" || cat === "pembayaran" || cat === "saldo" || cat === "toko") {
+    return "transaksi";
+  }
+  return "komunitas";
 }
 
 type NotificationLike = {
@@ -149,9 +171,11 @@ export function notificationHref(n: NotificationLike, staff: boolean): Notificat
     case "product_inquiry":
       if (!id) return null;
       // "Balasan dari penjual" dikirim ke pembeli; sisanya ke seller.
-      return /penjual/i.test(title)
+      return /penjual|otomatis/i.test(title)
         ? { to: "/dashboard/chat/$id", params: { id } }
         : { to: "/seller/chat/$id", params: { id } };
+    case "social_post":
+      return id ? { to: "/dashboard/thread/$id", params: { id } } : { to: "/dashboard" };
     case "order":
       if (SELLER_SERVICE_TYPES.has(type) || (type === "order.paid" && /jasa diterima/i.test(title)))
         return { to: "/seller/jasa-pesanan" };

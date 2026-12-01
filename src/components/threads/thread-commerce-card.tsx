@@ -22,6 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { openMiniChat } from "@/components/chat/mini-chat-dock";
+import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";
 import { addToCart } from "@/lib/cart-store";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -55,6 +57,34 @@ export function ThreadCommerceCard({
   function handleInstantBuy(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
+    if (!readOnly) {
+      const opened = openQuickCheckout(
+        item.kind === "product"
+          ? {
+            kind: "product",
+            id: item.id,
+            slug: item.slug,
+            name: item.name,
+            price: item.price,
+            discountPrice: item.discountPrice,
+            thumbnailUrl: item.thumbnailUrl,
+            storeId: item.storeId,
+            storeName: item.storeName,
+          }
+          : {
+            kind: "service",
+            id: item.id,
+            name: item.name,
+            price: item.price,
+            durationDays: item.durationDays,
+            revisionLimit: item.revisionLimit,
+            storeId: item.storeId,
+            storeName: item.storeName,
+          },
+      );
+      if (opened) return;
+    }
+
     if (item.kind === "product") {
       addToCart({
         productId: item.id,
@@ -89,28 +119,32 @@ export function ThreadCommerceCard({
             : { serviceId: item.id, storeId: item.storeId ?? undefined },
       });
       if (existing.id) {
-        void navigate({ to: "/dashboard/chat/$id", params: { id: existing.id } });
+        if (!openMiniChat({ inquiryId: existing.id, title: item.storeName ?? item.name })) {
+          void navigate({ to: "/dashboard/chat/$id", params: { id: existing.id } });
+        }
         return;
       }
       const created = await createThreadFn({
         data:
           item.kind === "product"
             ? {
-                productId: item.id,
-                subject: `Tanya produk: ${item.name}`.slice(0, 150),
-                body: `Halo, saya melihat produk "${item.name}" dari utas di Ebrystore Threads. Apakah masih tersedia?`,
-              }
+              productId: item.id,
+              subject: `Tanya produk: ${item.name}`.slice(0, 150),
+              body: `Halo, saya melihat produk "${item.name}" dari kiriman di Teras Ebrystore. Apakah masih tersedia?`,
+            }
             : {
-                serviceId: item.id,
-                subject: `Tanya jasa: ${item.name}`.slice(0, 150),
-                body: `Halo, saya tertarik dengan jasa "${item.name}" dari utas di Ebrystore Threads. Boleh diskusi detailnya?`,
-              },
+              serviceId: item.id,
+              subject: `Tanya jasa: ${item.name}`.slice(0, 150),
+              body: `Halo, saya tertarik dengan jasa "${item.name}" dari kiriman di Teras Ebrystore. Boleh diskusi detailnya?`,
+            },
       });
       if (!created.ok) {
         toast.error(created.error);
         return;
       }
-      void navigate({ to: "/dashboard/chat/$id", params: { id: created.id } });
+      if (!openMiniChat({ inquiryId: created.id, title: item.storeName ?? item.name })) {
+        void navigate({ to: "/dashboard/chat/$id", params: { id: created.id } });
+      }
     } catch {
       toast.error("Gagal membuka percakapan dengan toko.");
     } finally {
@@ -126,11 +160,11 @@ export function ThreadCommerceCard({
   return (
     <div
       className={cn(
-        "group/commerce relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border/90 bg-surface/70 p-2.5 transition-colors hover:border-border hover:bg-surface",
+        "group/commerce relative flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface/65 p-2.5 transition-colors hover:border-primary/35 hover:bg-surface",
         compact && "p-2",
       )}
     >
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/70 bg-card text-accent">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/80 bg-card text-primary">
         {thumb ? (
           <img
             src={optimizedMediaUrl(thumb, 128)}
@@ -148,9 +182,9 @@ export function ThreadCommerceCard({
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-          <span className="uppercase tracking-wide text-accent">
-            {isProduct ? "Produk Digital" : "Jasa Seller"}
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          <span className="font-semibold text-primary">
+            {isProduct ? "Produk digital" : "Jasa seller"}
           </span>
           {item.storeName ? (
             <>
@@ -187,7 +221,7 @@ export function ThreadCommerceCard({
           type="button"
           onClick={onRemove}
           aria-label="Hapus lampiran produk atau jasa"
-          className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-9 shrink-0 place-items-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
@@ -198,12 +232,12 @@ export function ThreadCommerceCard({
             disabled={openingChat}
             onClick={(e) => void handleStartChat(e)}
             aria-label={`Chat toko mengenai ${item.name}`}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
             {openingChat ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <MessageCircle className="size-3.5 text-accent" aria-hidden="true" />
+              <MessageCircle className="size-3.5 text-primary" aria-hidden="true" />
             )}
             <span className="hidden sm:inline">Chat</span>
           </button>
@@ -212,7 +246,7 @@ export function ThreadCommerceCard({
             type="button"
             onClick={handleInstantBuy}
             aria-label={isProduct ? `Beli cepat ${item.name}` : `Pesan jasa ${item.name}`}
-            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-9 items-center gap-1 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ShoppingCart className="size-3.5" aria-hidden="true" />
             <span>Beli</span>
@@ -224,7 +258,7 @@ export function ThreadCommerceCard({
                 to="/produk/$slug"
                 params={{ slug: item.slug }}
                 aria-label={`Lihat detail ${item.name}`}
-                className="hidden min-h-9 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface-selected sm:inline-flex"
+                className="hidden min-h-9 items-center gap-1 rounded-control border border-border bg-card px-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:inline-flex"
               >
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </Link>
@@ -233,7 +267,7 @@ export function ThreadCommerceCard({
                 to="/jasa/$id"
                 params={{ id: item.id }}
                 aria-label={`Lihat detail ${item.name}`}
-                className="hidden min-h-9 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface-selected sm:inline-flex"
+                className="hidden min-h-9 items-center gap-1 rounded-control border border-border bg-card px-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:inline-flex"
               >
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </Link>
@@ -304,13 +338,13 @@ export function ThreadCommercePickerDialog({
               aria-selected={tab === "product"}
               onClick={() => setTab("product")}
               className={cn(
-                "min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors",
+                "min-h-9 rounded-control px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 tab === "product"
-                  ? "bg-foreground text-background"
-                  : "bg-surface text-muted-foreground hover:text-foreground",
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border bg-surface text-muted-foreground hover:text-foreground",
               )}
             >
-              Produk Digital ({products.length})
+              Produk digital ({products.length})
             </button>
             <button
               type="button"
@@ -318,13 +352,13 @@ export function ThreadCommercePickerDialog({
               aria-selected={tab === "service"}
               onClick={() => setTab("service")}
               className={cn(
-                "min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors",
+                "min-h-9 rounded-control px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 tab === "service"
-                  ? "bg-foreground text-background"
-                  : "bg-surface text-muted-foreground hover:text-foreground",
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border bg-surface text-muted-foreground hover:text-foreground",
               )}
             >
-              Jasa Seller ({services.length})
+              Jasa seller ({services.length})
             </button>
           </div>
 

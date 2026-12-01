@@ -30,10 +30,14 @@ export function DigitalReceiptPanel({
   orderId,
   onConfirmed,
   entitlementId,
+  productId,
+  productName,
 }: {
   orderId: string;
   onConfirmed: () => Promise<void>;
   entitlementId?: string;
+  productId?: string;
+  productName?: string;
 }) {
   const fetchReceipt = useServerFn(getMyDigitalReceipt);
   const confirmReceipt = useServerFn(confirmDigitalReceipt);
@@ -104,13 +108,32 @@ export function DigitalReceiptPanel({
           </Button>
         </div>
       ) : receipt?.status === "accepted" ? (
-        <p className="mt-2 text-sm" role="status">
-          Anda sudah mengonfirmasi produk diterima dan sesuai
-          {receipt.accepted_at
-            ? ` pada ${new Date(receipt.accepted_at).toLocaleString("id-ID")}`
-            : ""}
-          .
-        </p>
+        <div className="mt-2 space-y-3">
+          <p className="text-sm" role="status">
+            Anda sudah mengonfirmasi produk diterima dan sesuai
+            {receipt.accepted_at
+              ? ` pada ${new Date(receipt.accepted_at).toLocaleString("id-ID")}`
+              : ""}
+            .
+          </p>
+          {productId ? (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-foreground">
+                  Puas dengan {productName ? productName : "produk ini"}?
+                </p>
+                <p className="text-[11.5px] text-muted-foreground">
+                  Bagikan pengalaman singkat ke Teras dengan lencana Pembeli Terverifikasi.
+                </p>
+              </div>
+              <Button asChild size="sm" variant="outline" className="min-h-10 shrink-0">
+                <Link to="/dashboard" search={{ reviewProductId: productId }}>
+                  Bagikan ke Teras
+                </Link>
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : receipt ? (
         <div className="mt-3 space-y-3">
           {!message ? (

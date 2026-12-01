@@ -54,12 +54,12 @@ import { cn, isRenderableImageUrl } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/pengaturan")({
   head: () => ({
     meta: [
-      { title: "Pengaturan Threads | Ebrystore" },
+      { title: "Pengaturan Teras | Ebrystore" },
       {
         name: "description",
         content: "Kelola nama, nomor telepon, dan keamanan akun Ebrystore Anda.",
       },
-      { property: "og:title", content: "Pengaturan Threads | Ebrystore" },
+      { property: "og:title", content: "Pengaturan Teras | Ebrystore" },
       { property: "og:description", content: "Perbarui data profil dan kata sandi akun Anda." },
       { property: "og:type", content: "website" },
       { property: "twitter:card", content: "summary" },
@@ -332,7 +332,7 @@ function ProfilSaya() {
       <header className="flex items-start gap-3 sm:gap-4">
         <Link
           to="/dashboard/profil"
-          aria-label="Kembali ke profil Threads"
+          aria-label="Kembali ke profil Teras"
           className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronLeft className="size-5" aria-hidden="true" />
@@ -340,7 +340,7 @@ function ProfilSaya() {
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Pengaturan</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kelola profil Threads, privasi, dan akun Ebrystore.
+            Kelola profil Teras, privasi, dan akun Ebrystore.
           </p>
         </div>
       </header>
@@ -387,7 +387,7 @@ function ProfilSaya() {
           ) : (
             <div className="pt-4">
               <h2 id="threads-profile-heading" className="font-semibold">
-                Profil Threads
+                Profil Teras
               </h2>
               {socialQ.isPending ? (
                 <p role="status" className="mt-1 text-sm text-muted-foreground">
@@ -395,7 +395,7 @@ function ProfilSaya() {
                 </p>
               ) : (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-muted-foreground">Profil Threads belum bisa dimuat.</p>
+                  <p className="text-sm text-muted-foreground">Profil Teras belum bisa dimuat.</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -416,7 +416,7 @@ function ProfilSaya() {
 
       <section aria-labelledby="privacy-heading">
         <h2 id="privacy-heading" className="mb-2 px-1 text-sm font-bold">
-          Privasi Threads
+          Privasi Teras
         </h2>
         <div className="rounded-2xl border border-border bg-card">
           <ThreadsOnlineSetting />

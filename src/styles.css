@@ -1336,7 +1336,7 @@ dialog::backdrop {
   max-block-size: 12lh;
 }
 
-/* Authentic Threads tab active indicator */
+/* Authentic Teras tab active indicator (ink-teal, visible in forced-colors mode) */
 .threads-tab {
   position: relative;
 }
@@ -1344,28 +1344,112 @@ dialog::backdrop {
 .threads-tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
-  inset: auto 0 0 0;
-  border-block-end: 2px solid var(--color-foreground);
+  inset: auto 0.5rem 0 0.5rem;
+  border-block-end: 2.5px solid var(--color-primary);
   border-radius: 9999px;
 }
 
-/* Defer off-screen Reels rendering (modern-web-guidance: efficient-background-processing) */
+/* Native <dialog> sheet & quick-checkout transitions (modern-web-guidance: dialog + motion) */
+dialog.teras-sheet-dialog {
+  opacity: 0;
+  transition:
+    opacity 180ms var(--ease-ebry),
+    transform 180ms var(--ease-ebry),
+    display 180ms,
+    overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.teras-sheet-dialog {
+    transform: translateY(14px);
+  }
+}
+
+dialog.teras-sheet-dialog[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.teras-sheet-dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.teras-sheet-dialog[open] {
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    dialog.teras-sheet-dialog[open] {
+      transform: translateY(14px);
+    }
+  }
+}
+
+dialog.teras-sheet-dialog::backdrop {
+  background-color: rgb(0 0 0 / 0);
+  transition:
+    background-color 180ms ease-out,
+    display 180ms,
+    overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+
+dialog.teras-sheet-dialog[open]::backdrop {
+  background-color: rgb(0 0 0 / 0.48);
+}
+
+@starting-style {
+  dialog.teras-sheet-dialog[open]::backdrop {
+    background-color: rgb(0 0 0 / 0);
+  }
+}
+
+/* Scroll-aware mobile Teras header collapse */
+.teras-mobile-bar {
+  transition: transform 180ms var(--ease-ebry);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teras-mobile-bar {
+    transition: none;
+  }
+}
+
+/* Defer off-screen Reels/Klip rendering (modern-web-guidance: efficient-background-processing) */
 .reels-card {
   content-visibility: auto;
   contain-intrinsic-size: auto none auto 620px;
 }
 
-/* Meta Threads elevated feed column surface (light & dark monochrome precision) */
+/* Editorial Teras feed column: low-elevation structural borders without heavy floating shadows */
 .threads-stage-column {
   background-color: var(--color-card);
-  border-color: color-mix(in oklch, var(--color-border) 82%, transparent);
-  box-shadow: 0 0 16px -4px oklch(0.15 0.01 210 / 6%);
+  border-color: var(--color-border);
 }
 
-.dark .threads-stage-column {
-  background-color: color-mix(in oklch, var(--color-card) 92%, var(--color-background));
-  border-color: color-mix(in oklch, var(--color-border) 75%, transparent);
-  box-shadow: 0 0 24px -6px oklch(0 0 0 / 45%);
+/* Accessible Teras tab indicator styled directly from aria-selected (modern-web-guidance: tabs) */
+.teras-tab-btn {
+  position: relative;
+}
+
+.teras-tab-btn[aria-selected="true"] {
+  color: var(--color-primary);
+}
+
+.teras-tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.5rem 0;
+  border-block-end: 2.5px solid var(--color-primary);
+}
+
+/* Defer rendering strictly below-the-fold Teras feed cards (modern-web-guidance: defer-rendering-heavy-content) */
+.teras-feed-item-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 220px;
 }
 
 /* Tactile Threads like-heart micro-pop */
@@ -1391,5 +1475,55 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .threads-heart-pop {
     animation: none;
+  }
+}
+
+/* SaaS Homepage 3-Pilar: subtle matte ink-teal wash (statis, tanpa glow biru-ungu) */
+.ebry-saas-hero-wash {
+  background-image:
+    radial-gradient(62% 52% at 50% 82%, oklch(0.52 0.098 195 / 8%) 0%, transparent 72%),
+    radial-gradient(40% 36% at 50% 24%, oklch(0.82 0.15 82 / 5%) 0%, transparent 70%);
+}
+
+.dark .ebry-saas-hero-wash {
+  background-image:
+    radial-gradient(62% 52% at 50% 82%, oklch(0.68 0.1 192 / 11%) 0%, transparent 72%),
+    radial-gradient(40% 36% at 50% 24%, oklch(0.82 0.15 82 / 6%) 0%, transparent 70%);
+}
+
+/* Container-aware 3-pillar UI collage (modern-web-guidance: card & responsive-design) */
+.ebry-pillar-stage {
+  container-type: inline-size;
+}
+
+@container (min-width: 30rem) {
+  .ebry-pillar-collage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ebry-pillar-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Progressive CSS scroll-driven entry reveal (modern-web-guidance: motion & scroll-entry-exit-effects) */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes ebry-capsule-enter {
+      from {
+        opacity: 0.25;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .ebry-scroll-reveal {
+      animation: ebry-capsule-enter auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 32%;
+    }
   }
 }

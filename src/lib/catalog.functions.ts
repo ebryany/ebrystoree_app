@@ -264,6 +264,94 @@ export const listServices = createServerFn({ method: "GET" })
     });
   });
 
+export type HomeEcosystemStats = {
+  productCount: number;
+  serviceCount: number;
+  activeStoreCount: number;
+  publicThreadCount: number;
+  error: string | null;
+};
+
+/**
+ * Statistik publik ringan untuk beranda SaaS Ebrystore.
+ * Hanya mengembalikan agregat hitungan (head: true) yang di-cache 60 detik di server,
+ * tanpa membuka baris data mentah atau PII apa pun.
+ */
+export const getHomeEcosystemStats = createServerFn({ method: "GET" }).handler(async () => {
+  const { getOrLoad } = await import("./server-cache.server");
+  return getOrLoad(
+    "catalog:home-ecosystem-stats",
+    "v1",
+    60_000,
+    async (): Promise<HomeEcosystemStats> => {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const admin = supabaseAdmin as any;
+
+        const [productsRes, platformServicesRes, sellerServicesRes, storesRes, threadsRes] =
+          await Promise.all([
+            admin
+              .from("digital_products")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "published")
+              .eq("moderation_status", "approved")
+              .is("deleted_at", null),
+            admin
+              .from("services")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "published")
+              .is("deleted_at", null),
+            admin
+              .from("marketplace_services")
+              .select(
+                "id, store:stores!inner(status), category:categories!inner(kind, is_active, deleted_at)",
+                { count: "exact", head: true },
+              )
+              .eq("status", "approved")
+              .eq("store.status", "active")
+              .eq("category.kind", "service")
+              .eq("category.is_active", true)
+              .is("category.deleted_at", null),
+            admin
+              .from("stores")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "active"),
+            admin
+              .from("social_posts")
+              .select("id", { count: "exact", head: true })
+              .is("parent_id", null)
+              .is("deleted_at", null),
+          ]);
+
+        const catalogFailed = Boolean(
+          productsRes.error &&
+            platformServicesRes.error &&
+            sellerServicesRes.error &&
+            storesRes.error,
+        );
+        return {
+          productCount: Number(productsRes.count ?? 0),
+          serviceCount:
+            Number(platformServicesRes.count ?? 0) + Number(sellerServicesRes.count ?? 0),
+          activeStoreCount: Number(storesRes.count ?? 0),
+          publicThreadCount: threadsRes.error ? 0 : Number(threadsRes.count ?? 0),
+          error: catalogFailed ? "Statistik ekosistem tidak dapat dimuat." : null,
+        };
+      } catch (err) {
+        console.error("[catalog] getHomeEcosystemStats gagal:", err);
+        return {
+          productCount: 0,
+          serviceCount: 0,
+          activeStoreCount: 0,
+          publicThreadCount: 0,
+          error: "Statistik ekosistem tidak dapat dimuat.",
+        };
+      }
+    },
+    { maxEntries: 2, shouldCache: (v) => v.error === null },
+  );
+});
+
 export const getStorefrontSummary = createServerFn({ method: "GET" }).handler(async () => {
   const { createPublicClient } = await import("./supabase-public.server");
   const supabase = createPublicClient();

@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, AtSign } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { TerasMark } from "@/components/threads/teras-brand";
 import { ThreadsProfileView } from "@/components/threads/threads-profile-view";
 import { ThreadsOnlineProvider } from "@/components/threads/threads-online";
 import { useSession } from "@/hooks/use-session";
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/u/$handle")({
       : `@${params.handle} | Ebrystore`;
     const desc =
       creator?.bio ||
-      `Profil kreator, utas Threads, Reels, dan produk digital milik @${params.handle} di Ebrystore.`;
+      `Profil kreator, kiriman Teras, video Klip, dan produk digital milik @${params.handle} di Ebrystore.`;
     return {
       meta: [
         { title },
@@ -66,14 +67,14 @@ function PublicCreatorProfilePage() {
             className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-foreground/[0.05] px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.1]"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
-            <span>{data.isAuthenticated ? "Kembali ke Threads" : "Jelajahi Ebrystore"}</span>
+            <span>{data.isAuthenticated ? "Kembali ke Teras" : "Jelajahi Ebrystore"}</span>
           </Link>
         </div>
 
         {!creator ? (
           <div className="space-y-3 rounded-3xl border border-border bg-card p-10 text-center">
-            <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-foreground/[0.06] text-muted-foreground">
-              <AtSign className="size-5" aria-hidden="true" />
+            <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <TerasMark className="size-5" />
             </span>
             <h1 className="font-display text-base font-bold text-foreground">
               Profil kreator tidak ditemukan

@@ -138,7 +138,7 @@ function ReelPlayerCard({
   return (
     <article
       ref={containerRef}
-      aria-label={`Reel dari @${post.author.handle}`}
+      aria-label={`Klip dari @${post.author.handle}`}
       className="reels-card relative mx-auto flex h-[78dvh] max-h-[760px] min-h-[520px] w-full max-w-[440px] snap-start flex-col overflow-hidden rounded-2xl border border-border/80 bg-black shadow-[var(--elev-2)]"
     >
       {/* Video layer */}
@@ -162,7 +162,7 @@ function ReelPlayerCard({
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 via-black/25 to-transparent p-3.5">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
           <Film className="size-3.5 text-emerald-400" aria-hidden="true" />
-          <span>Reels</span>
+          <span>Klip</span>
           {post.videoDurationSec ? (
             <span className="tabular-nums opacity-80">
               · {formatVideoDuration(post.videoDurationSec)}
@@ -176,7 +176,7 @@ function ReelPlayerCard({
             e.stopPropagation();
             onToggleMute();
           }}
-          aria-label={muted ? "Aktifkan suara Reel" : "Bisukan suara Reel"}
+          aria-label={muted ? "Aktifkan suara Klip" : "Bisukan suara Klip"}
           className="pointer-events-auto grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {muted ? <VolumeX className="size-4" aria-hidden="true" /> : <Volume2 className="size-4" aria-hidden="true" />}
@@ -188,7 +188,7 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={togglePlayTap}
-          aria-label="Putar video Reel"
+          aria-label="Putar video Klip"
           className="absolute left-1/2 top-1/2 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-transform hover:scale-105"
         >
           <Play className="ml-1 size-7 fill-current" aria-hidden="true" />
@@ -199,7 +199,7 @@ function ReelPlayerCard({
         </span>
       )}
 
-      {/* Right-side iconic vertical Reels action bar */}
+      {/* Right-side vertical Klip action bar */}
       <div className="absolute bottom-24 right-2.5 z-10 flex flex-col items-center gap-3">
         <div className="relative">
           <AuthorAvatar
@@ -215,7 +215,7 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => actions.onLike(post)}
-          aria-label={post.viewerLiked ? "Batal suka" : "Sukai Reel"}
+          aria-label={post.viewerLiked ? "Batal suka" : "Sukai Klip"}
           aria-pressed={post.viewerLiked}
           className="flex flex-col items-center gap-0.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
         >
@@ -235,7 +235,7 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => onOpenReplies(post)}
-          aria-label="Buka balasan Reel"
+          aria-label="Buka balasan Klip"
           className="flex flex-col items-center gap-0.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
         >
           <span className="grid size-11 place-items-center rounded-full bg-black/45 backdrop-blur-xs transition-transform active:scale-90">
@@ -249,7 +249,7 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => actions.onRepost(post)}
-          aria-label="Posting ulang Reel"
+          aria-label="Posting ulang Klip"
           className={cn(
             "flex flex-col items-center gap-0.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg",
             post.viewerReposted && "text-emerald-300",
@@ -266,7 +266,7 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => actions.onBookmark(post)}
-          aria-label={post.viewerBookmarked ? "Hapus simpanan" : "Simpan Reel"}
+          aria-label={post.viewerBookmarked ? "Hapus simpanan" : "Simpan Klip"}
           className="grid size-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-transform active:scale-90"
         >
           <Bookmark className={cn("size-5", post.viewerBookmarked && "fill-current")} aria-hidden="true" />
@@ -275,7 +275,7 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => onOpenShare(post)}
-          aria-label="Bagikan Reel"
+          aria-label="Bagikan Klip"
           className="grid size-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-transform active:scale-90"
         >
           <Send className="size-4" aria-hidden="true" />
@@ -341,7 +341,7 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={togglePlayTap}
-          aria-label="Jeda video Reel"
+          aria-label="Jeda video Klip"
           className="sr-only"
         >
           <Pause className="size-4" />
@@ -352,7 +352,7 @@ function ReelPlayerCard({
 }
 
 /**
- * Vertical Snap-Scroll Reels feed rendered inside the `Reels` tab of Ebrystore Threads.
+ * Vertical Snap-Scroll Klip feed rendered inside the `Klip` tab of Teras Ebrystore.
  */
 export function ThreadsReelsFeed({
   items,
@@ -372,11 +372,11 @@ export function ThreadsReelsFeed({
   if (items.length === 0) {
     return (
       <div className="space-y-3 px-6 py-12 text-center">
-        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-surface-selected text-accent">
+        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-surface-selected text-primary">
           <Film className="size-6" aria-hidden="true" />
         </span>
         <h2 className="font-display text-sm font-bold text-foreground">
-          Belum ada Video Reels
+          Belum ada Video Klip
         </h2>
         <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted-foreground">
           Unggah video demo singkat produk digital, preview template, atau proses pengerjaan jasa
@@ -385,10 +385,10 @@ export function ThreadsReelsFeed({
         <button
           type="button"
           onClick={onCreateReel}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-5 text-xs font-bold text-background hover:opacity-90"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-xs font-bold text-primary-foreground hover:opacity-95"
         >
           <Plus className="size-4" aria-hidden="true" />
-          <span>Unggah Reel Pertama</span>
+          <span>Unggah Klip Pertama</span>
         </button>
       </div>
     );
@@ -398,16 +398,16 @@ export function ThreadsReelsFeed({
     <div className="space-y-5 px-3 py-4 sm:px-5">
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-surface/60 px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-          <ShoppingBag className="size-4 shrink-0 text-accent" aria-hidden="true" />
+          <ShoppingBag className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="truncate">Demo produk digital & jasa dalam format video vertikal.</span>
         </div>
         <button
           type="button"
           onClick={onCreateReel}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-bold text-background hover:opacity-90"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:opacity-95"
         >
           <Plus className="size-3.5" aria-hidden="true" />
-          <span>Buat Reel</span>
+          <span>Buat Klip</span>
         </button>
       </div>
 
@@ -428,7 +428,7 @@ export function ThreadsReelsFeed({
   );
 }
 
-/** Compact inline Reel player when a Reel appears inside the main Threads `Untuk Anda` / `Mengikuti` feed. */
+/** Compact inline Klip player when a video post appears inside the main Teras feed. */
 export function InlineReelPreview({ post }: { post: ThreadPostItem }) {
   const [muted, setMuted] = useState(true);
   if (!post.videoUrl) return null;
@@ -446,7 +446,7 @@ export function InlineReelPreview({ post }: { post: ThreadPostItem }) {
       />
       <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
         <Film className="size-3 text-emerald-400" aria-hidden="true" />
-        <span>Reel</span>
+        <span>Klip</span>
         {post.videoDurationSec ? (
           <span className="tabular-nums opacity-85">· {formatVideoDuration(post.videoDurationSec)}</span>
         ) : null}

@@ -20,21 +20,23 @@ import {
   NOTIFICATION_CATEGORIES,
   notificationCategory,
   notificationHref,
+  notificationSegment,
   notificationTone,
   relativeTime,
   type NotificationCategory,
+  type NotificationSegment,
 } from "@/components/ebry/notification-meta";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/notifikasi")({
   head: () => ({
     meta: [
-      { title: "Notifikasi — Ebrystore" },
+      { title: "Notifikasi | Ebrystore" },
       {
         name: "description",
-        content: "Pemberitahuan pesanan, pembayaran, dan refund akun Ebrystore Anda.",
+        content: "Pemberitahuan pesanan, pembayaran, saldo, dan komunitas Teras akun Ebrystore Anda.",
       },
-      { property: "og:title", content: "Notifikasi — Ebrystore" },
+      { property: "og:title", content: "Notifikasi | Ebrystore" },
       { property: "og:description", content: "Riwayat pemberitahuan akun Anda." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -64,6 +66,7 @@ function Notifikasi() {
   const markAll = useServerFn(markAllNotificationsRead);
   const fetchRoles = useServerFn(getMyRoles);
   const sound = useNotificationSound();
+  const [segment, setSegment] = useState<NotificationSegment>("all");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
 
@@ -90,21 +93,51 @@ function Notifikasi() {
   );
   const unread = items.filter((n) => !n.read_at).length;
 
-  // Hitung total & belum dibaca per kategori sekali, dipakai sidebar dan chip.
+  const segmentCounts = useMemo(() => {
+    let transaksiTotal = 0;
+    let transaksiUnread = 0;
+    let komunitasTotal = 0;
+    let komunitasUnread = 0;
+    for (const n of items) {
+      if (notificationSegment(n.type) === "transaksi") {
+        transaksiTotal += 1;
+        if (!n.read_at) transaksiUnread += 1;
+      } else {
+        komunitasTotal += 1;
+        if (!n.read_at) komunitasUnread += 1;
+      }
+    }
+    return {
+      all: { total: items.length, unread },
+      transaksi: { total: transaksiTotal, unread: transaksiUnread },
+      komunitas: { total: komunitasTotal, unread: komunitasUnread },
+    };
+  }, [items, unread]);
+
+  const segmentedItems = useMemo(
+    () =>
+      segment === "all"
+        ? items
+        : items.filter((n) => notificationSegment(n.type) === segment),
+    [items, segment],
+  );
+
+  // Hitung total & belum dibaca per kategori pada segmen aktif.
   const counts = useMemo(() => {
     const map = new Map<CategoryFilter, { total: number; unread: number }>();
-    map.set("all", { total: items.length, unread });
+    const segUnread = segmentedItems.filter((n) => !n.read_at).length;
+    map.set("all", { total: segmentedItems.length, unread: segUnread });
     for (const c of NOTIFICATION_CATEGORIES) map.set(c.key, { total: 0, unread: 0 });
-    for (const n of items) {
+    for (const n of segmentedItems) {
       const entry = map.get(notificationCategory(n.type))!;
       entry.total += 1;
       if (!n.read_at) entry.unread += 1;
     }
     return map;
-  }, [items, unread]);
+  }, [segmentedItems]);
 
   const groups = useMemo(() => {
-    const visible = items.filter(
+    const visible = segmentedItems.filter(
       (n) =>
         (category === "all" || notificationCategory(n.type) === category) &&
         (!unreadOnly || !n.read_at),
@@ -115,7 +148,7 @@ function Notifikasi() {
       map.set(key, [...(map.get(key) ?? []), n]);
     }
     return [...map.entries()];
-  }, [items, category, unreadOnly]);
+  }, [segmentedItems, category, unreadOnly]);
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
@@ -184,6 +217,62 @@ function Notifikasi() {
           </button>
         </div>
       </header>
+
+      {/* Segmentasi 3 tab utama: pisahkan notifikasi transaksi kritis dari interaksi komunitas/Teras */}
+      <div
+        role="tablist"
+        aria-label="Segmen notifikasi"
+        onKeyDown={(e) => {
+          const order: NotificationSegment[] = ["all", "transaksi", "komunitas"];
+          const cur = order.indexOf(segment);
+          if (cur < 0) return;
+          let next = -1;
+          if (e.key === "ArrowRight") next = (cur + 1) % order.length;
+          else if (e.key === "ArrowLeft") next = (cur - 1 + order.length) % order.length;
+          else if (e.key === "Home") next = 0;
+          else if (e.key === "End") next = order.length - 1;
+          if (next < 0) return;
+          e.preventDefault();
+          setSegment(order[next]);
+          setCategory("all");
+          const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+          buttons[next]?.focus();
+        }}
+        className="flex items-center gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {(
+          [
+            { key: "all", label: "Semua", meta: segmentCounts.all },
+            { key: "transaksi", label: "Transaksi & Produk", meta: segmentCounts.transaksi },
+            { key: "komunitas", label: "Komunitas & Chat", meta: segmentCounts.komunitas },
+          ] as const
+        ).map((tab) => {
+          const active = segment === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setSegment(tab.key);
+                setCategory("all");
+              }}
+              className={cn(
+                "threads-tab inline-flex min-h-11 shrink-0 items-center gap-2 px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span>{tab.label}</span>
+              {tab.meta.unread > 0 ? (
+                <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold tabular-nums leading-5 text-primary-foreground">
+                  {tab.meta.unread > 99 ? "99+" : tab.meta.unread}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         {/* Desktop: daftar kategori di kiri. HP: chip geser di atas daftar. */}
