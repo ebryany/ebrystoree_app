@@ -186,9 +186,16 @@ function DetailProduk() {
   const uniqueStock = p.delivery_mode === "unique" || delivery !== "file";
   const stock = Number(p.available_stock ?? 0);
   const supplier = typeof p.supplierAvailable === "boolean";
+  const supplierStock = typeof p.supplierStock === "number" ? p.supplierStock : null;
   const soldOut = supplier ? !p.supplierAvailable : uniqueStock && stock < 1;
   const unavailableText = supplier ? "Belum bisa dipesan" : "Stok habis";
-  const stockLabel = soldOut ? unavailableText : supplier ? "Tersedia untuk dipesan" : `${stock} tersedia`;
+  const stockLabel = soldOut
+    ? unavailableText
+    : supplier
+      ? supplierStock !== null && supplierStock > 0
+        ? `${supplierStock} tersedia`
+        : "Tersedia untuk dipesan"
+      : `${stock} tersedia`;
   const validityDays = p.validity_days ?? 365;
   const store = p.seller as DetailStore;
   const stats = p.sellerStats;
@@ -441,7 +448,11 @@ function DetailProduk() {
 
               <dt className="text-muted-foreground">Pengiriman</dt>
               <dd>
-                <p className="font-medium">{supplier ? "Diproses setelah pembayaran terverifikasi" : "Instan setelah pembayaran terverifikasi"}</p>
+                <p className="font-medium">
+                  {supplier
+                    ? "Diproses setelah pembayaran terverifikasi"
+                    : "Instan setelah pembayaran terverifikasi"}
+                </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Ke menu Produk saya · {downloadLimit}x unduh · akses {validityDays} hari
                 </p>

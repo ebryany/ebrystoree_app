@@ -3722,14 +3722,44 @@ export type Database = {
       read_lhie_delivery: { Args: { _buyer_id: string; _entitlement_id: string }; Returns: string | null }
       lhie_order_progress: { Args: { _order_id: string }; Returns: string | null }
       lhie_product_available: { Args: { _product_id: string }; Returns: boolean | null }
+      lhie_product_stock: { Args: { _product_id: string }; Returns: number | null }
       lhie_next_work: { Args: Record<string, never>; Returns: Json }
       lhie_record_availability: {
-        Args: { _product_id: string; _lhie_product_id: string; _max_cost_idr: string; _available: boolean; _checked_at: string }
+        Args: {
+          _product_id: string
+          _lhie_product_id: string
+          _max_cost_idr: string
+          _available: boolean
+          _checked_at: string
+          _stock_available?: number
+        }
         Returns: undefined
       }
       lhie_record_quote: { Args: { _order_id: string; _amount_idr: string; _credential: string; _generation: string }; Returns: boolean }
       lhie_admin_config: { Args: { _actor_id: string; _paused?: boolean; _product_id?: string; _lhie_product_id?: string; _max_cost_idr?: string }; Returns: undefined }
       lhie_admin_state: { Args: { _actor_id: string; _order_id?: string }; Returns: Json }
+      lhie_save_credentials: { Args: { _actor_id: string; _api_key_enc?: string; _enabled?: boolean; _clear_key?: boolean }; Returns: undefined }
+      lhie_read_credentials: { Args: Record<string, never>; Returns: Json }
+      lhie_save_catalog_snapshot: { Args: { _actor_id?: string; _items?: Json; _replace?: boolean }; Returns: number }
+      lhie_publish_product: {
+        Args: {
+          _actor_id: string
+          _lhie_product_id: string
+          _name: string
+          _selling_price: number
+          _max_cost_idr: number
+          _margin_mode?: string
+          _margin_value?: number
+          _category_id?: string
+          _existing_product_id?: string
+          _publish_now?: boolean
+          _short_description?: string
+          _thumbnail_url?: string
+        }
+        Returns: Json
+      }
+      lhie_stale_mapping: { Args: { _product_id: string }; Returns: Json }
+      lhie_toggle_mapping: { Args: { _actor_id: string; _product_id: string; _active?: boolean; _remove?: boolean }; Returns: undefined }
       complete_withdrawal: { Args: { _note?: string | null; _withdrawal_id: string }; Returns: Json }
       confirm_digital_receipt: { Args: { _order_id: string }; Returns: Json }
       consume_download: {

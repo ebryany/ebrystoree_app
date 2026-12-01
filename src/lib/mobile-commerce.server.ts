@@ -365,7 +365,11 @@ export async function handleMobileCommerceRoute(
     };
 
     const loadPaymentFlagsSafe = async () => {
-      if (process.env.VITEST || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      if (
+        process.env.VITEST ||
+        !process.env.SUPABASE_URL ||
+        !process.env.SUPABASE_SERVICE_ROLE_KEY
+      ) {
         return { qris: false, manual: true, shopeepay: false };
       }
       const { loadPaymentMethods } = await import("./transaction.server");
@@ -429,11 +433,7 @@ export async function handleMobileCommerceRoute(
         .eq("recipient_id", uid)
         .order("created_at", { ascending: false })
         .limit(5),
-      sb
-        .from("stores")
-        .select("id, name, slug, status")
-        .eq("owner_id", uid)
-        .maybeSingle(),
+      sb.from("stores").select("id, name, slug, status").eq("owner_id", uid).maybeSingle(),
       loadPopularSellersCached(),
       loadPaymentFlagsSafe(),
     ]);
@@ -496,6 +496,10 @@ export async function handleMobileCommerceRoute(
     const parsed = createDigitalOrderSchema.safeParse(bodyRes.body);
     if (!parsed.success) return h.err("INVALID_INPUT", "Data checkout produk tidak valid.", 400);
 
+    if (!process.env.VITEST) {
+      const { ensureLhieProductFreshness } = await import("./lhie-runtime.server");
+      await ensureLhieProductFreshness(parsed.data.productId);
+    }
     const { rpcErrorMessage } = await import("./transaction.server");
     const { data: result, error } = await auth.context.supabase.rpc("create_digital_order", {
       _product_id: parsed.data.productId,

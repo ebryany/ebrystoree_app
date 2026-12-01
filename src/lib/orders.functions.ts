@@ -57,6 +57,10 @@ export const createDigitalOrder = createServerFn({ method: "POST" })
     if (blocked) return blocked;
     const limited = await enforceRateLimit(context.userId, "order.create");
     if (limited) return { ok: false as const, error: limited.error };
+    if (!process.env.VITEST) {
+      const { ensureLhieProductFreshness } = await import("./lhie-runtime.server");
+      await ensureLhieProductFreshness(data.productId);
+    }
     const helpers = await tx();
     const { data: result, error } = await (context as Ctx).supabase.rpc("create_digital_order", {
       _product_id: data.productId,
@@ -452,9 +456,10 @@ export const getMyDigitalReceipt = createServerFn({ method: "GET" })
     const { data: receipt, error } = await context.supabase.rpc("get_my_digital_receipt", {
       _order_id: data.orderId,
     });
-    const { data: supplierProgress } = receipt && !error
-      ? await context.supabase.rpc("lhie_order_progress", { _order_id: data.orderId })
-      : { data: null };
+    const { data: supplierProgress } =
+      receipt && !error
+        ? await context.supabase.rpc("lhie_order_progress", { _order_id: data.orderId })
+        : { data: null };
     return {
       receipt: error ? null : (receipt as DigitalReceipt | null),
       error: error ? helpers.rpcErrorMessage(error.message) : null,

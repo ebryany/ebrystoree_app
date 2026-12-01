@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
-import { decryptSecret } from "../crypto.server";
+import { decryptSecret, encryptSecret } from "../crypto.server";
 import { runLhieJob, type LhieJob, type LhieJobStore } from "../lhie-fulfillment.server";
 import { createLhieStoreClient } from "../lhie-store.server";
 
@@ -46,6 +46,9 @@ describe.skipIf(!modulePath)("Lhie pilot PostgreSQL fixture", () => {
       await db.exec(
         readFileSync("supabase/migrations/20261130120000_lhie_supplier_pilot.sql", "utf8"),
       );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201060000_lhie_admin_credentials.sql", "utf8"),
+      );
       for (const [file, name] of [
         ["20261003120000_marketplace_service_finance_dispatch.sql", "settle_gateway_payment"],
         ["20261124120000_backend_security_hardening.sql", "verify_manual_payment"],
@@ -83,13 +86,53 @@ describe.skipIf(!modulePath)("Lhie pilot PostgreSQL fixture", () => {
         expect(await quote(orderId, await generation())).toBe(true);
         await approve(orderId);
       };
+      const saveCreds = (
+        actor: string,
+        keyEnc: string | null = null,
+        enabled: boolean | null = null,
+        clearKey = false,
+      ) =>
+        scalar("SELECT public.lhie_save_credentials($1,$2,$3,$4) AS r", [
+          actor,
+          keyEnc,
+          enabled,
+          clearKey,
+        ]);
       await act("authenticated", buyer);
       await expect(pause(false)).rejects.toMatchObject({ code: "42501" });
+      await expect(saveCreds(buyer, encryptSecret("synthetic-lhie-key"))).rejects.toMatchObject({
+        code: "42501",
+      });
+      await expect(scalar("SELECT public.lhie_read_credentials() AS r")).rejects.toMatchObject({
+        code: "42501",
+      });
       await act("service_role");
       await expect(pause(false, buyer)).rejects.toThrow("FORBIDDEN");
+      await expect(saveCreds(buyer, encryptSecret("synthetic-lhie-key"))).rejects.toThrow(
+        "FORBIDDEN",
+      );
       await expect(scalar("SELECT public.lhie_admin_state($1) AS r", [buyer])).rejects.toThrow(
         "FORBIDDEN",
       );
+      await expect(pause(false)).rejects.toThrow("SUPPLIER_KEY_REQUIRED");
+      await expect(saveCreds(approver, "plaintext-key", true)).rejects.toThrow(
+        "INVALID_SUPPLIER_CREDENTIALS",
+      );
+      await expect(saveCreds(approver, null, true)).rejects.toThrow("SUPPLIER_KEY_REQUIRED");
+      const encryptedKey = encryptSecret("synthetic-lhie-key")!;
+      await saveCreds(approver, encryptedKey, true);
+      const readCreds = await scalar<{ enabled: boolean; has_key: boolean; api_key_enc: string }>(
+        "SELECT public.lhie_read_credentials() AS r",
+      );
+      expect(readCreds).toMatchObject({ enabled: true, has_key: true, api_key_enc: encryptedKey });
+      expect(decryptSecret(readCreds!.api_key_enc)).toBe("synthetic-lhie-key");
+      const adminSnap = await scalar<Record<string, unknown>>(
+        "SELECT public.lhie_admin_state($1) AS r",
+        [approver],
+      );
+      expect(adminSnap).toMatchObject({ enabled: true, has_key: true });
+      expect(JSON.stringify(adminSnap)).not.toContain(encryptedKey);
+      expect(JSON.stringify(adminSnap)).not.toContain("synthetic-lhie-key");
       await expect(pause(false)).rejects.toThrow("SUPPLIER_UNAVAILABLE");
       await scalar("SELECT public.lhie_admin_config($1,NULL,$2,'1234567',24000) AS r", [
         approver,
@@ -439,6 +482,365 @@ describe.skipIf(!modulePath)("Lhie pilot PostgreSQL fixture", () => {
         state: "review",
         supplier_order_id: accepted,
         reason: "local_access_hold",
+      });
+
+      await act("service_role");
+      await expect(saveCreds(approver, encryptSecret("rotated-key"), true)).rejects.toThrow(
+        "SUPPLIER_PAUSE_REQUIRED",
+      );
+      await expect(saveCreds(approver, null, null, true)).rejects.toThrow(
+        "SUPPLIER_PAUSE_REQUIRED",
+      );
+      await saveCreds(approver, null, false);
+      expect(await scalar("SELECT public.lhie_admin_state($1) AS r", [approver])).toMatchObject({
+        paused: true,
+        enabled: false,
+        has_key: true,
+      });
+      await act("authenticated", buyer);
+      expect(await available()).toBe(false);
+      await act("service_role");
+      await saveCreds(approver, null, true);
+      expect(await scalar("SELECT public.lhie_admin_state($1) AS r", [approver])).toMatchObject({
+        paused: true,
+        enabled: true,
+        has_key: true,
+      });
+      await saveCreds(approver, null, null, true);
+      expect(await scalar("SELECT public.lhie_admin_state($1) AS r", [approver])).toMatchObject({
+        paused: true,
+        enabled: false,
+        has_key: false,
+      });
+      await act("fixture");
+      await expect(
+        db.query("UPDATE lhie_private.control SET api_key_enc='plaintext'"),
+      ).rejects.toThrow();
+      await expect(db.query("UPDATE lhie_private.control SET enabled=true")).rejects.toThrow();
+    } finally {
+      vi.unstubAllEnvs();
+      await db.close();
+    }
+  }, 20_000);
+
+  it("runs 20261201070000 multi-product catalog sync, publish, toggle, remove guard, and profit metrics", async () => {
+    const { PGlite } = createRequire(import.meta.url)(modulePath!) as {
+      PGlite: new () => FixtureDb;
+    };
+    const db = new PGlite();
+    const scalar = async <T>(sql: string, args?: unknown[]) =>
+      (await db.query<{ r: T }>(sql, args)).rows[0]?.r;
+    const act = async (role: "fixture" | "authenticated" | "service_role", actor = "") => {
+      await db.exec(role === "fixture" ? "RESET ROLE" : `RESET ROLE; SET ROLE ${role}`);
+      await db.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [actor]);
+    };
+
+    try {
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 23).toString("base64"));
+      await db.exec(readFileSync("supabase/tests/lhie_pilot_fixture.sql", "utf8"));
+      await db.exec(
+        readFileSync("supabase/migrations/20261130120000_lhie_supplier_pilot.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201060000_lhie_admin_credentials.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201070000_lhie_multi_product_catalog.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync(
+          "supabase/migrations/20261201071000_lhie_publish_trigger_search_path.sql",
+          "utf8",
+        ),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201072000_lhie_publish_thumbnail.sql", "utf8"),
+      );
+      await db.exec(
+        readFileSync("supabase/migrations/20261201073000_lhie_live_stock_display.sql", "utf8"),
+      );
+      await db.query("INSERT INTO auth.users VALUES ($1),($2)", [buyer, approver]);
+      await db.query("INSERT INTO profiles(id) VALUES ($1)", [buyer]);
+      const catId = "10000000-0000-4000-8000-000000000099";
+      await db.query("INSERT INTO categories(id,name,slug) VALUES ($1,'Akun AI','akun-ai')", [
+        catId,
+      ]);
+      await db.query(
+        "INSERT INTO digital_products(id,category_id,name,slug,price,status,delivery_mode,store_id) VALUES ($1,$2,'Produk Existing','produk-existing',40000,'published','code',NULL)",
+        [skuLocal, catId],
+      );
+
+      // Verify privilege isolation
+      await act("authenticated", buyer);
+      await expect(
+        scalar("SELECT public.lhie_save_catalog_snapshot($1,'[]'::jsonb,true) AS r", [buyer]),
+      ).rejects.toMatchObject({ code: "42501" });
+      await expect(db.exec("SELECT * FROM lhie_private.catalog_cache")).rejects.toMatchObject({
+        code: "42501",
+      });
+
+      await act("service_role");
+      const encryptedKey = encryptSecret("synthetic-lhie-multi-key")!;
+      await scalar("SELECT public.lhie_save_credentials($1,$2,true,false) AS r", [
+        approver,
+        encryptedKey,
+      ]);
+
+      // Non-admin actor rejected
+      await expect(
+        scalar("SELECT public.lhie_save_catalog_snapshot($1,'[]'::jsonb,true) AS r", [buyer]),
+      ).rejects.toThrow("FORBIDDEN");
+
+      // Sync 3 catalog items (2 IDR available, 1 non-IDR)
+      const snapshot = [
+        {
+          lhie_product_id: "101",
+          name: "ChatGPT Plus 1 Bulan",
+          plan_label: "Private",
+          stock_available: 12,
+          is_available: true,
+          quantity_available: true,
+          idr_eligible: true,
+          idr_total: "25000",
+          usd_total: null,
+        },
+        {
+          lhie_product_id: "102",
+          name: "ChatGPT Plus 1 Bulan",
+          plan_label: "Sharing",
+          stock_available: 7,
+          is_available: true,
+          quantity_available: true,
+          idr_eligible: true,
+          idr_total: "12000",
+          usd_total: null,
+        },
+        {
+          lhie_product_id: "103",
+          name: "Global Pass USD",
+          plan_label: null,
+          stock_available: 0,
+          is_available: false,
+          quantity_available: false,
+          idr_eligible: false,
+          idr_total: null,
+          usd_total: "5.00",
+        },
+      ];
+      const savedCount = await scalar<number>(
+        "SELECT public.lhie_save_catalog_snapshot($1,$2::jsonb,true) AS r",
+        [approver, JSON.stringify(snapshot)],
+      );
+      expect(savedCount).toBe(3);
+
+      // Publish 2 new products with identical base name (verifies unique slug fallback, thumbnail & multi-SKU)
+      const pub1 = await scalar<{ product_id: string; slug: string; available: boolean }>(
+        "SELECT public.lhie_publish_product($1,'101','ChatGPT Plus 1 Bulan',35000,26500,'percent',40,$2,NULL,true,'Kode instan','/api/public/catalog-image/products/demo.png') AS r",
+        [approver, catId],
+      );
+      expect(pub1?.available).toBe(true);
+      expect(pub1?.slug).toBe("chatgpt-plus-1-bulan");
+      await act("fixture");
+      expect(
+        await scalar("SELECT thumbnail_url AS r FROM digital_products WHERE id=$1", [
+          pub1!.product_id,
+        ]),
+      ).toBe("/api/public/catalog-image/products/demo.png");
+      await act("service_role");
+
+      // Preserve existing thumbnail when _thumbnail_url is omitted/null
+      await scalar(
+        "SELECT public.lhie_publish_product($1,'101','ChatGPT Plus 1 Bulan',36000,26500,'custom',36000,$2,$3,true,NULL,NULL) AS r",
+        [approver, catId, pub1!.product_id],
+      );
+      await act("fixture");
+      expect(
+        await scalar("SELECT thumbnail_url AS r FROM digital_products WHERE id=$1", [
+          pub1!.product_id,
+        ]),
+      ).toBe("/api/public/catalog-image/products/demo.png");
+      await act("service_role");
+
+      // Reject unsafe image URL schemes
+      await expect(
+        scalar(
+          "SELECT public.lhie_publish_product($1,'101','ChatGPT Plus 1 Bulan',36000,26500,'custom',36000,$2,$3,true,NULL,'javascript:alert(1)') AS r",
+          [approver, catId, pub1!.product_id],
+        ),
+      ).rejects.toThrow("INVALID_SUPPLIER_MAPPING");
+
+      const pub2 = await scalar<{ product_id: string; slug: string; available: boolean }>(
+        "SELECT public.lhie_publish_product($1,'102','ChatGPT Plus 1 Bulan',18000,13000,'fixed',6000,$2,NULL,true,'Sharing hemat') AS r",
+        [approver, catId],
+      );
+      expect(pub2?.available).toBe(true);
+      expect(pub2?.slug).toBe("chatgpt-plus-1-bulan-102");
+
+      // Prevent max_cost_idr > selling_price
+      await expect(
+        scalar(
+          "SELECT public.lhie_publish_product($1,'103','Global Pass USD',20000,25000,'custom',20000,NULL,NULL,true,NULL) AS r",
+          [approver],
+        ),
+      ).rejects.toThrow("INVALID_SUPPLIER_MAPPING");
+
+      // Prevent mapping SKU 101 to a different existing product
+      await expect(
+        scalar(
+          "SELECT public.lhie_publish_product($1,'101','Produk Existing',40000,26000,'custom',40000,$2,$3,true,NULL) AS r",
+          [approver, catId, skuLocal],
+        ),
+      ).rejects.toThrow("SUPPLIER_SKU_ALREADY_MAPPED");
+
+      // While paused, lhie_stale_mapping must stay null
+      expect(
+        await scalar("SELECT public.lhie_stale_mapping($1) AS r", [pub1!.product_id]),
+      ).toBeNull();
+
+      // Unpause now succeeds because active mapped SKU is available in catalog_cache
+      await scalar("SELECT public.lhie_admin_config($1,false) AS r", [approver]);
+      expect(
+        await scalar("SELECT public.lhie_stale_mapping($1) AS r", [pub1!.product_id]),
+      ).toBeNull();
+
+      // Make checked_at stale (>4 minutes) -> lhie_stale_mapping surfaces it for on-demand refresh
+      await act("fixture");
+      await db.query(
+        "UPDATE lhie_private.product_mapping SET checked_at = now() - interval '5 minutes' WHERE product_id = $1",
+        [pub1!.product_id],
+      );
+      await act("service_role");
+      expect(
+        await scalar("SELECT public.lhie_stale_mapping($1) AS r", [pub1!.product_id]),
+      ).toMatchObject({
+        product_id: pub1!.product_id,
+        lhie_product_id: "101",
+      });
+      // Restore fresh check for remaining assertions
+      await act("fixture");
+      await db.query(
+        "UPDATE lhie_private.product_mapping SET checked_at = now() WHERE product_id = $1",
+        [pub1!.product_id],
+      );
+      await act("service_role");
+      await act("authenticated", buyer);
+      expect(
+        await scalar("SELECT public.lhie_product_available($1) AS r", [pub1!.product_id]),
+      ).toBe(true);
+      expect(await scalar("SELECT public.lhie_product_stock($1) AS r", [pub1!.product_id])).toBe(
+        12,
+      );
+      expect(
+        await scalar("SELECT public.lhie_product_available($1) AS r", [pub2!.product_id]),
+      ).toBe(true);
+
+      // Recording live availability also updates catalog_cache stock_available cleanly
+      await act("service_role");
+      await scalar(
+        "SELECT public.lhie_record_availability($1,'101',26500,true,now() + interval '1 second',99) AS r",
+        [pub1!.product_id],
+      );
+      await act("authenticated", buyer);
+      expect(await scalar("SELECT public.lhie_product_stock($1) AS r", [pub1!.product_id])).toBe(
+        99,
+      );
+
+      // Pause/deactivate SKU 2 mapping -> product_available becomes false & product_stock becomes null
+      await act("service_role");
+      await scalar("SELECT public.lhie_toggle_mapping($1,$2,false,false) AS r", [
+        approver,
+        pub2!.product_id,
+      ]);
+      await act("authenticated", buyer);
+      expect(
+        await scalar("SELECT public.lhie_product_available($1) AS r", [pub2!.product_id]),
+      ).toBe(false);
+      expect(
+        await scalar("SELECT public.lhie_product_stock($1) AS r", [pub2!.product_id]),
+      ).toBeNull();
+
+      await act("service_role");
+      const work = await scalar<{ mappings: Array<{ lhie_product_id: string }> }>(
+        "SELECT public.lhie_next_work() AS r",
+      );
+      expect(work?.mappings).toHaveLength(1);
+      expect(work?.mappings[0]?.lhie_product_id).toBe("101");
+
+      // Simulate an active non-ready job blocking mapping removal
+      await act("fixture");
+      const ordId = "10000000-0000-4000-8000-000000000081";
+      const itemId = "10000000-0000-4000-8000-000000000082";
+      await db.query(
+        "INSERT INTO orders(id,order_number,user_id,order_type,status,subtotal,admin_fee,total) VALUES ($1,'EBR-M-01',$2,'digital','paid',35000,2500,37500)",
+        [ordId, buyer],
+      );
+      await db.query(
+        "INSERT INTO order_items(id,order_id,item_type,product_id,name_snapshot,unit_price,quantity,total) VALUES ($1,$2,'digital',$3,'ChatGPT Plus 1 Bulan',35000,1,35000)",
+        [itemId, ordId, pub1!.product_id],
+      );
+      await db.query(
+        "INSERT INTO lhie_private.jobs(order_id,order_item_id,lhie_product_id,max_cost_idr,state,approved_amount,supplier_order_id,delivery_unit_id,encrypted_delivery) VALUES ($1,$2,'101',26500,'ready',25000,'10000000-0000-4000-8000-000000000085','unit-1','v1:enc')",
+        [ordId, itemId],
+      );
+
+      const pendingOrdId = "10000000-0000-4000-8000-000000000083";
+      const pendingItemId = "10000000-0000-4000-8000-000000000084";
+      await db.query(
+        "INSERT INTO orders(id,order_number,user_id,order_type,status,subtotal,admin_fee,total) VALUES ($1,'EBR-M-02',$2,'digital','paid',18000,2500,20500)",
+        [pendingOrdId, buyer],
+      );
+      await db.query(
+        "INSERT INTO order_items(id,order_id,item_type,product_id,name_snapshot,unit_price,quantity,total) VALUES ($1,$2,'digital',$3,'ChatGPT Plus 1 Bulan Sharing',18000,1,18000)",
+        [pendingItemId, pendingOrdId, pub2!.product_id],
+      );
+      await db.query(
+        "INSERT INTO lhie_private.jobs(order_id,order_item_id,lhie_product_id,max_cost_idr,state) VALUES ($1,$2,'102',13000,'awaiting_approval')",
+        [pendingOrdId, pendingItemId],
+      );
+
+      await act("service_role");
+      await expect(
+        scalar("SELECT public.lhie_toggle_mapping($1,$2,NULL,true) AS r", [
+          approver,
+          pub2!.product_id,
+        ]),
+      ).rejects.toThrow("SUPPLIER_ACTIVE_JOBS_EXIST");
+
+      // pub1 job is 'ready', so removing pub1 succeeds and drafts the auto-created product
+      await scalar("SELECT public.lhie_toggle_mapping($1,$2,NULL,true) AS r", [
+        approver,
+        pub1!.product_id,
+      ]);
+      await act("fixture");
+      expect(
+        await scalar("SELECT status AS r FROM digital_products WHERE id=$1", [pub1!.product_id]),
+      ).toBe("draft");
+
+      await act("service_role");
+      const fullState = await scalar<{
+        admin_fee: number;
+        categories: unknown[];
+        platform_products: unknown[];
+        catalog: unknown[];
+        mappings: unknown[];
+        metrics: {
+          total_orders: number;
+          ready_orders: number;
+          pending_orders: number;
+          gross_revenue_idr: string;
+          realized_profit_idr: string;
+        };
+      }>("SELECT public.lhie_admin_state($1) AS r", [approver]);
+      expect(fullState?.catalog).toHaveLength(3);
+      expect(fullState?.categories).toHaveLength(1);
+      expect(fullState?.platform_products).toHaveLength(2);
+      expect(fullState?.mappings).toHaveLength(1);
+      expect(fullState?.metrics).toMatchObject({
+        total_orders: 2,
+        ready_orders: 1,
+        pending_orders: 1,
+        gross_revenue_idr: "53000",
+        realized_profit_idr: "10000",
       });
     } finally {
       vi.unstubAllEnvs();

@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/public/jobs/lhie-fulfillment")({
         try {
           const { allowLhieRequest, configuredLhieClient, runLhieTick } =
             await import("@/lib/lhie-runtime.server");
-          const client = configuredLhieClient();
+          const client = await configuredLhieClient();
           if (!client) return Response.json({ result: "disabled" });
           if (!(await allowLhieRequest("worker"))) return Response.json({ result: "throttled" });
           return Response.json({ result: await runLhieTick(client) });

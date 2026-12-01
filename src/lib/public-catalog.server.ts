@@ -204,12 +204,26 @@ export async function readCatalogProduct(data: { slug: string }) {
       });
   if (!detail.product) return { product: null, error: detail.error };
   let supplierAvailable: boolean | null = null;
+  let supplierStock: number | null = null;
   if (detail.product.delivery_mode === "code") {
+    if (!process.env.VITEST) {
+      const { ensureLhieProductFreshness } = await import("./lhie-runtime.server");
+      await ensureLhieProductFreshness(detail.product.id);
+    }
     const { createPublicClient } = await import("./supabase-public.server");
-    const availability = await createPublicClient().rpc("lhie_product_available", {
+    const pub = createPublicClient();
+    const availability = await pub.rpc("lhie_product_available", {
       _product_id: detail.product.id,
     });
     supplierAvailable = availability.error ? null : availability.data;
+    if (supplierAvailable === true) {
+      const stockRes = await pub.rpc("lhie_product_stock", {
+        _product_id: detail.product.id,
+      });
+      if (!stockRes.error && typeof stockRes.data === "number") {
+        supplierStock = stockRes.data;
+      }
+    }
   }
-  return { product: { ...detail.product, supplierAvailable }, error: null };
+  return { product: { ...detail.product, supplierAvailable, supplierStock }, error: null };
 }

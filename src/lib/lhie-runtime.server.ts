@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { decryptSecret } from "./crypto.server";
+import { decryptSecret, encryptionReady } from "./crypto.server";
 import { runLhieJob, type LhieJobStore } from "./lhie-fulfillment.server";
 import { createLhieStoreClient, LhieStoreError } from "./lhie-store.server";
 
@@ -23,7 +23,17 @@ const mapping = z.object({
   lhie_product_id: z.string(),
   max_cost_idr: z.string(),
 });
-const nextWork = z.object({ order_id: z.string().uuid().nullable(), mapping: mapping.nullable() });
+const nextWork = z.object({
+  order_id: z.string().uuid().nullable(),
+  mapping: mapping.nullable(),
+  mappings: z.array(mapping).optional(),
+});
+const credentialsRow = z.object({
+  enabled: z.boolean(),
+  api_key_enc: z.string().nullable(),
+  has_key: z.boolean(),
+  updated_at: z.string().nullable(),
+});
 
 function lhieJobStore(_credential: string): LhieJobStore {
   return {
@@ -45,17 +55,18 @@ function lhieJobStore(_credential: string): LhieJobStore {
   };
 }
 
-export function configuredLhieClient() {
-  const key = process.env["LHIE_STORE_API_KEY"];
-  const encryption = process.env["SETTINGS_ENCRYPTION_KEY"]?.trim();
-  if (
-    process.env["LHIE_STORE_ENABLED"] !== "1" ||
-    !key ||
-    /\s/.test(key) ||
-    !encryption ||
-    Buffer.from(encryption, "base64").length !== 32
-  )
-    return null;
+export async function readLhieCredentials() {
+  const { data, error } = await supabaseAdmin.rpc("lhie_read_credentials");
+  if (error) throw new Error("LHIE_CREDENTIALS_UNAVAILABLE");
+  return credentialsRow.parse(data);
+}
+
+export async function configuredLhieClient() {
+  if (!encryptionReady()) return null;
+  const creds = await readLhieCredentials();
+  if (!creds.enabled || !creds.api_key_enc) return null;
+  const key = decryptSecret(creds.api_key_enc);
+  if (!key || key !== key.trim() || /\s/.test(key)) return null;
   return {
     client: createLhieStoreClient(key),
     fingerprint: createHash("sha256")
@@ -90,36 +101,134 @@ export function purchasableIdr(
     : null;
 }
 
+export async function checkAndRecordLhieAvailability(
+  client: ReturnType<typeof createLhieStoreClient>,
+  item: { product_id: string; lhie_product_id: string; max_cost_idr: string },
+) {
+  const checkedAt = new Date().toISOString();
+  let available = false;
+  let total: string | null = null;
+  let stockAvailable: number | undefined;
+  let upstreamFailed = false;
+  try {
+    const product = await client.product(item.lhie_product_id);
+    stockAvailable = product.stock.available ?? undefined;
+    total = purchasableIdr(product);
+    available = total !== null && BigInt(total) <= BigInt(item.max_cost_idr);
+  } catch (error) {
+    if (!(error instanceof LhieStoreError)) throw error;
+    upstreamFailed = true;
+  }
+  const { error: writeError } = await supabaseAdmin.rpc("lhie_record_availability", {
+    _product_id: item.product_id,
+    _lhie_product_id: item.lhie_product_id,
+    _max_cost_idr: item.max_cost_idr,
+    _available: available,
+    _checked_at: checkedAt,
+    _stock_available: stockAvailable,
+  });
+  if (writeError) throw new Error("LHIE_AVAILABILITY_WRITE_FAILED");
+  return { available, total, checkedAt, upstreamFailed };
+}
+
+export type LhieCatalogSnapshotItem = {
+  lhie_product_id: string;
+  name: string;
+  plan_label: string | null;
+  stock_available: number | null;
+  is_available: boolean;
+  quantity_available: boolean;
+  idr_eligible: boolean;
+  idr_total: string | null;
+  usd_total: string | null;
+};
+
+export async function fetchAllLhieCatalog(
+  client: ReturnType<typeof createLhieStoreClient>,
+): Promise<LhieCatalogSnapshotItem[]> {
+  const byId = new Map<string, LhieCatalogSnapshotItem>();
+  const seenCursors = new Set<string>();
+  let cursor: string | undefined;
+
+  for (let page = 0; page < 15; page += 1) {
+    const res = await client.catalog(cursor);
+    for (const product of res.data) {
+      const idrQuote = product.quotes.find((entry) => entry.currency === "IDR");
+      const usdQuote = product.quotes.find((entry) => entry.currency === "USD");
+      const validIdrTotal =
+        idrQuote?.eligible && idrQuote.total && /^[1-9][0-9]{0,18}$/.test(idrQuote.total)
+          ? idrQuote.total
+          : null;
+      byId.set(product.id, {
+        lhie_product_id: product.id,
+        name: product.name,
+        plan_label: product.plan_label ?? null,
+        stock_available: product.stock.available ?? null,
+        is_available: product.stock.is_available,
+        quantity_available: product.stock.quantity_available,
+        idr_eligible: Boolean(idrQuote?.eligible),
+        idr_total: validIdrTotal,
+        usd_total: usdQuote?.eligible ? (usdQuote.total ?? null) : null,
+      });
+    }
+    const nextCursor = res.pagination.next_cursor;
+    if (!res.pagination.has_more || !nextCursor || seenCursors.has(nextCursor)) {
+      break;
+    }
+    seenCursors.add(nextCursor);
+    cursor = nextCursor;
+  }
+
+  return Array.from(byId.values());
+}
+
 export async function runLhieTick({
   client,
   fingerprint,
-}: NonNullable<ReturnType<typeof configuredLhieClient>>) {
+}: NonNullable<Awaited<ReturnType<typeof configuredLhieClient>>>) {
   const { data, error } = await supabaseAdmin.rpc("lhie_next_work");
   if (error) throw new Error("LHIE_QUEUE_UNAVAILABLE");
   const work = nextWork.parse(data);
   const result = work.order_id
     ? await runLhieJob(work.order_id, lhieJobStore(fingerprint), client)
     : "idle";
-  if (work.mapping) {
-    const { product_id, lhie_product_id, max_cost_idr } = work.mapping;
-    const checkedAt = new Date().toISOString();
-    let available = false;
+  const activeMappings = work.mappings ?? (work.mapping ? [work.mapping] : []);
+  if (activeMappings.length > 1) {
     try {
-      const total = purchasableIdr(await client.product(lhie_product_id));
-      available = total !== null && BigInt(total) <= BigInt(max_cost_idr);
-    } catch (error) {
-      if (!(error instanceof LhieStoreError)) throw error;
+      const items = await fetchAllLhieCatalog(client);
+      const { error: snapError } = await supabaseAdmin.rpc("lhie_save_catalog_snapshot", {
+        _items: items,
+        _replace: true,
+      });
+      if (snapError) throw new Error("LHIE_AVAILABILITY_WRITE_FAILED");
+    } catch (err) {
+      if (!(err instanceof LhieStoreError)) throw err;
+      if (work.mapping) {
+        await checkAndRecordLhieAvailability(client, work.mapping);
+      }
     }
-    const { error: writeError } = await supabaseAdmin.rpc("lhie_record_availability", {
-      _product_id: product_id,
-      _lhie_product_id: lhie_product_id,
-      _max_cost_idr: max_cost_idr,
-      _available: available,
-      _checked_at: checkedAt,
-    });
-    if (writeError) throw new Error("LHIE_AVAILABILITY_WRITE_FAILED");
+  } else if (work.mapping) {
+    await checkAndRecordLhieAvailability(client, work.mapping);
   }
   return result;
+}
+
+export async function ensureLhieProductFreshness(productId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabaseAdmin.rpc("lhie_stale_mapping", {
+      _product_id: productId,
+    });
+    if (error || !data) return false;
+    const stale = mapping.safeParse(data);
+    if (!stale.success) return false;
+    const connection = await configuredLhieClient();
+    if (!connection) return false;
+    if (!(await allowLhieRequest("worker"))) return false;
+    await checkAndRecordLhieAvailability(connection.client, stale.data);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function readLhieCode(buyerId: string, entitlementId: string) {

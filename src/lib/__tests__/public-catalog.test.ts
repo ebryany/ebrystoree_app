@@ -102,15 +102,23 @@ describe("shared public catalog readers", () => {
     const rpc = vi
       .fn()
       .mockResolvedValueOnce({ data: null, error: { code: "57014" } })
-      .mockResolvedValueOnce({ data: false, error: null });
+      .mockResolvedValueOnce({ data: false, error: null })
+      .mockResolvedValueOnce({ data: true, error: null })
+      .mockResolvedValueOnce({ data: 433, error: null });
     mocks.client.mockReturnValue({ from: vi.fn(() => q), rpc });
     expect((await readCatalogProduct({ slug: "product" })).product).toMatchObject({
       supplierAvailable: null,
+      supplierStock: null,
       available_stock: 3,
     });
     expect((await readCatalogProduct({ slug: "product" })).product).toMatchObject({
       supplierAvailable: false,
+      supplierStock: null,
       available_stock: 3,
+    });
+    expect((await readCatalogProduct({ slug: "product" })).product).toMatchObject({
+      supplierAvailable: true,
+      supplierStock: 433,
     });
   });
 });

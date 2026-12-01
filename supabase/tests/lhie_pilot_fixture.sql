@@ -13,11 +13,29 @@ $$;
 CREATE FUNCTION public.setting_int(text, bigint) RETURNS bigint LANGUAGE sql AS $$ SELECT $2 $$;
 CREATE TABLE profiles (id uuid PRIMARY KEY, full_name text, email text);
 CREATE TABLE stores (id uuid PRIMARY KEY, name text, status text, owner_id uuid, is_platform boolean);
-CREATE TABLE digital_products (
-  id uuid PRIMARY KEY, name text, slug text, status text DEFAULT 'published', moderation_status text DEFAULT 'approved',
-  deleted_at timestamptz, store_id uuid, delivery_mode text DEFAULT 'code', available_stock integer DEFAULT 0,
-  price bigint DEFAULT 30000, discount_price bigint, version text DEFAULT 'v1', download_limit integer, validity_days integer
+CREATE TABLE categories (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, slug text NOT NULL UNIQUE,
+  kind text NOT NULL DEFAULT 'product', is_active boolean NOT NULL DEFAULT true,
+  sort_order integer NOT NULL DEFAULT 0, deleted_at timestamptz
 );
+CREATE TABLE digital_products (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), category_id uuid, name text, slug text UNIQUE,
+  short_description text, description text, thumbnail_url text, currency text NOT NULL DEFAULT 'IDR',
+  status text DEFAULT 'published', moderation_status text DEFAULT 'approved',
+  deleted_at timestamptz, store_id uuid, delivery_mode text DEFAULT 'code', code_kind text DEFAULT 'code',
+  available_stock integer DEFAULT 0, price bigint DEFAULT 30000, discount_price bigint,
+  version text DEFAULT 'v1', download_limit integer, validity_days integer, search_vector tsvector, updated_at timestamptz DEFAULT now()
+);
+CREATE FUNCTION public.build_product_search_vector(_name text, _short_description text, _description text) RETURNS tsvector LANGUAGE sql IMMUTABLE AS $$
+  SELECT to_tsvector('indonesian', coalesce(_name, '') || ' ' || coalesce(_short_description, '') || ' ' || coalesce(_description, ''));
+$$;
+CREATE FUNCTION public.trg_update_product_search_vector() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.search_vector := build_product_search_vector(NEW.name, NEW.short_description, NEW.description);
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_product_search_vector BEFORE INSERT OR UPDATE OF name, short_description, description ON public.digital_products FOR EACH ROW EXECUTE FUNCTION public.trg_update_product_search_vector();
 CREATE TABLE product_variants (id uuid PRIMARY KEY, product_id uuid, name text, price bigint, discount_price bigint, is_active boolean);
 CREATE TABLE orders (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_number text DEFAULT gen_random_uuid()::text, user_id uuid,
