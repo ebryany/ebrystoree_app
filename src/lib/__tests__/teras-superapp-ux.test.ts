@@ -59,6 +59,22 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     });
     expect(notifPageSrc).toContain("Transaksi & Produk");
     expect(notifPageSrc).toContain("Komunitas & Chat");
+    expect(notifPageSrc).toContain("teras-tab-btn");
+    expect(notifPageSrc).not.toContain("bg-gradient-to-br");
+
+    const bellSrc = readFileSync("src/components/ebry/notification-bell.tsx", "utf8");
+    const toastSrc = readFileSync("src/components/ebry/notification-toast.tsx", "utf8");
+    const inlineToastSrc = readFileSync("src/components/ebry/inline-toasts.tsx", "utf8");
+    const sonnerSrc = readFileSync("src/components/ui/sonner.tsx", "utf8");
+    const rootSrc = readFileSync("src/routes/__root.tsx", "utf8");
+    expect(bellSrc).toContain("apple-notif-surface");
+    expect(bellSrc).not.toContain("animate-ping");
+    expect(bellSrc).not.toContain("animate-bounce");
+    expect(toastSrc).toContain("apple-notif-surface");
+    expect(toastSrc).toContain("ebry-notif-live-global");
+    expect(sonnerSrc).toContain("apple-notif-surface");
+    expect(inlineToastSrc).toContain("onFocusCapture");
+    expect(rootSrc).toContain("ebry-notif-live-global");
   });
 
   it("completes Teras & Klip rebrand without trademarked Threads/Reels UI labels", () => {

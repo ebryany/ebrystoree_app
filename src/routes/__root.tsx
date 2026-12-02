@@ -226,6 +226,14 @@ function RootComponent() {
         </MaintenanceGate>
         {/* richColors sengaja dilepas: permukaan frosted netral + ikon semantik
             diatur terpusat di components/ui/sonner.tsx untuk semua toast. */}
+        {/* Live region DOM cadangan global untuk pembaca layar bila ariaNotify belum didukung */}
+        <p className="sr-only">Pengumuman notifikasi</p>
+        <div
+          id="ebry-notif-live-global"
+          aria-live="polite"
+          aria-atomic="true"
+          className="sr-only"
+        />
         {/* Disembunyikan saat header dashboard terlihat: notifikasi tampil
             menempel di bawah header (components/ebry/inline-toasts.tsx). */}
         {inlineToasts ? null : <Toaster position="top-center" />}

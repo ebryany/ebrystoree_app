@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Redesain Sistem Notifikasi Bergaya SaaS Modern + Apple macOS/iOS
+
+- **Halaman Notifikasi (`/dashboard/notifikasi`, [dashboard.notifikasi.tsx](src/routes/_authenticated/dashboard.notifikasi.tsx))**:
+  - Merombak tata letak menjadi kanvas fokus satu kolom `max-w-[760px]` tanpa sidebar ganda di sebelah `ThreadsDesktopRail`, dengan header editorial `font-display`, tombol suara aktif/senyap, dan tombol `Tandai semua dibaca`.
+  - Menyatukan filter menjadi bilah segmen flush berbasis `.teras-tab-btn` (`Semua`, `Transaksi & Produk`, `Komunitas & Chat`), sakelar segmented bergaya Apple (`Semua | Belum dibaca`), dan baris chip kategori ringkas satu baris.
+  - Mengelompokkan pemberitahuan per hari (`Hari ini`, `Kemarin`, tanggal) dalam kartu *Apple Inset Grouped* (`rounded-[20px]`), ikon squircle `rounded-[12px]`, titik indikator belum dibaca di sisi kiri, sorotan nominal rupiah `tabular-nums`, serta tombol tandai dibaca yang terpisah dari `<Link>` agar semantik HTML tetap valid.
+- **Lonceng Popover, Banner Push Realtime, & Toast Global ([notification-bell.tsx](src/components/ebry/notification-bell.tsx), [notification-toast.tsx](src/components/ebry/notification-toast.tsx), [notification-meta.tsx](src/components/ebry/notification-meta.tsx), [sonner.tsx](src/components/ui/sonner.tsx), [inline-toasts.tsx](src/components/ebry/inline-toasts.tsx), [__root.tsx](src/routes/__root.tsx), [styles.css](src/styles.css))**:
+  - Menambahkan utilitas permukaan translucent `.apple-notif-surface` (dengan fallback `@supports` solid dan border `forced-colors: active`) khusus untuk lapisan overlay notifikasi yang melayang.
+  - Menghapus `animate-ping`, `animate-bounce`, dan gradien header dari [notification-bell.tsx](src/components/ebry/notification-bell.tsx) serta menyelaraskan ikon squircle dan titik unread kiri.
+  - Menyempurnakan [notification-toast.tsx](src/components/ebry/notification-toast.tsx), [sonner.tsx](src/components/ui/sonner.tsx), dan [inline-toasts.tsx](src/components/ebry/inline-toasts.tsx) bergaya banner notifikasi Apple, menambahkan jeda auto-dismiss saat fokus keyboard/hover berada di dalam `InlineToast`, serta memasang live region cadangan global `#ebry-notif-live-global` beserta konteks pembaca layar di [__root.tsx](src/routes/__root.tsx).
+- **Verifikasi lokal (3 Des 2026)**: menambah kontrak regresi di [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts); Prettier bersih, ESLint lulus (`0` error), `tsc --noEmit` lulus (`0` error), Vitest `4/4` file (`30/30` tes) lulus, `git diff --check` bersih, dan build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`5.19s`, `.output/nitro.json` terbit). Status deploy: siap rilis ke GitHub `main` dan VPS produksi `43.156.83.235` (`ebrystore-20261203-01`).
+
 ### Redesain Timeline Pesanan Modern SaaS Realtime & Pembersihan Header Tab + Mobile Teras
 
 - **Timeline pesanan Modern SaaS 2026 realtime tanpa label "Live" ([live-timeline.tsx](src/components/ebry/live-timeline.tsx), [styles.css](src/styles.css), [marketplace-service-realtime-timeline.test.ts](src/lib/__tests__/marketplace-service-realtime-timeline.test.ts))**:

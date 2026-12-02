@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bell, CheckCheck, ChevronRight, Inbox, Volume2, VolumeX } from "lucide-react";
+import { Bell, Check, CheckCheck, ChevronRight, Volume2, VolumeX } from "lucide-react";
 
 import { AdminError } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/ebry/states";
@@ -34,7 +34,8 @@ export const Route = createFileRoute("/_authenticated/dashboard/notifikasi")({
       { title: "Notifikasi | Ebrystore" },
       {
         name: "description",
-        content: "Pemberitahuan pesanan, pembayaran, saldo, dan komunitas Teras akun Ebrystore Anda.",
+        content:
+          "Pemberitahuan pesanan, pembayaran, saldo, dan komunitas Teras akun Ebrystore Anda.",
       },
       { property: "og:title", content: "Notifikasi | Ebrystore" },
       { property: "og:description", content: "Riwayat pemberitahuan akun Anda." },
@@ -116,9 +117,7 @@ function Notifikasi() {
 
   const segmentedItems = useMemo(
     () =>
-      segment === "all"
-        ? items
-        : items.filter((n) => notificationSegment(n.type) === segment),
+      segment === "all" ? items : items.filter((n) => notificationSegment(n.type) === segment),
     [items, segment],
   );
 
@@ -158,7 +157,12 @@ function Notifikasi() {
     const now = new Date().toISOString();
     queryClient.setQueryData(["my-notifications"], (prev: any) =>
       prev?.items
-        ? { ...prev, items: prev.items.map((n: Item) => (n.id === id ? { ...n, read_at: n.read_at ?? now } : n)) }
+        ? {
+            ...prev,
+            items: prev.items.map((n: Item) =>
+              n.id === id ? { ...n, read_at: n.read_at ?? now } : n,
+            ),
+          }
         : prev,
     );
     await markRead({ data: { id } });
@@ -175,212 +179,261 @@ function Notifikasi() {
     await refresh();
   }
 
-  const filters: Array<{ key: CategoryFilter; label: string; icon: typeof Bell }> = [
-    { key: "all", label: "Semua", icon: Inbox },
-    // Kategori kosong disembunyikan supaya daftar filter tidak penuh angka nol.
-    ...NOTIFICATION_CATEGORIES.filter((c) => (counts.get(c.key)?.total ?? 0) > 0),
+  const filters: Array<{ key: CategoryFilter; label: string }> = [
+    { key: "all", label: "Semua kategori" },
+    // Kategori kosong disembunyikan supaya baris filter tetap ringkas.
+    ...NOTIFICATION_CATEGORIES.filter((c) => (counts.get(c.key)?.total ?? 0) > 0).map((c) => ({
+      key: c.key,
+      label: c.label,
+    })),
   ];
 
+  const visibleCount = groups.reduce((sum, [, list]) => sum + list.length, 0);
+
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className="max-w-[760px] space-y-5">
+      {/* Header editorial SaaS + kontrol ala macOS Notification Center */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-lg font-bold text-foreground sm:text-xl">Notifikasi</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[26px]">
+            Notifikasi
+          </h1>
+          <p className="mt-1 text-sm tabular-nums text-muted-foreground" aria-live="polite">
             {unread > 0
               ? `${unread} belum dibaca dari ${items.length} pemberitahuan`
-              : "Semua pemberitahuan sudah dibaca"}
+              : items.length > 0
+                ? "Semua pemberitahuan sudah terbaca"
+                : "Belum ada pemberitahuan masuk"}
           </p>
         </div>
+
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={sound.toggle}
             aria-label={sound.enabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
-            title={sound.enabled ? "Suara aktif" : "Suara mati"}
-            className="grid size-11 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-pressed={sound.enabled}
+            className="ios-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
           >
             {sound.enabled ? (
-              <Volume2 className="size-4" aria-hidden="true" />
+              <Volume2 className="size-4 text-foreground" aria-hidden="true" />
             ) : (
               <VolumeX className="size-4" aria-hidden="true" />
             )}
+            <span className="hidden sm:inline">{sound.enabled ? "Suara aktif" : "Senyap"}</span>
           </button>
+
           <button
             type="button"
             onClick={handleReadAll}
             disabled={unread === 0}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "ios-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10",
+              unread > 0
+                ? "bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
+                : "border border-border/80 bg-card text-muted-foreground",
+            )}
           >
-            <CheckCheck className="size-4 text-accent" aria-hidden="true" />
-            Tandai semua dibaca
+            <CheckCheck className="size-4" aria-hidden="true" />
+            <span>Tandai semua dibaca</span>
           </button>
         </div>
       </header>
 
-      {/* Segmentasi 3 tab utama: pisahkan notifikasi transaksi kritis dari interaksi komunitas/Teras */}
-      <div
-        role="tablist"
-        aria-label="Segmen notifikasi"
-        onKeyDown={(e) => {
-          const order: NotificationSegment[] = ["all", "transaksi", "komunitas"];
-          const cur = order.indexOf(segment);
-          if (cur < 0) return;
-          let next = -1;
-          if (e.key === "ArrowRight") next = (cur + 1) % order.length;
-          else if (e.key === "ArrowLeft") next = (cur - 1 + order.length) % order.length;
-          else if (e.key === "Home") next = 0;
-          else if (e.key === "End") next = order.length - 1;
-          if (next < 0) return;
-          e.preventDefault();
-          setSegment(order[next]);
-          setCategory("all");
-          const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-          buttons[next]?.focus();
-        }}
-        className="flex items-center gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {(
-          [
-            { key: "all", label: "Semua", meta: segmentCounts.all },
-            { key: "transaksi", label: "Transaksi & Produk", meta: segmentCounts.transaksi },
-            { key: "komunitas", label: "Komunitas & Chat", meta: segmentCounts.komunitas },
-          ] as const
-        ).map((tab) => {
-          const active = segment === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => {
-                setSegment(tab.key);
-                setCategory("all");
-              }}
-              className={cn(
-                "threads-tab inline-flex min-h-11 shrink-0 items-center gap-2 px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                active ? "text-primary" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <span>{tab.label}</span>
-              {tab.meta.unread > 0 ? (
-                <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold tabular-nums leading-5 text-primary-foreground">
-                  {tab.meta.unread > 99 ? "99+" : tab.meta.unread}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        {/* Desktop: daftar kategori di kiri. HP: chip geser di atas daftar. */}
-        <nav
-          aria-label="Kategori notifikasi"
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-2"
-        >
-          {filters.map((f) => {
-            const active = category === f.key;
-            const c = counts.get(f.key);
-            return (
-              <button
-                key={f.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCategory(f.key)}
-                className={cn(
-                  "flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  "lg:w-full lg:rounded-lg lg:border-transparent lg:px-3",
-                  active
-                    ? "border-transparent bg-primary text-primary-foreground lg:bg-surface-selected lg:font-semibold lg:text-foreground"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground lg:bg-transparent lg:hover:bg-surface",
-                )}
-              >
-                <f.icon className="hidden size-4 shrink-0 lg:block" aria-hidden="true" />
-                <span className="truncate lg:flex-1 lg:text-left">{f.label}</span>
-                {c && c.unread > 0 ? (
-                  <span
-                    className={cn(
-                      "min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold tabular-nums leading-5",
-                      active ? "bg-primary-foreground/20 lg:bg-accent lg:text-accent-foreground" : "bg-accent text-accent-foreground",
-                    )}
-                  >
-                    {c.unread > 99 ? "99+" : c.unread}
-                  </span>
-                ) : (
-                  <span className="hidden text-xs tabular-nums text-muted-foreground lg:inline">
-                    {c?.total ?? 0}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <section aria-label="Daftar notifikasi" className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
-            <div role="tablist" aria-label="Status baca" className="flex gap-1">
-              {[
-                { key: false, label: "Semua" },
-                { key: true, label: "Belum dibaca" },
-              ].map((t) => (
+      {/* Bilah segmen utama + sakelar Semua / Belum dibaca bergaya Apple Segmented Control */}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 border-b border-border/80 pb-3 sm:flex-row sm:items-center sm:justify-between sm:pb-0">
+          <div
+            role="tablist"
+            aria-label="Segmen notifikasi"
+            onKeyDown={(e) => {
+              const order: NotificationSegment[] = ["all", "transaksi", "komunitas"];
+              const cur = order.indexOf(segment);
+              if (cur < 0) return;
+              let next = -1;
+              if (e.key === "ArrowRight") next = (cur + 1) % order.length;
+              else if (e.key === "ArrowLeft") next = (cur - 1 + order.length) % order.length;
+              else if (e.key === "Home") next = 0;
+              else if (e.key === "End") next = order.length - 1;
+              if (next < 0) return;
+              e.preventDefault();
+              setSegment(order[next]);
+              setCategory("all");
+              const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+              const target = buttons[next];
+              target?.focus();
+              target?.scrollIntoView({
+                block: "nearest",
+                inline: "nearest",
+                container: "nearest",
+              } as ScrollIntoViewOptions);
+            }}
+            className="-mx-1 flex items-stretch gap-0.5 overflow-x-auto px-1 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {(
+              [
+                { key: "all", label: "Semua", meta: segmentCounts.all },
+                { key: "transaksi", label: "Transaksi & Produk", meta: segmentCounts.transaksi },
+                { key: "komunitas", label: "Komunitas & Chat", meta: segmentCounts.komunitas },
+              ] as const
+            ).map((tab) => {
+              const active = segment === tab.key;
+              return (
                 <button
-                  key={t.label}
+                  key={tab.key}
                   type="button"
                   role="tab"
-                  aria-selected={unreadOnly === t.key}
-                  onClick={() => setUnreadOnly(t.key)}
+                  aria-selected={active}
+                  tabIndex={active ? 0 : -1}
+                  onClick={(ev) => {
+                    setSegment(tab.key);
+                    setCategory("all");
+                    ev.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                      container: "nearest",
+                    } as ScrollIntoViewOptions);
+                  }}
                   className={cn(
-                    "relative min-h-11 px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    unreadOnly === t.key
-                      ? "text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
+                    "teras-tab-btn inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap px-3 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {tab.meta.unread > 0 ? (
+                    <span
+                      className={cn(
+                        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums leading-none",
+                        active ? "bg-primary/14 text-primary" : "bg-surface text-muted-foreground",
+                      )}
+                    >
+                      {tab.meta.unread > 99 ? "99+" : tab.meta.unread}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Filter status baca"
+            className="inline-flex w-full shrink-0 items-center rounded-xl bg-surface/90 p-1 sm:mb-2 sm:w-auto"
+          >
+            {(
+              [
+                { key: false, label: "Semua" },
+                { key: true, label: "Belum dibaca" },
+              ] as const
+            ).map((opt) => {
+              const active = unreadOnly === opt.key;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setUnreadOnly(opt.key)}
+                  className={cn(
+                    "ios-press min-h-9 flex-1 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:flex-initial",
+                    active
+                      ? "bg-card text-foreground shadow-[0_1px_3px_oklch(0.18_0.03_205/12%)] dark:bg-surface-selected"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {t.label}
+                  {opt.label}
                 </button>
-              ))}
-            </div>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {groups.reduce((s, [, list]) => s + list.length, 0)} ditampilkan
-            </span>
+              );
+            })}
           </div>
+        </div>
 
-          {isPending ? (
-            <ul aria-busy="true" className="divide-y divide-border">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <li key={i} className="flex gap-3 px-4 py-4">
-                  <span className="size-10 shrink-0 animate-pulse rounded-full bg-muted" />
-                  <span className="flex-1 space-y-2">
-                    <span className="block h-3.5 w-1/3 animate-pulse rounded bg-muted" />
-                    <span className="block h-3 w-2/3 animate-pulse rounded bg-muted" />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : error || (data as { error?: string } | undefined)?.error ? (
-            <div className="p-4">
-              <AdminError message={(data as { error?: string } | undefined)?.error ?? undefined} />
-            </div>
-          ) : groups.length === 0 ? (
+        {/* Filter kategori ringkas satu baris (muncul hanya jika ada lebih dari 1 kategori aktif) */}
+        {filters.length > 2 ? (
+          <nav
+            aria-label="Kategori notifikasi"
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {filters.map((f) => {
+              const active = category === f.key;
+              const c = counts.get(f.key);
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setCategory(f.key)}
+                  className={cn(
+                    "ios-press inline-flex min-h-9 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "border-transparent bg-foreground text-background dark:bg-primary dark:text-primary-foreground"
+                      : "border-border/80 bg-card text-muted-foreground hover:border-border hover:text-foreground",
+                  )}
+                >
+                  <span>{f.label}</span>
+                  {c && c.unread > 0 ? (
+                    <span
+                      className={cn(
+                        "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums leading-none",
+                        active
+                          ? "bg-background/20 text-background dark:bg-primary-foreground/20 dark:text-primary-foreground"
+                          : "bg-primary/12 text-primary",
+                      )}
+                    >
+                      {c.unread > 99 ? "99+" : c.unread}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </nav>
+        ) : null}
+      </div>
+
+      {/* Daftar notifikasi bergaya Apple Inset Grouped per hari */}
+      <section aria-label="Daftar notifikasi" className="min-w-0 space-y-5">
+        {isPending ? (
+          <div
+            aria-busy="true"
+            className="overflow-hidden rounded-[20px] border border-border/80 bg-card divide-y divide-border/70"
+          >
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-start gap-3 px-4 py-4 sm:px-5">
+                <span className="size-10 shrink-0 animate-pulse rounded-[12px] bg-muted motion-reduce:animate-none" />
+                <span className="flex-1 space-y-2 pt-0.5">
+                  <span className="block h-3.5 w-1/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  <span className="block h-3 w-3/4 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : error || (data as { error?: string } | undefined)?.error ? (
+          <AdminError message={(data as { error?: string } | undefined)?.error ?? undefined} />
+        ) : groups.length === 0 ? (
+          <div className="overflow-hidden rounded-[20px] border border-border/80 bg-card p-6">
             <EmptyState
               icon={Bell}
-              className="m-4 border-0"
+              className="border-0 p-2"
               title={unreadOnly ? "Tidak ada yang belum dibaca" : "Belum ada notifikasi"}
               description={
                 unreadOnly
-                  ? "Semua pemberitahuan di kategori ini sudah Anda baca."
-                  : "Kabar pesanan, pembayaran, dan saldo akan muncul di sini."
+                  ? "Semua pemberitahuan di filter ini sudah Anda baca."
+                  : "Kabar pesanan, pembayaran, saldo, dan interaksi Teras akan muncul di sini."
               }
             />
-          ) : (
-            groups.map(([label, list]) => (
-              <div key={label}>
-                <h2 className="sticky top-0 border-b border-border bg-surface px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  {label}
-                </h2>
-                <ul className="divide-y divide-border">
+          </div>
+        ) : (
+          <>
+            {groups.map(([label, list]) => (
+              <div key={label} className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    {label}
+                  </h2>
+                  <span className="text-[11px] tabular-nums text-muted-foreground/80">
+                    {list.length}
+                  </span>
+                </div>
+                <ul className="overflow-hidden rounded-[20px] border border-border/80 bg-card divide-y divide-border/70">
                   {list.map((n, index) => (
                     <NotificationRow
                       key={n.id}
@@ -392,11 +445,28 @@ function Notifikasi() {
                   ))}
                 </ul>
               </div>
-            ))
-          )}
-        </section>
-      </div>
+            ))}
+            <p className="px-1 text-right text-xs tabular-nums text-muted-foreground">
+              Menampilkan {visibleCount} pemberitahuan
+            </p>
+          </>
+        )}
+      </section>
     </div>
+  );
+}
+
+/** Sorot nominal rupiah secara halus dengan angka tabular. */
+function renderHighlightMessage(message: string) {
+  const parts = message.split(/(Rp\s?[\d.,]+)/g);
+  return parts.map((part, index) =>
+    /^Rp\s?[\d.,]+$/.test(part) ? (
+      <span key={index} className="font-semibold tabular-nums text-foreground/90">
+        {part}
+      </span>
+    ) : (
+      <span key={index}>{part}</span>
+    ),
   );
 }
 
@@ -418,38 +488,49 @@ function NotificationRow({
 
   const body = (
     <>
-      <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-full", tone.wrap)}>
-        <Icon className="size-[18px]" aria-hidden="true" />
-        {unread ? (
-          <span
-            className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-card bg-destructive"
-            aria-hidden="true"
-          />
-        ) : null}
+      <span className="mt-4 flex w-2 shrink-0 items-center justify-center" aria-hidden="true">
+        <span
+          className={cn(
+            "size-2 rounded-full transition-opacity",
+            unread ? "bg-primary opacity-100" : "opacity-0",
+          )}
+        />
+      </span>
+      <span
+        className={cn("mt-0.5 grid size-10 shrink-0 place-items-center rounded-[12px]", tone.wrap)}
+      >
+        <Icon className="size-[19px]" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <p className={cn("line-clamp-1 text-sm text-foreground", unread ? "font-semibold" : "font-medium")}>
+          <p
+            className={cn(
+              "line-clamp-1 text-[14px] leading-snug text-foreground",
+              unread ? "font-semibold" : "font-medium text-foreground/85",
+            )}
+          >
             {unread ? <span className="sr-only">Belum dibaca: </span> : null}
             {n.title}
           </p>
           <time
             dateTime={n.created_at}
-            className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+            title={new Date(n.created_at).toLocaleString("id-ID", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+            className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground"
           >
             {relativeTime(n.created_at)}
           </time>
         </div>
-        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-          {n.message}
+        <p className="mt-0.5 line-clamp-2 text-pretty text-[13px] leading-relaxed text-muted-foreground">
+          {renderHighlightMessage(n.message)}
         </p>
-        <span className="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-          {tone.label}
-        </span>
+        <p className="mt-1 text-[11.5px] font-medium text-muted-foreground/75">{tone.label}</p>
       </div>
       {href ? (
         <ChevronRight
-          className="mt-3 size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+          className="mt-3.5 size-4 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
           aria-hidden="true"
         />
       ) : null}
@@ -457,14 +538,13 @@ function NotificationRow({
   );
 
   const rowClass = cn(
-    "group flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-    unread && "bg-accent/[0.04]",
+    "group flex min-w-0 flex-1 items-start gap-3 px-3.5 py-3.5 text-left transition-colors hover:bg-surface/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 sm:py-4",
+    unread && "bg-primary/[0.035]",
   );
 
   return (
-    <li className={cn("relative", defer && "cv-row")}>
+    <li className={cn("relative flex items-stretch", defer && "cv-row")}>
       {href ? (
-        // Membuka notifikasi sekaligus menandainya dibaca.
         <Link
           to={href.to as never}
           params={href.params as never}
@@ -478,6 +558,17 @@ function NotificationRow({
           {body}
         </button>
       )}
+      {unread && href ? (
+        <button
+          type="button"
+          onClick={onRead}
+          aria-label={`Tandai "${n.title}" sudah dibaca`}
+          title="Tandai dibaca"
+          className="ios-press grid w-11 shrink-0 place-items-center border-l border-border/60 text-muted-foreground transition-colors hover:bg-surface hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <Check className="size-4" aria-hidden="true" />
+        </button>
+      ) : null}
     </li>
   );
 }

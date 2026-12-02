@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast, useSonner, type Action, type ToastT } from "sonner";
 import { X } from "lucide-react";
 
@@ -43,15 +43,37 @@ function render(node: ToastT["title"]): ReactNode {
 }
 
 function InlineToast({ t }: { t: ToastT }) {
+  const [paused, setPaused] = useState(false);
+
+  // Jeda auto-dismiss saat fokus keyboard atau kursor berada di dalam toast
+  // (modern-web-guidance: persistent-toast-notifications).
   useEffect(() => {
-    if (t.type === "loading" || t.duration === Infinity) return;
+    if (paused || t.type === "loading" || t.duration === Infinity) return;
     const timer = setTimeout(() => toast.dismiss(t.id), t.duration ?? DEFAULT_DURATION);
     return () => clearTimeout(timer);
-  }, [t.id, t.type, t.duration]);
+  }, [paused, t.id, t.type, t.duration]);
 
-  if (t.jsx) return <div className="[&>*]:!w-full">{t.jsx}</div>;
+  if (t.jsx) {
+    return (
+      <div
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocusCapture={() => setPaused(true)}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+        }}
+        className="[&>*]:!w-full"
+      >
+        {t.jsx}
+      </div>
+    );
+  }
 
-  const icon = t.icon ?? (t.type && t.type !== "normal" && t.type !== "default" ? toastIcons[t.type as keyof typeof toastIcons] : null);
+  const icon =
+    t.icon ??
+    (t.type && t.type !== "normal" && t.type !== "default"
+      ? toastIcons[t.type as keyof typeof toastIcons]
+      : null);
 
   const button = (a: ToastT["action"], primary: boolean) => {
     if (!a) return null;
@@ -64,8 +86,10 @@ function InlineToast({ t }: { t: ToastT }) {
           if (!e.defaultPrevented) toast.dismiss(t.id);
         }}
         className={cn(
-          "inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          primary ? "bg-accent text-primary-foreground hover:bg-accent/90" : "bg-muted text-muted-foreground",
+          "ios-press inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          primary
+            ? "bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
+            : "bg-surface text-muted-foreground hover:text-foreground",
         )}
       >
         {a.label}
@@ -74,15 +98,27 @@ function InlineToast({ t }: { t: ToastT }) {
   };
 
   return (
-    <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-card p-3 animate-in fade-in slide-in-from-top-2 duration-300">
+    <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+      }}
+      className="apple-notif-surface flex items-start gap-3 rounded-[18px] px-3.5 py-3 animate-in fade-in slide-in-from-top-2 duration-300 motion-reduce:animate-none"
+    >
       {icon ? <span className="shrink-0">{icon}</span> : null}
       <div className="min-w-0 flex-1 py-0.5">
-        <p className="text-sm font-semibold leading-snug text-foreground">{render(t.title)}</p>
+        <p className="text-[13.5px] font-semibold leading-snug text-foreground">
+          {render(t.title)}
+        </p>
         {t.description ? (
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{render(t.description)}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {render(t.description)}
+          </p>
         ) : null}
         {t.action || t.cancel ? (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-2">
             {button(t.action, true)}
             {button(t.cancel, false)}
           </div>
@@ -93,7 +129,7 @@ function InlineToast({ t }: { t: ToastT }) {
           type="button"
           aria-label="Tutup notifikasi"
           onClick={() => toast.dismiss(t.id)}
-          className="-m-1.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-m-1.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-4" aria-hidden="true" />
         </button>

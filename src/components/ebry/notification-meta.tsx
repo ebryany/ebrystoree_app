@@ -23,76 +23,167 @@ export type NotificationTone = {
 const MAP: Array<{ match: RegExp; tone: NotificationTone }> = [
   {
     match: /payment|pembayaran|invoice|bayar/i,
-    tone: { icon: CreditCard, label: "Pembayaran", wrap: "bg-primary/10 text-primary" },
+    tone: {
+      icon: CreditCard,
+      label: "Pembayaran",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
   },
   {
     match: /refund/i,
-    tone: { icon: RotateCcw, label: "Refund", wrap: "bg-destructive/10 text-destructive" },
+    tone: {
+      icon: RotateCcw,
+      label: "Refund",
+      wrap: "bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/15",
+    },
   },
   {
     match: /order|pesanan|delivery|pengiriman/i,
-    tone: { icon: PackageCheck, label: "Pesanan", wrap: "bg-accent/15 text-accent" },
+    tone: {
+      icon: PackageCheck,
+      label: "Pesanan",
+      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+    },
   },
   {
     match: /po|chat|message|pesan/i,
-    tone: { icon: MessageSquare, label: "Diskusi", wrap: "bg-primary/10 text-primary" },
+    tone: {
+      icon: MessageSquare,
+      label: "Diskusi",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
   },
   {
     match: /maintenance/i,
-    tone: { icon: Wrench, label: "Pemeliharaan", wrap: "bg-muted text-muted-foreground" },
+    tone: {
+      icon: Wrench,
+      label: "Pemeliharaan",
+      wrap: "bg-surface text-muted-foreground ring-1 ring-inset ring-border/80",
+    },
   },
   {
     match: /announcement|promo|info/i,
-    tone: { icon: Megaphone, label: "Pengumuman", wrap: "bg-accent/15 text-accent" },
+    tone: {
+      icon: Megaphone,
+      label: "Pengumuman",
+      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+    },
   },
   {
     match: /verified|approved|selesai|complete/i,
-    tone: { icon: BadgeCheck, label: "Selesai", wrap: "bg-accent/15 text-accent" },
+    tone: {
+      icon: BadgeCheck,
+      label: "Selesai",
+      wrap: "bg-success/12 text-success ring-1 ring-inset ring-success/18",
+    },
   },
   {
     match: /reject|failed|gagal|ditolak|expired/i,
-    tone: { icon: TriangleAlert, label: "Perhatian", wrap: "bg-destructive/10 text-destructive" },
+    tone: {
+      icon: TriangleAlert,
+      label: "Perhatian",
+      wrap: "bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/15",
+    },
   },
 ];
 
 /** Tipe dengan prefiks pasti dicocokkan lebih dulu; MAP regex jadi cadangan. */
 const PREFIX_TONE: Array<[RegExp, NotificationTone]> = [
-  [/^(credit|payout)/, { icon: Wallet, label: "Saldo", wrap: "bg-success/12 text-success" }],
-  [/^social/, { icon: MessageSquare, label: "Teras", wrap: "bg-primary/10 text-primary" }],
-  [/^product_inquiry/, { icon: MessageSquare, label: "Chat", wrap: "bg-primary/10 text-primary" }],
+  [
+    /^(credit|payout)/,
+    {
+      icon: Wallet,
+      label: "Saldo",
+      wrap: "bg-success/12 text-success ring-1 ring-inset ring-success/18",
+    },
+  ],
+  [
+    /^social/,
+    {
+      icon: MessageSquare,
+      label: "Teras",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
+  ],
+  [
+    /^product_inquiry/,
+    {
+      icon: MessageSquare,
+      label: "Chat",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
+  ],
   [
     /^admin_seller\.(status_rejected|status_suspended|compliance_flagged)/,
-    { icon: TriangleAlert, label: "Seller", wrap: "bg-destructive/10 text-destructive" },
+    {
+      icon: TriangleAlert,
+      label: "Seller",
+      wrap: "bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/15",
+    },
   ],
   [
     /^admin_seller\.(status_approved|status_reactivated|auto_approved)/,
-    { icon: BadgeCheck, label: "Seller", wrap: "bg-accent/15 text-accent" },
+    {
+      icon: BadgeCheck,
+      label: "Seller",
+      wrap: "bg-success/12 text-success ring-1 ring-inset ring-success/18",
+    },
   ],
-  [/^admin_seller\./, { icon: Store, label: "Seller", wrap: "bg-primary/10 text-primary" }],
-  [/^seller\./, { icon: Store, label: "Toko", wrap: "bg-accent/15 text-accent" }],
-  [/^store\.new_product/, { icon: Store, label: "Toko diikuti", wrap: "bg-primary/10 text-primary" }],
-  [/^service\./, { icon: PackageCheck, label: "Pesanan jasa", wrap: "bg-accent/15 text-accent" }],
+  [
+    /^admin_seller\./,
+    {
+      icon: Store,
+      label: "Seller",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
+  ],
+  [
+    /^seller\./,
+    {
+      icon: Store,
+      label: "Toko",
+      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+    },
+  ],
+  [
+    /^store\.new_product/,
+    {
+      icon: Store,
+      label: "Toko diikuti",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
+  ],
+  [
+    /^service\./,
+    {
+      icon: PackageCheck,
+      label: "Pesanan jasa",
+      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+    },
+  ],
 ];
 
 export function notificationTone(type?: string | null): NotificationTone {
   const value = type ?? "";
   for (const [re, tone] of PREFIX_TONE) if (re.test(value)) return tone;
   for (const entry of MAP) if (entry.match.test(value)) return entry.tone;
-  return { icon: Bell, label: "Notifikasi", wrap: "bg-muted text-muted-foreground" };
+  return {
+    icon: Bell,
+    label: "Notifikasi",
+    wrap: "bg-surface text-muted-foreground ring-1 ring-inset ring-border/80",
+  };
 }
 
 export type NotificationSegment = "all" | "transaksi" | "komunitas";
 
 export type NotificationCategory =
-  | "pesanan"
-  | "pembayaran"
-  | "saldo"
-  | "komunitas"
-  | "chat"
-  | "toko"
-  | "lainnya";
+  "pesanan" | "pembayaran" | "saldo" | "komunitas" | "chat" | "toko" | "lainnya";
 
-export const NOTIFICATION_CATEGORIES: Array<{ key: NotificationCategory; label: string; icon: LucideIcon }> = [
+export const NOTIFICATION_CATEGORIES: Array<{
+  key: NotificationCategory;
+  label: string;
+  icon: LucideIcon;
+}> = [
   { key: "pesanan", label: "Pesanan", icon: PackageCheck },
   { key: "pembayaran", label: "Pembayaran", icon: CreditCard },
   { key: "saldo", label: "Saldo & penarikan", icon: Wallet },
@@ -151,7 +242,9 @@ export function notificationHref(n: NotificationLike, staff: boolean): Notificat
   const title = n.title ?? "";
   switch (n.related_type) {
     case "payout":
-      return staff && id ? { to: "/admin/payouts/$id", params: { id } } : { to: "/seller/keuangan" };
+      return staff && id
+        ? { to: "/admin/payouts/$id", params: { id } }
+        : { to: "/seller/keuangan" };
     case "payment":
       return staff && id ? { to: "/admin/payments/$id", params: { id } } : null;
     case "refund":

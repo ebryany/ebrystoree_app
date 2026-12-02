@@ -43,18 +43,19 @@ function announceNotification(title: string, message?: string | null, hasAction?
     }
   }
 
-  const liveNode = document.getElementById("ebry-notif-live");
+  const liveNode =
+    document.getElementById("ebry-notif-live") ?? document.getElementById("ebry-notif-live-global");
   if (liveNode) {
     liveNode.textContent = text;
   }
 }
 
-/** Sorot nominal rupiah di dalam pesan supaya mirip notifikasi mobile banking. */
+/** Sorot nominal rupiah di dalam pesan dengan tabular-nums. */
 function renderMessage(message: string) {
   const parts = message.split(/(Rp\s?[\d.,]+)/g);
   return parts.map((part, index) =>
     /^Rp\s?[\d.,]+$/.test(part) ? (
-      <span key={index} className="font-semibold text-foreground tabular-nums">
+      <span key={index} className="font-semibold tabular-nums text-foreground">
         {part}
       </span>
     ) : (
@@ -74,27 +75,39 @@ function NotificationToastCard({
   const tone = notificationTone(type);
   const Icon = tone.icon;
 
-  const body = (
-    <div className="flex items-start gap-3 px-3.5 pb-3.5 pt-2">
-      <span className={cn("grid size-10 shrink-0 place-items-center rounded-2xl", tone.wrap)}>
-        <Icon className="size-5" aria-hidden="true" />
+  const content = (
+    <div className="flex items-start gap-3 px-3.5 py-3">
+      <span
+        className={cn("mt-0.5 grid size-10 shrink-0 place-items-center rounded-[12px]", tone.wrap)}
+      >
+        <Icon className="size-[19px]" aria-hidden="true" />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold leading-snug text-foreground">{title}</p>
+      <div className="min-w-0 flex-1 pr-6">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          <span className="truncate font-semibold text-foreground/75">{tone.label}</span>
+          <span aria-hidden="true">·</span>
+          <span className="shrink-0 tabular-nums">{nowLabel()}</span>
+        </div>
+        <p className="mt-0.5 line-clamp-1 text-[13.5px] font-semibold leading-snug text-foreground">
+          {title}
+        </p>
         {message ? (
-          <p className="mt-0.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-0.5 line-clamp-2 text-pretty text-xs leading-relaxed text-muted-foreground">
             {renderMessage(message)}
           </p>
         ) : null}
         {href && actionLabel ? (
-          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent">
+          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-primary">
             {actionLabel}
             <ChevronRight className="size-3" aria-hidden="true" />
           </span>
         ) : null}
       </div>
       {href && !actionLabel ? (
-        <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <ChevronRight
+          className="mt-4 size-4 shrink-0 text-muted-foreground/65"
+          aria-hidden="true"
+        />
       ) : null}
     </div>
   );
@@ -103,41 +116,33 @@ function NotificationToastCard({
     <div
       role="status"
       className={cn(
-        "pointer-events-auto w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl",
-        "border border-border/70 bg-background/95 shadow-[0_18px_40px_-16px_hsl(var(--foreground)/0.35)]",
-        "backdrop-blur-xl supports-[backdrop-filter]:bg-background/80",
+        "apple-notif-surface pointer-events-auto relative w-[min(23.5rem,calc(100vw-1.5rem))] overflow-hidden rounded-[22px]",
         "animate-in slide-in-from-top-3 fade-in duration-300 motion-reduce:animate-none",
       )}
     >
-      {/* Header ala notifikasi aplikasi: identitas app, kategori, waktu */}
-      <div className="flex items-center gap-2 px-3.5 pt-2.5 text-[11px] font-medium text-muted-foreground">
-        <span className="grid size-4 place-items-center rounded-[5px] bg-primary text-[8px] font-bold text-primary-foreground">
-          E
-        </span>
-        <span className="text-foreground/70">Ebrystore</span>
-        <span aria-hidden="true">·</span>
-        <span className="truncate">{tone.label}</span>
-        <span className="ml-auto tabular-nums">{nowLabel()}</span>
-        <button
-          type="button"
-          aria-label="Tutup notifikasi"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            toast.dismiss(id);
-          }}
-          className="-mr-1 grid size-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <X className="size-3.5" aria-hidden="true" />
-        </button>
-      </div>
+      <button
+        type="button"
+        aria-label="Tutup notifikasi"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          toast.dismiss(id);
+        }}
+        className="ios-press absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-3.5" aria-hidden="true" />
+      </button>
 
       {href ? (
-        <Link to={href as never} onClick={() => toast.dismiss(id)} className="block transition-colors hover:bg-muted/40">
-          {body}
+        <Link
+          to={href as never}
+          onClick={() => toast.dismiss(id)}
+          className="block transition-colors hover:bg-surface/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          {content}
         </Link>
       ) : (
-        body
+        content
       )}
     </div>
   );
