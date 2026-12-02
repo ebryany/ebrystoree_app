@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertCircle,
   Check,
-  CheckCircle2,
   ChevronDown,
   ClipboardCheck,
-  CreditCard,
   FileCheck2,
   MessageSquareWarning,
   PackageCheck,
@@ -279,19 +278,6 @@ export function buildOrderEvents(input: {
     .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 }
 
-const STAGE_ICON: Record<string, LucideIcon> = {
-  awaiting_payment: CreditCard,
-  payment_under_review: Wallet,
-  paid: CheckCircle2,
-  waiting_assignment: UserCheck,
-  awaiting_requirements: UserCheck,
-  in_progress: Radio,
-  delivered: FileCheck2,
-  accepted: PackageCheck,
-  waiting_customer_review: FileCheck2,
-  completed: PackageCheck,
-};
-
 const MARKETPLACE_EVENT_LABEL: Record<string, string> = {
   order_created: "Pesanan dan kesepakatan dibuat",
   requirements_approved: "Seller menyetujui requirements",
@@ -321,47 +307,51 @@ function useRealtimeStatus(channel?: string): RealtimeConnectionStatus | null {
   return channel ? (data ?? null) : null;
 }
 
-function LivePill({ status }: { status: RealtimeConnectionStatus | null }) {
-  // Tanpa channel: anggap tersambung lewat polling; jangan klaim "live" palsu.
-  const tone =
-    status === "subscribed"
-      ? { text: "Live", wrap: "border-success/30 bg-success/10 text-success", dot: "bg-success" }
-      : status === "reconnecting"
-        ? {
-            text: "Menyambung ulang",
-            wrap: "border-warning/40 bg-warning/15 text-warning-foreground",
-            dot: "bg-warning",
-          }
-        : status === "error"
-          ? {
-              text: "Offline",
-              wrap: "border-border bg-muted text-muted-foreground",
-              dot: "bg-muted-foreground",
-            }
-          : {
-              text: "Memperbarui otomatis",
-              wrap: "border-border bg-muted text-muted-foreground",
-              dot: "bg-muted-foreground",
-            };
+function resolveOrderStages(orderType?: string | null) {
+  if (orderType === "marketplace_service") return MARKETPLACE_STAGES;
+  if (orderType === "service") return SERVICE_STAGES;
+  return DIGITAL_STAGES;
+}
+
+function formatShortTimestamp(iso: string): string {
+  return new Date(iso).toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/**
+ * Hanya tampil ketika koneksi benar-benar terganggu. Saat normal, pembaruan
+ * realtime masuk otomatis tanpa label "Live" atau dot berkedip.
+ */
+function ConnectionNotice({ status }: { status: RealtimeConnectionStatus | null }) {
+  if (status !== "reconnecting" && status !== "error") return null;
+  const isReconnecting = status === "reconnecting";
   return (
     <span
+      role="status"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
-        tone.wrap,
+        "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+        isReconnecting
+          ? "border-warning/40 bg-warning/10 text-warning-foreground dark:text-warning"
+          : "border-border bg-surface text-muted-foreground",
       )}
     >
-      <span className="relative flex size-2" aria-hidden="true">
-        {status === "subscribed" ? (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-70 motion-reduce:hidden" />
-        ) : null}
-        <span className={cn("relative inline-flex size-2 rounded-full", tone.dot)} />
-      </span>
-      {tone.text}
+      <span
+        className={cn(
+          "size-1.5 rounded-full",
+          isReconnecting ? "bg-warning" : "bg-muted-foreground",
+        )}
+        aria-hidden="true"
+      />
+      {isReconnecting ? "Menyambung ulang" : "Koneksi terputus"}
     </span>
   );
 }
 
-/** Timeline pesanan realtime: kartu tahap aktif + rel tahapan + feed aktivitas. */
+/** Timeline pesanan realtime gaya SaaS editorial: ringkasan tahap, rel progres, dan ledger aktivitas. */
 export function LiveOrderTimeline({
   order,
   histories,
@@ -380,7 +370,7 @@ export function LiveOrderTimeline({
   serviceEvents?: any[];
   /** work_state kontrak jasa; menentukan tahap aktif untuk marketplace_service. */
   serviceWorkState?: string | null;
-  /** Nama channel useRealtimeRefresh; dipakai untuk indikator koneksi. */
+  /** Nama channel useRealtimeRefresh; dipakai hanya untuk notifikasi gangguan koneksi. */
   realtimeChannel?: string;
   className?: string;
 }) {
@@ -393,11 +383,7 @@ export function LiveOrderTimeline({
   );
 
   const isMarketplace = order?.order_type === "marketplace_service";
-  const stages = isMarketplace
-    ? MARKETPLACE_STAGES
-    : order?.order_type === "service"
-      ? SERVICE_STAGES
-      : DIGITAL_STAGES;
+  const stages = resolveOrderStages(order?.order_type);
   const stageKey = isMarketplace
     ? marketplaceStageKey(order?.status ?? "", serviceWorkState)
     : order?.status;
@@ -424,9 +410,9 @@ export function LiveOrderTimeline({
     ? (MARKETPLACE_STAGE_LABEL[stageKey] ?? ORDER_STATUS_LABEL[order.status] ?? order.status)
     : labelFor(stageKey);
   const nextStage = !terminal && !finished ? stages[stagePos + 1] : undefined;
-  const CurrentIcon = STAGE_ICON[stages[stagePos]] ?? ClipboardCheck;
+  const progressValue = finished ? stages.length : stagePos + 1;
 
-  // Sorot event baru yang masuk lewat realtime.
+  // Sorot event baru yang masuk lewat realtime secara halus tanpa label bising.
   const knownRef = useRef<Set<string> | null>(null);
   const [fresh, setFresh] = useState<string[]>([]);
   useEffect(() => {
@@ -451,273 +437,339 @@ export function LiveOrderTimeline({
   return (
     <section
       aria-labelledby="order-timeline-title"
-      className={cn("min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5", className)}
+      className={cn(
+        "min-w-0 overflow-hidden rounded-xl border border-border/85 bg-card",
+        className,
+      )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="order-timeline-title" className="font-semibold">
-            Lini masa pesanan
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground" aria-live="polite">
-            {latest ? `Pembaruan terakhir ${relative(latest.at, now)}` : "Belum ada aktivitas."}
+      {/* Ringkasan tahap aktif + indikator progres semantik */}
+      <div className="px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums",
+                terminal ? "text-destructive" : finished ? "text-success" : "text-primary",
+              )}
+            >
+              {terminal ? (
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : finished ? (
+                <Check className="size-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
+              ) : (
+                <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+              )}
+              <span>
+                {terminal
+                  ? "Status pesanan"
+                  : finished
+                    ? "Pesanan selesai"
+                    : `Tahap ${stagePos + 1} dari ${stages.length}`}
+              </span>
+            </span>
+            <ConnectionNotice status={connection} />
+          </div>
+
+          <p className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
+            {latest ? `Diperbarui ${relative(latest.at, now)}` : "Belum ada pembaruan"}
           </p>
         </div>
-        <LivePill status={connection} />
-      </div>
 
-      {/* Kartu tahap aktif: informasi utama, terbaca tanpa menggeser stepper. */}
-      <div
-        className={cn(
-          "mt-4 rounded-xl border p-3.5",
-          terminal
-            ? "border-destructive/30 bg-destructive/5"
-            : finished
-              ? "border-success/30 bg-success/5"
-              : "border-accent/30 bg-accent/5",
-        )}
-        aria-live="polite"
-      >
-        <div className="flex items-center gap-3">
-          <span
-            className={cn(
-              "grid size-10 shrink-0 place-items-center rounded-full",
-              terminal
-                ? "bg-destructive/10 text-destructive"
-                : finished
-                  ? "bg-success text-success-foreground"
-                  : "bg-accent text-accent-foreground",
-            )}
+        <div className="mt-2 min-w-0" aria-live="polite">
+          <h2
+            id="order-timeline-title"
+            className="text-balance font-display text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-[21px]"
           >
-            {finished ? (
-              <Check className="size-5" aria-hidden="true" />
-            ) : (
-              <CurrentIcon className="size-5" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              {terminal
-                ? "Status pesanan"
-                : finished
-                  ? "Selesai"
-                  : `Tahap ${stagePos + 1} dari ${stages.length}`}
+            {currentLabel}
+          </h2>
+          {nextStage ? (
+            <p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">
+              Tahap berikutnya:{" "}
+              <span className="font-medium text-foreground/85">{labelFor(nextStage)}</span>
             </p>
-            <p className="break-words font-semibold leading-snug">{currentLabel}</p>
-            {nextStage ? (
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Berikutnya: {labelFor(nextStage)}
-              </p>
-            ) : null}
-          </div>
+          ) : finished ? (
+            <p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">
+              Seluruh tahapan pesanan telah terpenuhi.
+            </p>
+          ) : null}
         </div>
+
         {!terminal ? (
-          // Segmen progres ringkas untuk layar sempit; stepper lengkap di md ke atas.
-          <ol aria-label="Tahapan pesanan" className="mt-3 flex gap-1 md:hidden">
-            {stages.map((stage, i) => {
-              const idx = stageOrder[stage] ?? 0;
-              return (
-                <li
-                  key={stage}
-                  aria-current={i === stagePos && !finished ? "step" : undefined}
-                  className={cn(
-                    "h-1.5 flex-1 rounded-full",
-                    idx < currentIndex || finished
-                      ? "bg-accent"
-                      : i === stagePos
-                        ? "bg-accent/50 motion-safe:animate-pulse"
-                        : "bg-border",
-                  )}
-                >
-                  <span className="sr-only">
-                    {labelFor(stage)}
-                    {idx < currentIndex || finished
-                      ? " (selesai)"
-                      : i === stagePos
-                        ? " (berjalan)"
-                        : ""}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        ) : null}
-      </div>
+          <>
+            <progress
+              value={progressValue}
+              max={stages.length}
+              data-state={finished ? "done" : "active"}
+              aria-label={`Progres tahapan pesanan: ${progressValue} dari ${stages.length}`}
+              className="order-timeline-progress mt-4 block h-1.5 w-full"
+            />
 
-      {/* Stepper horizontal penuh untuk tablet/desktop. */}
-      {!terminal ? (
-        <ol aria-label="Tahapan pesanan" className="mt-5 hidden items-start md:flex">
-          {stages.map((stage, i) => {
-            const idx = stageOrder[stage] ?? 0;
-            const done = idx < currentIndex || finished;
-            const active = !finished && idx === currentIndex;
-            const Icon = STAGE_ICON[stage] ?? ClipboardCheck;
-            const last = i === stages.length - 1;
-            return (
-              <li
-                key={stage}
-                className="flex min-w-0 flex-1 flex-col items-center px-0.5"
-                aria-current={active ? "step" : undefined}
-              >
-                <div className="flex w-full items-center">
-                  <span
-                    className={cn(
-                      "h-0.5 flex-1 rounded-full",
-                      i === 0 ? "bg-transparent" : idx <= currentIndex ? "bg-accent" : "bg-border",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={cn(
-                      "z-10 grid size-9 shrink-0 place-items-center rounded-full border-2 transition-colors",
-                      done
-                        ? "border-accent bg-accent text-accent-foreground"
-                        : active
-                          ? "border-accent bg-card text-accent shadow-card ring-4 ring-accent/15"
-                          : "border-border bg-card text-muted-foreground",
-                    )}
+            {/* Stepper presisi horizontal untuk tablet dan desktop */}
+            <ol
+              aria-label="Tahapan pesanan"
+              className="mt-5 hidden md:grid"
+              style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
+            >
+              {stages.map((stage, i) => {
+                const idx = stageOrder[stage] ?? 0;
+                const done = idx < currentIndex || finished;
+                const active = !finished && idx === currentIndex;
+                const last = i === stages.length - 1;
+                return (
+                  <li
+                    key={stage}
+                    aria-current={active ? "step" : undefined}
+                    className="flex min-w-0 flex-col items-center px-1"
                   >
-                    {done ? (
-                      <Check className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Icon className="size-4" aria-hidden="true" />
-                    )}
-                  </span>
-                  <span
-                    className={cn(
-                      "h-0.5 flex-1 rounded-full",
-                      last ? "bg-transparent" : idx < currentIndex ? "bg-accent" : "bg-border",
-                    )}
-                    aria-hidden="true"
-                  />
-                </div>
-                <p
-                  className={cn(
-                    "mt-2 text-center text-xs leading-tight",
-                    active
-                      ? "font-semibold text-foreground"
-                      : done
-                        ? "font-medium text-foreground"
-                        : "text-muted-foreground",
-                  )}
-                >
-                  {labelFor(stage)}
-                </p>
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
+                    <div className="flex w-full items-center">
+                      <span
+                        className={cn(
+                          "h-[1.5px] flex-1",
+                          i === 0
+                            ? "bg-transparent"
+                            : idx <= currentIndex || finished
+                              ? finished
+                                ? "bg-success"
+                                : "bg-primary"
+                              : "bg-border",
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={cn(
+                          "z-10 grid size-5 shrink-0 place-items-center rounded-full transition-colors",
+                          done
+                            ? finished
+                              ? "bg-success text-success-foreground"
+                              : "bg-primary text-primary-foreground"
+                            : active
+                              ? "border-2 border-primary bg-card"
+                              : "border border-border bg-card",
+                        )}
+                      >
+                        {done ? (
+                          <Check className="size-3 stroke-[2.6]" aria-hidden="true" />
+                        ) : active ? (
+                          <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+                        ) : (
+                          <span className="size-1.5 rounded-full bg-border" aria-hidden="true" />
+                        )}
+                      </span>
+                      <span
+                        className={cn(
+                          "h-[1.5px] flex-1",
+                          last
+                            ? "bg-transparent"
+                            : idx < currentIndex || finished
+                              ? finished
+                                ? "bg-success"
+                                : "bg-primary"
+                              : "bg-border",
+                        )}
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p
+                      className={cn(
+                        "mt-2 text-center text-[11.5px] leading-snug",
+                        active
+                          ? "font-semibold text-foreground"
+                          : done
+                            ? "font-medium text-foreground/80"
+                            : "text-muted-foreground",
+                      )}
+                    >
+                      {labelFor(stage)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
 
-      {/* Riwayat aktivitas */}
-      <div className="mt-5 flex items-center justify-between gap-3">
-        <h3 className="text-xs font-semibold text-muted-foreground">Riwayat aktivitas</h3>
-        {events.length > 0 ? (
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {events.length} catatan
-          </span>
-        ) : null}
-      </div>
-      <ol className="mt-3" id="order-activity-feed">
-        {events.length === 0 ? (
-          <li className="text-sm text-muted-foreground">Belum ada perubahan status.</li>
-        ) : (
-          visible.map((event, i) => {
-            const isNew = fresh.includes(event.id);
-            const isLatest = i === 0;
-            const Icon = event.icon;
-            return (
-              <li
-                key={event.id}
-                className={cn(
-                  "relative flex gap-3 pb-4 last:pb-0",
-                  isNew &&
-                    "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500",
-                )}
+            {/* Daftar tahapan ringkas on-demand untuk layar mobile agar bebas tabrakan label */}
+            <details className="group mt-3 md:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <span>Rincian {stages.length} tahapan</span>
+                <ChevronDown
+                  className="size-4 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+              </summary>
+              <ol
+                aria-label="Tahapan pesanan"
+                className="mt-2 space-y-2.5 border-t border-border/70 pt-3"
               >
-                {i !== visible.length - 1 ? (
-                  <span
-                    className="absolute left-[15px] top-8 h-[calc(100%-1.75rem)] w-0.5 rounded-full bg-border"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                <span
-                  className={cn(
-                    "z-10 grid size-8 shrink-0 place-items-center rounded-full border",
-                    event.tone === "danger"
-                      ? "border-destructive/30 bg-destructive/10 text-destructive"
-                      : isLatest
-                        ? "border-accent bg-accent text-accent-foreground"
-                        : event.tone === "accent"
-                          ? "border-accent/40 bg-accent/10 text-accent"
-                          : "border-border bg-background text-muted-foreground",
-                    isNew && "ring-4 ring-accent/25",
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                </span>
-                <div
-                  className={cn(
-                    "min-w-0 flex-1 pt-1",
-                    isLatest && "rounded-lg bg-muted/50 px-3 py-2 -mt-1",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 break-words text-sm font-semibold leading-snug">
-                      {event.title}
-                      {isNew ? (
-                        <span className="ml-1.5 inline-flex rounded-full bg-accent/15 px-1.5 py-px align-middle text-[10px] font-semibold text-accent">
-                          Baru
+                {stages.map((stage, i) => {
+                  const idx = stageOrder[stage] ?? 0;
+                  const done = idx < currentIndex || finished;
+                  const active = !finished && idx === currentIndex;
+                  return (
+                    <li
+                      key={stage}
+                      aria-current={active ? "step" : undefined}
+                      className="flex items-center gap-2.5 text-[13px]"
+                    >
+                      <span
+                        className={cn(
+                          "grid size-5 shrink-0 place-items-center rounded-full",
+                          done
+                            ? finished
+                              ? "bg-success text-success-foreground"
+                              : "bg-primary text-primary-foreground"
+                            : active
+                              ? "border-2 border-primary bg-card"
+                              : "border border-border bg-card",
+                        )}
+                        aria-hidden="true"
+                      >
+                        {done ? (
+                          <Check className="size-3 stroke-[2.6]" />
+                        ) : active ? (
+                          <span className="size-1.5 rounded-full bg-primary" />
+                        ) : (
+                          <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+                            {i + 1}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 leading-snug",
+                          active
+                            ? "font-semibold text-foreground"
+                            : done
+                              ? "font-medium text-foreground/80"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        {labelFor(stage)}
+                      </span>
+                      {active ? (
+                        <span className="shrink-0 text-[11px] font-medium text-primary">
+                          Saat ini
                         </span>
                       ) : null}
-                    </p>
-                    <time
-                      dateTime={event.at}
-                      title={new Date(event.at).toLocaleString("id-ID", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
-                      className="shrink-0 whitespace-nowrap pt-0.5 text-[11px] tabular-nums text-muted-foreground"
-                    >
-                      {relative(event.at, now)}
-                    </time>
-                  </div>
-                  {event.description ? (
-                    <p className="mt-0.5 line-clamp-3 break-words text-[13px] text-muted-foreground">
-                      {event.description}
-                    </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </details>
+          </>
+        ) : null}
+      </div>
+
+      {/* Ledger kronologis aktivitas pesanan */}
+      <div className="border-t border-border/80 px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            Riwayat aktivitas
+          </h3>
+          {events.length > 0 ? (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {events.length} catatan
+            </span>
+          ) : null}
+        </div>
+
+        <ol className="mt-4" id="order-activity-feed">
+          {events.length === 0 ? (
+            <li className="text-sm text-muted-foreground">Belum ada perubahan status.</li>
+          ) : (
+            visible.map((event, i) => {
+              const isNew = fresh.includes(event.id);
+              const isLatest = i === 0;
+              return (
+                <li
+                  key={event.id}
+                  className={cn(
+                    "relative flex gap-3.5 pb-4 last:pb-0",
+                    isNew &&
+                      "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-300",
+                  )}
+                >
+                  {i !== visible.length - 1 ? (
+                    <span
+                      className="absolute left-[7.5px] top-4 h-[calc(100%-0.5rem)] w-px bg-border/85"
+                      aria-hidden="true"
+                    />
                   ) : null}
-                  <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground/80">
-                    {new Date(event.at).toLocaleString("id-ID", {
-                      day: "numeric",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </p>
-                </div>
-              </li>
-            );
-          })
-        )}
-      </ol>
-      {events.length > FEED_PREVIEW ? (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls="order-activity-feed"
-          onClick={() => setExpanded((v) => !v)}
-          className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {expanded ? "Ringkas riwayat" : `Lihat ${hidden} aktivitas lainnya`}
-          <ChevronDown
-            className={cn(
-              "size-4 transition-transform motion-reduce:transition-none",
-              expanded && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
-        </button>
-      ) : null}
+                  <span
+                    className="relative z-10 mt-1 grid size-4 shrink-0 place-items-center"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className={cn(
+                        "rounded-full transition-colors",
+                        event.tone === "danger"
+                          ? "size-2.5 bg-destructive ring-4 ring-destructive/15"
+                          : isLatest
+                            ? "size-2.5 bg-primary ring-4 ring-primary/15"
+                            : "size-2 border-[1.5px] border-border bg-card",
+                      )}
+                    />
+                  </span>
+                  <div
+                    className={cn(
+                      "min-w-0 flex-1 rounded-lg transition-colors duration-700",
+                      isNew && "-mx-2.5 -mt-1 bg-primary/[0.055] px-2.5 py-1.5",
+                    )}
+                  >
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                      <p
+                        className={cn(
+                          "min-w-0 break-words text-[13.5px] leading-snug text-foreground",
+                          isLatest ? "font-semibold" : "font-medium",
+                        )}
+                      >
+                        {event.title}
+                        {isNew ? (
+                          <span className="ml-2 inline-flex rounded bg-primary/12 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-primary">
+                            Baru
+                          </span>
+                        ) : null}
+                      </p>
+                      <time
+                        dateTime={event.at}
+                        title={new Date(event.at).toLocaleString("id-ID", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                        className="shrink-0 whitespace-nowrap text-[11.5px] tabular-nums text-muted-foreground"
+                      >
+                        {relative(event.at, now)} · {formatShortTimestamp(event.at)}
+                      </time>
+                    </div>
+                    {event.description ? (
+                      <p className="mt-0.5 line-clamp-3 break-words text-pretty text-[13px] leading-relaxed text-muted-foreground">
+                        {event.description}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })
+          )}
+        </ol>
+
+        {events.length > FEED_PREVIEW ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="order-activity-feed"
+            onClick={() => setExpanded((v) => !v)}
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border/80 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {expanded ? "Ringkas riwayat" : `Lihat ${hidden} aktivitas lainnya`}
+            <ChevronDown
+              className={cn(
+                "size-4 transition-transform motion-reduce:transition-none",
+                expanded && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </button>
+        ) : null}
+      </div>
     </section>
   );
 }

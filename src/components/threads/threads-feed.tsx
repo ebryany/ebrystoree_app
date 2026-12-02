@@ -2,18 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { motion, useReducedMotion } from "motion/react";
-import {
-  ArrowUp,
-  Film,
-  Hash,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Search,
-  ShoppingBag,
-  X,
-} from "lucide-react";
+import { ArrowUp, Hash, Loader2, Plus, RefreshCw, Search, ShoppingBag, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -70,10 +59,10 @@ import { ThreadShareModal } from "./thread-share-card";
 import { ThreadsReelsFeed } from "./threads-reels";
 import { ThreadsRightRail } from "./threads-right-rail";
 
-const PRIMARY_TABS: Array<{ id: ThreadFeedTab; label: string; isReels?: boolean }> = [
+const PRIMARY_TABS: Array<{ id: ThreadFeedTab; label: string }> = [
   { id: "for_you", label: "Untuk Anda" },
   { id: "following", label: "Mengikuti" },
-  { id: "reels", label: "Klip", isReels: true },
+  { id: "reels", label: "Klip" },
   { id: "commerce", label: "Etalase" },
 ];
 
@@ -116,10 +105,6 @@ export function ThreadsFeedView() {
 
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
-  const reduced = useReducedMotion();
-  const segmentTransition = reduced
-    ? { duration: 0 }
-    : { type: "spring" as const, stiffness: 460, damping: 36 };
 
   // Fallback state-aware sticky header via IntersectionObserver untuk browser tanpa CSS scroll-state
   useEffect(() => {
@@ -554,7 +539,11 @@ export function ThreadsFeedView() {
       e.preventDefault();
       const target = tabsEl[next];
       target?.focus();
-      target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      target?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+        container: "nearest",
+      } as ScrollIntoViewOptions);
     },
     [tab],
   );
@@ -618,15 +607,15 @@ export function ThreadsFeedView() {
     <div className="flex w-full items-start justify-center gap-7 lg:justify-start">
       {/* Kolom Editorial Utama Teras: rata kiri sejajar dengan seluruh section /dashboard/* */}
       <div className="w-full min-w-0 flex-1 max-w-[680px]">
-        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-[28px] sm:border-x sm:border-t sm:border-border/80">
-          {/* State-aware sticky header dengan iOS Segmented Control + pencarian Spotlight */}
-          <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-[28px]">
-            <header className="teras-sticky-surface flex items-center justify-between gap-2 px-3 py-2 sm:rounded-t-[28px] sm:px-4">
+        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-2xl sm:border-x sm:border-t sm:border-border/80">
+          {/* State-aware sticky header editorial: tab flush dengan satu indikator garis bawah */}
+          <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-2xl">
+            <header className="teras-sticky-surface flex h-12 items-stretch justify-between gap-1 px-1 sm:rounded-t-2xl sm:px-3">
               <nav
                 role="tablist"
                 aria-label="Kategori linimasa Teras"
                 onKeyDown={handleTabKeyDown}
-                className="flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 overflow-x-auto rounded-full bg-surface/90 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="flex min-w-0 flex-1 flex-nowrap items-stretch overflow-x-auto [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {PRIMARY_TABS.map((t) => {
                   const selected = tab === t.id && !activeTag && !authorFilter;
@@ -641,38 +630,31 @@ export function ThreadsFeedView() {
                         setTab(t.id);
                         setActiveTag(null);
                         setAuthorFilter(null);
-                        ev.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                        ev.currentTarget.scrollIntoView({
+                          block: "nearest",
+                          inline: "nearest",
+                          container: "nearest",
+                        } as ScrollIntoViewOptions);
                       }}
-                      className="teras-tab-btn ios-press relative inline-flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5"
+                      className={cn(
+                        "teras-tab-btn inline-flex min-h-12 flex-1 shrink-0 snap-start items-center justify-center whitespace-nowrap px-2.5 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-3.5 sm:text-sm",
+                        selected
+                          ? "text-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
                     >
-                      {selected ? (
-                        <motion.span
-                          layoutId="teras-feed-segment"
-                          transition={segmentTransition}
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-full bg-card shadow-[0_1px_4px_oklch(0.18_0.03_205/12%)] dark:bg-surface-selected"
-                        />
-                      ) : null}
-                      {t.isReels ? (
-                        <Film
-                          className={cn(
-                            "relative z-10 size-3.5 shrink-0",
-                            selected && "text-primary",
-                          )}
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                      <span className="relative z-10">{t.label}</span>
+                      <span>{t.label}</span>
                     </button>
                   );
                 })}
               </nav>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5 self-center pr-1 sm:pr-0">
                 {realtimeStatusQ.data === "reconnecting" ? (
                   <span
-                    title="Menyambungkan pembaruan langsung"
-                    className="hidden rounded-full border border-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
+                    role="status"
+                    title="Menyambungkan pembaruan otomatis"
+                    className="hidden rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
                   >
                     Menyambung
                   </span>
@@ -683,10 +665,10 @@ export function ThreadsFeedView() {
                   aria-label="Cari kiriman di Teras"
                   aria-expanded={searchOpen}
                   className={cn(
-                    "ios-press grid size-10 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "ios-press grid size-11 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9",
                     searchOpen
-                      ? "bg-primary/12 text-primary"
-                      : "bg-surface/85 text-muted-foreground hover:bg-surface hover:text-foreground",
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-surface/80 hover:text-foreground",
                   )}
                 >
                   <Search className="size-4" aria-hidden="true" />
@@ -699,7 +681,7 @@ export function ThreadsFeedView() {
                     void bootstrapQ.refetch();
                   }}
                   aria-label="Segarkan linimasa Teras"
-                  className="ios-press hidden size-10 place-items-center rounded-full bg-surface/85 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+                  className="ios-press hidden size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
                 >
                   <RefreshCw
                     className={cn("size-4", feedQ.isFetching && "animate-spin")}
@@ -722,12 +704,12 @@ export function ThreadsFeedView() {
             <TerasActiveStrip creators={bootstrapQ.data?.suggestedCreators ?? []} />
           ) : null}
 
-          {/* Expandable iOS Spotlight-style search bar */}
+          {/* Expandable search bar */}
           {searchOpen ? (
-            <div className="border-b border-border/75 px-4 py-3 sm:px-5">
+            <div className="border-b border-border/75 px-3.5 py-2.5 sm:px-5 sm:py-3">
               <div className="relative">
                 <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <input
@@ -737,14 +719,14 @@ export function ThreadsFeedView() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Cari utas, produk digital, atau topik..."
                   aria-label="Kata kunci pencarian utas"
-                  className="h-10 w-full rounded-full border border-border/80 bg-surface/90 pl-10 pr-10 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/35 sm:text-sm"
+                  className="h-10 w-full rounded-xl border border-border/80 bg-surface/75 pl-9 pr-10 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/35 sm:text-sm"
                 />
                 {searchTerm ? (
                   <button
                     type="button"
                     onClick={() => setSearchTerm("")}
                     aria-label="Bersihkan pencarian"
-                    className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground"
+                    className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -780,9 +762,9 @@ export function ThreadsFeedView() {
             </div>
           ) : null}
 
-          {/* Floating Dynamic-Island-inspired Realtime new-posts pill (tidak menggeser layout) */}
+          {/* Floating realtime new-posts trigger (tidak menggeser layout) */}
           {liveNewCount > 0 ? (
-            <div className="pointer-events-none sticky top-[116px] z-20 flex h-0 justify-center overflow-visible">
+            <div className="pointer-events-none sticky top-[104px] z-20 flex h-0 justify-center overflow-visible lg:top-[112px]">
               <button
                 type="button"
                 onClick={() => {

@@ -680,12 +680,12 @@ export function ThreadsProfileView({
           ) : null}
         </header>
 
-        {/* Apple iOS Segmented Profile Tabs */}
-        <div className="border-y border-border/75 px-4 py-2 sm:px-5">
+        {/* Clean flush editorial profile tabs (single aria-selected underline indicator) */}
+        <div className="border-y border-border/80">
           <nav
             role="tablist"
             aria-label="Tab profil Teras"
-            className="grid gap-1 rounded-full bg-surface/90 p-1"
+            className="grid"
             style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
           >
             {tabs.map((t) => {
@@ -698,10 +698,8 @@ export function ThreadsProfileView({
                   aria-selected={active}
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "teras-tab-btn ios-press min-h-9 rounded-full text-center text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    active
-                      ? "bg-card text-foreground shadow-[0_1px_4px_oklch(0.18_0.03_205/12%)] dark:bg-surface-selected"
-                      : "text-muted-foreground hover:text-foreground",
+                    "teras-tab-btn inline-flex min-h-11 items-center justify-center px-2 text-center text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {t.label}

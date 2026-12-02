@@ -354,25 +354,26 @@ export function ThreadsMobileDock({
 
   const slotClass = (active: boolean) =>
     cn(
-      "ios-press relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[22px] text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      active
-        ? "bg-primary/10 text-primary dark:bg-primary/18"
-        : "text-muted-foreground hover:text-foreground",
+      "ios-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
     );
 
   return (
     <nav
       aria-label="Navigasi Teras mobile"
-      className="teras-mobile-dock ios-glass-dock fixed inset-x-3 bottom-[max(0.6rem,env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-[420px] rounded-[28px] px-1.5 py-1 md:hidden"
+      className="teras-mobile-dock ios-glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-border/85 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:hidden"
     >
-      <div className="flex items-center gap-1">
+      <div className="mx-auto grid h-14 max-w-lg grid-cols-5 items-center">
         <Link
           to="/dashboard"
           aria-label="Beranda Teras"
           aria-current={isHome ? "page" : undefined}
           className={slotClass(isHome)}
         >
-          <TerasMark className="size-5" />
+          {isHome ? (
+            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
+          ) : null}
+          <TerasMark className={cn("size-5", isHome && "text-primary")} />
           <span>Teras</span>
         </Link>
 
@@ -382,10 +383,13 @@ export function ThreadsMobileDock({
           aria-current={isChat ? "page" : undefined}
           className={slotClass(isChat)}
         >
+          {isChat ? (
+            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
+          ) : null}
           <span className="relative">
             <MessagesSquare
-              className="size-5"
-              strokeWidth={isChat ? 2.25 : 1.8}
+              className={cn("size-5", isChat && "text-primary")}
+              strokeWidth={isChat ? 2.2 : 1.8}
               aria-hidden="true"
             />
             {unreadChats > 0 ? (
@@ -397,14 +401,14 @@ export function ThreadsMobileDock({
           <span>Chat</span>
         </Link>
 
-        <div className="flex shrink-0 items-center justify-center px-1">
+        <div className="flex items-center justify-center">
           <button
             type="button"
             onClick={handleComposeClick}
             aria-label="Buat kiriman atau Klip baru"
-            className="ios-press grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_oklch(0.32_0.06_205/55%)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press grid size-11 place-items-center rounded-xl bg-foreground text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary dark:text-primary-foreground"
           >
-            <Plus className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            <Plus className="size-5" strokeWidth={2.35} aria-hidden="true" />
           </button>
         </div>
 
@@ -415,10 +419,13 @@ export function ThreadsMobileDock({
           aria-current={isOrders ? "page" : undefined}
           className={slotClass(isOrders)}
         >
+          {isOrders ? (
+            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
+          ) : null}
           <span className="relative">
             <ReceiptText
-              className="size-5"
-              strokeWidth={isOrders ? 2.25 : 1.8}
+              className={cn("size-5", isOrders && "text-primary")}
+              strokeWidth={isOrders ? 2.2 : 1.8}
               aria-hidden="true"
             />
             {unread > 0 ? (
@@ -437,7 +444,14 @@ export function ThreadsMobileDock({
           aria-current={isProfile ? "page" : undefined}
           className={slotClass(isProfile)}
         >
-          <UserRound className="size-5" strokeWidth={isProfile ? 2.25 : 1.8} aria-hidden="true" />
+          {isProfile ? (
+            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
+          ) : null}
+          <UserRound
+            className={cn("size-5", isProfile && "text-primary")}
+            strokeWidth={isProfile ? 2.2 : 1.8}
+            aria-hidden="true"
+          />
           <span>Profil</span>
         </Link>
       </div>

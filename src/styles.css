@@ -232,15 +232,19 @@
   --sidebar-border: oklch(0.36 0.04 202);
   --sidebar-ring: oklch(0.66 0.11 192);
 
-  --gradient-hero: linear-gradient(155deg,
-      oklch(0.28 0.055 203) 0%,
-      oklch(0.36 0.07 196) 55%,
-      oklch(0.44 0.08 205) 100%);
+  --gradient-hero: linear-gradient(
+    155deg,
+    oklch(0.28 0.055 203) 0%,
+    oklch(0.36 0.07 196) 55%,
+    oklch(0.44 0.08 205) 100%
+  );
   --gradient-accent: linear-gradient(100deg, oklch(0.56 0.098 192) 0%, oklch(0.44 0.09 205) 100%);
-  --gradient-auth: linear-gradient(150deg,
-      oklch(0.2 0.04 204) 0%,
-      oklch(0.28 0.06 198) 55%,
-      oklch(0.34 0.07 205) 100%);
+  --gradient-auth: linear-gradient(
+    150deg,
+    oklch(0.2 0.04 204) 0%,
+    oklch(0.28 0.06 198) 55%,
+    oklch(0.34 0.07 205) 100%
+  );
   --gradient-aurora: linear-gradient(110deg, oklch(0.87 0.13 86) 0%, oklch(0.76 0.16 69) 100%);
   /* Panel auth terang: kabut teal di kiri atas, cahaya amber di kanan bawah. */
   --gradient-auth-glow:
@@ -335,10 +339,12 @@
   --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.68 0.1 192);
 
-  --gradient-hero: linear-gradient(155deg,
-      oklch(0.2 0.035 205) 0%,
-      oklch(0.27 0.05 198) 55%,
-      oklch(0.32 0.06 205) 100%);
+  --gradient-hero: linear-gradient(
+    155deg,
+    oklch(0.2 0.035 205) 0%,
+    oklch(0.27 0.05 198) 55%,
+    oklch(0.32 0.06 205) 100%
+  );
   --gradient-accent: linear-gradient(100deg, oklch(0.5 0.1 192) 0%, oklch(0.38 0.08 205) 100%);
   --gradient-auth-glow:
     radial-gradient(110% 75% at 0% 0%, oklch(0.36 0.07 195 / 90%) 0%, transparent 62%),
@@ -391,7 +397,6 @@
 
 /* Orb kaca panel auth: melayang pelan; motion-reduce global menghentikannya. */
 @keyframes auth-float {
-
   0%,
   100% {
     transform: translate3d(0, 0, 0);
@@ -654,7 +659,6 @@
 
 /* Fallback tanpa backdrop-filter: naikkan opasitas agar kontras aman. */
 @supports not (backdrop-filter: blur(1px)) {
-
   .popup-glass,
   .popup-glass-glow {
     background-color: color-mix(in oklab, var(--card) 98%, transparent);
@@ -683,7 +687,6 @@
 
 @layer base {
   @media (prefers-reduced-motion: reduce) {
-
     *,
     *::before,
     *::after {
@@ -717,7 +720,6 @@
 }
 
 @supports not (content-visibility: auto) {
-
   .defer-render,
   .cv-row,
   .cv-card {
@@ -812,7 +814,6 @@ dialog.ebry-mobile-drawer[open]:where(:not([data-closing]))::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   dialog.ebry-mobile-drawer,
   dialog.ebry-mobile-drawer::backdrop {
     transition-duration: 0.08s;
@@ -1449,10 +1450,64 @@ dialog.teras-sheet-dialog[open]::backdrop {
   }
 }
 
-/* Safe-area scroll padding for floating mobile dock (modern-web-guidance: form-factor-adaptation) */
+/* Safe-area scroll padding for edge-to-edge mobile bottom nav (modern-web-guidance: form-factor-adaptation) */
 @media (max-width: 767px) {
   html:has(.teras-mobile-dock) {
-    scroll-padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Native <progress> bar for order timeline (modern-web-guidance: progress) */
+.order-timeline-progress {
+  appearance: none;
+  border: 0 solid;
+  border-radius: 9999px;
+  overflow: clip;
+  background-color: color-mix(in oklch, var(--color-border) 80%, transparent);
+  --progress-bar-fill: var(--color-primary);
+}
+
+.order-timeline-progress[data-state="done"] {
+  --progress-bar-fill: var(--color-success);
+}
+
+.order-timeline-progress::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+.order-timeline-progress::-webkit-progress-value {
+  background-color: var(--progress-bar-fill);
+  border-radius: 9999px;
+  transition: inline-size 300ms ease;
+}
+
+.order-timeline-progress::-moz-progress-bar {
+  background-color: var(--progress-bar-fill);
+  border-radius: 9999px;
+  transition: inline-size 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-timeline-progress::-webkit-progress-value {
+    transition: none;
+  }
+
+  .order-timeline-progress::-moz-progress-bar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .order-timeline-progress {
+    border: 1px solid CanvasText;
+  }
+
+  .order-timeline-progress::-webkit-progress-value {
+    background-color: Highlight;
+  }
+
+  .order-timeline-progress::-moz-progress-bar {
+    background-color: Highlight;
   }
 }
 
@@ -1470,7 +1525,6 @@ dialog.teras-sheet-dialog[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .teras-sticky-surface,
   .ios-press {
     transition: none;
@@ -1493,9 +1547,9 @@ dialog.teras-sheet-dialog[open]::backdrop {
 .teras-tab-btn[aria-selected="true"]::after {
   content: "";
   position: absolute;
-  inset: auto 0.85rem 0.2rem;
+  inset: auto 0.75rem 0;
   border-block-end: 2px solid var(--color-primary);
-  border-radius: 9999px;
+  border-radius: 9999px 9999px 0 0;
 }
 
 @media (forced-colors: active) {
@@ -1597,18 +1651,20 @@ dialog.teras-sheet-dialog[open]::backdrop {
 
 /* Physics-based spring easing via CSS linear() with ease-out fallback (modern-web-guidance: physics-based-easing) */
 :root {
-  --ease-spring: linear(0,
-      0.014 0.8%,
-      0.056 1.8%,
-      0.22 4%,
-      0.855 11.4%,
-      1.032 16%,
-      1.064 19.6%,
-      1.045 24.4%,
-      1.006 32.8%,
-      0.994 42%,
-      1.001 56%,
-      1);
+  --ease-spring: linear(
+    0,
+    0.014 0.8%,
+    0.056 1.8%,
+    0.22 4%,
+    0.855 11.4%,
+    1.032 16%,
+    1.064 19.6%,
+    1.045 24.4%,
+    1.006 32.8%,
+    0.994 42%,
+    1.001 56%,
+    1
+  );
 }
 
 .ebry-spring-lift {
@@ -1629,11 +1685,11 @@ dialog.teras-sheet-dialog[open]::backdrop {
 }
 
 /* Native accessible FAQ accordion with smooth ::details-content reveal (modern-web-guidance: accordion) */
-.ebry-faq-details>summary {
+.ebry-faq-details > summary {
   list-style: none;
 }
 
-.ebry-faq-details>summary::-webkit-details-marker {
+.ebry-faq-details > summary::-webkit-details-marker {
   display: none;
 }
 

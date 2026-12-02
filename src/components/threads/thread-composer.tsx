@@ -140,8 +140,8 @@ export function InlineThreadPrompt({
   onOpenWithCommerce: () => void;
 }) {
   return (
-    <div className="border-b border-border/75 px-4 py-3.5 sm:px-5">
-      <div className="flex items-center gap-3">
+    <div className="border-b border-border/75 px-3.5 py-2.5 sm:px-5 sm:py-3">
+      <div className="flex items-center gap-2.5 sm:gap-3">
         <AuthorAvatar
           displayName={me?.displayName ?? "Anda"}
           avatarUrl={me?.avatarUrl ?? null}
@@ -150,7 +150,7 @@ export function InlineThreadPrompt({
         <button
           type="button"
           onClick={onOpenCompose}
-          className="flex min-h-11 min-w-0 flex-1 items-center rounded-full bg-surface/75 px-4 text-left text-[14.5px] text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-1 text-left text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[14.5px]"
         >
           <span className="truncate">Bagikan pembaruan, karya, atau ulasan...</span>
         </button>
@@ -159,26 +159,26 @@ export function InlineThreadPrompt({
             type="button"
             onClick={onOpenReel}
             aria-label="Buat Video Klip"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
-            <Film className="size-3.5 text-primary" aria-hidden="true" />
+            <Film className="size-3.5 text-muted-foreground" aria-hidden="true" />
             <span>Klip</span>
           </button>
           <button
             type="button"
             onClick={onOpenWithCommerce}
             aria-label="Posting dengan produk atau jasa"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
           >
-            <ShoppingBag className="size-3.5 text-primary" aria-hidden="true" />
+            <ShoppingBag className="size-3.5 text-muted-foreground" aria-hidden="true" />
             <span>Produk</span>
           </button>
           <button
             type="button"
             onClick={onOpenCompose}
-            className="ios-press min-h-9 shrink-0 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+            className="ios-press min-h-10 shrink-0 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
           >
-            Tulis
+            Posting
           </button>
         </div>
       </div>

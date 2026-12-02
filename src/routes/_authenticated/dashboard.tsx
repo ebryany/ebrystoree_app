@@ -98,7 +98,7 @@ function DashboardLayout() {
       </div>
 
       {/* Unified Desktop Sidebar Rail dengan rangka terkunci 100% identik di semua rute /dashboard/* */}
-      <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-7 lg:px-6 lg:pt-4">
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-7 lg:px-6 lg:pt-4">
         <ThreadsDesktopRail unread={unread} unreadChats={unreadChats} />
         <main className="min-w-0 flex-1">
           <div

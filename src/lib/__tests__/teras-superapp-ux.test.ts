@@ -82,7 +82,9 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
   it("eliminates dashboard header double-chrome and mounts unified super-app hosts", () => {
     expect(siteHeaderSrc).toContain("dashboardShell");
     expect(siteHeaderSrc).toContain("onOpenOmniSearch");
-    expect(dashboardLayoutSrc).toContain("<SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />");
+    expect(dashboardLayoutSrc).toContain(
+      "<SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />",
+    );
     expect(dashboardLayoutSrc).toContain("<QuickCheckoutHost />");
     expect(dashboardLayoutSrc).toContain("<OmniSearchDialog />");
     expect(dashboardLayoutSrc).toContain("<MiniChatDock />");
@@ -136,6 +138,10 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(feedSrc).toContain("Linimasa Teras gagal dimuat");
     expect(feedSrc).toContain("teras-feed-item-deferred");
     expect(feedSrc).toContain("teras-tab-btn");
+    // Single flush underline tab indicator without double pill+underline slop
+    expect(feedSrc).not.toContain("teras-feed-segment");
+    expect(feedSrc).not.toContain("bg-surface/90 p-1");
+    expect(profileViewSrc).not.toContain("bg-surface/90 p-1");
     // No duplicate floating compose FAB competing with rail + MiniChatDock
     expect(feedSrc).not.toContain("fixed bottom-7 right-7");
     // No generic Zap/lightning icon or hardcoded off-palette emerald pills on post cards

@@ -124,6 +124,16 @@ describe("marketplace timeline (pure mapping)", () => {
       /order\?\.order_type === "service" \? SERVICE_STAGES : DIGITAL_STAGES/,
     );
   });
+
+  it("keeps realtime timeline silent when healthy without Live wording or pulsing dot slop", () => {
+    expect(timeline).toContain("useRealtimeStatus");
+    expect(timeline).toContain("order-timeline-progress");
+    expect(timeline).toContain("<progress");
+    expect(timeline).not.toContain("LivePill");
+    expect(timeline).not.toContain('text: "Live"');
+    expect(timeline).not.toContain("animate-ping");
+    expect(timeline).not.toContain("\u2014");
+  });
 });
 
 describe("buyer and seller integration (static source contract)", () => {

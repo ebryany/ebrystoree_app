@@ -75,53 +75,53 @@ export function TerasUtilityStrip() {
     <>
       <div
         aria-label="Ringkasan saldo dan pesanan"
-        className="flex items-center justify-between gap-2 border-b border-border/75 bg-surface/40 px-3.5 py-2.5 sm:px-5 xl:hidden"
+        className="flex min-h-11 items-center justify-between gap-2 border-b border-border/75 bg-surface/35 px-3.5 sm:px-5 xl:hidden"
       >
         <div className="flex min-w-0 items-center gap-2">
-          <div className="inline-flex min-h-9 min-w-0 items-center gap-2 rounded-full border border-border/80 bg-card py-1 pl-2.5 pr-1">
-            <Wallet className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span className="truncate font-display text-xs font-semibold tabular-nums text-foreground sm:text-[13px]">
-              {formatRupiah(balance)}
-            </span>
-            <button
-              type="button"
-              onClick={() => setTopupOpen(true)}
-              className="ios-press inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 text-[11.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Plus className="size-3" aria-hidden="true" />
-              <span>Top up</span>
-            </button>
-          </div>
+          <Wallet className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="truncate font-display text-[13px] font-semibold tabular-nums text-foreground">
+            {formatRupiah(balance)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setTopupOpen(true)}
+            className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>Top up</span>
+          </button>
         </div>
 
         {awaiting > 0 ? (
           <Link
             to="/dashboard/pesanan"
             search={{ filter: "unpaid" }}
-            className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-warning/60 bg-warning/15 px-3 text-xs font-semibold text-warning-foreground transition-colors hover:bg-warning/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-semibold text-warning-foreground transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-warning"
           >
             <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="tabular-nums">{awaiting} tagihan</span>
+            <ArrowRight className="size-3" aria-hidden="true" />
           </Link>
         ) : activeOrders > 0 ? (
           <Link
             to="/dashboard/pesanan"
             search={{ filter: "active" }}
-            className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-semibold text-primary transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="tabular-nums">{activeOrders} diproses</span>
+            <ArrowRight className="size-3" aria-hidden="true" />
           </Link>
         ) : (
           <Link
             to="/dashboard/produk-saya"
-            className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Package className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <Package className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="tabular-nums">
               {entitlements > 0 ? `${entitlements} produk` : "Produk saya"}
             </span>
-            <ArrowRight className="size-3 text-muted-foreground" aria-hidden="true" />
+            <ArrowRight className="size-3" aria-hidden="true" />
           </Link>
         )}
       </div>
