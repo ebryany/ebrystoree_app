@@ -35,8 +35,8 @@ const STATUS_LABEL: Record<
   { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
 > = {
   requested: { label: "Menunggu review", variant: "secondary" },
-  approved: { label: "Disetujui — menunggu transfer", variant: "default" },
-  transferred: { label: "Dana dikirim — menunggu konfirmasi", variant: "default" },
+  approved: { label: "Disetujui, menunggu transfer", variant: "default" },
+  transferred: { label: "Dana dikirim, menunggu konfirmasi", variant: "default" },
   completed: { label: "Selesai", variant: "outline" },
   rejected: { label: "Ditolak", variant: "destructive" },
   cancelled: { label: "Dibatalkan", variant: "outline" },
@@ -216,32 +216,26 @@ export function WithdrawalPanel({
 
   if (policyQuery.isPending || listQuery.isPending) {
     return (
-      <section
-        className="rounded-2xl border border-border bg-card p-5"
-        aria-label="Penarikan saldo"
-      >
+      <section className="py-4" aria-label="Penarikan saldo">
         <CardSkeleton rows={3} />
       </section>
     );
   }
 
   return (
-    <section
-      className="rounded-2xl border border-border bg-card"
-      aria-labelledby="tarik-saldo-heading"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+    <section aria-labelledby="tarik-saldo-heading">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-3.5">
         <h2
           id="tarik-saldo-heading"
-          className="flex items-center gap-2 text-sm font-bold text-foreground"
+          className="flex items-center gap-2 font-display text-base font-semibold tracking-tight text-foreground"
         >
-          <Banknote className="size-4 text-accent" aria-hidden="true" />
+          <Banknote className="size-4 text-muted-foreground" aria-hidden="true" />
           Tarik saldo
         </h2>
         {policy?.feature_enabled ? null : <Badge variant="secondary">Belum diaktifkan</Badge>}
       </div>
 
-      <div className="space-y-5 p-4">
+      <div className="space-y-6 pt-4">
         {!policy?.has_store ? (
           <InlineEmpty icon={Wallet} text="Fitur ini untuk seller dengan toko aktif." />
         ) : !policy.feature_enabled ? (
@@ -252,9 +246,9 @@ export function WithdrawalPanel({
         ) : (
           <>
             {/* Rekening tujuan */}
-            <div className="rounded-xl border border-border bg-muted/40 p-3">
+            <div className="border-b border-border/80 pb-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   <Landmark className="size-3.5" aria-hidden="true" />
                   Rekening tujuan
                 </p>
@@ -264,7 +258,7 @@ export function WithdrawalPanel({
                 </Button>
               </div>
               {policy.bank ? (
-                <p className="mt-1.5 text-sm">
+                <p className="mt-1.5 text-sm text-foreground">
                   {policy.bank.bank_name} ·{" "}
                   <span className="tabular-nums">{policy.bank.account_number_masked}</span> ·{" "}
                   {policy.bank.account_holder_name}
@@ -279,7 +273,7 @@ export function WithdrawalPanel({
             {bankEditing && (
               <form
                 onSubmit={submitBank}
-                className="space-y-3 rounded-xl border border-border p-3"
+                className="space-y-3 border-b border-border/80 pb-5"
                 aria-label="Formulir rekening pencairan"
               >
                 <div className="space-y-1.5">
@@ -358,34 +352,40 @@ export function WithdrawalPanel({
               </div>
 
               <dl
-                className="space-y-1.5 rounded-xl border border-border bg-muted/40 p-3 text-sm"
+                className="space-y-2 border-y border-border/80 py-3 text-sm"
                 aria-label="Rincian biaya"
               >
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-muted-foreground">Jumlah ditarik</dt>
-                  <dd className="font-semibold tabular-nums">{formatRupiah(amount)}</dd>
+                  <dd className="font-semibold tabular-nums text-foreground">
+                    {formatRupiah(amount)}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-muted-foreground">
                     Biaya penarikan ({feePercent.toLocaleString("id-ID")}%)
                   </dt>
-                  <dd className="font-semibold tabular-nums">−{formatRupiah(fee)}</dd>
+                  <dd className="font-semibold tabular-nums text-foreground">
+                    -{formatRupiah(fee)}
+                  </dd>
                 </div>
-                <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5">
-                  <dt className="font-medium">Anda akan menerima</dt>
-                  <dd className="font-bold tabular-nums">{formatRupiah(net)}</dd>
+                <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2">
+                  <dt className="font-medium text-foreground">Anda akan menerima</dt>
+                  <dd className="font-display font-semibold tabular-nums text-foreground">
+                    {formatRupiah(net)}
+                  </dd>
                 </div>
               </dl>
 
-              <p className="flex gap-1.5 text-xs text-muted-foreground">
+              <p className="flex gap-1.5 text-xs leading-relaxed text-muted-foreground">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 Transfer dilakukan manual oleh tim finance dan dinyatakan selesai hanya setelah
-                diverifikasi — bukan pencairan instan. Bila pengajuan ditolak atau dibatalkan
-                sebelum transfer, saldo bruto dikembalikan penuh.
+                diverifikasi, bukan pencairan instan. Bila pengajuan ditolak atau dibatalkan sebelum
+                transfer, saldo bruto dikembalikan penuh.
               </p>
 
               <Button
-                className="min-h-11 w-full sm:w-auto"
+                className="min-h-11 w-full rounded-lg sm:w-auto"
                 disabled={!canSubmit || submitting}
                 onClick={() => void submit()}
               >
@@ -396,14 +396,14 @@ export function WithdrawalPanel({
         )}
 
         {/* Riwayat penarikan */}
-        <div className="space-y-2" aria-label="Riwayat penarikan">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="space-y-2.5 border-t border-border/80 pt-5" aria-label="Riwayat penarikan">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Riwayat penarikan
           </h3>
           {items.length === 0 ? (
             <InlineEmpty icon={Banknote} text="Belum ada pengajuan penarikan." />
           ) : (
-            <ul className="divide-y divide-border rounded-xl border border-border">
+            <ul className="divide-y divide-border/80 border-y border-border/80">
               {items.map((w) => {
                 const st = STATUS_LABEL[w.status] ?? {
                   label: w.status,
@@ -411,7 +411,7 @@ export function WithdrawalPanel({
                 };
                 const cancellable = w.status === "requested" || w.status === "approved";
                 return (
-                  <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                  <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold tabular-nums">{w.withdrawal_number}</p>
                       <p className="text-xs text-muted-foreground">

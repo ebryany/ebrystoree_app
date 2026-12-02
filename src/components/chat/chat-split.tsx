@@ -64,12 +64,21 @@ function RowLink({
     mode === "customer"
       ? "block min-w-0 flex-1 px-4 py-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       : ROW_CLASS,
-    active && (mode === "customer" ? "bg-primary/8" : "bg-[var(--wa-panel-active)] hover:bg-[var(--wa-panel-active)]"),
+    active &&
+      (mode === "customer"
+        ? "bg-primary/8"
+        : "bg-[var(--wa-panel-active)] hover:bg-[var(--wa-panel-active)]"),
   );
   const current = active ? ("page" as const) : undefined;
   if (mode === "customer")
     return (
-      <Link to="/dashboard/chat/$id" params={{ id }} className={className} aria-current={current} data-chat-id={id}>
+      <Link
+        to="/dashboard/chat/$id"
+        params={{ id }}
+        className={className}
+        aria-current={current}
+        data-chat-id={id}
+      >
         {children}
       </Link>
     );
@@ -105,7 +114,11 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const input = searchInputRef.current;
-      if (input?.getClientRects().length && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (
+        input?.getClientRects().length &&
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k"
+      ) {
         e.preventDefault();
         input.focus();
         input.select();
@@ -148,10 +161,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
   }, [mode, queryClient]);
 
   const unreadById = useMemo(
-    () =>
-      new Map(
-        (unreadQ.data?.items ?? []).map((row) => [row.inquiry_id, Number(row.unread)]),
-      ),
+    () => new Map((unreadQ.data?.items ?? []).map((row) => [row.inquiry_id, Number(row.unread)])),
     [unreadQ.data?.items],
   );
 
@@ -215,15 +225,17 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             { id: "all", label: "Semua" },
             { id: "unread", label: "Belum dibaca", count: unreadTotal },
             { id: "open", label: "Aktif", count: openTotal },
-            ...(pinnedTotal > 0 ? [{ id: "pinned" as const, label: "Disematkan", count: pinnedTotal }] : []),
+            ...(pinnedTotal > 0
+              ? [{ id: "pinned" as const, label: "Disematkan", count: pinnedTotal }]
+              : []),
           ]
         : [
             { id: "all", label: "Semua" },
             { id: "unread", label: "Belum dibaca", count: unreadTotal },
           ];
   const waiting = listQ.isPending || (buyer && filter === "unread" && unreadQ.isPending);
-  const failed = buyer && (listQ.isError || listQ.data?.error ||
-    (filter === "unread" && unreadQ.isError));
+  const failed =
+    buyer && (listQ.isError || listQ.data?.error || (filter === "unread" && unreadQ.isError));
 
   function resetListPosition() {
     listOffset.current = 0;
@@ -231,13 +243,15 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
   }
 
   return (
-    <aside className={cn(
-      "shrink-0 flex-col",
-      buyer
-        ? "min-h-0 w-full bg-card lg:flex lg:w-80 lg:border-r lg:border-border xl:w-[22rem]"
-        : "hidden w-[340px] border-r border-[var(--wa-border)] bg-[var(--wa-panel)] lg:flex xl:w-[390px]",
-      buyer && (activeId ? "hidden" : "flex"),
-    )}>
+    <aside
+      className={cn(
+        "shrink-0 flex-col",
+        buyer
+          ? "min-h-0 w-full bg-card lg:flex lg:w-80 lg:border-r lg:border-border xl:w-[22rem]"
+          : "hidden w-[340px] border-r border-[var(--wa-border)] bg-[var(--wa-panel)] lg:flex xl:w-[390px]",
+        buyer && (activeId ? "hidden" : "flex"),
+      )}
+    >
       {buyer ? (
         <header className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4 lg:min-h-[3.75rem] lg:px-5">
           <div className="flex min-w-0 items-center gap-2">
@@ -252,9 +266,13 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
               <MessageSquare className="size-4" aria-hidden="true" />
             </span>
             {activeId ? (
-              <h2 className="font-display text-lg font-bold tracking-tight text-foreground">Pesan</h2>
+              <h2 className="font-display text-lg font-bold tracking-tight text-foreground">
+                Pesan
+              </h2>
             ) : (
-              <h1 className="font-display text-lg font-bold tracking-tight text-foreground">Pesan</h1>
+              <h1 className="font-display text-lg font-bold tracking-tight text-foreground">
+                Pesan
+              </h1>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -280,41 +298,47 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
           </div>
         </header>
       ) : (
-      <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-[var(--wa-border)] bg-[var(--wa-chrome)] px-4">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-full bg-[var(--wa-action)] text-[var(--wa-action-fg)]">
-            <MessageSquare className="size-[18px]" aria-hidden="true" />
-          </span>
-          <h2 className="font-display text-[17px] font-bold tracking-tight text-[var(--wa-in-fg)]">
-            {mode === "seller" ? "Chat Pelanggan" : "Chat"}
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {unreadTotal > 0 ? (
-            <span className="rounded-full bg-[var(--wa-unread)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[var(--wa-unread-fg)]">
-              {unreadTotal > 99 ? "99+" : unreadTotal}
+        <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-[var(--wa-border)] bg-[var(--wa-chrome)] px-4">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 place-items-center rounded-full bg-[var(--wa-action)] text-[var(--wa-action-fg)]">
+              <MessageSquare className="size-[18px]" aria-hidden="true" />
             </span>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              void listQ.refetch();
-              void unreadQ.refetch();
-            }}
-            aria-label="Muat ulang daftar percakapan"
-            className="grid size-10 place-items-center rounded-full text-[var(--wa-in-meta)] transition-colors hover:bg-black/5 hover:text-[var(--wa-in-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
-          >
-            <RefreshCw
-              className={cn("size-4", listQ.isFetching && "animate-spin")}
-              aria-hidden="true"
-            />
-          </button>
+            <h2 className="font-display text-[17px] font-bold tracking-tight text-[var(--wa-in-fg)]">
+              {mode === "seller" ? "Chat Pelanggan" : "Chat"}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-1">
+            {unreadTotal > 0 ? (
+              <span className="rounded-full bg-[var(--wa-unread)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[var(--wa-unread-fg)]">
+                {unreadTotal > 99 ? "99+" : unreadTotal}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                void listQ.refetch();
+                void unreadQ.refetch();
+              }}
+              aria-label="Muat ulang daftar percakapan"
+              className="grid size-10 place-items-center rounded-full text-[var(--wa-in-meta)] transition-colors hover:bg-black/5 hover:text-[var(--wa-in-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
+            >
+              <RefreshCw
+                className={cn("size-4", listQ.isFetching && "animate-spin")}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
-      </div>
       )}
 
-      <div className={buyer ? "shrink-0 border-b border-border px-4 pt-2 lg:px-5" : "border-b border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-2"}>
+      <div
+        className={
+          buyer
+            ? "shrink-0 border-b border-border px-4 pt-2 lg:px-5"
+            : "border-b border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-2"
+        }
+      >
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--wa-in-meta)]"
@@ -329,14 +353,19 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
               setTerm(e.target.value);
             }}
             placeholder={
-              buyer ? "Cari toko, produk, atau pesan" : mode === "seller" ? "Cari pembeli atau topik..." : "Cari atau mulai chat..."
+              buyer
+                ? "Cari toko, produk, atau pesan"
+                : mode === "seller"
+                  ? "Cari pembeli atau topik..."
+                  : "Cari atau mulai chat..."
             }
             aria-label="Cari percakapan"
             data-chat-search={buyer ? "" : undefined}
             className={cn(
               "w-full rounded-lg pl-9 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden",
-              buyer ? "h-11 border border-border bg-muted/45 text-base text-foreground placeholder:text-muted-foreground lg:text-sm" :
-                "h-9 bg-[var(--wa-search)] pr-14 text-sm text-[var(--wa-in-fg)] placeholder:text-[var(--wa-in-meta)]",
+              buyer
+                ? "h-11 border border-border bg-muted/45 text-base text-foreground placeholder:text-muted-foreground lg:text-sm"
+                : "h-9 bg-[var(--wa-search)] pr-14 text-sm text-[var(--wa-in-fg)] placeholder:text-[var(--wa-in-meta)]",
               buyer && (term ? "pr-11" : "pr-3"),
             )}
           />
@@ -406,7 +435,10 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                 <span
                   className={cn(
                     "tabular-nums",
-                    buyer && (filter === t.id ? "text-[11px] opacity-90" : "text-[11px] text-muted-foreground"),
+                    buyer &&
+                      (filter === t.id
+                        ? "text-[11px] opacity-90"
+                        : "text-[11px] text-muted-foreground"),
                   )}
                 >
                   {buyer && t.count > 99 ? "99+" : t.count}
@@ -419,18 +451,36 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
 
       <ul
         ref={listRef}
-        onScroll={buyer ? (event) => {
-          const list = event.currentTarget;
-          if (list.clientHeight) listOffset.current = list.scrollTop;
-        } : undefined}
-        className={cn("chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain", buyer ? "bg-card" : "bg-[var(--wa-panel)]")}
+        onScroll={
+          buyer
+            ? (event) => {
+                const list = event.currentTarget;
+                if (list.clientHeight) listOffset.current = list.scrollTop;
+              }
+            : undefined
+        }
+        className={cn(
+          "chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain",
+          buyer ? "bg-card" : "bg-[var(--wa-panel)]",
+        )}
         aria-label="Daftar percakapan"
         aria-busy={buyer && waiting ? true : undefined}
       >
         {failed ? (
           <li className="px-5 py-8 text-center text-sm">
-            <p role="status" className="text-muted-foreground">{listQ.isError || listQ.data?.error ? "Percakapan tidak dapat dimuat." : "Pesan belum dibaca tidak dapat dimuat."}</p>
-            <button type="button" onClick={() => { void listQ.refetch(); void unreadQ.refetch(); }} className="mt-2 min-h-11 rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <p role="status" className="text-muted-foreground">
+              {listQ.isError || listQ.data?.error
+                ? "Percakapan tidak dapat dimuat."
+                : "Pesan belum dibaca tidak dapat dimuat."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                void listQ.refetch();
+                void unreadQ.refetch();
+              }}
+              className="mt-2 min-h-11 rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               Coba lagi
             </button>
           </li>
@@ -439,12 +489,20 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
         ) : buyer && allItems.length === 0 ? (
           <li className="px-6 py-9 text-center text-sm">
             <p className="font-semibold">Belum ada percakapan</p>
-            <p className="mt-1 text-muted-foreground">Untuk menghubungi toko, buka produk atau jasa lalu pilih Chat.</p>
+            <p className="mt-1 text-muted-foreground">
+              Untuk menghubungi toko, buka produk atau jasa lalu pilih Chat.
+            </p>
             <div className="mt-2 flex flex-wrap justify-center gap-x-1">
-              <Link to="/produk" className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Link
+                to="/produk"
+                className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 Lihat katalog produk
               </Link>
-              <Link to="/layanan" className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Link
+                to="/layanan"
+                className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 Lihat jasa
               </Link>
             </div>
@@ -482,7 +540,9 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                 key={item.id}
                 className={cn(
                   "group relative flex items-center",
-                  buyer ? "border-b border-border/70 last:border-0" : "after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:h-px after:bg-[var(--wa-border)] last:after:hidden",
+                  buyer
+                    ? "border-b border-border/70 last:border-0"
+                    : "after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:h-px after:bg-[var(--wa-border)] last:after:hidden",
                 )}
               >
                 <RowLink mode={mode} id={item.id} active={item.id === activeId}>
@@ -493,7 +553,13 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                         ? item.store_name || item.subject
                         : item.customer_name || item.subject
                     }
-                    subtitle={mode === "customer" && item.store_name ? item.subject : mode === "seller" ? item.subject : undefined}
+                    subtitle={
+                      mode === "customer" && item.store_name
+                        ? item.subject
+                        : mode === "seller"
+                          ? item.subject
+                          : undefined
+                    }
                     avatarUrl={mode === "customer" ? item.store_logo_url : null}
                     preview={item.last_message_body}
                     previewPrefix={lastMine ? "Anda:" : undefined}
@@ -510,11 +576,17 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                     <button
                       type="button"
                       aria-label={`Opsi percakapan ${item.subject}`}
-                      className={buyer
-                        ? "mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        : "absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-[var(--wa-panel)]/90 text-[var(--wa-in-meta)] opacity-0 shadow-xs transition-opacity hover:text-[var(--wa-in-fg)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"}
+                      className={
+                        buyer
+                          ? "mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          : "absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-[var(--wa-panel)]/90 text-[var(--wa-in-meta)] opacity-0 shadow-xs transition-opacity hover:text-[var(--wa-in-fg)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
+                      }
                     >
-                      {buyer ? <MoreVertical className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
+                      {buyer ? (
+                        <MoreVertical className="size-4" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="size-4" aria-hidden="true" />
+                      )}
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48 rounded-xl p-1">
@@ -574,10 +646,19 @@ export function ChatSplit({
   }, [activeId, buyer]);
 
   return (
-    <div ref={splitRef} className={buyer
-      ? cn("buyer-chat mx-auto max-w-2xl rounded-xl border border-border bg-card lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[26rem] lg:max-w-none lg:overflow-hidden",
-          activeId ? "max-md:border-0" : "flex h-[calc(100dvh-10rem)] min-h-[18rem] overflow-hidden md:h-[calc(100dvh-13rem)]")
-      : "lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[36rem] lg:overflow-hidden lg:rounded-xl lg:border lg:border-[var(--wa-border)] lg:bg-[var(--wa-panel)] lg:shadow-[var(--elev-2)]"}>
+    <div
+      ref={splitRef}
+      className={
+        buyer
+          ? cn(
+              "buyer-chat mx-auto max-w-2xl border-border/80 bg-card sm:rounded-[28px] sm:border lg:flex lg:h-[calc(100dvh-7rem)] lg:min-h-[26rem] lg:max-w-none lg:overflow-hidden",
+              activeId
+                ? "max-md:border-0"
+                : "flex h-[calc(100dvh-9.5rem)] min-h-[18rem] overflow-hidden md:h-[calc(100dvh-13rem)]",
+            )
+          : "lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[36rem] lg:overflow-hidden lg:rounded-xl lg:border lg:border-[var(--wa-border)] lg:bg-[var(--wa-panel)] lg:shadow-[var(--elev-2)]"
+      }
+    >
       <ChatSidebar mode={mode} activeId={activeId} />
       <div
         ref={detailRef}

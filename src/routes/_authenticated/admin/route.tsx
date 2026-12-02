@@ -49,6 +49,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 const navigationOrder = [
   "Ringkasan",
+  "Social Media",
   "Transaksi",
   "Layanan Platform",
   "Marketplace",
@@ -81,7 +82,10 @@ function NavList({
     if (!group) return [];
     const items = group.items.filter(
       (item) =>
-        item.available && item.to && (isSuperAdmin || permissions.includes(item.permission)),
+        item.available &&
+        item.to &&
+        (!item.superAdminOnly || isSuperAdmin) &&
+        (isSuperAdmin || permissions.includes(item.permission)),
     );
     return items.length ? [{ label: label === "Ringkasan" ? "Dashboard" : label, items }] : [];
   });

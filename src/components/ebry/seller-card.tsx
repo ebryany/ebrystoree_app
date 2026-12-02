@@ -8,7 +8,7 @@ import { useStorePresence } from "@/hooks/use-store-presence";
 import type { StorePresence } from "@/lib/store-presence";
 import { isRenderableImageUrl } from "@/lib/utils";
 
-/** Tombol aksi kartu penjual: ikon di atas label di HP, sebaris mulai sm. */
+/** Tombol aksi profil penjual: ikon di atas label di HP, sebaris mulai sm. */
 export const SELLER_ACTION =
   "h-auto min-h-11 w-full min-w-0 flex-col gap-0.5 px-1.5 py-1.5 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm";
 
@@ -29,12 +29,12 @@ export function joinedLabel(createdAt: string) {
 }
 
 export function ratingLabel(stats: { rating: number | null; reviews: number } | null | undefined) {
-  return stats?.rating != null ? `${stats.rating.toFixed(1)} ★ (${stats.reviews})` : "Belum ada";
+  return stats?.rating != null ? `${stats.rating.toFixed(1)} (${stats.reviews})` : "Belum ada";
 }
 
 /**
- * Kartu "Dijual oleh" bersama untuk halaman produk dan jasa. Hanya statistik
- * nyata; slot `chat` dan `thirdAction` diisi halaman pemakai.
+ * Strip profil "Dijual oleh" unboxed dengan batas hairline untuk halaman produk dan jasa.
+ * Hanya statistik nyata; slot `chat` dan `thirdAction` diisi halaman pemakai.
  */
 export function SellerCard({
   store,
@@ -53,24 +53,24 @@ export function SellerCard({
   return (
     <section
       aria-labelledby="penjual-judul"
-      className="mt-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+      className="mt-10 border-y border-border/80 py-6 sm:py-7"
     >
       <h2 id="penjual-judul" className="sr-only">
         Penjual
       </h2>
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 items-center gap-4 lg:w-[460px] lg:shrink-0 lg:border-r lg:border-border lg:pr-6">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-10">
+        <div className="flex min-w-0 items-center gap-4 lg:w-[440px] lg:shrink-0 lg:border-r lg:border-border/80 lg:pr-8">
           <div className="relative shrink-0">
             {isRenderableImageUrl(store.logo_url) ? (
               <img
                 src={store.logo_url!}
                 alt=""
                 loading="lazy"
-                className="size-16 rounded-full border border-border bg-surface object-cover sm:size-20"
+                className="size-16 rounded-full border border-border/80 bg-surface object-cover sm:size-[4.5rem]"
               />
             ) : (
               <span
-                className="grid size-16 place-items-center rounded-full border border-border bg-surface-selected font-display text-2xl font-bold text-primary sm:size-20"
+                className="grid size-16 place-items-center rounded-full border border-border/80 bg-surface font-display text-2xl font-bold text-primary sm:size-[4.5rem]"
                 aria-hidden="true"
               >
                 {(store.name.trim()[0] ?? "?").toUpperCase()}
@@ -78,21 +78,23 @@ export function SellerCard({
             )}
             <OnlineDot presence={presence} />
             {store.is_platform ? (
-              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
                 Official
               </span>
             ) : null}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-base font-semibold">{store.name}</span>
+            <p className="text-xs font-medium text-muted-foreground">{label}</p>
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-display text-base font-semibold tracking-tight text-foreground">
+                {store.name}
+              </span>
               {store.is_platform ? (
                 <BadgeCheck className="size-4 shrink-0 text-primary" aria-label="Toko resmi" />
               ) : null}
             </p>
             <PresenceLabel presence={presence} className="mt-0.5" />
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2">
               {chat}
               <Button asChild variant="outline" className={SELLER_ACTION}>
                 <Link to="/toko/$slug" params={{ slug: store.slug }}>
@@ -104,11 +106,11 @@ export function SellerCard({
           </div>
         </div>
 
-        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-8 gap-y-4 text-sm sm:grid-cols-3">
           {stats.map((s) => (
-            <div key={s.label} className="flex min-w-0 items-baseline justify-between gap-2">
-              <dt className="shrink-0 text-muted-foreground">{s.label}</dt>
-              <dd className="truncate text-right font-semibold tabular-nums text-price">
+            <div key={s.label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{s.label}</dt>
+              <dd className="mt-0.5 truncate font-semibold tabular-nums text-foreground">
                 {s.value}
               </dd>
             </div>

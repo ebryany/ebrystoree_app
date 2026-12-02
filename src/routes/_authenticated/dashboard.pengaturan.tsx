@@ -71,7 +71,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/pengaturan")({
 
 type EditTarget = "name" | "phone" | "password" | null;
 
-/** Kotak ikon kecil di kiri setiap baris, sama untuk semua grup. */
+/** Ikon monokrom tipis di kiri baris pengaturan tanpa kotak warna berulang. */
 function IconTile({
   icon: Icon,
   tone = "accent",
@@ -82,10 +82,8 @@ function IconTile({
   return (
     <span
       className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-xl",
-        tone === "danger"
-          ? "bg-destructive/10 text-destructive"
-          : "bg-surface-selected text-accent",
+        "grid size-5 shrink-0 place-items-center",
+        tone === "danger" ? "text-destructive" : "text-muted-foreground",
       )}
     >
       <Icon className="size-[18px]" aria-hidden="true" />
@@ -94,7 +92,7 @@ function IconTile({
 }
 
 const ROW =
-  "flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-selected/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "flex min-h-14 w-full items-center gap-3.5 py-3.5 text-left transition-colors hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-2";
 
 /** Baris info: label abu kecil di atas, nilai di bawah. */
 function InfoRow({
@@ -123,17 +121,17 @@ function InfoRow({
             value ? "text-foreground" : "font-normal text-muted-foreground",
           )}
         >
-          {value || placeholder || "—"}
+          {value || placeholder || "-"}
         </span>
       </span>
       {trailing ??
         (onEdit ? (
-          <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : null)}
     </>
   );
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li className="border-b border-border/80 last:border-b-0">
       {onEdit ? (
         <button
           type="button"
@@ -328,28 +326,27 @@ function ProfilSaya() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
-      <header className="flex items-start gap-3 sm:gap-4">
+    <div className="mx-auto w-full max-w-2xl space-y-8">
+      <header className="flex items-start gap-3 border-b border-border/80 pb-5 sm:gap-4">
         <Link
           to="/dashboard/profil"
           aria-label="Kembali ke profil Teras"
-          className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-11 shrink-0 place-items-center rounded-xl border border-border/90 bg-transparent text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronLeft className="size-5" aria-hidden="true" />
         </Link>
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Pengaturan</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
+            Pengaturan
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Kelola profil Teras, privasi, dan akun Ebrystore.
           </p>
         </div>
       </header>
 
-      <section
-        aria-labelledby="threads-profile-heading"
-        className="relative overflow-hidden rounded-2xl border border-border bg-card"
-      >
-        <div className="relative h-24 border-b border-border bg-surface-selected sm:h-32">
+      <section aria-labelledby="threads-profile-heading" className="border-b border-border/80 pb-7">
+        <div className="relative h-28 overflow-hidden rounded-2xl border border-border/80 bg-surface sm:h-36">
           {isRenderableImageUrl(banner) ? (
             <img
               src={banner}
@@ -357,9 +354,11 @@ function ProfilSaya() {
               className="size-full object-cover"
               referrerPolicy="no-referrer"
             />
-          ) : null}
+          ) : (
+            <div className="ebry-saas-hero-wash size-full bg-surface" />
+          )}
         </div>
-        <div className="px-4 pb-4 sm:px-5">
+        <div className="px-1 sm:px-2">
           {creator ? (
             <div className="relative -mt-6 flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
@@ -368,7 +367,10 @@ function ProfilSaya() {
                   avatarUrl={creator.avatarUrl}
                   size="lg"
                 />
-                <h2 id="threads-profile-heading" className="mt-2 text-lg font-bold wrap-anywhere">
+                <h2
+                  id="threads-profile-heading"
+                  className="mt-2 font-display text-lg font-semibold tracking-tight wrap-anywhere"
+                >
                   {creator.displayName}
                 </h2>
                 <p className="text-sm text-muted-foreground wrap-anywhere">@{creator.handle}</p>
@@ -391,7 +393,7 @@ function ProfilSaya() {
               </h2>
               {socialQ.isPending ? (
                 <p role="status" className="mt-1 text-sm text-muted-foreground">
-                  Memuat profil…
+                  Memuat profil...
                 </p>
               ) : (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -414,11 +416,14 @@ function ProfilSaya() {
         <ThreadsProfileEditor creator={creator} open={editorOpen} onOpenChange={setEditorOpen} />
       ) : null}
 
-      <section aria-labelledby="privacy-heading">
-        <h2 id="privacy-heading" className="mb-2 px-1 text-sm font-bold">
+      <section aria-labelledby="privacy-heading" className="border-b border-border/80 pb-6">
+        <h2
+          id="privacy-heading"
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+        >
           Privasi Teras
         </h2>
-        <div className="rounded-2xl border border-border bg-card">
+        <div className="border-t border-border/70">
           <ThreadsOnlineSetting />
         </div>
       </section>
@@ -428,11 +433,14 @@ function ProfilSaya() {
 
       {data ? (
         <>
-          <section aria-labelledby="info-heading">
-            <h2 id="info-heading" className="mb-2 px-1 text-sm font-bold">
+          <section aria-labelledby="info-heading" className="border-b border-border/80 pb-6">
+            <h2
+              id="info-heading"
+              className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+            >
               Akun Ebrystore
             </h2>
-            <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+            <ul className="border-t border-border/70">
               <InfoRow
                 icon={UserRound}
                 label="Nama untuk transaksi"
@@ -461,31 +469,34 @@ function ProfilSaya() {
             </ul>
           </section>
 
-          <section aria-labelledby="shortcut-heading">
-            <div className="mb-2 flex items-center justify-between px-1">
-              <h2 id="shortcut-heading" className="text-sm font-bold text-foreground">
+          <section aria-labelledby="shortcut-heading" className="border-b border-border/80 pb-7">
+            <div className="mb-3 flex items-center justify-between">
+              <h2
+                id="shortcut-heading"
+                className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+              >
                 Aktivitas saya
               </h2>
               <Link
                 to="/dashboard"
-                className="inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Beranda
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
-            <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+            <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 sm:grid-cols-3">
               {shortcuts.map((s) => (
-                <li key={s.to} className="w-32 shrink-0 snap-start md:w-auto">
+                <li key={s.to} className="bg-background">
                   <Link
                     to={s.to}
-                    className="flex h-full min-h-24 flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:border-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex h-full min-h-20 flex-col justify-between gap-2.5 p-3.5 transition-colors hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    <span className="grid size-9 place-items-center rounded-xl bg-surface-selected text-accent">
-                      <s.icon className="size-[18px]" aria-hidden="true" />
-                    </span>
+                    <s.icon className="size-4 text-primary" aria-hidden="true" />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{s.label}</span>
+                      <span className="block truncate text-sm font-semibold text-foreground">
+                        {s.label}
+                      </span>
                       {s.meta ? (
                         <span className="block truncate text-[11px] tabular-nums text-muted-foreground">
                           {s.meta}
@@ -498,18 +509,21 @@ function ProfilSaya() {
             </ul>
           </section>
 
-          <section aria-labelledby="security-heading">
-            <h2 id="security-heading" className="mb-2 px-1 text-sm font-bold text-foreground">
-              Keamanan & preferensi
+          <section aria-labelledby="security-heading" className="border-b border-border/80 pb-6">
+            <h2
+              id="security-heading"
+              className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+            >
+              Keamanan &amp; preferensi
             </h2>
-            <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+            <ul className="border-t border-border/70">
               <MenuRow
                 icon={KeyRound}
                 label="Ubah kata sandi"
                 hint="Minimal 8 karakter yang unik"
                 onClick={() => openEdit("password")}
               />
-              <li className="border-b border-border last:border-b-0">
+              <li className="border-b border-border/80 last:border-b-0">
                 <label htmlFor="email-notif" className={cn(ROW, "cursor-pointer")}>
                   <IconTile icon={BellRing} />
                   <span className="min-w-0 flex-1">
@@ -537,7 +551,7 @@ function ProfilSaya() {
             </ul>
           </section>
 
-          <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+          <ul className="border-b border-border/80 pb-2">
             <MenuRow
               icon={LogOut}
               label="Keluar dari akun"

@@ -247,6 +247,9 @@ describe("Marketplace home", () => {
     const html = home();
     expect(html).not.toContain("Cari kebutuhan digitalmu di Ebrystore.");
     expect(html).not.toContain('aria-label="Pencarian produk digital"');
+    expect(html).not.toContain("Kategori pilihan");
+    expect(html).not.toContain('aria-roledescription="carousel"');
+    expect(html).toContain("Etalase langsung dari");
     expect(html).toContain("Jasa seller");
     expect(html).toContain('href="/layanan"');
   });

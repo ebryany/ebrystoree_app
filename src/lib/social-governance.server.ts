@@ -1,0 +1,315 @@
+/**
+ * Server-side governance enforcement for Teras & Klip.
+ * Shared between public social mutations (`social-threads.functions.ts`)
+ * and Super Admin controls (`social-admin.functions.ts`).
+ */
+import {
+  DEFAULT_SOCIAL_GOVERNANCE_FLAGS,
+  extractUrlHostname,
+  findMatchedBlockedKeyword,
+  isHostnameBlocked,
+  type SocialGovernanceFlags,
+  type SocialSanctionType,
+} from "./social-threads.shared";
+
+export type ActiveUserSanction = {
+  id: string;
+  sanctionType: SocialSanctionType;
+  reason: string;
+  expiresAt: string | null;
+  createdAt: string;
+};
+
+export type ActiveModerationRuleSets = {
+  blockedDomains: string[];
+  blockedKeywords: string[];
+  reservedHandles: string[];
+};
+
+const FLAG_KEYS = Object.keys(DEFAULT_SOCIAL_GOVERNANCE_FLAGS) as Array<
+  keyof SocialGovernanceFlags
+>;
+
+let cachedFlags: { value: SocialGovernanceFlags; expiresAt: number } | null = null;
+let cachedRules: { value: ActiveModerationRuleSets; expiresAt: number } | null = null;
+
+export function invalidateSocialGovernanceCache(): void {
+  cachedFlags = null;
+  cachedRules = null;
+}
+
+function parseBoolSetting(raw: unknown, fallback: boolean): boolean {
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw === "string") {
+    const norm = raw.trim().toLowerCase();
+    if (norm === "true" || norm === "1") return true;
+    if (norm === "false" || norm === "0") return false;
+  }
+  return fallback;
+}
+
+/** Load global social kill-switches & feature flags from `system_settings` (5s in-memory cache). */
+export async function loadSocialGovernanceFlags(
+  supabaseAdmin: any,
+): Promise<SocialGovernanceFlags> {
+  const now = Date.now();
+  if (cachedFlags && cachedFlags.expiresAt > now) return cachedFlags.value;
+
+  const flags: SocialGovernanceFlags = { ...DEFAULT_SOCIAL_GOVERNANCE_FLAGS };
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("system_settings")
+      .select("key, value")
+      .in("key", FLAG_KEYS);
+    if (!error && Array.isArray(data)) {
+      for (const row of data as Array<{ key?: string; value?: unknown }>) {
+        const key = row.key as keyof SocialGovernanceFlags | undefined;
+        if (key && key in flags) {
+          flags[key] = parseBoolSetting(row.value, DEFAULT_SOCIAL_GOVERNANCE_FLAGS[key]);
+        }
+      }
+    }
+  } catch {
+    /* fail-open to safe defaults when settings query unavailable */
+  }
+
+  cachedFlags = { value: flags, expiresAt: now + 5_000 };
+  return flags;
+}
+
+/** Load active moderation rules (`blocked_domain`, `blocked_keyword`, `reserved_handle`). */
+export async function loadActiveSocialRules(supabaseAdmin: any): Promise<ActiveModerationRuleSets> {
+  const now = Date.now();
+  if (cachedRules && cachedRules.expiresAt > now) return cachedRules.value;
+
+  const result: ActiveModerationRuleSets = {
+    blockedDomains: [],
+    blockedKeywords: [],
+    reservedHandles: [
+      "admin",
+      "superadmin",
+      "ebrystore",
+      "official",
+      "support",
+      "moderator",
+      "cs_ebrystore",
+    ],
+  };
+
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("social_moderation_rules")
+      .select("rule_type, pattern, action")
+      .eq("is_active", true);
+    if (!error && Array.isArray(data)) {
+      const reservedSet = new Set<string>(result.reservedHandles);
+      for (const row of data as Array<{ rule_type?: string; pattern?: string; action?: string }>) {
+        const pat = String(row.pattern ?? "")
+          .trim()
+          .toLowerCase();
+        if (!pat) continue;
+        if (row.rule_type === "blocked_domain" && row.action !== "flag") {
+          result.blockedDomains.push(pat);
+        } else if (row.rule_type === "blocked_keyword" && row.action !== "flag") {
+          result.blockedKeywords.push(pat);
+        } else if (row.rule_type === "reserved_handle") {
+          reservedSet.add(pat);
+        }
+      }
+      result.reservedHandles = Array.from(reservedSet);
+    }
+  } catch {
+    /* fallback cleanly before migration is pushed */
+  }
+
+  cachedRules = { value: result, expiresAt: now + 10_000 };
+  return result;
+}
+
+/** Load non-revoked, non-expired social sanctions for a user. */
+export async function getActiveUserSanctions(
+  supabaseAdmin: any,
+  userId: string,
+): Promise<ActiveUserSanction[]> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("social_user_sanctions")
+      .select("id, sanction_type, reason, expires_at, created_at")
+      .eq("user_id", userId)
+      .is("revoked_at", null)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error || !Array.isArray(data)) return [];
+    const nowMs = Date.now();
+    return data
+      .filter((row: any) => !row.expires_at || Date.parse(row.expires_at) > nowMs)
+      .map((row: any) => ({
+        id: String(row.id),
+        sanctionType: row.sanction_type as SocialSanctionType,
+        reason: String(row.reason ?? ""),
+        expiresAt: row.expires_at ? String(row.expires_at) : null,
+        createdAt: String(row.created_at),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function formatExpiryLabel(expiresAt: string | null): string {
+  if (!expiresAt) return "hingga dicabut oleh Super Admin";
+  const d = new Date(expiresAt);
+  if (Number.isNaN(d.getTime())) return "sementara";
+  return `hingga ${d.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+}
+
+export type SocialWriteCheckInput = {
+  action: "post" | "reel_upload" | "profile_update" | "verify_request";
+  texts?: string[];
+  freebieUrls?: string[];
+  hasPoll?: boolean;
+  hasAutoDm?: boolean;
+  hasFreebie?: boolean;
+  hasActiveStore?: boolean;
+  requestedHandle?: string | null;
+};
+
+/** Unified server-side guardrail check before any user social write mutation. */
+export async function checkSocialWriteGuard(
+  supabaseAdmin: any,
+  userId: string,
+  input: SocialWriteCheckInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const [flags, sanctions, rules] = await Promise.all([
+    loadSocialGovernanceFlags(supabaseAdmin),
+    getActiveUserSanctions(supabaseAdmin, userId),
+    loadActiveSocialRules(supabaseAdmin),
+  ]);
+
+  if (!flags.social_enabled) {
+    return {
+      ok: false,
+      error: "Fitur Teras & Klip sedang dinonaktifkan sementara oleh pengelola.",
+    };
+  }
+  if (flags.social_read_only && input.action !== "verify_request") {
+    return {
+      ok: false,
+      error:
+        "Teras sedang dalam mode baca-saja sementara. Anda tetap dapat membaca kiriman, tetapi publikasi dijeda.",
+    };
+  }
+
+  const suspend = sanctions.find((s) => s.sanctionType === "social_suspend");
+  if (suspend) {
+    return {
+      ok: false,
+      error: `Akses sosial akun Anda ditangguhkan ${formatExpiryLabel(suspend.expiresAt)}. Alasan: ${suspend.reason}`,
+    };
+  }
+
+  if (input.action === "post") {
+    if (!flags.social_posting_enabled) {
+      return { ok: false, error: "Publikasi kiriman dan balasan baru sedang dijeda sementara." };
+    }
+    const mute = sanctions.find((s) => s.sanctionType === "mute_post");
+    if (mute) {
+      return {
+        ok: false,
+        error: `Akun Anda sedang dibatasi untuk membuat kiriman baru ${formatExpiryLabel(mute.expiresAt)}.`,
+      };
+    }
+    if (input.hasPoll && !flags.social_polls_enabled) {
+      return { ok: false, error: "Pembuatan polling sedang dinonaktifkan sementara." };
+    }
+    if (input.hasAutoDm) {
+      if (!flags.social_autodm_enabled) {
+        return { ok: false, error: "Fitur Auto-DM sedang dinonaktifkan sementara." };
+      }
+      if (flags.social_autodm_seller_only && !input.hasActiveStore) {
+        return {
+          ok: false,
+          error: "Auto-DM hanya tersedia bagi akun yang memiliki Toko aktif di Ebrystore.",
+        };
+      }
+      const banAutoDm = sanctions.find((s) => s.sanctionType === "ban_autodm");
+      if (banAutoDm) {
+        return {
+          ok: false,
+          error: `Fitur Auto-DM akun Anda sedang dibatasi ${formatExpiryLabel(banAutoDm.expiresAt)}.`,
+        };
+      }
+    }
+    if (input.hasFreebie) {
+      if (!flags.social_freebie_enabled) {
+        return { ok: false, error: "Tautan Freebie sedang dinonaktifkan sementara." };
+      }
+      const banFreebie = sanctions.find((s) => s.sanctionType === "ban_freebie");
+      if (banFreebie) {
+        return {
+          ok: false,
+          error: `Fitur tautan Freebie akun Anda sedang dibatasi ${formatExpiryLabel(banFreebie.expiresAt)}.`,
+        };
+      }
+      for (const url of input.freebieUrls ?? []) {
+        const host = extractUrlHostname(url);
+        const blocked = isHostnameBlocked(host, rules.blockedDomains);
+        if (blocked) {
+          return {
+            ok: false,
+            error: `Domain tautan Freebie (${blocked}) diblokir oleh kebijakan keamanan Ebrystore.`,
+          };
+        }
+      }
+    }
+    for (const text of input.texts ?? []) {
+      const matched = findMatchedBlockedKeyword(text, rules.blockedKeywords);
+      if (matched) {
+        return {
+          ok: false,
+          error: "Kiriman mengandung kata kunci yang dibatasi kebijakan keamanan komunitas.",
+        };
+      }
+    }
+  }
+
+  if (input.action === "reel_upload") {
+    if (!flags.social_reels_upload_enabled) {
+      return { ok: false, error: "Unggahan video Klip baru sedang dijeda sementara." };
+    }
+    const banReel = sanctions.find((s) => s.sanctionType === "ban_reel");
+    if (banReel) {
+      return {
+        ok: false,
+        error: `Unggahan video Klip akun Anda sedang dibatasi ${formatExpiryLabel(banReel.expiresAt)}.`,
+      };
+    }
+  }
+
+  if (input.action === "profile_update" && input.requestedHandle) {
+    const clean = input.requestedHandle.trim().toLowerCase();
+    if (rules.reservedHandles.includes(clean)) {
+      return {
+        ok: false,
+        error: "Handle ini dilindungi sistem dan tidak dapat digunakan.",
+      };
+    }
+  }
+
+  if (input.action === "verify_request") {
+    if (!flags.social_verification_applications_enabled) {
+      return {
+        ok: false,
+        error: "Pengajuan verifikasi Centang Biru sedang ditutup sementara.",
+      };
+    }
+    const blockingSanction = sanctions.find((s) => s.sanctionType !== "warning");
+    if (blockingSanction) {
+      return {
+        ok: false,
+        error: "Akun dengan pembatasan sosial aktif belum dapat mengajukan verifikasi.",
+      };
+    }
+  }
+
+  return { ok: true };
+}

@@ -67,23 +67,29 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-card sm:bg-surface/45 dark:bg-background">
       <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
-      {/* Tab strip untuk tablet (md..lg) */}
-      <div className="hidden border-b border-border bg-background md:block lg:hidden">
+      {/* Bilah navigasi bergaya iPadOS untuk tablet (md..lg) */}
+      <div className="ios-glass-bar sticky top-[56px] z-30 hidden border-b border-border/80 md:block lg:hidden">
         <nav
           aria-label="Menu akun"
-          className="mx-auto flex h-12 w-full max-w-6xl items-stretch gap-1 overflow-x-auto px-4"
+          className="mx-auto flex h-13 w-full max-w-6xl items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => (
             <Link
               key={tab.to}
               to={tab.to}
               activeOptions={{ exact: "exact" in tab }}
-              activeProps={{ className: "border-primary text-primary" }}
-              inactiveProps={{ className: "border-transparent text-muted-foreground" }}
-              className="flex items-center whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors hover:text-foreground"
+              activeProps={{
+                className:
+                  "bg-foreground text-background shadow-xs dark:bg-primary dark:text-primary-foreground",
+              }}
+              inactiveProps={{
+                className:
+                  "bg-transparent text-muted-foreground hover:bg-surface hover:text-foreground",
+              }}
+              className="ios-press inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {tab.label}
             </Link>
@@ -91,17 +97,19 @@ function DashboardLayout() {
         </nav>
       </div>
 
-      {/* Unified Desktop Sidebar Rail across ALL /dashboard/* pages */}
-      <div
-        className={
-          isThreadsSurface
-            ? "mx-auto flex w-full max-w-[1280px] flex-1 items-start gap-0 px-0 pb-20 md:pb-8 lg:gap-7 lg:px-6"
-            : "mx-auto flex w-full max-w-[1360px] flex-1 items-start gap-6 px-4 pb-24 pt-2 sm:pt-5 md:pb-12 lg:px-6"
-        }
-      >
+      {/* Unified Desktop Sidebar Rail dengan rangka terkunci 100% identik di semua rute /dashboard/* */}
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-7 lg:px-6 lg:pt-4">
         <ThreadsDesktopRail unread={unread} unreadChats={unreadChats} />
         <main className="min-w-0 flex-1">
-          <div className={isThreadsSurface || isChatSurface ? "w-full" : "mx-auto w-full max-w-5xl"}>
+          <div
+            className={
+              isThreadsSurface
+                ? "w-full"
+                : isChatSurface
+                  ? "w-full px-0 md:px-4 md:pt-3 lg:px-0 lg:pt-0"
+                  : "mx-auto w-full max-w-5xl px-4 pt-3 lg:mx-0 lg:px-0 lg:pt-0"
+            }
+          >
             {needsThreadsOnline && user ? (
               <ThreadsOnlineProvider key={user.id} userId={user.id} broadcast={isThreadsSurface}>
                 <Outlet />
@@ -113,7 +121,7 @@ function DashboardLayout() {
         </main>
       </div>
 
-      {!isThreadsSurface ? (
+      {!isThreadsSurface && !isChatSurface ? (
         <div className="hidden md:block">
           <SiteFooter />
         </div>

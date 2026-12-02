@@ -55,7 +55,10 @@ function Stars({ value, size = "size-3.5" }: { value: number; size?: string }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={cn(size, i <= value ? "fill-warning text-warning" : "text-muted-foreground/40")}
+          className={cn(
+            size,
+            i <= value ? "fill-warning text-warning" : "text-muted-foreground/40",
+          )}
           aria-hidden="true"
         />
       ))}
@@ -85,7 +88,8 @@ function SellerPerformance() {
     }
     return d;
   }, [items]);
-  const visible = star === "all" ? items : items.filter((r) => Math.round(Number(r.rating)) === star);
+  const visible =
+    star === "all" ? items : items.filter((r) => Math.round(Number(r.rating)) === star);
 
   if (isPending) return <AdminLoading label="Memuat performa..." />;
   if (error || data?.error) return <AdminError message={data?.error ?? undefined} />;
@@ -97,7 +101,7 @@ function SellerPerformance() {
   const positive = items.length ? Math.round(((dist[3] + dist[4]) / items.length) * 100) : 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       <SellerPageHeader
         title="Performa & Ulasan"
         description="Pantau skor rating, distribusi bintang, serta masukan langsung dari pembeli toko Anda."
@@ -135,10 +139,10 @@ function SellerPerformance() {
 
       <section
         aria-label="Ringkasan rating toko"
-        className="grid gap-px overflow-hidden rounded-[var(--radius-panel)] border border-border bg-border shadow-[var(--elev-1)] md:grid-cols-[240px_minmax(0,1fr)]"
+        className="grid gap-px border-y border-border/80 bg-border/80 md:grid-cols-[240px_minmax(0,1fr)]"
       >
-        <div className="flex flex-col items-center justify-center bg-card p-6 text-center">
-          <p className="font-display text-4xl font-bold tabular-nums text-foreground">
+        <div className="flex flex-col items-center justify-center bg-background p-6 text-center">
+          <p className="font-display text-4xl font-semibold tracking-tight tabular-nums text-foreground">
             {ratingCount > 0 ? rating.toFixed(1) : "-"}
             <span className="text-base font-medium text-muted-foreground"> / 5</span>
           </p>
@@ -149,7 +153,10 @@ function SellerPerformance() {
             {ratingCount > 0 ? `${ratingCount.toLocaleString("id-ID")} ulasan` : "Belum ada ulasan"}
           </p>
         </div>
-        <ul className="space-y-1 bg-card p-4 sm:p-5" aria-label="Distribusi rating, klik untuk filter">
+        <ul
+          className="space-y-1 bg-background p-4 sm:p-5"
+          aria-label="Distribusi rating, klik untuk filter"
+        >
           {([5, 4, 3, 2, 1] as const).map((n) => {
             const count = dist[n - 1];
             const pct = items.length ? (count / items.length) * 100 : 0;
@@ -162,14 +169,14 @@ function SellerPerformance() {
                   aria-pressed={selected}
                   className={cn(
                     "flex min-h-9 w-full items-center gap-3 rounded-lg px-2 text-xs transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected && "bg-surface-selected font-semibold",
+                    selected && "bg-surface font-semibold",
                   )}
                 >
                   <span className="flex w-9 shrink-0 items-center gap-1 tabular-nums text-foreground">
                     {n}
                     <Star className="size-3 fill-warning text-warning" aria-hidden="true" />
                   </span>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                     <span
                       className="block h-full rounded-full bg-warning transition-[width] duration-300 motion-reduce:transition-none"
                       style={{ width: `${pct}%` }}
@@ -189,9 +196,9 @@ function SellerPerformance() {
         title="Ulasan pembeli"
         description="Klik tab bintang atau baris distribusi di atas untuk menyaring ulasan."
         headingId="ulasan-heading"
-        bodyClassName="p-0"
+        bodyClassName="pt-0"
       >
-        <div className="border-b border-border px-3 py-2 sm:px-4">
+        <div className="border-b border-border/80 py-2">
           <SellerFilterTabs<StarFilter>
             ariaLabel="Filter bintang ulasan"
             value={star}
@@ -210,7 +217,7 @@ function SellerPerformance() {
         {visible.length === 0 ? (
           <EmptyState
             icon={Star}
-            className="m-4 border-0"
+            className="border-0 py-10"
             title={items.length === 0 ? "Belum ada ulasan" : "Tidak ada ulasan di filter ini"}
             description={
               items.length === 0
@@ -219,37 +226,37 @@ function SellerPerformance() {
             }
           />
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border/80">
             {visible.map((r, index) => (
-              <li key={r.id} className={cn("flex gap-3.5 px-4 py-4 sm:px-5", index >= 6 && "cv-row")}>
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-warning/18 text-sm font-bold tabular-nums text-warning-foreground">
-                  {Number(r.rating)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <li key={r.id} className={cn("py-4", index >= 6 && "cv-row")}>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <div className="flex items-center gap-2">
                     <Stars value={Number(r.rating)} />
-                    <time
-                      dateTime={r.created_at}
-                      className="text-[11px] tabular-nums text-muted-foreground"
-                    >
-                      {shortDate(r.created_at)}
-                    </time>
+                    <span className="text-xs font-semibold tabular-nums text-foreground">
+                      {Number(r.rating).toFixed(1)}
+                    </span>
                   </div>
-                  {r.title ? (
-                    <p className="mt-1.5 line-clamp-1 text-sm font-semibold text-foreground">
-                      {r.title}
-                    </p>
-                  ) : null}
-                  {r.body ? (
-                    <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-                      {r.body}
-                    </p>
-                  ) : null}
-                  <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    <Package className="size-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{r.digital_products?.name ?? "Produk"}</span>
-                  </p>
+                  <time
+                    dateTime={r.created_at}
+                    className="text-xs tabular-nums text-muted-foreground"
+                  >
+                    {shortDate(r.created_at)}
+                  </time>
                 </div>
+                {r.title ? (
+                  <p className="mt-2 line-clamp-1 text-sm font-semibold text-foreground">
+                    {r.title}
+                  </p>
+                ) : null}
+                {r.body ? (
+                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                    {r.body}
+                  </p>
+                ) : null}
+                <p className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
+                  <Package className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{r.digital_products?.name ?? "Produk"}</span>
+                </p>
               </li>
             ))}
           </ul>

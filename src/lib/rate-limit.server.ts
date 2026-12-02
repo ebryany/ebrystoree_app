@@ -16,6 +16,8 @@ const DEFAULT_POLICIES = {
   "social.post": { limit: 15, windowSeconds: 60 },
   "social.upload": { limit: 20, windowSeconds: 300 },
   "social.report": { limit: 10, windowSeconds: 3600 },
+  "social.verify_request": { limit: 3, windowSeconds: 3600 },
+  "admin.social.decision": { limit: 90, windowSeconds: 300 },
   "review.guest": { limit: 3, windowSeconds: 3600 },
   "review.service.guest": { limit: 3, windowSeconds: 3600 },
   "po.create": { limit: 5, windowSeconds: 300 },

@@ -17,11 +17,9 @@ type Props = {
 };
 
 /**
- * Filter pencarian & kategori katalog marketplace:
- * - Di mobile, chip kategori mengalir 1 baris horizontal (swipeable) agar produk/jasa
- *   langsung terlihat tanpa tertutup tumpukan chip.
- * - Di desktop, chip tampil rapi dalam wrap hingga 8 kategori utama dengan tombol perluas.
- * - Nama kategori dirapikan lewat formatCategoryLabel (menjaga akronim AI, ChatGPT, dll.).
+ * Filter pencarian & kategori katalog marketplace tanpa kotak luar berlebihan:
+ * - Bilah cari ramping dengan garis tipis arsitektur + fokus tegas.
+ * - Chip kategori mengalir satu baris horizontal di mobile (swipeable) dan wrap rapi di desktop.
  */
 export function CatalogFilters({ q, category, categories, placeholder, onChange }: Props) {
   const [term, setTerm] = useState(q);
@@ -56,45 +54,58 @@ export function CatalogFilters({ q, category, categories, placeholder, onChange 
 
   return (
     <section aria-label="Pencarian dan kategori" className="min-w-0">
-      <form
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          update({ q: term.trim() });
-        }}
-        className="flex min-w-0 items-center gap-1.5 rounded-xl border border-border bg-background p-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 sm:gap-2 sm:p-1.5"
-      >
-        <Search className="ml-2 size-4 shrink-0 text-muted-foreground sm:size-5" aria-hidden="true" />
-        <Input
-          type="search"
-          name="q"
-          maxLength={80}
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          className="min-h-11 min-w-0 flex-1 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0 sm:text-base [&::-webkit-search-cancel-button]:appearance-none"
-        />
-        {term ? (
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <form
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            update({ q: term.trim() });
+          }}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-border/90 bg-card/70 p-1 transition-colors focus-within:border-primary focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30 sm:max-w-xl sm:gap-2"
+        >
+          <Search className="ml-2.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            name="q"
+            maxLength={80}
+            value={term}
+            onChange={(event) => setTerm(event.target.value)}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            className="min-h-11 min-w-0 flex-1 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {term ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => update({ q: "" })}
+              aria-label="Hapus pencarian"
+              className="min-h-11 min-w-11 shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </Button>
+          ) : null}
+          <Button type="submit" className="min-h-11 shrink-0 rounded-lg px-4 font-semibold">
+            Cari
+          </Button>
+        </form>
+
+        {q || category ? (
           <Button
             type="button"
             variant="ghost"
-            size="icon"
-            onClick={() => update({ q: "" })}
-            aria-label="Hapus pencarian"
-            className="min-h-11 min-w-11 shrink-0"
+            className="min-h-11 w-fit shrink-0 self-end text-xs font-semibold text-muted-foreground hover:text-foreground sm:self-auto"
+            onClick={() => update({ q: "", category: "" })}
           >
-            <X className="size-4" aria-hidden="true" />
+            Reset filter
           </Button>
         ) : null}
-        <Button type="submit" className="min-h-11 shrink-0 rounded-lg px-3.5 sm:px-5">
-          Cari
-        </Button>
-      </form>
+      </div>
 
       {categories.length > 0 ? (
         <div
-          className="-mx-3.5 mt-3.5 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-3.5 pb-1 sm:-mx-5 sm:px-5 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mx-3 mt-4 flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="group"
           aria-label="Filter kategori"
         >
@@ -121,26 +132,13 @@ export function CatalogFilters({ q, category, categories, placeholder, onChange 
               variant="ghost"
               onClick={() => setExpanded((value) => !value)}
               aria-expanded={expanded}
-              className="min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-primary underline-offset-4 hover:underline"
+              className="min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-primary underline-offset-4 hover:underline"
             >
               {expanded
                 ? "Sembunyikan kategori"
                 : `Tampilkan ${categories.length - 8} kategori lagi`}
             </Button>
           ) : null}
-        </div>
-      ) : null}
-
-      {q || category ? (
-        <div className="mt-2 flex justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11"
-            onClick={() => update({ q: "", category: "" })}
-          >
-            Reset filter
-          </Button>
         </div>
       ) : null}
     </section>
@@ -170,8 +168,10 @@ function CategoryChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm",
-        !active && "bg-card text-foreground hover:border-primary/40",
+        "min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm",
+        active
+          ? "border-primary bg-primary text-primary-foreground shadow-none"
+          : "border-border/90 bg-transparent text-muted-foreground shadow-none hover:border-foreground/30 hover:bg-surface/60 hover:text-foreground",
       )}
     >
       <span>{children}</span>

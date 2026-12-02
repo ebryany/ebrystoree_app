@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -6,13 +6,24 @@ import {
   Download,
   MessagesSquare,
   Package,
+  RotateCcw,
+  Send,
   ShieldCheck,
-  ShoppingBag,
   ShoppingCart,
   Store,
+  Wallet,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import type { HomePillarKey } from "@/components/home/hero";
+import { EbryWebglSurface } from "@/components/home/ebry-webgl-surface";
+import {
+  ScrollDepthFrame,
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealItem,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 import { TerasMark } from "@/components/threads/teras-brand";
 import { formatRupiah, priceDetails } from "@/lib/format";
 import type { ShelfProduct } from "@/lib/catalog.functions";
@@ -58,8 +69,10 @@ const PILLARS: PillarDetail[] = [
 ];
 
 /**
- * Section 2-kolom asimetris: narasi 3 pilar di kiri dan kolase 3 kartu UI nyata
- * Ebrystore di kanan (adaptif lewat @container query, tanpa grafik fiktif).
+ * Section 2-kolom terbuka (tanpa kotak gelap pembungkus maupun card bertumpuk):
+ * - Kiri: judul mask-reveal saat scroll + stepper hairline 3 pilar.
+ * - Kanan: satu pratinjau antarmuka produk langsung yang meluncur masuk dengan
+ *   perspektif 3D berbasis scroll di atas gelombang 3D Three.js transparan.
  */
 export function PillarShowcase({
   activePillar,
@@ -73,7 +86,12 @@ export function PillarShowcase({
   isAuthenticated?: boolean;
 }) {
   const baseId = useId();
+  const reduced = useReducedMotion();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [dmRunId, setDmRunId] = useState(0);
+  const [marketMode, setMarketMode] = useState<"digital" | "escrow">("digital");
+  const [chatExtended, setChatExtended] = useState(false);
+
   const activeIndex = Math.max(
     0,
     PILLARS.findIndex((p) => p.key === activePillar),
@@ -103,253 +121,490 @@ export function PillarShowcase({
   const resolvedCtaTo =
     current.ctaTo === "/dashboard/chat" && !isAuthenticated ? "/auth" : current.ctaTo;
 
+  const spring = reduced
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 360, damping: 32 };
+
   return (
     <section
       id="pilar-ekosistem"
       aria-labelledby={`${baseId}-heading`}
-      className="border-b border-border bg-card"
+      className="relative overflow-x-clip border-b border-border bg-card"
     >
-      <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:border-x lg:border-border/70 lg:px-10 lg:py-20 2xl:max-w-[88rem]">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:items-center lg:gap-12">
-          {/* Kolom Kiri: Narasi + Pemilih 3 Pilar */}
+      {/* Gelombang 3D Three.js transparan menyatu langsung dengan kanvas section */}
+      <EbryWebglSurface activePillar={activePillar} className="opacity-90 lg:left-[38%]" />
+
+      <ScrollRevealSection className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:border-x lg:border-border/70 lg:px-10 lg:py-28 2xl:max-w-[88rem]">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-center lg:gap-16">
+          {/* Kolom Kiri: Editorial stepper terbuka tanpa card */}
           <div className="min-w-0">
-            <h2
-              id={`${baseId}-heading`}
-              className="font-display text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl"
-            >
-              Dari unggahan Teras sampai <span className="text-primary">pesanan selesai</span>
-            </h2>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-              Tiga ruang utama Ebrystore saling terhubung agar konten kreator, etalase toko, dan
-              obrolan transaksi tidak tercerai di aplikasi berbeda.
-            </p>
+            <ScrollLineMask>
+              <h2
+                id={`${baseId}-heading`}
+                className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.45rem]"
+              >
+                Dari unggahan Teras sampai <span className="text-primary">pesanan selesai</span>
+              </h2>
+            </ScrollLineMask>
+
+            <ScrollRevealItem index={0} yOffset={20}>
+              <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                Tiga ruang utama Ebrystore saling terhubung agar konten kreator, etalase toko, dan
+                obrolan transaksi tidak tercerai di aplikasi berbeda.
+              </p>
+            </ScrollRevealItem>
+
+            <ScrollHairline delay={0.1} className="mt-8" />
 
             <div
               role="tablist"
               aria-label="Pilih pilar Ebrystore"
               aria-orientation="vertical"
               onKeyDown={onTabKeyDown}
-              className="mt-6 space-y-2"
+              className="divide-y divide-border border-b border-border"
             >
               {PILLARS.map((pillar, i) => {
                 const selected = pillar.key === activePillar;
                 return (
-                  <button
-                    key={pillar.key}
-                    ref={(el) => {
-                      tabRefs.current[i] = el;
-                    }}
-                    id={`${baseId}-tab-${pillar.key}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => onSelectPillar(pillar.key)}
-                    className={cn(
-                      "group relative flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                      selected
-                        ? "border-primary/35 bg-surface-selected/55"
-                        : "border-transparent bg-transparent hover:border-border hover:bg-surface/65",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
+                  <ScrollRevealItem key={pillar.key} index={i + 1} stepDelay={0.08} yOffset={24}>
+                    <button
+                      ref={(el) => {
+                        tabRefs.current[i] = el;
+                      }}
+                      id={`${baseId}-tab-${pillar.key}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => onSelectPillar(pillar.key)}
                       className={cn(
-                        "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold tabular-nums",
+                        "group relative flex w-full items-start gap-4 py-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:py-5",
                         selected
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-card text-muted-foreground",
+                          ? "text-foreground"
+                          : "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      {pillar.index}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-display text-sm font-bold text-foreground sm:text-base">
-                        {pillar.title}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 shrink-0 font-mono text-xs font-semibold tabular-nums transition-colors",
+                          selected ? "text-primary" : "text-muted-foreground/75",
+                        )}
+                      >
+                        {pillar.index}
                       </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                        {pillar.summary}
+
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            "block font-display text-base font-bold tracking-tight transition-colors sm:text-lg",
+                            selected
+                              ? "text-foreground"
+                              : "text-foreground/75 group-hover:text-foreground",
+                          )}
+                        >
+                          {pillar.title}
+                        </span>
+                        <span
+                          className={cn(
+                            "mt-1.5 block text-xs leading-relaxed transition-colors sm:text-sm",
+                            selected ? "text-muted-foreground" : "text-muted-foreground/80",
+                          )}
+                        >
+                          {pillar.summary}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+
+                      {selected ? (
+                        <motion.span
+                          layoutId="ebry-pillar-active-line"
+                          transition={spring}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-primary"
+                        />
+                      ) : null}
+                    </button>
+                  </ScrollRevealItem>
                 );
               })}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <ScrollRevealItem
+              index={4}
+              yOffset={20}
+              className="mt-7 flex flex-wrap items-center gap-3"
+            >
               <Link
                 to={resolvedCtaTo}
-                className="inline-flex min-h-11 items-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ebry-spring-lift inline-flex min-h-11 items-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>{current.ctaLabel}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <a
                 href="#etalase-langsung"
-                className="inline-flex min-h-11 items-center rounded-control border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 items-center rounded-control border border-border bg-card/85 px-4 text-sm font-semibold text-foreground backdrop-blur-sm transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Lihat etalase live
               </a>
-            </div>
+            </ScrollRevealItem>
           </div>
 
-          {/* Kolom Kanan: Kolase Kartu UI Nyata (container-type: inline-size) */}
-          <div
-            role="tabpanel"
-            aria-labelledby={`${baseId}-tab-${current.key}`}
-            className="ebry-pillar-stage relative rounded-3xl border border-border bg-surface/85 p-4 sm:p-6"
-          >
-            <div className="ebry-pillar-collage grid gap-3.5">
-              {/* Kartu 1: Teras Post + Kartu Produk Tersemat */}
-              <article
-                className={cn(
-                  "rounded-2xl border bg-card p-4 transition-[transform,opacity,box-shadow,border-color] duration-200 motion-reduce:transition-none",
-                  activePillar === "teras"
-                    ? "border-primary/45 shadow-[var(--elev-2)] opacity-100"
-                    : "border-border opacity-80",
-                )}
-              >
-                <header className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-selected text-primary">
-                      <TerasMark className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-foreground">Teras Ebrystore</p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {sampleProduct ? displayStore : "Contoh kiriman kreator"}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-[10px] font-semibold text-primary">
-                    Auto-DM aktif
-                  </span>
-                </header>
-
-                <p className="mt-2.5 text-xs leading-relaxed text-foreground">
-                  Balas <span className="font-mono font-semibold text-primary">MAU</span> di kolom
-                  balasan atau langsung ketuk kartu katalog di bawah untuk checkout cepat.
-                </p>
-
-                <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-border bg-surface/75 p-2.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-card text-accent">
-                    <Package className="size-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <Store className="size-3 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{displayStore}</span>
-                      {computedPrice !== null ? (
-                        <span className="font-bold tabular-nums text-price">
-                          {formatRupiah(computedPrice)}
+          {/* Kolom Kanan: Satu bingkai produk bersih tanpa kotak gelap pembungkus */}
+          <ScrollDepthFrame>
+            <div
+              role="tabpanel"
+              aria-labelledby={`${baseId}-tab-${current.key}`}
+              className="overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[var(--elev-2)] backdrop-blur-sm"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {activePillar === "teras" ? (
+                  <motion.div
+                    key={`teras-${dmRunId}`}
+                    initial={reduced ? false : { opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? undefined : { opacity: 0, y: -10 }}
+                    transition={
+                      reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+                    }
+                    className="divide-y divide-border"
+                  >
+                    {/* Utas Teras */}
+                    <div className="p-5 sm:p-6">
+                      <header className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-selected text-primary">
+                            <TerasMark className="size-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-foreground">
+                              Teras Ebrystore
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {sampleProduct ? displayStore : "Contoh kiriman kreator"}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-xs font-semibold text-primary">
+                          Auto-DM aktif
                         </span>
+                      </header>
+
+                      <p className="mt-3.5 text-sm leading-relaxed text-foreground">
+                        Balas <span className="font-mono font-semibold text-primary">MAU</span> di
+                        kolom balasan atau langsung ketuk produk di bawah untuk checkout cepat.
+                      </p>
+
+                      {/* Baris produk tersemat (tanpa kotak bertumpuk tebal) */}
+                      <div className="mt-4 flex items-center gap-3 border-y border-border/80 py-3">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-selected text-primary">
+                          <Package className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {displayName}
+                          </p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            <span className="inline-flex min-w-0 items-center gap-1">
+                              <Store className="size-3 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{displayStore}</span>
+                            </span>
+                            {computedPrice !== null ? (
+                              <span className="font-bold tabular-nums text-price">
+                                {formatRupiah(computedPrice)}
+                              </span>
+                            ) : null}
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+                          <ShoppingCart className="size-3.5" aria-hidden="true" />
+                          Beli
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Alur Auto-DM langsung di bawah utas (hairline list, bukan 2 card terpisah) */}
+                    <div className="space-y-3 bg-surface/55 p-5 sm:p-6">
+                      <motion.div
+                        initial={reduced ? false : { opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={reduced ? { duration: 0 } : { delay: 0.12, duration: 0.3 }}
+                        className="flex items-baseline justify-between gap-3 text-xs sm:text-sm"
+                      >
+                        <p className="text-foreground">
+                          <span className="font-semibold text-muted-foreground">Balasan masuk</span>{" "}
+                          <span className="ml-1.5 font-mono font-bold text-primary">MAU</span>
+                        </p>
+                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                          01
+                        </span>
+                      </motion.div>
+
+                      <motion.div
+                        initial={reduced ? false : { opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={reduced ? { duration: 0 } : { delay: 0.26, duration: 0.3 }}
+                        className="flex items-baseline justify-between gap-3 border-t border-border/70 pt-3 text-xs sm:text-sm"
+                      >
+                        <p className="leading-relaxed text-muted-foreground">
+                          <span className="font-semibold text-foreground">Auto-DM terkirim</span>{" "}
+                          tautan checkout {displayName} langsung masuk ke obrolan pembeli.
+                        </p>
+                        <span className="shrink-0 font-mono text-[11px] text-primary">02</span>
+                      </motion.div>
+
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setDmRunId((n) => n + 1)}
+                          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <RotateCcw className="size-3.5" aria-hidden="true" />
+                          Putar ulang alur Auto-DM
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                ) : null}
+
+                {activePillar === "marketplace" ? (
+                  <motion.div
+                    key="marketplace-stage"
+                    initial={reduced ? false : { opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? undefined : { opacity: 0, y: -10 }}
+                    transition={
+                      reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+                    }
+                    className="divide-y divide-border"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+                      <div>
+                        <p className="font-display text-base font-bold text-foreground">
+                          Pembayaran &amp; Serah Terima Otomatis
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Satu alur untuk produk instan maupun jasa seller
+                        </p>
+                      </div>
+
+                      <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+                        {(
+                          [
+                            { id: "digital", label: "Produk Digital" },
+                            { id: "escrow", label: "Escrow Jasa" },
+                          ] as const
+                        ).map((mode) => {
+                          const active = marketMode === mode.id;
+                          return (
+                            <button
+                              key={mode.id}
+                              type="button"
+                              onClick={() => setMarketMode(mode.id)}
+                              className={cn(
+                                "relative min-h-11 rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                active
+                                  ? "text-primary-foreground"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {active ? (
+                                <motion.span
+                                  layoutId="ebry-market-mode-pill"
+                                  transition={spring}
+                                  className="absolute inset-0 rounded-md bg-primary"
+                                />
+                              ) : null}
+                              <span className="relative z-10">{mode.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 bg-surface/45 px-5 py-4 sm:px-6">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Wallet className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {displayName}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {displayStore} &middot; QRIS &amp; Saldo Ebrystore
+                          </p>
+                        </div>
+                      </div>
+                      {computedPrice !== null ? (
+                        <p className="shrink-0 font-display text-sm font-bold tabular-nums text-price">
+                          {formatRupiah(computedPrice)}
+                        </p>
                       ) : null}
-                    </p>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
-                    <ShoppingCart className="size-3" aria-hidden="true" />
-                    Beli
-                  </span>
-                </div>
-              </article>
-
-              {/* Kartu 2: Chat Toko bergaya WhatsApp */}
-              <article
-                className={cn(
-                  "overflow-hidden rounded-2xl border bg-card transition-[transform,opacity,box-shadow,border-color] duration-200 motion-reduce:transition-none",
-                  activePillar === "chat"
-                    ? "border-primary/45 shadow-[var(--elev-2)] opacity-100"
-                    : "border-border opacity-80",
-                )}
-              >
-                <header className="flex items-center justify-between gap-2 border-b border-wa-border bg-wa-chrome px-3.5 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-wa-brand text-wa-brand-fg">
-                      <MessagesSquare className="size-3.5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-foreground">{displayStore}</p>
-                      <p className="text-[10px] font-medium text-wa-brand">Chat toko real-time</p>
                     </div>
-                  </div>
-                  <span className="rounded-md bg-wa-pill-active px-2 py-0.5 text-[10px] font-semibold text-wa-pill-active-fg">
-                    Chat WA
-                  </span>
-                </header>
 
-                <div className="space-y-2 bg-chat-wallpaper p-3">
-                  <div className="max-w-[85%] rounded-xl rounded-tl-sm bg-wa-in px-3 py-2 text-xs leading-relaxed text-wa-in-fg shadow-[var(--elev-1)]">
-                    Kak, setelah bayar QRIS apakah file langsung bisa diunduh?
-                  </div>
-                  <div className="ml-auto max-w-[88%] rounded-xl rounded-tr-sm bg-chat-out px-3 py-2 text-xs leading-relaxed text-chat-out-foreground shadow-[var(--elev-1)]">
-                    <p>
-                      Langsung aktif otomatis di menu Produk Saya, atau bisa lanjut diskusi di sini.
-                    </p>
-                    <p className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums text-wa-out-meta">
-                      <span>Dibaca</span>
-                      <CheckCheck className="size-3.5 text-wa-tick-read" aria-hidden="true" />
-                    </p>
-                  </div>
-                </div>
-              </article>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={marketMode}
+                        initial={reduced ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={reduced ? undefined : { opacity: 0, y: -6 }}
+                        transition={reduced ? { duration: 0 } : { duration: 0.2 }}
+                        className="divide-y divide-border"
+                      >
+                        <div
+                          className={cn(
+                            "flex items-start gap-3 px-5 py-4 transition-colors sm:px-6",
+                            marketMode === "digital" ? "bg-surface-selected/40" : "bg-card",
+                          )}
+                        >
+                          <Download
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground">Produk Digital</p>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                              Pembayaran diverifikasi server dan akses file langsung terbuka di menu
+                              Produk Saya tanpa menunggu seller online.
+                            </p>
+                          </div>
+                        </div>
 
-              {/* Kartu 3: Status Marketplace, Auto-Delivery & Escrow */}
-              <article
-                className={cn(
-                  "ebry-pillar-wide rounded-2xl border bg-card p-4 transition-[transform,opacity,box-shadow,border-color] duration-200 motion-reduce:transition-none",
-                  activePillar === "marketplace"
-                    ? "border-primary/45 shadow-[var(--elev-2)] opacity-100"
-                    : "border-border opacity-80",
-                )}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                      <ShoppingBag className="size-4" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <p className="text-xs font-bold text-foreground">
-                        Pembayaran &amp; Serah Terima Otomatis
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Satu alur untuk produk instan maupun jasa seller
-                      </p>
-                    </div>
-                  </div>
-                  <span className="rounded-md bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
-                    Terverifikasi
-                  </span>
-                </div>
+                        <div
+                          className={cn(
+                            "flex items-start gap-3 px-5 py-4 transition-colors sm:px-6",
+                            marketMode === "escrow" ? "bg-surface-selected/40" : "bg-card",
+                          )}
+                        >
+                          <ShieldCheck
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground">Escrow Jasa</p>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                              Dana ditahan sistem selama pengerjaan dan baru diteruskan ke saldo
+                              seller setelah hasil Anda terima sesuai kesepakatan.
+                            </p>
+                          </div>
+                        </div>
+                      </motion.div>
+                    </AnimatePresence>
+                  </motion.div>
+                ) : null}
 
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <div className="flex items-start gap-2 rounded-xl border border-border bg-surface/65 p-2.5">
-                    <Download className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-foreground">Produk Digital</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Akses file langsung terbuka di akun setelah bayar.
-                      </p>
+                {activePillar === "chat" ? (
+                  <motion.div
+                    key="chat-stage"
+                    initial={reduced ? false : { opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? undefined : { opacity: 0, y: -10 }}
+                    transition={
+                      reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+                    }
+                  >
+                    <header className="flex items-center justify-between gap-2 border-b border-wa-border bg-wa-chrome px-4 py-3 sm:px-5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-wa-brand text-wa-brand-fg">
+                          <MessagesSquare className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-foreground">
+                            {displayStore}
+                          </p>
+                          <p className="text-[11px] font-semibold text-primary">
+                            Chat toko real-time
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs text-muted-foreground">Dalam aplikasi</span>
+                    </header>
+
+                    <div className="space-y-3 bg-chat-wallpaper p-4 sm:p-5">
+                      <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 shadow-[var(--elev-1)]">
+                        <Package className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-foreground">
+                            {displayName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {displayStore}
+                            {computedPrice !== null ? (
+                              <>
+                                {" "}
+                                &middot;{" "}
+                                <span className="font-bold tabular-nums text-price">
+                                  {formatRupiah(computedPrice)}
+                                </span>
+                              </>
+                            ) : null}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-control bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
+                          Beli
+                        </span>
+                      </div>
+
+                      <div className="max-w-[85%] rounded-xl rounded-tl-sm bg-wa-in px-3.5 py-2 text-xs leading-relaxed text-wa-in-fg shadow-[var(--elev-1)]">
+                        Kak, setelah bayar QRIS apakah file langsung bisa diunduh?
+                      </div>
+
+                      <div className="ml-auto max-w-[88%] rounded-xl rounded-tr-sm bg-chat-out px-3.5 py-2 text-xs leading-relaxed text-chat-out-foreground shadow-[var(--elev-1)]">
+                        <p>
+                          Langsung aktif otomatis di menu Produk Saya, atau bisa lanjut diskusi di
+                          sini.
+                        </p>
+                        <p className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums text-wa-out-meta">
+                          <span>Dibaca</span>
+                          <CheckCheck className="size-3.5 text-wa-tick-read" aria-hidden="true" />
+                        </p>
+                      </div>
+
+                      {chatExtended ? (
+                        <motion.div
+                          initial={reduced ? false : { opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={reduced ? { duration: 0 } : { duration: 0.22 }}
+                          className="space-y-2.5"
+                        >
+                          <div className="max-w-[82%] rounded-xl rounded-tl-sm bg-wa-in px-3.5 py-2 text-xs leading-relaxed text-wa-in-fg shadow-[var(--elev-1)]">
+                            Bisa bayar pakai Saldo Ebrystore juga?
+                          </div>
+                          <div className="ml-auto max-w-[86%] rounded-xl rounded-tr-sm bg-chat-out px-3.5 py-2 text-xs leading-relaxed text-chat-out-foreground shadow-[var(--elev-1)]">
+                            <p>Bisa, saldo langsung terpotong dan akses langsung aktif.</p>
+                            <p className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums text-wa-out-meta">
+                              <span>Dibaca</span>
+                              <CheckCheck
+                                className="size-3.5 text-wa-tick-read"
+                                aria-hidden="true"
+                              />
+                            </p>
+                          </div>
+                        </motion.div>
+                      ) : null}
                     </div>
-                  </div>
-                  <div className="flex items-start gap-2 rounded-xl border border-border bg-surface/65 p-2.5">
-                    <ShieldCheck
-                      className="mt-0.5 size-4 shrink-0 text-accent"
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-foreground">Escrow Jasa</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Dana diteruskan ke seller setelah hasil Anda terima.
-                      </p>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-border bg-card px-4 py-2.5 sm:px-5">
+                      <span className="truncate text-xs text-muted-foreground">
+                        {chatExtended
+                          ? "Percakapan tersimpan bersama riwayat pesanan"
+                          : "Uji balasan di ruang obrolan toko"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setChatExtended((prev) => !prev)}
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Send className="size-3.5" aria-hidden="true" />
+                        <span>{chatExtended ? "Reset contoh" : "Tanya saldo"}</span>
+                      </button>
                     </div>
-                  </div>
-                </div>
-              </article>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </div>
-          </div>
+          </ScrollDepthFrame>
         </div>
-      </div>
+      </ScrollRevealSection>
     </section>
   );
 }

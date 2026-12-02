@@ -18,6 +18,7 @@ import {
   MessageCircle,
   MessagesSquare,
   MoreHorizontal,
+  Pin,
   Plus,
   Quote,
   Repeat2,
@@ -75,6 +76,7 @@ import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
 import { ThreadCommerceCard } from "./thread-commerce-card";
 import { InlineReelPreview } from "./threads-reels";
 import { threadsOnlineRing, useThreadsOnlineAvatar } from "./threads-online";
+import { SocialVerificationBadge } from "./social-verification-badge";
 
 export function AuthorAvatar({
   authorId,
@@ -98,10 +100,21 @@ export function AuthorAvatar({
   }, [avatarUrl]);
   const initial = (displayName.trim()[0] ?? "E").toUpperCase();
   const safeImg = !imgFailed && isRenderableImageUrl(avatarUrl) ? avatarUrl : null;
-  const dims = size === "profile" ? "size-[76px] text-2xl sm:size-[84px]" : size === "sm" ? "size-7 text-xs" : size === "lg" ? "size-11 text-base" : "size-10 text-sm";
+  const dims =
+    size === "profile"
+      ? "size-[76px] text-2xl sm:size-[84px]"
+      : size === "sm"
+        ? "size-7 text-xs"
+        : size === "lg"
+          ? "size-11 text-base"
+          : "size-10 text-sm";
 
   return (
-    <span ref={ref} className={cn("relative block shrink-0 rounded-full", dims, online && threadsOnlineRing)} data-online={online || undefined}>
+    <span
+      ref={ref}
+      className={cn("relative block shrink-0 rounded-full", dims, online && threadsOnlineRing)}
+      data-online={online || undefined}
+    >
       {online ? <span className="sr-only">Online</span> : null}
       <span className="grid size-full place-items-center overflow-hidden rounded-full border border-border/80 bg-surface-selected font-display font-bold text-foreground">
         {safeImg ? (
@@ -156,8 +169,8 @@ function ThreadBodyText({
     <div>
       <p
         className={cn(
-          "whitespace-pre-line break-words text-foreground",
-          large ? "text-[16px] leading-[1.52]" : "text-[15px] leading-[1.48]",
+          "whitespace-pre-line break-words text-foreground [text-wrap:pretty]",
+          large ? "text-[16px] leading-[1.54]" : "text-[15px] leading-[1.5]",
           isLong && !expanded && "line-clamp-5",
         )}
       >
@@ -238,34 +251,34 @@ function ThreadMediaStrip({
       <button
         type="button"
         onClick={() => onOpenLightbox?.(media, 0)}
-        className="mt-2.5 block max-w-full overflow-hidden rounded-2xl border border-border/80 bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="mt-2.5 block max-w-full overflow-hidden rounded-[20px] border border-border/75 bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <img
           src={optimizedMediaUrl(first.url, 800)}
           alt={first.alt || "Foto utas"}
           loading="lazy"
           decoding="async"
-          className="max-h-[420px] w-auto max-w-full object-cover"
+          className="max-h-[440px] w-auto max-w-full object-cover"
         />
       </button>
     );
   }
 
   return (
-    <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory">
+    <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {media.map((item, idx) => (
         <button
           key={`${item.url}-${idx}`}
           type="button"
           onClick={() => onOpenLightbox?.(media, idx)}
-          className="relative h-60 w-[230px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border/80 bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-64 sm:w-[250px]"
+          className="relative h-60 w-[230px] shrink-0 snap-start overflow-hidden rounded-[20px] border border-border/75 bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-64 sm:w-[252px]"
         >
           <img
             src={optimizedMediaUrl(item.url, 640)}
             alt={item.alt || `Foto ${idx + 1}`}
             loading="lazy"
             decoding="async"
-            className="size-full object-cover transition-transform duration-200 hover:scale-[1.02]"
+            className="size-full object-cover transition-transform duration-200 hover:scale-[1.02] motion-reduce:transition-none"
           />
         </button>
       ))}
@@ -371,7 +384,9 @@ function ThreadPollWidget({
                 />
               ) : null}
               <span className="relative z-[1] flex min-w-0 items-center gap-1.5">
-                {chosen ? <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" /> : null}
+                {chosen ? (
+                  <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                ) : null}
                 <span className="truncate">{opt.label}</span>
               </span>
               {showResults ? (
@@ -401,9 +416,9 @@ function ThreadFreebieCard({
   const { title, unlocked, url } = post.freebie;
 
   return (
-    <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/75 px-3.5 py-2.5">
+    <div className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface/65 px-3.5 py-3">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-card text-primary">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border/80 bg-card text-primary">
           {unlocked ? (
             <Unlock className="size-4" aria-hidden="true" />
           ) : (
@@ -423,7 +438,7 @@ function ThreadFreebieCard({
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>Buka</span>
           <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -431,7 +446,7 @@ function ThreadFreebieCard({
       ) : readOnly ? (
         <Link
           to="/auth"
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Lock className="size-3" aria-hidden="true" />
           <span>Masuk untuk buka</span>
@@ -440,7 +455,7 @@ function ThreadFreebieCard({
         <button
           type="button"
           onClick={onFollowUnlock}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Lock className="size-3" aria-hidden="true" />
           <span>Ikuti &amp; buka</span>
@@ -590,9 +605,9 @@ export const ThreadCard = memo(function ThreadCard({
       setInlineDraft("");
       if (res.firstPost) {
         const reply = res.firstPost;
-        setInlineReplies((prev) => (
-          prev.some(({ id }) => id === reply.id) ? prev : [...prev, reply].slice(-12)
-        ));
+        setInlineReplies((prev) =>
+          prev.some(({ id }) => id === reply.id) ? prev : [...prev, reply].slice(-12),
+        );
       }
       void loadInlineReplies({ silent: true });
       actions.onReplyCreated?.(post.targetPostId);
@@ -658,6 +673,14 @@ export const ThreadCard = memo(function ThreadCard({
         focal && "bg-card",
       )}
     >
+      {/* Pinned / Official Notice header */}
+      {post.isPinned ? (
+        <div className="mb-2 flex items-center gap-1.5 pl-7 text-xs font-semibold text-primary">
+          <Pin className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{post.isOfficialNotice ? "Pengumuman Resmi Ebrystore" : "Disematkan di Teras"}</span>
+        </div>
+      ) : null}
+
       {/* Pure repost header */}
       {post.repostedBy ? (
         <div className="mb-2 flex items-center gap-2 pl-7 text-xs font-medium text-muted-foreground">
@@ -671,7 +694,10 @@ export const ThreadCard = memo(function ThreadCard({
         {/* Left avatar & vertical thread rail column */}
         <div className="flex flex-col items-center">
           {connectTop ? (
-            <span className="-mt-3.5 mb-1.5 h-3.5 w-[2px] rounded-full bg-border" aria-hidden="true" />
+            <span
+              className="-mt-3.5 mb-1.5 h-3.5 w-[2px] rounded-full bg-border"
+              aria-hidden="true"
+            />
           ) : null}
 
           <AuthorAvatar
@@ -731,6 +757,12 @@ export const ThreadCard = memo(function ThreadCard({
                 {post.author.handle}
               </Link>
 
+              <SocialVerificationBadge
+                tier={post.author.verificationTier}
+                label={post.author.verificationLabel}
+                size="xs"
+              />
+
               {post.author.verifiedStore ? (
                 <Link
                   to="/toko/$slug"
@@ -746,7 +778,7 @@ export const ThreadCard = memo(function ThreadCard({
               {post.isVerifiedBuyer ? (
                 <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-success">
                   <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>Pembeli terverifikasi</span>
+                  <span>Pembeli Terverifikasi</span>
                 </span>
               ) : null}
 
@@ -786,7 +818,10 @@ export const ThreadCard = memo(function ThreadCard({
                     <Bookmark className="size-4" />
                     {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="min-h-10 gap-2.5 rounded-xl" onSelect={handleShareClick}>
+                  <DropdownMenuItem
+                    className="min-h-10 gap-2.5 rounded-xl"
+                    onSelect={handleShareClick}
+                  >
                     <Copy className="size-4" /> Bagikan / Kartu PNG
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
@@ -845,12 +880,12 @@ export const ThreadCard = memo(function ThreadCard({
             </div>
           ) : null}
 
-          {/* Auto-DM Keyword trigger (memakai token resmi Ebrystore & ikon relevan Chat, tanpa petir/emerald liar) */}
+          {/* Auto-DM Keyword trigger bergaya kapsul iOS */}
           {post.autoDm ? (
             <button
               type="button"
               onClick={handleAutoDmShortcut}
-              className="mt-2.5 inline-flex flex-wrap items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/45 hover:bg-surface-selected/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press mt-2.5 inline-flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-surface/75 px-3.5 py-2.5 text-left text-xs text-foreground transition-colors hover:border-primary/45 hover:bg-surface-selected/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <MessagesSquare className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
               <span>
@@ -876,7 +911,11 @@ export const ThreadCard = memo(function ThreadCard({
 
           {/* Interactive Poll */}
           {post.poll ? (
-            <ThreadPollWidget postId={post.targetPostId} initialPoll={post.poll} readOnly={readOnly} />
+            <ThreadPollWidget
+              postId={post.targetPostId}
+              initialPoll={post.poll}
+              readOnly={readOnly}
+            />
           ) : null}
 
           {/* Freebie / Lead Magnet Lock Card */}
@@ -957,18 +996,18 @@ export const ThreadCard = memo(function ThreadCard({
             </p>
           ) : null}
 
-          {/* Threads action row */}
-          <div className="-ml-2 mt-2 flex flex-wrap items-center gap-0.5">
+          {/* Threads action row bergaya taktil iOS */}
+          <div className="-ml-2 mt-2.5 flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => (readOnly ? void navigate({ to: "/auth" }) : actions.onLike(post))}
               aria-label={post.viewerLiked ? "Batal suka" : "Sukai utas"}
               aria-pressed={post.viewerLiked}
               className={cn(
-                "press-scale inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "ios-press inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 post.viewerLiked
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                  : "text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400",
               )}
             >
               <Heart
@@ -998,11 +1037,13 @@ export const ThreadCard = memo(function ThreadCard({
               aria-label="Balas atau buka balasan utas"
               aria-expanded={allowInlineReplies && !focal ? repliesExpanded : undefined}
               className={cn(
-                "press-scale inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                repliesExpanded ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                "ios-press inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                repliesExpanded
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
               )}
             >
-              <MessageCircle className="size-[19px]" strokeWidth={1.9} aria-hidden="true" />
+              <MessageCircle className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
               {effectiveRepliesCount > 0 ? (
                 <span className="tabular-nums">{formatCompactCount(effectiveRepliesCount)}</span>
               ) : null}
@@ -1016,13 +1057,13 @@ export const ThreadCard = memo(function ThreadCard({
                     aria-label="Posting ulang atau kutip utas"
                     aria-pressed={post.viewerReposted}
                     className={cn(
-                      "press-scale inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "ios-press inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       post.viewerReposted
-                        ? "text-accent"
-                        : "text-muted-foreground hover:text-foreground",
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
                     )}
                   >
-                    <Repeat2 className="size-[19px]" strokeWidth={1.9} aria-hidden="true" />
+                    <Repeat2 className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
                     {totalReposts > 0 ? (
                       <span className="tabular-nums">{formatCompactCount(totalReposts)}</span>
                     ) : null}
@@ -1053,15 +1094,15 @@ export const ThreadCard = memo(function ThreadCard({
                 aria-label={post.viewerBookmarked ? "Hapus simpanan" : "Simpan utas"}
                 aria-pressed={post.viewerBookmarked}
                 className={cn(
-                  "press-scale inline-flex min-h-10 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "ios-press inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   post.viewerBookmarked
-                    ? "text-foreground"
+                    ? "bg-surface text-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <Bookmark
                   className={cn("size-[18px]", post.viewerBookmarked && "fill-current")}
-                  strokeWidth={1.9}
+                  strokeWidth={1.85}
                   aria-hidden="true"
                 />
               </button>
@@ -1071,9 +1112,9 @@ export const ThreadCard = memo(function ThreadCard({
               type="button"
               onClick={handleShareClick}
               aria-label="Bagikan tautan dan kartu utas"
-              className="press-scale inline-flex min-h-10 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Send className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
+              <Send className="size-[17px]" strokeWidth={1.85} aria-hidden="true" />
             </button>
           </div>
 
@@ -1133,13 +1174,13 @@ export const ThreadCard = memo(function ThreadCard({
                 const isLastReply = rIdx === inlineReplies.length - 1;
                 const keepRailDown = !isLastReply || !readOnly;
                 return (
-                  <div
-                    key={reply.id}
-                    className="grid grid-cols-[42px_minmax(0,1fr)] gap-3 pt-1"
-                  >
+                  <div key={reply.id} className="grid grid-cols-[42px_minmax(0,1fr)] gap-3 pt-1">
                     {/* Continuous vertical thread connector line linking parent -> each reply */}
                     <div className="flex flex-col items-center">
-                      <span className="-mt-1 mb-1 h-2.5 w-[2px] rounded-full bg-border" aria-hidden="true" />
+                      <span
+                        className="-mt-1 mb-1 h-2.5 w-[2px] rounded-full bg-border"
+                        aria-hidden="true"
+                      />
                       <AuthorAvatar
                         displayName={reply.author.displayName}
                         avatarUrl={reply.author.avatarUrl}
@@ -1162,7 +1203,14 @@ export const ThreadCard = memo(function ThreadCard({
                         >
                           {reply.author.handle}
                         </Link>
-                        {reply.author.verifiedStore ? (
+                        <SocialVerificationBadge
+                          tier={reply.author.verificationTier}
+                          label={reply.author.verificationLabel}
+                          size="xs"
+                        />
+                        {reply.author.verifiedStore &&
+                        (!reply.author.verificationTier ||
+                          reply.author.verificationTier === "none") ? (
                           <BadgeCheck
                             className="size-3.5 text-accent"
                             aria-label="Toko terverifikasi"
@@ -1187,7 +1235,11 @@ export const ThreadCard = memo(function ThreadCard({
 
                       {reply.attachedCommerce ? (
                         <div className="mt-1.5">
-                          <ThreadCommerceCard item={reply.attachedCommerce} compact readOnly={readOnly} />
+                          <ThreadCommerceCard
+                            item={reply.attachedCommerce}
+                            compact
+                            readOnly={readOnly}
+                          />
                         </div>
                       ) : null}
 
@@ -1248,14 +1300,17 @@ export const ThreadCard = memo(function ThreadCard({
                   className="grid grid-cols-[42px_minmax(0,1fr)] items-center gap-3 pt-1"
                 >
                   <div className="flex flex-col items-center">
-                    <span className="-mt-1 mb-1 h-2 w-[2px] rounded-full bg-border" aria-hidden="true" />
+                    <span
+                      className="-mt-1 mb-1 h-2 w-[2px] rounded-full bg-border"
+                      aria-hidden="true"
+                    />
                     <AuthorAvatar
                       displayName={viewer?.displayName ?? "Anda"}
                       avatarUrl={viewer?.avatarUrl ?? null}
                       size="sm"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 rounded-control border border-border bg-surface py-1 pl-3 pr-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/35">
+                  <div className="flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/85 py-1 pl-4 pr-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/35">
                     <input
                       type="text"
                       value={inlineDraft}
@@ -1272,7 +1327,7 @@ export const ThreadCard = memo(function ThreadCard({
                     <button
                       type="submit"
                       disabled={!inlineDraft.trim() || sendingInline}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {sendingInline ? (
                         <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />

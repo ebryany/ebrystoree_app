@@ -78,6 +78,7 @@ import { Route as SeeDashboardKampanyeRouteImport } from './routes/see/_dashboar
 import { Route as SeeDashboardKontenRouteImport } from './routes/see/_dashboard/konten'
 import { Route as SeeDashboardMarketingRouteImport } from './routes/see/_dashboard/marketing'
 import { Route as SeeDashboardSeoRouteImport } from './routes/see/_dashboard/seo'
+import { Route as SeeAsSocialadminRouteRouteImport } from './routes/see/as/socialadmin/route'
 import { Route as AuthenticatedAdminChatIndexRouteImport } from './routes/_authenticated/admin/chat.index'
 import { Route as AuthenticatedAdminChatIdRouteImport } from './routes/_authenticated/admin/chat.$id'
 import { Route as AuthenticatedAdminOrdersIndexRouteImport } from './routes/_authenticated/admin/orders.index'
@@ -133,6 +134,13 @@ import { Route as ApiPublicServiceMediaSplatRouteImport } from './routes/api/pub
 import { Route as ApiPublicSocialReelSplatRouteImport } from './routes/api/public/social-reel.$'
 import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$'
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
+import { Route as SeeAsSocialadminIndexRouteImport } from './routes/see/as/socialadmin/index'
+import { Route as SeeAsSocialadminCommerceRouteImport } from './routes/see/as/socialadmin/commerce'
+import { Route as SeeAsSocialadminKontenRouteImport } from './routes/see/as/socialadmin/konten'
+import { Route as SeeAsSocialadminKreatorRouteImport } from './routes/see/as/socialadmin/kreator'
+import { Route as SeeAsSocialadminModerasiRouteImport } from './routes/see/as/socialadmin/moderasi'
+import { Route as SeeAsSocialadminPengaturanRouteImport } from './routes/see/as/socialadmin/pengaturan'
+import { Route as SeeAsSocialadminVerifikasiRouteImport } from './routes/see/as/socialadmin/verifikasi'
 import { Route as ApiPublicIntegrationsJiofarmDemandRouteImport } from './routes/api/public/integrations/jiofarm/demand'
 import { Route as ApiPublicIntegrationsJiofarmLinksRouteImport } from './routes/api/public/integrations/jiofarm/links'
 import { Route as ApiPublicPaymentsWebhookSennpayyRouteImport } from './routes/api/public/payments/webhook.sennpayy'
@@ -510,6 +518,11 @@ const SeeDashboardSeoRoute = SeeDashboardSeoRouteImport.update({
   path: '/seo',
   getParentRoute: () => SeeDashboardRouteRoute,
 } as any)
+const SeeAsSocialadminRouteRoute = SeeAsSocialadminRouteRouteImport.update({
+  id: '/see/as/socialadmin',
+  path: '/see/as/socialadmin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminChatIndexRoute =
   AuthenticatedAdminChatIndexRouteImport.update({
     id: '/chat/',
@@ -834,6 +847,45 @@ const AsFebAuthAdminRoute = AsFebAuthAdminRouteImport.update({
   path: '/as/feb/auth/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SeeAsSocialadminIndexRoute = SeeAsSocialadminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SeeAsSocialadminRouteRoute,
+} as any)
+const SeeAsSocialadminCommerceRoute =
+  SeeAsSocialadminCommerceRouteImport.update({
+    id: '/commerce',
+    path: '/commerce',
+    getParentRoute: () => SeeAsSocialadminRouteRoute,
+  } as any)
+const SeeAsSocialadminKontenRoute = SeeAsSocialadminKontenRouteImport.update({
+  id: '/konten',
+  path: '/konten',
+  getParentRoute: () => SeeAsSocialadminRouteRoute,
+} as any)
+const SeeAsSocialadminKreatorRoute = SeeAsSocialadminKreatorRouteImport.update({
+  id: '/kreator',
+  path: '/kreator',
+  getParentRoute: () => SeeAsSocialadminRouteRoute,
+} as any)
+const SeeAsSocialadminModerasiRoute =
+  SeeAsSocialadminModerasiRouteImport.update({
+    id: '/moderasi',
+    path: '/moderasi',
+    getParentRoute: () => SeeAsSocialadminRouteRoute,
+  } as any)
+const SeeAsSocialadminPengaturanRoute =
+  SeeAsSocialadminPengaturanRouteImport.update({
+    id: '/pengaturan',
+    path: '/pengaturan',
+    getParentRoute: () => SeeAsSocialadminRouteRoute,
+  } as any)
+const SeeAsSocialadminVerifikasiRoute =
+  SeeAsSocialadminVerifikasiRouteImport.update({
+    id: '/verifikasi',
+    path: '/verifikasi',
+    getParentRoute: () => SeeAsSocialadminRouteRoute,
+  } as any)
 const ApiPublicIntegrationsJiofarmDemandRoute =
   ApiPublicIntegrationsJiofarmDemandRouteImport.update({
     id: '/api/public/integrations/jiofarm/demand',
@@ -897,6 +949,7 @@ export interface FileRoutesByFullPath {
   '/artikel/': typeof ArtikelIndexRoute
   '/layanan/': typeof LayananIndexRoute
   '/produk/': typeof ProdukIndexRoute
+  '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/artikel': typeof AuthenticatedAdminArtikelRoute
@@ -975,6 +1028,12 @@ export interface FileRoutesByFullPath {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
+  '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
+  '/see/as/socialadmin/kreator': typeof SeeAsSocialadminKreatorRoute
+  '/see/as/socialadmin/moderasi': typeof SeeAsSocialadminModerasiRoute
+  '/see/as/socialadmin/pengaturan': typeof SeeAsSocialadminPengaturanRoute
+  '/see/as/socialadmin/verifikasi': typeof SeeAsSocialadminVerifikasiRoute
   '/admin/chat/': typeof AuthenticatedAdminChatIndexRoute
   '/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
   '/admin/payments/': typeof AuthenticatedAdminPaymentsIndexRoute
@@ -989,6 +1048,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/po/': typeof AuthenticatedDashboardPoIndexRoute
   '/seller/chat/': typeof AuthenticatedSellerChatIndexRoute
   '/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
+  '/see/as/socialadmin/': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
@@ -1098,6 +1158,12 @@ export interface FileRoutesByTo {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
+  '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
+  '/see/as/socialadmin/kreator': typeof SeeAsSocialadminKreatorRoute
+  '/see/as/socialadmin/moderasi': typeof SeeAsSocialadminModerasiRoute
+  '/see/as/socialadmin/pengaturan': typeof SeeAsSocialadminPengaturanRoute
+  '/see/as/socialadmin/verifikasi': typeof SeeAsSocialadminVerifikasiRoute
   '/admin/chat': typeof AuthenticatedAdminChatIndexRoute
   '/admin/orders': typeof AuthenticatedAdminOrdersIndexRoute
   '/admin/payments': typeof AuthenticatedAdminPaymentsIndexRoute
@@ -1112,6 +1178,7 @@ export interface FileRoutesByTo {
   '/dashboard/po': typeof AuthenticatedDashboardPoIndexRoute
   '/seller/chat': typeof AuthenticatedSellerChatIndexRoute
   '/seller/produk': typeof AuthenticatedSellerProdukIndexRoute
+  '/see/as/socialadmin': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
@@ -1152,6 +1219,7 @@ export interface FileRoutesById {
   '/artikel/': typeof ArtikelIndexRoute
   '/layanan/': typeof LayananIndexRoute
   '/produk/': typeof ProdukIndexRoute
+  '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/artikel': typeof AuthenticatedAdminArtikelRoute
@@ -1230,6 +1298,12 @@ export interface FileRoutesById {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
+  '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
+  '/see/as/socialadmin/kreator': typeof SeeAsSocialadminKreatorRoute
+  '/see/as/socialadmin/moderasi': typeof SeeAsSocialadminModerasiRoute
+  '/see/as/socialadmin/pengaturan': typeof SeeAsSocialadminPengaturanRoute
+  '/see/as/socialadmin/verifikasi': typeof SeeAsSocialadminVerifikasiRoute
   '/_authenticated/admin/chat/': typeof AuthenticatedAdminChatIndexRoute
   '/_authenticated/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
   '/_authenticated/admin/payments/': typeof AuthenticatedAdminPaymentsIndexRoute
@@ -1244,6 +1318,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/po/': typeof AuthenticatedDashboardPoIndexRoute
   '/_authenticated/seller/chat/': typeof AuthenticatedSellerChatIndexRoute
   '/_authenticated/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
+  '/see/as/socialadmin/': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
@@ -1284,6 +1359,7 @@ export interface FileRouteTypes {
     | '/artikel/'
     | '/layanan/'
     | '/produk/'
+    | '/see/as/socialadmin'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/artikel'
@@ -1362,6 +1438,12 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/as/socialadmin/commerce'
+    | '/see/as/socialadmin/konten'
+    | '/see/as/socialadmin/kreator'
+    | '/see/as/socialadmin/moderasi'
+    | '/see/as/socialadmin/pengaturan'
+    | '/see/as/socialadmin/verifikasi'
     | '/admin/chat/'
     | '/admin/orders/'
     | '/admin/payments/'
@@ -1376,6 +1458,7 @@ export interface FileRouteTypes {
     | '/dashboard/po/'
     | '/seller/chat/'
     | '/seller/produk/'
+    | '/see/as/socialadmin/'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
     | '/api/public/payments/webhook/sennpayy'
@@ -1485,6 +1568,12 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/as/socialadmin/commerce'
+    | '/see/as/socialadmin/konten'
+    | '/see/as/socialadmin/kreator'
+    | '/see/as/socialadmin/moderasi'
+    | '/see/as/socialadmin/pengaturan'
+    | '/see/as/socialadmin/verifikasi'
     | '/admin/chat'
     | '/admin/orders'
     | '/admin/payments'
@@ -1499,6 +1588,7 @@ export interface FileRouteTypes {
     | '/dashboard/po'
     | '/seller/chat'
     | '/seller/produk'
+    | '/see/as/socialadmin'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
     | '/api/public/payments/webhook/sennpayy'
@@ -1538,6 +1628,7 @@ export interface FileRouteTypes {
     | '/artikel/'
     | '/layanan/'
     | '/produk/'
+    | '/see/as/socialadmin'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/artikel'
@@ -1616,6 +1707,12 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/as/socialadmin/commerce'
+    | '/see/as/socialadmin/konten'
+    | '/see/as/socialadmin/kreator'
+    | '/see/as/socialadmin/moderasi'
+    | '/see/as/socialadmin/pengaturan'
+    | '/see/as/socialadmin/verifikasi'
     | '/_authenticated/admin/chat/'
     | '/_authenticated/admin/orders/'
     | '/_authenticated/admin/payments/'
@@ -1630,6 +1727,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/po/'
     | '/_authenticated/seller/chat/'
     | '/_authenticated/seller/produk/'
+    | '/see/as/socialadmin/'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
     | '/api/public/payments/webhook/sennpayy'
@@ -1664,6 +1762,7 @@ export interface RootRouteChildren {
   ArtikelIndexRoute: typeof ArtikelIndexRoute
   LayananIndexRoute: typeof LayananIndexRoute
   ProdukIndexRoute: typeof ProdukIndexRoute
+  SeeAsSocialadminRouteRoute: typeof SeeAsSocialadminRouteRouteWithChildren
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiMobileV1SplatRoute: typeof ApiMobileV1SplatRoute
@@ -2172,6 +2271,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SeeDashboardSeoRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
+    '/see/as/socialadmin': {
+      id: '/see/as/socialadmin'
+      path: '/see/as/socialadmin'
+      fullPath: '/see/as/socialadmin'
+      preLoaderRoute: typeof SeeAsSocialadminRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/chat/': {
       id: '/_authenticated/admin/chat/'
       path: '/chat'
@@ -2557,6 +2663,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AsFebAuthAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/see/as/socialadmin/': {
+      id: '/see/as/socialadmin/'
+      path: '/'
+      fullPath: '/see/as/socialadmin/'
+      preLoaderRoute: typeof SeeAsSocialadminIndexRouteImport
+      parentRoute: typeof SeeAsSocialadminRouteRoute
+    }
+    '/see/as/socialadmin/commerce': {
+      id: '/see/as/socialadmin/commerce'
+      path: '/commerce'
+      fullPath: '/see/as/socialadmin/commerce'
+      preLoaderRoute: typeof SeeAsSocialadminCommerceRouteImport
+      parentRoute: typeof SeeAsSocialadminRouteRoute
+    }
+    '/see/as/socialadmin/konten': {
+      id: '/see/as/socialadmin/konten'
+      path: '/konten'
+      fullPath: '/see/as/socialadmin/konten'
+      preLoaderRoute: typeof SeeAsSocialadminKontenRouteImport
+      parentRoute: typeof SeeAsSocialadminRouteRoute
+    }
+    '/see/as/socialadmin/kreator': {
+      id: '/see/as/socialadmin/kreator'
+      path: '/kreator'
+      fullPath: '/see/as/socialadmin/kreator'
+      preLoaderRoute: typeof SeeAsSocialadminKreatorRouteImport
+      parentRoute: typeof SeeAsSocialadminRouteRoute
+    }
+    '/see/as/socialadmin/moderasi': {
+      id: '/see/as/socialadmin/moderasi'
+      path: '/moderasi'
+      fullPath: '/see/as/socialadmin/moderasi'
+      preLoaderRoute: typeof SeeAsSocialadminModerasiRouteImport
+      parentRoute: typeof SeeAsSocialadminRouteRoute
+    }
+    '/see/as/socialadmin/pengaturan': {
+      id: '/see/as/socialadmin/pengaturan'
+      path: '/pengaturan'
+      fullPath: '/see/as/socialadmin/pengaturan'
+      preLoaderRoute: typeof SeeAsSocialadminPengaturanRouteImport
+      parentRoute: typeof SeeAsSocialadminRouteRoute
+    }
+    '/see/as/socialadmin/verifikasi': {
+      id: '/see/as/socialadmin/verifikasi'
+      path: '/verifikasi'
+      fullPath: '/see/as/socialadmin/verifikasi'
+      preLoaderRoute: typeof SeeAsSocialadminVerifikasiRouteImport
+      parentRoute: typeof SeeAsSocialadminRouteRoute
+    }
     '/api/public/integrations/jiofarm/demand': {
       id: '/api/public/integrations/jiofarm/demand'
       path: '/api/public/integrations/jiofarm/demand'
@@ -2863,6 +3018,31 @@ const SeeDashboardRouteRouteChildren: SeeDashboardRouteRouteChildren = {
 const SeeDashboardRouteRouteWithChildren =
   SeeDashboardRouteRoute._addFileChildren(SeeDashboardRouteRouteChildren)
 
+interface SeeAsSocialadminRouteRouteChildren {
+  SeeAsSocialadminCommerceRoute: typeof SeeAsSocialadminCommerceRoute
+  SeeAsSocialadminKontenRoute: typeof SeeAsSocialadminKontenRoute
+  SeeAsSocialadminKreatorRoute: typeof SeeAsSocialadminKreatorRoute
+  SeeAsSocialadminModerasiRoute: typeof SeeAsSocialadminModerasiRoute
+  SeeAsSocialadminPengaturanRoute: typeof SeeAsSocialadminPengaturanRoute
+  SeeAsSocialadminVerifikasiRoute: typeof SeeAsSocialadminVerifikasiRoute
+  SeeAsSocialadminIndexRoute: typeof SeeAsSocialadminIndexRoute
+}
+
+const SeeAsSocialadminRouteRouteChildren: SeeAsSocialadminRouteRouteChildren = {
+  SeeAsSocialadminCommerceRoute: SeeAsSocialadminCommerceRoute,
+  SeeAsSocialadminKontenRoute: SeeAsSocialadminKontenRoute,
+  SeeAsSocialadminKreatorRoute: SeeAsSocialadminKreatorRoute,
+  SeeAsSocialadminModerasiRoute: SeeAsSocialadminModerasiRoute,
+  SeeAsSocialadminPengaturanRoute: SeeAsSocialadminPengaturanRoute,
+  SeeAsSocialadminVerifikasiRoute: SeeAsSocialadminVerifikasiRoute,
+  SeeAsSocialadminIndexRoute: SeeAsSocialadminIndexRoute,
+}
+
+const SeeAsSocialadminRouteRouteWithChildren =
+  SeeAsSocialadminRouteRoute._addFileChildren(
+    SeeAsSocialadminRouteRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -2891,6 +3071,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArtikelIndexRoute: ArtikelIndexRoute,
   LayananIndexRoute: LayananIndexRoute,
   ProdukIndexRoute: ProdukIndexRoute,
+  SeeAsSocialadminRouteRoute: SeeAsSocialadminRouteRouteWithChildren,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiMobileV1SplatRoute: ApiMobileV1SplatRoute,

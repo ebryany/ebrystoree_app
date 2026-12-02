@@ -36,6 +36,8 @@ export type AdminNavItem = {
   exact?: boolean;
   /** false = modul belum tersedia, ditampilkan sebagai roadmap item nonaktif */
   available: boolean;
+  /** true = hanya tampil dan hanya boleh dibuka oleh role super_admin */
+  superAdminOnly?: boolean;
   /** Kunci badge notifikasi/antrean real-time pada sidebar admin */
   badgeKey?: AdminBadgeKey;
 };
@@ -53,6 +55,20 @@ export const adminNav: AdminNavGroup[] = [
         permission: "admin.dashboard.view",
         exact: true,
         available: true,
+      },
+    ],
+  },
+  {
+    label: "Social Media",
+    items: [
+      {
+        to: "/see/as/socialadmin",
+        label: "Social Admin (Teras)",
+        icon: ShieldCheck,
+        permission: "super_admin.required",
+        available: true,
+        superAdminOnly: true,
+        badgeKey: "socialReports",
       },
     ],
   },

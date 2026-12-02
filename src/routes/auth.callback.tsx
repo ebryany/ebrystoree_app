@@ -14,15 +14,6 @@ import { safeUserNextPath } from "@/lib/utils";
  * Alur: Google -> Supabase /auth/v1/callback -> halaman ini dengan ?code=.
  * Halaman ini menukar code menjadi session (PKCE), lalu mengarahkan pengguna
  * ke tujuan semula.
- *
- * Keamanan:
- * - `next` hanya diterima bila berupa path internal ("/..." tapi bukan "//"),
- *   supaya tidak menjadi open redirect ke domain lain.
- * - Code ditukar oleh Supabase SDK; tidak ada token yang dibaca dari URL
- *   secara manual, jadi tidak ada token yang bisa disuntikkan lewat query.
- * - Tidak ada pembuatan profil manual di sini. Profile/role tetap dibuat oleh
- *   trigger database yang sama dengan login email/password, sehingga user
- *   Google tidak mendapat peran tambahan.
  */
 export const Route = createFileRoute("/auth/callback")({
   ssr: false,
@@ -38,7 +29,7 @@ export const Route = createFileRoute("/auth/callback")({
     };
   },
   head: () => ({
-    meta: [{ title: "Menyelesaikan masuk — Ebrystore" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Menyelesaikan masuk | Ebrystore" }, { name: "robots", content: "noindex" }],
   }),
   component: AuthCallback,
 });
@@ -53,7 +44,6 @@ function AuthCallback() {
     let cancelled = false;
 
     async function finish() {
-      // Provider menolak atau pengguna membatalkan consent.
       if (oauthError) {
         setFailed("Masuk dengan Google dibatalkan.");
         return;
@@ -88,8 +78,6 @@ function AuthCallback() {
         return;
       }
 
-      // Session sudah tersimpan oleh SDK. Arahkan ke tujuan semula, atau
-      // dashboard sebagai default.
       navigate({ to: next || "/dashboard", replace: true });
     }
 
@@ -101,27 +89,34 @@ function AuthCallback() {
 
   return (
     <PageShell>
-      <div className="bg-surface">
-        <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col justify-center px-4 py-12">
-          <section className="rounded-xl border border-border bg-card p-6 text-center shadow-card">
+      <div className="bg-background">
+        <div className="mx-auto flex min-h-[65vh] w-full max-w-md flex-col justify-center px-4 py-16">
+          <section className="border-y border-border/80 py-10 text-center">
             {failed ? (
               <>
-                <h1 className="text-lg font-bold text-foreground">Gagal masuk</h1>
-                <p className="mt-2 text-sm text-muted-foreground">{failed}</p>
-                <Button asChild className="mt-5 min-h-11 w-full">
+                <p className="font-mono text-xs uppercase tracking-[0.14em] text-destructive">
+                  Autentikasi gagal
+                </p>
+                <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-foreground">
+                  Tidak dapat masuk
+                </h1>
+                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{failed}</p>
+                <Button asChild className="mt-6 min-h-11 w-full font-semibold">
                   <a href="/auth">Kembali ke halaman masuk</a>
                 </Button>
               </>
             ) : (
               <>
-                <h1 className="text-lg font-bold text-foreground">Menyelesaikan masuk</h1>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Sebentar, kami menyiapkan sesi Anda.
-                </p>
                 <div
-                  className="mx-auto mt-5 size-6 animate-spin rounded-full border-2 border-border border-t-accent motion-reduce:animate-none"
+                  className="mx-auto size-6 animate-spin rounded-full border-2 border-border border-t-primary motion-reduce:animate-none"
                   aria-hidden="true"
                 />
+                <h1 className="mt-5 font-display text-xl font-semibold tracking-tight text-foreground">
+                  Menyelesaikan masuk
+                </h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Sebentar, kami menyiapkan sesi akun Anda.
+                </p>
                 <span className="sr-only" role="status">
                   Memproses masuk dengan Google
                 </span>

@@ -36,6 +36,25 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
         if (!fallbackMime) return new Response("Not found", { status: 404 });
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+        // Block playback immediately if the linked Reel post was deleted or taken down by moderation.
+        const publicVideoUrl = `/api/public/social-reel/${path}`;
+        const { data: linkedPosts } = await (supabaseAdmin as any)
+          .from("social_posts")
+          .select("id, deleted_at")
+          .eq("video_url", publicVideoUrl)
+          .limit(5);
+        if (
+          Array.isArray(linkedPosts) &&
+          linkedPosts.length > 0 &&
+          linkedPosts.every((row: { deleted_at?: string | null }) => Boolean(row.deleted_at))
+        ) {
+          return new Response("Not found", {
+            status: 404,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
+
         const { data: signed, error } = await (supabaseAdmin as any).storage
           .from("social-reels")
           .createSignedUrl(path, 120);
@@ -54,7 +73,7 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
         const headers = new Headers();
         headers.set("Content-Type", upstream.headers.get("content-type") || fallbackMime);
         headers.set("Accept-Ranges", "bytes");
-        headers.set("Cache-Control", "public, max-age=3600");
+        headers.set("Cache-Control", "public, max-age=300");
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
 

@@ -6,11 +6,7 @@ import { toast } from "sonner";
 import { ImageOff } from "lucide-react";
 
 import { ImageUploader } from "@/components/admin/image-uploader";
-import {
-  SellerField,
-  SellerPageHeader,
-  SellerSectionCard,
-} from "@/components/seller/seller-ui";
+import { SellerField, SellerPageHeader, SellerSectionCard } from "@/components/seller/seller-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -121,7 +117,7 @@ function NewProduct() {
   }
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-6">
       <SellerPageHeader
         title="Tambah Produk Digital"
         description="Isi informasi produk, periksa pratinjau kartu katalog, lalu unggah file dan ajukan moderasi."
@@ -129,8 +125,8 @@ function NewProduct() {
         backLabel="Kembali ke daftar produk"
       />
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <form className="min-w-0 space-y-5" onSubmit={submit} noValidate>
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form className="min-w-0 space-y-8" onSubmit={submit} noValidate>
           <SellerSectionCard
             title="1. Informasi produk"
             description="Detail utama yang dibaca pembeli saat menemukan produk Anda di katalog."
@@ -271,17 +267,17 @@ function NewProduct() {
                   inputMode="numeric"
                   placeholder="35.000"
                   aria-invalid={errors.discount ? "true" : "false"}
-                  aria-describedby={
-                    errors.discount ? "np-disc-hint np-disc-error" : "np-disc-hint"
-                  }
+                  aria-describedby={errors.discount ? "np-disc-hint np-disc-error" : "np-disc-hint"}
                   className="seller-field-control min-h-11 tabular-nums"
                 />
               </SellerField>
             </div>
             {priceNumber > 0 ? (
-              <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-sm tabular-nums text-muted-foreground">
+              <p className="mt-3 border-l-2 border-primary py-1 pl-3 text-sm tabular-nums text-muted-foreground">
                 Harga tampil di katalog:{" "}
-                <strong className="font-bold text-price">{formatRupiah(finalPrice)}</strong>
+                <strong className="font-semibold text-foreground">
+                  {formatRupiah(finalPrice)}
+                </strong>
               </p>
             ) : null}
           </SellerSectionCard>
@@ -291,11 +287,13 @@ function NewProduct() {
             description="Atur batas unduhan, masa berlaku akses, dan thumbnail katalog produk."
             headingId="np-access-heading"
             footer={
-              <div className="px-4 py-3.5 sm:px-5">
-                <Button type="submit" className="min-h-11 w-full" disabled={mutation.isPending}>
-                  {mutation.isPending ? "Membuat produk..." : "Simpan produk & lanjut atur file"}
-                </Button>
-              </div>
+              <Button
+                type="submit"
+                className="min-h-11 w-full rounded-lg sm:w-auto"
+                disabled={mutation.isPending}
+              >
+                {mutation.isPending ? "Membuat produk..." : "Simpan produk & lanjut atur file"}
+              </Button>
             }
           >
             <div className="space-y-4">
@@ -376,19 +374,22 @@ function NewProduct() {
         </form>
 
         <aside
-          className="min-w-0 space-y-3 lg:sticky lg:top-24 lg:self-start"
+          className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start lg:border-l lg:border-border/80 lg:pl-8"
           aria-label="Pratinjau kartu katalog"
         >
           <SellerSectionCard
             title="Pratinjau pembeli"
             description="Tampilan kartu produk di katalog Ebrystore."
             headingId="np-preview-heading"
-            bodyClassName="p-3"
           >
-            <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
-              <div className="relative aspect-[4/3] overflow-hidden border-b border-border bg-surface-selected">
+            <div className="overflow-hidden rounded-xl border border-border/80 bg-background">
+              <div className="relative aspect-[4/3] overflow-hidden border-b border-border/80 bg-surface">
                 {thumbnailRenderable ? (
-                  <img src={thumbnailUrl.trim()} alt="" className="block h-full w-full object-cover object-center" />
+                  <img
+                    src={thumbnailUrl.trim()}
+                    alt=""
+                    className="block h-full w-full object-cover object-center"
+                  />
                 ) : (
                   <span className="grid size-full place-items-center text-muted-foreground">
                     <ImageOff className="size-6" aria-hidden="true" />
@@ -396,14 +397,14 @@ function NewProduct() {
                 )}
               </div>
               <div className="space-y-1.5 p-3.5">
-                <p className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-foreground">
+                <p className="line-clamp-2 min-h-[2.5rem] font-display text-sm font-semibold text-foreground">
                   {previewName}
                 </p>
                 {previewShort ? (
                   <p className="line-clamp-2 text-xs text-muted-foreground">{previewShort}</p>
                 ) : null}
                 {finalPrice > 0 ? (
-                  <p className="flex items-baseline gap-1.5 pt-1 text-sm font-bold tabular-nums text-price">
+                  <p className="flex items-baseline gap-1.5 pt-1 font-display text-sm font-semibold tabular-nums text-foreground">
                     <span>{formatRupiah(finalPrice)}</span>
                     {discountValid ? (
                       <span className="text-xs font-normal text-muted-foreground line-through">

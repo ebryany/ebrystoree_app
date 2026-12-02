@@ -125,7 +125,7 @@ export function MarketplaceServiceCatalog() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-6">
       <SellerMobileSegment
         ariaLabel="Pilih katalog toko"
         items={[
@@ -141,7 +141,7 @@ export function MarketplaceServiceCatalog() {
           <>
             {data?.categories.length && editing === undefined ? (
               <Button
-                className="min-h-11"
+                className="min-h-11 rounded-lg"
                 onClick={() => {
                   setFeedback("");
                   setEditing(null);
@@ -153,7 +153,7 @@ export function MarketplaceServiceCatalog() {
             ) : null}
             <Button
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-lg"
               disabled={isFetching}
               onClick={() => void refetch()}
             >
@@ -167,23 +167,23 @@ export function MarketplaceServiceCatalog() {
         }
       />
 
-      <details className="group rounded-[var(--radius-panel)] border border-border bg-card text-sm">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <Info className="size-4 shrink-0 text-accent" aria-hidden="true" />
+      <details className="group border-y border-border/80 text-sm">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="flex-1 font-medium">Aturan tayang &amp; edit jasa</span>
           <ChevronDown
             className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
             aria-hidden="true"
           />
         </summary>
-        <p className="border-t border-border px-4 py-3 leading-relaxed text-muted-foreground">
+        <p className="border-t border-border/70 py-3 leading-relaxed text-muted-foreground">
           Jasa yang disetujui dapat dipesan selama toko dan kategori aktif serta checkout diaktifkan
           admin. Mengedit jasa mengembalikannya ke draft; arsip menghapusnya dari katalog. Pesanan
           yang sudah dibuat tetap mengikuti kesepakatan tersimpan.
         </p>
       </details>
 
-      <div className="border-b border-border pb-1">
+      <div className="border-b border-border/80 pb-1">
         <SellerFilterTabs<TabKey>
           ariaLabel="Filter status jasa"
           value={tab}
@@ -327,12 +327,12 @@ function ServiceCard({
   return (
     <article
       className={cn(
-        "flex flex-col overflow-hidden rounded-2xl border border-border bg-card",
+        "flex flex-col overflow-hidden rounded-xl border border-border/80 bg-background",
         index >= 4 && "cv-card",
       )}
     >
-      {/* Kartu grid: media di atas, info, lalu aksi di bawah. */}
-      <span className="relative grid aspect-[16/9] place-items-center overflow-hidden bg-surface-selected">
+      {/* Baris grid katalog: media datar, informasi jasa, lalu aksi. */}
+      <span className="relative grid aspect-[16/9] place-items-center overflow-hidden border-b border-border/80 bg-surface">
         {listing.media[0]?.kind === "image" ? (
           <img
             src={optimizedMediaUrl(serviceMediaUrl(listing.media[0].path), 480)}
@@ -344,24 +344,24 @@ function ServiceCard({
         ) : listing.media[0] ? (
           <Video className="size-7 text-muted-foreground" aria-hidden="true" />
         ) : (
-          <FileText className="size-7 text-accent" aria-hidden="true" />
+          <FileText className="size-7 text-muted-foreground" aria-hidden="true" />
         )}
-        <span className="absolute left-2 top-2">
+        <span className="absolute left-2.5 top-2.5">
           <StatusPill
             value={listing.status}
             kind="raw"
             label={marketplaceServiceStatusLabels[listing.status]}
-            className="bg-card px-2 py-0.5 text-[11px]"
+            className="bg-background/95 px-2 py-0.5 text-[11px]"
           />
         </span>
       </span>
 
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="min-w-0 space-y-1">
-          <h2 className="line-clamp-2 break-words text-sm font-semibold leading-snug">
+          <h2 className="line-clamp-2 break-words font-display text-sm font-semibold leading-snug tracking-tight text-foreground">
             {listing.name}
           </h2>
-          <p className="text-base font-bold tabular-nums text-price">
+          <p className="font-display text-base font-semibold tabular-nums text-foreground">
             {formatRupiah(listing.price)}
           </p>
           <p className="text-xs tabular-nums text-muted-foreground">
@@ -374,7 +374,7 @@ function ServiceCard({
             <Button
               variant="outline"
               size="sm"
-              className="min-h-10"
+              className="min-h-10 rounded-lg"
               disabled={mutationPending}
               onClick={onEdit}
             >
@@ -385,7 +385,7 @@ function ServiceCard({
             <Button
               variant="outline"
               size="sm"
-              className="min-h-10"
+              className="min-h-10 rounded-lg"
               disabled={mutationPending}
               onClick={onSubmit}
             >
@@ -396,7 +396,7 @@ function ServiceCard({
             <Button
               variant="outline"
               size="sm"
-              className="min-h-10"
+              className="min-h-10 rounded-lg"
               disabled={mutationPending}
               onClick={onArchive}
             >
@@ -405,32 +405,37 @@ function ServiceCard({
           ) : null}
         </div>
 
-      {/* Catatan moderator */}
-      {listing.moderation_note ? (
-        <div className="rounded-lg border-l-2 border-warning bg-warning/5 px-3 py-2">
-          <p className="text-xs font-semibold text-warning-foreground">Catatan moderator</p>
-          <p className="mt-0.5 break-words text-sm">{listing.moderation_note}</p>
-        </div>
-      ) : null}
+        {/* Catatan moderator */}
+        {listing.moderation_note ? (
+          <div className="border-l-2 border-warning py-1 pl-3">
+            <p className="text-xs font-semibold text-warning-foreground">Catatan moderator</p>
+            <p className="mt-0.5 break-words text-sm text-muted-foreground">
+              {listing.moderation_note}
+            </p>
+          </div>
+        ) : null}
 
-      {/* Collapsible agreement */}
-      <button
-        onClick={() => setOpen(!open)}
-        type="button"
-        aria-expanded={open}
-        className="flex min-h-11 w-full items-center gap-2 border-t border-border text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <ChevronDown
-          className={cn("size-4 shrink-0 transition-transform duration-200", open && "rotate-180")}
-          aria-hidden="true"
-        />
-        Lihat agreement draft
-      </button>
-      {open ? (
-        <div className="overflow-hidden">
-          <ServiceAgreement listing={listing} />
-        </div>
-      ) : null}
+        {/* Collapsible agreement */}
+        <button
+          onClick={() => setOpen(!open)}
+          type="button"
+          aria-expanded={open}
+          className="flex min-h-11 w-full items-center gap-2 border-t border-border/70 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+            aria-hidden="true"
+          />
+          Lihat agreement draft
+        </button>
+        {open ? (
+          <div className="overflow-hidden">
+            <ServiceAgreement listing={listing} />
+          </div>
+        ) : null}
       </div>
     </article>
   );

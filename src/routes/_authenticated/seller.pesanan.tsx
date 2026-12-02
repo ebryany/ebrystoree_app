@@ -89,7 +89,7 @@ function SellerOrders() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-6">
       <SellerMobileSegment
         ariaLabel="Pilih jenis pesanan"
         items={[
@@ -100,11 +100,11 @@ function SellerOrders() {
 
       <SellerPageHeader
         title="Pesanan Produk"
-        description="Urutkan kerja mulai dari tab Perlu tindakan; rincian status dana tersedia di tiap kartu pesanan."
+        description="Urutkan kerja mulai dari tab Perlu tindakan; rincian status dana tersedia di tiap baris pesanan."
         actions={
           <Button
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-lg"
             disabled={query.isFetching}
             onClick={() => void query.refetch()}
           >
@@ -117,64 +117,68 @@ function SellerOrders() {
         }
       />
 
-      {/* Tab status sebagai kotak angka: jumlah tiap status terlihat sekaligus. */}
-      <div
-        role="tablist"
-        aria-label="Filter status pesanan"
-        data-cols="4"
-        className="seller-queue-grid overflow-hidden rounded-[var(--radius-panel)] border border-border shadow-[var(--elev-1)]"
-      >
-        {TABS.map((entry) => {
-          const active = tab === entry.key;
-          // Tab "Semua" tidak punya countKey; jumlahnya diambil dari total saat tab aktif.
-          const count = entry.countKey
-            ? data?.counts?.[entry.countKey]
-            : active
-              ? data?.total
-              : undefined;
-          const urgent = entry.key !== "all" && entry.key !== "awaiting_receipt" && (count ?? 0) > 0;
-          return (
-            <button
-              key={entry.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => switchTab(entry.key)}
-              className={cn(
-                "seller-queue-tab flex min-h-[74px] flex-col items-start justify-between gap-1.5 bg-card p-3 text-left transition-colors hover:bg-surface active:bg-surface sm:min-h-[88px] sm:gap-2 sm:p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                active && "bg-surface-selected hover:bg-surface-selected",
-              )}
-            >
-              <span
+      {/* Tab status sebagai strip metrik 1px hairline tanpa kotak mengambang. */}
+      <div className="space-y-2.5">
+        <div
+          role="tablist"
+          aria-label="Filter status pesanan"
+          data-cols="4"
+          className="seller-queue-grid border-y border-border/80"
+        >
+          {TABS.map((entry) => {
+            const active = tab === entry.key;
+            // Tab "Semua" tidak punya countKey; jumlahnya diambil dari total saat tab aktif.
+            const count = entry.countKey
+              ? data?.counts?.[entry.countKey]
+              : active
+                ? data?.total
+                : undefined;
+            const urgent =
+              entry.key !== "all" && entry.key !== "awaiting_receipt" && (count ?? 0) > 0;
+            return (
+              <button
+                key={entry.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => switchTab(entry.key)}
                 className={cn(
-                  "text-xl font-bold leading-none tabular-nums sm:text-2xl",
-                  urgent ? "text-destructive" : "text-foreground",
+                  "seller-queue-tab flex min-h-[76px] flex-col items-start justify-between gap-1.5 bg-background px-3.5 py-3.5 text-left transition-colors hover:bg-surface/65 active:bg-surface sm:min-h-[88px] sm:gap-2 sm:px-4 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  active && "bg-surface/80 hover:bg-surface/80",
                 )}
               >
-                {typeof count === "number" ? count.toLocaleString("id-ID") : "-"}
-              </span>
-              <span
-                className={cn(
-                  "text-xs",
-                  active ? "font-semibold text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {entry.label}
-              </span>
-            </button>
-          );
-        })}
+                <span
+                  className={cn(
+                    "font-display text-xl font-semibold leading-none tracking-tight tabular-nums sm:text-2xl",
+                    urgent ? "text-destructive" : "text-foreground",
+                  )}
+                >
+                  {typeof count === "number" ? count.toLocaleString("id-ID") : "-"}
+                </span>
+                <span
+                  className={cn(
+                    "text-xs",
+                    active ? "font-semibold text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {entry.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">{TABS.find((t) => t.key === tab)?.hint}</p>
       </div>
-      <p className="text-xs text-muted-foreground">{TABS.find((t) => t.key === tab)?.hint}</p>
 
       {query.isPending ? (
-        <div className="space-y-3" role="status" aria-label="Memuat pesanan">
+        <div
+          className="divide-y divide-border/80 border-y border-border/80"
+          role="status"
+          aria-label="Memuat pesanan"
+        >
           <span className="sr-only">Memuat pesanan...</span>
           {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="animate-pulse rounded-[var(--radius-panel)] border border-border bg-card p-4 motion-reduce:animate-none"
-            >
+            <div key={i} className="animate-pulse py-5 motion-reduce:animate-none">
               <div className="h-4 w-40 rounded bg-muted" />
               <div className="mt-3 h-3 w-64 rounded bg-muted" />
               <div className="mt-3 h-3 w-48 rounded bg-muted" />
@@ -190,7 +194,11 @@ function SellerOrders() {
           description={tab === "all" ? undefined : "Buka tab Semua untuk melihat riwayat pesanan."}
           action={
             tab === "all" ? undefined : (
-              <Button variant="outline" className="min-h-11" onClick={() => switchTab("all")}>
+              <Button
+                variant="outline"
+                className="min-h-11 rounded-lg"
+                onClick={() => switchTab("all")}
+              >
                 Lihat semua pesanan
               </Button>
             )
@@ -200,7 +208,10 @@ function SellerOrders() {
         <>
           <section
             aria-label="Daftar pesanan"
-            className={cn("space-y-3 transition-opacity", query.isPlaceholderData && "opacity-60")}
+            className={cn(
+              "divide-y divide-border/80 border-t border-border/80 transition-opacity",
+              query.isPlaceholderData && "opacity-60",
+            )}
           >
             {items.map((row, index) => (
               <SellerOrderCard
@@ -211,14 +222,14 @@ function SellerOrders() {
               />
             ))}
           </section>
-          <footer className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <footer className="flex flex-col gap-3 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs tabular-nums text-muted-foreground">
               {data.total} pesanan · Halaman {page} dari {totalPages}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:flex">
               <Button
                 variant="outline"
-                className="min-h-11"
+                className="min-h-11 rounded-lg"
                 disabled={page === 1 || query.isFetching}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
@@ -226,7 +237,7 @@ function SellerOrders() {
               </Button>
               <Button
                 variant="outline"
-                className="min-h-11"
+                className="min-h-11 rounded-lg"
                 disabled={page >= totalPages || query.isFetching}
                 onClick={() => setPage((p) => p + 1)}
               >

@@ -6,11 +6,7 @@ import { toast } from "sonner";
 import { ExternalLink, ImagePlus, Loader2, Store } from "lucide-react";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
-import {
-  SellerField,
-  SellerPageHeader,
-  SellerSectionCard,
-} from "@/components/seller/seller-ui";
+import { SellerField, SellerPageHeader, SellerSectionCard } from "@/components/seller/seller-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -206,13 +202,13 @@ function SellerSettings() {
   if (!store) return <AdminError message="Toko tidak ditemukan." />;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       <SellerPageHeader
         title="Pengaturan Toko"
         description={`Perbarui tampilan etalase publik dan informasi kontak untuk alamat tetap /toko/${store.slug}.`}
         actions={
           store.status === "active" ? (
-            <Button asChild variant="outline" className="min-h-11">
+            <Button asChild variant="outline" className="min-h-11 rounded-lg">
               <Link to="/toko/$slug" params={{ slug: store.slug }}>
                 <ExternalLink className="size-4" aria-hidden="true" />
                 Lihat etalase
@@ -227,40 +223,45 @@ function SellerSettings() {
         title="Pratinjau header etalase"
         description="Perubahan tampil langsung di bawah ini. Klik Simpan perubahan agar diterapkan ke halaman publik."
         headingId="preview-store-heading"
-        bodyClassName="p-0"
       >
-        <div className="relative h-28 w-full overflow-hidden bg-hero-gradient sm:h-36">
-          {bannerUrl ? (
-            <img
-              src={bannerUrl}
-              alt=""
-              className="size-full object-cover"
-              style={{ objectPosition: `50% ${bannerPosition}%` }}
-            />
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-end gap-3.5 px-4 pb-4 sm:px-5">
-          <span className="-mt-8 block h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-card bg-surface-selected text-accent shadow-[var(--elev-1)] sm:-mt-10 sm:h-20 sm:w-20">
-            {logoUrl ? (
-              <img src={logoUrl} alt="" className="block h-full w-full object-cover object-center" />
-            ) : (
-              <span className="grid h-full w-full place-items-center">
-                <Store className="size-7 sm:size-8" aria-hidden="true" />
-              </span>
-            )}
-          </span>
-          <div className="min-w-0 flex-1 pt-2">
-            <p className="truncate font-display text-base font-bold text-foreground">
-              {name.trim() || store.name}
-            </p>
-            <p className="truncate font-mono text-xs text-muted-foreground">/toko/{store.slug}</p>
+        <div className="overflow-hidden rounded-xl border border-border/80 bg-background">
+          <div className="ebry-saas-hero-wash relative h-28 w-full overflow-hidden border-b border-border/70 bg-surface sm:h-36">
+            {bannerUrl ? (
+              <img
+                src={bannerUrl}
+                alt=""
+                className="size-full object-cover"
+                style={{ objectPosition: `50% ${bannerPosition}%` }}
+              />
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-end gap-3.5 px-4 pb-4 sm:px-5">
+            <span className="-mt-8 block h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-background bg-surface text-foreground sm:-mt-10 sm:h-20 sm:w-20">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt=""
+                  className="block h-full w-full object-cover object-center"
+                />
+              ) : (
+                <span className="grid h-full w-full place-items-center text-muted-foreground">
+                  <Store className="size-7 sm:size-8" aria-hidden="true" />
+                </span>
+              )}
+            </span>
+            <div className="min-w-0 flex-1 pt-2">
+              <p className="truncate font-display text-base font-semibold text-foreground">
+                {name.trim() || store.name}
+              </p>
+              <p className="truncate font-mono text-xs text-muted-foreground">/toko/{store.slug}</p>
+            </div>
           </div>
         </div>
       </SellerSectionCard>
 
       <form
         noValidate
-        className="space-y-5"
+        className="space-y-8"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim().length < 3) {
@@ -297,7 +298,7 @@ function SellerSettings() {
           </div>
 
           {bannerUrl ? (
-            <div className="mt-5 space-y-1.5 border-t border-border pt-4">
+            <div className="mt-5 space-y-1.5 border-t border-border/80 pt-4">
               <div className="flex items-baseline justify-between gap-2">
                 <Label htmlFor="banner-fokus">Titik fokus banner (vertikal)</Label>
                 <span className="text-xs font-semibold tabular-nums text-foreground">
@@ -314,7 +315,7 @@ function SellerSettings() {
                 max={100}
                 value={bannerPosition}
                 onChange={(e) => setBannerPosition(Number(e.target.value))}
-                className="h-11 w-full accent-accent"
+                className="h-11 w-full accent-primary"
               />
             </div>
           ) : null}
@@ -326,14 +327,14 @@ function SellerSettings() {
           icon={Store}
           headingId="identity-store-heading"
           footer={
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
                 Alamat URL <span className="font-mono text-foreground">/toko/{store.slug}</span>{" "}
                 bersifat tetap.
               </p>
               <Button
                 type="submit"
-                className="min-h-11 w-full sm:w-auto"
+                className="min-h-11 w-full rounded-lg sm:w-auto"
                 disabled={mutation.isPending}
               >
                 {mutation.isPending ? "Menyimpan..." : "Simpan perubahan"}

@@ -190,7 +190,8 @@ export function SellerOnboarding() {
   const previewName = name.trim() || "Nama Toko Anda";
   const previewSlug = effectiveSlug || "nama-toko";
   const previewDesc =
-    description.trim() || "Deskripsi singkat toko dan produk digital yang Anda tawarkan akan tampil di sini.";
+    description.trim() ||
+    "Deskripsi singkat toko dan produk digital yang Anda tawarkan akan tampil di sini.";
   const initials = previewName
     .split(/\s+/)
     .slice(0, 2)
@@ -198,7 +199,7 @@ export function SellerOnboarding() {
     .join("");
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-6 sm:space-y-8">
       <SellerPageHeader
         title="Ajukan Toko Seller"
         description="Daftarkan toko Anda untuk menjual produk digital dan jasa di Ebrystore. Semua pengajuan diverifikasi admin sebelum tayang."
@@ -206,10 +207,10 @@ export function SellerOnboarding() {
       />
 
       {/* Mobile (< sm): ringkasan mekanisme dilipat agar input pertama langsung muncul di atas layar. */}
-      <details className="group rounded-[var(--radius-panel)] border border-border bg-card text-xs text-muted-foreground sm:hidden">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+      <details className="group border-y border-border/80 text-xs text-muted-foreground sm:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-2">
-            <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden="true" />
+            <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
             Mekanisme jualan &amp; pencairan saldo
           </span>
           <ChevronDown
@@ -217,10 +218,10 @@ export function SellerOnboarding() {
             aria-hidden="true"
           />
         </summary>
-        <ul className="space-y-2.5 border-t border-border px-3.5 py-3">
+        <ul className="space-y-3 border-t border-border/70 py-3">
           {SELLER_FACTS.map((item) => (
             <li key={item.title} className="flex items-start gap-2.5">
-              <item.icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+              <item.icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
               <div>
                 <p className="font-semibold text-foreground">{item.title}</p>
                 <p className="mt-0.5 leading-relaxed">{item.detail}</p>
@@ -230,35 +231,30 @@ export function SellerOnboarding() {
         </ul>
       </details>
 
-      {/* Tablet & desktop (sm+): 3 ringkasan mekanisme nyata platform. */}
-      <div className="hidden gap-3 sm:grid sm:grid-cols-3">
+      {/* Tablet & desktop (sm+): 3 ringkasan mekanisme nyata platform dalam strip hairline 1px. */}
+      <div className="hidden gap-px border-y border-border/80 bg-border/80 sm:grid sm:grid-cols-3">
         {SELLER_FACTS.map((item) => (
-          <div
-            key={item.title}
-            className="flex items-start gap-3 rounded-[var(--radius-panel)] border border-border bg-card p-3.5"
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-selected text-accent">
-              <item.icon className="size-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">{item.title}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
-            </div>
+          <div key={item.title} className="bg-background p-4">
+            <item.icon className="size-4 text-primary" aria-hidden="true" />
+            <p className="mt-2.5 text-sm font-semibold text-foreground">{item.title}</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
           </div>
         ))}
       </div>
 
-      {/* Mobile & tablet (< lg): kartu pratinjau ringkas di atas form agar perubahan nama & URL langsung terlihat. */}
+      {/* Mobile & tablet (< lg): strip pratinjau ringkas di atas form agar perubahan nama & URL langsung terlihat. */}
       <div
         aria-label="Pratinjau ringkas toko"
-        className="flex items-center gap-3 rounded-[var(--radius-panel)] border border-border bg-card p-3 shadow-[var(--elev-1)] lg:hidden"
+        className="flex items-center gap-3 border-y border-border/80 py-3 lg:hidden"
       >
-        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-surface-selected font-display text-sm font-bold text-accent">
-          {initials || <Store className="size-5" aria-hidden="true" />}
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border/80 bg-surface font-display text-sm font-semibold text-foreground">
+          {initials || <Store className="size-4 text-muted-foreground" aria-hidden="true" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-bold text-foreground">{previewName}</p>
-          <p className="truncate font-mono text-[11px] text-accent">/toko/{previewSlug}</p>
+          <p className="truncate font-display text-sm font-semibold text-foreground">
+            {previewName}
+          </p>
+          <p className="truncate font-mono text-[11px] text-primary">/toko/{previewSlug}</p>
         </div>
         <StatusPill value="waiting" kind="raw" label="Pratinjau" />
       </div>
@@ -268,8 +264,8 @@ export function SellerOnboarding() {
         {liveAnnouncement}
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(310px,0.8fr)]">
-        <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-5">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(310px,0.8fr)]">
+        <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-8">
           <SellerSectionCard
             title="1. Identitas toko"
             description="Nama dan tautan ini menjadi alamat publik etalase toko Anda."
@@ -426,10 +422,10 @@ export function SellerOnboarding() {
             </div>
           </SellerSectionCard>
 
-          <div className="rounded-[var(--radius-panel)] border border-border bg-card p-4 sm:p-5">
+          <div className="border-t border-border/80 pt-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-                <Clock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                <Clock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span>
                   Dengan mengirim formulir ini, pengajuan Anda masuk ke antrean peninjauan admin.
                   Status bisa dipantau langsung di halaman ini.
@@ -437,7 +433,7 @@ export function SellerOnboarding() {
               </p>
               <Button
                 type="submit"
-                className="min-h-11 w-full shrink-0 px-6 sm:w-auto"
+                className="min-h-11 w-full shrink-0 rounded-lg px-6 sm:w-auto"
                 disabled={mutation.isPending}
               >
                 {mutation.isPending ? "Mengirim pengajuan..." : "Ajukan toko sekarang"}
@@ -447,56 +443,65 @@ export function SellerOnboarding() {
         </form>
 
         {/* Kolom kanan: Pratinjau etalase penuh (desktop) + alur verifikasi nyata. */}
-        <aside className="min-w-0 space-y-4 lg:sticky lg:top-24" aria-label="Pratinjau dan alur aktivasi">
+        <aside
+          className="min-w-0 space-y-8 lg:sticky lg:top-24 lg:border-l lg:border-border/80 lg:pl-8"
+          aria-label="Pratinjau dan alur aktivasi"
+        >
           <SellerSectionCard
             title="Pratinjau etalase toko"
             description="Tampilan awal identitas toko yang akan dilihat pembeli."
             headingId="apply-preview-heading"
             className="hidden lg:block"
-            bodyClassName="p-0"
           >
-            <div className="bg-hero-gradient h-20 w-full" aria-hidden="true" />
-            <div className="px-4 pb-4">
-              <div className="-mt-7 flex items-end justify-between gap-3">
-                <span className="grid size-14 shrink-0 place-items-center rounded-xl border-2 border-card bg-surface-selected font-display text-base font-bold text-accent shadow-[var(--elev-1)]">
-                  {initials || <Store className="size-6" aria-hidden="true" />}
-                </span>
-                <StatusPill value="waiting" kind="raw" label="Calon seller" />
-              </div>
-              <div className="mt-3 space-y-1">
-                <p className="truncate font-display text-base font-bold text-foreground">
-                  {previewName}
+            <div className="overflow-hidden rounded-xl border border-border/80 bg-background">
+              <div
+                className="ebry-saas-hero-wash h-20 w-full border-b border-border/70 bg-surface"
+                aria-hidden="true"
+              />
+              <div className="px-4 pb-4">
+                <div className="-mt-7 flex items-end justify-between gap-3">
+                  <span className="grid size-14 shrink-0 place-items-center rounded-xl border-2 border-background bg-surface font-display text-base font-semibold text-foreground">
+                    {initials || (
+                      <Store className="size-6 text-muted-foreground" aria-hidden="true" />
+                    )}
+                  </span>
+                  <StatusPill value="waiting" kind="raw" label="Calon seller" />
+                </div>
+                <div className="mt-3 space-y-1">
+                  <p className="truncate font-display text-base font-semibold text-foreground">
+                    {previewName}
+                  </p>
+                  <p className="truncate font-mono text-xs text-primary">
+                    app.ebrystore.my.id/toko/{previewSlug}
+                  </p>
+                </div>
+                <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                  {previewDesc}
                 </p>
-                <p className="truncate font-mono text-xs text-accent">
-                  app.ebrystore.my.id/toko/{previewSlug}
-                </p>
-              </div>
-              <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-                {previewDesc}
-              </p>
-              <div className="mt-3.5 flex flex-wrap gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="size-3.5 shrink-0" aria-hidden="true" />
-                  {contactPhone.trim() || "WhatsApp belum diisi"}
-                </span>
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <Mail className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{contactEmail.trim() || "Email akun utama"}</span>
-                </span>
+                <div className="mt-3.5 flex flex-wrap gap-3 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Phone className="size-3.5 shrink-0" aria-hidden="true" />
+                    {contactPhone.trim() || "WhatsApp belum diisi"}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{contactEmail.trim() || "Email akun utama"}</span>
+                  </span>
+                </div>
               </div>
             </div>
           </SellerSectionCard>
 
           <SellerSectionCard title="Alur aktivasi toko" headingId="apply-steps-heading">
-            <ol className="space-y-3.5">
+            <ol className="space-y-4">
               {ACTIVATION_STEPS.map((item, idx) => (
                 <li key={item.step} className="flex items-start gap-3">
                   <span
                     className={cn(
-                      "grid size-6 shrink-0 place-items-center rounded-md text-xs font-bold tabular-nums",
+                      "grid size-6 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums",
                       idx === 0
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-surface-selected text-accent",
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-muted-foreground",
                     )}
                   >
                     {item.step}
@@ -511,18 +516,23 @@ export function SellerOnboarding() {
               ))}
             </ol>
 
-            <details className="group mt-4 rounded-lg border border-border bg-surface/60 text-xs text-muted-foreground">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+            <details className="group mt-5 border-y border-border/80 text-xs text-muted-foreground">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
                 <span>Hal yang perlu diperhatikan seller</span>
                 <ChevronDown
                   className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
                   aria-hidden="true"
                 />
               </summary>
-              <ul className="space-y-1.5 border-t border-border px-3 py-3 leading-relaxed">
-                <li>1. Produk yang dijual harus legal, orisinal, dan siap diunduh atau diakses pembeli.</li>
+              <ul className="space-y-1.5 border-t border-border/70 py-3 leading-relaxed">
+                <li>
+                  1. Produk yang dijual harus legal, orisinal, dan siap diunduh atau diakses
+                  pembeli.
+                </li>
                 <li>2. Transaksi dan komunikasi wajib berlangsung di dalam platform Ebrystore.</li>
-                <li>3. Setelah aktif, lengkapi logo, banner, dan rekening pencairan di menu toko.</li>
+                <li>
+                  3. Setelah aktif, lengkapi logo, banner, dan rekening pencairan di menu toko.
+                </li>
               </ul>
             </details>
           </SellerSectionCard>
@@ -556,15 +566,13 @@ export function StoreStatusBanner({
     return (
       <section
         aria-label="Status pengajuan toko"
-        className="mb-5 overflow-hidden rounded-[var(--radius-panel)] border border-warning/45 bg-card shadow-[var(--elev-1)]"
+        className="mb-6 border-y border-border/80 border-l-2 border-l-warning bg-surface/40"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-warning/10 px-4 py-3.5 sm:px-5">
-          <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-warning/20 text-warning-foreground">
-              <Clock className="size-4" aria-hidden="true" />
-            </span>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 px-4 py-4">
+          <div className="flex items-start gap-2.5">
+            <Clock className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden="true" />
             <div>
-              <h2 className="text-sm font-bold text-foreground">
+              <h2 className="text-sm font-semibold text-foreground">
                 Pengajuan toko sedang ditinjau admin
               </h2>
               <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
@@ -576,7 +584,7 @@ export function StoreStatusBanner({
           </div>
           <StatusPill value="waiting" kind="raw" label="Menunggu verifikasi" />
         </div>
-        <ol className="grid gap-3 p-4 sm:grid-cols-3 sm:px-5">
+        <ol className="grid gap-px bg-border/80 sm:grid-cols-3">
           {[
             { label: "Pengajuan diterima", state: "done" as const },
             { label: "Peninjauan admin", state: "current" as const },
@@ -585,18 +593,18 @@ export function StoreStatusBanner({
             <li
               key={step.label}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs font-medium",
+                "flex items-center gap-2.5 bg-background px-4 py-3 text-xs font-medium",
                 step.state === "done"
-                  ? "border-success/35 bg-success/8 text-foreground"
+                  ? "text-foreground"
                   : step.state === "current"
-                    ? "border-accent/45 bg-surface-selected text-foreground"
-                    : "border-border bg-surface/50 text-muted-foreground",
+                    ? "bg-surface/70 font-semibold text-foreground"
+                    : "text-muted-foreground",
               )}
             >
               {step.state === "done" ? (
                 <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
               ) : step.state === "current" ? (
-                <Clock className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                <Clock className="size-4 shrink-0 text-primary" aria-hidden="true" />
               ) : (
                 <Store className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               )}

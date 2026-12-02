@@ -156,7 +156,7 @@ function EditProduct() {
 
   if (isLoading) {
     return (
-      <div className="rounded-[var(--radius-panel)] border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+      <div className="border-y border-border/80 py-10 text-center text-sm text-muted-foreground">
         Memuat produk...
       </div>
     );
@@ -164,7 +164,7 @@ function EditProduct() {
 
   if (!product) {
     return (
-      <div className="rounded-[var(--radius-panel)] border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+      <div className="border-y border-border/80 py-10 text-center text-sm text-muted-foreground">
         Produk tidak ditemukan.
       </div>
     );
@@ -178,7 +178,7 @@ function EditProduct() {
         : "Menunggu moderasi";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       <SellerPageHeader
         title={product.name || "Kelola Produk"}
         description="Perbarui informasi katalog, variasi, serta file atau stok kode pengiriman produk digital."
@@ -211,14 +211,18 @@ function EditProduct() {
           title="Detail & harga produk"
           headingId="edit-product-heading"
           footer={
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3.5 sm:px-5">
-              <Button type="submit" className="min-h-11" disabled={saveMutation.isPending}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="submit"
+                className="min-h-11 rounded-lg"
+                disabled={saveMutation.isPending}
+              >
                 {saveMutation.isPending ? "Menyimpan..." : "Simpan perubahan"}
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className="min-h-11 rounded-lg"
                 disabled={submitMutation.isPending || product.status === "archived"}
                 onClick={() => submitMutation.mutate()}
               >
@@ -227,7 +231,7 @@ function EditProduct() {
               <Button
                 type="button"
                 variant="outline"
-                className="ml-auto min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="ml-auto min-h-11 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
                 disabled={archiveMutation.isPending}
                 onClick={() => setConfirmArchiveOpen(true)}
               >
@@ -500,300 +504,324 @@ function SellerFilesSection({ productId }: { productId: string }) {
   const codeItems: any[] = (codesQuery.data as any)?.items ?? [];
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <h2 className="text-base font-semibold">File & Pengiriman</h2>
-
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
-        <AlertTriangle className="mb-1 inline-block size-3.5 text-amber-500" aria-hidden="true" />{" "}
-        Menambah, menghapus, atau mengubah file akan me-reset status moderasi ke{" "}
-        <strong>pending</strong>. Produk tidak tayang sampai disetujui kembali.
-      </div>
-
-      {/* Mode pengiriman */}
-      <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold">Mode pengiriman</p>
-            <p className="text-xs text-muted-foreground">
-              {deliveryMode === "shared" &&
-                "Berkas bersama: semua pembeli mengunduh berkas versi aktif yang sama."}
-              {deliveryMode === "unique" &&
-                "Stok unik: setiap pembeli mendapat satu berkas berbeda. Produk habis saat stok nol."}
-              {deliveryMode === "code" &&
-                "Kode/link: setiap pembeli mendapat satu kode unik (serial key, voucher, dll)."}
-              {deliveryMode === "account" &&
-                "Akun: setiap pembeli mendapat satu akun (email + password) yang tinggal disalin."}
-            </p>
-          </div>
-          {(deliveryMode === "unique" || isStockCode) && (
-            <Badge
-              variant={availableStock > 0 ? "secondary" : "destructive"}
-              className="shrink-0 gap-1"
-            >
-              <Package className="size-3" aria-hidden="true" />
-              Stok {availableStock}
-            </Badge>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant={deliveryMode === "shared" ? "default" : "outline"}
-            disabled={modeMutation.isPending}
-            onClick={() => modeMutation.mutate("shared")}
-          >
-            Berkas bersama
-          </Button>
-          <Button
-            size="sm"
-            variant={deliveryMode === "unique" ? "default" : "outline"}
-            disabled={modeMutation.isPending}
-            onClick={() => modeMutation.mutate("unique")}
-          >
-            Stok unik
-          </Button>
-          <Button
-            size="sm"
-            variant={deliveryMode === "code" ? "default" : "outline"}
-            disabled={modeMutation.isPending}
-            onClick={() => modeMutation.mutate("code")}
-          >
-            <Code className="mr-1 size-3.5" aria-hidden="true" />
-            Kode/Link
-          </Button>
-          <Button
-            size="sm"
-            variant={deliveryMode === "account" ? "default" : "outline"}
-            disabled={modeMutation.isPending}
-            onClick={() => modeMutation.mutate("account")}
-          >
-            <KeyRound className="mr-1 size-3.5" aria-hidden="true" />
-            Akun
-          </Button>
-        </div>
-      </div>
-
-      {/* Upload file (shared & unique) */}
-      {!isStockCode && (
-        <div className="space-y-3 rounded-xl border border-border p-4">
-          <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
-            <div className="space-y-1.5">
-              <Label htmlFor="seller-file">Berkas produk</Label>
-              <Input
-                id="seller-file"
-                type="file"
-                multiple={deliveryMode === "unique"}
-                ref={fileInput}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="seller-version">Versi</Label>
-              <Input
-                id="seller-version"
-                value={version}
-                maxLength={40}
-                onChange={(e) => setVersion(e.target.value)}
-              />
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {deliveryMode === "unique"
-              ? "Setiap berkas yang diunggah menjadi satu slot stok. Pilih banyak berkas sekaligus untuk menambah stok."
-              : "Berkas disimpan di bucket privat dan hanya dapat diunduh lewat tautan bertanda tangan milik pembeli."}
-          </p>
-          <Button onClick={handleUpload} disabled={busy} size="sm" className="min-h-11">
-            <UploadCloud className="mr-1 size-4" aria-hidden="true" />
-            {busy
-              ? "Mengunggah…"
-              : deliveryMode === "unique"
-                ? "Unggah & tambah stok"
-                : "Unggah & jadikan versi aktif"}
-          </Button>
-        </div>
-      )}
-
-      {/* Daftar file */}
-      {!isStockCode && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold">
-            {deliveryMode === "unique" ? "Daftar stok berkas" : "Histori versi"}
-          </h3>
-          {isPending ? (
-            <p className="text-sm text-muted-foreground">Memuat…</p>
-          ) : items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Belum ada berkas. Produk belum dapat dikirim ke pembeli.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {items.map((f) => (
-                <li
-                  key={f.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{f.original_name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {f.version} · {formatSize(f.size_bytes)} ·{" "}
-                      {new Date(f.created_at).toLocaleDateString("id-ID")}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {f.assigned_entitlement_id ? (
-                      <Badge variant="outline">
-                        <Lock className="mr-1 size-3" aria-hidden="true" />
-                        Milik pembeli
-                      </Badge>
-                    ) : deliveryMode === "unique" ? (
-                      f.is_active ? (
-                        <>
-                          <Badge variant="secondary">Tersedia</Badge>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => toggleMutation.mutate({ fileId: f.id, isActive: false })}
-                          >
-                            Nonaktifkan
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <Badge variant="outline">Nonaktif</Badge>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => toggleMutation.mutate({ fileId: f.id, isActive: true })}
-                          >
-                            Jadikan stok
-                          </Button>
-                        </>
-                      )
-                    ) : f.is_active ? (
-                      <Badge>
-                        <CheckCircle2 className="mr-1 size-3" aria-hidden="true" />
-                        Aktif
-                      </Badge>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleMutation.mutate({ fileId: f.id, isActive: true })}
-                      >
-                        Aktifkan
-                      </Button>
-                    )}
-                    {f.assigned_entitlement_id ? null : (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-11"
-                        aria-label={`Hapus ${f.original_name}`}
-                        onClick={() => setDeleteFileTarget({ id: f.id, name: f.original_name })}
-                      >
-                        <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <AlertDialog
-            open={Boolean(deleteFileTarget)}
-            onOpenChange={(open) => {
-              if (!open) setDeleteFileTarget(null);
-            }}
-          >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Hapus berkas ini?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Berkas <strong className="text-foreground">{deleteFileTarget?.name}</strong> akan
-                  dihapus dari daftar pengiriman produk ini.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
-                <AlertDialogAction
-                  className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  disabled={deleteMutation.isPending}
-                  onClick={() => {
-                    if (!deleteFileTarget) return;
-                    deleteMutation.mutate(deleteFileTarget.id);
-                    setDeleteFileTarget(null);
-                  }}
-                >
-                  Hapus berkas
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      )}
-
-      {/* Input stock codes (mode code) */}
-      {isStockCode && (
-        <div className="space-y-3 rounded-xl border border-border p-4">
-          <StockInput
-            key={deliveryMode}
-            kind={deliveryMode === "account" ? "account" : "code"}
-            pending={codesMutation.isPending}
-            onSubmit={addStock}
+    <SellerSectionCard
+      title="File & Pengiriman"
+      description="Pilih metode pengiriman produk digital lalu kelola berkas atau stok kode aktif."
+      headingId="seller-files-heading"
+    >
+      <div className="space-y-6">
+        <div className="border-l-2 border-warning py-1 pl-3 text-xs text-muted-foreground">
+          <AlertTriangle
+            className="mr-1 inline-block size-3.5 text-warning-foreground"
+            aria-hidden="true"
           />
+          Menambah, menghapus, atau mengubah file akan me-reset status moderasi ke{" "}
+          <strong className="text-foreground">pending</strong>. Produk tidak tayang sampai disetujui
+          kembali.
+        </div>
 
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold">
-              {deliveryMode === "account" ? "Daftar akun" : "Daftar kode"} ({codeItems.length})
-            </h3>
-            {codesQuery.isPending ? (
-              <p className="text-sm text-muted-foreground">Memuat…</p>
-            ) : codeItems.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Belum ada stok. Tambahkan stok agar produk bisa dibeli.
+        {/* Mode pengiriman */}
+        <div className="space-y-3 border-y border-border/80 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-foreground">Mode pengiriman</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {deliveryMode === "shared" &&
+                  "Berkas bersama: semua pembeli mengunduh berkas versi aktif yang sama."}
+                {deliveryMode === "unique" &&
+                  "Stok unik: setiap pembeli mendapat satu berkas berbeda. Produk habis saat stok nol."}
+                {deliveryMode === "code" &&
+                  "Kode/link: setiap pembeli mendapat satu kode unik (serial key, voucher, dll)."}
+                {deliveryMode === "account" &&
+                  "Akun: setiap pembeli mendapat satu akun (email + password) yang tinggal disalin."}
               </p>
-            ) : (
-              <div className="max-h-60 overflow-y-auto rounded-lg border border-border">
-                <table className="w-full text-xs">
-                  <thead className="sticky top-0 bg-muted">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-medium">
-                        {deliveryMode === "account" ? "Login" : "Kode"}
-                      </th>
-                      <th className="px-3 py-2 text-left font-medium">Status</th>
-                      <th className="px-3 py-2 text-left font-medium">Ditambahkan</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {codeItems.map((c: any) => (
-                      <tr key={c.id} className="border-t border-border">
-                        <td className="max-w-[16rem] truncate px-3 py-1.5 font-mono">
-                          {decodeAccount(c.code)?.login ?? c.code}
-                        </td>
-                        <td className="px-3 py-1.5">
-                          <Badge
-                            variant={c.status === "available" ? "secondary" : "outline"}
-                            className="text-[10px]"
-                          >
-                            {c.status === "available"
-                              ? "Tersedia"
-                              : c.status === "assigned"
-                                ? "Terjual"
-                                : c.status}
-                          </Badge>
-                        </td>
-                        <td className="px-3 py-1.5 text-muted-foreground">
-                          {new Date(c.created_at).toLocaleDateString("id-ID")}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            </div>
+            {(deliveryMode === "unique" || isStockCode) && (
+              <Badge
+                variant={availableStock > 0 ? "secondary" : "destructive"}
+                className="shrink-0 gap-1"
+              >
+                <Package className="size-3" aria-hidden="true" />
+                Stok {availableStock}
+              </Badge>
             )}
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              className="min-h-10 rounded-lg"
+              variant={deliveryMode === "shared" ? "default" : "outline"}
+              disabled={modeMutation.isPending}
+              onClick={() => modeMutation.mutate("shared")}
+            >
+              Berkas bersama
+            </Button>
+            <Button
+              size="sm"
+              className="min-h-10 rounded-lg"
+              variant={deliveryMode === "unique" ? "default" : "outline"}
+              disabled={modeMutation.isPending}
+              onClick={() => modeMutation.mutate("unique")}
+            >
+              Stok unik
+            </Button>
+            <Button
+              size="sm"
+              className="min-h-10 rounded-lg"
+              variant={deliveryMode === "code" ? "default" : "outline"}
+              disabled={modeMutation.isPending}
+              onClick={() => modeMutation.mutate("code")}
+            >
+              <Code className="mr-1 size-3.5" aria-hidden="true" />
+              Kode/Link
+            </Button>
+            <Button
+              size="sm"
+              className="min-h-10 rounded-lg"
+              variant={deliveryMode === "account" ? "default" : "outline"}
+              disabled={modeMutation.isPending}
+              onClick={() => modeMutation.mutate("account")}
+            >
+              <KeyRound className="mr-1 size-3.5" aria-hidden="true" />
+              Akun
+            </Button>
+          </div>
         </div>
-      )}
-    </div>
+
+        {/* Upload file (shared & unique) */}
+        {!isStockCode && (
+          <div className="space-y-3 border-b border-border/80 pb-6">
+            <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+              <div className="space-y-1.5">
+                <Label htmlFor="seller-file">Berkas produk</Label>
+                <Input
+                  id="seller-file"
+                  type="file"
+                  multiple={deliveryMode === "unique"}
+                  ref={fileInput}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="seller-version">Versi</Label>
+                <Input
+                  id="seller-version"
+                  value={version}
+                  maxLength={40}
+                  onChange={(e) => setVersion(e.target.value)}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {deliveryMode === "unique"
+                ? "Setiap berkas yang diunggah menjadi satu slot stok. Pilih banyak berkas sekaligus untuk menambah stok."
+                : "Berkas disimpan di bucket privat dan hanya dapat diunduh lewat tautan bertanda tangan milik pembeli."}
+            </p>
+            <Button
+              onClick={handleUpload}
+              disabled={busy}
+              size="sm"
+              className="min-h-11 rounded-lg"
+            >
+              <UploadCloud className="mr-1 size-4" aria-hidden="true" />
+              {busy
+                ? "Mengunggah…"
+                : deliveryMode === "unique"
+                  ? "Unggah & tambah stok"
+                  : "Unggah & jadikan versi aktif"}
+            </Button>
+          </div>
+        )}
+
+        {/* Daftar file */}
+        {!isStockCode && (
+          <div className="space-y-2.5">
+            <h3 className="text-sm font-semibold text-foreground">
+              {deliveryMode === "unique" ? "Daftar stok berkas" : "Histori versi"}
+            </h3>
+            {isPending ? (
+              <p className="text-sm text-muted-foreground">Memuat…</p>
+            ) : items.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Belum ada berkas. Produk belum dapat dikirim ke pembeli.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border/80 border-y border-border/80">
+                {items.map((f) => (
+                  <li key={f.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {f.original_name}
+                      </p>
+                      <p className="text-xs tabular-nums text-muted-foreground">
+                        {f.version} · {formatSize(f.size_bytes)} ·{" "}
+                        {new Date(f.created_at).toLocaleDateString("id-ID")}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {f.assigned_entitlement_id ? (
+                        <Badge variant="outline">
+                          <Lock className="mr-1 size-3" aria-hidden="true" />
+                          Milik pembeli
+                        </Badge>
+                      ) : deliveryMode === "unique" ? (
+                        f.is_active ? (
+                          <>
+                            <Badge variant="secondary">Tersedia</Badge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                toggleMutation.mutate({ fileId: f.id, isActive: false })
+                              }
+                            >
+                              Nonaktifkan
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Badge variant="outline">Nonaktif</Badge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                toggleMutation.mutate({ fileId: f.id, isActive: true })
+                              }
+                            >
+                              Jadikan stok
+                            </Button>
+                          </>
+                        )
+                      ) : f.is_active ? (
+                        <Badge>
+                          <CheckCircle2 className="mr-1 size-3" aria-hidden="true" />
+                          Aktif
+                        </Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => toggleMutation.mutate({ fileId: f.id, isActive: true })}
+                        >
+                          Aktifkan
+                        </Button>
+                      )}
+                      {f.assigned_entitlement_id ? null : (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-11"
+                          aria-label={`Hapus ${f.original_name}`}
+                          onClick={() => setDeleteFileTarget({ id: f.id, name: f.original_name })}
+                        >
+                          <Trash2 className="size-4 text-destructive" aria-hidden="true" />
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <AlertDialog
+              open={Boolean(deleteFileTarget)}
+              onOpenChange={(open) => {
+                if (!open) setDeleteFileTarget(null);
+              }}
+            >
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Hapus berkas ini?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Berkas <strong className="text-foreground">{deleteFileTarget?.name}</strong>{" "}
+                    akan dihapus dari daftar pengiriman produk ini.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => {
+                      if (!deleteFileTarget) return;
+                      deleteMutation.mutate(deleteFileTarget.id);
+                      setDeleteFileTarget(null);
+                    }}
+                  >
+                    Hapus berkas
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
+
+        {/* Input stock codes (mode code) */}
+        {isStockCode && (
+          <div className="space-y-5">
+            <StockInput
+              key={deliveryMode}
+              kind={deliveryMode === "account" ? "account" : "code"}
+              pending={codesMutation.isPending}
+              onSubmit={addStock}
+            />
+
+            <div className="space-y-2.5 border-t border-border/80 pt-5">
+              <h3 className="text-sm font-semibold text-foreground">
+                {deliveryMode === "account" ? "Daftar akun" : "Daftar kode"} ({codeItems.length})
+              </h3>
+              {codesQuery.isPending ? (
+                <p className="text-sm text-muted-foreground">Memuat…</p>
+              ) : codeItems.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Belum ada stok. Tambahkan stok agar produk bisa dibeli.
+                </p>
+              ) : (
+                <div className="max-h-60 overflow-y-auto border-y border-border/80">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 bg-surface">
+                      <tr className="border-b border-border/80">
+                        <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                          {deliveryMode === "account" ? "Login" : "Kode"}
+                        </th>
+                        <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                          Status
+                        </th>
+                        <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                          Ditambahkan
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/70">
+                      {codeItems.map((c: any) => (
+                        <tr key={c.id}>
+                          <td className="max-w-[16rem] truncate px-3 py-2 font-mono text-foreground">
+                            {decodeAccount(c.code)?.login ?? c.code}
+                          </td>
+                          <td className="px-3 py-2">
+                            <Badge
+                              variant={c.status === "available" ? "secondary" : "outline"}
+                              className="text-[10px]"
+                            >
+                              {c.status === "available"
+                                ? "Tersedia"
+                                : c.status === "assigned"
+                                  ? "Terjual"
+                                  : c.status}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                            {new Date(c.created_at).toLocaleDateString("id-ID")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </SellerSectionCard>
   );
 }

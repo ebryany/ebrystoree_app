@@ -147,38 +147,35 @@ function SellerFinance() {
         }
       />
 
-      {/* Satu ringkasan posisi dana terpadu (responsif mobile -> desktop tanpa duplikasi DOM). */}
-      <section
-        aria-label="Ringkasan posisi dana toko"
-        className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card shadow-[var(--elev-1)]"
-      >
-        <div className="bg-hero-gradient px-4 py-5 text-white sm:px-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* Ringkasan posisi dana bergaya fintech SaaS unboxed */}
+      <section aria-label="Ringkasan posisi dana toko" className="border-y border-border/80">
+        <div className="py-6 sm:py-7">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-white/80">
-                <Wallet className="size-4 shrink-0" aria-hidden="true" />
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <Wallet className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 Saldo tersedia untuk ditarik
               </p>
-              <p className="mt-1.5 truncate font-display text-[clamp(1.75rem,1.4rem+1.2vw,2.25rem)] font-bold leading-tight tracking-tight tabular-nums">
+              <p className="mt-2 truncate font-display text-[clamp(2rem,1.5rem+1.6vw,2.75rem)] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
                 {formatRupiah(balance)}
               </p>
-              <p className="mt-1 text-xs text-white/75">
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 {balance > 0
                   ? "Dana sudah dilepas dan siap diajukan ke rekening terdaftar."
                   : "Saldo akan bertambah otomatis setelah pembeli mengonfirmasi penerimaan pesanan."}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex">
+            <div className="grid grid-cols-2 gap-2.5 sm:flex">
               <a
                 href="#tarik-saldo"
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-slate-900 transition-opacity hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowUpRight className="size-4" aria-hidden="true" />
                 Tarik saldo
               </a>
               <a
                 href="#mutasi-heading"
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-white/30 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-border/90 bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ReceiptText className="size-4" aria-hidden="true" />
                 Mutasi
@@ -187,7 +184,7 @@ function SellerFinance() {
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-px border-t border-border/80 bg-border/80 sm:grid-cols-3">
           {[
             {
               icon: Clock,
@@ -211,12 +208,15 @@ function SellerFinance() {
               spanClass: "col-span-2 sm:col-span-1",
             },
           ].map((k) => (
-            <div key={k.label} className={`min-w-0 bg-card px-3.5 py-3 sm:px-5 sm:py-4 ${k.spanClass}`}>
+            <div
+              key={k.label}
+              className={`min-w-0 bg-background px-3.5 py-4 sm:px-5 sm:py-5 ${k.spanClass}`}
+            >
               <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground sm:text-xs">
-                <k.icon className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                <k.icon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="truncate">{k.label}</span>
               </dt>
-              <dd className="mt-1 break-words text-base font-bold tabular-nums text-foreground sm:text-lg">
+              <dd className="mt-1.5 break-words font-display text-lg font-semibold tabular-nums text-foreground sm:text-xl">
                 {formatRupiah(k.value)}
               </dd>
               <p className="mt-0.5 text-[11px] text-muted-foreground">{k.hint}</p>
@@ -224,16 +224,16 @@ function SellerFinance() {
           ))}
         </dl>
 
-        <details className="group border-t border-border bg-surface/50 px-4 text-xs text-muted-foreground sm:px-5">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-foreground [&::-webkit-details-marker]:hidden">
-            <Info className="size-4 shrink-0 text-accent" aria-hidden="true" />
+        <details className="ebry-faq-details group border-t border-border/80 text-xs text-muted-foreground">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 font-medium text-foreground [&::-webkit-details-marker]:hidden">
+            <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>Bagaimana alur pelepasan dana bekerja?</span>
             <ChevronDown
               className="ml-auto size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
               aria-hidden="true"
             />
           </summary>
-          <p className="pb-3.5 leading-relaxed">
+          <p className="pb-4 leading-relaxed">
             Pembayaran pembeli terlebih dahulu masuk ke status <strong>Dana ditahan</strong> sampai
             pembeli mengonfirmasi penerimaan. Jika ada pengajuan refund, nominal terkait berpindah
             ke <strong>Cadangan refund</strong> sampai keputusan selesai. Hanya saldo yang sudah
@@ -242,9 +242,12 @@ function SellerFinance() {
         </details>
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* Panel tarik saldo: tampil dulu di mobile, sticky di kanan pada desktop. */}
-        <div id="tarik-saldo" className="scroll-mt-24 lg:sticky lg:top-24 lg:order-2">
+        <div
+          id="tarik-saldo"
+          className="scroll-mt-24 lg:sticky lg:top-24 lg:order-2 lg:border-l lg:border-border/80 lg:pl-8"
+        >
           <WithdrawalPanel available={balance} onChanged={() => void refetch()} />
         </div>
 
@@ -253,9 +256,9 @@ function SellerFinance() {
           description="Seluruh catatan masuk dan keluar pada buku besar toko Anda."
           headingId="mutasi-heading"
           className="lg:order-1"
-          bodyClassName="p-0"
+          bodyClassName="pt-0"
         >
-          <div className="border-b border-border px-3 py-2 sm:px-4">
+          <div className="border-b border-border/80 py-2">
             <SellerFilterTabs<LedgerFilter>
               ariaLabel="Filter jenis mutasi"
               value={filter}
@@ -269,7 +272,7 @@ function SellerFinance() {
           </div>
 
           {visibleItems.length === 0 ? (
-            <div className="p-4">
+            <div className="py-6">
               <InlineEmpty
                 icon={Wallet}
                 text={
@@ -280,7 +283,7 @@ function SellerFinance() {
               />
             </div>
           ) : (
-            <ul className="px-4 sm:px-5" aria-label="Daftar mutasi">
+            <ul aria-label="Daftar mutasi">
               {visibleItems.map((e: any, index: number) => {
                 const credit = e.direction === "credit";
                 const baseLabel = SOURCE_LABEL[e.source_type] ?? e.source_type;

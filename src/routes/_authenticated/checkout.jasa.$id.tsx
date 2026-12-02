@@ -24,7 +24,6 @@ import { StickyActionBar } from "@/components/ebry/cards";
 import { CreditUseOption } from "@/components/checkout/credit-use-option";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format";
 import { marketplaceServiceCheckoutSchema, serviceMediaUrl } from "@/lib/marketplace-service";
@@ -332,15 +331,25 @@ function CheckoutJasa() {
         Kembali ke jasa
       </Link>
 
-      <header className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Checkout jasa</h1>
+      <header className="mt-2 flex flex-col gap-4 border-b border-border/80 pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
+            Checkout jasa
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Tuliskan kebutuhan Anda dan tinjau kesepakatan sebelum melanjutkan pembayaran.
+          </p>
+        </div>
         <ol
-          className="flex flex-wrap items-center gap-1.5 text-xs font-medium"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium"
           aria-label="Tahapan"
         >
           <StepChip index={1} label="Kesepakatan" active />
+          <span className="h-px w-3 bg-border" aria-hidden="true" />
           <StepChip index={2} label="Pembayaran" />
+          <span className="h-px w-3 bg-border" aria-hidden="true" />
           <StepChip index={3} label="Pengerjaan" />
+          <span className="h-px w-3 bg-border" aria-hidden="true" />
           <StepChip index={4} label="Terima hasil" />
         </ol>
       </header>
@@ -348,26 +357,23 @@ function CheckoutJasa() {
       <form
         noValidate
         onSubmit={submit}
-        className="mt-6 grid gap-6 pb-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:pb-0"
+        className="mt-8 grid gap-10 pb-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:pb-0"
       >
-        <div className="min-w-0 space-y-6">
-          {/* ① Kebutuhan */}
-          <section
-            aria-labelledby="step-needs"
-            className="rounded-2xl border border-border bg-card p-5 sm:p-6"
-          >
+        <div className="min-w-0 space-y-8">
+          {/* 01 Kebutuhan */}
+          <section aria-labelledby="step-needs" className="border-b border-border/80 pb-8">
             <SectionTitle id="step-needs" index={1}>
               Jelaskan kebutuhan Anda
             </SectionTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1.5 text-sm text-muted-foreground">
               Seller membaca ini sebelum menyetujui pesanan. Jangan kirim kata sandi atau kredensial
               akun.
             </p>
 
             {checklist.length > 0 ? (
-              <div className="mt-4 rounded-xl border border-border bg-surface p-3.5">
+              <div className="mt-5 border-l-2 border-primary/40 pl-4">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs font-semibold">Yang diminta seller</p>
+                  <p className="text-xs font-semibold text-foreground">Yang diminta seller</p>
                   <p className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
                     {coveredCount}/{checklist.length} tersebut
                   </p>
@@ -395,7 +401,7 @@ function CheckoutJasa() {
                             "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border",
                             done
                               ? "border-success bg-success text-success-foreground"
-                              : "border-border bg-card",
+                              : "border-border bg-background",
                           )}
                           aria-hidden="true"
                         >
@@ -440,13 +446,13 @@ function CheckoutJasa() {
               aria-describedby="requirements-meta requirements-error"
               placeholder="Contoh: Website profil untuk toko kue, 4 halaman (beranda, menu, tentang, kontak), warna cokelat-krem, logo sudah ada."
               className={cn(
-                "mt-4 min-h-36 resize-y",
+                "mt-5 min-h-36 resize-y border-border/90 bg-background",
                 errors.requirements && "border-destructive focus-visible:ring-destructive",
               )}
             />
             <div
               id="requirements-meta"
-              className="mt-2 flex flex-wrap items-center justify-between gap-2"
+              className="mt-2.5 flex flex-wrap items-center justify-between gap-2"
             >
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_INSERTS.map((chip) => {
@@ -457,7 +463,7 @@ function CheckoutJasa() {
                       type="button"
                       disabled={present || mutation.isPending}
                       onClick={() => insertSnippet(chip.text)}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border/90 bg-transparent px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9"
                     >
                       {present ? (
                         <Check className="size-3.5" aria-hidden="true" />
@@ -486,15 +492,12 @@ function CheckoutJasa() {
             </p>
           </section>
 
-          {/* ② Kesepakatan */}
-          <section
-            aria-labelledby="step-agreement"
-            className="rounded-2xl border border-border bg-card p-5 sm:p-6"
-          >
+          {/* 02 Kesepakatan */}
+          <section aria-labelledby="step-agreement" className="min-w-0">
             <SectionTitle id="step-agreement" index={2}>
               Cek kesepakatan
             </SectionTitle>
-            <dl className="mt-4 divide-y divide-border rounded-xl border border-border">
+            <dl className="mt-4 divide-y divide-border/70 border-y border-border/80">
               <AgreementRow label="Hasil yang Anda terima">{agreement.deliverable}</AgreementRow>
               <AgreementRow label="Tidak termasuk">{agreement.exclusions}</AgreementRow>
             </dl>
@@ -506,7 +509,7 @@ function CheckoutJasa() {
                   aria-hidden="true"
                 />
               </summary>
-              <dl className="mt-1 divide-y divide-border rounded-xl border border-border">
+              <dl className="mt-1 divide-y divide-border/70 border-y border-border/80">
                 <AgreementRow label="Lingkup pekerjaan">{agreement.scope}</AgreementRow>
                 <AgreementRow label="Yang perlu Anda siapkan">
                   {agreement.requirements}
@@ -516,8 +519,8 @@ function CheckoutJasa() {
 
             <label
               className={cn(
-                "mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm has-[:checked]:border-primary/40 has-[:checked]:bg-primary/5",
-                errors.agreement ? "border-destructive" : "border-border",
+                "mt-5 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition-colors has-[:checked]:border-primary/50 has-[:checked]:bg-surface-selected/50",
+                errors.agreement ? "border-destructive" : "border-border/90",
               )}
             >
               <input
@@ -545,11 +548,11 @@ function CheckoutJasa() {
           </section>
         </div>
 
-        {/* Ringkasan */}
+        {/* Ringkasan sticky rail unboxed */}
         <aside className="min-w-0">
-          <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 lg:sticky lg:top-24">
-            <div className="flex min-w-0 gap-3">
-              <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-border bg-surface-selected">
+          <div className="border-t border-border/80 pt-6 lg:sticky lg:top-24 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <div className="flex min-w-0 gap-3.5">
+              <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-border/80 bg-surface">
                 {thumb ? (
                   <img
                     src={serviceMediaUrl(thumb.path)}
@@ -564,7 +567,9 @@ function CheckoutJasa() {
                 )}
               </div>
               <div className="min-w-0">
-                <p className="line-clamp-2 break-words font-semibold leading-snug">{quote.name}</p>
+                <p className="line-clamp-2 break-words font-display font-semibold leading-snug text-foreground">
+                  {quote.name}
+                </p>
                 <Link
                   to="/toko/$slug"
                   params={{ slug: quote.store.slug }}
@@ -576,7 +581,7 @@ function CheckoutJasa() {
               </div>
             </div>
 
-            <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <dl className="mt-5 grid grid-cols-3 divide-x divide-border/70 border-y border-border/80 py-3 text-center">
               <Fact
                 icon={CalendarClock}
                 label="Pengerjaan"
@@ -585,23 +590,22 @@ function CheckoutJasa() {
               <Fact icon={RotateCcw} label="Revisi" value={`${agreement.revisionLimit}x`} />
               <Fact icon={Clock} label="Perkiraan" value={estimate} />
             </dl>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-[11px] text-muted-foreground">
               Perkiraan selesai bila seller menyetujui kebutuhan hari ini.
             </p>
 
-            <Separator className="my-4" />
-            <dl className="space-y-2.5 text-sm">
+            <dl className="mt-5 space-y-2.5 border-t border-border/80 pt-4 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Harga jasa</dt>
-                <dd className="tabular-nums">{formatRupiah(quote.price)}</dd>
+                <dd className="tabular-nums text-foreground">{formatRupiah(quote.price)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Biaya admin</dt>
-                <dd className="tabular-nums">{formatRupiah(quote.adminFee)}</dd>
+                <dd className="tabular-nums text-foreground">{formatRupiah(quote.adminFee)}</dd>
               </div>
-              <div className="flex items-end justify-between gap-4 pt-1">
-                <dt className="font-medium">Total</dt>
-                <dd className="font-display text-2xl font-bold tabular-nums">
+              <div className="flex items-baseline justify-between gap-4 border-t border-border/70 pt-3">
+                <dt className="font-medium text-foreground">Total</dt>
+                <dd className="font-display text-2xl font-bold tabular-nums text-foreground">
                   {formatRupiah(quote.total)}
                 </dd>
               </div>
@@ -611,13 +615,13 @@ function CheckoutJasa() {
               estimatedTotal={quote.total}
               enabled={useCredit}
               onEnabledChange={setUseCredit}
-              className="mt-4"
+              className="mt-5"
             />
 
             {feedback ? (
               <div
                 role="alert"
-                className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+                className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-sm text-destructive"
               >
                 <p>{feedback}</p>
                 {stale ? (
@@ -643,14 +647,14 @@ function CheckoutJasa() {
             <Button
               type="submit"
               size="lg"
-              className="mt-5 hidden min-h-11 w-full lg:inline-flex"
+              className="mt-6 hidden min-h-12 w-full font-semibold lg:inline-flex"
               disabled={busy}
             >
               {ctaLabel}
             </Button>
-            <p className="mt-2 text-center text-xs text-muted-foreground">{chargeNote}</p>
+            <p className="mt-2.5 text-center text-xs text-muted-foreground">{chargeNote}</p>
 
-            <ul className="mt-4 space-y-2.5 border-t border-border pt-4 text-xs text-muted-foreground">
+            <ul className="mt-5 space-y-2.5 border-t border-border/80 pt-5 text-xs text-muted-foreground">
               <Assurance icon={ShieldCheck}>
                 Dana ditahan Ebrystore dan baru diteruskan ke seller setelah Anda menerima hasil.
               </Assurance>
@@ -678,7 +682,12 @@ function CheckoutJasa() {
                 {formatRupiah(quote.total)}
               </p>
             </div>
-            <Button type="submit" size="lg" className="ml-auto min-h-11 flex-1" disabled={busy}>
+            <Button
+              type="submit"
+              size="lg"
+              className="ml-auto min-h-11 flex-1 font-semibold"
+              disabled={busy}
+            >
               {mutation.isPending ? ctaLabel : "Lanjut ke pembayaran"}
             </Button>
           </div>
@@ -690,30 +699,31 @@ function CheckoutJasa() {
 
 function SectionTitle({ id, index, children }: { id: string; index: number; children: ReactNode }) {
   return (
-    <h2 id={id} className="flex items-center gap-2.5 font-display text-base font-semibold">
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-        {index}
-      </span>
-      {children}
+    <h2
+      id={id}
+      className="flex items-baseline gap-2.5 font-display text-lg font-semibold tracking-tight text-foreground"
+    >
+      <span className="font-mono text-xs font-semibold text-primary">0{index}</span>
+      <span>{children}</span>
     </h2>
   );
 }
 
 function AgreementRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1 p-3.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+    <div className="grid gap-1 py-3.5 sm:grid-cols-[10.5rem_minmax(0,1fr)] sm:gap-4">
       <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
-      <dd className="whitespace-pre-wrap break-words text-sm">{children || "-"}</dd>
+      <dd className="whitespace-pre-wrap break-words text-sm text-foreground">{children || "-"}</dd>
     </div>
   );
 }
 
 function Fact({ icon: Icon, label, value }: { icon: typeof Clock; label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-xl bg-muted/60 px-2 py-2">
+    <div className="min-w-0 px-2">
       <Icon className="mx-auto size-4 text-primary" aria-hidden="true" />
       <dt className="mt-1 text-[11px] leading-tight text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 break-words text-xs font-semibold leading-tight tabular-nums">
+      <dd className="mt-0.5 break-words text-xs font-semibold leading-tight tabular-nums text-foreground">
         {value}
       </dd>
     </div>
@@ -742,21 +752,19 @@ function StepChip({
     <li
       aria-current={active ? "step" : undefined}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1",
-        active
-          ? "border-primary/30 bg-primary/10 text-primary"
-          : "border-border text-muted-foreground",
+        "inline-flex items-center gap-1.5",
+        active ? "font-semibold text-foreground" : "text-muted-foreground",
       )}
     >
       <span
         className={cn(
-          "grid size-4 place-items-center rounded-full text-[10px] font-bold",
-          active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+          "font-mono text-[11px]",
+          active ? "font-semibold text-primary" : "text-muted-foreground/75",
         )}
       >
-        {index}
+        0{index}
       </span>
-      {label}
+      <span>{label}</span>
     </li>
   );
 }

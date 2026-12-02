@@ -70,7 +70,7 @@ function Count({ value, className }: { value: number; className?: string }) {
   return (
     <span
       className={cn(
-        "grid min-w-5 place-items-center rounded-md bg-destructive px-1.5 text-[11px] font-bold leading-5 text-destructive-foreground tabular-nums",
+        "grid min-w-5 place-items-center rounded-md bg-destructive/12 px-1.5 text-[11px] font-semibold leading-5 text-destructive tabular-nums",
         className,
       )}
     >
@@ -80,9 +80,8 @@ function Count({ value, className }: { value: number; className?: string }) {
 }
 
 /**
- * Sidebar seller (desktop, lg+): kartu identitas toko, CTA tambah produk,
- * grup navigasi kerja dengan indikator aktif + badge antrean, serta tautan
- * kembali ke mode pembeli.
+ * Sidebar seller (desktop, lg+): rel kiri arsitektural unboxed tanpa kotak luar tebal,
+ * identitas toko, CTA tambah produk, navigasi kerja bersih, dan pengalih mode pembeli.
  */
 export function SellerSidebar({
   storeCard,
@@ -94,23 +93,23 @@ export function SellerSidebar({
   canSell?: boolean;
 }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card shadow-[var(--elev-1)]">
-      {storeCard ? <div className="border-b border-border p-4">{storeCard}</div> : null}
+    <div className="flex flex-col">
+      {storeCard ? <div className="border-b border-border/80 pb-4">{storeCard}</div> : null}
       {canSell ? (
-        <div className="border-b border-border bg-surface/50 p-3">
+        <div className="border-b border-border/80 py-3.5">
           <Link
             to="/seller/produk/baru"
-            className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <PackagePlus className="size-4" aria-hidden="true" />
             Tambah produk
           </Link>
         </div>
       ) : null}
-      <nav aria-label="Navigasi seller" className="space-y-4 p-3">
+      <nav aria-label="Navigasi seller" className="space-y-5 py-4">
         {SELLER_NAV_GROUPS.map((g) => (
           <div key={g.label}>
-            <p className="px-3 text-[11px] font-semibold tracking-wide text-muted-foreground">
+            <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.11em] text-muted-foreground/85">
               {g.label}
             </p>
             <ul className="mt-1.5 space-y-0.5">
@@ -120,19 +119,18 @@ export function SellerSidebar({
                     to={item.to}
                     activeOptions={{ exact: item.exact ?? false }}
                     className={cn(
-                      "group relative flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors",
+                      "group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors",
                       "hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     )}
                     activeProps={{
-                      className:
-                        "bg-surface-selected font-semibold text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-accent",
+                      className: "bg-surface-selected font-semibold text-foreground",
                       "aria-current": "page",
                     }}
                   >
                     <item.icon
-                      className="size-[18px] shrink-0"
+                      className="size-4 shrink-0 text-current opacity-80 group-hover:opacity-100"
                       aria-hidden="true"
-                      strokeWidth={1.85}
+                      strokeWidth={1.9}
                     />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.badge && badges ? (
@@ -150,10 +148,10 @@ export function SellerSidebar({
           </div>
         ))}
       </nav>
-      <div className="border-t border-border p-3">
+      <div className="border-t border-border/80 pt-3">
         <Link
           to="/dashboard"
-          className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
           Beralih ke akun pembeli
@@ -184,14 +182,14 @@ export function SellerNavbarDrawerContent({
 }) {
   return (
     <div className="flex flex-1 flex-col">
-      <div className="border-b border-border bg-surface/40 px-4 py-4">{storeHeader}</div>
+      <div className="border-b border-border/80 px-4 py-4">{storeHeader}</div>
 
       {canSell ? (
-        <div className="border-b border-border px-4 py-3">
+        <div className="border-b border-border/80 px-4 py-3">
           <Link
             to="/seller/produk/baru"
             onClick={onClose}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <PackagePlus className="size-4" aria-hidden="true" />
             Tambah produk baru
@@ -199,13 +197,13 @@ export function SellerNavbarDrawerContent({
         </div>
       ) : null}
 
-      <nav aria-label="Menu dashboard seller" className="space-y-4 p-3">
+      <nav aria-label="Menu dashboard seller" className="space-y-5 p-3">
         {SELLER_NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 text-[11px] font-semibold tracking-wide text-muted-foreground">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.11em] text-muted-foreground/85">
               {group.label}
             </p>
-            <ul className="mt-1 space-y-0.5">
+            <ul className="mt-1.5 space-y-0.5">
               {group.items.map((item) => {
                 const count = item.badge && badges ? badges[item.badge] : 0;
                 return (
@@ -214,14 +212,13 @@ export function SellerNavbarDrawerContent({
                       to={item.to}
                       activeOptions={{ exact: item.exact ?? false }}
                       onClick={onClose}
-                      className="relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       activeProps={{
-                        className:
-                          "bg-surface-selected font-semibold text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-accent",
+                        className: "bg-surface-selected font-semibold text-foreground",
                         "aria-current": "page",
                       }}
                     >
-                      <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
+                      <item.icon className="size-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       {count > 0 ? (
                         <>
@@ -238,13 +235,13 @@ export function SellerNavbarDrawerContent({
         ))}
       </nav>
 
-      <div className="mt-auto space-y-1 border-t border-border bg-surface/50 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+      <div className="mt-auto space-y-1 border-t border-border/80 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         {canSell && storeSlug ? (
           <Link
             to="/toko/$slug"
             params={{ slug: storeSlug }}
             onClick={onClose}
-            className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold text-accent transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold text-primary transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
             Lihat etalase toko
@@ -300,7 +297,7 @@ export function SellerMobileTabs({ badges }: { badges?: SellerBadges }) {
     <nav
       ref={navRef}
       aria-label="Navigasi halaman seller"
-      className="ebry-tab-scroller -mx-4 flex gap-1.5 px-4 pb-1 lg:hidden"
+      className="ebry-tab-scroller -mx-4 flex gap-1 px-4 pb-0.5 lg:hidden"
     >
       {MOBILE_ITEMS.map((item) => {
         const count = item.badge && badges ? badges[item.badge] : 0;
@@ -309,13 +306,13 @@ export function SellerMobileTabs({ badges }: { badges?: SellerBadges }) {
             key={item.to}
             to={item.to}
             activeOptions={{ exact: item.exact ?? false }}
-            className="flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 shrink-0 snap-start items-center gap-1.5 border-b-2 border-transparent px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             activeProps={{
-              className: "border-primary bg-primary text-primary-foreground",
+              className: "border-primary text-foreground",
               "aria-current": "page",
             }}
           >
-            <item.icon className="size-4 shrink-0" aria-hidden="true" />
+            <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{item.label}</span>
             {count ? (
               <>

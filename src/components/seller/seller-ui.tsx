@@ -4,8 +4,8 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  ArrowUpRight,
   CheckCircle2,
-  ChevronRight,
   Info,
   type LucideIcon,
 } from "lucide-react";
@@ -58,7 +58,7 @@ export function slugifyStoreName(raw: string): string {
     .slice(0, 60);
 }
 
-/** Header halaman standar di seluruh workspace Seller (mobile-first reflow). */
+/** Header halaman standar di seluruh workspace Seller (editorial SaaS unboxed + hairline). */
 export function SellerPageHeader({
   title,
   description,
@@ -77,7 +77,7 @@ export function SellerPageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("space-y-2", className)}>
+    <header className={cn("space-y-2 border-b border-border/80 pb-5", className)}>
       {backTo && backLabel ? (
         <Link
           to={backTo}
@@ -87,16 +87,16 @@ export function SellerPageHeader({
           {backLabel}
         </Link>
       ) : null}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="seller-heading text-[clamp(1.2rem,1.05rem+0.65vw,1.5rem)] font-bold leading-tight text-foreground">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="seller-heading font-display text-[clamp(1.45rem,1.2rem+0.9vw,1.95rem)] font-semibold leading-tight tracking-[-0.03em] text-foreground">
               {title}
             </h1>
             {badge}
           </div>
           {description ? (
-            <p className="seller-prose mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            <p className="seller-prose mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               {description}
             </p>
           ) : null}
@@ -124,17 +124,14 @@ export function SellerMobileSegment({
   ariaLabel: string;
 }) {
   return (
-    <nav
-      aria-label={ariaLabel}
-      className="grid grid-cols-2 gap-1 rounded-[var(--radius-panel)] border border-border bg-surface p-1 lg:hidden"
-    >
+    <nav aria-label={ariaLabel} className="grid grid-cols-2 border-b border-border/80 lg:hidden">
       {items.map((item) => (
         <Link
           key={item.to}
           to={item.to}
-          className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative flex min-h-11 items-center justify-center gap-1.5 border-b-2 border-transparent px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           activeProps={{
-            className: "bg-card text-foreground shadow-[var(--elev-1)]",
+            className: "border-primary text-foreground",
             "aria-current": "page",
           }}
         >
@@ -150,7 +147,7 @@ export function SellerMobileSegment({
   );
 }
 
-/** Kartu bagian terstruktur untuk halaman Seller. */
+/** Bagian terstruktur unboxed bergaya SaaS 2026 (tanpa outer card tebal atau shadow). */
 export function SellerSectionCard({
   title,
   description,
@@ -175,35 +172,34 @@ export function SellerSectionCard({
   return (
     <section
       aria-labelledby={title && headingId ? headingId : undefined}
-      className={cn(
-        "overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card shadow-[var(--elev-1)]",
-        className,
-      )}
+      className={cn("min-w-0", className)}
     >
       {title ? (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-3.5">
           <div className="min-w-0 flex-1">
             <h2
               id={headingId}
-              className="flex items-center gap-2 text-sm font-bold leading-snug text-foreground"
+              className="flex items-center gap-2 font-display text-base font-semibold leading-snug tracking-tight text-foreground"
             >
-              {Icon ? <Icon className="size-4 shrink-0 text-accent" aria-hidden="true" /> : null}
+              {Icon ? (
+                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              ) : null}
               <span className="truncate">{title}</span>
             </h2>
             {description ? (
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
             ) : null}
           </div>
           {action ? <div className="shrink-0">{action}</div> : null}
         </div>
       ) : null}
-      <div className={cn("p-4 sm:p-5", bodyClassName)}>{children}</div>
-      {footer ? <div className="border-t border-border bg-surface/50">{footer}</div> : null}
+      <div className={cn(title ? "pt-4" : "", bodyClassName)}>{children}</div>
+      {footer ? <div className="mt-4 border-t border-border/80 pt-3">{footer}</div> : null}
     </section>
   );
 }
 
-/** Grid KPI responsif berbasis container query (.seller-kpi-grid). */
+/** Strip KPI responsif berbasis container query (.seller-kpi-grid) dengan batas hairline 1px. */
 export function SellerKpiGrid({
   children,
   className,
@@ -211,10 +207,12 @@ export function SellerKpiGrid({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cn("seller-kpi-grid", className)}>{children}</div>;
+  return (
+    <div className={cn("seller-kpi-grid border-y border-border/80", className)}>{children}</div>
+  );
 }
 
-/** Kartu metrik utama Seller dengan angka dominan, konteks singkat, dan opsi tautan. */
+/** Sel metrik utama Seller tanpa kotak mengambang atau box ikon berwarna. */
 export function SellerKpiCard({
   icon: Icon,
   label,
@@ -231,51 +229,49 @@ export function SellerKpiCard({
   to?: string;
 }) {
   const iconTone = {
-    accent: "bg-surface-selected text-accent",
-    success: "bg-success/12 text-success",
-    warning: "bg-warning/18 text-warning-foreground",
-    muted: "bg-muted text-muted-foreground",
+    accent: "text-primary",
+    success: "text-success",
+    warning: "text-warning-foreground",
+    muted: "text-muted-foreground",
   }[tone];
 
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", iconTone)}>
-          <Icon className="size-4" aria-hidden="true" strokeWidth={1.9} />
+        <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Icon className={cn("size-3.5 shrink-0", iconTone)} aria-hidden="true" strokeWidth={2} />
+          <span className="truncate">{label}</span>
         </span>
         {to ? (
-          <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+          <ArrowUpRight
+            className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
             aria-hidden="true"
           />
         ) : null}
       </div>
-      <div className="mt-2.5 min-w-0 sm:mt-3">
-        <p className="truncate text-[11px] font-medium text-muted-foreground sm:text-xs">{label}</p>
-        <p className="mt-1 break-words text-[15px] font-bold leading-snug tabular-nums text-foreground sm:text-xl">
+      <div className="mt-2.5 min-w-0">
+        <p className="break-words font-display text-xl font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
           {value}
         </p>
-        {hint ? (
-          <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">{hint}</p>
-        ) : null}
+        {hint ? <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{hint}</p> : null}
       </div>
     </>
   );
 
-  const cardClass = cn(
-    "group flex min-w-0 flex-col justify-between rounded-[var(--radius-panel)] border border-border bg-card p-3 shadow-[var(--elev-1)] transition-[border-color,box-shadow] sm:p-4",
+  const cellClass = cn(
+    "group flex min-w-0 flex-col justify-between bg-background px-3.5 py-4 transition-colors sm:px-5 sm:py-5",
     to &&
-      "hover:border-accent/45 hover:shadow-[var(--elev-2)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "hover:bg-surface/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
   );
 
   if (to) {
     return (
-      <Link to={to} className={cardClass}>
+      <Link to={to} className={cellClass}>
         {inner}
       </Link>
     );
   }
-  return <div className={cardClass}>{inner}</div>;
+  return <div className={cellClass}>{inner}</div>;
 }
 
 export type SellerTabOption<T extends string | number> = {
@@ -339,7 +335,7 @@ export function SellerFilterTabs<T extends string | number>({
       role="tablist"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={cn("ebry-tab-scroller flex items-center gap-1", className)}
+      className={cn("ebry-tab-scroller flex items-center gap-4", className)}
     >
       {items.map((item) => {
         const active = item.key === value;
@@ -353,20 +349,18 @@ export function SellerFilterTabs<T extends string | number>({
             title={item.hint}
             onClick={(e) => selectAndReveal(item.key, e.currentTarget)}
             className={cn(
-              "seller-tab flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "seller-tab flex min-h-11 shrink-0 snap-start items-center gap-1.5 px-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
-                ? "bg-surface-selected/70 font-semibold text-foreground"
-                : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                ? "font-semibold text-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             <span>{item.label}</span>
             {typeof item.count === "number" ? (
               <span
                 className={cn(
-                  "rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
-                  active
-                    ? "bg-accent/15 text-foreground"
-                    : "bg-muted text-muted-foreground",
+                  "text-xs tabular-nums",
+                  active ? "font-semibold text-primary" : "text-muted-foreground/80",
                 )}
               >
                 {item.count.toLocaleString("id-ID")}
@@ -379,7 +373,7 @@ export function SellerFilterTabs<T extends string | number>({
   );
 }
 
-/** Banner pemberitahuan semantik terpadu untuk seluruh halaman Seller. */
+/** Banner pemberitahuan semantik bergaya arsitektural (garis kiri semantik + permukaan tenang). */
 export function SellerAlertBanner({
   tone = "info",
   title,
@@ -395,22 +389,22 @@ export function SellerAlertBanner({
 }) {
   const styles = {
     info: {
-      wrap: "border-info/35 bg-info/8",
+      wrap: "border-y-border/80 border-l-info bg-info/5",
       icon: Info,
       iconClass: "text-info",
     },
     warning: {
-      wrap: "border-warning/45 bg-warning/10",
+      wrap: "border-y-warning/40 border-l-warning bg-warning/8",
       icon: AlertTriangle,
       iconClass: "text-warning-foreground",
     },
     danger: {
-      wrap: "border-destructive/40 bg-destructive/8",
+      wrap: "border-y-destructive/30 border-l-destructive bg-destructive/5",
       icon: AlertCircle,
       iconClass: "text-destructive",
     },
     success: {
-      wrap: "border-success/40 bg-success/10",
+      wrap: "border-y-success/35 border-l-success bg-success/6",
       icon: CheckCircle2,
       iconClass: "text-success",
     },
@@ -422,7 +416,7 @@ export function SellerAlertBanner({
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cn(
-        "flex flex-wrap items-start gap-3 rounded-[var(--radius-panel)] border px-4 py-3 text-sm",
+        "flex flex-wrap items-start gap-3 border-y border-l-2 px-4 py-3.5 text-sm",
         styles.wrap,
         className,
       )}

@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
+import { motion } from "motion/react";
 import {
   BadgeCheck,
   CalendarDays,
@@ -10,13 +11,11 @@ import {
   Pencil,
   Search,
   Star,
-  Store,
   X,
 } from "lucide-react";
 
 import { ServiceTile } from "@/components/home/service-tile";
 import {
-  GLASS_SECTION,
   PRODUCT_GRID,
   ProductTile,
   Shelf,
@@ -48,7 +47,7 @@ export const Route = createFileRoute("/toko/$slug")({
     const failureHead = routeFailureHead([...matches, match], "Toko tidak ditemukan | Ebrystore");
     if (failureHead) return failureHead;
     const store = (loaderData as any)?.store;
-    const title = store ? `${store.name} — Ebrystore` : "Toko tidak ditemukan — Ebrystore";
+    const title = store ? `${store.name} | Ebrystore` : "Toko tidak ditemukan | Ebrystore";
     const description =
       store?.description?.trim() ||
       (store
@@ -122,9 +121,9 @@ type StoreTab = "home" | "produk" | "jasa";
 /** Satu angka ringkas di header: nilai besar di atas, label kecil di bawah. */
 function StoreStat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col-reverse items-center gap-0.5 px-1 py-2.5 text-center">
-      <dt className="truncate text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="flex items-center gap-1 truncate text-base font-bold tabular-nums text-foreground">
+    <div className="flex min-w-0 flex-col-reverse gap-0.5 px-3 py-3 sm:px-4">
+      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+      <dd className="flex items-center gap-1.5 truncate font-display text-lg font-semibold tabular-nums text-foreground">
         {children}
       </dd>
     </div>
@@ -144,9 +143,8 @@ function SectionHeading({
     <div className="flex min-h-11 items-center justify-between gap-3">
       <h2
         id={id}
-        className="flex items-center gap-2 text-base font-bold text-foreground sm:text-lg"
+        className="font-display text-lg font-semibold tracking-tight text-foreground sm:text-xl"
       >
-        <span className="h-4 w-1 rounded-full bg-accent" aria-hidden="true" />
         {title}
       </h2>
       {children}
@@ -299,12 +297,14 @@ function Storefront() {
 
   return (
     <PageShell>
-      <div className="min-h-[60vh] bg-surface">
-        <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-6">
-          {/* Header toko. Saat editor terbuka, header menampilkan DRAFT
-              (pratinjau lokal); data publik di server belum berubah. */}
-          <header className="overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="relative h-28 overflow-hidden sm:h-44" aria-hidden="true">
+      <div className="min-h-[60vh] bg-background">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 sm:pt-7">
+          {/* Header toko unboxed: saat editor terbuka, menampilkan DRAFT (pratinjau lokal). */}
+          <header className="min-w-0">
+            <div
+              className="relative h-32 overflow-hidden rounded-2xl border border-border/80 bg-surface sm:h-48"
+              aria-hidden="true"
+            >
               {view.bannerUrl ? (
                 <img
                   src={view.bannerUrl}
@@ -313,13 +313,13 @@ function Storefront() {
                   style={{ objectPosition: `50% ${view.bannerPosition}%` }}
                 />
               ) : (
-                <div className={cn("size-full", GLASS_SECTION)} />
+                <div className="ebry-saas-hero-wash size-full bg-surface" />
               )}
             </div>
 
-            <div className="grid gap-x-6 px-4 pb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-6 sm:pb-5">
+            <div className="grid gap-x-6 px-1 pb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-2">
               <span className="relative -mt-10 w-fit sm:-mt-12">
-                <span className="grid size-20 place-items-center overflow-hidden rounded-full border-4 border-card bg-surface-selected text-3xl font-bold text-accent shadow-sm sm:size-24">
+                <span className="grid size-20 place-items-center overflow-hidden rounded-full border-4 border-background bg-surface-selected font-display text-3xl font-bold text-primary sm:size-24">
                   {view.logoUrl ? (
                     <img src={view.logoUrl} alt="" className="size-full object-cover" />
                   ) : (
@@ -329,22 +329,22 @@ function Storefront() {
                 <OnlineDot presence={presence} className="bottom-1.5 right-1.5" />
               </span>
 
-              <div className="mt-2 min-w-0 sm:col-start-1">
-                <h1 className="flex flex-wrap items-center gap-x-1.5 break-words text-xl font-bold leading-tight sm:text-2xl">
+              <div className="mt-3 min-w-0 sm:col-start-1">
+                <h1 className="flex flex-wrap items-center gap-x-2 break-words font-display text-2xl font-semibold leading-tight tracking-[-0.03em] text-foreground sm:text-3xl">
                   {view.name}
                   {store.is_platform ? (
-                    <BadgeCheck className="size-5 shrink-0 text-accent" aria-label="Toko resmi" />
+                    <BadgeCheck className="size-5 shrink-0 text-primary" aria-label="Toko resmi" />
                   ) : null}
                 </h1>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <PresenceLabel presence={presence} />
                   {store.is_platform ? (
-                    <span className="rounded bg-accent/10 px-1.5 py-0.5 font-semibold text-accent">
+                    <span className="rounded-md bg-primary/10 px-2 py-0.5 font-semibold text-primary">
                       Toko resmi Ebrystore
                     </span>
                   ) : null}
                   {isPreviewing ? (
-                    <span className="rounded border border-border px-1.5 py-0.5 font-semibold">
+                    <span className="rounded-md border border-border px-2 py-0.5 font-semibold">
                       Pratinjau
                     </span>
                   ) : null}
@@ -358,10 +358,8 @@ function Storefront() {
               </div>
 
               {/* Aksi: di HP penuh lebar di bawah nama, di desktop sejajar nama. */}
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:col-start-2 sm:row-start-2 sm:mt-2 sm:flex sm:self-start">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:col-start-2 sm:row-start-2 sm:mt-3 sm:flex sm:self-start">
                 {isOwner ? (
-                  // Hanya untuk pemilik toko aktif (isOwner dihitung server).
-                  // Otorisasi diverifikasi ulang server saat simpan.
                   <Button variant="outline" className="col-span-2 min-h-11" onClick={openEditor}>
                     <Pencil className="size-4" aria-hidden="true" />
                     Edit toko
@@ -396,7 +394,7 @@ function Storefront() {
                       aria-expanded={descOpen}
                       aria-controls="deskripsi-toko"
                       onClick={() => setDescOpen((v) => !v)}
-                      className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                      className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       {descOpen ? "Ringkas" : "Selengkapnya"}
                       <ChevronDown
@@ -408,15 +406,15 @@ function Storefront() {
                 </div>
               ) : null}
 
-              {/* Statistik nyata saja; angka sosial dimuat terpisah (klien). */}
-              <dl className="mt-4 grid grid-cols-4 divide-x divide-border rounded-xl border border-border bg-surface sm:col-span-2 sm:max-w-2xl">
+              {/* Statistik nyata saja: strip metrik hairline tanpa card-in-card */}
+              <dl className="mt-6 grid grid-cols-2 divide-y divide-border/70 border-y border-border/80 sm:col-span-2 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
                 <StoreStat
                   label={
                     ratingTotal > 0 ? `${formatCount(ratingTotal)} ulasan` : "Belum ada ulasan"
                   }
                 >
                   <Star className="size-4 fill-warning text-warning" aria-hidden="true" />
-                  {ratingTotal > 0 ? ratingAverage.toFixed(1) : "–"}
+                  {ratingTotal > 0 ? ratingAverage.toFixed(1) : "-"}
                 </StoreStat>
                 <StoreStat label="Terjual">
                   {soldCount > 0 ? formatCount(soldCount) : "0"}
@@ -425,7 +423,7 @@ function Storefront() {
                   {products.length + services.length}
                 </StoreStat>
                 <StoreStat label="Pengikut">
-                  {social ? formatCount(social.followers) : "–"}
+                  {social ? formatCount(social.followers) : "-"}
                 </StoreStat>
               </dl>
 
@@ -434,7 +432,7 @@ function Storefront() {
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2 inline-flex min-h-11 w-fit items-center gap-1.5 text-xs font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:col-span-2"
+                  className="mt-3 inline-flex min-h-11 w-fit items-center gap-1.5 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:col-span-2"
                 >
                   <MessageCircle className="size-4" aria-hidden="true" />
                   Hubungi penjual via WhatsApp
@@ -443,32 +441,45 @@ function Storefront() {
             </div>
           </header>
 
-          {/* Tab + pencarian + urutan dalam satu bilah. */}
-          <div className="mt-3 rounded-2xl border border-border bg-card p-2">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {/* Tab + pencarian + urutan unboxed */}
+          <div className="border-b border-border/80 pb-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <nav
                 aria-label="Bagian toko"
-                className="flex gap-1 rounded-xl bg-muted p-1 sm:w-auto"
+                className="flex gap-1 border-b border-border/70 sm:w-auto sm:border-b-0"
               >
-                {tabs.map((t) => (
-                  <button
-                    key={t.key}
-                    type="button"
-                    aria-pressed={tab === t.key}
-                    onClick={() => setTab(t.key)}
-                    className={cn(
-                      "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:flex-none",
-                      tab === t.key
-                        ? "bg-card text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {t.label}
-                    {t.count !== undefined ? (
-                      <span className="text-xs tabular-nums text-muted-foreground">{t.count}</span>
-                    ) : null}
-                  </button>
-                ))}
+                {tabs.map((t) => {
+                  const activeTab = tab === t.key;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      aria-pressed={activeTab}
+                      onClick={() => setTab(t.key)}
+                      className={cn(
+                        "relative inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:flex-none",
+                        activeTab
+                          ? "text-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <span>{t.label}</span>
+                      {t.count !== undefined ? (
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          {t.count}
+                        </span>
+                      ) : null}
+                      {activeTab ? (
+                        <motion.span
+                          layoutId="store-tab-underline"
+                          aria-hidden="true"
+                          transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                          className="absolute inset-x-1 bottom-0 border-b-2 border-primary"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
               </nav>
               {hasAnyListing ? (
                 <div className="relative min-w-0 flex-1 sm:ml-auto sm:max-w-xs">
@@ -482,7 +493,7 @@ function Storefront() {
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Cari di toko ini"
                     aria-label="Cari di toko ini"
-                    className="min-h-11 rounded-xl pl-9 pr-10 text-base sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+                    className="min-h-11 rounded-xl border-border/90 bg-card/60 pl-9 pr-10 text-base shadow-none focus-visible:bg-background sm:text-sm [&::-webkit-search-cancel-button]:hidden"
                     maxLength={80}
                   />
                   {query ? (
@@ -490,7 +501,7 @@ function Storefront() {
                       type="button"
                       onClick={() => setQuery("")}
                       aria-label="Hapus pencarian"
-                      className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-muted-foreground"
+                      className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground"
                     >
                       <X className="size-4" aria-hidden="true" />
                     </button>
@@ -502,7 +513,7 @@ function Storefront() {
               <div
                 role="group"
                 aria-label="Urutkan produk"
-                className="mt-2 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
                   <button
@@ -511,10 +522,10 @@ function Storefront() {
                     aria-pressed={sort === key}
                     onClick={() => setSort(key)}
                     className={cn(
-                      "min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+                      "min-h-11 shrink-0 rounded-lg border px-3.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
                       sort === key
-                        ? "border-transparent bg-primary text-primary-foreground"
-                        : "border-border bg-card text-muted-foreground hover:border-accent/50 hover:text-foreground",
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border/90 bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground",
                     )}
                   >
                     {SORT_LABEL[key]}
@@ -525,7 +536,7 @@ function Storefront() {
           </div>
 
           {noResult ? (
-            <div className="mt-4">
+            <div className="mt-8">
               <EmptyState
                 icon={Search}
                 title="Tidak ada yang cocok"
@@ -534,7 +545,7 @@ function Storefront() {
             </div>
           ) : null}
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-8 space-y-10">
             {showBestSellers ? (
               <Shelf
                 title="Terlaris di toko ini"
@@ -549,19 +560,16 @@ function Storefront() {
 
             {/* Jasa ditampilkan sebelum produk karena butuh keputusan lebih dulu. */}
             {!noResult && showServices && visibleServices.length > 0 ? (
-              <section
-                aria-labelledby="jasa-toko"
-                className="rounded-2xl bg-card px-4 py-3.5 sm:px-5 sm:py-4"
-              >
+              <section aria-labelledby="jasa-toko" className="min-w-0">
                 <SectionHeading id="jasa-toko" title="Jasa dari toko ini">
                   <Link
                     to="/layanan"
-                    className="flex min-h-11 shrink-0 items-center text-xs font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex min-h-11 shrink-0 items-center text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     Katalog jasa
                   </Link>
                 </SectionHeading>
-                <ul className={cn("mt-1", PRODUCT_GRID)}>
+                <ul className={cn("mt-3", PRODUCT_GRID)}>
                   {visibleServices.map((item: any) => (
                     <li key={item.id} className="min-w-0">
                       <ServiceTile item={item} />
@@ -574,7 +582,12 @@ function Storefront() {
             {!noResult && showProducts ? (
               <section
                 aria-labelledby="produk-toko"
-                className="rounded-2xl bg-card px-4 py-3.5 sm:px-5 sm:py-4"
+                className={cn(
+                  "min-w-0",
+                  !noResult && showServices && visibleServices.length > 0
+                    ? "border-t border-border/80 pt-8"
+                    : "",
+                )}
               >
                 <SectionHeading
                   id="produk-toko"
@@ -594,7 +607,7 @@ function Storefront() {
                   ) : null}
                 </SectionHeading>
                 {products.length === 0 ? (
-                  <div className="mt-1 flex items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10">
+                  <div className="mt-3 flex items-center gap-3 border-y border-dashed border-border py-10">
                     <Package className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <p className="text-sm text-muted-foreground">
                       Toko ini belum punya produk digital aktif.
@@ -607,7 +620,7 @@ function Storefront() {
                 ) : (
                   <>
                     {/* Kartu dan grid sama dengan beranda dan /produk (ProductTile). */}
-                    <ul className={cn("mt-1", PRODUCT_GRID)}>
+                    <ul className={cn("mt-3", PRODUCT_GRID)}>
                       {visibleProducts.slice(0, productLimit).map((item: any) => (
                         <li key={item.id} className="min-w-0">
                           <ProductTile item={toTile(item)} />
@@ -615,7 +628,7 @@ function Storefront() {
                       ))}
                     </ul>
                     {visibleProducts.length > productLimit ? (
-                      <div className="mt-4 flex justify-center">
+                      <div className="mt-6 flex justify-center">
                         <Button
                           variant="outline"
                           className="min-h-11"
@@ -628,7 +641,7 @@ function Storefront() {
                   </>
                 )}
                 {hasMoreProducts && !isFiltered ? (
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Clock className="size-3.5" aria-hidden="true" />
                     Menampilkan 48 produk terbaru. Produk lain tersedia lewat katalog.
                   </p>

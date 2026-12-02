@@ -9,7 +9,6 @@ import {
   Download,
   FileText,
   KeyRound,
-  PackageCheck,
   Send,
   ServerCog,
   ShieldCheck,
@@ -23,6 +22,12 @@ import {
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { DetailSkeleton } from "@/components/ebry/detail-skeleton";
+import { useSectionScrollspy } from "@/hooks/use-section-scrollspy";
+import {
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 import { Button } from "@/components/ui/button";
 import { StickyActionBar } from "@/components/ebry/cards";
 import { OPEN_REVIEW_EVENT, ProductReviewPanel } from "@/components/product/review-panel";
@@ -87,9 +92,9 @@ export const Route = createFileRoute("/produk/$slug")({
     const image = ogImageUrl(p.thumbnail_url);
     return {
       meta: [
-        { title: `${p.name} — Produk Digital Ebrystore`.slice(0, 60) },
+        { title: `${p.name} | Produk Digital Ebrystore`.slice(0, 60) },
         { name: "description", content: desc },
-        { property: "og:title", content: `${p.name} — Ebrystore` },
+        { property: "og:title", content: `${p.name} | Ebrystore` },
         { property: "og:description", content: desc },
         { property: "og:type", content: "product" },
         { name: "twitter:card", content: "summary_large_image" },
@@ -165,6 +170,11 @@ function DetailProduk() {
     queryFn: () => listProductReviews({ data: { productId: p!.id } }),
     enabled: Boolean(p),
   });
+  const activeSection = useSectionScrollspy([
+    "spesifikasi-produk",
+    "deskripsi-produk",
+    "ulasan-produk",
+  ]);
 
   if (!p) return null;
 
@@ -280,14 +290,17 @@ function DetailProduk() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-4 sm:pt-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
         <nav
           aria-label="Breadcrumb"
-          className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+          className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground"
         >
-          <Link to="/produk" className="shrink-0 hover:text-foreground">
+          <Link
+            to="/produk"
+            className="inline-flex min-h-11 shrink-0 items-center hover:text-foreground"
+          >
             Produk digital
           </Link>
           {category ? (
@@ -296,7 +309,7 @@ function DetailProduk() {
               <Link
                 to="/produk"
                 search={{ kategori: category.slug }}
-                className="shrink-0 hover:text-foreground"
+                className="inline-flex min-h-11 shrink-0 items-center hover:text-foreground"
               >
                 {category.name}
               </Link>
@@ -306,99 +319,113 @@ function DetailProduk() {
           <span className="truncate text-foreground">{p.name}</span>
         </nav>
 
-        {/* ===== Blok utama: galeri + panel beli ===== */}
-        <section className="mt-3 overflow-hidden rounded-xl border border-border bg-card lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="min-w-0 border-b border-border bg-surface p-3 sm:p-5 lg:border-b-0 lg:border-r">
+        {/* ===== Blok utama unboxed: galeri bersih + panel beli arsitektural ===== */}
+        <section className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
+          <div className="min-w-0">
             <div className="lg:sticky lg:top-24">
               {thumbnail ? (
-                <img
-                  src={thumbnail}
-                  alt={`Pratinjau produk ${p.name}`}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                  className="aspect-square w-full rounded-lg border border-border bg-card object-contain"
-                />
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-surface/60 p-3 sm:p-4">
+                  <img
+                    src={thumbnail}
+                    alt={`Pratinjau produk ${p.name}`}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="aspect-square w-full rounded-xl bg-background object-contain"
+                  />
+                </div>
               ) : (
                 <div
-                  className="grid aspect-square w-full place-items-center rounded-lg border border-border bg-secondary"
+                  className="grid aspect-square w-full place-items-center rounded-2xl border border-border/80 bg-surface"
                   aria-hidden="true"
                 >
                   <FileText className="size-12 text-muted-foreground" />
                 </div>
               )}
-              <ul className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px] leading-tight text-muted-foreground">
-                <li className="rounded-lg border border-border bg-card px-1.5 py-2">
-                  <Wallet className="mx-auto mb-1 size-4 text-accent" aria-hidden="true" />
-                  Banyak metode bayar
+              <ul className="mt-4 grid grid-cols-3 divide-x divide-border/70 border-y border-border/80 py-3 text-center text-[11px] font-medium leading-tight text-muted-foreground">
+                <li className="px-2">
+                  <Wallet className="mx-auto mb-1 size-4 text-primary" aria-hidden="true" />
+                  QRIS &amp; Saldo
                 </li>
-                <li className="rounded-lg border border-border bg-card px-1.5 py-2">
-                  <BadgeCheck className="mx-auto mb-1 size-4 text-accent" aria-hidden="true" />
+                <li className="px-2">
+                  <BadgeCheck className="mx-auto mb-1 size-4 text-primary" aria-hidden="true" />
                   Rilis otomatis
                 </li>
-                <li className="rounded-lg border border-border bg-card px-1.5 py-2">
-                  <UserCheck className="mx-auto mb-1 size-4 text-accent" aria-hidden="true" />
+                <li className="px-2">
+                  <UserCheck className="mx-auto mb-1 size-4 text-primary" aria-hidden="true" />
                   Tercatat di akun
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="min-w-0 p-4 sm:p-6">
-            {/* Label = status listing yang terbukti (published & lolos moderasi). */}
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-secondary-foreground">
-              <PackageCheck className="size-3.5" aria-hidden="true" /> Produk digital aktif
-            </p>
-            <h1 className="mt-2.5 text-xl font-bold leading-snug sm:text-2xl">{p.name}</h1>
+          <div className="min-w-0">
+            <ScrollRevealSection>
+              <ScrollLineMask>
+                <h1 className="font-display text-2xl font-semibold leading-tight tracking-[-0.03em] text-foreground sm:text-3xl">
+                  {p.name}
+                </h1>
+              </ScrollLineMask>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              {reviewTotal > 0 ? (
-                <a
-                  href="#ulasan-produk"
-                  className="inline-flex items-center gap-1 font-semibold hover:text-primary"
-                >
-                  <Star className="size-4 fill-aurora text-aurora" aria-hidden="true" />
-                  {reviewAverage.toFixed(1)}
-                  <span className="font-normal text-muted-foreground">({reviewTotal} ulasan)</span>
-                </a>
-              ) : (
-                <span className="text-muted-foreground">Belum ada ulasan</span>
-              )}
-              <span className="h-4 w-px bg-border" aria-hidden="true" />
-              <span>
-                <span className="font-semibold">{p.sold_count ?? 0}</span>{" "}
-                <span className="text-muted-foreground">terjual</span>
-              </span>
-              <LikeProductButton productId={p.id} className="-my-2 ml-auto" />
-            </div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                {reviewTotal > 0 ? (
+                  <a
+                    href="#ulasan-produk"
+                    className="inline-flex items-center gap-1 font-semibold hover:text-primary"
+                  >
+                    <Star className="size-4 fill-aurora text-aurora" aria-hidden="true" />
+                    {reviewAverage.toFixed(1)}
+                    <span className="font-normal text-muted-foreground">
+                      ({reviewTotal} ulasan)
+                    </span>
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground">Belum ada ulasan</span>
+                )}
+                <span className="h-4 w-px bg-border" aria-hidden="true" />
+                <span>
+                  <span className="font-semibold tabular-nums">{p.sold_count ?? 0}</span>{" "}
+                  <span className="text-muted-foreground">terjual</span>
+                </span>
+                <LikeProductButton productId={p.id} className="-my-2 ml-auto" />
+              </div>
 
-            {/* Harga: aktif dominan, harga lama + persentase sekunder. */}
-            <div className="mt-4 rounded-lg bg-surface px-4 py-3">
+              <ScrollHairline className="mt-5" />
+            </ScrollRevealSection>
+
+            {/* Harga unboxed dengan batas hairline */}
+            <div className="border-b border-border/80 py-5">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="text-3xl font-bold tabular-nums text-price">{formatRupiah(price)}</p>
+                <p className="font-display text-3xl font-bold tracking-tight tabular-nums text-foreground sm:text-4xl">
+                  {formatRupiah(price)}
+                </p>
                 {discounted ? (
                   <>
                     <s className="text-sm tabular-nums text-muted-foreground">
                       <span className="sr-only">Harga sebelumnya </span>
                       {formatRupiah(basePrice)}
                     </s>
-                    <span className="rounded bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground">
+                    <span className="rounded-md bg-primary/12 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
                       -{discountPct}%
                     </span>
                   </>
                 ) : null}
               </div>
               {selectedVariant ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Harga untuk variasi <span className="font-medium">{selectedVariant.name}</span>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Harga untuk variasi{" "}
+                  <span className="font-medium text-foreground">{selectedVariant.name}</span>
                 </p>
               ) : null}
             </div>
 
-            <dl className="mt-5 grid grid-cols-[84px_minmax(0,1fr)] gap-x-4 gap-y-5 text-sm sm:grid-cols-[104px_minmax(0,1fr)]">
+            <dl className="mt-6 grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-5 text-sm sm:grid-cols-[110px_minmax(0,1fr)]">
               {variants.length > 0 ? (
                 <>
-                  <dt id="label-variasi" className="pt-3 text-muted-foreground">
+                  <dt
+                    id="label-variasi"
+                    className="pt-2.5 text-xs font-medium text-muted-foreground"
+                  >
                     Variasi
                   </dt>
                   <dd>
@@ -421,16 +448,16 @@ function DetailProduk() {
                             aria-checked={active}
                             onClick={() => setVariantId(v.id)}
                             className={cn(
-                              "relative min-h-11 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground",
+                              "relative min-h-11 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground",
                               active
-                                ? "border-primary bg-primary/5"
-                                : "border-border bg-card hover:border-primary/50",
+                                ? "border-primary bg-surface-selected/70"
+                                : "border-border/90 bg-transparent hover:border-foreground/30",
                             )}
                           >
                             <span
                               className={cn(
-                                "line-clamp-2 break-words text-sm font-medium",
-                                active && "text-primary",
+                                "line-clamp-2 break-words text-sm font-semibold",
+                                active ? "text-primary" : "text-foreground",
                               )}
                             >
                               {v.name}
@@ -446,9 +473,9 @@ function DetailProduk() {
                 </>
               ) : null}
 
-              <dt className="text-muted-foreground">Pengiriman</dt>
+              <dt className="text-xs font-medium text-muted-foreground">Pengiriman</dt>
               <dd>
-                <p className="font-medium">
+                <p className="font-medium text-foreground">
                   {supplier
                     ? "Diproses setelah pembayaran terverifikasi"
                     : "Instan setelah pembayaran terverifikasi"}
@@ -458,20 +485,20 @@ function DetailProduk() {
                 </p>
               </dd>
 
-              <dt className="text-muted-foreground">Jaminan</dt>
-              <dd className="flex flex-wrap gap-x-4 gap-y-1.5">
+              <dt className="text-xs font-medium text-muted-foreground">Jaminan</dt>
+              <dd className="flex flex-wrap gap-x-5 gap-y-1.5 text-foreground/90">
                 <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="size-4 text-accent" aria-hidden="true" /> QRIS resmi
+                  <ShieldCheck className="size-4 text-primary" aria-hidden="true" /> QRIS resmi
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <ServerCog className="size-4 text-accent" aria-hidden="true" /> Harga dihitung
+                  <ServerCog className="size-4 text-primary" aria-hidden="true" /> Harga dihitung
                   server
                 </span>
               </dd>
 
               {uniqueStock ? (
                 <>
-                  <dt className="text-muted-foreground">Stok</dt>
+                  <dt className="text-xs font-medium text-muted-foreground">Stok</dt>
                   <dd className={soldOut ? "font-semibold text-destructive" : "font-medium"}>
                     {stockLabel}
                   </dd>
@@ -486,24 +513,24 @@ function DetailProduk() {
               delivery={delivery}
             />
 
-            {/* CTA inline hanya ≥sm; mobile memakai sticky bar agar tidak ganda. */}
-            <div className="mt-5 hidden gap-3 sm:grid sm:grid-cols-2">
+            {/* CTA inline hanya >=sm; mobile memakai sticky bar agar tidak ganda. */}
+            <div className="mt-6 hidden gap-3 sm:grid sm:grid-cols-2">
               {soldOut ? (
-                <Button disabled className="min-h-11 sm:col-span-2">
+                <Button disabled className="min-h-12 sm:col-span-2">
                   {unavailableText}
                 </Button>
               ) : (
                 <>
                   <Button
                     variant="outline"
-                    className="min-h-11 border-primary text-primary hover:bg-primary/5 hover:text-primary"
+                    className="min-h-12 border-border/90 bg-transparent font-semibold text-foreground hover:border-primary/60 hover:bg-surface"
                     onClick={handleAddToCart}
                     aria-label={`Tambah ${p.name} ke keranjang`}
                   >
                     <ShoppingCart className="size-4" aria-hidden="true" />
                     {cartAdded ? "Ditambahkan" : "Masukkan keranjang"}
                   </Button>
-                  <Button asChild className="min-h-11">
+                  <Button asChild className="min-h-12 font-semibold">
                     <Link to="/checkout/produk/$slug" params={{ slug }} search={checkoutSearch}>
                       Beli sekarang
                     </Link>
@@ -514,16 +541,16 @@ function DetailProduk() {
           </div>
         </section>
 
-        {/* ===== Kartu toko: hanya statistik nyata ===== */}
+        {/* ===== Strip penjual unboxed: hanya statistik nyata ===== */}
         {store ? (
           <SellerCard
             store={store}
             stats={[
               { label: "Penilaian", value: ratingLabel(stats) },
-              { label: "Produk", value: stats ? String(stats.products) : "—" },
+              { label: "Produk", value: stats ? String(stats.products) : "-" },
               {
                 label: "Terjual",
-                value: stats ? new Intl.NumberFormat("id-ID").format(stats.sold) : "—",
+                value: stats ? new Intl.NumberFormat("id-ID").format(stats.sold) : "-",
               },
               { label: "Bergabung", value: joinedLabel(store.created_at) },
               { label: "Pengiriman", value: "Otomatis" },
@@ -554,53 +581,70 @@ function DetailProduk() {
           />
         ) : null}
 
-        {/* ===== Konten + sidebar ===== */}
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
-          <div className="min-w-0 space-y-4">
+        {/* ===== Konten editorial unboxed + sidebar hairline ===== */}
+        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+          <div className="min-w-0">
             <nav
               aria-label="Bagian halaman"
-              className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 text-sm"
+              className="ebry-scrollspy-nav sticky top-16 z-20 flex gap-6 overflow-x-auto border-b border-border/80 bg-background/90 text-sm backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {[
-                ["#spesifikasi-produk", "Spesifikasi"],
-                ["#deskripsi-produk", "Deskripsi"],
-                ["#ulasan-produk", `Ulasan${reviewTotal ? ` (${reviewTotal})` : ""}`],
-              ].map(([href, label]) => (
-                <a
-                  key={href}
-                  href={href}
-                  className="flex min-h-11 shrink-0 items-center rounded-lg px-4 font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
-                >
-                  {label}
-                </a>
-              ))}
+                ["spesifikasi-produk", "Spesifikasi"],
+                ["deskripsi-produk", "Deskripsi"],
+                ["ulasan-produk", `Ulasan${reviewTotal ? ` (${reviewTotal})` : ""}`],
+              ].map(([id, label]) => {
+                const isActive = activeSection === id;
+                return (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    aria-current={isActive ? "true" : undefined}
+                    className={cn(
+                      "flex min-h-11 shrink-0 items-center border-b-2 border-transparent py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isActive && "target-current",
+                    )}
+                  >
+                    {label}
+                  </a>
+                );
+              })}
             </nav>
 
             <section
-              className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-5"
-              aria-labelledby="spesifikasi-produk"
+              className="scroll-mt-28 py-8"
+              aria-labelledby="spesifikasi-produk-judul"
               id="spesifikasi-produk"
+              tabIndex={-1}
             >
-              <h2 className="text-base font-semibold">Spesifikasi produk</h2>
-              <dl className="mt-3 divide-y divide-border text-sm">
+              <h2
+                id="spesifikasi-produk-judul"
+                className="font-display text-lg font-semibold tracking-tight text-foreground"
+              >
+                Spesifikasi produk
+              </h2>
+              <dl className="mt-4 divide-y divide-border/70 border-y border-border/70 text-sm">
                 {specs.map((row) => (
                   <div
                     key={row.label}
-                    className="grid grid-cols-[112px_minmax(0,1fr)] gap-3 py-2.5 sm:grid-cols-[160px_minmax(0,1fr)]"
+                    className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 py-3 sm:grid-cols-[176px_minmax(0,1fr)]"
                   >
                     <dt className="text-muted-foreground">{row.label}</dt>
-                    <dd className="break-words">{row.value}</dd>
+                    <dd className="break-words font-medium text-foreground">{row.value}</dd>
                   </div>
                 ))}
               </dl>
             </section>
 
             <section
-              className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-5"
+              className="scroll-mt-28 border-t border-border/80 py-8"
               aria-labelledby="deskripsi-produk-judul"
               id="deskripsi-produk"
+              tabIndex={-1}
             >
-              <h2 id="deskripsi-produk-judul" className="text-base font-semibold">
+              <h2
+                id="deskripsi-produk-judul"
+                className="font-display text-lg font-semibold tracking-tight text-foreground"
+              >
                 Deskripsi produk
               </h2>
               <div className="mt-4">
@@ -613,16 +657,18 @@ function DetailProduk() {
                 />
               </div>
               {p.usage_notes ? (
-                <div className="mt-6 rounded-lg border border-border bg-surface p-4">
-                  <h3 className="text-sm font-semibold">Cara pakai</h3>
-                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-7 text-muted-foreground">
+                <div className="mt-7 border-l-2 border-primary/50 pl-4">
+                  <h3 className="text-sm font-semibold text-foreground">Cara pakai</h3>
+                  <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-7 text-muted-foreground">
                     {p.usage_notes}
                   </p>
                 </div>
               ) : null}
             </section>
 
-            <ProductReviewPanel productId={p.id} />
+            <div className="border-t border-border/80 pt-8">
+              <ProductReviewPanel productId={p.id} />
+            </div>
           </div>
 
           {store ? <StoreProductsAside storeSlug={store.slug} currentId={p.id} /> : null}
@@ -673,8 +719,8 @@ function DetailProduk() {
 }
 
 /**
- * "Yang kamu dapat": pratinjau hak akses konkret bila membeli hari ini —
- * tanggal akses berakhir dihitung dari masa akses produk, bukan teks generik.
+ * "Yang kamu dapat": pratinjau hak akses konkret bila membeli hari ini.
+ * Tanggal akses berakhir dihitung dari masa akses produk, bukan teks generik.
  * Tanggal dihitung di klien (useEffect) untuk menghindari mismatch hidrasi.
  */
 function AccessPreview({
@@ -705,12 +751,12 @@ function AccessPreview({
   return (
     <section
       aria-label="Yang kamu dapat jika beli hari ini"
-      className="mt-5 rounded-lg border border-dashed border-primary/40 bg-primary/5 p-4"
+      className="mt-6 border-t border-border/80 pt-5"
     >
-      <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
         Jika beli hari ini
       </p>
-      <div className="mt-2 grid gap-3 text-sm min-[400px]:grid-cols-2">
+      <div className="mt-3 grid gap-3 text-sm min-[400px]:grid-cols-2">
         <p className="flex items-start gap-2">
           <CalendarClock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           <span>
@@ -736,10 +782,10 @@ function AccessPreview({
           )}
         </p>
       </div>
-      <ol className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+      <ol className="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {steps.map((s, i) => (
           <li key={s.label} className="flex min-w-0 items-center gap-1.5">
-            {i > 0 ? <span className="h-px w-3 shrink-0 bg-primary/40" aria-hidden="true" /> : null}
+            {i > 0 ? <span className="h-px w-3 shrink-0 bg-border" aria-hidden="true" /> : null}
             <s.icon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span className="truncate">{s.label}</span>
           </li>
@@ -763,7 +809,7 @@ function StoreProductsAside({ storeSlug, currentId }: { storeSlug: string; curre
   return (
     <aside
       aria-labelledby="produk-lain-toko"
-      className="rounded-xl border border-border bg-card p-4 lg:sticky lg:top-24"
+      className="border-t border-border/80 pt-6 lg:sticky lg:top-24 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="produk-lain-toko" className="text-sm font-semibold">

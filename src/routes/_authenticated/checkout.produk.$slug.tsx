@@ -11,7 +11,6 @@ import {
   Minus,
   Plus,
   ShieldCheck,
-  Sparkles,
   Store,
   Zap,
 } from "lucide-react";
@@ -22,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { StickyActionBar } from "@/components/ebry/cards";
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { CreditUseOption } from "@/components/checkout/credit-use-option";
@@ -32,12 +30,12 @@ import { effectivePrice, formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/checkout/produk/$slug")({
   head: () => ({
     meta: [
-      { title: "Checkout Produk Digital — Ebrystore" },
+      { title: "Checkout Produk Digital | Ebrystore" },
       {
         name: "description",
         content: "Konfirmasi pesanan produk digital Ebrystore sebelum melakukan pembayaran.",
       },
-      { property: "og:title", content: "Checkout Produk Digital — Ebrystore" },
+      { property: "og:title", content: "Checkout Produk Digital | Ebrystore" },
       {
         property: "og:description",
         content: "Ringkasan pesanan dan instruksi pembayaran Ebrystore.",
@@ -79,7 +77,7 @@ function CheckoutProduk() {
   if (isPending) {
     return (
       <Shell>
-        <AdminLoading label="Memuat produk…" />
+        <AdminLoading label="Memuat produk..." />
       </Shell>
     );
   }
@@ -101,6 +99,8 @@ function CheckoutProduk() {
   const supplier = typeof p.supplierAvailable === "boolean";
   const soldOut = supplier ? !p.supplierAvailable : (uniqueStock || codeDelivery) && stock < 1;
   const maxQty = uniqueStock || codeDelivery ? 1 : 10;
+  const downloadLimit = p.download_limit ?? 5;
+  const validityDays = p.validity_days ?? 365;
   const store = (p as any).stores as { name: string; slug: string; is_platform: boolean } | null;
   // Produk bervariasi wajib memilih satu; tanpa param valid jatuh ke variasi pertama
   // (ditampilkan jelas di item pesanan, dan bisa diubah dari halaman produk).
@@ -138,8 +138,7 @@ function CheckoutProduk() {
     }
 
     // Saldo diterapkan setelah order terbentuk. Bila gagal, pesanan tetap ada
-    // dan pembeli bisa memakai saldo dari halaman pesanan — jadi ini tidak
-    // memblokir, tapi diberi tahu jujur.
+    // dan pembeli bisa memakai saldo dari halaman pesanan.
     if (useCredit) {
       const applied = await applyCredit({ data: { orderId: result.order_id } });
       if (!applied.ok) {
@@ -159,55 +158,43 @@ function CheckoutProduk() {
       <Link
         to="/produk/$slug"
         params={{ slug }}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Kembali ke detail produk
       </Link>
 
-      {/* Hero */}
-      <div className="relative mt-4 overflow-hidden rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <div
-          className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-accent/20 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-primary/15 blur-3xl"
-          aria-hidden="true"
-        />
-        <div className="relative">
-          <Badge variant="secondary" className="gap-1.5">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            Checkout aman
-          </Badge>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+      {/* Header unboxed arsitektural (tanpa blur orb, tanpa eyebrow pill, tanpa outer card) */}
+      <header className="mt-2 flex flex-col gap-4 border-b border-border/80 pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
             Checkout produk digital
           </h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
-            Harga dihitung ulang di server saat pesanan dibuat, jadi tidak ada biaya tersembunyi.
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
+            Harga dan ketersediaan dihitung ulang di server saat pesanan dibuat, tanpa biaya
+            tersembunyi.
           </p>
-          <ol className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs font-medium">
-            <StepChip index={1} label="Konfirmasi" active />
-            <span className="text-muted-foreground/50" aria-hidden="true">
-              →
-            </span>
-            <StepChip index={2} label="Pembayaran" />
-            <span className="text-muted-foreground/50" aria-hidden="true">
-              →
-            </span>
-            <StepChip index={3} label={supplier ? "Akses produk" : "Unduh file"} />
-          </ol>
         </div>
-      </div>
+        <ol
+          aria-label="Tahapan checkout"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium"
+        >
+          <StepItem index={1} label="Konfirmasi" active />
+          <span className="h-px w-4 bg-border" aria-hidden="true" />
+          <StepItem index={2} label="Pembayaran" />
+          <span className="h-px w-4 bg-border" aria-hidden="true" />
+          <StepItem index={3} label={supplier ? "Akses produk" : "Unduh file"} />
+        </ol>
+      </header>
 
       <form
         onSubmit={handleSubmit}
-        className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+        className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
       >
-        <div className="min-w-0 space-y-6">
-          {/* Item */}
-          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="min-w-0 space-y-8">
+          {/* Item pesanan */}
+          <section className="border-b border-border/80 pb-8">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               Item pesanan
             </h2>
             <div className="mt-4 flex gap-4">
@@ -215,44 +202,48 @@ function CheckoutProduk() {
                 <img
                   src={p.thumbnail_url}
                   alt=""
-                  className="size-24 shrink-0 rounded-xl border border-border object-cover"
+                  className="size-24 shrink-0 rounded-xl border border-border/80 bg-surface object-cover"
                 />
               ) : (
                 <div
-                  className="flex size-24 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary"
+                  className="flex size-24 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface"
                   aria-hidden="true"
                 >
                   <Download className="size-7 text-muted-foreground" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h3 className="font-display font-semibold leading-tight">{p.name}</h3>
+                <h3 className="font-display text-base font-semibold leading-snug text-foreground">
+                  {p.name}
+                </h3>
                 {variant ? (
                   <p className="mt-1 text-sm">
                     <span className="text-muted-foreground">Variasi: </span>
-                    <span className="font-medium">{variant.name}</span>
+                    <span className="font-medium text-foreground">{variant.name}</span>
                     {variants.length > 1 ? (
                       <Link
                         to="/produk/$slug"
                         params={{ slug }}
-                        className="ml-2 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                        className="ml-2 text-xs font-semibold text-primary underline-offset-4 hover:underline"
                       >
                         Ubah
                       </Link>
                     ) : null}
                   </p>
                 ) : null}
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                  {p.short_description}
-                </p>
+                {p.short_description ? (
+                  <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                    {p.short_description}
+                  </p>
+                ) : null}
                 {store ? (
                   <Link
                     to="/toko/$slug"
                     params={{ slug: store.slug }}
-                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary"
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary"
                   >
                     <Store className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{store.name}</span>
+                    <span className="truncate font-medium">{store.name}</span>
                     {store.is_platform ? (
                       <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
                         <ShieldCheck className="size-3" aria-hidden="true" />
@@ -261,45 +252,47 @@ function CheckoutProduk() {
                     ) : null}
                   </Link>
                 ) : null}
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{formatRupiah(unit)}</span>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatRupiah(unit)}
+                  </span>
                   {hasDiscount ? (
-                    <span className="text-sm text-muted-foreground line-through">
+                    <span className="text-sm tabular-nums text-muted-foreground line-through">
                       {formatRupiah(basePrice)}
                     </span>
                   ) : null}
-                  <Badge variant="outline" className="gap-1">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
                     <Zap className="size-3" aria-hidden="true" />
                     {supplier ? "Diproses setelah pembayaran" : "Akses instan"}
-                  </Badge>
+                  </span>
                 </div>
               </div>
             </div>
 
-            <Separator className="my-5" />
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-5">
               <div>
-                <Label htmlFor="qty">Jumlah lisensi</Label>
+                <Label htmlFor="qty" className="text-sm font-semibold text-foreground">
+                  Jumlah lisensi
+                </Label>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {supplier
                     ? soldOut
                       ? "Produk ini belum bisa dipesan. Coba lagi nanti."
                       : "Satu unit per pesanan. Produk diproses setelah pembayaran terverifikasi."
                     : uniqueStock
-                    ? soldOut
-                      ? "Stok berkas habis untuk saat ini."
-                      : `Produk stok unik: 1 berkas khusus per pesanan. Sisa stok ${stock}.`
-                    : codeDelivery
                       ? soldOut
-                        ? "Stok habis untuk saat ini."
-                        : (p as { code_kind?: string }).code_kind === "account"
-                          ? `Akun siap pakai: 1 akun per pesanan. Sisa stok ${stock}.`
-                          : `Kode/voucher unik: 1 per pesanan. Sisa stok ${stock}.`
-                      : "Maksimal 10 lisensi per pesanan."}
+                        ? "Stok berkas habis untuk saat ini."
+                        : `Produk stok unik: 1 berkas khusus per pesanan. Sisa stok ${stock}.`
+                      : codeDelivery
+                        ? soldOut
+                          ? "Stok habis untuk saat ini."
+                          : (p as { code_kind?: string }).code_kind === "account"
+                            ? `Akun siap pakai: 1 akun per pesanan. Sisa stok ${stock}.`
+                            : `Kode/voucher unik: 1 per pesanan. Sisa stok ${stock}.`
+                        : "Maksimal 10 lisensi per pesanan."}
                 </p>
               </div>
-              <div className="flex items-center gap-1 rounded-xl border border-border bg-background p-1">
+              <div className="flex items-center gap-1 rounded-xl border border-border/90 bg-background p-1">
                 <Button
                   type="button"
                   variant="ghost"
@@ -329,13 +322,13 @@ function CheckoutProduk() {
             </div>
           </section>
 
-          {/* Catatan */}
-          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+          {/* Catatan opsional */}
+          <section className="border-b border-border/80 pb-8">
             <Label
               htmlFor="note"
-              className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+              className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
             >
-              Catatan untuk tim (opsional)
+              Catatan untuk penjual (opsional)
             </Label>
             <Textarea
               id="note"
@@ -343,47 +336,70 @@ function CheckoutProduk() {
               maxLength={500}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Contoh: kirim versi terbaru"
-              className="mt-3 min-h-24 resize-y"
+              className="mt-3 min-h-24 resize-y border-border/90 bg-background"
             />
-            <p className="mt-2 text-right text-xs text-muted-foreground">{note.length}/500</p>
+            <p className="mt-2 text-right text-xs tabular-nums text-muted-foreground">
+              {note.length}/500
+            </p>
           </section>
 
-          {/* Jaminan */}
-          <ul className="grid gap-3 sm:grid-cols-3">
+          {/* Strip jaminan unboxed */}
+          <ul className="grid gap-6 sm:grid-cols-3">
             <Assurance
               icon={ShieldCheck}
-              title="Transaksi aman"
-              desc="Verifikasi pembayaran oleh admin."
+              title="Pembayaran terverifikasi"
+              desc="Mendukung QRIS instan, transfer, dan saldo Ebrystore."
             />
             {supplier ? (
-              <Assurance icon={Download} title="Akses dari detail pesanan" desc="Buka produk setelah hasil siap." />
-            ) : <Assurance icon={Download} title="5 unduhan" desc="Berlaku 365 hari sejak aktif." />}
-            <Assurance icon={BadgeCheck} title="Harga final" desc="Dihitung ulang di server." />
+              <Assurance
+                icon={Download}
+                title="Akses dari detail pesanan"
+                desc="Buka produk setelah hasil siap."
+              />
+            ) : codeDelivery ? (
+              <Assurance
+                icon={Download}
+                title="Kode & akun tercatat"
+                desc="Langsung tampil di menu Produk saya setelah bayar."
+              />
+            ) : (
+              <Assurance
+                icon={Download}
+                title={`${downloadLimit}x kuota unduhan`}
+                desc={`Berlaku ${validityDays} hari sejak aktif.`}
+              />
+            )}
+            <Assurance
+              icon={BadgeCheck}
+              title="Harga final server"
+              desc="Dihitung ulang otomatis di sisi server."
+            />
           </ul>
         </div>
 
-        {/* Ringkasan */}
+        {/* Ringkasan pesanan sticky rail */}
         <aside className="min-w-0">
-          <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 lg:sticky lg:top-24">
-            <h2 className="font-display font-semibold">Ringkasan pesanan</h2>
+          <div className="border-t border-border/80 pt-6 lg:sticky lg:top-24 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
+              Ringkasan pesanan
+            </h2>
             <dl className="mt-4 space-y-3 text-sm">
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Harga satuan × {quantity}</dt>
-                <dd className="tabular-nums">{formatRupiah(subtotal)}</dd>
+                <dt className="text-muted-foreground">Harga satuan x {quantity}</dt>
+                <dd className="tabular-nums text-foreground">{formatRupiah(subtotal)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Biaya admin</dt>
                 <dd className="text-muted-foreground">Dihitung server</dd>
               </div>
             </dl>
-            <Separator className="my-4" />
-            <div className="flex items-end justify-between gap-4">
-              <span className="text-sm text-muted-foreground">Perkiraan total</span>
-              <span className="font-display text-2xl font-bold tabular-nums">
+            <div className="mt-5 flex items-baseline justify-between gap-4 border-t border-border/80 pt-4">
+              <span className="text-sm font-medium text-foreground">Perkiraan total</span>
+              <span className="font-display text-2xl font-bold tabular-nums text-foreground">
                 {formatRupiah(subtotal)}
               </span>
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
               Biaya admin (bila ada) ditambahkan oleh server pada saat pesanan dibuat.
             </p>
 
@@ -391,25 +407,25 @@ function CheckoutProduk() {
               estimatedTotal={subtotal}
               enabled={useCredit}
               onEnabledChange={setUseCredit}
-              className="mt-4"
+              className="mt-5"
             />
 
             <Button
               type="submit"
               size="lg"
-              className="mt-5 hidden w-full lg:inline-flex"
+              className="mt-6 hidden min-h-12 w-full font-semibold lg:inline-flex"
               disabled={submitting || soldOut}
             >
               {submitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Memproses…
+                  Memproses...
                 </>
               ) : (
                 "Buat pesanan"
               )}
             </Button>
-            <Button asChild variant="ghost" className="mt-2 hidden w-full lg:inline-flex">
+            <Button asChild variant="ghost" className="mt-2 hidden min-h-11 w-full lg:inline-flex">
               <Link to="/produk/$slug" params={{ slug }}>
                 Batal
               </Link>
@@ -428,13 +444,13 @@ function CheckoutProduk() {
             <Button
               type="submit"
               size="lg"
-              className="ml-auto flex-1"
+              className="ml-auto min-h-11 flex-1 font-semibold"
               disabled={submitting || soldOut}
             >
               {submitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Memproses…
+                  Memproses...
                 </>
               ) : (
                 "Buat pesanan"
@@ -447,7 +463,7 @@ function CheckoutProduk() {
   );
 }
 
-function StepChip({
+function StepItem({
   index,
   label,
   active = false,
@@ -458,22 +474,23 @@ function StepChip({
 }) {
   return (
     <li
+      aria-current={active ? "step" : undefined}
       className={
         active
-          ? "inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-primary"
-          : "inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-muted-foreground"
+          ? "inline-flex items-center gap-1.5 font-semibold text-foreground"
+          : "inline-flex items-center gap-1.5 text-muted-foreground"
       }
     >
       <span
         className={
           active
-            ? "grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
-            : "grid size-5 place-items-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground"
+            ? "font-mono text-[11px] font-semibold text-primary"
+            : "font-mono text-[11px] text-muted-foreground/75"
         }
       >
-        {index}
+        0{index}
       </span>
-      {label}
+      <span>{label}</span>
     </li>
   );
 }
@@ -488,13 +505,11 @@ function Assurance({
   desc: string;
 }) {
   return (
-    <li className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-        <Icon className="size-4" />
-      </span>
+    <li className="flex items-start gap-2.5">
+      <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
       <div className="min-w-0">
-        <p className="text-sm font-medium leading-tight">{title}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
+        <p className="text-sm font-semibold leading-tight text-foreground">{title}</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p>
       </div>
     </li>
   );
@@ -502,9 +517,9 @@ function Assurance({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">{children}</main>
       <SiteFooter />
     </div>
   );

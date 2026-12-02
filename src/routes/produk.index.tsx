@@ -6,13 +6,18 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { BadgeCheck, Tag } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Tag } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
 import { RouteError } from "@/components/route-fallback";
 import { Button } from "@/components/ui/button";
 import { PRODUCT_GRID, ProductTile } from "@/components/ebry/product-shelf";
 import { CardsSkeleton, SectionEmpty, SectionError } from "@/components/home/section-states";
+import {
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 import { CatalogFilters } from "@/components/catalog-filters";
 import { listCatalogCategories, listProducts } from "@/lib/catalog.functions";
 import { priceDetails } from "@/lib/format";
@@ -166,39 +171,53 @@ function HalamanProduk() {
 
   return (
     <PageShell>
-      <div className="min-h-[60vh] bg-surface">
-        <div className="mx-auto w-full max-w-7xl px-3 py-5 sm:px-6 sm:py-7 lg:px-8 2xl:max-w-[88rem]">
-          <nav
-            aria-label="Breadcrumb"
-            className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-          >
-            <Link
-              to="/"
-              className="flex min-h-11 items-center rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <div className="min-h-[60vh] bg-background">
+        <div className="mx-auto w-full max-w-7xl px-3 pb-14 pt-6 sm:px-6 sm:pb-16 sm:pt-9 lg:px-8 2xl:max-w-[88rem]">
+          <ScrollRevealSection>
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm"
             >
-              Beranda
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span aria-current="page" className="text-foreground">
-              Produk digital
-            </span>
-          </nav>
-
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center rounded-md transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Beranda
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page" className="text-foreground">
                 Produk digital
-              </h1>
-              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                Bandingkan produk dan toko. Cek isi, harga, serta ketentuan akses sebelum membeli.
-              </p>
-            </div>
-            <Button asChild variant="outline" className="min-h-11 shrink-0 rounded-control">
-              <Link to="/layanan">Lihat jasa seller</Link>
-            </Button>
-          </div>
+              </span>
+            </nav>
 
-          <div className="rounded-2xl border border-border bg-card p-3.5 shadow-[var(--elev-1)] sm:p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <ScrollLineMask>
+                  <h1 className="font-display text-3xl font-semibold tracking-[-0.035em] text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-[1.06]">
+                    Produk digital
+                  </h1>
+                </ScrollLineMask>
+                <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  Bandingkan produk dan toko. Cek isi, harga, serta ketentuan akses sebelum membeli.
+                </p>
+              </div>
+              <Button
+                asChild
+                variant="outline"
+                className="min-h-11 w-fit shrink-0 rounded-control border-border/90 bg-transparent shadow-none hover:bg-surface"
+              >
+                <Link to="/layanan" className="gap-1.5">
+                  <span>Lihat jasa seller</span>
+                  <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+
+            <ScrollHairline className="mt-7" />
+          </ScrollRevealSection>
+
+          {/* Bilah filter unboxed: menyatu di kanvas terbuka dengan batas hairline */}
+          <div className="border-b border-border/80 py-5">
             <CatalogFilters
               q={filters.q}
               category={filters.category}
@@ -216,9 +235,12 @@ function HalamanProduk() {
               }
             />
 
-            {/* Toolbar standar marketplace: filter cepat & urutkan hasil. */}
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-border pt-3.5">
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter cepat">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Filter cepat"
+              >
                 <button
                   type="button"
                   aria-pressed={onlyOfficial}
@@ -227,7 +249,7 @@ function HalamanProduk() {
                     "inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
                     onlyOfficial
                       ? "border-primary bg-surface-selected text-primary"
-                      : "border-border bg-card text-foreground hover:border-primary/40",
+                      : "border-border/90 bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground",
                   )}
                 >
                   <BadgeCheck className="size-4 shrink-0" aria-hidden="true" />
@@ -241,7 +263,7 @@ function HalamanProduk() {
                     "inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
                     onlyDiscount
                       ? "border-primary bg-surface-selected text-primary"
-                      : "border-border bg-card text-foreground hover:border-primary/40",
+                      : "border-border/90 bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground",
                   )}
                 >
                   <Tag className="size-4 shrink-0" aria-hidden="true" />
@@ -260,7 +282,7 @@ function HalamanProduk() {
                   id="produk-sort"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as ProductSort)}
-                  className="min-h-11 min-w-0 max-w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
+                  className="min-h-11 min-w-0 max-w-full flex-1 rounded-lg border border-border/90 bg-background px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -272,7 +294,7 @@ function HalamanProduk() {
             </div>
 
             {categories.data.error ? (
-              <div className="mt-3">
+              <div className="mt-4">
                 <SectionError
                   message={categories.data.error}
                   onRetry={() => {
@@ -283,8 +305,10 @@ function HalamanProduk() {
             ) : null}
 
             {filters.store ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                <span className="min-w-0 break-words text-sm">Filter toko: {filters.store}</span>
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                <span className="min-w-0 break-words text-sm text-foreground">
+                  Filter toko: <strong className="font-semibold">{filters.store}</strong>
+                </span>
                 <Button
                   variant="ghost"
                   className="min-h-11"
@@ -298,7 +322,7 @@ function HalamanProduk() {
             ) : null}
           </div>
 
-          <section aria-label="Hasil katalog produk" className="mt-6">
+          <section aria-label="Hasil katalog produk" className="mt-8">
             {firstPage.error ? (
               <SectionError
                 message={firstPage.error}
@@ -326,11 +350,14 @@ function HalamanProduk() {
               </div>
             ) : (
               <>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-base font-bold sm:text-lg">
+                <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="font-display text-lg font-semibold tracking-tight text-foreground sm:text-xl">
                     {isFiltered ? "Hasil pencarian" : "Katalog produk"}
                   </h2>
-                  <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+                  <p
+                    className="text-xs font-medium tabular-nums text-muted-foreground sm:text-sm"
+                    aria-live="polite"
+                  >
                     {items.length} produk ditampilkan
                   </p>
                 </div>
@@ -342,23 +369,21 @@ function HalamanProduk() {
                   ))}
                 </ul>
                 {query.isFetchingNextPage ? (
-                  <div className="mt-5">
+                  <div className="mt-6">
                     <CardsSkeleton count={3} />
                   </div>
                 ) : null}
                 {nextPageFailed ? (
-                  <div className="mt-5">
+                  <div className="mt-6">
                     <SectionError
                       message="Produk berikutnya gagal dimuat. Produk sebelumnya tetap tersedia."
                       onRetry={() => {
-                        void (query.isFetchNextPageError
-                          ? query.fetchNextPage()
-                          : query.refetch());
+                        void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
                       }}
                     />
                   </div>
                 ) : query.hasNextPage ? (
-                  <div className="mt-6 flex justify-center">
+                  <div className="mt-8 flex justify-center">
                     <Button
                       variant="outline"
                       className="min-h-11 rounded-control px-6"
@@ -371,7 +396,7 @@ function HalamanProduk() {
                     </Button>
                   </div>
                 ) : (
-                  <p className="mt-6 text-center text-sm text-muted-foreground">
+                  <p className="mt-8 border-t border-border/70 pt-6 text-center text-xs text-muted-foreground sm:text-sm">
                     Semua produk sudah ditampilkan.
                   </p>
                 )}

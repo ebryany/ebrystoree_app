@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AuthorAvatar, type ThreadCardActions } from "./thread-card";
 import { ThreadCommerceCard } from "./thread-commerce-card";
+import { SocialVerificationBadge } from "./social-verification-badge";
 
 /**
  * Single vertical 9:16 Reel card with viewport-driven playback (`IntersectionObserver`),
@@ -293,6 +294,12 @@ function ReelPlayerCard({
             >
               @{post.author.handle}
             </Link>
+            <SocialVerificationBadge
+              tier={post.author.verificationTier}
+              label={post.author.verificationLabel}
+              size="xs"
+              inverted
+            />
             {post.author.verifiedStore ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
                 <BadgeCheck className="size-3" aria-hidden="true" />

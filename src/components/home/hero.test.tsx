@@ -23,6 +23,9 @@ import { HomeHero, PromoBannerCarousel } from "./hero";
 import { EcosystemStrip } from "./ecosystem-strip";
 import { PillarShowcase } from "./pillar-showcase";
 import { EcosystemCapsules } from "./ecosystem-capsules";
+import { SaasEtalaseHeader } from "./saas-etalase-header";
+import { SellerJoinSection } from "./home-hero";
+import { FaqSection, TrackingPreviewSection } from "./sections";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { homeBannerSlides } from "@/lib/website-settings";
 
@@ -168,6 +171,51 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
     expect(populatedHtml).toContain("27");
     expect(populatedHtml).toContain("3 dalam 1");
     expect(populatedHtml).not.toContain("—");
+  });
+
+  it("renders PillarShowcase teras and marketplace interactive workflows cleanly in SSR without em dashes", () => {
+    const terasHtml = renderToStaticMarkup(
+      <PillarShowcase activePillar="teras" onSelectPillar={vi.fn()} />,
+    );
+    expect(terasHtml).toContain("Putar ulang alur Auto-DM");
+    expect(terasHtml).toContain("Jeda animasi latar WebGL");
+    expect(terasHtml).not.toContain("—");
+
+    const marketHtml = renderToStaticMarkup(
+      <PillarShowcase activePillar="marketplace" onSelectPillar={vi.fn()} />,
+    );
+    expect(marketHtml).toContain("Produk Digital");
+    expect(marketHtml).toContain("Escrow Jasa");
+    expect(marketHtml).not.toContain("—");
+  });
+
+  it("renders TrackingPreviewSection, native details FaqSection, and SellerJoinSection cleanly in SSR", () => {
+    const trackingHtml = renderToStaticMarkup(<TrackingPreviewSection />);
+    expect(trackingHtml).toContain("Pantau pesanan tanpa");
+    expect(trackingHtml).toContain('href="/dashboard/pesanan"');
+    expect(trackingHtml).toContain("Putar simulasi");
+    expect(trackingHtml).not.toContain("—");
+
+    const faqHtml = renderToStaticMarkup(<FaqSection />);
+    expect(faqHtml).toContain("<details");
+    expect(faqHtml).toContain("<summary");
+    expect(faqHtml).toContain("Buka semua");
+    expect(faqHtml).toContain('aria-expanded="false"');
+    expect(faqHtml).not.toContain("—");
+
+    const sellerHtml = renderToStaticMarkup(
+      <SellerJoinSection stores={[{ name: "Studio Karya", slug: "studio-karya" }]} />,
+    );
+    expect(sellerHtml).toContain("Punya produk digital atau jasa untuk");
+    expect(sellerHtml).toContain("Studio Karya");
+    expect(sellerHtml).toContain("Jeda animasi latar WebGL");
+    expect(sellerHtml).not.toContain("—");
+
+    const etalaseHeaderHtml = renderToStaticMarkup(<SaasEtalaseHeader />);
+    expect(etalaseHeaderHtml).toContain("Etalase langsung dari");
+    expect(etalaseHeaderHtml).toContain("Produk Digital Instan");
+    expect(etalaseHeaderHtml).toContain("Jasa Seller Ber-Escrow");
+    expect(etalaseHeaderHtml).not.toContain("—");
   });
 });
 

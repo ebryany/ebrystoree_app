@@ -2,17 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  LockKeyhole,
-  Mail,
-  ShieldCheck,
-  TriangleAlert,
-} from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -31,7 +21,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/as/feb/auth/admin")({
   head: () => ({
     meta: [
-      { title: "Portal Administrasi — Ebrystore" },
+      { title: "Portal Administrasi | Ebrystore" },
       { name: "robots", content: "noindex, nofollow, noarchive" },
     ],
   }),
@@ -232,34 +222,59 @@ function AdminPortalLoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col justify-center bg-surface px-4 py-10 text-foreground">
-      <main className="mx-auto w-full max-w-md">
-        <section
-          aria-labelledby="admin-portal-heading"
-          className="rounded-2xl border border-border bg-card p-6 shadow-lifted sm:p-8"
-        >
-          <div className="flex items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
-              <ShieldCheck className="size-5" aria-hidden="true" />
+    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      {/* Sisi arsitektural gelap tenang untuk portal internal */}
+      <aside className="hidden flex-col justify-between border-r border-border/80 bg-[#051417] p-12 text-white lg:flex">
+        <div className="flex items-center gap-2.5">
+          <ShieldCheck className="size-5 text-[#58c4c6]" aria-hidden="true" />
+          <span className="font-mono text-xs uppercase tracking-[0.16em] text-white/75">
+            Ebrystore Operations
+          </span>
+        </div>
+
+        <div className="max-w-md">
+          <h2 className="font-display text-3xl font-semibold leading-tight tracking-[-0.03em] text-white">
+            Kontrol operasional dan keamanan dalam sesi terisolasi.
+          </h2>
+          <p className="mt-4 text-sm leading-relaxed text-white/70">
+            Akses dibatasi khusus bagi operator dan administrator berwenang dengan cookie
+            terverifikasi HMAC, audit penuh, serta kedaluwarsa otomatis 8 jam.
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-white/15 pt-6 font-mono text-[11px] text-white/55">
+          <span>ISOLATED PORTAL</span>
+          <span>AUDIT LOGGING ACTIVE</span>
+        </div>
+      </aside>
+
+      {/* Panel form unboxed */}
+      <main className="flex flex-col justify-center px-6 py-12 sm:px-10">
+        <section aria-labelledby="admin-portal-heading" className="mx-auto w-full max-w-sm">
+          <div className="flex items-center gap-2 text-primary lg:hidden">
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            <span className="font-mono text-xs uppercase tracking-[0.14em]">
+              Ebrystore Operations
             </span>
-            <div className="min-w-0">
-              <h1
-                id="admin-portal-heading"
-                className="font-display text-xl font-bold tracking-tight text-foreground"
-              >
-                {mfa ? "Verifikasi Dua Langkah" : "Portal Administrasi"}
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                Akses terbatas untuk operator dan administrator berwenang.
-              </p>
-            </div>
           </div>
+
+          <h1
+            id="admin-portal-heading"
+            className="mt-3 font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl lg:mt-0"
+          >
+            {mfa ? "Verifikasi Dua Langkah" : "Portal Administrasi"}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {mfa
+              ? "Buka aplikasi autentikator Anda dan masukkan 6 digit kode verifikasi untuk melanjutkan ke panel admin."
+              : "Akses terbatas untuk operator dan administrator berwenang."}
+          </p>
 
           {formError ? (
             <div
               role="alert"
               aria-live="assertive"
-              className="mt-5 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
+              className="mt-6 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
             >
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>{formError}</span>
@@ -267,41 +282,32 @@ function AdminPortalLoginPage() {
           ) : null}
 
           {mfa ? (
-            <form method="post" onSubmit={handleMfaSubmit} noValidate className="mt-6 space-y-4">
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Buka aplikasi autentikator Anda dan masukkan 6 digit kode verifikasi untuk melanjutkan
-                ke panel admin.
-              </p>
-
+            <form method="post" onSubmit={handleMfaSubmit} noValidate className="mt-7 space-y-5">
               <div className="space-y-1.5">
-                <Label htmlFor="admin-totp">Kode Autentikator (6 digit)</Label>
-                <div className="relative">
-                  <KeyRound
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    ref={totpRef}
-                    id="admin-totp"
-                    name="totp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    enterKeyHint="done"
-                    required
-                    value={totpCode}
-                    onChange={(e) => {
-                      setTotpCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6));
-                      if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: undefined }));
-                    }}
-                    placeholder="000000"
-                    className="min-h-12 pl-9 font-mono text-base tracking-[0.25em] tabular-nums"
-                    aria-invalid={Boolean(fieldErrors.code)}
-                    aria-describedby={fieldErrors.code ? "admin-totp-error" : undefined}
-                  />
-                </div>
+                <Label htmlFor="admin-totp" className="text-xs font-semibold text-foreground">
+                  Kode Autentikator (6 digit)
+                </Label>
+                <Input
+                  ref={totpRef}
+                  id="admin-totp"
+                  name="totp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  enterKeyHint="done"
+                  required
+                  value={totpCode}
+                  onChange={(e) => {
+                    setTotpCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6));
+                    if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: undefined }));
+                  }}
+                  placeholder="000000"
+                  className="min-h-12 rounded-xl border-border/90 bg-background font-mono text-base tracking-[0.25em] tabular-nums"
+                  aria-invalid={Boolean(fieldErrors.code)}
+                  aria-describedby={fieldErrors.code ? "admin-totp-error" : undefined}
+                />
                 {fieldErrors.code ? (
                   <p id="admin-totp-error" role="alert" className="text-xs text-destructive">
                     {fieldErrors.code}
@@ -309,9 +315,13 @@ function AdminPortalLoginPage() {
                 ) : null}
               </div>
 
-              <Button type="submit" disabled={busy} className="min-h-12 w-full rounded-xl font-semibold">
+              <Button
+                type="submit"
+                disabled={busy}
+                className="min-h-12 w-full rounded-xl font-semibold"
+              >
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {busy ? "Memverifikasi…" : "Verifikasi & Masuk"}
+                {busy ? "Memverifikasi..." : "Verifikasi & Masuk"}
               </Button>
 
               <Button
@@ -335,7 +345,7 @@ function AdminPortalLoginPage() {
               method="post"
               onSubmit={handleCredentialsSubmit}
               noValidate
-              className="mt-6 space-y-4"
+              className="mt-7 space-y-5"
             >
               {/* Honeypot anti-bot: tersembunyi dari pengguna dan pembaca layar */}
               <div className="sr-only" aria-hidden="true">
@@ -352,35 +362,31 @@ function AdminPortalLoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="admin-email">Email Admin</Label>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    ref={emailRef}
-                    id="admin-email"
-                    name="email"
-                    type="email"
-                    autoComplete="username"
-                    spellCheck={false}
-                    autoCapitalize="none"
-                    enterKeyHint="next"
-                    required
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (fieldErrors.email) {
-                        setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                      }
-                    }}
-                    placeholder="admin@ebrystore.my.id"
-                    className="min-h-12 rounded-xl bg-background pl-9 text-base"
-                    aria-invalid={Boolean(fieldErrors.email)}
-                    aria-describedby={fieldErrors.email ? "admin-email-error" : undefined}
-                  />
-                </div>
+                <Label htmlFor="admin-email" className="text-xs font-semibold text-foreground">
+                  Email Admin
+                </Label>
+                <Input
+                  ref={emailRef}
+                  id="admin-email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  enterKeyHint="next"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) {
+                      setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                    }
+                  }}
+                  placeholder="admin@ebrystore.my.id"
+                  className="min-h-12 rounded-xl border-border/90 bg-background text-base"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "admin-email-error" : undefined}
+                />
                 {fieldErrors.email ? (
                   <p id="admin-email-error" role="alert" className="text-xs text-destructive">
                     {fieldErrors.email}
@@ -389,12 +395,10 @@ function AdminPortalLoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="admin-password">Kata Sandi</Label>
+                <Label htmlFor="admin-password" className="text-xs font-semibold text-foreground">
+                  Kata Sandi
+                </Label>
                 <div className="relative">
-                  <LockKeyhole
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
                   <Input
                     ref={passwordRef}
                     id="admin-password"
@@ -414,7 +418,9 @@ function AdminPortalLoginPage() {
                     onKeyDown={trackCaps}
                     onBlur={() => setCapsLock(false)}
                     placeholder="Masukkan kata sandi"
-                    className={cn("min-h-12 rounded-xl bg-background pl-9 pr-12 text-base")}
+                    className={cn(
+                      "min-h-12 rounded-xl border-border/90 bg-background pr-12 text-base",
+                    )}
                     aria-invalid={Boolean(fieldErrors.password)}
                     aria-describedby={fieldErrors.password ? "admin-password-error" : undefined}
                   />
@@ -454,33 +460,29 @@ function AdminPortalLoginPage() {
 
               {passcodeRequired ? (
                 <div className="space-y-1.5">
-                  <Label htmlFor="admin-passcode">Kode Akses Admin</Label>
-                  <div className="relative">
-                    <KeyRound
-                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      ref={passcodeRef}
-                      id="admin-passcode"
-                      name="passcode"
-                      type="password"
-                      autoComplete="off"
-                      enterKeyHint="done"
-                      required
-                      value={passcode}
-                      onChange={(e) => {
-                        setPasscode(e.target.value);
-                        if (fieldErrors.passcode) {
-                          setFieldErrors((prev) => ({ ...prev, passcode: undefined }));
-                        }
-                      }}
-                      placeholder="Masukkan kode akses tambahan"
-                      className="min-h-12 rounded-xl bg-background pl-9 text-base"
-                      aria-invalid={Boolean(fieldErrors.passcode)}
-                      aria-describedby={fieldErrors.passcode ? "admin-passcode-error" : undefined}
-                    />
-                  </div>
+                  <Label htmlFor="admin-passcode" className="text-xs font-semibold text-foreground">
+                    Kode Akses Admin
+                  </Label>
+                  <Input
+                    ref={passcodeRef}
+                    id="admin-passcode"
+                    name="passcode"
+                    type="password"
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    required
+                    value={passcode}
+                    onChange={(e) => {
+                      setPasscode(e.target.value);
+                      if (fieldErrors.passcode) {
+                        setFieldErrors((prev) => ({ ...prev, passcode: undefined }));
+                      }
+                    }}
+                    placeholder="Masukkan kode akses tambahan"
+                    className="min-h-12 rounded-xl border-border/90 bg-background text-base"
+                    aria-invalid={Boolean(fieldErrors.passcode)}
+                    aria-describedby={fieldErrors.passcode ? "admin-passcode-error" : undefined}
+                  />
                   {fieldErrors.passcode ? (
                     <p id="admin-passcode-error" role="alert" className="text-xs text-destructive">
                       {fieldErrors.passcode}
@@ -495,15 +497,15 @@ function AdminPortalLoginPage() {
                 className="min-h-12 w-full rounded-xl text-sm font-semibold"
               >
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {busy ? "Memverifikasi kredensial…" : "Masuk ke Panel Admin"}
+                {busy ? "Memverifikasi kredensial..." : "Masuk ke Panel Admin"}
               </Button>
             </form>
           )}
-        </section>
 
-        <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
-          Sesi administrasi terpisah, diaudit, dan berakhir otomatis setelah 8 jam.
-        </p>
+          <p className="mt-8 border-t border-border/80 pt-5 text-xs leading-relaxed text-muted-foreground">
+            Sesi administrasi terpisah, diaudit, dan berakhir otomatis setelah 8 jam.
+          </p>
+        </section>
       </main>
     </div>
   );

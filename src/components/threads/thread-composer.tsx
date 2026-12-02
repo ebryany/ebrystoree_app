@@ -90,7 +90,9 @@ function probeVideoDuration(file: File): Promise<number | null> {
     const v = document.createElement("video");
     v.preload = "metadata";
     v.onloadedmetadata = () => {
-      const dur = Number.isFinite(v.duration) ? Math.max(1, Math.min(180, Math.round(v.duration))) : null;
+      const dur = Number.isFinite(v.duration)
+        ? Math.max(1, Math.min(180, Math.round(v.duration)))
+        : null;
       URL.revokeObjectURL(url);
       resolve(dur);
     };
@@ -108,20 +110,20 @@ const POLICY_OPTIONS: Array<{
   shortLabel: string;
   icon: typeof Globe;
 }> = [
-    { value: "everyone", label: "Siapa saja bisa membalas", shortLabel: "Semua orang", icon: Globe },
-    {
-      value: "followers",
-      label: "Hanya pengikut Anda yang bisa membalas",
-      shortLabel: "Pengikut",
-      icon: Users,
-    },
-    {
-      value: "mentioned",
-      label: "Hanya akun yang disebut (@) yang bisa membalas",
-      shortLabel: "Yang disebut",
-      icon: AtSign,
-    },
-  ];
+  { value: "everyone", label: "Siapa saja bisa membalas", shortLabel: "Semua orang", icon: Globe },
+  {
+    value: "followers",
+    label: "Hanya pengikut Anda yang bisa membalas",
+    shortLabel: "Pengikut",
+    icon: Users,
+  },
+  {
+    value: "mentioned",
+    label: "Hanya akun yang disebut (@) yang bisa membalas",
+    shortLabel: "Yang disebut",
+    icon: AtSign,
+  },
+];
 
 /**
  * Iconic top-of-feed Threads inline prompt ("Apa yang baru?") + 1-tap Reel & Produk shortcuts.
@@ -138,7 +140,7 @@ export function InlineThreadPrompt({
   onOpenWithCommerce: () => void;
 }) {
   return (
-    <div className="border-b border-border px-4 py-3 sm:px-5">
+    <div className="border-b border-border/75 px-4 py-3.5 sm:px-5">
       <div className="flex items-center gap-3">
         <AuthorAvatar
           displayName={me?.displayName ?? "Anda"}
@@ -148,7 +150,7 @@ export function InlineThreadPrompt({
         <button
           type="button"
           onClick={onOpenCompose}
-          className="flex min-h-11 min-w-0 flex-1 items-center rounded-control px-1.5 text-left text-[15px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-center rounded-full bg-surface/75 px-4 text-left text-[14.5px] text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="truncate">Bagikan pembaruan, karya, atau ulasan...</span>
         </button>
@@ -157,7 +159,7 @@ export function InlineThreadPrompt({
             type="button"
             onClick={onOpenReel}
             aria-label="Buat Video Klip"
-            className="hidden min-h-9 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
             <Film className="size-3.5 text-primary" aria-hidden="true" />
             <span>Klip</span>
@@ -166,7 +168,7 @@ export function InlineThreadPrompt({
             type="button"
             onClick={onOpenWithCommerce}
             aria-label="Posting dengan produk atau jasa"
-            className="hidden min-h-9 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
           >
             <ShoppingBag className="size-3.5 text-primary" aria-hidden="true" />
             <span>Produk</span>
@@ -174,7 +176,7 @@ export function InlineThreadPrompt({
           <button
             type="button"
             onClick={onOpenCompose}
-            className="min-h-9 shrink-0 rounded-control border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+            className="ios-press min-h-9 shrink-0 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
           >
             Tulis
           </button>
@@ -268,11 +270,17 @@ export function ThreadComposerModal({
         setCommercePickerKey(fresh.key);
       }
     }
-  }, [open, initialMode, initialOpenCommerce, initialCommerceItem, initialBody, replyTo, quotePost?.id]);
+  }, [
+    open,
+    initialMode,
+    initialOpenCommerce,
+    initialCommerceItem,
+    initialBody,
+    replyTo,
+    quotePost?.id,
+  ]);
 
-  const cleanPollOptions = pollOpen
-    ? pollOptions.map((o) => o.trim()).filter(Boolean)
-    : [];
+  const cleanPollOptions = pollOpen ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
 
   const firstSegHasContent =
     segments[0].body.trim().length > 0 ||
@@ -288,9 +296,9 @@ export function ThreadComposerModal({
     !uploadingSegKey &&
     !uploadingVideo &&
     (postKind === "reel" ? Boolean(videoUrl) : firstSegHasContent) &&
-    segments.slice(1).every(
-      (s) => s.body.trim().length > 0 || s.media.length > 0 || Boolean(s.commerce),
-    );
+    segments
+      .slice(1)
+      .every((s) => s.body.trim().length > 0 || s.media.length > 0 || Boolean(s.commerce));
 
   async function handleImageSelect(files: FileList | null) {
     const segKey = activeUploadKeyRef.current;
@@ -509,8 +517,8 @@ export function ThreadComposerModal({
               ) : null}
             </div>
             <DialogDescription className="sr-only">
-              Tulis kiriman atau unggah video Klip, tambahkan polling, auto-DM kata kunci, file gratis,
-              atau tautkan produk digital dan jasa Ebrystore.
+              Tulis kiriman atau unggah video Klip, tambahkan polling, auto-DM kata kunci, file
+              gratis, atau tautkan produk digital dan jasa Ebrystore.
             </DialogDescription>
           </DialogHeader>
 
@@ -678,7 +686,10 @@ export function ThreadComposerModal({
                             >
                               {uploadingVideo ? (
                                 <>
-                                  <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
+                                  <Loader2
+                                    className="size-6 animate-spin text-primary"
+                                    aria-hidden="true"
+                                  />
                                   <span className="text-xs font-semibold text-foreground">
                                     Mengunggah video Klip...
                                   </span>
@@ -719,9 +730,9 @@ export function ThreadComposerModal({
                                     prev.map((item) =>
                                       item.key === seg.key
                                         ? {
-                                          ...item,
-                                          media: item.media.filter((_, i) => i !== mIdx),
-                                        }
+                                            ...item,
+                                            media: item.media.filter((_, i) => i !== mIdx),
+                                          }
                                         : item,
                                     ),
                                   )
@@ -777,7 +788,9 @@ export function ThreadComposerModal({
                                 value={opt}
                                 onChange={(e) => {
                                   const v = e.target.value;
-                                  setPollOptions((prev) => prev.map((x, i) => (i === oIdx ? v : x)));
+                                  setPollOptions((prev) =>
+                                    prev.map((x, i) => (i === oIdx ? v : x)),
+                                  );
                                 }}
                                 placeholder={`Pilihan ${oIdx + 1}`}
                                 className="h-9 flex-1 rounded-xl border border-border bg-background px-3 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -905,7 +918,9 @@ export function ThreadComposerModal({
                         {postKind === "thread" ? (
                           <button
                             type="button"
-                            disabled={uploadingSegKey === seg.key || seg.media.length >= THREAD_MAX_MEDIA}
+                            disabled={
+                              uploadingSegKey === seg.key || seg.media.length >= THREAD_MAX_MEDIA
+                            }
                             onClick={() => {
                               activeUploadKeyRef.current = seg.key;
                               fileInputRef.current?.click();

@@ -139,7 +139,25 @@ function renderShareCardToCanvas(
   ctx.font = "700 34px system-ui, -apple-system, sans-serif";
   ctx.fillText(`@${post.author.handle}`, contentX, cardY + 82);
 
-  if (post.author.verifiedStore) {
+  if (post.author.verificationTier && post.author.verificationTier !== "none") {
+    const badgeColor =
+      post.author.verificationTier === "verified_blue"
+        ? "#0284C7"
+        : post.author.verificationTier === "official_brand"
+          ? "#D97706"
+          : "#0D4A42";
+    const badgeLabel =
+      post.author.verificationLabel ||
+      (post.author.verificationTier === "verified_blue"
+        ? "Akun Terverifikasi"
+        : post.author.verificationTier === "official_brand"
+          ? "Brand Resmi Terverifikasi"
+          : "Resmi Ebrystore");
+    ctx.fillStyle = badgeColor;
+    ctx.font = "600 24px system-ui, -apple-system, sans-serif";
+    const suffix = post.author.verifiedStore ? ` · ${post.author.verifiedStore.name}` : "";
+    ctx.fillText(`${badgeLabel}${suffix}`, contentX, cardY + 116);
+  } else if (post.author.verifiedStore) {
     ctx.fillStyle = "#0D7A67";
     ctx.font = "600 24px system-ui, -apple-system, sans-serif";
     ctx.fillText(`Toko Terverifikasi · ${post.author.verifiedStore.name}`, contentX, cardY + 116);

@@ -50,12 +50,7 @@ export function TerasUtilityStrip() {
     let pressedOutside = false;
     const isOutside = (e: PointerEvent) => {
       const r = dialog.getBoundingClientRect();
-      return (
-        e.clientX < r.left ||
-        e.clientX > r.right ||
-        e.clientY < r.top ||
-        e.clientY > r.bottom
-      );
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };
     const onDown = (e: PointerEvent) => {
       pressedOutside = isOutside(e);
@@ -80,35 +75,30 @@ export function TerasUtilityStrip() {
     <>
       <div
         aria-label="Ringkasan saldo dan pesanan"
-        className="flex items-center justify-between gap-2 border-b border-border/80 bg-surface/65 px-3.5 py-2 sm:px-5 xl:hidden"
+        className="flex items-center justify-between gap-2 border-b border-border/75 bg-surface/40 px-3.5 py-2.5 sm:px-5 xl:hidden"
       >
         <div className="flex min-w-0 items-center gap-2">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
-            <Wallet className="size-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[10.5px] font-medium leading-none text-muted-foreground">
-              Saldo Ebrystore
-            </p>
-            <p className="mt-0.5 truncate text-xs font-bold leading-tight tabular-nums text-foreground sm:text-sm">
+          <div className="inline-flex min-h-9 min-w-0 items-center gap-2 rounded-full border border-border/80 bg-card py-1 pl-2.5 pr-1">
+            <Wallet className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate font-display text-xs font-semibold tabular-nums text-foreground sm:text-[13px]">
               {formatRupiah(balance)}
-            </p>
+            </span>
+            <button
+              type="button"
+              onClick={() => setTopupOpen(true)}
+              className="ios-press inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 text-[11.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-3" aria-hidden="true" />
+              <span>Top up</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setTopupOpen(true)}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>Top up</span>
-          </button>
         </div>
 
         {awaiting > 0 ? (
           <Link
             to="/dashboard/pesanan"
             search={{ filter: "unpaid" }}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-warning/60 bg-warning/15 px-2.5 text-xs font-semibold text-warning-foreground transition-colors hover:bg-warning/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-warning/60 bg-warning/15 px-3 text-xs font-semibold text-warning-foreground transition-colors hover:bg-warning/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="tabular-nums">{awaiting} tagihan</span>
@@ -117,7 +107,7 @@ export function TerasUtilityStrip() {
           <Link
             to="/dashboard/pesanan"
             search={{ filter: "active" }}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="tabular-nums">{activeOrders} diproses</span>
@@ -125,7 +115,7 @@ export function TerasUtilityStrip() {
         ) : (
           <Link
             to="/dashboard/produk-saya"
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Package className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span className="tabular-nums">
@@ -144,29 +134,33 @@ export function TerasUtilityStrip() {
           if (dialogRef.current) dialogRef.current.returnValue = "";
           setTopupOpen(false);
         }}
-        className="teras-sheet-dialog m-auto w-[min(100dvw-1.5rem,28rem)] max-h-[88dvh] overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground shadow-[var(--elev-3)]"
+        className="teras-sheet-dialog mx-auto mb-0 mt-auto w-full max-w-[28rem] max-h-[88dvh] overflow-y-auto rounded-t-[28px] border border-border/85 bg-card p-0 text-foreground shadow-[var(--elev-3)] sm:m-auto sm:w-[min(100dvw-1.5rem,28rem)] sm:rounded-[28px]"
       >
         {topupOpen ? (
           <div>
-            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+            <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-border" />
+            </div>
+            <div className="flex items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
               <div>
-                <h1 id={titleId} className="font-display text-base font-bold text-foreground">
+                <h1 id={titleId} className="font-display text-base font-semibold text-foreground">
                   Isi Saldo Ebrystore
                 </h1>
                 <p className="text-xs text-muted-foreground">
-                  Saldo saat ini: <strong className="tabular-nums text-foreground">{formatRupiah(balance)}</strong>
+                  Saldo saat ini:{" "}
+                  <strong className="tabular-nums text-foreground">{formatRupiah(balance)}</strong>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => dialogRef.current?.close()}
                 aria-label="Tutup panel isi saldo"
-                className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press grid size-9 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="p-4 sm:p-5">
+            <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
               <TopupPanel
                 onPaid={() => {
                   void queryClient.invalidateQueries({ queryKey: ["my-credit"] });

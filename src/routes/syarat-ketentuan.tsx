@@ -1,17 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { DocPage, DocSection, OwnerReview } from "@/components/legal-page";
+import { DocPage, DocSection, type DocTocItem } from "@/components/legal-page";
 
 export const Route = createFileRoute("/syarat-ketentuan")({
   head: () => ({
     meta: [
-      { title: "Syarat & Ketentuan Ebrystore" },
+      { title: "Syarat & Ketentuan | Ebrystore" },
       {
         name: "description",
         content:
           "Ketentuan penggunaan Ebrystore: pemesanan, pembayaran, penyelesaian layanan, akses produk digital, dan tanggung jawab pengguna.",
       },
-      { property: "og:title", content: "Syarat & Ketentuan Ebrystore" },
+      { property: "og:title", content: "Syarat & Ketentuan | Ebrystore" },
       {
         property: "og:description",
         content: "Ketentuan pemesanan, pembayaran, dan penyelesaian pesanan di Ebrystore.",
@@ -23,66 +23,131 @@ export const Route = createFileRoute("/syarat-ketentuan")({
   component: Terms,
 });
 
+const TERMS_TOC: DocTocItem[] = [
+  { id: "akun", label: "Akun pengguna" },
+  { id: "pemesanan", label: "Pemesanan & harga" },
+  { id: "pembayaran", label: "Pembayaran" },
+  { id: "produk-digital", label: "Produk digital" },
+  { id: "jasa-seller", label: "Jasa seller & escrow" },
+  { id: "pembatalan", label: "Pembatalan & refund" },
+  { id: "perubahan", label: "Perubahan ketentuan" },
+];
+
 function Terms() {
   return (
     <DocPage
       title="Syarat & ketentuan"
-      intro="Ketentuan ini menjelaskan cara Ebrystore memproses pesanan dan apa yang diharapkan dari pengguna."
+      intro="Ketentuan ini menjelaskan cara Ebrystore memproses pesanan, melindungi transaksi, serta tanggung jawab pembeli dan seller di dalam platform."
+      toc={TERMS_TOC}
     >
-      <DocSection heading="Akun">
+      <DocSection id="akun" heading="Akun pengguna">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Pemesanan memerlukan akun agar pesanan, pembayaran, dan hasil tercatat.</li>
-          <li>Kamu bertanggung jawab menjaga kerahasiaan akses akunmu.</li>
-          <li>Data pesanan hanya dapat dilihat pemilik akun dan staf yang berwenang.</li>
+          <li>
+            Pemesanan dan publikasi toko memerlukan akun agar pesanan, pembayaran, chat, dan akses
+            hasil tercatat dengan aman.
+          </li>
+          <li>
+            Pengguna bertanggung jawab menjaga kerahasiaan kata sandi serta perangkat yang terhubung
+            ke akun.
+          </li>
+          <li>
+            Data transaksi hanya dapat diakses oleh pemilik akun, pihak transaksi terkait, dan staf
+            berwenang.
+          </li>
         </ul>
       </DocSection>
 
-      <DocSection heading="Pemesanan dan harga">
+      <DocSection id="pemesanan" heading="Pemesanan dan harga">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Total pesanan dihitung ulang di sisi server saat pesanan dibuat.</li>
-          <li>Checkout dilakukan terpisah antara produk digital dan layanan.</li>
-          <li>Biaya admin, bila ada, ditampilkan sebagai baris terpisah pada rincian pesanan.</li>
+          <li>Total pesanan dan variasi dihitung ulang di sisi server saat pesanan dibuat.</li>
+          <li>
+            Checkout dilakukan terpisah antara produk digital dan jasa seller agar alur pengiriman
+            serta kesepakatan tetap jelas.
+          </li>
+          <li>
+            Biaya admin, bila berlaku, ditampilkan secara transparan sebagai baris terpisah pada
+            rincian pesanan.
+          </li>
         </ul>
       </DocSection>
 
-      <DocSection heading="Pembayaran">
+      <DocSection id="pembayaran" heading="Pembayaran">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Nominal transfer harus sama persis dengan total pesanan (BR-60).</li>
-          <li>Batas pembayaran manual 24 jam sejak pesanan dibuat; setelah itu pembayaran kedaluwarsa (BR-61).</li>
-          <li>Bukti transfer diverifikasi tim keuangan sebelum pesanan diproses (BR-63).</li>
-          <li>Unggah ulang bukti dibatasi 3 kali per pembayaran (BR-64).</li>
+          <li>
+            Pembayaran mendukung QRIS terverifikasi otomatis, Saldo Ebrystore, serta transfer manual
+            pada kanal resmi yang ditampilkan di halaman detail pesanan.
+          </li>
+          <li>
+            Nominal pembayaran harus sesuai persis dengan total tagihan yang diterbitkan server.
+          </li>
+          <li>
+            Untuk metode transfer manual, batas waktu pembayaran adalah 24 jam sejak pesanan dibuat
+            dengan batas unggah ulang bukti maksimal 3 kali per tagihan.
+          </li>
+          <li>
+            Bukti transfer manual diverifikasi tim keuangan sebelum pesanan diproses lebih lanjut.
+          </li>
         </ul>
       </DocSection>
 
-      <DocSection heading="Produk digital">
+      <DocSection id="produk-digital" heading="Produk digital">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Akses unduhan terbit setelah pembayaran diverifikasi.</li>
-          <li>Kuota default 5 kali unduh dan masa aktif 365 hari, dapat berbeda per produk (BR-21).</li>
-          <li>File tidak untuk didistribusikan ulang tanpa izin pemilik hak.</li>
+          <li>
+            Akses berkas unduhan, kode/link, atau akun siap pakai diterbitkan otomatis ke menu{" "}
+            <Link to="/dashboard/produk-saya" className="font-medium text-primary hover:underline">
+              Produk saya
+            </Link>{" "}
+            setelah pembayaran terverifikasi.
+          </li>
+          <li>
+            Kuota default untuk berkas digital adalah 5 kali unduh dengan masa akses 365 hari, atau
+            mengikuti ketentuan khusus yang tercantum pada halaman produk.
+          </li>
+          <li>
+            Pembeli tidak diperkenankan mendistribusikan ulang berkas atau lisensi tanpa izin
+            pemilik hak cipta.
+          </li>
         </ul>
       </DocSection>
 
-      <DocSection heading="Layanan">
+      <DocSection id="jasa-seller" heading="Jasa seller dan escrow">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Estimasi waktu pengerjaan mengikuti paket yang dipilih dan mulai berjalan setelah kebutuhan lengkap.</li>
-          <li>Jumlah revisi gratis mengikuti paket; kelebihannya mengikuti ketentuan paket (BR-32).</li>
-          <li>Keterlambatan pengiriman kebutuhan dari pelanggan dapat menggeser estimasi penyelesaian.</li>
+          <li>
+            Durasi pengerjaan dan jumlah revisi gratis mengikuti kesepakatan jasa yang disetujui
+            pembeli saat checkout.
+          </li>
+          <li>
+            Dana pembayaran jasa ditahan dalam sistem escrow Ebrystore dan baru diteruskan ke saldo
+            seller setelah pembeli menerima hasil atau transaksi diselesaikan sesuai ketentuan.
+          </li>
+          <li>
+            Keterlambatan pengiriman materi atau kebutuhan dari pembeli dapat menyesuaikan estimasi
+            penyelesaian pekerjaan.
+          </li>
         </ul>
       </DocSection>
 
-      <DocSection heading="Pembatalan dan refund">
+      <DocSection id="pembatalan" heading="Pembatalan dan refund">
         <p>
-          Pembatalan dan refund mengikuti{" "}
-          <Link to="/kebijakan-refund" className="text-primary hover:underline">Kebijakan refund</Link>.
+          Ketentuan pembatalan, pengajuan pengembalian dana, dan pencabutan akses produk digital
+          diatur lengkap pada halaman{" "}
+          <Link to="/kebijakan-refund" className="font-medium text-primary hover:underline">
+            Kebijakan refund
+          </Link>
+          .
         </p>
       </DocSection>
 
-      <DocSection heading="Perubahan ketentuan">
-        <p>Ketentuan dapat diperbarui. Tanggal pembaruan tercantum pada bagian atas halaman ini.</p>
-        <OwnerReview>
-          Identitas badan usaha, domisili hukum, dan mekanisme penyelesaian sengketa belum ditetapkan
-          Owner sehingga tidak dicantumkan.
-        </OwnerReview>
+      <DocSection id="perubahan" heading="Perubahan ketentuan">
+        <p>
+          Ebrystore dapat memperbarui ketentuan ini sewaktu-waktu menyesuaikan perkembangan fitur
+          dan kebijakan operasional. Tanggal pembaruan terakhir selalu tercantum di bagian atas
+          halaman ini. Untuk pertanyaan terkait ketentuan, hubungi kami melalui{" "}
+          <Link to="/bantuan" className="font-medium text-primary hover:underline">
+            Pusat bantuan
+          </Link>
+          .
+        </p>
       </DocSection>
     </DocPage>
   );

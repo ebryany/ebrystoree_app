@@ -14,6 +14,189 @@ export type ThreadReplyPolicy = "everyone" | "followers" | "mentioned";
 export type ThreadReportReason = "spam" | "scam" | "harassment" | "inappropriate" | "other";
 export type ThreadPostKind = "thread" | "reel";
 
+export type SocialVerificationTier =
+  | "none"
+  | "verified_blue"
+  | "official_brand"
+  | "ebrystore_official";
+
+export type SocialCustomBadge = "top_creator" | "verified_mentor" | "early_adopter";
+
+export type SocialSanctionType =
+  | "warning"
+  | "mute_post"
+  | "ban_reel"
+  | "ban_autodm"
+  | "ban_freebie"
+  | "social_suspend";
+
+export type SocialVerificationCategory =
+  | "creator"
+  | "seller_brand"
+  | "educator"
+  | "public_figure";
+
+export type SocialVerificationRequestStatus =
+  | "pending"
+  | "info_requested"
+  | "approved"
+  | "rejected";
+
+export type SocialReportStatus =
+  | "open"
+  | "reviewing"
+  | "resolved_removed"
+  | "resolved_dismissed";
+
+export type SocialModerationRuleType =
+  | "blocked_domain"
+  | "blocked_keyword"
+  | "reserved_handle";
+
+export type SocialGovernanceFlags = {
+  social_enabled: boolean;
+  social_read_only: boolean;
+  social_posting_enabled: boolean;
+  social_reels_upload_enabled: boolean;
+  social_autodm_enabled: boolean;
+  social_autodm_seller_only: boolean;
+  social_freebie_enabled: boolean;
+  social_polls_enabled: boolean;
+  social_verification_applications_enabled: boolean;
+};
+
+export const DEFAULT_SOCIAL_GOVERNANCE_FLAGS: SocialGovernanceFlags = {
+  social_enabled: true,
+  social_read_only: false,
+  social_posting_enabled: true,
+  social_reels_upload_enabled: true,
+  social_autodm_enabled: true,
+  social_autodm_seller_only: true,
+  social_freebie_enabled: true,
+  social_polls_enabled: true,
+  social_verification_applications_enabled: true,
+};
+
+export const SOCIAL_VERIFICATION_META: Record<
+  Exclude<SocialVerificationTier, "none">,
+  { label: string; shortLabel: string; description: string }
+> = {
+  verified_blue: {
+    label: "Terverifikasi",
+    shortLabel: "Centang Biru",
+    description: "Kreator atau akun publik yang identitasnya telah diverifikasi Ebrystore.",
+  },
+  official_brand: {
+    label: "Brand Resmi",
+    shortLabel: "Centang Emas",
+    description: "Mitra, brand digital, atau toko unggulan resmi terverifikasi.",
+  },
+  ebrystore_official: {
+    label: "Resmi Ebrystore",
+    shortLabel: "Resmi Ebrystore",
+    description: "Akun resmi platform atau tim dukungan Ebrystore.",
+  },
+};
+
+export const SOCIAL_CUSTOM_BADGE_META: Record<
+  SocialCustomBadge,
+  { label: string; description: string }
+> = {
+  top_creator: {
+    label: "Top Kreator",
+    description: "Kreator pilihan dengan kontribusi konsisten di Teras & Klip.",
+  },
+  verified_mentor: {
+    label: "Mentor Terverifikasi",
+    description: "Pembimbing layanan akademik yang telah diverifikasi.",
+  },
+  early_adopter: {
+    label: "Perintis Teras",
+    description: "Anggota awal komunitas Teras Ebrystore.",
+  },
+};
+
+export const SOCIAL_SANCTION_LABELS: Record<SocialSanctionType, string> = {
+  warning: "Peringatan Resmi",
+  mute_post: "Bisu Posting",
+  ban_reel: "Blokir Unggah Klip",
+  ban_autodm: "Blokir Auto-DM",
+  ban_freebie: "Blokir Tautan Freebie",
+  social_suspend: "Tangguhkan Akses Teras",
+};
+
+export const SOCIAL_REPORT_REASON_LABELS: Record<ThreadReportReason, string> = {
+  scam: "Penipuan / Scam",
+  harassment: "Pelecehan",
+  inappropriate: "Konten Tidak Pantas",
+  spam: "Spam / Promosi Massal",
+  other: "Lainnya",
+};
+
+/** Resolve active verification tier (automatically reverts to 'none' when expired). */
+export function resolveEffectiveVerificationTier(
+  tier: string | null | undefined,
+  expiresAt: string | null | undefined,
+  nowMs = Date.now(),
+): SocialVerificationTier {
+  if (
+    tier !== "verified_blue" &&
+    tier !== "official_brand" &&
+    tier !== "ebrystore_official"
+  ) {
+    return "none";
+  }
+  if (expiresAt) {
+    const expMs = Date.parse(expiresAt);
+    if (Number.isFinite(expMs) && expMs <= nowMs) return "none";
+  }
+  return tier;
+}
+
+/** Parse normalized lowercase hostname from an http(s) URL. */
+export function extractUrlHostname(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.hostname.toLowerCase().replace(/^www\./, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Check if a hostname matches any blocked domain rule (exact domain or subdomain). */
+export function isHostnameBlocked(hostname: string | null, blockedDomains: string[]): string | null {
+  if (!hostname || blockedDomains.length === 0) return null;
+  const normalizedHost = hostname.toLowerCase().replace(/^www\./, "");
+  for (const raw of blockedDomains) {
+    const rule = raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+    if (!rule) continue;
+    if (normalizedHost === rule || normalizedHost.endsWith(`.${rule}`)) {
+      return rule;
+    }
+  }
+  return null;
+}
+
+/** Check if text matches any blocked keyword pattern (case-insensitive substring/word match). */
+export function findMatchedBlockedKeyword(text: string, blockedKeywords: string[]): string | null {
+  const normalized = text.trim().toLowerCase();
+  if (!normalized || blockedKeywords.length === 0) return null;
+  for (const raw of blockedKeywords) {
+    const kw = raw.trim().toLowerCase();
+    if (kw.length < 2) continue;
+    if (normalized.includes(kw)) return kw;
+  }
+  return null;
+}
+
+/** Compute triage priority for incoming post reports (3 = urgent, 2 = medium, 1 = normal). */
+export function computeReportPriority(reason: ThreadReportReason): 1 | 2 | 3 {
+  if (reason === "scam" || reason === "harassment") return 3;
+  if (reason === "inappropriate") return 2;
+  return 1;
+}
+
 export type SocialAuthor = {
   id: string;
   handle: string;
@@ -25,6 +208,9 @@ export type SocialAuthor = {
   followingCount: number;
   isFollowedByMe: boolean;
   isSelf: boolean;
+  verificationTier?: SocialVerificationTier;
+  verificationLabel?: string | null;
+  customBadges?: SocialCustomBadge[];
   verifiedStore: {
     id: string;
     name: string;
@@ -126,6 +312,10 @@ export type ThreadPostItem = {
   freebie: ThreadFreebieData | null;
   /** True when the reply author owns a verified digital entitlement for the thread's attached product. */
   isVerifiedBuyer: boolean;
+  /** True when pinned at the top of Teras feed by Super Admin. */
+  isPinned?: boolean;
+  /** True when marked as an official Ebrystore announcement. */
+  isOfficialNotice?: boolean;
   replyPolicy: ThreadReplyPolicy;
   likesCount: number;
   repliesCount: number;

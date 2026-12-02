@@ -86,28 +86,28 @@ function SellerLayout() {
   // Toko aktif: 5 tab utama di bottom bar mobile; semua menu toko ada di drawer hamburger Navbar.
   const bottomNav: BottomNavItem[] = hasActiveStore
     ? [
-      { to: "/seller", label: "Toko", icon: Store, exact: true },
-      {
-        to: "/seller/pesanan",
-        label: "Pesanan",
-        icon: ReceiptText,
-        badge: badges.orders + badges.serviceOrders,
-        match: ["/seller/jasa-pesanan"],
-      },
-      {
-        to: "/seller/produk",
-        label: "Produk",
-        icon: Package,
-        match: ["/seller/jasa"],
-      },
-      { to: "/seller/chat", label: "Chat", icon: MessageSquare, badge: badges.chats },
-      { to: "/seller/keuangan", label: "Saldo", icon: Wallet },
-    ]
+        { to: "/seller", label: "Toko", icon: Store, exact: true },
+        {
+          to: "/seller/pesanan",
+          label: "Pesanan",
+          icon: ReceiptText,
+          badge: badges.orders + badges.serviceOrders,
+          match: ["/seller/jasa-pesanan"],
+        },
+        {
+          to: "/seller/produk",
+          label: "Produk",
+          icon: Package,
+          match: ["/seller/jasa"],
+        },
+        { to: "/seller/chat", label: "Chat", icon: MessageSquare, badge: badges.chats },
+        { to: "/seller/keuangan", label: "Saldo", icon: Wallet },
+      ]
     : [
-      { to: "/dashboard", label: "Beranda", icon: Home, exact: true },
-      { to: "/seller", label: "Toko", icon: Store, exact: true },
-      { to: "/dashboard/pengaturan", label: "Akun", icon: Settings },
-    ];
+        { to: "/dashboard", label: "Beranda", icon: Home, exact: true },
+        { to: "/seller", label: "Toko", icon: Store, exact: true },
+        { to: "/dashboard/pengaturan", label: "Akun", icon: Settings },
+      ];
 
   if (isPending) {
     return (
@@ -245,8 +245,9 @@ function SellerLayout() {
   const totalSellerBadge = badges.orders + badges.serviceOrders + badges.chats;
 
   return (
-    <div className="seller-mobile-shell flex min-h-dvh flex-col">
+    <div className="seller-mobile-shell flex min-h-dvh flex-col bg-background">
       <SiteHeader
+        dashboardShell
         mobileDrawerTitle="Dashboard Seller"
         mobileMenuBadge={isActive ? totalSellerBadge : undefined}
         chatTo="/seller/chat"
@@ -262,15 +263,14 @@ function SellerLayout() {
         )}
       />
 
-      {/* Mobile & tablet (< lg): 1 baris identitas toko ringkas (tanpa tombol hamburger kedua;
-          semua menu Dashboard Seller terbuka dari tombol hamburger tunggal di Navbar atas). */}
+      {/* Mobile & tablet (< lg): 1 baris identitas toko ringkas tanpa tombol hamburger ganda */}
       {!isMobileChatThread ? (
-        <div className="border-b border-border bg-card/90 lg:hidden">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2.5 px-4 py-2.5">
+        <div className="border-b border-border/80 bg-background lg:hidden">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-2.5">
             <div className="flex items-center gap-3">
               {avatar("sm")}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-display text-sm font-bold leading-tight text-foreground">
+                <p className="truncate font-display text-sm font-semibold leading-tight text-foreground">
                   {store.name}
                 </p>
                 {isActive ? (
@@ -301,17 +301,15 @@ function SellerLayout() {
 
       <div
         className={cn(
-          "mx-auto flex w-full max-w-[1400px] flex-1 items-start gap-6 px-3.5 pt-3.5 sm:px-4 md:pb-12 md:pt-6 lg:gap-8 lg:px-6 lg:pt-8",
-          isMobileChatThread
-            ? "pb-3"
-            : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]",
+          "mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-6 px-4 pt-5 sm:px-6 md:pb-14 md:pt-7 lg:gap-10 lg:px-8 lg:pt-8",
+          isMobileChatThread ? "pb-3" : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]",
         )}
       >
-        <aside className="sticky top-24 hidden max-h-[calc(100dvh-6.5rem)] w-64 shrink-0 overflow-y-auto lg:block">
+        <aside className="sticky top-20 hidden max-h-[calc(100dvh-5.5rem)] w-60 shrink-0 overflow-y-auto border-r border-border/80 pr-6 lg:block">
           <SellerSidebar storeCard={storeCard} badges={badges} canSell={isActive} />
         </aside>
         <main className="seller-workspace-main min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-6xl lg:mx-0">
+          <div className="mx-auto w-full max-w-5xl lg:mx-0">
             {!isActive ? <StoreStatusBanner store={store} /> : null}
             <Outlet />
           </div>
@@ -320,7 +318,9 @@ function SellerLayout() {
       <div className="hidden md:block">
         <SiteFooter />
       </div>
-      {!isMobileChatThread ? <BottomNavigation items={bottomNav} ariaLabel="Navigasi toko" /> : null}
+      {!isMobileChatThread ? (
+        <BottomNavigation items={bottomNav} ariaLabel="Navigasi toko" />
+      ) : null}
     </div>
   );
 }

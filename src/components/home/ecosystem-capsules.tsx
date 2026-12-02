@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 
+import {
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealItem,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 import type { HomeEcosystemStats } from "@/lib/catalog.functions";
 
 function AnimatedNumber({ value }: { value: number }) {
@@ -26,7 +32,7 @@ function AnimatedNumber({ value }: { value: number }) {
         observer.disconnect();
         const startVal = Math.max(0, Math.floor(value * 0.55));
         const startTime = performance.now();
-        const duration = 520;
+        const duration = 580;
         const tick = (now: number) => {
           const progress = Math.min(1, (now - startTime) / duration);
           const eased = 1 - Math.pow(1 - progress, 3);
@@ -37,7 +43,7 @@ function AnimatedNumber({ value }: { value: number }) {
         };
         rafId = window.requestAnimationFrame(tick);
       },
-      { threshold: 0.25 },
+      { threshold: 0.2 },
     );
 
     observer.observe(node);
@@ -55,10 +61,9 @@ function AnimatedNumber({ value }: { value: number }) {
 }
 
 /**
- * Grid kapsul metrik & kapabilitas ekosistem Ebrystore (2 baris).
- * Hanya menampilkan angka nyata dari server (getHomeEcosystemStats). Saat
- * hitungan masih 0 atau belum tersedia, kapsul menampilkan mekanisme sistem
- * yang benar-benar aktif tanpa angka karangan.
+ * Strip telemetri editorial terbuka tanpa kotak card maupun blok gelap pembungkus.
+ * Menampilkan angka nyata dari server (getHomeEcosystemStats) dengan animasi scroll
+ * bertahap serta fallback mekanisme aktif bila hitungan masih 0.
  */
 export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats | null }) {
   const productCount = stats?.productCount ?? 0;
@@ -66,90 +71,110 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
   const activeStoreCount = stats?.activeStoreCount ?? 0;
   const publicThreadCount = stats?.publicThreadCount ?? 0;
 
+  const metrics = [
+    {
+      key: "products",
+      value: productCount > 0 ? <AnimatedNumber value={productCount} /> : "Auto-Delivery",
+      label:
+        productCount > 0
+          ? "Produk digital aktif siap unduh langsung dari akun."
+          : "Akses unduhan produk digital terbit otomatis setelah pembayaran diverifikasi.",
+    },
+    {
+      key: "services",
+      value: serviceCount > 0 ? <AnimatedNumber value={serviceCount} /> : "Escrow Jasa",
+      label:
+        serviceCount > 0
+          ? "Layanan jasa aktif dengan lingkup kerja dan revisi tertulis."
+          : "Dana pesanan jasa ditahan sistem hingga hasil pengerjaan Anda terima.",
+    },
+    {
+      key: "stores",
+      value: activeStoreCount > 0 ? <AnimatedNumber value={activeStoreCount} /> : "Kurasi Toko",
+      label:
+        activeStoreCount > 0
+          ? "Toko aktif terverifikasi siap dihubungi lewat chat."
+          : "Setiap toko dan jasa seller ditinjau sebelum tampil di etalase publik.",
+    },
+    {
+      key: "threads",
+      value: publicThreadCount > 0 ? <AnimatedNumber value={publicThreadCount} /> : "QRIS & Saldo",
+      label:
+        publicThreadCount > 0
+          ? "Utas publik di Teras yang menghubungkan diskusi komunitas dengan produk katalog."
+          : "Pembayaran otomatis via QRIS dan Saldo Ebrystore tercatat langsung pada riwayat pesanan.",
+    },
+  ];
+
   return (
     <section
       aria-labelledby="ecosystem-capsules-heading"
       className="border-b border-border bg-background"
     >
-      <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:border-x lg:border-border/70 lg:px-10 lg:py-20 2xl:max-w-[88rem]">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2
-            id="ecosystem-capsules-heading"
-            className="font-display text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl"
-          >
-            Dirancang untuk transaksi
-            <span className="block text-primary">yang cepat dan tercatat</span>
-          </h2>
-          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-            Setiap angka berasal dari katalog aktif Ebrystore, dipadukan dengan perlindungan
-            transaksi di sisi server.
+      <ScrollRevealSection className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:border-x lg:border-border/70 lg:px-10 lg:py-28 2xl:max-w-[88rem]">
+        {/* Header tipografi editorial asimetris */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-12">
+          <ScrollLineMask>
+            <h2
+              id="ecosystem-capsules-heading"
+              className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.35rem]"
+            >
+              Dirancang untuk transaksi{" "}
+              <span className="text-primary">yang cepat dan tercatat</span>
+            </h2>
+          </ScrollLineMask>
+          <ScrollRevealItem index={1} yOffset={20}>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-[15px] lg:pb-1">
+              Setiap angka berasal dari katalog aktif Ebrystore, dipadukan dengan perlindungan
+              transaksi dan verifikasi pembayaran di sisi server.
+            </p>
+          </ScrollRevealItem>
+        </div>
+
+        <ScrollHairline delay={0.1} className="mt-10" />
+
+        {/* 4 kolom metrik murni tanpa card */}
+        <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          {metrics.map((item, idx) => (
+            <ScrollRevealItem
+              key={item.key}
+              index={idx + 1}
+              stepDelay={0.08}
+              yOffset={28}
+              className={`flex flex-col justify-between py-6 sm:px-6 sm:py-8 ${
+                idx === 0 ? "sm:pl-0" : ""
+              } ${idx >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""} ${
+                idx % 2 === 1 ? "sm:border-l sm:border-border" : ""
+              } ${idx === metrics.length - 1 ? "lg:pr-0" : ""}`}
+            >
+              <dt className="sr-only">{item.key}</dt>
+              <dd className="font-display text-4xl font-bold tracking-[-0.035em] text-primary sm:text-[2.75rem]">
+                {item.value}
+              </dd>
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                {item.label}
+              </p>
+            </ScrollRevealItem>
+          ))}
+        </dl>
+
+        <ScrollHairline delay={0.28} />
+
+        {/* Baris penutup 3 dalam 1 langsung di atas kanvas terbuka (tanpa kotak card) */}
+        <ScrollRevealItem
+          index={5}
+          yOffset={22}
+          className="grid gap-3 pt-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-baseline lg:gap-12"
+        >
+          <p className="font-display text-3xl font-bold tracking-[-0.03em] tabular-nums text-foreground sm:text-4xl">
+            3 dalam 1
           </p>
-        </div>
-
-        {/* Baris 1: 3 kapsul netral */}
-        <div className="mt-8 grid gap-3 sm:mt-10 sm:grid-cols-3">
-          <article className="ebry-scroll-reveal flex flex-col justify-center rounded-[2rem] border border-border bg-card px-6 py-5 shadow-[var(--elev-1)]">
-            <p className="font-display text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-              {productCount > 0 ? <AnimatedNumber value={productCount} /> : "Auto-Delivery"}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {productCount > 0
-                ? "Produk digital aktif siap unduh langsung dari akun."
-                : "Akses unduhan produk digital terbit otomatis setelah pembayaran diverifikasi."}
-            </p>
-          </article>
-
-          <article className="ebry-scroll-reveal flex flex-col justify-center rounded-[2rem] border border-border bg-card px-6 py-5 shadow-[var(--elev-1)]">
-            <p className="font-display text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-              {serviceCount > 0 ? <AnimatedNumber value={serviceCount} /> : "Escrow Jasa"}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {serviceCount > 0
-                ? "Layanan jasa aktif dengan lingkup kerja dan revisi tertulis."
-                : "Dana pesanan jasa ditahan sistem hingga hasil pengerjaan Anda terima."}
-            </p>
-          </article>
-
-          <article className="ebry-scroll-reveal flex flex-col justify-center rounded-[2rem] border border-border bg-card px-6 py-5 shadow-[var(--elev-1)]">
-            <p className="font-display text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-              {activeStoreCount > 0 ? <AnimatedNumber value={activeStoreCount} /> : "Kurasi Toko"}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {activeStoreCount > 0
-                ? "Toko aktif terverifikasi siap dihubungi lewat chat."
-                : "Setiap toko dan jasa seller ditinjau sebelum tampil di etalase publik."}
-            </p>
-          </article>
-        </div>
-
-        {/* Baris 2: 1 kapsul netral lembut + 1 kapsul aksen ink-teal pekat */}
-        <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-          <article className="ebry-scroll-reveal flex flex-col justify-center rounded-[2rem] border border-border bg-surface px-6 py-5 sm:flex-row sm:items-center sm:gap-5">
-            <p className="shrink-0 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {publicThreadCount > 0 ? (
-                <AnimatedNumber value={publicThreadCount} />
-              ) : (
-                "QRIS & Saldo"
-              )}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:mt-0 sm:text-sm">
-              {publicThreadCount > 0
-                ? "Utas publik di Teras yang menghubungkan diskusi komunitas dengan produk katalog."
-                : "Pembayaran otomatis via QRIS dan Saldo Ebrystore tercatat langsung pada riwayat pesanan."}
-            </p>
-          </article>
-
-          <article className="ebry-scroll-reveal flex flex-col justify-center rounded-[2rem] bg-primary px-6 py-5 text-primary-foreground shadow-[var(--elev-2)] sm:flex-row sm:items-center sm:gap-5">
-            <p className="shrink-0 font-display text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
-              3 dalam 1
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-primary-foreground/90 sm:mt-0 sm:text-sm">
-              Teras &amp; Klip, Marketplace Produk Digital &amp; Jasa, serta Chat Toko ala WhatsApp
-              menyatu dalam satu akun tanpa berpindah aplikasi.
-            </p>
-          </article>
-        </div>
-      </div>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Teras &amp; Klip, Marketplace Produk Digital &amp; Jasa, serta Chat Toko ala WhatsApp
+            menyatu dalam satu akun tanpa berpindah aplikasi.
+          </p>
+        </ScrollRevealItem>
+      </ScrollRevealSection>
     </section>
   );
 }

@@ -10,7 +10,6 @@ import {
   SellerFilterTabs,
   SellerMobileSegment,
   SellerPageHeader,
-  SellerSectionCard,
 } from "@/components/seller/seller-ui";
 import { CardSkeleton, EmptyState } from "@/components/ebry/states";
 import { StatusPill } from "@/components/ebry/status";
@@ -78,7 +77,8 @@ function stockLabel(p: Product) {
   if ((p.delivery_mode ?? "shared") === "shared") return null;
   const stock = Number(p.available_stock ?? 0);
   if (stock === 0) return { text: "Stok habis", tone: "text-destructive font-semibold" };
-  if (stock <= 5) return { text: `Stok tersisa ${stock}`, tone: "text-warning-foreground font-medium" };
+  if (stock <= 5)
+    return { text: `Stok tersisa ${stock}`, tone: "text-warning-foreground font-medium" };
   return { text: `Stok ${stock}`, tone: "text-muted-foreground" };
 }
 
@@ -120,7 +120,7 @@ function SellerProducts() {
   )?.summary;
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-6">
       <SellerMobileSegment
         ariaLabel="Pilih katalog toko"
         items={[
@@ -133,7 +133,7 @@ function SellerProducts() {
         title="Produk Digital"
         description={`${items.length.toLocaleString("id-ID")} total produk · ${counts.published.toLocaleString("id-ID")} aktif tayang di etalase toko Anda.`}
         actions={
-          <Button asChild className="min-h-11">
+          <Button asChild className="min-h-11 rounded-lg">
             <Link to="/seller/produk/baru">
               <PackagePlus className="size-4" aria-hidden="true" />
               Tambah produk
@@ -154,8 +154,8 @@ function SellerProducts() {
         </SellerAlertBanner>
       ) : null}
 
-      <SellerSectionCard bodyClassName="p-0">
-        <div className="flex flex-col gap-3 border-b border-border p-3 sm:px-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="space-y-5">
+        <div className="flex flex-col gap-3 border-b border-border/80 pb-3 lg:flex-row lg:items-center lg:justify-between">
           <SellerFilterTabs<TabKey>
             ariaLabel="Filter status produk"
             value={tab}
@@ -172,7 +172,7 @@ function SellerProducts() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari nama produk..."
-              className="min-h-11 pl-9 pr-9"
+              className="min-h-11 rounded-lg pl-9 pr-9"
             />
             {q ? (
               <button
@@ -187,7 +187,7 @@ function SellerProducts() {
           </label>
         </div>
 
-        <div className="p-3 sm:p-4">
+        <div>
           {isPending ? (
             <CardSkeleton rows={2} />
           ) : error || data?.error ? (
@@ -204,13 +204,13 @@ function SellerProducts() {
               }
               action={
                 items.length === 0 ? (
-                  <Button asChild className="min-h-11">
+                  <Button asChild className="min-h-11 rounded-lg">
                     <Link to="/seller/produk/baru">Tambah produk</Link>
                   </Button>
                 ) : (
                   <Button
                     variant="outline"
-                    className="min-h-11"
+                    className="min-h-11 rounded-lg"
                     onClick={() => {
                       setTab("all");
                       setQ("");
@@ -222,14 +222,14 @@ function SellerProducts() {
               }
             />
           ) : (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
               {visible.map((p, index) => (
                 <ProductCard key={p.id} p={p} index={index} />
               ))}
             </ul>
           )}
         </div>
-      </SellerSectionCard>
+      </div>
     </div>
   );
 }
@@ -243,13 +243,13 @@ function ProductCard({ p, index }: { p: Product; index: number }) {
 
   return (
     <li className={cn("flex", index >= 4 && "cv-card")}>
-      {/* Reflow mobile (< sm): kartu baris horizontal padat; tablet/desktop (sm+): kartu grid visual. */}
+      {/* Reflow mobile (< sm): baris horizontal padat; tablet/desktop (sm+): grid katalog datar hairline. */}
       <Link
         to="/seller/produk/$id"
         params={{ id: p.id }}
-        className="group flex w-full flex-row items-stretch gap-3 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card p-3 transition-[border-color,box-shadow] hover:border-accent/50 hover:shadow-[var(--elev-2)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:gap-0 sm:p-0"
+        className="group flex w-full flex-row items-stretch gap-3 overflow-hidden rounded-xl border border-border/80 bg-background p-3 transition-colors hover:border-foreground/30 hover:bg-surface/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:gap-0 sm:p-0"
       >
-        <span className="relative block size-20 shrink-0 overflow-hidden rounded-lg border border-border bg-surface-selected sm:aspect-[4/3] sm:size-auto sm:w-full sm:rounded-none sm:border-0 sm:border-b">
+        <span className="relative block size-20 shrink-0 overflow-hidden rounded-lg border border-border/70 bg-surface sm:aspect-[4/3] sm:size-auto sm:w-full sm:rounded-none sm:border-0 sm:border-b sm:border-border/80">
           {p.thumbnail_url ? (
             <img
               src={optimizedMediaUrl(p.thumbnail_url, 480)}
@@ -259,27 +259,29 @@ function ProductCard({ p, index }: { p: Product; index: number }) {
               className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
             />
           ) : (
-            <span className="grid size-full place-items-center text-accent">
-              <Package className="size-6 sm:size-8" aria-hidden="true" />
+            <span className="grid size-full place-items-center text-muted-foreground">
+              <Package className="size-6 sm:size-7" aria-hidden="true" />
             </span>
           )}
           <span
             className={cn(
-              "absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold sm:left-2.5 sm:top-2.5 sm:rounded-md sm:px-2 sm:text-[11px]",
+              "absolute left-1.5 top-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold sm:left-2.5 sm:top-2.5 sm:px-2 sm:text-[11px]",
               p.status === "published"
                 ? "bg-success text-success-foreground"
-                : "bg-foreground/80 text-background",
+                : "bg-foreground/85 text-background",
             )}
           >
             {statusText}
           </span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-1.5 sm:p-3.5">
-          <span className="line-clamp-2 text-sm font-semibold leading-snug text-foreground sm:min-h-[2.5rem]">
+          <span className="line-clamp-2 font-display text-sm font-semibold leading-snug tracking-tight text-foreground sm:min-h-[2.5rem]">
             {p.name}
           </span>
           <span className="flex flex-wrap items-baseline gap-1.5">
-            <span className="text-sm font-bold tabular-nums text-price">{formatRupiah(price)}</span>
+            <span className="font-display text-sm font-semibold tabular-nums text-foreground">
+              {formatRupiah(price)}
+            </span>
             {hasDiscount ? (
               <span className="text-[11px] tabular-nums text-muted-foreground line-through">
                 {formatRupiah(Number(p.price))}
@@ -294,12 +296,12 @@ function ProductCard({ p, index }: { p: Product; index: number }) {
               label={modLabel}
               className="px-2 py-0.5 text-[11px]"
             />
-            <span className="shrink-0 text-xs font-semibold text-accent opacity-85 group-hover:opacity-100">
+            <span className="shrink-0 text-xs font-semibold text-primary opacity-85 group-hover:opacity-100">
               Kelola
             </span>
           </span>
           {p.moderation_status === "rejected" && p.moderation_note ? (
-            <span className="line-clamp-2 rounded-md bg-destructive/8 px-2 py-1 text-[11px] text-destructive">
+            <span className="line-clamp-2 border-l-2 border-destructive pl-2 text-[11px] text-destructive">
               {p.moderation_note}
             </span>
           ) : null}

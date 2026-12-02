@@ -1,19 +1,15 @@
 import { Component, Suspense, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  queryOptions,
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Briefcase, FileText, ListChecks, MessagesSquare, Wallet } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
 import { RouteError } from "@/components/route-fallback";
-import { HomeHero, PromoBannerCarousel, type HomePillarKey } from "@/components/home/hero";
+import { HomeHero, type HomePillarKey } from "@/components/home/hero";
 import { EcosystemStrip } from "@/components/home/ecosystem-strip";
 import { PillarShowcase } from "@/components/home/pillar-showcase";
 import { EcosystemCapsules } from "@/components/home/ecosystem-capsules";
+import { SaasEtalaseHeader } from "@/components/home/saas-etalase-header";
 import { SellerJoinSection } from "@/components/home/home-hero";
 import { FaqSection, TrackingPreviewSection } from "@/components/home/sections";
 import { ReviewMarqueeSection } from "@/components/home/review-marquee-section";
@@ -25,6 +21,7 @@ import { FeaturedSellers } from "@/components/home/featured-sellers";
 import { ProductTabs, type ProductTab } from "@/components/home/product-tabs";
 import { PromoDealsShelf } from "@/components/home/promo-deals-shelf";
 import { SectionHeader } from "@/components/home/section-header";
+import { ScrollRevealItem, ScrollRevealSection } from "@/components/home/scroll-choreography";
 import { RecentlyViewedShelf } from "@/components/ebry/recently-viewed-shelf";
 import { priceDetails } from "@/lib/format";
 import {
@@ -32,12 +29,9 @@ import {
   listProductShelves,
   listServices,
   listPublicMarketplaceServices,
-  listCatalogCategories,
 } from "@/lib/catalog.functions";
-import { CategoryRail } from "@/components/home/category-rail";
 import { useSession } from "@/hooks/use-session";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
-import { clampBannerPosition, homeBannerSlides } from "@/lib/website-settings";
 import { SITE_ORIGIN } from "@/lib/seo-url";
 
 const homeStatsQuery = queryOptions({
@@ -60,11 +54,6 @@ const servicesQuery = queryOptions({
 const sellerServicesQuery = queryOptions({
   queryKey: ["storefront-seller-services", 6],
   queryFn: () => listPublicMarketplaceServices({ data: { pageSize: 6 } }),
-});
-
-const homeCategoriesQuery = queryOptions({
-  queryKey: ["categories", "service", "home"],
-  queryFn: () => listCatalogCategories({ data: { kind: "service" } }),
 });
 
 export const Route = createFileRoute("/")({
@@ -140,7 +129,6 @@ export const Route = createFileRoute("/")({
       context.queryClient.ensureQueryData(shelvesQuery),
       context.queryClient.ensureQueryData(servicesQuery),
       context.queryClient.ensureQueryData(sellerServicesQuery),
-      context.queryClient.ensureQueryData(homeCategoriesQuery),
     ]);
   },
   pendingMs: 200,
@@ -165,9 +153,6 @@ function Beranda() {
   const [activePillar, setActivePillar] = useState<HomePillarKey>("teras");
   const showProducts = settings.storefront_show_products !== false;
   const showServices = settings.storefront_show_services !== false;
-  const bannerSlides = homeBannerSlides(settings);
-  const bannerPosX = clampBannerPosition(settings.home_banner_position_x);
-  const bannerPosY = clampBannerPosition(settings.home_banner_position_y);
 
   const { data: ecosystemStats } = useQuery(homeStatsQuery);
   const { data: shelvesPreview } = useQuery(shelvesQuery);
@@ -209,26 +194,19 @@ function Beranda() {
       />
       <EcosystemCapsules stats={ecosystemStats ?? null} />
 
-      {/* Babak 2: Banner Promo Admin (kondisional) + Etalase Live Produk & Jasa */}
+      {/* Babak 2: Pengantar Etalase SaaS + Etalase Live Produk & Jasa */}
       <div
         id="etalase-langsung"
-        className="scroll-mt-16 w-full px-3 pb-12 pt-8 sm:px-6 sm:pb-14 sm:pt-10 lg:px-8"
+        className="scroll-mt-16 w-full px-4 pb-14 pt-12 sm:px-6 sm:pb-18 sm:pt-16 lg:px-8"
       >
-        <div className="mx-auto w-full max-w-7xl space-y-8 sm:space-y-10 2xl:max-w-[88rem]">
-          {bannerSlides.length > 0 ? (
-            <PromoBannerCarousel slides={bannerSlides} posX={bannerPosX} posY={bannerPosY} />
-          ) : null}
-          <SectionSuspense
-            fallback={
-              <div className="h-32 animate-pulse rounded-2xl bg-muted/60 motion-reduce:animate-none" />
-            }
-            queryKey={homeCategoriesQuery.queryKey}
-          >
-            <CategoryRail />
-          </SectionSuspense>
+        <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
+          <SaasEtalaseHeader />
           <RecentlyViewedShelf />
           {showProducts ? (
-            <SectionSuspense fallback={<CardsSkeleton count={6} />} queryKey={shelvesQuery.queryKey}>
+            <SectionSuspense
+              fallback={<CardsSkeleton count={6} />}
+              queryKey={shelvesQuery.queryKey}
+            >
               <ProductShelves />
             </SectionSuspense>
           ) : null}
@@ -264,9 +242,7 @@ function Beranda() {
         <div className="defer-render mx-auto w-full max-w-7xl space-y-9 sm:space-y-12 2xl:max-w-[88rem]">
           <FeaturedSellers />
           <ReviewMarqueeSection />
-          {settings.feature_home_tracking_preview !== false ? (
-            <TrackingPreviewSection />
-          ) : null}
+          {settings.feature_home_tracking_preview !== false ? <TrackingPreviewSection /> : null}
           {settings.feature_home_faq !== false ? <FaqSection /> : null}
           <SellerJoinSection stores={proofStores} />
         </div>
@@ -275,11 +251,9 @@ function Beranda() {
   );
 }
 
-function sortAndFeatureItems<T extends { id: string; slug?: string; price?: number; sold_count?: number }>(
-  items: T[],
-  featuredKeys: unknown,
-  defaultSort: unknown,
-): T[] {
+function sortAndFeatureItems<
+  T extends { id: string; slug?: string; price?: number; sold_count?: number },
+>(items: T[], featuredKeys: unknown, defaultSort: unknown): T[] {
   const featured = new Set(
     Array.isArray(featuredKeys) ? featuredKeys.map((v) => String(v).trim()).filter(Boolean) : [],
   );
@@ -293,8 +267,12 @@ function sortAndFeatureItems<T extends { id: string; slug?: string; price?: numb
   }
   if (!featured.size) return sorted;
   return [
-    ...sorted.filter((item) => featured.has(item.id) || (item.slug ? featured.has(item.slug) : false)),
-    ...sorted.filter((item) => !featured.has(item.id) && !(item.slug ? featured.has(item.slug) : false)),
+    ...sorted.filter(
+      (item) => featured.has(item.id) || (item.slug ? featured.has(item.slug) : false),
+    ),
+    ...sorted.filter(
+      (item) => !featured.has(item.id) && !(item.slug ? featured.has(item.slug) : false),
+    ),
   ];
 }
 
@@ -369,16 +347,20 @@ function SellerServicesSection() {
     websiteSettings.storefront_default_sort,
   );
   return (
-    <ul
-      role="list"
-      className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-    >
-      {serviceItems.map((item) => (
-        <li key={item.id} className="min-w-0">
-          <ServiceTile item={item} />
-        </li>
-      ))}
-    </ul>
+    <ScrollRevealSection>
+      <ul
+        role="list"
+        className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      >
+        {serviceItems.map((item, idx) => (
+          <li key={item.id} className="min-w-0">
+            <ScrollRevealItem index={idx} stepDelay={0.06} yOffset={24} className="h-full">
+              <ServiceTile item={item} />
+            </ScrollRevealItem>
+          </li>
+        ))}
+      </ul>
+    </ScrollRevealSection>
   );
 }
 

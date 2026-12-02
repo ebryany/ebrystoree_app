@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Judul section beranda: judul besar + deskripsi singkat, aksi di kanan. */
+/** Judul section beranda: judul display tegas + deskripsi singkat, aksi di kanan. */
 export function SectionHeader({
   id,
   title,

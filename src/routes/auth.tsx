@@ -1,26 +1,22 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
-  LockKeyhole,
-  Mail,
   MailCheck,
-  ShieldCheck,
   ShoppingBag,
-  Star,
   TriangleAlert,
-  User,
-  Wallet,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
+import { EbryAuth3d, type Auth3dMode, type AuthFocusField } from "@/components/auth/ebry-auth-3d";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,16 +39,17 @@ export const Route = createFileRoute("/auth")({
   },
   head: () => ({
     meta: [
-      { title: "Masuk atau Daftar — Ebrystore" },
+      { title: "Masuk atau Daftar | Ebrystore" },
       {
         name: "description",
         content:
-          "Masuk ke akun Ebrystore untuk memantau pesanan, mengunduh produk digital, dan mengikuti progres bantuan tugas.",
+          "Masuk atau buat akun Ebrystore untuk mengakses Teras, membeli produk digital siap unduh, memesan jasa ber-escrow, dan chat toko langsung.",
       },
-      { property: "og:title", content: "Masuk atau Daftar — Ebrystore" },
+      { property: "og:title", content: "Masuk atau Daftar | Ebrystore" },
       {
         property: "og:description",
-        content: "Akses pesanan dan produk digital Ebrystore lewat akun kamu.",
+        content:
+          "Satu akun untuk Teras, marketplace produk digital dan jasa ber-escrow, serta chat toko Ebrystore.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -61,26 +58,24 @@ export const Route = createFileRoute("/auth")({
   component: HalamanAuth,
 });
 
-type Mode = "masuk" | "daftar" | "lupa";
+type Mode = Auth3dMode;
 type Method = "google" | "email";
+type FieldKey = "name" | "email" | "password" | "terms";
+type FieldErrors = Partial<Record<FieldKey, string>>;
 
-/** Error per field, bukan hanya toast, supaya pengguna tahu mana yang salah. */
-type FieldErrors = Partial<Record<"email" | "password" | "confirm" | "name" | "terms", string>>;
-
-/** Metode masuk terakhir disimpan lokal (bukan data akun) untuk menandai tombol yang biasa dipakai. */
 const LAST_METHOD_KEY = "ebry:last-auth-method";
-/** Bukti sosial baru ditampilkan bila ulasan nyata cukup; di bawah itu terlihat mengarang. */
 const MIN_REVIEWS_FOR_PROOF = 3;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function rememberMethod(method: Method) {
   try {
     window.localStorage.setItem(LAST_METHOD_KEY, method);
   } catch {
-    // Mode privat/penyimpanan penuh: fitur ini opsional.
+    // Mode privat atau penyimpanan penuh: opsional.
   }
 }
 
-/** Skor 0–4 kekuatan kata sandi dari aturan sederhana yang bisa dijelaskan ke pengguna. */
+/** Skor 0-4 kekuatan kata sandi untuk panduan saat membuat akun baru. */
 function passwordStrength(value: string) {
   const checks = [
     { ok: value.length >= 8, label: "8+ karakter" },
@@ -97,14 +92,20 @@ function HalamanAuth() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const signInUserPortal = useServerFn(userPortalSignIn);
+  const reduced = useReducedMotion();
   const { next, mode: initialMode } = Route.useSearch();
   const { user, loading } = useSession();
   const websiteSettings = useWebsiteSettings();
   const registrationEnabled = websiteSettings.feature_registration !== false;
+
   const [mode, setMode] = useState<Mode>(initialMode ?? "masuk");
+
+  useEffect(() => {
+    if (initialMode) setMode(initialMode);
+  }, [initialMode]);
+  const [focusField, setFocusField] = useState<AuthFocusField>("idle");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
   const [fullName, setFullName] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -112,12 +113,14 @@ function HalamanAuth() {
   const [capsLock, setCapsLock] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [lastMethod, setLastMethod] = useState<Method | null>(null);
-  // Setelah daftar tanpa sesi, verifikasi email memang aktif: tampilkan status
-  // jujur alih-alih mengarahkan ke dashboard yang belum bisa dipakai.
   const [awaitingEmail, setAwaitingEmail] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
 
-  // localStorage hanya dibaca di klien agar SSR dan hidrasi tetap sama.
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+  const termsRef = useRef<HTMLInputElement | null>(null);
+
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(LAST_METHOD_KEY);
@@ -145,29 +148,72 @@ function HalamanAuth() {
   function switchMode(value: Mode) {
     setMode(value);
     setErrors({});
+    setFocusField("idle");
+  }
+
+  function clearFieldError(field: FieldKey) {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const nextErr = { ...prev };
+      delete nextErr[field];
+      return nextErr;
+    });
+  }
+
+  function validateSingleField(field: FieldKey) {
+    if (field === "name" && mode === "daftar") {
+      if (fullName.trim().length > 0 && fullName.trim().length < 2) {
+        setErrors((prev) => ({ ...prev, name: "Nama lengkap minimal 2 karakter." }));
+      }
+      return;
+    }
+    if (field === "email") {
+      const trimmed = email.trim();
+      if (trimmed.length > 0 && !EMAIL_PATTERN.test(trimmed)) {
+        setErrors((prev) => ({
+          ...prev,
+          email: "Masukkan alamat email dengan format nama@domain.com.",
+        }));
+      }
+      return;
+    }
+    if (field === "password" && mode !== "lupa") {
+      if (password.length > 0 && password.length < 8) {
+        setErrors((prev) => ({ ...prev, password: "Kata sandi minimal 8 karakter." }));
+      }
+    }
   }
 
   function validate(): boolean {
     const nextErrors: FieldErrors = {};
     const trimmedEmail = email.trim();
+
+    if (mode === "daftar" && fullName.trim().length < 2) {
+      nextErrors.name = "Nama lengkap minimal 2 karakter.";
+    }
+
     if (!trimmedEmail) nextErrors.email = "Email wajib diisi.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail))
-      nextErrors.email = "Format email tidak valid.";
-
-    if (mode === "lupa") {
-      setErrors(nextErrors);
-      return Object.keys(nextErrors).length === 0;
+    else if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      nextErrors.email = "Masukkan alamat email dengan format nama@domain.com.";
     }
 
-    if (!password) nextErrors.password = "Kata sandi wajib diisi.";
-    else if (password.length < 8) nextErrors.password = "Kata sandi minimal 8 karakter.";
-
-    if (mode === "daftar") {
-      if (fullName.trim().length < 2) nextErrors.name = "Nama lengkap minimal 2 karakter.";
-      if (confirm !== password) nextErrors.confirm = "Konfirmasi kata sandi tidak sama.";
-      if (!termsAccepted) nextErrors.terms = "Setujui syarat dan kebijakan privasi untuk lanjut.";
+    if (mode !== "lupa") {
+      if (!password) nextErrors.password = "Kata sandi wajib diisi.";
+      else if (password.length < 8) nextErrors.password = "Kata sandi minimal 8 karakter.";
     }
+
+    if (mode === "daftar" && !termsAccepted) {
+      nextErrors.terms = "Setujui syarat dan kebijakan privasi untuk lanjut.";
+    }
+
     setErrors(nextErrors);
+
+    // Pindahkan fokus keyboard ke field tidak valid pertama (modern-web-guidance: forms)
+    if (nextErrors.name) nameRef.current?.focus();
+    else if (nextErrors.email) emailRef.current?.focus();
+    else if (nextErrors.password) passwordRef.current?.focus();
+    else if (nextErrors.terms) termsRef.current?.focus();
+
     return Object.keys(nextErrors).length === 0;
   }
 
@@ -183,8 +229,6 @@ function HalamanAuth() {
         if (error) throw error;
         setResetSent(true);
       } else if (mode === "masuk") {
-        // Autentikasi user lewat server: memblokir akun admin/staf agar tidak bisa
-        // masuk lewat halaman login user dan membersihkan cookie portal admin.
         const res = await signInUserPortal({
           data: {
             email: email.trim(),
@@ -194,6 +238,7 @@ function HalamanAuth() {
         if (!res.ok) {
           if (res.code === "INVALID_CREDENTIALS" || res.code === "ADMIN_BLOCKED") {
             setErrors({ password: res.error });
+            passwordRef.current?.focus();
           } else {
             toast.error(res.error);
           }
@@ -225,7 +270,7 @@ function HalamanAuth() {
         if (error) throw error;
         rememberMethod("email");
         if (data.session) {
-          toast.success("Akun dibuat. Mengarahkan ke dashboard…");
+          toast.success("Akun dibuat. Mengarahkan ke dashboard.");
           goNext();
         } else {
           setAwaitingEmail(email.trim());
@@ -235,8 +280,10 @@ function HalamanAuth() {
       const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
       if (message.includes("Invalid login credentials")) {
         setErrors({ password: "Email atau kata sandi salah." });
+        passwordRef.current?.focus();
       } else if (message.includes("already registered")) {
         setErrors({ email: "Email ini sudah terdaftar. Silakan masuk." });
+        emailRef.current?.focus();
       } else {
         toast.error(message);
       }
@@ -247,12 +294,6 @@ function HalamanAuth() {
 
   async function handleGoogle() {
     setBusy(true);
-    // OAuth langsung ke Supabase, bukan lewat broker Lovable. Broker hanya
-    // hidup di Lovable Cloud; setelah self-host, rute /~oauth/initiate tidak
-    // ada (404) sehingga tombol ini mati total di produksi.
-    //
-    // Supabase mengembalikan user ke /auth/callback dengan ?code=.
-    // `next` dititipkan lewat query agar tujuan setelah login tidak hilang.
     const callback = new URL("/auth/callback", window.location.origin);
     if (next) callback.searchParams.set("next", next);
 
@@ -270,61 +311,54 @@ function HalamanAuth() {
       return;
     }
     rememberMethod("google");
-    // Sukses berarti browser sedang diarahkan ke Google; `busy` sengaja
-    // dibiarkan true supaya tombol tidak bisa diklik dua kali saat redirect.
   }
 
-  /** Peringatan Caps Lock: kesalahan kata sandi paling umum yang tidak terlihat. */
   const trackCaps = (e: React.KeyboardEvent<HTMLInputElement>) =>
     setCapsLock(e.getModifierState?.("CapsLock") ?? false);
 
-  const inputClass = "h-11 rounded-xl bg-card";
-
-  /* ---------- Status setelah daftar: verifikasi email aktif ---------- */
   if (awaitingEmail) {
     return (
-      <StatusCard
+      <AuthStatusScreen
         icon={<MailCheck className="size-5" aria-hidden="true" />}
         title="Periksa email kamu"
       >
-        <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
-          Tautan konfirmasi dikirim ke <strong className="break-all">{awaitingEmail}</strong>. Buka
-          tautan itu untuk mengaktifkan akun, lalu masuk kembali di sini.
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Tautan konfirmasi dikirim ke{" "}
+          <strong className="break-all text-foreground">{awaitingEmail}</strong>. Buka tautan itu
+          untuk mengaktifkan akun, lalu masuk kembali di sini.
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Button
-            className="min-h-11"
+            className="min-h-11 rounded-control"
             onClick={() => {
               setAwaitingEmail(null);
               setMode("masuk");
               setPassword("");
-              setConfirm("");
             }}
           >
             Masuk ke akun
           </Button>
-          <Button variant="outline" className="min-h-11" asChild>
+          <Button variant="outline" className="min-h-11 rounded-control" asChild>
             <Link to="/">Kembali ke beranda</Link>
           </Button>
         </div>
-      </StatusCard>
+      </AuthStatusScreen>
     );
   }
 
-  /* ---------- Status setelah kirim tautan reset ---------- */
   if (resetSent) {
     return (
-      <StatusCard
+      <AuthStatusScreen
         icon={<CheckCircle2 className="size-5" aria-hidden="true" />}
         title="Tautan reset dikirim"
       >
-        <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
-          Bila <strong className="break-all">{email.trim()}</strong> terdaftar, kami mengirim tautan
-          untuk membuat kata sandi baru. Periksa kotak masuk dan folder spam.
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Bila <strong className="break-all text-foreground">{email.trim()}</strong> terdaftar, kami
+          mengirim tautan untuk membuat kata sandi baru. Periksa kotak masuk dan folder spam.
         </p>
         <Button
           variant="outline"
-          className="mt-5 min-h-11"
+          className="mt-6 min-h-11 rounded-control"
           onClick={() => {
             setResetSent(false);
             setMode("masuk");
@@ -333,392 +367,406 @@ function HalamanAuth() {
           <ArrowLeft className="mr-1.5 size-4" aria-hidden="true" />
           Kembali ke halaman masuk
         </Button>
-      </StatusCard>
+      </AuthStatusScreen>
     );
   }
 
   const strength = mode === "daftar" && password ? passwordStrength(password) : null;
+  const inputClass =
+    "h-12 rounded-control border-border bg-card text-base sm:text-sm focus-visible:ring-2 focus-visible:ring-ring";
+
+  const spring = reduced
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 380, damping: 32 };
 
   return (
     <PageShell>
-      <AuthBackdrop>
-        <div className="grid gap-2 rounded-3xl border border-border/70 bg-card p-2 shadow-lifted lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <GlowPanel mode={mode} />
+      {/* Split-screen arsitektur penuh tanpa outer card, tanpa orb blur, tanpa grid */}
+      <div className="grid min-h-[calc(100dvh-4rem)] border-b border-border bg-card lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)]">
+        {/* Kiri (desktop): Panggung patung 3D Three.js + ringkasan ekosistem editorial */}
+        <AuthStudioPanel mode={mode} focusField={focusField} />
 
-          <section className="flex min-w-0 flex-col justify-center px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
-            <div className="mx-auto w-full max-w-sm">
-              {mode === "lupa" ? (
-                <button
-                  type="button"
-                  onClick={() => switchMode("masuk")}
-                  className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  Kembali ke halaman masuk
-                </button>
-              ) : null}
+        {/* Kanan: Form autentikasi terbuka & bersih */}
+        <section className="flex min-w-0 flex-col justify-center bg-card px-5 py-10 sm:px-10 lg:px-14 xl:px-20">
+          <div className="mx-auto w-full max-w-[24.5rem]">
+            {/* Identitas ringkas pada layar mobile/tablet */}
+            <div className="mb-6 flex items-center justify-between lg:hidden">
+              <BrandMark withName />
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+                Beranda
+              </Link>
+            </div>
 
-              <div className="text-center">
-                <BrandMark className="mx-auto" />
-                <h1 className="mt-5 text-2xl font-bold tracking-tight sm:text-[1.75rem]">
+            {mode === "lupa" ? (
+              <button
+                type="button"
+                onClick={() => switchMode("masuk")}
+                className="mb-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Kembali ke halaman masuk
+              </button>
+            ) : (
+              /* Tab pemilih mode Masuk / Daftar dengan garis bawah spring */
+              <div
+                role="tablist"
+                aria-label="Pilih mode akun"
+                className="mb-7 grid grid-cols-2 border-b border-border"
+              >
+                {(
+                  [
+                    { id: "masuk", label: "Masuk" },
+                    { id: "daftar", label: "Daftar akun" },
+                  ] as const
+                ).map((tab) => {
+                  const selected = mode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => switchMode(tab.id)}
+                      className={cn(
+                        "relative inline-flex min-h-12 items-center justify-center text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                        selected
+                          ? "text-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <span>{tab.label}</span>
+                      {selected ? (
+                        <motion.span
+                          layoutId="ebry-auth-mode-line"
+                          transition={spring}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 border-b-2 border-primary"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={mode}
+                initial={reduced ? false : { opacity: 0.6, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? undefined : { opacity: 0.6, y: -4 }}
+                transition={reduced ? { duration: 0 } : { duration: 0.18 }}
+              >
+                <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-[1.75rem]">
                   {mode === "masuk"
-                    ? "Selamat datang kembali"
+                    ? "Masuk ke Ebrystore"
                     : mode === "daftar"
                       ? "Buat akun Ebrystore"
-                      : "Lupa kata sandi"}
+                      : "Atur ulang kata sandi"}
                 </h1>
-                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                   {mode === "masuk"
-                    ? "Lanjutkan ke pesanan, produk digital, dan progres pekerjaanmu."
+                    ? "Lanjutkan ke Teras, pesanan produk digital, jasa, dan obrolan toko."
                     : mode === "daftar"
-                      ? "Satu akun untuk memesan, membayar, dan memantau progres."
-                      : "Masukkan email akunmu, kami kirim tautan untuk membuat kata sandi baru."}
+                      ? "Satu akun untuk bertransaksi via QRIS, Saldo Ebrystore, dan chat toko."
+                      : "Masukkan email terdaftar untuk menerima tautan pemulihan kata sandi."}
                 </p>
+              </motion.div>
+            </AnimatePresence>
+
+            {mode !== "lupa" ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-6 min-h-12 w-full justify-center gap-2.5 rounded-control border-border bg-card font-semibold text-foreground hover:bg-surface"
+                  onClick={handleGoogle}
+                  disabled={busy}
+                >
+                  <GoogleIcon />
+                  <span>{mode === "daftar" ? "Daftar dengan Google" : "Masuk dengan Google"}</span>
+                  {lastMethod === "google" ? (
+                    <span className="ml-auto text-[11px] font-medium text-primary">
+                      Terakhir dipakai
+                    </span>
+                  ) : null}
+                </Button>
+
+                <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" />
+                  <span>atau lanjut dengan email</span>
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+              </>
+            ) : null}
+
+            {mode === "daftar" && !registrationEnabled ? (
+              <div
+                role="alert"
+                className="mt-6 rounded-control border border-border bg-surface p-4 text-sm text-muted-foreground"
+              >
+                Pendaftaran akun baru sedang dinonaktifkan sementara oleh admin.
               </div>
+            ) : null}
+
+            <form
+              method="post"
+              className={cn(
+                "space-y-4",
+                mode === "lupa" && "mt-6",
+                mode === "daftar" && !registrationEnabled && "hidden",
+              )}
+              onSubmit={handleSubmit}
+              noValidate
+            >
+              {mode === "daftar" ? (
+                <FormField id="nama" label="Nama lengkap" error={errors.name}>
+                  <Input
+                    ref={nameRef}
+                    id="nama"
+                    name="name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      clearFieldError("name");
+                    }}
+                    onFocus={() => setFocusField("name")}
+                    onBlur={() => {
+                      setFocusField("idle");
+                      validateSingleField("name");
+                    }}
+                    autoComplete="name"
+                    enterKeyHint="next"
+                    placeholder="Nama lengkap kamu"
+                    className={inputClass}
+                    aria-invalid={Boolean(errors.name)}
+                    aria-describedby={errors.name ? "nama-error" : undefined}
+                  />
+                </FormField>
+              ) : null}
+
+              <FormField
+                id="email"
+                label="Email"
+                error={errors.email}
+                aside={
+                  lastMethod === "email" && mode === "masuk" ? (
+                    <span className="text-[11px] font-medium text-primary">Terakhir dipakai</span>
+                  ) : null
+                }
+              >
+                <Input
+                  ref={emailRef}
+                  id="email"
+                  name="email"
+                  type="email"
+                  required
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError("email");
+                  }}
+                  onFocus={() => setFocusField("email")}
+                  onBlur={() => {
+                    setFocusField("idle");
+                    validateSingleField("email");
+                  }}
+                  autoComplete="username"
+                  enterKeyHint={mode === "lupa" ? "done" : "next"}
+                  placeholder="nama@email.com"
+                  className={inputClass}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "email-error" : undefined}
+                />
+              </FormField>
 
               {mode !== "lupa" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="relative mt-6 min-h-11 w-full rounded-xl bg-card font-semibold"
-                    onClick={handleGoogle}
-                    disabled={busy}
-                  >
-                    <GoogleIcon />
-                    {mode === "daftar" ? "Daftar dengan Google" : "Masuk dengan Google"}
-                    {lastMethod === "google" ? <LastUsedBadge /> : null}
-                  </Button>
-                  <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="h-px flex-1 bg-border" />
-                    atau pakai email
-                    <span className="h-px flex-1 bg-border" />
-                  </div>
-                </>
-              ) : null}
-
-              {mode === "daftar" && !registrationEnabled ? (
-                <div
-                  role="alert"
-                  className="mt-6 rounded-xl border border-border bg-muted/50 p-4 text-center text-sm text-muted-foreground"
-                >
-                  Pendaftaran akun baru sedang dinonaktifkan sementara oleh admin.
-                </div>
-              ) : null}
-
-              <form
-                className={cn(
-                  "space-y-4",
-                  mode === "lupa" && "mt-6",
-                  mode === "daftar" && !registrationEnabled && "hidden",
-                )}
-                onSubmit={handleSubmit}
-                noValidate
-              >
-                {mode === "daftar" ? (
-                  <Field id="nama" label="Nama lengkap" error={errors.name} icon={User}>
-                    <Input
-                      id="nama"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      autoComplete="name"
-                      placeholder="Nama kamu"
-                      className={cn(inputClass, "pl-9")}
-                      aria-invalid={Boolean(errors.name)}
-                      aria-describedby={errors.name ? "nama-error" : undefined}
-                    />
-                  </Field>
-                ) : null}
-
-                <Field
-                  id="email"
-                  label="Email"
-                  error={errors.email}
-                  icon={Mail}
+                <FormField
+                  id="password"
+                  label="Kata sandi"
+                  error={errors.password}
                   aside={
-                    lastMethod === "email" && mode === "masuk" ? <LastUsedBadge inline /> : null
+                    mode === "masuk" ? (
+                      <button
+                        type="button"
+                        onClick={() => switchMode("lupa")}
+                        className="inline-flex min-h-8 items-center text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Lupa kata sandi?
+                      </button>
+                    ) : null
+                  }
+                  trailing={
+                    <button
+                      type="button"
+                      aria-pressed={showPassword}
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      onClick={() => setShowPassword((value) => !value)}
+                      className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
                   }
                 >
                   <Input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    placeholder="nama@email.com"
-                    className={cn(inputClass, "pl-9")}
-                    aria-invalid={Boolean(errors.email)}
-                    aria-describedby={errors.email ? "email-error" : undefined}
-                  />
-                </Field>
-
-                {mode !== "lupa" ? (
-                  <Field
+                    ref={passwordRef}
                     id="password"
-                    label="Kata sandi"
-                    error={errors.password}
-                    icon={LockKeyhole}
-                    aside={
-                      mode === "masuk" ? (
-                        <button
-                          type="button"
-                          onClick={() => switchMode("lupa")}
-                          className="rounded-md text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          Lupa kata sandi?
-                        </button>
-                      ) : null
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldError("password");
+                    }}
+                    onFocus={() => setFocusField("password")}
+                    onKeyUp={trackCaps}
+                    onKeyDown={trackCaps}
+                    onBlur={() => {
+                      setCapsLock(false);
+                      setFocusField("idle");
+                      validateSingleField("password");
+                    }}
+                    autoComplete={mode === "masuk" ? "current-password" : "new-password"}
+                    enterKeyHint="done"
+                    placeholder="Minimal 8 karakter"
+                    className={cn(inputClass, "pr-12")}
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={
+                      [errors.password && "password-error", strength && "password-strength"]
+                        .filter(Boolean)
+                        .join(" ") || undefined
                     }
-                    trailing={
-                      <button
-                        type="button"
-                        className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                        aria-label={
-                          showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
-                        }
-                        onClick={() => setShowPassword((value) => !value)}
-                      >
-                        {showPassword ? (
-                          <EyeOff className="size-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="size-4" aria-hidden="true" />
-                        )}
-                      </button>
-                    }
-                  >
-                    <Input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      onKeyUp={trackCaps}
-                      onKeyDown={trackCaps}
-                      onBlur={() => setCapsLock(false)}
-                      autoComplete={mode === "masuk" ? "current-password" : "new-password"}
-                      placeholder="Minimal 8 karakter"
-                      className={cn(inputClass, "pl-9 pr-11")}
-                      aria-invalid={Boolean(errors.password)}
-                      aria-describedby={
-                        [errors.password && "password-error", strength && "password-strength"]
-                          .filter(Boolean)
-                          .join(" ") || undefined
-                      }
-                    />
-                  </Field>
-                ) : null}
+                  />
+                </FormField>
+              ) : null}
 
-                {capsLock && mode !== "lupa" ? (
-                  <p
-                    role="status"
-                    className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-warning-foreground dark:text-warning"
-                  >
-                    <TriangleAlert className="size-3.5" aria-hidden="true" /> Caps Lock aktif
-                  </p>
-                ) : null}
-
-                {strength ? <StrengthMeter {...strength} /> : null}
-
-                {mode === "daftar" ? (
-                  <Field
-                    id="konfirmasi"
-                    label="Ulangi kata sandi"
-                    error={errors.confirm}
-                    icon={ShieldCheck}
-                  >
-                    <Input
-                      id="konfirmasi"
-                      type={showPassword ? "text" : "password"}
-                      value={confirm}
-                      onChange={(e) => setConfirm(e.target.value)}
-                      autoComplete="new-password"
-                      placeholder="Tulis ulang kata sandi"
-                      className={cn(
-                        inputClass,
-                        "pl-9",
-                        confirm && confirm === password && "border-success/60",
-                      )}
-                      aria-invalid={Boolean(errors.confirm)}
-                      aria-describedby={errors.confirm ? "konfirmasi-error" : undefined}
-                    />
-                  </Field>
-                ) : null}
-
-                {mode === "daftar" ? (
-                  <div className="space-y-1.5">
-                    <label className="flex items-start gap-2.5 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={termsAccepted}
-                        onChange={(e) => setTermsAccepted(e.target.checked)}
-                        className="mt-0.5 size-4 shrink-0 rounded border-border accent-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                        aria-invalid={Boolean(errors.terms)}
-                      />
-                      <span className="min-w-0 text-muted-foreground">
-                        Saya menyetujui{" "}
-                        <Link
-                          to="/syarat-ketentuan"
-                          className="font-medium text-foreground underline"
-                        >
-                          syarat & ketentuan
-                        </Link>{" "}
-                        dan{" "}
-                        <Link
-                          to="/kebijakan-privasi"
-                          className="font-medium text-foreground underline"
-                        >
-                          kebijakan privasi
-                        </Link>
-                        .
-                      </span>
-                    </label>
-                    {errors.terms ? (
-                      <p role="alert" className="text-xs text-destructive">
-                        {errors.terms}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                <Button
-                  type="submit"
-                  disabled={busy}
-                  className="group min-h-12 w-full rounded-xl text-sm font-semibold shadow-[0_10px_24px_-12px_var(--primary)]"
+              {capsLock && mode !== "lupa" ? (
+                <p
+                  role="status"
+                  className="-mt-1.5 flex items-center gap-1.5 text-xs font-medium text-warning-foreground dark:text-warning"
                 >
+                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                  Caps Lock aktif
+                </p>
+              ) : null}
+
+              {strength ? <StrengthMeter {...strength} /> : null}
+
+              {mode === "daftar" ? (
+                <div className="space-y-1.5 pt-1">
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm">
+                    <input
+                      ref={termsRef}
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => {
+                        setTermsAccepted(e.target.checked);
+                        clearFieldError("terms");
+                      }}
+                      className="mt-0.5 size-4 shrink-0 rounded border-border accent-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-invalid={Boolean(errors.terms)}
+                    />
+                    <span className="min-w-0 leading-snug text-muted-foreground">
+                      Saya menyetujui{" "}
+                      <Link
+                        to="/syarat-ketentuan"
+                        className="font-semibold text-foreground underline underline-offset-4"
+                      >
+                        syarat &amp; ketentuan
+                      </Link>{" "}
+                      dan{" "}
+                      <Link
+                        to="/kebijakan-privasi"
+                        className="font-semibold text-foreground underline underline-offset-4"
+                      >
+                        kebijakan privasi
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                  {errors.terms ? (
+                    <p role="alert" className="text-xs font-medium text-destructive">
+                      {errors.terms}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <Button
+                type="submit"
+                disabled={busy}
+                className="ebry-spring-lift min-h-12 w-full rounded-control text-sm font-semibold"
+              >
+                <span>
                   {busy
-                    ? "Memproses…"
+                    ? "Memproses..."
                     : mode === "masuk"
                       ? "Masuk"
                       : mode === "daftar"
                         ? "Buat akun"
                         : "Kirim tautan reset"}
-                  {!busy ? (
-                    <ArrowRight
-                      className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </Button>
-              </form>
-
-              {mode !== "lupa" ? (
-                <p className="mt-5 text-center text-sm text-muted-foreground">
-                  {mode === "masuk" ? "Belum punya akun?" : "Sudah punya akun?"}{" "}
-                  <button
-                    type="button"
-                    onClick={() => switchMode(mode === "masuk" ? "daftar" : "masuk")}
-                    className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    {mode === "masuk" ? "Daftar gratis" : "Masuk"}
-                  </button>
-                </p>
-              ) : null}
-
-              <p className="mt-2 flex items-start justify-center gap-1.5 text-center text-xs leading-5 text-muted-foreground">
-                <LockKeyhole className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  Data kamu dijaga sesuai{" "}
-                  <Link
-                    to="/kebijakan-privasi"
-                    className="font-medium text-foreground hover:underline"
-                  >
-                    kebijakan privasi
-                  </Link>{" "}
-                  dan{" "}
-                  <Link
-                    to="/syarat-ketentuan"
-                    className="font-medium text-foreground hover:underline"
-                  >
-                    syarat & ketentuan
-                  </Link>
-                  .
                 </span>
+                {!busy ? <ArrowRight className="ml-1.5 size-4" aria-hidden="true" /> : null}
+              </Button>
+            </form>
+
+            {mode !== "lupa" ? (
+              <p className="mt-6 text-center text-sm text-muted-foreground">
+                {mode === "masuk" ? "Belum punya akun?" : "Sudah punya akun?"}{" "}
+                <button
+                  type="button"
+                  onClick={() => switchMode(mode === "masuk" ? "daftar" : "masuk")}
+                  className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {mode === "masuk" ? "Daftar gratis" : "Masuk"}
+                </button>
               </p>
-            </div>
-          </section>
-        </div>
-      </AuthBackdrop>
+            ) : null}
+
+            <p className="mt-4 border-t border-border pt-4 text-center text-xs leading-relaxed text-muted-foreground">
+              Data akun dijaga sesuai{" "}
+              <Link
+                to="/kebijakan-privasi"
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                kebijakan privasi
+              </Link>{" "}
+              dan{" "}
+              <Link
+                to="/syarat-ketentuan"
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                syarat &amp; ketentuan
+              </Link>
+              .
+            </p>
+          </div>
+        </section>
+      </div>
     </PageShell>
   );
 }
 
 /* ====================== Komponen pendukung ====================== */
 
-/** Latar halaman: kabut teal + amber dengan orb blur; kartu putih duduk di atasnya. */
-function AuthBackdrop({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative isolate overflow-hidden bg-surface">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 -top-24 -z-10 size-72 rounded-full bg-accent/20 blur-3xl"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-32 -right-20 -z-10 size-80 rounded-full bg-aurora/25 blur-3xl"
-      />
-      {/* Kontainer sejajar navbar/footer (max-w-6xl + padding sama). */}
-      <div className="mx-auto w-full max-w-6xl px-3 py-6 sm:px-6 sm:py-12">{children}</div>
-    </div>
-  );
-}
-
-function StatusCard({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <PageShell>
-      <AuthBackdrop>
-        <section className="mx-auto max-w-md rounded-3xl border border-border/70 bg-card p-5 shadow-lifted sm:p-7">
-          <span className="grid size-11 place-items-center rounded-xl bg-surface-selected text-accent">
-            {icon}
-          </span>
-          <h1 className="mt-4 text-xl font-bold">{title}</h1>
-          {children}
-        </section>
-      </AuthBackdrop>
-    </PageShell>
-  );
-}
-
-function BrandMark({ className, withName }: { className?: string; withName?: boolean }) {
-  const settings = useWebsiteSettings();
-  const brandName = String(settings.store_name ?? "Ebrystore");
-  const logoUrl = String(settings.site_logo_url ?? "");
-  return (
-    <Link
-      to="/"
-      aria-label={`${brandName} — beranda`}
-      className={cn(
-        "inline-flex min-h-11 items-center gap-2.5 rounded-xl font-display text-lg font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        className,
-      )}
-    >
-      {logoUrl ? (
-        <img src={logoUrl} alt="" className="size-11 shrink-0 object-contain" />
-      ) : (
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-[0_8px_20px_-10px_var(--primary)]">
-          <ShoppingBag className="size-5" aria-hidden="true" />
-        </span>
-      )}
-      {withName ? <span className="truncate">{brandName}</span> : null}
-    </Link>
-  );
-}
-
-/**
- * Panel kiri bercahaya (desktop). Isi berubah mengikuti mode: masuk menonjolkan
- * apa yang menunggu di akun, daftar menonjolkan alur belanja. Bukti sosial dan
- * kutipan ulasan diambil dari ulasan nyata; bila belum cukup, tidak ditampilkan.
- */
-function GlowPanel({ mode }: { mode: Mode }) {
+function AuthStudioPanel({ mode, focusField }: { mode: Mode; focusField: AuthFocusField }) {
+  const reduced = useReducedMotion();
   const fetchReviews = useServerFn(listRecentReviews);
   const { data } = useQuery({
-    // Berbagi cache dengan pita ulasan di beranda.
     queryKey: ["home-review-marquee"],
     queryFn: () => fetchReviews({}),
     staleTime: 5 * 60_000,
@@ -730,142 +778,166 @@ function GlowPanel({ mode }: { mode: Mode }) {
     () => reviews.find((r) => r.rating >= 4 && (r.body ?? "").trim().length >= 20) ?? null,
     [reviews],
   );
-  const avatars = reviews
-    .map((r) => (r.reviewer_name ?? "").trim())
-    .filter(Boolean)
-    .slice(0, 4);
 
   const copy =
     mode === "daftar"
       ? {
-          title: "Belanja produk digital & jasa, dana tetap aman.",
-          lines: [
-            { icon: Wallet, text: "Bayar QRIS, harga dihitung server" },
-            { icon: ShieldCheck, text: "Dana jasa ditahan sampai hasil kamu terima" },
-            { icon: BadgeCheck, text: "Produk dikirim otomatis ke akunmu" },
-          ],
+          headline: "Mulai jual beli produk digital dan jasa dalam satu akun.",
+          sub: "Pembayaran otomatis lewat QRIS dan Saldo Ebrystore, akses unduhan terbit langsung, dan dana jasa aman di escrow.",
         }
-      : {
-          title: "Pesanan dan produkmu menunggu di satu tempat.",
-          lines: [
-            { icon: ShoppingBag, text: "Lacak status pesanan secara langsung" },
-            { icon: BadgeCheck, text: "Unduh ulang produk digital kapan saja" },
-            { icon: ShieldCheck, text: "Chat seller & ajukan revisi jasa" },
-          ],
-        };
+      : mode === "lupa"
+        ? {
+            headline: "Pulihkan akses akun Anda lewat tautan aman.",
+            sub: "Kami kirim tautan pemulihan sekali pakai ke alamat email terdaftar agar akun tetap terlindungi.",
+          }
+        : {
+            headline: "Satu ruang untuk konten, produk digital, dan obrolan toko.",
+            sub: "Pantau pesanan aktif, unduh produk digital kapan saja, dan lanjutkan percakapan toko tanpa berpindah aplikasi.",
+          };
 
   return (
     <aside
       aria-label="Tentang Ebrystore"
-      className="relative isolate hidden min-h-[600px] overflow-hidden rounded-2xl bg-auth-glow lg:flex lg:flex-col"
+      className="relative hidden overflow-hidden border-r border-border text-[#faf8f3] lg:flex lg:flex-col lg:justify-between"
     >
-      {/* Orb kaca bercahaya. */}
-      <span
+      {/* Latar shader fluida & pita cahaya 3D WebGL penuh satu panel */}
+      <EbryAuth3d mode={mode} focusField={focusField} />
+
+      {/* Scrim bawah tipis agar tipografi selalu berkontras tinggi di seluruh fase gelombang */}
+      <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-10 top-24 -z-10 size-56 rounded-full bg-accent/35 blur-3xl"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-8 bottom-28 -z-10 size-64 rounded-full bg-aurora/40 blur-3xl"
-      />
-      <span
-        aria-hidden="true"
-        className="animate-auth-float pointer-events-none absolute right-16 top-20 -z-10 size-36 rounded-full border border-white/60 bg-gradient-to-br from-white/70 via-white/20 to-accent/20 shadow-[inset_0_2px_12px_oklch(1_0_0/70%),0_20px_50px_-20px_var(--accent)] backdrop-blur-md"
-      />
-      <span
-        aria-hidden="true"
-        className="animate-auth-float pointer-events-none absolute left-20 top-56 -z-10 size-16 rounded-full border border-white/60 bg-gradient-to-br from-white/80 to-aurora/30 shadow-[inset_0_2px_8px_oklch(1_0_0/70%)] backdrop-blur-md [animation-delay:-4s]"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 auth-grid opacity-40 [mask-image:radial-gradient(70%_60%_at_50%_40%,black,transparent)]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-2/3 bg-gradient-to-t from-[#031619]/92 via-[#031619]/40 to-transparent"
       />
 
-      <div className="p-7">
-        <BrandMark withName />
+      <div className="relative z-10 flex items-center justify-between px-10 pt-8 xl:px-14">
+        <BrandMark withName inverted />
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center text-xs font-semibold text-[#faf8f3]/80 transition-colors hover:text-[#faf8f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#faf8f3]"
+        >
+          Kembali ke beranda
+        </Link>
       </div>
 
-      {/* Kutipan ulasan nyata terbaru, kartu kaca melayang. */}
-      {quote ? (
-        <figure className="mx-7 mt-2 max-w-xs self-end rounded-2xl border border-white/60 bg-white/55 p-4 shadow-[0_18px_40px_-24px_var(--primary)] backdrop-blur-xl dark:border-glass-border dark:bg-glass-strong">
-          <div className="flex gap-0.5" aria-label={`${quote.rating} dari 5 bintang`}>
-            {Array.from({ length: 5 }, (_, i) => (
-              <Star
-                key={i}
-                className={cn(
-                  "size-3.5",
-                  i < quote.rating ? "fill-aurora text-aurora" : "text-muted-foreground/40",
-                )}
-                aria-hidden="true"
-              />
-            ))}
-          </div>
-          <blockquote className="mt-2 line-clamp-3 text-sm leading-snug">
-            “{quote.body?.trim()}”
-          </blockquote>
-          <figcaption className="mt-2 truncate text-xs text-muted-foreground">
-            {quote.reviewer_name ?? "Pembeli"}
-            {quote.product ? ` · ${quote.product.name}` : ""}
-          </figcaption>
-        </figure>
-      ) : null}
+      {/* Tipografi editorial tunggal bersih tanpa daftar 01/02/03 dan tanpa card kaca */}
+      <div className="relative z-10 max-w-xl px-10 pb-12 pr-20 xl:px-14 xl:pb-14">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={mode}
+            initial={reduced ? false : { opacity: 0.45, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0.45, y: -8 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <h2 className="font-display text-3xl font-bold leading-[1.14] tracking-[-0.03em] text-[#faf8f3] xl:text-[2.2rem]">
+              {copy.headline}
+            </h2>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-[#faf8f3]/85 sm:text-[15px]">
+              {copy.sub}
+            </p>
+          </motion.div>
+        </AnimatePresence>
 
-      <div className="mt-auto p-7">
-        <h2 className="max-w-md text-[1.75rem] font-bold leading-tight tracking-tight">
-          {copy.title}
-        </h2>
-        <ul className="mt-5 space-y-2.5 text-sm">
-          {copy.lines.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-center gap-2.5">
-              <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-white/60 bg-white/50 text-primary backdrop-blur dark:border-glass-border dark:bg-glass">
-                <Icon className="size-3.5" aria-hidden="true" />
+        {hasProof && quote && data ? (
+          <figure className="mt-8 border-t border-white/15 pt-5">
+            <blockquote className="line-clamp-2 text-xs leading-relaxed text-[#faf8f3]/90">
+              &ldquo;{quote.body?.trim()}&rdquo;
+            </blockquote>
+            <figcaption className="mt-2 flex items-center justify-between gap-3 text-[11px] text-[#faf8f3]/75">
+              <span className="truncate font-semibold text-[#faf8f3]">
+                {quote.reviewer_name ?? "Pembeli"}
+                {quote.product ? `, ${quote.product.name}` : ""}
               </span>
-              {text}
-            </li>
-          ))}
-        </ul>
-
-        {hasProof && data ? (
-          <div className="mt-6 inline-flex items-center gap-3 rounded-full border border-white/60 bg-white/55 py-1.5 pl-1.5 pr-4 shadow-[0_10px_30px_-18px_var(--primary)] backdrop-blur-xl dark:border-glass-border dark:bg-glass-strong">
-            <span className="flex -space-x-2" aria-hidden="true">
-              {avatars.map((name, i) => (
-                <span
-                  key={`${name}-${i}`}
-                  className={cn(
-                    "grid size-8 place-items-center rounded-full border-2 border-card text-xs font-bold",
-                    [
-                      "bg-primary text-primary-foreground",
-                      "bg-aurora text-aurora-foreground",
-                      "bg-accent text-accent-foreground",
-                      "bg-secondary text-secondary-foreground",
-                    ][i % 4],
-                  )}
-                >
-                  {name[0]!.toUpperCase()}
-                </span>
-              ))}
-            </span>
-            <span className="text-sm leading-tight">
-              <span className="flex items-center gap-1 font-bold">
-                <Star className="size-3.5 fill-aurora text-aurora" aria-hidden="true" />
-                {data.average.toFixed(1)}
+              <span className="shrink-0 tabular-nums">
+                {data.average.toFixed(1)} / 5 ({data.total} ulasan)
               </span>
-              <span className="text-xs text-muted-foreground">
-                dari {data.total} ulasan pembeli terbaru
-              </span>
-            </span>
-          </div>
+            </figcaption>
+          </figure>
         ) : null}
       </div>
     </aside>
   );
 }
 
-function Field({
+function AuthStatusScreen({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <PageShell>
+      <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-card px-5 py-12">
+        <section className="w-full max-w-md border-t border-border pt-6">
+          <span className="inline-flex size-11 items-center justify-center rounded-control border border-border bg-surface text-primary">
+            {icon}
+          </span>
+          <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-foreground">
+            {title}
+          </h1>
+          {children}
+        </section>
+      </div>
+    </PageShell>
+  );
+}
+
+function BrandMark({
+  className,
+  withName,
+  inverted,
+}: {
+  className?: string;
+  withName?: boolean;
+  inverted?: boolean;
+}) {
+  const settings = useWebsiteSettings();
+  const brandName = String(settings.store_name ?? "Ebrystore");
+  const logoUrl = String(settings.site_logo_url ?? "");
+  return (
+    <Link
+      to="/"
+      aria-label={`${brandName}, kembali ke beranda`}
+      className={cn(
+        "inline-flex min-h-11 items-center gap-2.5 rounded-control font-display text-base font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2",
+        inverted
+          ? "text-[#faf8f3] focus-visible:ring-[#faf8f3]"
+          : "text-foreground focus-visible:ring-ring",
+        className,
+      )}
+    >
+      {logoUrl ? (
+        <img
+          src={logoUrl}
+          alt=""
+          width={36}
+          height={36}
+          className="size-9 shrink-0 object-contain"
+        />
+      ) : (
+        <span
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-control",
+            inverted
+              ? "border border-white/25 bg-white/10 text-[#faf8f3] backdrop-blur-sm"
+              : "bg-primary text-primary-foreground",
+          )}
+        >
+          <ShoppingBag className="size-4" aria-hidden="true" />
+        </span>
+      )}
+      {withName ? <span className="truncate">{brandName}</span> : null}
+    </Link>
+  );
+}
+
+function FormField({
   id,
   label,
   error,
-  icon: Icon,
   aside,
   trailing,
   children,
@@ -873,7 +945,6 @@ function Field({
   id: string;
   label: string;
   error?: string;
-  icon: typeof Mail;
   aside?: ReactNode;
   trailing?: ReactNode;
   children: ReactNode;
@@ -881,19 +952,17 @@ function Field({
   return (
     <div className="space-y-1.5">
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <Label htmlFor={id}>{label}</Label>
+        <Label htmlFor={id} className="text-sm font-medium text-foreground">
+          {label}
+        </Label>
         {aside}
       </div>
       <div className="relative">
-        <Icon
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
         {children}
         {trailing}
       </div>
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-xs font-medium text-destructive">
           {error}
         </p>
       ) : null}
@@ -901,58 +970,48 @@ function Field({
   );
 }
 
-/** Meter kekuatan kata sandi: 4 segmen + daftar syarat yang sudah/belum terpenuhi. */
 function StrengthMeter({ checks, score, label }: ReturnType<typeof passwordStrength>) {
   const tone =
     score <= 1
       ? "bg-destructive"
       : score === 2
-        ? "bg-warning"
+        ? "bg-amber-600 dark:bg-warning"
         : score === 3
-          ? "bg-accent"
-          : "bg-success";
+          ? "bg-primary"
+          : "bg-emerald-700 dark:bg-success";
+
   return (
     <div id="password-strength" className="-mt-1 space-y-2" aria-live="polite">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <div className="grid flex-1 grid-cols-4 gap-1" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
             <span
               key={i}
               className={cn(
-                "h-1.5 rounded-full transition-colors duration-300",
-                i < score ? tone : "bg-muted",
+                "h-1 rounded-full transition-colors duration-200 motion-reduce:transition-none",
+                i < score ? tone : "bg-border",
               )}
             />
           ))}
         </div>
-        <span className="w-20 shrink-0 text-right text-xs font-medium">{label}</span>
+        <span className="shrink-0 text-xs font-medium text-foreground">{label}</span>
       </div>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+      <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
         {checks.map((c) => (
           <li key={c.label} className={cn("flex items-center gap-1", c.ok && "text-foreground")}>
-            <CheckCircle2
-              className={cn("size-3", c.ok ? "text-success" : "text-muted-foreground/50")}
+            <Check
+              className={cn(
+                "size-3.5 shrink-0",
+                c.ok ? "text-primary" : "text-muted-foreground/45",
+              )}
               aria-hidden="true"
             />
-            {c.label}
+            <span>{c.label}</span>
             <span className="sr-only">{c.ok ? " terpenuhi" : " belum"}</span>
           </li>
         ))}
       </ul>
     </div>
-  );
-}
-
-function LastUsedBadge({ inline }: { inline?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "rounded-full bg-aurora px-2 py-0.5 text-[10px] font-semibold text-aurora-foreground",
-        !inline && "absolute -top-2 right-3",
-      )}
-    >
-      Terakhir dipakai
-    </span>
   );
 }
 

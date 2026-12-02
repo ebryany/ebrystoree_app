@@ -150,7 +150,7 @@ export const reportUnauthorizedRouteAccess = createServerFn({ method: "POST" })
   .validator((data: unknown) =>
     z
       .object({
-        area: z.enum(["admin", "see", "operator", "seller"]),
+        area: z.enum(["admin", "see", "social_admin", "operator", "seller"]),
         route: z.string().trim().min(1).max(240),
       })
       .parse(data),
@@ -173,19 +173,18 @@ export const reportUnauthorizedRouteAccess = createServerFn({ method: "POST" })
       .eq("id", ctx.userId)
       .maybeSingle();
 
+    const isAdminArea = data.area === "admin" || data.area === "see" || data.area === "social_admin";
     const result = await recordSecurityEvent({
-      eventType:
-        data.area === "admin" || data.area === "see"
-          ? "forbidden_admin_access"
-          : "forbidden_role_access",
-      severity: data.area === "admin" || data.area === "see" ? "HIGH" : "MEDIUM",
+      eventType: isAdminArea ? "forbidden_admin_access" : "forbidden_role_access",
+      severity: isAdminArea ? "HIGH" : "MEDIUM",
       category: "access_denial",
       actorUserId: ctx.userId,
       actorRole: access.roles.join(",") || "authenticated",
       actorEmail: (profile?.email as string | null) ?? null,
       httpMethod: "GET",
       endpoint: cleanRoute,
-      routeTemplate: `/${data.area}/*`,
+      routeTemplate:
+        data.area === "social_admin" ? "/see/as/socialadmin/*" : `/${data.area}/*`,
       actionName: "route.guard.denied",
       statusCode: 403,
       reasonCode: "SENSITIVE_ROUTE_DENIED",

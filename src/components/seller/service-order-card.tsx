@@ -50,10 +50,10 @@ import {
 import { ORDER_STATUS_LABEL } from "@/lib/transaction-labels";
 
 const NEXT_ACTION_STYLE: Record<ServiceOrderNextAction["tone"], string> = {
-  action: "border-accent/40 bg-accent/8 text-foreground",
-  waiting: "border-border bg-surface text-muted-foreground",
-  danger: "border-destructive/40 bg-destructive/5 text-foreground",
-  done: "border-success/40 bg-success/8 text-foreground",
+  action: "border-primary text-foreground",
+  waiting: "border-border text-muted-foreground",
+  danger: "border-destructive text-foreground",
+  done: "border-success text-foreground",
 };
 
 const NEXT_ACTION_ICON: Record<ServiceOrderNextAction["tone"], typeof Clock> = {
@@ -96,18 +96,20 @@ export function ServiceOrderCard({
 
   return (
     <article
-      className={cn(
-        "min-w-0 overflow-hidden rounded-2xl border bg-card",
-        next.tone === "danger" ? "border-destructive/40" : "border-border",
-        index >= 4 && "cv-card",
-      )}
+      className={cn("min-w-0 py-5", index >= 4 && "cv-card")}
       aria-label={`Pesanan ${row.order_number}`}
     >
-      {/* Kepala: identitas dan status, agar kartu bisa dipindai cepat. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5">
-        <span className="break-all font-mono text-xs font-semibold text-foreground">
-          {row.order_number}
-        </span>
+      {/* Kepala: identitas dan status, agar baris bisa dipindai cepat. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <span className="break-all font-mono text-xs font-semibold text-foreground">
+            {row.order_number}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {ORDER_STATUS_LABEL[row.order_status] ?? row.order_status}
+            {row.paid_at ? ` · dibayar ${formatDateTime(row.paid_at)}` : ""}
+          </span>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusPill
             value={row.work_state}
@@ -119,15 +121,44 @@ export function ServiceOrderCard({
           ) : null}
         </div>
       </div>
-      <p className="px-4 pt-1 text-[11px] text-muted-foreground">
-        {ORDER_STATUS_LABEL[row.order_status] ?? row.order_status}
-        {row.paid_at ? ` · dibayar ${formatDateTime(row.paid_at)}` : ""}
-      </p>
 
-      {/* Langkah berikutnya: satu pertanyaan yang dijawab tanpa membuka detail. */}
+      {/* Isi utama: judul jasa, nominal, dan metadata tenggat. */}
+      <div className="mt-3 min-w-0 space-y-2">
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 className="min-w-0 break-words font-display text-base font-semibold leading-snug tracking-tight text-foreground">
+            {row.service_name}
+          </h2>
+          <span className="shrink-0 font-display text-sm font-semibold tabular-nums text-foreground">
+            {formatRupiah(Number(row.total))}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {deadline ? (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                DEADLINE_STYLE[deadline.tone],
+              )}
+            >
+              <Clock className="size-3" aria-hidden="true" />
+              {deadline.label}
+            </span>
+          ) : null}
+          <span className="rounded-md border border-border px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+            Revisi {row.revision_used}/{row.revision_limit}
+          </span>
+          {row.extension_requested_days ? (
+            <span className="rounded-md border border-warning/50 bg-warning/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-warning-foreground">
+              Perpanjangan +{row.extension_requested_days} hari menunggu pembeli
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Langkah berikutnya: callout hairline 2px tanpa card-in-card. */}
       <div
         className={cn(
-          "mx-4 my-3 flex items-start gap-2.5 rounded-xl border px-3 py-2.5",
+          "mt-3.5 flex items-start gap-2.5 border-l-2 py-0.5 pl-3",
           NEXT_ACTION_STYLE[next.tone],
         )}
       >
@@ -135,7 +166,7 @@ export function ServiceOrderCard({
           className={cn(
             "mt-0.5 size-4 shrink-0",
             next.tone === "action"
-              ? "text-accent"
+              ? "text-primary"
               : next.tone === "danger"
                 ? "text-destructive"
                 : next.tone === "done"
@@ -145,66 +176,35 @@ export function ServiceOrderCard({
           aria-hidden="true"
         />
         <div className="min-w-0">
-          <p className="text-sm font-semibold">{next.title}</p>
+          <p className="text-sm font-semibold text-foreground">{next.title}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{next.hint}</p>
         </div>
       </div>
 
-      {/* Isi: jasa, nilai, tenggat, revisi. */}
-      <div className="min-w-0 space-y-2 px-4">
-        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="min-w-0 break-words text-sm font-semibold leading-snug">
-            {row.service_name}
-          </h2>
-          <span className="shrink-0 text-sm font-bold tabular-nums text-price">
-            {formatRupiah(Number(row.total))}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {deadline ? (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-                DEADLINE_STYLE[deadline.tone],
-              )}
-            >
-              <Clock className="size-3" aria-hidden="true" />
-              {deadline.label}
-            </span>
-          ) : null}
-          <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-            Revisi {row.revision_used}/{row.revision_limit}
-          </span>
-          {row.extension_requested_days ? (
-            <span className="rounded-full border border-warning/50 bg-warning/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-warning-foreground">
-              Perpanjangan +{row.extension_requested_days} hari menunggu pembeli
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
-        <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">
+      <div className="mt-3.5 flex items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
           {serviceOrderWorkStateHint[row.work_state]}
         </p>
         <button
+          type="button"
           onClick={onToggle}
           aria-expanded={isExpanded}
-          className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-accent/50 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border/90 bg-background px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           {isExpanded ? "Tutup" : "Detail"}
           <ChevronDown
-            className={cn("size-3.5 transition-transform duration-200", isExpanded && "rotate-180")}
+            className={cn(
+              "size-3.5 transition-transform duration-200 motion-reduce:transition-none",
+              isExpanded && "rotate-180",
+            )}
             aria-hidden="true"
           />
         </button>
       </div>
 
       {isExpanded ? (
-        <div className="overflow-hidden border-t border-border">
-          <div className="bg-surface/40 p-4">
-            <SellerServiceOrderDetail orderId={row.order_id} />
-          </div>
+        <div className="mt-4 overflow-hidden border-t border-border/80 bg-surface/40 px-4 py-5">
+          <SellerServiceOrderDetail orderId={row.order_id} />
         </div>
       ) : null}
     </article>
@@ -331,8 +331,8 @@ function SellerServiceOrderDetail({ orderId }: { orderId: string }) {
 
       {/* 1. Aksi yang perlu dilakukan sekarang. */}
       {canStart ? (
-        <section className="rounded-xl border border-accent/40 bg-accent/8 p-3.5">
-          <h3 className="text-sm font-semibold">Setujui atau tolak kebutuhan</h3>
+        <section className="border-l-2 border-primary pl-3.5 py-1">
+          <h3 className="text-sm font-semibold text-foreground">Setujui atau tolak kebutuhan</h3>
           <p className="mt-1 text-xs text-muted-foreground">
             Tenggat pengerjaan dihitung sejak Anda menyetujui.
             {contract.seller_response_due_at
@@ -341,7 +341,7 @@ function SellerServiceOrderDetail({ orderId }: { orderId: string }) {
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
-              className="min-h-11"
+              className="min-h-11 rounded-lg"
               disabled={approve.isPending || reject.isPending}
               onClick={() => approve.mutate({ orderId })}
             >
@@ -349,7 +349,7 @@ function SellerServiceOrderDetail({ orderId }: { orderId: string }) {
             </Button>
             <Button
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-lg"
               aria-expanded={rejectOpen}
               disabled={approve.isPending || reject.isPending}
               onClick={() => setRejectOpen((open) => !open)}
@@ -372,7 +372,7 @@ function SellerServiceOrderDetail({ orderId }: { orderId: string }) {
       ) : null}
 
       {canDeliver && contract.extension_requested_at ? (
-        <p className="rounded-xl border border-warning/50 bg-warning/15 p-3.5 text-sm">
+        <p className="border-l-2 border-warning pl-3.5 py-1 text-sm text-foreground">
           Pengajuan perpanjangan +{contract.extension_requested_days} hari menunggu jawaban pembeli.
         </p>
       ) : null}
@@ -394,23 +394,23 @@ function SellerServiceOrderDetail({ orderId }: { orderId: string }) {
       ) : null}
 
       {/* 2. Kebutuhan pembeli: yang harus dipenuhi. */}
-      <section className="rounded-xl border border-border bg-card p-3.5">
-        <h3 className="text-sm font-semibold">Kebutuhan pembeli</h3>
-        <p className="mt-1.5 whitespace-pre-wrap break-words text-sm">
+      <section className="border-t border-border/80 pt-4">
+        <h3 className="text-sm font-semibold text-foreground">Kebutuhan pembeli</h3>
+        <p className="mt-1.5 whitespace-pre-wrap break-words text-sm text-muted-foreground">
           {contract.requirements?.note ?? "Kebutuhan belum tersedia."}
         </p>
       </section>
 
       {/* 3. Agreement terlipat: rujukan, bukan bacaan pertama. */}
-      <details className="rounded-xl border border-border bg-card">
-        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3.5 py-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+      <details className="border-y border-border/80">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-3 text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <span>Agreement yang disetujui pembeli</span>
           <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
             {contract.agreement.durationDays} hari · revisi {contract.revision_used}/
             {contract.revision_limit}
           </span>
         </summary>
-        <dl className="space-y-3 border-t border-border p-3.5 text-sm">
+        <dl className="space-y-3 border-t border-border/70 py-3.5 text-sm">
           {(
             [
               ["Scope", contract.agreement.scope],
@@ -435,24 +435,19 @@ function SellerServiceOrderDetail({ orderId }: { orderId: string }) {
 
       {/* 4. Riwayat hasil: apa yang sudah dikirim. */}
       <section className="space-y-2.5">
-        <h3 className="text-sm font-semibold">Hasil terkirim</h3>
+        <h3 className="text-sm font-semibold text-foreground">Hasil terkirim</h3>
         {detail.deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">Belum ada hasil yang dikirim.</p>
         ) : (
-          <ol className="space-y-2">
+          <ol className="divide-y divide-border/70 border-t border-border/70">
             {detail.deliveries.map((delivery) => {
               const meta = DELIVERY_KIND_META[delivery.kind];
               const Icon = meta.icon;
               return (
-                <li
-                  key={delivery.id}
-                  className="flex min-w-0 items-start gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5"
-                >
-                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-surface-selected text-accent">
-                    <Icon className="size-3.5" aria-hidden="true" />
-                  </span>
+                <li key={delivery.id} className="flex min-w-0 items-start gap-2.5 py-2.5">
+                  <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium tabular-nums">
+                    <p className="text-sm font-medium tabular-nums text-foreground">
                       Versi {delivery.version} · {meta.label}
                     </p>
                     <p className="text-xs tabular-nums text-muted-foreground">
@@ -561,11 +556,11 @@ function ExtensionForm({
     onSubmit(days, reason.trim());
   }
   return (
-    <details className="rounded-xl border border-border bg-card">
-      <summary className="flex min-h-11 cursor-pointer items-center px-3.5 py-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+    <details className="border-t border-border/80">
+      <summary className="flex min-h-11 cursor-pointer items-center py-3 text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
         Butuh waktu tambahan?
       </summary>
-      <form onSubmit={submit} className="space-y-3 border-t border-border p-3.5">
+      <form onSubmit={submit} className="space-y-3 border-t border-border/70 py-3.5">
         <p className="text-xs text-muted-foreground">
           Pembeli memutuskan. Bila tenggat lewat tanpa hasil, pembeli bisa membatalkan dengan refund
           penuh. Maksimal 2 kali per pesanan.
@@ -712,19 +707,16 @@ function DeliveryForm({
 
   const busy = pending || uploading;
   return (
-    <form
-      onSubmit={submit}
-      className="space-y-3.5 rounded-xl border border-accent/40 bg-card p-3.5"
-    >
+    <form onSubmit={submit} className="space-y-3.5 border-l-2 border-primary pl-3.5 py-1">
       <div>
-        <h3 className="text-sm font-semibold">Kirim hasil pekerjaan</h3>
+        <h3 className="text-sm font-semibold text-foreground">Kirim hasil pekerjaan</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Pilih satu cara pengiriman, lalu isi ringkasan untuk pembeli.
         </p>
       </div>
       <fieldset disabled={busy} className="min-w-0 space-y-3.5">
         <legend className="sr-only">Jenis hasil</legend>
-        <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1">
+        <div className="grid grid-cols-3 border-b border-border/80">
           {DELIVERY_KINDS.map((entry) => {
             const Icon = entry.icon;
             const active = kind === entry.value;
@@ -732,10 +724,10 @@ function DeliveryForm({
               <label
                 key={entry.value}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-ring",
+                  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border-b-2 px-2 text-xs font-semibold transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-ring",
                   active
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 <input

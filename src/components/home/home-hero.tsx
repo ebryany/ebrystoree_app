@@ -1,19 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BarChart3, MessagesSquare, ShieldCheck, Store, Wallet } from "lucide-react";
-import { motion, useReducedMotion, type Variants } from "motion/react";
 
-import { Button } from "@/components/ui/button";
+import { EbryWebglSurface } from "@/components/home/ebry-webgl-surface";
+import {
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealItem,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 
 /**
- * Jalur masuk seller.
- *
- * Bukan satu kotak dengan satu tombol, tapi panel yang menyebutkan apa saja
- * yang didapat seller setelah membuka toko. Isinya berasal dari fitur yang
- * benar-benar ada di dashboard seller (pesanan, produk, chat, keuangan),
- * jadi tidak ada janji kosong.
- *
- * Dana ditahan sampai pembeli menerima hasil; setiap jasa ditinjau admin
- * sebelum tayang. Dua hal ini mekanisme nyata, bukan klaim pemasaran.
+ * Jalur masuk seller terbuka tanpa outer card maupun blok gelap bertumpuk:
+ * tipografi editorial di kiri + daftar 4 kemampuan bernomor murni di bawah
+ * dengan gelombang 3D Three.js transparan yang bereaksi terhadap scroll.
  */
 
 const PERKS = [
@@ -45,130 +44,127 @@ export function SellerJoinSection({
   /** Toko nyata dari katalog jasa yang sudah dimuat homepage (bukan data karangan). */
   stores?: Array<{ name: string; slug: string }>;
 }) {
-  const reduced = useReducedMotion();
-  // Reveal sekali saat section masuk viewport: urutan ikut urutan baca.
-  // Gerak hanya transform + opacity, dan dilepas penuh saat reduced motion.
-  const reveal: Variants = {
-    hidden: reduced ? {} : { opacity: 0, y: 14 },
-    show: reduced
-      ? {}
-      : { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
-  };
-  const stagger: Variants = {
-    hidden: {},
-    show: { transition: { staggerChildren: reduced ? 0 : 0.07 } },
-  };
-
   return (
-    <motion.section
+    <section
       aria-labelledby="seller-join-heading"
-      className="relative overflow-hidden rounded-2xl border border-border bg-card"
-      initial={reduced ? false : "hidden"}
-      whileInView={reduced ? undefined : "show"}
-      viewport={{ once: true, margin: "-60px" }}
+      className="relative overflow-hidden border-t border-border pt-14 sm:pt-20"
     >
-      <motion.div
-        className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
-        variants={stagger}
-      >
-        {/* Kiri: ajakan + tombol. Transparan agar grid tetap terlihat. */}
-        <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7 lg:p-8">
-          <motion.span
-            variants={reveal}
-            className="grid size-10 place-items-center rounded-xl border border-border bg-card text-accent"
+      {/* Gelombang 3D Three.js transparan menyatu langsung dengan latar halaman */}
+      <EbryWebglSurface activePillar="teras" className="opacity-75 lg:left-[42%]" />
+
+      <ScrollRevealSection className="relative z-10 pb-14">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-end lg:gap-12">
+          <div className="min-w-0">
+            <ScrollLineMask>
+              <h2
+                id="seller-join-heading"
+                className="max-w-[20ch] font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.45rem]"
+              >
+                Punya produk digital atau jasa untuk <span className="text-primary">dijual?</span>
+              </h2>
+            </ScrollLineMask>
+            <ScrollRevealItem index={0} yOffset={20}>
+              <p className="mt-3.5 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                Buka toko, susun kesepakatan kerja, dan terima pendapatan yang tercatat di saldo
+                toko setelah pembeli menerima hasil.
+              </p>
+            </ScrollRevealItem>
+          </div>
+
+          <ScrollRevealItem
+            index={1}
+            yOffset={20}
+            className="flex flex-col items-start gap-3 lg:items-end"
           >
-            <Store className="size-5" aria-hidden="true" />
-          </motion.span>
-          <motion.h2
-            id="seller-join-heading"
-            variants={reveal}
-            className="mt-4 max-w-[22ch] text-2xl font-bold leading-tight tracking-tight sm:text-3xl"
-          >
-            Punya produk digital atau jasa untuk <span className="text-accent">dijual?</span>
-          </motion.h2>
-          <motion.p
-            variants={reveal}
-            className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground"
-          >
-            Buka toko, susun kesepakatan kerja, dan terima pendapatan yang tercatat di saldo toko
-            setelah pembeli menerima hasil.
-          </motion.p>
-          <motion.div variants={reveal} className="mt-5 flex flex-wrap items-center gap-3">
-            <Button asChild className="min-h-11 rounded-control">
-              <Link to="/auth">
-                Mulai jualan
-                <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/auth"
+                className="ebry-spring-lift inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span>Mulai jualan</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
-            </Button>
-            <Button asChild variant="ghost" className="min-h-11">
-              <Link to="/bantuan">Cara kerja jualan</Link>
-            </Button>
-          </motion.div>
-          <motion.p
-            variants={reveal}
-            className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"
-          >
-            <ShieldCheck className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-            Setiap jasa ditinjau admin sebelum tayang
-          </motion.p>
+              <Link
+                to="/bantuan"
+                className="inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-card/90 px-4 text-sm font-semibold text-foreground backdrop-blur-sm transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Cara kerja jualan
+              </Link>
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              Setiap jasa ditinjau admin sebelum tayang
+            </p>
+          </ScrollRevealItem>
         </div>
 
-        {/* Kanan: manfaat bernomor. HP 1 kolom; sm+ grid 2x2 agar teks tidak
-            memanjang di layar lebar. Garis pemisah = gap-px di atas latar border. */}
-        <motion.div
-          className="grid gap-px border-t border-border bg-border sm:grid-cols-2 lg:border-l lg:border-t-0"
-          variants={stagger}
-        >
+        <ScrollHairline delay={0.12} className="mt-10" />
+
+        {/* 4 manfaat bernomor terbuka tanpa card box */}
+        <ol className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
           {PERKS.map((perk, i) => (
-            <motion.div
+            <li
               key={perk.title}
-              variants={reveal}
-              className="group flex items-start gap-3 bg-card p-4 transition-colors duration-200 hover:bg-surface motion-reduce:transition-none sm:p-6"
+              className={`py-6 sm:px-6 sm:py-8 ${i === 0 ? "sm:pl-0" : ""} ${
+                i >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""
+              } ${i % 2 === 1 ? "sm:border-l sm:border-border" : ""} ${
+                i === PERKS.length - 1 ? "lg:pr-0" : ""
+              }`}
             >
-              <span
-                aria-hidden="true"
-                className="mt-0.5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
-              >
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <ScrollRevealItem index={i + 1} stepDelay={0.075} yOffset={26}>
+                <div className="flex items-center justify-between gap-2">
                   <perk.icon
-                    className="size-4 shrink-0 text-accent transition-transform duration-200 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    className="size-4 text-primary"
                     aria-hidden="true"
+                    strokeWidth={1.75}
                   />
+                  <span
+                    aria-hidden="true"
+                    className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                </div>
+                <p className="mt-4 font-display text-sm font-bold text-foreground sm:text-base">
                   {perk.title}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{perk.body}</p>
-              </div>
-            </motion.div>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  {perk.body}
+                </p>
+              </ScrollRevealItem>
+            </li>
           ))}
-        </motion.div>
-      </motion.div>
+        </ol>
 
-      {/* Bukti nyata: toko yang benar-benar punya jasa tayang. Hanya dirender
-          bila datanya ada, dan tidak mengklaim jumlah apa pun. */}
-      {stores.length > 0 ? (
-        <motion.div
-          variants={reveal}
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border px-5 py-4 sm:px-7"
-        >
-          <p className="text-xs font-semibold text-muted-foreground">Toko yang sudah berjualan</p>
-          <ul className="flex min-w-0 flex-wrap gap-2">
-            {stores.map((store) => (
-              <li key={store.slug}>
-                <Link
-                  to="/toko/$slug"
-                  params={{ slug: store.slug }}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3.5 text-xs font-medium text-foreground transition-colors hover:border-primary/45 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {store.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </motion.div>
-      ) : null}
-    </motion.section>
+        {/* Bukti nyata: toko yang benar-benar punya jasa tayang */}
+        {stores.length > 0 ? (
+          <>
+            <ScrollHairline delay={0.26} />
+            <ScrollRevealItem
+              index={5}
+              yOffset={18}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-6"
+            >
+              <p className="text-xs font-semibold text-muted-foreground">
+                Toko yang sudah berjualan
+              </p>
+              <ul className="flex min-w-0 flex-wrap gap-2">
+                {stores.map((store) => (
+                  <li key={store.slug}>
+                    <Link
+                      to="/toko/$slug"
+                      params={{ slug: store.slug }}
+                      className="inline-flex min-h-11 items-center rounded-control border border-border bg-card/85 px-3.5 text-xs font-semibold text-foreground backdrop-blur-sm transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {store.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </ScrollRevealItem>
+          </>
+        ) : null}
+      </ScrollRevealSection>
+    </section>
   );
 }

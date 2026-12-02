@@ -10,14 +10,18 @@ import {
   THREAD_MAX_CHAIN,
   THREAD_MAX_CHARS,
   THREAD_MAX_MEDIA,
+  computeReportPriority,
   extractHashtags,
   isSocialTableMissingError,
   matchesAutoDmKeyword,
   normalizeHandle,
+  resolveEffectiveVerificationTier,
   type AttachedCommerceItem,
   type EmbeddedQuotedPost,
   type SocialAuthor,
+  type SocialCustomBadge,
   type SocialMediaItem,
+  type SocialVerificationTier,
   type SuggestedCreator,
   type ThreadFeedCursor,
   type ThreadPollData,
@@ -105,7 +109,7 @@ const POST_SELECT_V2 =
   "id, author_id, parent_id, root_id, repost_of_id, is_repost_only, post_kind, " +
   "video_url, video_poster_url, video_duration_sec, views_count, " +
   "auto_dm_keyword, auto_dm_message, auto_dm_count, poll_options, poll_expires_at, " +
-  "has_freebie, " +
+  "has_freebie, is_pinned, is_official_notice, pinned_until, " +
   "body, media, hashtags, attached_product_id, attached_service_id, attached_store_id, " +
   "reply_policy, likes_count, replies_count, reposts_count, quotes_count, bookmarks_count, created_at";
 
@@ -252,12 +256,23 @@ async function hydrateAuthors(
 
   const supabaseAdmin = await getAdminDb();
 
-  const [{ data: socialRows }, { data: profileRows }, { data: storeRows }, followRes] =
+  const [socialRes, { data: profileRows }, { data: storeRows }, followRes] =
     await Promise.all([
-      supabaseAdmin
-        .from("social_profiles")
-        .select("user_id, handle, display_name, bio, followers_count, following_count")
-        .in("user_id", uniqueIds),
+      (async () => {
+        const v2 = await supabaseAdmin
+          .from("social_profiles")
+          .select(
+            "user_id, handle, display_name, bio, followers_count, following_count, verification_tier, verification_label, verification_expires_at, custom_badges",
+          )
+          .in("user_id", uniqueIds);
+        if (v2.error && isMissingV2ColumnError(v2.error)) {
+          return supabaseAdmin
+            .from("social_profiles")
+            .select("user_id, handle, display_name, bio, followers_count, following_count")
+            .in("user_id", uniqueIds);
+        }
+        return v2;
+      })(),
       supabaseAdmin.from("profiles").select("id, full_name, avatar_url").in("id", uniqueIds),
       supabaseAdmin
         .from("stores")
@@ -272,6 +287,8 @@ async function hydrateAuthors(
             .in("following_id", uniqueIds)
         : Promise.resolve({ data: [] }),
     ]);
+
+  const socialRows = socialRes.data;
 
   const socialById = new Map<string, any>((socialRows ?? []).map((r: any) => [r.user_id, r]));
   const profileById = new Map<string, any>((profileRows ?? []).map((r: any) => [r.id, r]));
@@ -336,6 +353,16 @@ async function hydrateAuthors(
     const suffix = uid.replace(/-/g, "").slice(0, 5);
     const handle = sp?.handle || normalizeHandle(st?.slug || displayName, suffix);
 
+    const verificationTier: SocialVerificationTier = resolveEffectiveVerificationTier(
+      sp?.verification_tier,
+      sp?.verification_expires_at,
+    );
+    const customBadges = Array.isArray(sp?.custom_badges)
+      ? (sp.custom_badges.filter(
+          (b: unknown) => b === "top_creator" || b === "verified_mentor" || b === "early_adopter",
+        ) as SocialCustomBadge[])
+      : [];
+
     map.set(uid, {
       id: uid,
       handle,
@@ -346,6 +373,12 @@ async function hydrateAuthors(
       followingCount: Number(sp?.following_count ?? 0),
       isFollowedByMe: followingSet.has(uid),
       isSelf: Boolean(viewerId && uid === viewerId),
+      verificationTier,
+      verificationLabel:
+        verificationTier !== "none" && sp?.verification_label
+          ? String(sp.verification_label)
+          : null,
+      customBadges,
       verifiedStore: st
         ? {
             id: st.id,
@@ -738,6 +771,11 @@ async function hydrateThreadPosts(
       autoDm,
       freebie,
       isVerifiedBuyer: verifiedBuyerSet.has(target.author_id),
+      isPinned: Boolean(
+        target.is_pinned &&
+          (!target.pinned_until || Date.parse(String(target.pinned_until)) > Date.now()),
+      ),
+      isOfficialNotice: Boolean(target.is_official_notice),
       replyPolicy: (target.reply_policy ?? "everyone") as ThreadPostItem["replyPolicy"],
       likesCount: Number(target.likes_count ?? 0),
       repliesCount: Number(target.replies_count ?? 0),
@@ -770,6 +808,22 @@ async function triggerAutoDmIfMatched(params: {
 
   try {
     const supabaseAdmin = await getAdminDb();
+    const { getActiveUserSanctions, loadSocialGovernanceFlags } = await import(
+      "./social-governance.server"
+    );
+    const [govFlags, authorSanctions] = await Promise.all([
+      loadSocialGovernanceFlags(supabaseAdmin),
+      getActiveUserSanctions(supabaseAdmin, parentPost.author_id),
+    ]);
+    if (!govFlags.social_enabled || !govFlags.social_autodm_enabled) return null;
+    if (
+      authorSanctions.some(
+        (s) => s.sanctionType === "social_suspend" || s.sanctionType === "ban_autodm",
+      )
+    ) {
+      return null;
+    }
+
     // Resolve creator's active store (required to route seller chat cleanly)
     let storeId: string | null = parentPost.attached_store_id ?? null;
     let storeName = "Tim Ebrystore";
@@ -794,6 +848,11 @@ async function triggerAutoDmIfMatched(params: {
         storeName = st.name;
         if (st.is_platform) storeId = null;
       }
+    }
+
+    // Prevent non-seller Auto-DM campaigns from flooding the platform support inbox
+    if (govFlags.social_autodm_seller_only && !storeId) {
+      return null;
     }
 
     // Find existing open inquiry thread between replier & creator store, or create a new one
@@ -1022,6 +1081,55 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
         error: "Username hanya boleh huruf kecil, angka, titik, atau garis bawah (3-28 karakter).",
       };
     }
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
+      action: "profile_update",
+      requestedHandle: normalized,
+    });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    // Anti-impersonation check for verified accounts changing handle or display name
+    let existingVerified: {
+      handle?: string;
+      display_name?: string;
+      verification_tier?: string;
+      verification_expires_at?: string | null;
+      verification_lock_handle?: boolean;
+    } | null = null;
+    try {
+      const { data: curProf, error: curErr } = await supabaseAdmin
+        .from("social_profiles")
+        .select(
+          "handle, display_name, verification_tier, verification_expires_at, verification_lock_handle",
+        )
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!curErr && curProf) existingVerified = curProf;
+    } catch {
+      /* ignore before migration */
+    }
+
+    const activeTier = resolveEffectiveVerificationTier(
+      existingVerified?.verification_tier,
+      existingVerified?.verification_expires_at,
+    );
+    const handleChanged =
+      Boolean(existingVerified?.handle) &&
+      String(existingVerified?.handle).toLowerCase() !== normalized;
+    const nameChanged =
+      Boolean(existingVerified?.display_name) &&
+      String(existingVerified?.display_name).trim() !== data.displayName.trim();
+
+    if (activeTier !== "none" && existingVerified?.verification_lock_handle && handleChanged) {
+      return {
+        ok: false as const,
+        error:
+          "Handle akun terverifikasi Anda dikunci untuk keamanan anti-peniruan. Hubungi admin untuk perubahan handle.",
+      };
+    }
+
     const { ownsThreadsProfileImage } = await import("./threads-profile-media");
     if (
       (typeof data.avatarPath === "string" && !ownsThreadsProfileImage(data.avatarPath, userId, "avatar")) ||
@@ -1056,6 +1164,18 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
       }
       return { ok: false as const, error: "Profil sosial gagal disimpan." };
     }
+
+    if (activeTier !== "none" && (handleChanged || nameChanged)) {
+      try {
+        await supabaseAdmin
+          .from("social_profiles")
+          .update({ verification_review_required: true })
+          .eq("user_id", userId);
+      } catch {
+        /* ignore before migration */
+      }
+    }
+
     return { ok: true as const, handle: normalized };
   });
 
@@ -1199,9 +1319,43 @@ export const listThreadsFeed = createServerFn({ method: "GET" })
 
       const rows = (rawRows ?? []) as any[];
       const hasMore = rows.length > FEED_PAGE_SIZE;
-      const page = rows.slice(0, FEED_PAGE_SIZE);
+      let page = rows.slice(0, FEED_PAGE_SIZE);
+
+      // Float active Super Admin pinned posts/official announcements to the top of page 1 on For You
+      const shouldIncludePinned =
+        data.tab === "for_you" &&
+        !data.cursorCreatedAt &&
+        !data.cursorId &&
+        !data.tag &&
+        !data.q &&
+        !data.authorId;
+      if (shouldIncludePinned) {
+        try {
+          const { data: pinnedRows, error: pinErr } = await supabaseAdmin
+            .from("social_posts")
+            .select(POST_SELECT_V2)
+            .is("deleted_at", null)
+            .is("parent_id", null)
+            .eq("is_pinned", true)
+            .order("created_at", { ascending: false })
+            .limit(3);
+          if (!pinErr && Array.isArray(pinnedRows) && pinnedRows.length > 0) {
+            const nowMs = Date.now();
+            const activePinned = pinnedRows.filter(
+              (r: any) => !r.pinned_until || Date.parse(String(r.pinned_until)) > nowMs,
+            );
+            if (activePinned.length > 0) {
+              const pinnedIds = new Set(activePinned.map((r: any) => r.id));
+              page = [...activePinned, ...page.filter((r: any) => !pinnedIds.has(r.id))];
+            }
+          }
+        } catch {
+          /* fallback without pinned float before migration */
+        }
+      }
+
       const hydrated = await hydrateThreadPosts(page, userId);
-      const last = page[page.length - 1];
+      const last = rows.slice(0, FEED_PAGE_SIZE)[Math.min(rows.length, FEED_PAGE_SIZE) - 1];
 
       return {
         items: hydrated,
@@ -1583,6 +1737,33 @@ export const createThreadChain = createServerFn({ method: "POST" })
 
     const supabaseAdmin = await getAdminDb();
 
+    const hasAutoDmSeg = data.segments.some((s) => Boolean(s.autoDmKeyword && s.autoDmMessage));
+    let hasActiveStore = false;
+    if (hasAutoDmSeg) {
+      const { data: activeStore } = await supabaseAdmin
+        .from("stores")
+        .select("id")
+        .eq("owner_id", userId)
+        .eq("status", "active")
+        .eq("is_platform", false)
+        .maybeSingle();
+      hasActiveStore = Boolean(activeStore?.id);
+    }
+
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const writeGuard = await checkSocialWriteGuard(supabaseAdmin, userId, {
+      action: "post",
+      texts: data.segments.flatMap((s) => [s.body, s.autoDmMessage ?? "", s.freebieTitle ?? ""]),
+      freebieUrls: data.segments.map((s) => s.freebieUrl).filter((u): u is string => Boolean(u)),
+      hasPoll: data.segments.some((s) => Boolean(s.pollOptions?.length)),
+      hasAutoDm: hasAutoDmSeg,
+      hasFreebie: data.segments.some((s) => Boolean(s.freebieUrl && s.freebieTitle)),
+      hasActiveStore,
+    });
+    if (!writeGuard.ok) {
+      return { ok: false as const, error: writeGuard.error };
+    }
+
     let rootId: string | null = null;
     let currentParentId: string | null = data.parentId ?? null;
     let notifyAuthorId: string | null = null;
@@ -1830,6 +2011,14 @@ export const prepareReelUpload = createServerFn({ method: "POST" })
 
     const path = `${userId}/${crypto.randomUUID()}.${ext}`;
     const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const uploadGuard = await checkSocialWriteGuard(supabaseAdmin, userId, {
+      action: "reel_upload",
+    });
+    if (!uploadGuard.ok) {
+      return { ok: false as const, error: uploadGuard.error };
+    }
+
     const { data: signed, error } = await supabaseAdmin.storage
       .from("social-reels")
       .createSignedUploadUrl(path);
@@ -2025,15 +2214,239 @@ export const reportThreadPost = createServerFn({ method: "POST" })
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.report");
     if (limited) return { ok: false as const, error: limited.error };
-    const { error } = await supabase.from("social_post_reports").upsert(
+    const priority = computeReportPriority(data.reason);
+    let { error } = await supabase.from("social_post_reports").upsert(
       {
         post_id: data.postId,
         reporter_id: userId,
         reason: data.reason,
         details: data.details,
+        status: "open",
+        priority,
       },
       { onConflict: "post_id,reporter_id" },
     );
+    if (error && isMissingV2ColumnError(error)) {
+      const retry = await supabase.from("social_post_reports").upsert(
+        {
+          post_id: data.postId,
+          reporter_id: userId,
+          reason: data.reason,
+          details: data.details,
+        },
+        { onConflict: "post_id,reporter_id" },
+      );
+      error = retry.error;
+    }
     if (error) return { ok: false as const, error: "Laporan gagal dikirim." };
     return { ok: true as const };
+  });
+
+/** Load caller's Blue-Check verification status, eligibility snapshot, and latest request. */
+export const getMySocialVerificationState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as Ctx;
+    const supabaseAdmin = await getAdminDb();
+    const { getActiveUserSanctions, loadSocialGovernanceFlags } = await import(
+      "./social-governance.server"
+    );
+
+    await ensureMySocialProfile(userId);
+
+    const [flags, sanctions, profileRes, postsCountRes, storeRes, reqRes] = await Promise.all([
+      loadSocialGovernanceFlags(supabaseAdmin),
+      getActiveUserSanctions(supabaseAdmin, userId),
+      (async () => {
+        const res = await supabaseAdmin
+          .from("social_profiles")
+          .select(
+            "handle, display_name, followers_count, verification_tier, verification_label, verified_at, verification_expires_at, verification_lock_handle, verification_review_required, custom_badges",
+          )
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (res.error && isMissingV2ColumnError(res.error)) {
+          return { data: null, migrationPending: true };
+        }
+        return { data: res.data, migrationPending: false };
+      })(),
+      supabaseAdmin
+        .from("social_posts")
+        .select("id", { count: "exact", head: true })
+        .eq("author_id", userId)
+        .is("deleted_at", null)
+        .is("parent_id", null),
+      supabaseAdmin
+        .from("stores")
+        .select("id, name, slug")
+        .eq("owner_id", userId)
+        .eq("status", "active")
+        .maybeSingle(),
+      (async () => {
+        const res = await supabaseAdmin
+          .from("social_verification_requests")
+          .select(
+            "id, requested_tier, category, evidence_url, note, status, review_note, cooldown_until, created_at, reviewed_at",
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (res.error) return null;
+        return res.data;
+      })(),
+    ]);
+
+    const prof = profileRes.data as any;
+    const effectiveTier = resolveEffectiveVerificationTier(
+      prof?.verification_tier,
+      prof?.verification_expires_at,
+    );
+    const blockingSanction = sanctions.find((s) => s.sanctionType !== "warning") ?? null;
+
+    return {
+      migrationPending: profileRes.migrationPending,
+      applicationsEnabled: flags.social_verification_applications_enabled,
+      verificationTier: effectiveTier,
+      verificationLabel: effectiveTier !== "none" ? (prof?.verification_label ?? null) : null,
+      verifiedAt: effectiveTier !== "none" ? (prof?.verified_at ?? null) : null,
+      verificationExpiresAt:
+        effectiveTier !== "none" ? (prof?.verification_expires_at ?? null) : null,
+      verificationLockHandle: Boolean(prof?.verification_lock_handle),
+      verificationReviewRequired: Boolean(prof?.verification_review_required),
+      customBadges: Array.isArray(prof?.custom_badges)
+        ? (prof.custom_badges as SocialCustomBadge[])
+        : [],
+      eligibility: {
+        postsCount: Number(postsCountRes.count ?? 0),
+        followersCount: Number(prof?.followers_count ?? 0),
+        hasActiveStore: Boolean(storeRes.data?.id),
+        storeName: storeRes.data?.name ? String(storeRes.data.name) : null,
+        hasBlockingSanction: Boolean(blockingSanction),
+      },
+      latestRequest: reqRes
+        ? {
+            id: String(reqRes.id),
+            requestedTier: String(reqRes.requested_tier) as "verified_blue" | "official_brand",
+            category: String(reqRes.category),
+            evidenceUrl: String(reqRes.evidence_url),
+            note: String(reqRes.note ?? ""),
+            status: String(reqRes.status) as "pending" | "info_requested" | "approved" | "rejected",
+            reviewNote: reqRes.review_note ? String(reqRes.review_note) : null,
+            cooldownUntil: reqRes.cooldown_until ? String(reqRes.cooldown_until) : null,
+            createdAt: String(reqRes.created_at),
+            reviewedAt: reqRes.reviewed_at ? String(reqRes.reviewed_at) : null,
+          }
+        : null,
+    };
+  });
+
+/** Submit a Blue-Check or Official Brand verification request for Super Admin review. */
+export const submitSocialVerificationRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        requestedTier: z.enum(["verified_blue", "official_brand"]).default("verified_blue"),
+        category: z.enum(["creator", "seller_brand", "educator", "public_figure"]),
+        evidenceUrl: z
+          .string()
+          .trim()
+          .min(10, "Tautan bukti minimal 10 karakter.")
+          .max(500)
+          .refine((u) => /^https?:\/\/[^/\s]+/i.test(u), "Tautan bukti harus diawali https://."),
+        note: z.string().trim().min(10, "Ceritakan singkat identitas/karya Anda (min. 10 karakter).").max(500),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.verify_request");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const supabaseAdmin = await getAdminDb();
+    await ensureMySocialProfile(userId);
+
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
+      action: "verify_request",
+    });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    if (data.requestedTier === "official_brand") {
+      const { data: st } = await supabaseAdmin
+        .from("stores")
+        .select("id")
+        .eq("owner_id", userId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!st?.id) {
+        return {
+          ok: false as const,
+          error: "Centang Emas Brand Resmi hanya dapat diajukan oleh akun dengan Toko aktif.",
+        };
+      }
+    }
+
+    const { data: latest, error: latestErr } = await supabaseAdmin
+      .from("social_verification_requests")
+      .select("id, status, cooldown_until")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latestErr) {
+      if (isSocialTableMissingError(latestErr)) {
+        return {
+          ok: false as const,
+          error: "Sistem pengajuan verifikasi sedang dalam persiapan. Coba lagi nanti.",
+        };
+      }
+      return { ok: false as const, error: "Gagal memeriksa status pengajuan sebelumnya." };
+    }
+
+    if (latest && (latest.status === "pending" || latest.status === "info_requested")) {
+      return {
+        ok: false as const,
+        error: "Anda masih memiliki pengajuan verifikasi yang sedang ditinjau Super Admin.",
+      };
+    }
+
+    if (latest?.cooldown_until && Date.parse(String(latest.cooldown_until)) > Date.now()) {
+      const until = new Date(String(latest.cooldown_until)).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      });
+      return {
+        ok: false as const,
+        error: `Anda dapat mengajukan verifikasi kembali setelah ${until}.`,
+      };
+    }
+
+    const { data: inserted, error: insErr } = await supabaseAdmin
+      .from("social_verification_requests")
+      .insert({
+        user_id: userId,
+        requested_tier: data.requestedTier,
+        category: data.category,
+        evidence_url: data.evidenceUrl,
+        note: data.note,
+        status: "pending",
+      })
+      .select("id, status, created_at")
+      .single();
+
+    if (insErr || !inserted) {
+      if (insErr?.code === "23505") {
+        return {
+          ok: false as const,
+          error: "Pengajuan verifikasi Anda sudah tercatat dan sedang dalam antrean.",
+        };
+      }
+      return { ok: false as const, error: "Pengajuan verifikasi gagal dikirim. Coba lagi." };
+    }
+
+    return { ok: true as const, requestId: String(inserted.id) };
   });

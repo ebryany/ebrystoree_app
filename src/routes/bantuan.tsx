@@ -3,10 +3,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Briefcase,
+  ChevronRight,
   CreditCard,
   Download,
   FileText,
   LifeBuoy,
+  MessageSquareText,
   MessagesSquare,
   PackagePlus,
   PackageSearch,
@@ -19,14 +21,13 @@ import {
 } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
+import {
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/bantuan")({
@@ -36,13 +37,13 @@ export const Route = createFileRoute("/bantuan")({
       {
         name: "description",
         content:
-          "Panduan membeli produk digital, memesan jasa seller, membayar, memantau pesanan, mengunduh file, meminta revisi, refund, serta berjualan di Ebrystore.",
+          "Panduan membeli produk digital, memesan jasa seller, membayar via QRIS dan Saldo, memantau pesanan, mengunduh file, meminta revisi, refund, serta berjualan di Ebrystore.",
       },
       { property: "og:title", content: "Pusat Bantuan | Ebrystore" },
       {
         property: "og:description",
         content:
-          "Panduan lengkap untuk pembeli dan seller di Ebrystore, dari memesan hingga menyelesaikan transaksi.",
+          "Panduan lengkap untuk pembeli dan seller di Ebrystore, dari memilih produk hingga pesanan selesai.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -71,8 +72,8 @@ const BUYER_TOPICS: Topic[] = [
     icon: PackageSearch,
     cardTitle: "Beli produk digital",
     title: "Cara membeli produk digital",
-    summary: "Dari memilih produk sampai akses unduhan terbit.",
-    keywords: "produk digital beli checkout unduh file ebook template akun",
+    summary: "Dari memilih produk sampai akses unduhan atau kode terbit.",
+    keywords: "produk digital beli checkout unduh file ebook template akun kode",
     body: (
       <ol className="list-decimal space-y-2 pl-5">
         <li>
@@ -82,9 +83,17 @@ const BUYER_TOPICS: Topic[] = [
           </Link>{" "}
           lalu pilih produk dan variasi yang sesuai kebutuhan.
         </li>
-        <li>Klik beli sekarang, atau simpan ke keranjang bila ingin membandingkan beberapa produk.</li>
-        <li>Lakukan pembayaran sesuai instruksi di halaman pembayaran.</li>
-        <li>Setelah pembayaran diverifikasi, akses unduhan terbit otomatis di akun Anda.</li>
+        <li>
+          Klik Beli sekarang, atau simpan ke keranjang bila ingin membandingkan beberapa produk.
+        </li>
+        <li>Lakukan pembayaran lewat QRIS instan, Saldo Ebrystore, atau transfer yang tersedia.</li>
+        <li>
+          Setelah pembayaran terverifikasi, akses unduhan atau kode/akun terbit otomatis di menu{" "}
+          <Link to="/dashboard/produk-saya" className="font-medium text-primary hover:underline">
+            Produk saya
+          </Link>
+          .
+        </li>
       </ol>
     ),
   },
@@ -94,8 +103,8 @@ const BUYER_TOPICS: Topic[] = [
     icon: Briefcase,
     cardTitle: "Pesan jasa seller",
     title: "Cara memesan jasa seller",
-    summary: "Bandingkan durasi, revisi, chat seller, lalu pesan.",
-    keywords: "layanan jasa seller tugas paket brief revisi escrow dana ditahan",
+    summary: "Bandingkan durasi, revisi, chat seller, lalu pesan dengan escrow.",
+    keywords: "layanan jasa seller paket brief revisi escrow dana ditahan",
     body: (
       <ol className="list-decimal space-y-2 pl-5">
         <li>
@@ -105,10 +114,13 @@ const BUYER_TOPICS: Topic[] = [
           </Link>{" "}
           dan bandingkan harga, durasi pengerjaan, serta jatah revisi.
         </li>
-        <li>Gunakan tombol Chat pada kartu atau halaman jasa bila ingin berdiskusi sebelum memesan.</li>
+        <li>
+          Gunakan tombol Chat pada kartu atau halaman jasa bila ingin berdiskusi sebelum memesan.
+        </li>
         <li>Isi detail kebutuhan pengerjaan selengkap mungkin agar proses berjalan lancar.</li>
         <li>
-          Selesaikan pembayaran. Dana ditahan sistem sampai hasil pekerjaan dikirim dan Anda terima.
+          Selesaikan pembayaran. Dana ditahan sistem (escrow) sampai hasil pekerjaan dikirim dan
+          Anda terima.
         </li>
       </ol>
     ),
@@ -117,17 +129,28 @@ const BUYER_TOPICS: Topic[] = [
     id: "pembayaran",
     audience: "buyer",
     icon: CreditCard,
-    cardTitle: "Pembayaran",
-    title: "Cara pembayaran",
-    summary: "Aturan nominal, batas waktu, dan bukti transfer.",
-    keywords: "bayar pembayaran qris manual transfer bukti dana nominal batas waktu",
+    cardTitle: "Pembayaran & Saldo",
+    title: "Cara pembayaran (QRIS, Saldo, dan transfer)",
+    summary: "QRIS terverifikasi otomatis, Saldo Ebrystore, serta transfer manual.",
+    keywords: "bayar pembayaran qris saldo topup manual transfer bukti nominal batas waktu",
     body: (
       <ul className="list-disc space-y-2 pl-5">
-        <li>Pembayaran dilakukan ke kanal yang ditampilkan pada halaman pembayaran pesanan.</li>
-        <li>Nominal transfer harus sama persis dengan total pesanan yang dihitung server.</li>
-        <li>Batas waktu pembayaran manual adalah 24 jam sejak pesanan dibuat.</li>
-        <li>Bukti transfer dapat berupa JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 5 MB.</li>
-        <li>Unggah ulang bukti maksimal 3 kali per pembayaran.</li>
+        <li>
+          <strong>QRIS instan:</strong> Pindai kode QR di halaman detail pesanan. Status lunas
+          terverifikasi otomatis oleh sistem dalam hitungan detik.
+        </li>
+        <li>
+          <strong>Saldo Ebrystore:</strong> Isi saldo melalui{" "}
+          <Link to="/dashboard/saldo" className="font-medium text-primary hover:underline">
+            halaman Saldo
+          </Link>{" "}
+          atau gunakan saldo dari refund untuk membayar penuh maupun mengurangi sisa tagihan.
+        </li>
+        <li>
+          <strong>Transfer manual (bila diaktifkan):</strong> Nominal transfer harus sama persis
+          dengan total server, batas waktu 24 jam, dengan unggah bukti maksimal 5 MB (maksimal 3
+          kali unggah ulang).
+        </li>
       </ul>
     ),
   },
@@ -137,12 +160,16 @@ const BUYER_TOPICS: Topic[] = [
     icon: FileText,
     cardTitle: "Pantau pesanan",
     title: "Cara memantau pesanan",
-    summary: "Status pesanan diperbarui otomatis di dashboard.",
+    summary: "Status pesanan diperbarui otomatis secara real-time di akun Anda.",
     keywords: "pantau status order pesanan tracking progres",
     body: (
       <p>
         Semua pesanan tercatat di{" "}
-        <Link to="/dashboard" className="font-medium text-primary hover:underline">
+        <Link
+          to="/dashboard/pesanan"
+          search={{ filter: "all" }}
+          className="font-medium text-primary hover:underline"
+        >
           Pesanan saya
         </Link>
         . Status diperbarui saat prosesnya berubah, mulai dari verifikasi pembayaran, pengerjaan,
@@ -154,16 +181,48 @@ const BUYER_TOPICS: Topic[] = [
     id: "unduh",
     audience: "buyer",
     icon: Download,
-    cardTitle: "Unduh produk",
-    title: "Cara mengunduh produk",
-    summary: "Kuota 5 kali unduh, masa aktif 365 hari.",
-    keywords: "unduh download kuota masa aktif akses file",
+    cardTitle: "Unduh & akses produk",
+    title: "Cara mengunduh file atau menyalin kode produk",
+    summary: "Tersimpan rapi di Produk saya lengkap dengan kuota dan masa aktif.",
+    keywords: "unduh download kuota masa aktif akses file kode akun",
     body: (
       <ul className="list-disc space-y-2 pl-5">
-        <li>Akses unduhan muncul di halaman pesanan setelah pembayaran diverifikasi.</li>
-        <li>Kuota default adalah 5 kali unduh dengan masa aktif 365 hari sejak akses terbit.</li>
-        <li>Setiap aktivitas unduhan dicatat sistem demi keamanan akun Anda.</li>
+        <li>
+          Akses produk muncul di{" "}
+          <Link to="/dashboard/produk-saya" className="font-medium text-primary hover:underline">
+            Produk saya
+          </Link>{" "}
+          dan halaman detail pesanan segera setelah pembayaran terverifikasi.
+        </li>
+        <li>
+          Untuk produk berkas digital, kuota default adalah 5 kali unduh dengan masa aktif 365 hari
+          (mengikuti ketentuan masing-masing produk).
+        </li>
+        <li>
+          Untuk produk kode/voucher atau akun siap pakai, detail akses dapat langsung disalin dari
+          halaman pustaka akun Anda.
+        </li>
       </ul>
+    ),
+  },
+  {
+    id: "teras-klip",
+    audience: "buyer",
+    icon: MessageSquareText,
+    cardTitle: "Teras, Klip & Auto-DM",
+    title: "Mengenal Teras, video Klip, dan fitur Auto-DM",
+    summary: "Temukan produk dari unggahan kreator dan terima kartu checkout di Chat.",
+    keywords: "teras klip reels feed komunitas komentar auto dm chat kreator",
+    body: (
+      <p>
+        Melalui{" "}
+        <Link to="/dashboard" className="font-medium text-primary hover:underline">
+          Teras
+        </Link>
+        , Anda dapat membaca utas, menonton video pendek Klip, serta mengetuk kartu produk atau jasa
+        yang disematkan langsung oleh kreator. Jika kreator mengaktifkan Auto-DM, membalas kata
+        kunci tertentu di kolom komentar akan mengirim kartu produk langsung ke ruang Chat Anda.
+      </p>
     ),
   },
   {
@@ -171,13 +230,13 @@ const BUYER_TOPICS: Topic[] = [
     audience: "buyer",
     icon: RotateCcw,
     cardTitle: "Minta revisi",
-    title: "Cara meminta revisi",
-    summary: "Jatah revisi mengikuti kesepakatan jasa.",
+    title: "Cara meminta revisi jasa",
+    summary: "Jatah revisi mengikuti kesepakatan jasa saat checkout.",
     keywords: "revisi perbaikan hasil paket jasa",
     body: (
       <p>
-        Ajukan revisi dari halaman pesanan saat hasil pengerjaan dikirim. Jumlah revisi gratis
-        mengikuti kesepakatan jasa yang dipilih; permintaan di luar lingkup atau batas revisi
+        Ajukan revisi dari halaman detail pesanan saat hasil pengerjaan dikirim. Jumlah revisi
+        gratis mengikuti kesepakatan jasa yang dipilih; permintaan di luar lingkup atau batas revisi
         memerlukan kesepakatan tambahan.
       </p>
     ),
@@ -188,12 +247,12 @@ const BUYER_TOPICS: Topic[] = [
     icon: RefreshCcw,
     cardTitle: "Ajukan refund",
     title: "Cara mengajukan refund",
-    summary: "Refund parsial dimungkinkan dengan persetujuan admin.",
+    summary: "Refund penuh maupun parsial ditinjau langsung oleh admin.",
     keywords: "refund pengembalian dana uang batal",
     body: (
       <p>
-        Ajukan refund dari halaman pesanan dengan menuliskan alasan yang jelas. Refund parsial
-        dimungkinkan dan memerlukan persetujuan admin. Total refund atas satu pesanan tidak melebihi
+        Ajukan refund dari halaman detail pesanan dengan menuliskan alasan yang jelas. Refund
+        parsial dimungkinkan dengan persetujuan admin. Total refund atas satu pesanan tidak melebihi
         total yang sudah dibayar, dan refund produk digital akan mencabut akses unduhan terkait.
       </p>
     ),
@@ -204,13 +263,17 @@ const BUYER_TOPICS: Topic[] = [
     icon: LifeBuoy,
     cardTitle: "Hubungi dukungan",
     title: "Cara menghubungi dukungan",
-    summary: "Lewat Chat ke toko resmi atau dari pesanan terkait.",
+    summary: "Lewat Chat ke toko resmi atau dari halaman pesanan terkait.",
     keywords: "kontak dukungan bantuan support komplain chat admin",
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li>
           Untuk masalah pesanan, buka pesanan terkait di{" "}
-          <Link to="/dashboard" className="font-medium text-primary hover:underline">
+          <Link
+            to="/dashboard/pesanan"
+            search={{ filter: "all" }}
+            className="font-medium text-primary hover:underline"
+          >
             Pesanan saya
           </Link>{" "}
           agar riwayat kasusnya terlihat langsung oleh tim kami.
@@ -249,10 +312,16 @@ const SELLER_TOPICS: Topic[] = [
           </Link>
           .
         </li>
-        <li>Buka menu toko di dashboard untuk melengkapi nama, slug, dan deskripsi toko Anda.</li>
+        <li>
+          Buka{" "}
+          <Link to="/seller" className="font-medium text-primary hover:underline">
+            Dashboard Seller
+          </Link>{" "}
+          untuk melengkapi nama, slug, dan deskripsi toko Anda.
+        </li>
         <li>
           Setelah toko aktif, halaman toko Anda dapat dikunjungi pembeli lengkap dengan daftar
-          produk dan jasa yang tersedia.
+          produk digital dan jasa yang tersedia.
         </li>
       </ol>
     ),
@@ -268,7 +337,8 @@ const SELLER_TOPICS: Topic[] = [
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li>
-          Untuk produk digital, unggah berkas dan tentukan harga serta variasi bila diperlukan.
+          Untuk produk digital, unggah berkas atau stok kode/akun lalu tentukan harga serta variasi
+          bila diperlukan.
         </li>
         <li>
           Untuk jasa seller, lengkapi ruang lingkup, pengecualian, durasi pengerjaan, dan batas
@@ -282,14 +352,15 @@ const SELLER_TOPICS: Topic[] = [
     id: "seller-chat-pesanan",
     audience: "seller",
     icon: MessagesSquare,
-    cardTitle: "Chat & kelola pesanan",
-    title: "Menangani chat pembeli dan pesanan masuk",
-    summary: "Diskusikan kebutuhan di Chat dan kirim hasil lewat dashboard.",
-    keywords: "seller chat pembeli pesanan order kirim hasil revisi",
+    cardTitle: "Chat, Auto-DM & pesanan",
+    title: "Menangani chat pembeli, Auto-DM, dan pesanan masuk",
+    summary: "Diskusikan kebutuhan di Chat, sematkan produk di Teras, dan kirim hasil.",
+    keywords: "seller chat pembeli pesanan order kirim hasil revisi auto dm teras",
     body: (
       <p>
-        Pembeli dapat menghubungi toko Anda melalui tombol Chat sebelum memesan. Saat pesanan masuk,
-        pantau statusnya di dashboard, kirim hasil pekerjaan sesuai durasi yang disepakati, dan
+        Pembeli dapat menghubungi toko Anda melalui tombol Chat sebelum memesan, atau menerima kartu
+        katalog otomatis dari fitur Auto-DM pada unggahan Teras Anda. Saat pesanan masuk, pantau
+        statusnya di dashboard seller, kirim hasil pekerjaan sesuai durasi yang disepakati, dan
         tanggapi permintaan revisi dalam batas kesepakatan jasa.
       </p>
     ),
@@ -298,15 +369,16 @@ const SELLER_TOPICS: Topic[] = [
     id: "seller-saldo",
     audience: "seller",
     icon: Wallet,
-    cardTitle: "Saldo & pendapatan",
+    cardTitle: "Saldo & pencairan",
     title: "Saldo toko dan pencairan pendapatan",
-    summary: "Pendapatan masuk ke saldo toko setelah pembeli menerima hasil.",
+    summary: "Pendapatan dilepas ke saldo toko setelah pembeli menerima hasil.",
     keywords: "seller saldo pendapatan withdraw pencairan rekening dana ditahan escrow",
     body: (
       <p>
-        Dana pembayaran pembeli ditahan sistem selama pengerjaan jasa berlangsung. Pendapatan baru
-        dicatat ke saldo toko setelah pembeli menerima hasil atau transaksi dinyatakan selesai,
-        kemudian dapat dipantau dan ditarik lewat menu keuangan toko di dashboard.
+        Dana pembayaran pembeli ditahan sistem selama pengerjaan berlangsung. Pendapatan baru
+        dilepas ke saldo toko setelah pembeli mengonfirmasi penerimaan atau transaksi dinyatakan
+        selesai, kemudian dapat dipantau dan ditarik melalui menu Saldo &amp; Penarikan di dashboard
+        seller.
       </p>
     ),
   },
@@ -322,7 +394,7 @@ const AUDIENCE_TABS: Array<{ id: Audience; label: string; count: number }> = [
 function Bantuan() {
   const [audience, setAudience] = useState<Audience>("buyer");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<string[]>([]);
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const trimmedQuery = query.trim().toLowerCase();
@@ -335,11 +407,25 @@ function Bantuan() {
     );
   }, [trimmedQuery, activeAudienceTopics]);
 
+  const allExpanded = results.length > 0 && results.every((t) => openIds.has(t.id));
+
   function openTopic(id: string) {
-    setOpen((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
     requestAnimationFrame(() =>
       document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
+  }
+
+  function toggleAll() {
+    if (allExpanded) {
+      setOpenIds(new Set());
+    } else {
+      setOpenIds(new Set(results.map((t) => t.id)));
+    }
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -359,66 +445,68 @@ function Bantuan() {
 
   return (
     <PageShell>
-      <section className="border-b border-border bg-card">
-        <div className="mx-auto w-full max-w-7xl px-3 pb-8 pt-5 sm:px-6 sm:pb-10 sm:pt-7 lg:px-8 2xl:max-w-[88rem]">
-          <nav
-            aria-label="Breadcrumb"
-            className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-          >
-            <Link
-              to="/"
-              className="flex min-h-11 items-center rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <div className="min-h-[60vh] bg-background">
+        <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-9 lg:px-8">
+          <ScrollRevealSection>
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm"
             >
-              Beranda
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span aria-current="page" className="text-foreground">
-              Pusat bantuan
-            </span>
-          </nav>
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center rounded-md transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Beranda
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page" className="text-foreground">
+                Pusat bantuan
+              </span>
+            </nav>
 
-          <div className="mx-auto max-w-2xl text-center">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Ada yang bisa kami bantu?
-            </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Panduan singkat untuk pembeli dan seller di Ebrystore, dari memilih produk hingga
-              pesanan selesai.
-            </p>
+            <div className="max-w-2xl">
+              <ScrollLineMask>
+                <h1 className="font-display text-3xl font-semibold tracking-[-0.035em] text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-[1.06]">
+                  Ada yang bisa kami bantu?
+                </h1>
+              </ScrollLineMask>
+              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Panduan singkat untuk pembeli dan seller di Ebrystore, dari memilih produk hingga
+                pesanan selesai.
+              </p>
 
-            <div role="search" className="relative mx-auto mt-5 max-w-xl">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari topik: pembayaran, refund, unduh, buka toko..."
-                aria-label="Cari topik bantuan"
-                className="h-12 rounded-xl pl-10 pr-11 text-sm"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Hapus pencarian bantuan"
-                  className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-4" aria-hidden="true" />
-                </button>
-              ) : null}
+              <div role="search" className="relative mt-6 max-w-xl">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Cari topik: QRIS, saldo, refund, unduh, buka toko..."
+                  aria-label="Cari topik bantuan"
+                  className="h-12 rounded-xl border-border/90 bg-card/60 pl-10 pr-11 text-sm shadow-none focus-visible:bg-background"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Hapus pencarian bantuan"
+                    className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
-        </div>
-      </section>
 
-      <div className="bg-surface">
-        <div className="mx-auto w-full max-w-7xl px-3 py-8 sm:px-6 sm:py-10 lg:px-8 2xl:max-w-[88rem]">
-          <div className="mx-auto max-w-5xl">
+            <ScrollHairline className="mt-8" />
+          </ScrollRevealSection>
+
+          <div className="pt-6">
             {trimmedQuery === "" ? (
-              <div className="mb-6 border-b border-border">
+              <div className="mb-8 border-b border-border/80">
                 <div
                   role="tablist"
                   aria-label="Kategori panduan"
@@ -439,14 +527,14 @@ function Bantuan() {
                         onClick={() => setAudience(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, index)}
                         className={cn(
-                          "relative inline-flex min-h-11 items-center gap-2 border-b-2 pb-2 pt-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "ebry-saas-tab inline-flex min-h-11 items-center gap-2 pb-2.5 pt-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           selected
-                            ? "border-primary text-primary"
-                            : "border-transparent text-muted-foreground hover:text-foreground",
+                            ? "text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         <span>{tab.label}</span>
-                        <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground">
+                        <span className="text-xs tabular-nums text-muted-foreground">
                           {tab.count}
                         </span>
                       </button>
@@ -456,27 +544,31 @@ function Bantuan() {
               </div>
             ) : null}
 
+            {/* Pintasan topik unboxed dalam grid garis tipis */}
             {trimmedQuery === "" ? (
-              <section aria-labelledby="pintasan-topik-heading" className="mb-8">
+              <section aria-labelledby="pintasan-topik-heading" className="mb-10">
                 <h2 id="pintasan-topik-heading" className="sr-only">
                   Pintasan topik {audience === "buyer" ? "pembeli" : "seller"}
                 </h2>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2.5 sm:gap-3 lg:grid-cols-4">
+                <div className="grid grid-cols-1 divide-y divide-border/70 border-y border-border/80 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
                   {activeAudienceTopics.map((topic) => (
                     <button
                       key={topic.id}
                       type="button"
                       onClick={() => openTopic(topic.id)}
-                      className="flex min-h-11 min-w-0 flex-col rounded-xl border border-border bg-card p-3.5 text-left shadow-[var(--elev-1)] transition-colors hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+                      className="group flex min-h-11 min-w-0 items-start gap-3 py-4 text-left transition-colors hover:bg-surface/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:border-b sm:border-border/70 sm:px-4"
                     >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-selected text-primary">
-                        <topic.icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="mt-2.5 block break-words text-sm font-semibold leading-snug text-foreground">
-                        {topic.cardTitle}
-                      </span>
-                      <span className="mt-1 hidden text-xs leading-relaxed text-muted-foreground sm:block">
-                        {topic.summary}
+                      <topic.icon
+                        className="mt-0.5 size-4 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-sm font-semibold leading-snug text-foreground group-hover:text-primary">
+                          {topic.cardTitle}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                          {topic.summary}
+                        </span>
                       </span>
                     </button>
                   ))}
@@ -484,25 +576,42 @@ function Bantuan() {
               </section>
             ) : null}
 
+            {/* Daftar topik menggunakan native <details>/<summary> non-eksklusif (modern-web-guidance: accordion) */}
             <section aria-labelledby="topik-bantuan-heading">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 id="topik-bantuan-heading" className="font-display text-lg font-bold">
-                  {trimmedQuery
-                    ? `Hasil pencarian untuk "${query.trim()}"`
-                    : audience === "buyer"
-                      ? "Panduan pembeli"
-                      : "Panduan seller"}
-                </h2>
-                <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
-                  {results.length} topik
-                </p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-baseline gap-3">
+                  <h2
+                    id="topik-bantuan-heading"
+                    className="font-display text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+                  >
+                    {trimmedQuery
+                      ? `Hasil pencarian untuk "${query.trim()}"`
+                      : audience === "buyer"
+                        ? "Panduan pembeli"
+                        : "Panduan seller"}
+                  </h2>
+                  <p className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
+                    {results.length} topik
+                  </p>
+                </div>
+
+                {results.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-expanded={allExpanded}
+                    onClick={toggleAll}
+                    className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {allExpanded ? "Tutup semua" : "Buka semua"}
+                  </button>
+                ) : null}
               </div>
 
               {results.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
+                <div className="border-y border-dashed border-border py-12 text-center">
                   <p className="text-base font-semibold text-foreground">Topik tidak ditemukan</p>
                   <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                    Coba kata kunci lain seperti &ldquo;bayar&rdquo;, &ldquo;revisi&rdquo;,
+                    Coba kata kunci lain seperti &ldquo;QRIS&rdquo;, &ldquo;revisi&rdquo;,
                     &ldquo;unduh&rdquo;, atau &ldquo;buka toko&rdquo;.
                   </p>
                   <Button
@@ -514,22 +623,33 @@ function Bantuan() {
                   </Button>
                 </div>
               ) : (
-                <Accordion type="multiple" value={open} onValueChange={setOpen} className="space-y-3">
-                  {results.map((topic) => (
-                    <AccordionItem
-                      key={topic.id}
-                      value={topic.id}
-                      id={topic.id}
-                      className="min-w-0 scroll-mt-24 rounded-xl border border-border bg-card px-3 shadow-[var(--elev-1)] sm:px-4"
-                    >
-                      <AccordionTrigger className="min-h-11 w-full min-w-0 gap-2.5 py-4 text-left hover:no-underline sm:gap-3">
-                        <span className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
-                          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface-selected text-primary">
-                            <topic.icon className="size-4" aria-hidden="true" />
-                          </span>
+                <div className="divide-y divide-border/80 border-y border-border/80">
+                  {results.map((topic) => {
+                    const isOpen = openIds.has(topic.id);
+                    return (
+                      <details
+                        key={topic.id}
+                        id={topic.id}
+                        open={isOpen}
+                        onToggle={(event) => {
+                          const nextOpen = event.currentTarget.open;
+                          setOpenIds((prev) => {
+                            const next = new Set(prev);
+                            if (nextOpen) next.add(topic.id);
+                            else next.delete(topic.id);
+                            return next;
+                          });
+                        }}
+                        className="ebry-faq-details min-w-0 scroll-mt-24"
+                      >
+                        <summary className="flex min-h-14 w-full cursor-pointer items-start gap-3 py-4 text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <ChevronRight
+                            className="ebry-faq-chevron mt-1 size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-2">
-                              <span className="break-words text-sm font-semibold text-foreground">
+                              <span className="break-words text-sm font-semibold text-foreground sm:text-base">
                                 {topic.title}
                               </span>
                               {trimmedQuery ? (
@@ -542,32 +662,33 @@ function Bantuan() {
                               {topic.summary}
                             </span>
                           </span>
-                        </span>
-                      </AccordionTrigger>
-                      <AccordionContent className="pb-5 pl-0 text-sm leading-relaxed text-muted-foreground sm:pl-11">
-                        {topic.body}
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
+                        </summary>
+                        <div className="pb-5 pl-7 text-sm leading-relaxed text-muted-foreground">
+                          {topic.body}
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
               )}
             </section>
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-2">
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-[var(--elev-1)] sm:p-6">
-                <h2 className="font-display text-base font-bold text-foreground">
+            {/* Footer tindakan bantuan unboxed */}
+            <div className="mt-14 grid gap-8 border-t border-border/80 pt-10 sm:grid-cols-2 sm:gap-12">
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
                   Masih butuh bantuan?
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  Buka pesanan terkait di dashboard supaya tim kami bisa melihat riwayat kasusnya
+                  Buka pesanan terkait di akun Anda supaya tim kami bisa melihat riwayat kasusnya
                   secara lengkap.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-5 flex flex-wrap gap-2.5">
                   <Button
                     asChild
-                    className="min-h-11 max-w-full whitespace-normal rounded-control text-center"
+                    className="min-h-11 max-w-full whitespace-normal rounded-control text-center font-semibold"
                   >
-                    <Link to="/dashboard">
+                    <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
                       Buka pesanan saya
                       <ArrowRight className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
                     </Link>
@@ -583,21 +704,21 @@ function Bantuan() {
                   </Button>
                 </div>
               </div>
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-[var(--elev-1)] sm:p-6">
-                <h2 className="font-display text-base font-bold text-foreground">
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
                   Ketentuan lengkap
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   Detail aturan layanan, privasi, dan pengembalian dana tersedia di halaman
                   kebijakan Ebrystore.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-5 flex flex-wrap gap-2.5">
                   <Button
                     asChild
                     variant="outline"
                     className="min-h-11 max-w-full whitespace-normal rounded-control text-center"
                   >
-                    <Link to="/syarat-ketentuan">Syarat & ketentuan</Link>
+                    <Link to="/syarat-ketentuan">Syarat &amp; ketentuan</Link>
                   </Button>
                   <Button
                     asChild

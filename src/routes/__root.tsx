@@ -22,7 +22,7 @@ import { SecurityErrorView } from "@/components/security-error-page";
 import { ogImageUrl, SITE_ORIGIN } from "@/lib/seo-url";
 import { useStorePresenceHeartbeat } from "@/hooks/use-store-presence-heartbeat";
 
-/** Origin Supabase dari environment — hindari hardcode saat pindah project. */
+/** Origin Supabase dari environment: hindari hardcode saat pindah project. */
 const supabaseOrigin = (() => {
   const url = import.meta.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "";
   try {
@@ -55,15 +55,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const failureHead = routeFailureHead([...matches, match]);
     const s: Record<string, any> = (loaderData as any)?.values ?? {};
     const baseTitle = String(
-      s.seo_default_title ?? "Ebrystore — Produk Digital & Pendampingan Akademik",
+      s.seo_default_title ??
+        "Ebrystore | Marketplace Produk Digital, Jasa Seller & Komunitas Kreator",
     );
-    const titleTemplate = typeof s.seo_title_template === "string" ? s.seo_title_template.trim() : "";
+    const titleTemplate =
+      typeof s.seo_title_template === "string" ? s.seo_title_template.trim() : "";
     const title = titleTemplate.includes("{title}")
       ? titleTemplate.replace("{title}", baseTitle)
       : baseTitle;
     const description = String(
       s.seo_default_description ??
-        "Beli produk digital yang langsung terkirim dan pesan bantuan tugas kuliah dengan progres terpantau.",
+        "Belanja produk digital siap unduh, pesan jasa seller dengan escrow aman, dan terhubung lewat Teras, Klip, serta Chat di Ebrystore.",
     );
     const ogTitle = String(s.seo_og_title || title);
     const ogDescription = String(s.seo_og_description || description);

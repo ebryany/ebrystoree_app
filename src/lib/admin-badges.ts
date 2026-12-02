@@ -15,6 +15,7 @@ export const ADMIN_BADGE_KEYS = [
   "fulfillment",
   "po",
   "security",
+  "socialReports",
 ] as const satisfies readonly AdminBadgeKey[];
 
 const NAV_ROUTE_ENTRIES = adminNav

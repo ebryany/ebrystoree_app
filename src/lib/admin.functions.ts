@@ -195,6 +195,7 @@ export type AdminBadges = {
   fulfillment: number;
   po: number;
   security: number;
+  socialReports: number;
 };
 
 const EMPTY_ADMIN_BADGES: AdminBadges = {
@@ -211,6 +212,7 @@ const EMPTY_ADMIN_BADGES: AdminBadges = {
   fulfillment: 0,
   po: 0,
   security: 0,
+  socialReports: 0,
 };
 
 async function safeCount(
@@ -241,6 +243,7 @@ const ADMIN_BADGE_KEY_LIST = [
   "fulfillment",
   "po",
   "security",
+  "socialReports",
 ] as const;
 
 type AdminBadgeKeyName = (typeof ADMIN_BADGE_KEY_LIST)[number];
@@ -352,6 +355,48 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
       const fulfillmentSeen = seenAt("fulfillment");
       const poSeen = seenAt("po");
       const securitySeen = seenAt("security");
+      const socialSeen = seenAt("socialReports");
+
+      const socialQueuePromise = access.isSuperAdmin
+        ? (async () => {
+            try {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const adminSb = supabaseAdmin as any;
+              const [reportsRes, verifyRes, reviewRes] = await Promise.all([
+                (() => {
+                  let q = adminSb
+                    .from("social_post_reports")
+                    .select("id", { count: "exact", head: true })
+                    .in("status", ["open", "reviewing"]);
+                  if (socialSeen) q = q.gt("created_at", socialSeen);
+                  return q;
+                })(),
+                (() => {
+                  let q = adminSb
+                    .from("social_verification_requests")
+                    .select("id", { count: "exact", head: true })
+                    .in("status", ["pending", "info_requested"]);
+                  if (socialSeen) q = q.gt("created_at", socialSeen);
+                  return q;
+                })(),
+                (() => {
+                  let q = adminSb
+                    .from("social_profiles")
+                    .select("user_id", { count: "exact", head: true })
+                    .eq("verification_review_required", true);
+                  if (socialSeen) q = q.gt("updated_at", socialSeen);
+                  return q;
+                })(),
+              ]);
+              const rCount = reportsRes.error ? 0 : Math.max(0, Number(reportsRes.count ?? 0));
+              const vCount = verifyRes.error ? 0 : Math.max(0, Number(verifyRes.count ?? 0));
+              const revCount = reviewRes.error ? 0 : Math.max(0, Number(reviewRes.count ?? 0));
+              return rCount + vCount + revCount;
+            } catch {
+              return 0;
+            }
+          })()
+        : Promise.resolve(0);
 
       const [
         sellers,
@@ -369,6 +414,7 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
         poSubmitted,
         poPaymentsWaiting,
         security,
+        socialReports,
       ] = await Promise.all([
         sellersPromise,
         safeCount(can("products.view"), () => {
@@ -488,6 +534,7 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
           if (securitySeen) q = q.gt("last_triggered_at", securitySeen);
           return q;
         }),
+        socialQueuePromise,
       ]);
 
       return {
@@ -507,6 +554,7 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
           fulfillment,
           po: poSubmitted + poPaymentsWaiting,
           security,
+          socialReports,
         } satisfies AdminBadges,
       };
     }),

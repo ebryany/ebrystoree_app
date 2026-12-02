@@ -162,10 +162,12 @@ export function ServiceDraftWizard({
   const busy = pending || mediaBusy;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <section className="border-y border-border/80 bg-surface/35 px-4 py-6 sm:px-6">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 pb-4">
         <div>
-          <h2 className="text-lg font-semibold">{listing ? "Edit jasa" : "Jasa baru"}</h2>
+          <h2 className="font-display text-lg font-semibold tracking-tight text-foreground">
+            {listing ? "Edit jasa" : "Jasa baru"}
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {listing
               ? "Perubahan jasa yang sudah disetujui akan dikembalikan ke draft untuk ditinjau ulang."
@@ -178,7 +180,7 @@ export function ServiceDraftWizard({
       </header>
 
       {/* Stepper: posisi dan progres alur. */}
-      <div className="-mx-4 mt-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <div className="-mx-4 mt-5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         <ol aria-label="Langkah menambahkan jasa" className="flex min-w-max items-start">
           {STEPS.map((entry, index) => {
             const done = index < step;
@@ -193,27 +195,27 @@ export function ServiceDraftWizard({
                 <div className="flex w-full items-center">
                   <span
                     className={cn(
-                      "h-0.5 flex-1 rounded-full",
-                      index === 0 ? "bg-transparent" : done || active ? "bg-accent" : "bg-border",
+                      "h-px flex-1",
+                      index === 0 ? "bg-transparent" : done || active ? "bg-primary" : "bg-border",
                     )}
                     aria-hidden="true"
                   />
                   <span
                     className={cn(
-                      "z-10 grid size-9 shrink-0 place-items-center rounded-full border-2 text-sm font-semibold transition-colors",
+                      "z-10 grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums transition-colors",
                       done
-                        ? "border-accent bg-accent text-accent-foreground"
+                        ? "border-primary bg-primary text-primary-foreground"
                         : active
-                          ? "border-accent bg-card text-accent ring-4 ring-accent/15"
-                          : "border-border bg-card text-muted-foreground",
+                          ? "border-primary bg-background text-primary"
+                          : "border-border bg-background text-muted-foreground",
                     )}
                   >
-                    {done ? <Check className="size-4" aria-hidden="true" /> : index + 1}
+                    {done ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}
                   </span>
                   <span
                     className={cn(
-                      "h-0.5 flex-1 rounded-full",
-                      last ? "bg-transparent" : done ? "bg-accent" : "bg-border",
+                      "h-px flex-1",
+                      last ? "bg-transparent" : done ? "bg-primary" : "bg-border",
                     )}
                     aria-hidden="true"
                   />
@@ -235,7 +237,7 @@ export function ServiceDraftWizard({
           })}
         </ol>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{STEPS[step].hint}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{STEPS[step].hint}</p>
 
       <fieldset disabled={busy} className="mt-4 min-w-0">
         <AnimatePresence mode="wait" initial={false}>
@@ -361,12 +363,14 @@ export function ServiceDraftWizard({
             ) : null}
 
             {current === "review" ? (
-              <div className="space-y-4">
-                <section className="rounded-xl border border-border bg-surface/60 p-3.5">
+              <div className="divide-y divide-border/80 border-y border-border/80">
+                <section className="py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="text-sm font-semibold">Informasi</h3>
-                      <p className="mt-1 break-words text-sm">{state.name || "Belum diisi"}</p>
+                      <h3 className="text-sm font-semibold text-foreground">Informasi</h3>
+                      <p className="mt-1 break-words text-sm text-foreground">
+                        {state.name || "Belum diisi"}
+                      </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {categoryName} ·{" "}
                         {state.price ? formatRupiah(Number(state.price)) : "Harga belum diisi"}
@@ -384,9 +388,9 @@ export function ServiceDraftWizard({
                   </div>
                 </section>
 
-                <section className="rounded-xl border border-border bg-surface/60 p-3.5">
+                <section className="py-4">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-sm font-semibold">Kesepakatan</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Kesepakatan</h3>
                     <Button
                       type="button"
                       variant="ghost"
@@ -408,7 +412,7 @@ export function ServiceDraftWizard({
                     ).map(([label, value]) => (
                       <div key={label}>
                         <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-                        <dd className="whitespace-pre-wrap break-words">
+                        <dd className="whitespace-pre-wrap break-words text-foreground">
                           {value || "Belum diisi"}
                         </dd>
                       </div>
@@ -419,9 +423,9 @@ export function ServiceDraftWizard({
                   </dl>
                 </section>
 
-                <section className="rounded-xl border border-border bg-surface/60 p-3.5">
+                <section className="py-4">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-sm font-semibold">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Media ({media.length}/{5})
                     </h3>
                     <Button

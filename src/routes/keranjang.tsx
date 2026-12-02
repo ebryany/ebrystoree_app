@@ -7,15 +7,14 @@ import { toast } from "sonner";
 
 import { PageShell } from "@/components/page-shell";
 import { RecentlyViewedShelf } from "@/components/ebry/recently-viewed-shelf";
+import {
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
-import {
-  cartLineKey,
-  hydrateCart,
-  removeFromCart,
-  setCartOwner,
-  useCart,
-} from "@/lib/cart-store";
+import { cartLineKey, hydrateCart, removeFromCart, setCartOwner, useCart } from "@/lib/cart-store";
 import { validateCartItems } from "@/lib/cart.functions";
 import { formatRupiah } from "@/lib/format";
 import { optimizedMediaUrl } from "@/lib/utils";
@@ -83,10 +82,7 @@ function CartPage() {
     enabled: ready && lines.length > 0,
   });
 
-  const validated = useMemo(
-    () => ((data?.items ?? []) as ValidatedCartItem[]),
-    [data?.items],
-  );
+  const validated = useMemo(() => (data?.items ?? []) as ValidatedCartItem[], [data?.items]);
   const byId = useMemo(
     () => new Map(validated.map((v) => [cartLineKey(v.productId, v.variantId), v])),
     [validated],
@@ -95,7 +91,10 @@ function CartPage() {
   // Kelompokkan per toko: checkout tetap per item karena backend belum
   // mendukung multi-item dalam satu order.
   const groups = useMemo(() => {
-    const map = new Map<string, { name: string; slug: string | null; items: ValidatedCartItem[] }>();
+    const map = new Map<
+      string,
+      { name: string; slug: string | null; items: ValidatedCartItem[] }
+    >();
     for (const v of validated) {
       const key = v.storeId ?? "unknown";
       if (!map.has(key)) {
@@ -130,7 +129,7 @@ function CartPage() {
   if (!ready) {
     return (
       <PageShell>
-        <div className="min-h-[60vh] bg-surface">
+        <div className="min-h-[60vh] bg-background">
           <div className="mx-auto w-full max-w-7xl px-3 py-16 text-center text-sm text-muted-foreground sm:px-6 lg:px-8 2xl:max-w-[88rem]">
             Memuat keranjang...
           </div>
@@ -141,61 +140,60 @@ function CartPage() {
 
   return (
     <PageShell>
-      <div className="min-h-[60vh] bg-surface">
-        <div className="mx-auto w-full max-w-7xl px-3 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8 2xl:max-w-[88rem]">
-          <nav
-            aria-label="Breadcrumb"
-            className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-          >
-            <Link
-              to="/"
-              className="flex min-h-11 items-center rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <div className="min-h-[60vh] bg-background">
+        <div className="mx-auto w-full max-w-7xl px-3 pb-16 pt-6 sm:px-6 sm:pt-9 lg:px-8 2xl:max-w-[88rem]">
+          <ScrollRevealSection>
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm"
             >
-              Beranda
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span aria-current="page" className="text-foreground">
-              Keranjang
-            </span>
-          </nav>
-
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-surface-selected text-primary">
-                <ShoppingCart className="size-5" aria-hidden="true" />
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center rounded-md transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Beranda
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page" className="text-foreground">
+                Keranjang
               </span>
+            </nav>
+
+            <header className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0">
-                <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                  Keranjang belanja
-                </h1>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <ScrollLineMask>
+                  <h1 className="font-display text-3xl font-semibold tracking-[-0.035em] text-foreground sm:text-4xl">
+                    Keranjang belanja
+                  </h1>
+                </ScrollLineMask>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                   Produk digital yang Anda simpan. Harga dan ketersediaan diperiksa ulang dari
                   server saat halaman ini dibuka.
                 </p>
               </div>
-            </div>
 
-            {cart.items.length > 0 ? (
-              <p className="text-sm font-medium tabular-nums text-muted-foreground">
-                {cart.items.length} item tersimpan
-              </p>
-            ) : null}
-          </header>
+              {cart.items.length > 0 ? (
+                <p className="text-sm font-medium tabular-nums text-muted-foreground">
+                  {cart.items.length} item tersimpan
+                </p>
+              ) : null}
+            </header>
+
+            <ScrollHairline className="mt-7" />
+          </ScrollRevealSection>
 
           {cart.items.length === 0 ? (
-            <div className="mt-6 rounded-2xl border border-border bg-card px-5 py-10 text-center shadow-[var(--elev-1)] sm:px-8 sm:py-12">
-              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-surface-selected text-primary">
-                <ShoppingCart className="size-7" aria-hidden="true" />
-              </span>
-              <h2 className="mt-4 font-display text-lg font-bold text-foreground sm:text-xl">
+            <div className="border-b border-border/80 py-14 text-center sm:py-16">
+              <ShoppingCart className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
+              <h2 className="mt-4 font-display text-xl font-semibold tracking-tight text-foreground">
                 Keranjang masih kosong
               </h2>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
                 Simpan produk digital yang ingin Anda bandingkan di sini, atau langsung cari jasa
                 seller sesuai kebutuhan Anda.
               </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                <Button asChild className="min-h-11 rounded-control px-5">
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <Button asChild className="min-h-11 rounded-control px-5 font-semibold">
                   <Link to="/produk">
                     Jelajahi produk
                     <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />
@@ -207,11 +205,11 @@ function CartPage() {
               </div>
             </div>
           ) : isPending ? (
-            <div className="mt-6 rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-[var(--elev-1)]">
+            <div className="border-b border-border/80 py-14 text-center text-sm text-muted-foreground">
               Memeriksa ketersediaan produk...
             </div>
           ) : error || data?.error ? (
-            <div className="mt-6 rounded-2xl border border-border bg-card p-8 text-center shadow-[var(--elev-1)]">
+            <div className="border-b border-border/80 py-14 text-center">
               <p className="text-sm text-muted-foreground">
                 {data?.error ?? "Keranjang tidak dapat diperiksa."}
               </p>
@@ -220,12 +218,12 @@ function CartPage() {
               </Button>
             </div>
           ) : (
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-              <div className="min-w-0 space-y-5">
+            <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <div className="min-w-0 space-y-8">
                 {unavailableItems.length > 0 ? (
                   <div
                     role="status"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-[var(--elev-1)]"
+                    className="flex flex-wrap items-center justify-between gap-3 border-y border-warning/40 bg-warning/5 px-4 py-3 text-sm"
                   >
                     <p className="flex min-w-0 items-center gap-2 text-warning-foreground">
                       <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
@@ -250,12 +248,15 @@ function CartPage() {
                   <section
                     key={storeId}
                     aria-labelledby={`store-${storeId}`}
-                    className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--elev-1)]"
+                    className="border-b border-border/80 pb-6 last:border-b-0"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <Store className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                        <h2 id={`store-${storeId}`} className="min-w-0 truncate text-sm font-bold">
+                        <h2
+                          id={`store-${storeId}`}
+                          className="min-w-0 truncate font-display text-sm font-semibold"
+                        >
                           {group.slug ? (
                             <Link
                               to="/toko/$slug"
@@ -276,7 +277,7 @@ function CartPage() {
                       </span>
                     </div>
 
-                    <ul className="divide-y divide-border">
+                    <ul className="divide-y divide-border/70">
                       {group.items.map((item) => {
                         const key = cartLineKey(item.productId, item.variantId);
                         const hint = cart.items.find(
@@ -288,16 +289,16 @@ function CartPage() {
                         return (
                           <li
                             key={key}
-                            className="flex flex-col gap-3 px-3 py-4 sm:flex-row sm:items-start sm:px-4"
+                            className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start"
                           >
-                            <div className="flex min-w-0 flex-1 items-start gap-3">
-                              <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-surface-selected sm:size-14">
+                            <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                              <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/80 bg-surface sm:size-16">
                                 {item.thumbnailUrl ? (
                                   <img
                                     src={optimizedMediaUrl(item.thumbnailUrl, 128)}
                                     alt=""
-                                    width={56}
-                                    height={56}
+                                    width={64}
+                                    height={64}
                                     loading="lazy"
                                     decoding="async"
                                     className="size-full object-cover"
@@ -332,7 +333,7 @@ function CartPage() {
                                 ) : null}
 
                                 {item.available ? (
-                                  <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-bold tabular-nums text-price">
+                                  <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-bold tabular-nums text-foreground">
                                     <span>{formatRupiah(Number(item.price))}</span>
                                     {item.hasDiscount && item.basePrice != null ? (
                                       <s className="text-xs font-normal text-muted-foreground">
@@ -380,7 +381,7 @@ function CartPage() {
                                 <Button
                                   asChild
                                   size="sm"
-                                  className="min-h-11 max-w-full whitespace-normal rounded-control px-4 text-center"
+                                  className="min-h-11 max-w-full whitespace-normal rounded-control px-4 text-center font-semibold"
                                 >
                                   <Link
                                     to="/checkout/produk/$slug"
@@ -406,11 +407,11 @@ function CartPage() {
                 ) : null}
               </div>
 
-              <aside className="h-fit min-w-0 rounded-2xl border border-border bg-card p-4 shadow-[var(--elev-1)] sm:p-5 lg:sticky lg:top-24">
-                <h2 className="font-display text-base font-bold text-foreground">
+              <aside className="h-fit min-w-0 border-t border-border/80 pt-6 lg:sticky lg:top-24 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
                   Ringkasan belanja
                 </h2>
-                <dl className="mt-3.5 space-y-2.5 text-sm">
+                <dl className="mt-4 space-y-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <dt className="text-muted-foreground">Item tersedia</dt>
                     <dd className="font-semibold tabular-nums text-foreground">
@@ -429,15 +430,15 @@ function CartPage() {
                       </dd>
                     </div>
                   ) : null}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border/80 pt-4">
                     <dt className="font-medium text-foreground">Estimasi total</dt>
-                    <dd className="text-lg font-bold tabular-nums text-price">
+                    <dd className="font-display text-2xl font-bold tabular-nums text-foreground">
                       {formatRupiah(subtotal)}
                     </dd>
                   </div>
                 </dl>
 
-                <p className="mt-3.5 rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-4 border-l-2 border-border pl-3 text-xs leading-relaxed text-muted-foreground">
                   Pembelian diproses per produk lewat checkout. Total akhir dan biaya admin dihitung
                   server saat checkout.
                 </p>
@@ -445,7 +446,7 @@ function CartPage() {
                 {availableItems.length > 0 && availableItems[0].slug ? (
                   <Button
                     asChild
-                    className="mt-4 min-h-11 w-full whitespace-normal rounded-control text-center"
+                    className="mt-5 min-h-12 w-full whitespace-normal rounded-control text-center font-semibold"
                   >
                     <Link
                       to="/checkout/produk/$slug"
@@ -470,7 +471,7 @@ function CartPage() {
             </div>
           )}
 
-          <div className="mt-10">
+          <div className="mt-14 border-t border-border/80 pt-10">
             <RecentlyViewedShelf title="Terakhir Anda lihat" />
           </div>
         </div>

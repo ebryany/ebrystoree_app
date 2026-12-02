@@ -3,9 +3,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  ArrowUpRight,
   BarChart3,
   BriefcaseBusiness,
-  ChevronRight,
   Clock,
   ExternalLink,
   FileText,
@@ -88,24 +88,24 @@ function TodoGrid({ items }: { items: TodoItem[] }) {
       title="Antrean perlu diproses"
       description="Prioritaskan item bernilai lebih dari 0 agar pengiriman dan layanan tetap lancar."
       headingId="todo-heading"
-      bodyClassName="p-0"
+      bodyClassName="pt-0"
     >
-      <ul className="seller-queue-grid" data-cols="6">
+      <ul className="seller-queue-grid border-b border-border/80" data-cols="6">
         {items.map((t) => {
           const active = t.urgent && (t.value ?? 0) > 0;
           return (
-            <li key={t.label} className="bg-card">
+            <li key={t.label} className="bg-background">
               <Link
                 to={t.to}
                 className={cn(
-                  "group flex h-full min-h-[78px] flex-col justify-between gap-2 p-3 transition-colors hover:bg-surface active:bg-surface sm:min-h-[96px] sm:gap-2.5 sm:p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  active && "bg-destructive/[0.03] hover:bg-destructive/[0.06]",
+                  "group flex h-full min-h-[78px] flex-col justify-between gap-2 px-3.5 py-3.5 transition-colors hover:bg-surface/70 active:bg-surface sm:min-h-[96px] sm:gap-2.5 sm:px-4 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  active && "bg-destructive/[0.04] hover:bg-destructive/[0.07]",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={cn(
-                      "text-xl font-bold leading-none tabular-nums sm:text-2xl",
+                      "font-display text-xl font-semibold leading-none tracking-tight tabular-nums sm:text-2xl",
                       active ? "text-destructive" : "text-foreground",
                     )}
                   >
@@ -113,13 +113,15 @@ function TodoGrid({ items }: { items: TodoItem[] }) {
                   </span>
                   <t.icon
                     className={cn(
-                      "size-4 shrink-0",
-                      active ? "text-destructive" : "text-muted-foreground/70 group-hover:text-accent",
+                      "size-4 shrink-0 transition-colors",
+                      active
+                        ? "text-destructive"
+                        : "text-muted-foreground/70 group-hover:text-foreground",
                     )}
                     aria-hidden="true"
                   />
                 </div>
-                <span className="line-clamp-2 text-xs font-medium leading-snug text-muted-foreground group-hover:text-foreground">
+                <span className="line-clamp-2 text-xs font-medium leading-snug text-muted-foreground transition-colors group-hover:text-foreground">
                   {t.label}
                 </span>
               </Link>
@@ -182,12 +184,13 @@ function SellerOverview() {
   const s = data?.summary;
   if (!s) return <AdminError message="Ringkasan toko tidak tersedia." />;
 
-  const store = (storeQ.data as { store?: { name?: string; slug?: string; status?: string } } | undefined)
-    ?.store;
+  const store = (
+    storeQ.data as { store?: { name?: string; slug?: string; status?: string } } | undefined
+  )?.store;
   const counts = monitoringQ.data?.counts;
   const serviceCounts = serviceQ.data ? countServiceOrders(serviceQ.data.items ?? []) : null;
-  const inquiries = ((inquiriesQ.data as { items?: Array<{ status: string }> } | undefined)?.items ??
-    null) as Array<{ status: string }> | null;
+  const inquiries = ((inquiriesQ.data as { items?: Array<{ status: string }> } | undefined)
+    ?.items ?? null) as Array<{ status: string }> | null;
   const inv = (inventoryQ.data as { summary?: { out_of_stock: number } } | undefined)?.summary;
   const openChats = inquiries ? inquiries.filter((i) => i.status === "open").length : null;
 
@@ -242,25 +245,31 @@ function SellerOverview() {
   const activeSaleDays = s.trend.filter((d) => d.total > 0).length;
 
   const quickActions: Array<{ label: string; hint: string; icon: LucideIcon; to: string }> = [
-    { label: "Tambah produk", hint: "File atau kode digital", icon: PackagePlus, to: "/seller/produk/baru" },
-    { label: "Kelola jasa", hint: "Buat atau edit jasa", icon: BriefcaseBusiness, to: "/seller/jasa" },
+    {
+      label: "Tambah produk",
+      hint: "File atau kode digital",
+      icon: PackagePlus,
+      to: "/seller/produk/baru",
+    },
+    {
+      label: "Kelola jasa",
+      hint: "Buat atau edit jasa",
+      icon: BriefcaseBusiness,
+      to: "/seller/jasa",
+    },
     { label: "Tarik saldo", hint: "Pencairan ke rekening", icon: Wallet, to: "/seller/keuangan" },
     { label: "Ulasan toko", hint: "Pantau rating pembeli", icon: Star, to: "/seller/performa" },
   ];
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-8">
       <SellerPageHeader
         title="Ringkasan Toko"
         description="Pantau antrean operasional, arus pendapatan yang dilepas, dan kesehatan katalog toko Anda."
         badge={
           store?.status === "active" ? (
             urgentTotal > 0 ? (
-              <StatusPill
-                value="waiting"
-                kind="raw"
-                label={`${urgentTotal} item perlu ditindak`}
-              />
+              <StatusPill value="waiting" kind="raw" label={`${urgentTotal} item perlu ditindak`} />
             ) : (
               <StatusPill value="success" kind="raw" label="Antrean terkendali" />
             )
@@ -270,14 +279,14 @@ function SellerOverview() {
           store?.status === "active" ? (
             <div className="hidden items-center gap-2 lg:flex">
               {store.slug ? (
-                <Button asChild variant="outline" className="min-h-11">
+                <Button asChild variant="outline" className="min-h-11 rounded-lg">
                   <Link to="/toko/$slug" params={{ slug: store.slug }}>
                     <ExternalLink className="size-4" aria-hidden="true" />
                     Etalase
                   </Link>
                 </Button>
               ) : null}
-              <Button asChild className="min-h-11">
+              <Button asChild className="min-h-11 rounded-lg">
                 <Link to="/seller/produk/baru">
                   <PackagePlus className="size-4" aria-hidden="true" />
                   Tambah produk
@@ -307,14 +316,20 @@ function SellerOverview() {
           icon={Package}
           label="Produk tayang"
           value={`${s.productPublished}/${s.productTotal}`}
-          hint={s.productPending > 0 ? `${s.productPending} menunggu moderasi` : "Semua produk terproses"}
+          hint={
+            s.productPending > 0
+              ? `${s.productPending} menunggu moderasi`
+              : "Semua produk terproses"
+          }
           to="/seller/produk"
         />
         <SellerKpiCard
           icon={Star}
           label="Rating toko"
           value={s.ratingCount > 0 ? `${s.rating} / 5` : "Belum ada"}
-          hint={s.ratingCount > 0 ? `Dari ${s.ratingCount} ulasan pembeli` : "Menunggu ulasan pertama"}
+          hint={
+            s.ratingCount > 0 ? `Dari ${s.ratingCount} ulasan pembeli` : "Menunggu ulasan pertama"
+          }
           tone="warning"
           to="/seller/performa"
         />
@@ -322,7 +337,7 @@ function SellerOverview() {
 
       <TodoGrid items={todos} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <SellerSectionCard
           title="Pendapatan 30 hari terakhir"
           description="Menghitung pendapatan yang sudah dilepas ke saldo toko, bukan dana ditahan."
@@ -333,7 +348,7 @@ function SellerOverview() {
               <p className="text-[11px] font-medium text-muted-foreground">
                 Total 30 hari ({activeSaleDays} hari aktif)
               </p>
-              <p className="text-base font-bold tabular-nums text-foreground">
+              <p className="font-display text-base font-semibold tracking-tight tabular-nums text-foreground">
                 {formatRupiah(trendTotal30d)}
               </p>
             </div>
@@ -342,26 +357,31 @@ function SellerOverview() {
           <TrendChart data={s.trend} />
         </SellerSectionCard>
 
-        <div className="space-y-5">
-          <SellerSectionCard
-            title="Aksi cepat"
-            headingId="aksi-heading"
-            bodyClassName="p-2.5"
-          >
-            <ul className="grid grid-cols-2 gap-1.5">
+        <div className="space-y-8 lg:border-l lg:border-border/80 lg:pl-8">
+          <SellerSectionCard title="Aksi cepat" headingId="aksi-heading" bodyClassName="pt-0">
+            <ul className="divide-y divide-border/80">
               {quickActions.map((a) => (
                 <li key={a.label}>
                   <Link
                     to={a.to}
-                    className="flex min-h-[82px] flex-col justify-between gap-2 rounded-lg border border-transparent p-2.5 text-left transition-colors hover:border-border hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group flex min-h-12 items-center justify-between gap-3 py-2.5 text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="grid size-8 place-items-center rounded-lg bg-surface-selected text-accent">
-                      <a.icon className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-foreground">{a.label}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{a.hint}</p>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <a.icon
+                        className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
+                          {a.label}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">{a.hint}</p>
+                      </div>
                     </div>
+                    <ArrowUpRight
+                      className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </li>
               ))}
@@ -372,18 +392,21 @@ function SellerOverview() {
             title="Dana & inventaris"
             icon={ShieldCheck}
             headingId="dana-heading"
-            bodyClassName="p-0"
+            bodyClassName="pt-0"
             footer={
               <Link
                 to="/seller/keuangan"
-                className="flex min-h-11 items-center justify-between px-4 text-sm font-semibold text-accent transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="group inline-flex min-h-11 w-full items-center justify-between text-sm font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Buka saldo &amp; penarikan
-                <ChevronRight className="size-4" aria-hidden="true" />
+                <ArrowUpRight
+                  className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
               </Link>
             }
           >
-            <dl className="divide-y divide-border text-sm">
+            <dl className="divide-y divide-border/80 text-sm">
               {[
                 ["Ditahan (menunggu penerimaan)", formatRupiah(s.held)],
                 ["Cadangan refund", formatRupiah(s.reserved)],
@@ -391,7 +414,7 @@ function SellerOverview() {
                 ["Menunggu moderasi", s.productPending.toLocaleString("id-ID")],
                 ["Total terjual", s.soldCount.toLocaleString("id-ID")],
               ].map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <div key={label} className="flex items-center justify-between gap-3 py-2.5">
                   <dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
                   <dd className="font-semibold tabular-nums text-foreground">{value}</dd>
                 </div>

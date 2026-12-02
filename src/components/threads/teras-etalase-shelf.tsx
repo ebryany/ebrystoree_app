@@ -22,10 +22,7 @@ export function TerasEtalaseShelf() {
   });
 
   const featured = useMemo(() => {
-    const raw = [
-      ...(shelvesQ.data?.bestSellers ?? []),
-      ...(shelvesQ.data?.latest ?? []),
-    ];
+    const raw = [...(shelvesQ.data?.bestSellers ?? []), ...(shelvesQ.data?.latest ?? [])];
     const seen = new Set<string>();
     const unique: ShelfProduct[] = [];
     for (const item of raw) {
@@ -46,7 +43,10 @@ export function TerasEtalaseShelf() {
         <div className="mb-3 h-4 w-40 animate-pulse rounded bg-muted motion-reduce:animate-none" />
         <div className="grid grid-cols-2 gap-2.5">
           {[0, 1, 2, 3].map((idx) => (
-            <div key={idx} className="overflow-hidden rounded-xl border border-border bg-surface/50">
+            <div
+              key={idx}
+              className="overflow-hidden rounded-xl border border-border bg-surface/50"
+            >
               <div className="aspect-[4/3] animate-pulse bg-muted motion-reduce:animate-none" />
               <div className="space-y-2 p-2.5">
                 <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
@@ -83,11 +83,14 @@ export function TerasEtalaseShelf() {
   return (
     <section
       aria-labelledby="teras-etalase-heading"
-      className="border-b border-border/80 bg-surface/35 px-4 py-4 sm:px-5"
+      className="border-b border-border/75 bg-surface/35 px-4 py-4 sm:px-5"
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3.5 flex items-center justify-between gap-2">
         <div>
-          <h2 id="teras-etalase-heading" className="font-display text-sm font-bold text-foreground">
+          <h2
+            id="teras-etalase-heading"
+            className="font-display text-sm font-semibold tracking-tight text-foreground"
+          >
             Produk Digital Siap Beli
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -96,14 +99,14 @@ export function TerasEtalaseShelf() {
         </div>
         <Link
           to="/produk"
-          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-card px-3 text-xs font-semibold text-primary ring-1 ring-border/80 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>Semua</span>
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-3">
         {featured.map((product) => {
           const thumb = isRenderableImageUrl(product.thumbnail_url) ? product.thumbnail_url : null;
           const activePrice = product.discount_price ?? product.price;
@@ -114,7 +117,7 @@ export function TerasEtalaseShelf() {
           return (
             <article
               key={product.id}
-              className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/40"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-colors hover:border-foreground/25"
             >
               <Link
                 to="/produk/$slug"
@@ -127,28 +130,28 @@ export function TerasEtalaseShelf() {
                       src={optimizedMediaUrl(thumb, 360)}
                       alt={product.name}
                       loading="lazy"
-                      className="size-full object-cover"
+                      className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
                     />
                   ) : (
-                    <div className="grid size-full place-items-center text-primary/70">
+                    <div className="grid size-full place-items-center text-muted-foreground">
                       <Package className="size-7" aria-hidden="true" />
                     </div>
                   )}
                 </div>
-                <div className="px-2.5 pt-2">
+                <div className="px-3 pt-2.5">
                   <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
                     <Store className="size-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">{storeLabel}</span>
                   </p>
-                  <h3 className="mt-0.5 line-clamp-2 min-h-[2.25rem] text-xs font-semibold leading-snug text-foreground">
+                  <h3 className="mt-0.5 line-clamp-2 min-h-[2.25rem] font-display text-xs font-semibold leading-snug text-foreground">
                     {product.name}
                   </h3>
                 </div>
               </Link>
 
-              <div className="mt-auto px-2.5 pb-2.5 pt-1.5">
+              <div className="mt-auto px-3 pb-3 pt-1.5">
                 <div className="flex flex-wrap items-baseline gap-1.5">
-                  <span className="text-sm font-bold tabular-nums text-price">
+                  <span className="font-display text-sm font-semibold tabular-nums text-foreground">
                     {formatRupiah(activePrice)}
                   </span>
                   {hasDiscount ? (
@@ -178,7 +181,7 @@ export function TerasEtalaseShelf() {
                     });
                   }}
                   aria-label={`Beli cepat ${product.name}`}
-                  className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press mt-2.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ShoppingCart className="size-3.5" aria-hidden="true" />
                   <span>Beli cepat</span>

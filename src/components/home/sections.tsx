@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Brain,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
   Clock,
   CreditCard,
@@ -13,19 +14,23 @@ import {
   Layers,
   Network,
   Package,
+  Pause,
+  Play,
   Receipt,
   ShieldCheck,
   User,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 
 import founderAsset from "@/assets/founder-febryanus-tambing.png.asset.json";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+  ScrollHairline,
+  ScrollLineMask,
+  ScrollRevealItem,
+  ScrollRevealSection,
+} from "@/components/home/scroll-choreography";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const paths = [
   {
@@ -64,7 +69,10 @@ export function TwoPathSection() {
       </p>
       <div className="mt-6 grid gap-5 md:grid-cols-2">
         {paths.map((path) => (
-          <article key={path.title} className="rounded-2xl border border-border bg-card p-6 shadow-card">
+          <article
+            key={path.title}
+            className="rounded-2xl border border-border bg-card p-6 shadow-card"
+          >
             <span className="flex size-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
               <path.icon className="size-5" aria-hidden="true" />
             </span>
@@ -132,150 +140,290 @@ const trackingStates = [
 
 const toneClasses: Record<
   string,
-  { icon: string; badge: string; badgeText: string; card: string; title: string; note: string }
+  { icon: string; badge: string; card: string; title: string; note: string }
 > = {
   muted: {
     icon: "bg-muted text-muted-foreground",
-    badge: "bg-muted text-muted-foreground",
-    badgeText: "text-muted-foreground",
-    card: "bg-card border-border",
+    badge: "border border-border bg-surface text-muted-foreground",
+    card: "border-border bg-card",
     title: "text-foreground",
     note: "text-muted-foreground",
   },
   success: {
-    icon: "bg-success text-success-foreground",
-    badge: "bg-success/15 text-success",
-    badgeText: "text-success",
-    card: "bg-success/5 border-success/30",
+    icon: "bg-emerald-800 text-white dark:bg-success dark:text-success-foreground",
+    badge:
+      "border border-emerald-700/25 bg-emerald-700/12 text-emerald-900 dark:border-success/30 dark:bg-success/15 dark:text-success",
+    card: "border-emerald-700/35 bg-emerald-700/5 dark:border-success/35 dark:bg-success/10",
     title: "text-foreground",
-    note: "text-success/90",
+    note: "text-foreground/85",
   },
   warning: {
-    icon: "bg-warning text-warning-foreground",
-    badge: "bg-warning/15 text-warning",
-    badgeText: "text-warning",
-    card: "bg-warning/5 border-warning/30",
+    icon: "bg-amber-800 text-white dark:bg-warning dark:text-warning-foreground",
+    badge:
+      "border border-amber-700/30 bg-amber-500/15 text-amber-950 dark:border-warning/30 dark:bg-warning/15 dark:text-warning",
+    card: "border-amber-700/35 bg-amber-500/8 dark:border-warning/35 dark:bg-warning/10",
     title: "text-foreground",
-    note: "text-warning/90",
+    note: "text-foreground/85",
   },
   info: {
-    icon: "bg-info text-info-foreground",
-    badge: "bg-info/15 text-info",
-    badgeText: "text-info",
-    card: "bg-info/5 border-info/30",
+    icon: "bg-sky-800 text-white dark:bg-info dark:text-info-foreground",
+    badge:
+      "border border-sky-700/25 bg-sky-700/12 text-sky-900 dark:border-info/30 dark:bg-info/15 dark:text-info",
+    card: "border-sky-700/35 bg-sky-700/5 dark:border-info/35 dark:bg-info/10",
     title: "text-foreground",
-    note: "text-info/90",
+    note: "text-foreground/85",
   },
 };
 
 export function TrackingPreviewSection() {
   const [activeIndex, setActiveIndex] = useState(2);
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [userInteracted, setUserInteracted] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const reduced = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start 75%", "end 60%"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 26,
+    mass: 0.3,
+  });
+
+  useEffect(() => {
+    if (reduced || userInteracted || autoPlay) return;
+    return smoothScroll.on("change", (latest) => {
+      const idx = Math.min(
+        trackingStates.length - 1,
+        Math.max(0, Math.round(latest * (trackingStates.length - 1))),
+      );
+      setActiveIndex(idx);
+    });
+  }, [autoPlay, reduced, smoothScroll, userInteracted]);
+
+  useEffect(() => {
+    if (!autoPlay || reduced) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % trackingStates.length);
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [autoPlay, reduced]);
+
+  const activeState = trackingStates[activeIndex] ?? trackingStates[0];
+  const activeStyles = toneClasses[activeState.tone];
+  const progressRatio = activeIndex / Math.max(1, trackingStates.length - 1);
 
   return (
-    <section className="rounded-2xl border border-border bg-card shadow-[var(--elev-1)]">
-      <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-2 md:items-center lg:gap-10 lg:p-8">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Transparansi pesanan
-          </p>
-          <h2 className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl">
-            Pantau pesanan tanpa menebak-nebak
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Setiap perubahan status tercatat pada riwayat pesanan. Status diperbarui saat prosesnya
-            berubah, jadi kamu tidak perlu menanyakan kabar pesanan satu per satu.
-          </p>
-          <ul className="mt-5 space-y-2 text-sm text-muted-foreground">
-            <li className="flex gap-2">
-              <Receipt className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              Nomor pesanan, invoice, dan rincian biaya tersimpan di akun.
-            </li>
-            <li className="flex gap-2">
-              <FileCheck2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              Hasil pengerjaan dan catatan revisi tercatat per versi.
-            </li>
-          </ul>
-          <Button asChild className="mt-6 min-h-11 rounded-control">
-            <Link to="/dashboard">Buka pesanan saya</Link>
-          </Button>
-        </div>
+    <section
+      ref={sectionRef}
+      aria-labelledby="tracking-preview-heading"
+      className="border-t border-border pt-14 sm:pt-20"
+    >
+      <ScrollRevealSection>
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:items-start lg:gap-16">
+          <div className="min-w-0 lg:sticky lg:top-24">
+            <ScrollLineMask>
+              <h2
+                id="tracking-preview-heading"
+                className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.25rem]"
+              >
+                Pantau pesanan tanpa <span className="text-primary">menebak-nebak</span>
+              </h2>
+            </ScrollLineMask>
+            <ScrollRevealItem index={0} yOffset={20}>
+              <p className="mt-3.5 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                Setiap perubahan status tercatat pada riwayat pesanan. Status diperbarui saat
+                prosesnya berubah, jadi kamu tidak perlu menanyakan kabar pesanan satu per satu.
+              </p>
+            </ScrollRevealItem>
 
-        <div
-          className="relative rounded-xl border border-border bg-surface/65 p-4 sm:p-5"
-          role="region"
-          aria-label="Demo status pesanan"
-        >
-          <ol className="relative space-y-4">
-            {trackingStates.map((state, i) => {
-              const isActive = i === activeIndex;
-              const isPast = i < activeIndex;
-              const tone = isActive || isPast ? state.tone : "muted";
-              const styles = toneClasses[tone];
-              const isLast = i === trackingStates.length - 1;
+            <ScrollHairline delay={0.1} className="mt-7" />
 
-              return (
-                <li key={state.label} className="group relative">
-                  {!isLast ? (
-                    <span
-                      className={`absolute left-[27px] top-[52px] -bottom-4 w-0.5 rounded-full transition-colors duration-500 motion-reduce:transition-none ${
-                        isPast ? "bg-accent" : "bg-border"
-                      }`}
-                      aria-hidden="true"
-                    />
-                  ) : null}
+            <ScrollRevealItem index={1} yOffset={20} className="py-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+                  Tahap {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                  {String(trackingStates.length).padStart(2, "0")}
+                </span>
+                <span
+                  className={cn(
+                    "rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                    activeStyles.badge,
+                  )}
+                >
+                  {activeState.badge}
+                </span>
+              </div>
+
+              <div className="mt-3 h-1 overflow-hidden rounded-full bg-border">
+                <motion.div
+                  animate={{ scaleX: (activeIndex + 1) / trackingStates.length }}
+                  transition={
+                    reduced ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 28 }
+                  }
+                  style={{ transformOrigin: "left" }}
+                  className="h-full rounded-full bg-primary"
+                />
+              </div>
+
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeState.label}
+                  initial={reduced ? false : { opacity: 0.5, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduced ? undefined : { opacity: 0.5, y: -4 }}
+                  transition={reduced ? { duration: 0 } : { duration: 0.18 }}
+                  className="mt-3"
+                >
+                  <p className="font-display text-sm font-bold text-foreground">
+                    {activeState.label}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {activeState.note}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+            </ScrollRevealItem>
+
+            <ScrollHairline delay={0.16} />
+
+            <ScrollRevealItem index={2} yOffset={20}>
+              <ul className="mt-5 space-y-2.5 text-sm text-muted-foreground">
+                <li className="flex items-start gap-2.5">
+                  <Receipt className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>Nomor pesanan, invoice, dan rincian biaya tersimpan di akun.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <FileCheck2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>Hasil pengerjaan dan catatan revisi tercatat per versi.</span>
+                </li>
+              </ul>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Button asChild className="ebry-spring-lift min-h-11 rounded-control">
+                  <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
+                    Buka pesanan saya
+                    <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+
+                {!reduced ? (
                   <button
                     type="button"
-                    onClick={() => setActiveIndex(i)}
-                    className="flex w-full items-start gap-4 rounded-xl p-2 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-                    aria-pressed={isActive}
+                    onClick={() => {
+                      setUserInteracted(true);
+                      setAutoPlay((prev) => !prev);
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span
-                      className={`relative z-10 flex size-10 shrink-0 items-center justify-center rounded-xl ring-4 ring-card transition-all duration-300 motion-reduce:transition-none ${styles.icon} ${
-                        isActive ? "scale-110 shadow-lifted" : "shadow-card"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      <state.icon className="size-5" />
-                    </span>
-
-                    <div
-                      className={`flex-1 rounded-xl border p-4 transition-all duration-300 motion-reduce:transition-none ${
-                        isActive
-                          ? `${styles.card} shadow-lifted`
-                          : "border-transparent bg-transparent group-hover:border-border group-hover:bg-surface/60"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className={`text-sm font-semibold ${isActive ? styles.title : "text-foreground"}`}>
-                          {state.label}
-                        </p>
-                        <span
-                          className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                            isActive ? styles.badge : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {isActive ? state.badge : isPast ? "Lewat" : "Berikutnya"}
-                        </span>
-                      </div>
-                      <p
-                        className={`mt-1 text-xs transition-colors ${
-                          isActive ? styles.note : "text-muted-foreground"
-                        }`}
-                      >
-                        {state.note}
-                      </p>
-                    </div>
+                    {autoPlay ? (
+                      <>
+                        <Pause className="size-3.5 text-primary" aria-hidden="true" />
+                        <span>Jeda simulasi</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="size-3.5 text-primary" aria-hidden="true" />
+                        <span>Putar simulasi</span>
+                      </>
+                    )}
                   </button>
-                </li>
-              );
-            })}
-          </ol>
+                ) : null}
+              </div>
+            </ScrollRevealItem>
+          </div>
 
-          <p className="mt-4 text-center text-xs text-muted-foreground md:hidden">
-            Ketuk langkah untuk melihat detail status.
-          </p>
+          <div className="relative" role="region" aria-label="Demo status pesanan">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-10 left-[19px] top-10 w-px bg-border"
+            />
+            <motion.span
+              aria-hidden="true"
+              animate={{ scaleY: progressRatio }}
+              transition={
+                reduced ? { duration: 0 } : { type: "spring", stiffness: 220, damping: 28 }
+              }
+              style={{ transformOrigin: "top" }}
+              className="pointer-events-none absolute bottom-10 left-[19px] top-10 w-0.5 rounded-full bg-primary"
+            />
+
+            <ol className="relative divide-y divide-border/70">
+              {trackingStates.map((state, i) => {
+                const isActive = i === activeIndex;
+                const isPast = i < activeIndex;
+                const tone = isActive || isPast ? state.tone : "muted";
+                const styles = toneClasses[tone];
+
+                return (
+                  <li key={state.label} className="group relative">
+                    <ScrollRevealItem index={i} stepDelay={0.075} yOffset={24}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserInteracted(true);
+                          setAutoPlay(false);
+                          setActiveIndex(i);
+                        }}
+                        className="flex w-full items-start gap-4 py-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        aria-pressed={isActive}
+                      >
+                        <span
+                          className={cn(
+                            "relative z-10 mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full ring-4 ring-background transition-transform duration-200 motion-reduce:transition-none",
+                            styles.icon,
+                            isActive ? "scale-105" : "",
+                          )}
+                          aria-hidden="true"
+                        >
+                          <state.icon className="size-4" />
+                        </span>
+
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <p
+                              className={cn(
+                                "font-display text-sm font-bold transition-colors sm:text-base",
+                                isActive
+                                  ? "text-foreground"
+                                  : "text-foreground/75 group-hover:text-foreground",
+                              )}
+                            >
+                              {state.label}
+                            </p>
+                            <span
+                              className={cn(
+                                "shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                                isActive ? styles.badge : "text-muted-foreground",
+                              )}
+                            >
+                              {isActive ? state.badge : isPast ? "Lewat" : "Berikutnya"}
+                            </span>
+                          </div>
+                          <p
+                            className={cn(
+                              "mt-1 text-xs leading-relaxed sm:text-sm",
+                              isActive ? styles.note : "text-muted-foreground",
+                            )}
+                          >
+                            {state.note}
+                          </p>
+                        </div>
+                      </button>
+                    </ScrollRevealItem>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <p className="mt-3 text-center text-xs text-muted-foreground md:hidden">
+              Ketuk langkah untuk melihat detail status.
+            </p>
+          </div>
         </div>
-      </div>
+      </ScrollRevealSection>
     </section>
   );
 }
@@ -307,14 +455,22 @@ export function TrustSection() {
   return (
     <section className="border-y border-border bg-surface">
       <div className="mx-auto w-full max-w-6xl px-4 py-16">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Keamanan transaksi</p>
-        <h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Kenapa lewat Ebrystore</h2>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
+          Keamanan transaksi
+        </p>
+        <h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+          Kenapa lewat Ebrystore
+        </h2>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Standar kerja yang sama kami terapkan pada setiap pesanan, dari pembayaran sampai serah terima.
+          Standar kerja yang sama kami terapkan pada setiap pesanan, dari pembayaran sampai serah
+          terima.
         </p>
         <div className="mt-8 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2">
           {trustPoints.map((point) => (
-            <article key={point.title} className="flex gap-4 bg-card p-6 transition-colors hover:bg-surface-raised">
+            <article
+              key={point.title}
+              className="flex gap-4 bg-card p-6 transition-colors hover:bg-surface-raised"
+            >
               <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-surface-selected text-accent">
                 <point.icon className="size-5" aria-hidden="true" strokeWidth={1.75} />
               </span>
@@ -358,45 +514,90 @@ const faqs = [
 ];
 
 export function FaqSection() {
+  const detailsRefs = useRef<Array<HTMLDetailsElement | null>>([]);
+  const [allExpanded, setAllExpanded] = useState(false);
+
+  function syncExpandedState() {
+    const items = detailsRefs.current.filter((el): el is HTMLDetailsElement => el !== null);
+    setAllExpanded(items.length > 0 && items.every((el) => el.open));
+  }
+
+  function toggleAll() {
+    const next = !allExpanded;
+    for (const el of detailsRefs.current) {
+      if (el) el.open = next;
+    }
+    setAllExpanded(next);
+  }
+
   return (
-    <section
-      aria-labelledby="faq-heading"
-      className="rounded-2xl border border-border bg-card p-5 shadow-[var(--elev-1)] sm:p-7"
-    >
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)] lg:items-start lg:gap-10">
-        <div>
-          <h2
-            id="faq-heading"
-            className="font-display text-xl font-bold tracking-tight sm:text-2xl"
-          >
-            Pertanyaan yang sering muncul
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Ringkasan aturan pembayaran, unduhan produk digital, revisi jasa, dan kebijakan refund.
-          </p>
-          <p className="mt-4 text-sm text-muted-foreground">
-            Belum terjawab?{" "}
-            <Link
-              to="/bantuan"
-              className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Buka pusat bantuan
-            </Link>
-          </p>
+    <section aria-labelledby="faq-heading" className="border-t border-border pt-14 sm:pt-20">
+      <ScrollRevealSection>
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.45fr)] lg:items-start lg:gap-16">
+          <div className="min-w-0 lg:sticky lg:top-24">
+            <ScrollLineMask>
+              <h2
+                id="faq-heading"
+                className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl"
+              >
+                Pertanyaan yang sering muncul
+              </h2>
+            </ScrollLineMask>
+            <ScrollRevealItem index={0} yOffset={20}>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                Ringkasan aturan pembayaran QRIS dan Saldo, unduhan produk digital, escrow jasa, dan
+                kebijakan refund.
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  aria-expanded={allExpanded}
+                  className="inline-flex min-h-11 items-center rounded-control border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {allExpanded ? "Tutup semua" : "Buka semua"}
+                </button>
+                <Link
+                  to="/bantuan"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Buka pusat bantuan
+                </Link>
+              </div>
+            </ScrollRevealItem>
+          </div>
+
+          {/* Non-exclusive native <details> accordion terbuka langsung di atas kanvas */}
+          <div>
+            <ScrollHairline delay={0.08} />
+            <div className="divide-y divide-border border-b border-border">
+              {faqs.map((faq, idx) => (
+                <ScrollRevealItem key={faq.q} index={idx + 1} stepDelay={0.055} yOffset={18}>
+                  <details
+                    ref={(el) => {
+                      detailsRefs.current[idx] = el;
+                    }}
+                    onToggle={syncExpandedState}
+                    className="ebry-faq-details group"
+                  >
+                    <summary className="flex min-h-13 cursor-pointer items-center gap-3 py-4 text-left text-sm font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:text-[15px]">
+                      <ChevronRight
+                        className="ebry-faq-chevron size-4 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 leading-snug">{faq.q}</span>
+                    </summary>
+                    <div className="pb-4 pl-7 text-sm leading-relaxed text-muted-foreground">
+                      {faq.a}
+                    </div>
+                  </details>
+                </ScrollRevealItem>
+              ))}
+            </div>
+          </div>
         </div>
-        <Accordion type="single" collapsible>
-          {faqs.map((faq) => (
-            <AccordionItem key={faq.q} value={faq.q}>
-              <AccordionTrigger className="min-h-11 text-left text-sm font-semibold">
-                {faq.q}
-              </AccordionTrigger>
-              <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
-                {faq.a}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      </div>
+      </ScrollRevealSection>
     </section>
   );
 }
@@ -417,7 +618,11 @@ export function FinalCtaSection() {
           </p>
         </div>
         <div className="relative mt-6 flex shrink-0 flex-col gap-3 sm:mt-0 sm:flex-row">
-          <Button asChild size="lg" className="bg-primary-foreground text-primary hover:bg-primary-foreground/90">
+          <Button
+            asChild
+            size="lg"
+            className="bg-primary-foreground text-primary hover:bg-primary-foreground/90"
+          >
             <Link to="/auth">Buat akun</Link>
           </Button>
           <Button
@@ -448,14 +653,16 @@ export function FounderSection() {
           <div className="relative h-72 bg-surface lg:h-auto">
             <img
               src={founderAsset.url}
-              alt="Febryanus Tambing — Founder Ebrystore"
+              alt="Febryanus Tambing, Founder Ebrystore"
               className="absolute inset-0 size-full object-cover"
               loading="lazy"
               decoding="async"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent lg:bg-gradient-to-r" />
             <div className="absolute bottom-4 left-4 text-white lg:bottom-6 lg:left-6">
-              <p className="text-xs font-semibold uppercase tracking-wider text-white/80">Founder</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
+                Founder
+              </p>
               <p className="mt-1 text-lg font-bold">Febryanus Tambing</p>
             </div>
           </div>
@@ -469,8 +676,8 @@ export function FounderSection() {
               Dibangun oleh praktisi teknologi
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Ebrystore dikembangkan dengan standar rekayasa perangkat lunak, analisis jaringan,
-              dan pendekatan AI untuk memastikan setiap transaksi produk digital dan layanan
+              Ebrystore dikembangkan dengan standar rekayasa perangkat lunak, analisis jaringan, dan
+              pendekatan AI untuk memastikan setiap transaksi produk digital dan layanan
               pendampingan akademik berjalan aman, transparan, dan terukur.
             </p>
 

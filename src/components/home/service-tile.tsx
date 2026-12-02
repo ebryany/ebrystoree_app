@@ -22,7 +22,7 @@ export function ServiceTile({ item }: { item: PublicMarketplaceService }) {
   const categoryLabel = formatCategoryLabel(item.category.name);
 
   return (
-    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--elev-1)] transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-[var(--elev-2)] focus-within:border-primary/40 motion-reduce:transition-none">
+    <article className="ebry-spring-lift group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--elev-1)] transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-[var(--elev-2)] focus-within:border-primary/40 motion-reduce:transition-none">
       <div className="relative aspect-[16/10] overflow-hidden border-b border-border/60 bg-surface-selected">
         {cover ? (
           <img

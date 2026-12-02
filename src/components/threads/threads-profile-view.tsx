@@ -64,6 +64,8 @@ import { ThreadComposerModal } from "./thread-composer";
 import { ThreadCommerceCard } from "./thread-commerce-card";
 import { ThreadImageLightbox } from "./thread-lightbox";
 import { ThreadShareModal } from "./thread-share-card";
+import { SocialCustomBadgeChips, SocialVerificationBadge } from "./social-verification-badge";
+import { SocialVerificationRequestDialog } from "./social-verification-request-dialog";
 import { ThreadsProfileEditor } from "./threads-profile-editor";
 
 type ProfileTab = "threads" | "replies" | "reels" | "catalog" | "bookmarks";
@@ -99,12 +101,15 @@ export function ThreadsProfileView({
   const [isFollowed, setIsFollowed] = useState(creator.isFollowedByMe);
   const [followersCount, setFollowersCount] = useState(creator.followersCount);
   const [editOpen, setEditOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [topupOpen, setTopupOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ThreadPostItem | null>(null);
   const [quoteTarget, setQuoteTarget] = useState<ThreadPostItem | null>(null);
   const [sharePost, setSharePost] = useState<ThreadPostItem | null>(null);
-  const [lightbox, setLightbox] = useState<{ items: SocialMediaItem[]; index: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{ items: SocialMediaItem[]; index: number } | null>(
+    null,
+  );
   const [openingChat, setOpeningChat] = useState(false);
   const [copiedBio, setCopiedBio] = useState(false);
 
@@ -185,7 +190,8 @@ export function ThreadsProfileView({
           scheduleProfileRefresh();
           if (
             payload.eventType === "INSERT" &&
-            typeof row.parent_id === "string" && typeof row.id === "string"
+            typeof row.parent_id === "string" &&
+            typeof row.id === "string"
           ) {
             dispatchThreadsReplyLive({
               parentId: row.parent_id,
@@ -256,7 +262,9 @@ export function ThreadsProfileView({
       toast.error(res.error);
       return;
     }
-    toast.success(res.following ? `Mengikuti @${creator.handle}` : `Berhenti mengikuti @${creator.handle}`);
+    toast.success(
+      res.following ? `Mengikuti @${creator.handle}` : `Berhenti mengikuti @${creator.handle}`,
+    );
     onRefresh?.();
   }
 
@@ -364,143 +372,224 @@ export function ThreadsProfileView({
   };
 
   const [failedBanner, setFailedBanner] = useState<string | null>(null);
-  const banner = isRenderableImageUrl(creator.bannerUrl) && failedBanner !== creator.bannerUrl ? creator.bannerUrl : null;
+  const banner =
+    isRenderableImageUrl(creator.bannerUrl) && failedBanner !== creator.bannerUrl
+      ? creator.bannerUrl
+      : null;
   const catalogCount = products.length + services.length;
 
   const tabs: Array<{ id: ProfileTab; label: string }> = creator.isSelf
     ? [
-      { id: "threads", label: "Kiriman" },
-      { id: "replies", label: "Balasan" },
-      { id: "reels", label: "Klip" },
-      ...(catalogCount > 0 ? [{ id: "catalog" as const, label: "Etalase" }] : []),
-      { id: "bookmarks", label: "Tersimpan" },
-    ]
+        { id: "threads", label: "Kiriman" },
+        { id: "replies", label: "Balasan" },
+        { id: "reels", label: "Klip" },
+        ...(catalogCount > 0 ? [{ id: "catalog" as const, label: "Etalase" }] : []),
+        { id: "bookmarks", label: "Tersimpan" },
+      ]
     : [
-      { id: "threads", label: "Kiriman" },
-      { id: "replies", label: "Balasan" },
-      { id: "reels", label: "Klip" },
-      { id: "catalog", label: `Etalase${catalogCount > 0 ? ` (${catalogCount})` : ""}` },
-    ];
+        { id: "threads", label: "Kiriman" },
+        { id: "replies", label: "Balasan" },
+        { id: "reels", label: "Klip" },
+        { id: "catalog", label: `Etalase${catalogCount > 0 ? ` (${catalogCount})` : ""}` },
+      ];
 
   return (
-    <div className="mx-auto w-full max-w-[640px]">
-      {/* Elevated Meta Threads Profile Column (edge-to-edge on mobile, rounded-3xl on desktop) */}
-      <div className="threads-stage-column -mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-[28px] sm:border">
-        {/* Authentic Meta Threads Profile Header */}
-        <header className="px-5 pb-4 sm:px-6">
-          {banner || creator.isSelf ? (
-            <div className="relative -mx-5 aspect-[3/1] max-h-52 border-b border-border bg-surface-selected sm:-mx-6">
-              {banner ? <img src={banner} alt="" className="size-full object-cover" referrerPolicy="no-referrer" onError={() => setFailedBanner(banner)} /> : null}
-              {creator.isSelf ? (
-                <button type="button" onClick={() => setEditOpen(true)} className="absolute right-3 top-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring">
-                  <ImagePlus className="size-4" aria-hidden="true" /> {banner ? "Edit banner" : "Tambah banner"}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          <div className={cn("flex items-start justify-between gap-4", banner || creator.isSelf ? "pt-4" : "pt-6")}>
-            <div className="min-w-0 flex-1 pt-0.5">
-              <div className="flex items-center gap-1.5">
-                <h1 className="truncate font-display text-[23px] font-extrabold leading-tight tracking-tight text-foreground sm:text-[26px]">
-                  {creator.displayName}
-                </h1>
-                {creator.verifiedStore ? (
-                  <BadgeCheck
-                    className="size-5 shrink-0 text-accent"
-                    aria-label="Kreator dan toko terverifikasi"
-                  />
-                ) : null}
-              </div>
+    <div
+      className={cn(
+        "min-w-0 w-full",
+        creator.isSelf ? "flex-1 max-w-[680px]" : "mx-auto max-w-[640px]",
+      )}
+    >
+      {/* Elevated Meta Threads / Apple iOS Profile Column */}
+      <div
+        className={cn(
+          "threads-stage-column overflow-hidden border-y sm:rounded-[28px] sm:border",
+          !creator.isSelf && "-mx-4 sm:mx-0",
+        )}
+      >
+        {/* Full-bleed 100% width banner (di luar padding header agar tidak pernah terpotong di kanan) */}
+        {banner || creator.isSelf ? (
+          <div className="ebry-saas-hero-wash relative h-36 w-full overflow-hidden border-b border-border/75 bg-surface/90 sm:h-44">
+            {banner ? (
+              <img
+                src={banner}
+                alt=""
+                className="block size-full object-cover object-center"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedBanner(banner)}
+              />
+            ) : null}
+            {creator.isSelf ? (
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className="ios-glass-bar ios-press absolute right-3.5 top-3.5 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/80 px-3.5 text-xs font-semibold text-foreground hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ImagePlus className="size-3.5 text-primary" aria-hidden="true" />
+                <span>{banner ? "Edit banner" : "Tambah banner"}</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span className="text-[14.5px] font-medium text-foreground/90">
-                  {creator.handle}
+        {/* Authentic Apple iOS x Social Profile Header */}
+        <header className="px-5 pb-4 sm:px-6">
+          <div
+            className={cn(
+              "flex items-end justify-between gap-4",
+              banner || creator.isSelf ? "-mt-10 sm:-mt-11" : "pt-6",
+            )}
+          >
+            {creator.isSelf ? (
+              <button
+                type="button"
+                aria-label="Edit foto profil"
+                className="ios-press relative shrink-0 rounded-full ring-4 ring-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => setEditOpen(true)}
+              >
+                <AuthorAvatar
+                  authorId={creator.id}
+                  displayName={creator.displayName}
+                  avatarUrl={creator.avatarUrl}
+                  size="profile"
+                />
+                <span className="absolute bottom-0 right-0 grid size-7 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground">
+                  <Pencil className="size-3.5" aria-hidden="true" />
                 </span>
-                <span className="rounded-full bg-foreground/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  ebrystore.my.id
-                </span>
-              </div>
-            </div>
+              </button>
+            ) : (
+              <span className="shrink-0 rounded-full ring-4 ring-card">
+                <AuthorAvatar
+                  authorId={creator.id}
+                  displayName={creator.displayName}
+                  avatarUrl={creator.avatarUrl}
+                  size="profile"
+                />
+              </span>
+            )}
 
             {creator.isSelf ? (
-              <button type="button" aria-label="Edit foto profil" className="relative shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setEditOpen(true)}>
-                <AuthorAvatar authorId={creator.id} displayName={creator.displayName} avatarUrl={creator.avatarUrl} size="profile" />
-                <span className="absolute bottom-0 right-0 grid size-7 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"><Pencil className="size-3.5" aria-hidden="true" /></span>
-              </button>
-            ) : <AuthorAvatar authorId={creator.id} displayName={creator.displayName} avatarUrl={creator.avatarUrl} size="profile" />}
+              <div className="flex items-center gap-1.5 pb-1">
+                <button
+                  type="button"
+                  onClick={() => setVerifyOpen(true)}
+                  aria-label="Verifikasi Centang Biru"
+                  className="ios-press inline-flex h-10 items-center gap-1.5 rounded-full border border-sky-200/90 bg-sky-50/85 px-3 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <BadgeCheck className="size-4 fill-sky-500 text-white" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {creator.verificationTier && creator.verificationTier !== "none"
+                      ? "Terverifikasi"
+                      : "Verifikasi"}
+                  </span>
+                </button>
+                <Link
+                  to="/dashboard/pengaturan"
+                  aria-label="Pengaturan akun"
+                  className="ios-press grid size-10 place-items-center rounded-full border border-border/80 bg-surface/75 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Settings className="size-4" aria-hidden="true" />
+                </Link>
+              </div>
+            ) : null}
           </div>
 
-          {/* Crisp Threads Bio */}
+          <div className="mt-3 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h1 className="truncate font-display text-[22px] font-bold leading-tight tracking-tight text-foreground sm:text-[25px]">
+                {creator.displayName}
+              </h1>
+              <SocialVerificationBadge
+                tier={creator.verificationTier}
+                label={creator.verificationLabel}
+                size="lg"
+              />
+              {creator.verifiedStore &&
+              (!creator.verificationTier || creator.verificationTier === "none") ? (
+                <BadgeCheck
+                  className="size-5 shrink-0 text-primary"
+                  aria-label="Kreator dan toko terverifikasi"
+                />
+              ) : null}
+            </div>
+
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-muted-foreground">@{creator.handle}</span>
+              <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                ebrystore.my.id
+              </span>
+              {creator.verificationTier === "ebrystore_official" ||
+              creator.verificationTier === "official_brand" ? (
+                <SocialVerificationBadge
+                  tier={creator.verificationTier}
+                  label={creator.verificationLabel}
+                  size="xs"
+                  showLabel
+                />
+              ) : null}
+            </div>
+            <SocialCustomBadgeChips badges={creator.customBadges} className="mt-2" />
+          </div>
+
+          {/* Crisp Bio */}
           {creator.bio ? (
-            <p className="mt-3.5 whitespace-pre-line text-[15px] leading-[1.46] text-foreground">
+            <p className="mt-3 whitespace-pre-line text-[15px] leading-[1.5] text-foreground [text-wrap:pretty]">
               {creator.bio}
             </p>
           ) : creator.isSelf ? (
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="mt-3 text-sm text-muted-foreground hover:text-foreground"
+              className="mt-2.5 text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               + Tambahkan bio singkat agar kreator dan pembeli mengenal Anda
             </button>
           ) : null}
 
-          {/* Followers & Store link row (exact Threads subtle grey metadata row) */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[14px] text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="tabular-nums">
-                <strong className="font-semibold text-foreground">{followersCount}</strong> pengikut
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                <strong className="font-semibold text-foreground">{creator.followingCount}</strong>{" "}
-                mengikuti
-              </span>
-              {creator.verifiedStore ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <Link
-                    to="/toko/$slug"
-                    params={{ slug: creator.verifiedStore.slug }}
-                    className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
-                  >
-                    <Store className="size-3.5" aria-hidden="true" />
-                    <span>{creator.verifiedStore.name}</span>
-                  </Link>
-                </>
-              ) : null}
-            </div>
-
-            {creator.isSelf ? (
-              <Link
-                to="/dashboard/pengaturan"
-                aria-label="Pengaturan akun"
-                className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-              >
-                <Settings className="size-4" aria-hidden="true" />
-              </Link>
+          {/* Followers & Store link row */}
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-muted-foreground">
+            <span className="tabular-nums">
+              <strong className="font-semibold text-foreground">{followersCount}</strong> pengikut
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">
+              <strong className="font-semibold text-foreground">{creator.followingCount}</strong>{" "}
+              mengikuti
+            </span>
+            {creator.verifiedStore ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link
+                  to="/toko/$slug"
+                  params={{ slug: creator.verifiedStore.slug }}
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  <Store className="size-3.5" aria-hidden="true" />
+                  <span>{creator.verifiedStore.name}</span>
+                </Link>
+              </>
             ) : null}
           </div>
 
-          {/* Full-width Meta Threads 2-Button Action Row */}
+          {/* Apple iOS Capsule Action Row */}
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             {creator.isSelf ? (
               <>
                 <button
                   type="button"
                   onClick={() => setEditOpen(true)}
-                  className="inline-flex min-h-10 items-center justify-center rounded-xl border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press inline-flex min-h-10 items-center justify-center rounded-full border border-border/85 bg-surface/65 px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Edit profil
                 </button>
                 <button
                   type="button"
                   onClick={handleShareProfile}
-                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-border/85 bg-surface/65 px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {copiedBio ? (
                     <>
-                      <Check className="size-4 text-accent" aria-hidden="true" />
+                      <Check className="size-4 text-primary" aria-hidden="true" />
                       <span>Tersalin</span>
                     </>
                   ) : (
@@ -517,10 +606,10 @@ export function ThreadsProfileView({
                   type="button"
                   onClick={() => void handleFollowToggle()}
                   className={cn(
-                    "inline-flex min-h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "ios-press inline-flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isFollowed
-                      ? "border border-border bg-transparent text-foreground hover:bg-foreground/[0.04]"
-                      : "bg-foreground text-background hover:opacity-90",
+                      ? "border border-border/85 bg-surface/65 text-foreground hover:bg-surface"
+                      : "bg-primary text-primary-foreground hover:opacity-95",
                   )}
                 >
                   {isFollowed ? "Mengikuti" : "Ikuti"}
@@ -530,12 +619,12 @@ export function ThreadsProfileView({
                     type="button"
                     disabled={openingChat}
                     onClick={() => void handleChatCreator()}
-                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-foreground/[0.04] disabled:opacity-60"
+                    className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-border/85 bg-surface/65 px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface disabled:opacity-60"
                   >
                     {openingChat ? (
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                     ) : (
-                      <MessageCircle className="size-4 text-accent" aria-hidden="true" />
+                      <MessageCircle className="size-4 text-primary" aria-hidden="true" />
                     )}
                     <span>Chat Toko</span>
                   </button>
@@ -543,7 +632,7 @@ export function ThreadsProfileView({
                   <button
                     type="button"
                     onClick={handleShareProfile}
-                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-foreground/[0.04]"
+                    className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-border/85 bg-surface/65 px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
                   >
                     <Copy className="size-4" aria-hidden="true" />
                     <span>Salin Bio</span>
@@ -553,36 +642,36 @@ export function ThreadsProfileView({
             )}
           </div>
 
-          {/* Sleek Single-Line Marketplace Utility Strip (ONLY on own profile, zero bulky boxes) */}
+          {/* Compact Wallet & Orders Pills (< xl only karena di xl+ sudah tampil di panel kanan) */}
           {creator.isSelf && isAuthenticated ? (
-            <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-0.5">
+            <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:hidden">
               <button
                 type="button"
                 onClick={() => setTopupOpen(true)}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.05] px-3 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.09]"
+                className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-selected"
               >
-                <Wallet className="size-3.5 text-accent" aria-hidden="true" />
+                <Wallet className="size-3.5 text-primary" aria-hidden="true" />
                 <span className="tabular-nums">{formatRupiah(creditQ.data?.balance ?? 0)}</span>
                 <Plus className="size-3 text-muted-foreground" aria-hidden="true" />
               </button>
               <Link
                 to="/dashboard/pesanan"
                 search={{ filter: "all" }}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.05] px-3 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.09]"
+                className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-selected"
               >
                 <ReceiptText className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 <span>{summaryQ.data?.activeOrders ?? 0} Pesanan</span>
               </Link>
               <Link
                 to="/dashboard/produk-saya"
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.05] px-3 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.09]"
+                className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-selected"
               >
                 <Package className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 <span>{summaryQ.data?.entitlements ?? 0} Produk</span>
               </Link>
               <Link
                 to="/seller"
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent/12 px-3 text-xs font-semibold text-accent transition-colors hover:bg-accent/20"
+                className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/18"
               >
                 <Store className="size-3.5" aria-hidden="true" />
                 <span>{creator.verifiedStore ? "Kelola Toko" : "Buka Toko"}</span>
@@ -591,37 +680,45 @@ export function ThreadsProfileView({
           ) : null}
         </header>
 
-        {/* Full-Width Equal Teras Profile Tabs */}
-        <nav
-          role="tablist"
-          aria-label="Tab profil Teras"
-          className="grid border-b border-border/80"
-          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
-        >
-          {tabs.map((t) => {
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  "threads-tab min-h-12 text-center text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </nav>
+        {/* Apple iOS Segmented Profile Tabs */}
+        <div className="border-y border-border/75 px-4 py-2 sm:px-5">
+          <nav
+            role="tablist"
+            aria-label="Tab profil Teras"
+            className="grid gap-1 rounded-full bg-surface/90 p-1"
+            style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+          >
+            {tabs.map((t) => {
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "teras-tab-btn ios-press min-h-9 rounded-full text-center text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "bg-card text-foreground shadow-[0_1px_4px_oklch(0.18_0.03_205/12%)] dark:bg-surface-selected"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
         {/* Quick Compose bar at top of own "Utas" tab (authentic Threads own-profile UX!) */}
         {creator.isSelf && tab === "threads" ? (
           <div className="flex items-center gap-3 border-b border-border/75 px-5 py-3.5">
-            <AuthorAvatar authorId={creator.id} displayName={creator.displayName} avatarUrl={creator.avatarUrl} />
+            <AuthorAvatar
+              authorId={creator.id}
+              displayName={creator.displayName}
+              avatarUrl={creator.avatarUrl}
+            />
             <button
               type="button"
               onClick={() => {
@@ -694,7 +791,10 @@ export function ThreadsProfileView({
         ) : tab === "replies" ? (
           replies.length === 0 ? (
             <div className="py-14 text-center">
-              <MessageCircle className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
+              <MessageCircle
+                className="mx-auto size-6 text-muted-foreground/60"
+                aria-hidden="true"
+              />
               <p className="mt-2.5 text-sm font-semibold text-foreground">Belum ada balasan</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Balasan yang dikirim pada utas orang lain akan tampil di sini.
@@ -723,7 +823,9 @@ export function ThreadsProfileView({
           ) : (bookmarksQ.data?.items?.length ?? 0) === 0 ? (
             <div className="py-14 text-center">
               <Bookmark className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
-              <p className="mt-2.5 text-sm font-semibold text-foreground">Belum ada utas tersimpan</p>
+              <p className="mt-2.5 text-sm font-semibold text-foreground">
+                Belum ada utas tersimpan
+              </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Simpan utas atau referensi produk menarik untuk dibaca lagi nanti.
               </p>
@@ -731,12 +833,7 @@ export function ThreadsProfileView({
           ) : (
             <div>
               {(bookmarksQ.data?.items ?? []).map((post) => (
-                <ThreadCard
-                  key={post.id}
-                  post={post}
-                  actions={actions}
-                  viewer={creator}
-                />
+                <ThreadCard key={post.id} post={post} actions={actions} viewer={creator} />
               ))}
             </div>
           )
@@ -775,13 +872,12 @@ export function ThreadsProfileView({
         )}
       </div>
 
-      {/* Edit Profile Modal (own profile) */}
+      {/* Edit Profile & Verification Request Modals (own profile) */}
       {creator.isSelf ? (
-        <ThreadsProfileEditor
-          open={editOpen}
-          onOpenChange={setEditOpen}
-          creator={creator}
-        />
+        <>
+          <ThreadsProfileEditor open={editOpen} onOpenChange={setEditOpen} creator={creator} />
+          <SocialVerificationRequestDialog open={verifyOpen} onOpenChange={setVerifyOpen} />
+        </>
       ) : null}
 
       {/* Topup Dialog (own profile) */}

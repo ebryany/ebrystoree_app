@@ -50,12 +50,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/pesanan/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Pesanan — Ebrystore" },
+      { title: "Detail Pesanan | Ebrystore" },
       {
         name: "description",
         content: "Rincian pesanan, instruksi pembayaran, dan riwayat status pesanan Ebrystore.",
       },
-      { property: "og:title", content: "Detail Pesanan — Ebrystore" },
+      { property: "og:title", content: "Detail Pesanan | Ebrystore" },
       { property: "og:description", content: "Rincian pesanan dan pembayaran Anda." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -298,23 +298,23 @@ function DetailPesanan() {
   const showMethodSwitch = manualEligible && qrisEnabled;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <header className="min-w-0">
+    <div className="space-y-7 sm:space-y-8">
+      <header className="min-w-0 border-b border-border/80 pb-5">
         <Link
           to="/dashboard/pesanan"
           search={{ filter: "all" }}
-          className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Daftar pesanan
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="min-w-0 break-all font-display text-xl font-bold tracking-tight sm:text-2xl">
+          <h1 className="min-w-0 break-all font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
             {order.order_number}
           </h1>
           <StatusPill value={order.status} kind="order" />
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-sm text-muted-foreground">
           Dibuat{" "}
           {new Date(order.created_at).toLocaleString("id-ID", {
             dateStyle: "medium",
@@ -336,16 +336,13 @@ function DetailPesanan() {
         />
       ) : null}
 
-      <div className="grid min-w-0 gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-        <div className="min-w-0 space-y-5 sm:space-y-6">
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-10">
+        <div className="min-w-0 space-y-8">
           {canPay ? (
-            <section
-              aria-labelledby="pay-title"
-              className="rounded-2xl border border-border bg-card p-4 sm:p-6"
-            >
-              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+            <section aria-labelledby="pay-title" className="min-w-0">
+              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-border/80 pb-4">
                 <div>
-                  <h2 id="pay-title" className="font-display text-lg font-semibold">
+                  <h2 id="pay-title" className="font-display text-lg font-semibold tracking-tight">
                     Selesaikan pembayaran
                   </h2>
                   <p className="text-sm text-muted-foreground">
@@ -354,7 +351,7 @@ function DetailPesanan() {
                 </div>
                 <p className="text-right">
                   <span className="block text-xs text-muted-foreground">Sisa tagihan</span>
-                  <span className="font-display text-xl font-bold tabular-nums">
+                  <span className="font-display text-2xl font-bold tabular-nums text-foreground">
                     {formatRupiah(amountDue)}
                   </span>
                 </p>
@@ -564,8 +561,8 @@ function DetailPesanan() {
           ) : null}
 
           {order.order_type === "service" && (fulfillment as any)?.assignment ? (
-            <section className="rounded-xl border border-border bg-card p-5">
-              <h2 className="font-semibold">Pengerjaan</h2>
+            <section className="border-t border-border/80 pt-6">
+              <h2 className="font-display text-base font-semibold tracking-tight">Pengerjaan</h2>
               <div className="mt-3">
                 <AssignmentSummary
                   assignment={(fulfillment as any).assignment}
@@ -579,14 +576,16 @@ function DetailPesanan() {
           ) : null}
 
           {order.order_type === "service" && ((fulfillment as any)?.results ?? []).length ? (
-            <section className="rounded-xl border border-border bg-card p-5">
-              <h2 className="font-semibold">Hasil pekerjaan</h2>
+            <section className="border-t border-border/80 pt-6">
+              <h2 className="font-display text-base font-semibold tracking-tight">
+                Hasil pekerjaan
+              </h2>
               <div className="mt-3">
                 <ResultList items={(fulfillment as any).results} />
               </div>
 
               {order.status === "waiting_customer_review" ? (
-                <div className="mt-4 space-y-3 rounded-lg border border-border p-3">
+                <div className="mt-5 space-y-3 border-l-2 border-primary/40 pl-4">
                   <p className="text-sm font-semibold">Tinjau hasil pekerjaan</p>
                   <p className="text-xs text-muted-foreground">
                     Setujui bila hasil sudah sesuai, atau minta revisi dengan alasan yang jelas.
@@ -643,36 +642,36 @@ function DetailPesanan() {
           ) : null}
         </div>
 
-        <aside className="min-w-0 space-y-5 sm:space-y-6 lg:sticky lg:top-20">
-          <section
-            aria-labelledby="summary-title"
-            className="rounded-2xl border border-border bg-card p-4 sm:p-5"
-          >
-            <h2 id="summary-title" className="font-semibold">
+        <aside className="min-w-0 space-y-7 border-t border-border/80 pt-6 lg:sticky lg:top-20 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <section aria-labelledby="summary-title" className="min-w-0">
+            <h2
+              id="summary-title"
+              className="font-display text-base font-semibold tracking-tight text-foreground"
+            >
               Ringkasan pesanan
             </h2>
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-4 space-y-3">
               {data.items.map((item: any) => (
                 <li key={item.id} className="flex items-start gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-                    <Package className="size-5" aria-hidden="true" />
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border/80 bg-surface text-muted-foreground">
+                    <Package className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-medium leading-snug">
+                    <p className="break-words text-sm font-medium leading-snug text-foreground">
                       {item.name_snapshot}
                     </p>
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      {item.quantity} ×{" "}
+                    <p className="text-xs tabular-nums text-muted-foreground">
+                      {item.quantity} x{" "}
                       {formatRupiah(Number(item.total) / Number(item.quantity || 1))}
                     </p>
                   </div>
-                  <p className="shrink-0 text-sm font-medium tabular-nums">
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
                     {formatRupiah(Number(item.total))}
                   </p>
                 </li>
               ))}
             </ul>
-            <dl className="mt-4 space-y-1.5 border-t border-border pt-3 text-sm">
+            <dl className="mt-4 space-y-2 border-t border-border/80 pt-4 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Subtotal</dt>
                 <dd className="tabular-nums">{formatRupiah(Number(order.subtotal))}</dd>
@@ -681,17 +680,17 @@ function DetailPesanan() {
                 <dt className="text-muted-foreground">Biaya admin</dt>
                 <dd className="tabular-nums">{formatRupiah(Number(order.admin_fee))}</dd>
               </div>
-              <div className="flex items-end justify-between gap-4 pt-1">
-                <dt className="font-semibold">Total pesanan</dt>
-                <dd className="font-display text-lg font-bold tabular-nums">
+              <div className="flex items-baseline justify-between gap-4 border-t border-border/70 pt-3">
+                <dt className="font-semibold text-foreground">Total pesanan</dt>
+                <dd className="font-display text-xl font-bold tabular-nums text-foreground">
                   {formatRupiah(Number(order.total))}
                 </dd>
               </div>
               {creditUsed > 0 ? (
                 <>
-                  <div className="flex justify-between gap-4 border-t border-border/60 pt-1.5">
+                  <div className="flex justify-between gap-4 border-t border-border/60 pt-2">
                     <dt className="text-muted-foreground">Saldo terpakai</dt>
-                    <dd className="tabular-nums text-success">−{formatRupiah(creditUsed)}</dd>
+                    <dd className="tabular-nums text-success">-{formatRupiah(creditUsed)}</dd>
                   </div>
                   <div className="flex justify-between gap-4 font-semibold">
                     <dt>Sisa tagihan</dt>
@@ -704,14 +703,16 @@ function DetailPesanan() {
             </dl>
 
             {data.payments.length > 0 ? (
-              <div className="mt-4 border-t border-border pt-3">
-                <h3 className="text-xs font-semibold text-muted-foreground">Tagihan</h3>
-                <ul className="mt-2 space-y-2">
+              <div className="mt-5 border-t border-border/80 pt-4">
+                <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  Tagihan
+                </h3>
+                <ul className="mt-2.5 space-y-2.5">
                   {data.payments.map((p: any) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate font-mono text-xs">{p.payment_number}</p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
+                        <p className="text-xs tabular-nums text-muted-foreground">
                           {p.provider === "credit" && Number(p.expected_amount) === 0
                             ? `Dibayar saldo (${formatRupiah(creditUsed)})`
                             : formatRupiah(Number(p.expected_amount))}
@@ -730,31 +731,30 @@ function DetailPesanan() {
           </section>
 
           {data.entitlements.length > 0 ? (
-            <section className="rounded-xl border border-border bg-card p-5">
-              <h2 className="font-semibold">Akses produk</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
+            <section className="border-t border-border/80 pt-5">
+              <h2 className="font-display text-sm font-semibold text-foreground">Akses produk</h2>
+              <p className="mt-1.5 text-sm text-muted-foreground">
                 Periksa ketersediaan berkas atau kode/link di pustaka Anda.
               </p>
-              <Button asChild size="sm" className="mt-3">
+              <Button asChild size="sm" className="mt-3 min-h-11">
                 <Link to="/dashboard/produk-saya">Buka produk saya</Link>
               </Button>
             </section>
           ) : null}
 
           {canCancel || canRefund ? (
-            // Aksi destruktif dilipat agar tidak bersaing dengan langkah utama (bayar).
             <details
-              className="group rounded-2xl border border-border bg-card"
+              className="ebry-faq-details group border-t border-border/80 pt-4"
               open={reason.length > 0 || undefined}
             >
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:px-5 [&::-webkit-details-marker]:hidden">
-                {canCancel ? "Ingin membatalkan pesanan?" : "Ajukan refund"}
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                <span>{canCancel ? "Ingin membatalkan pesanan?" : "Ajukan refund"}</span>
                 <ChevronDown
                   className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
                   aria-hidden="true"
                 />
               </summary>
-              <div className="border-t border-border p-4 sm:p-5">
+              <div className="pt-3">
                 <Label htmlFor="reason">Alasan</Label>
                 <Textarea
                   id="reason"
@@ -778,16 +778,16 @@ function DetailPesanan() {
                   disabled={busy}
                   onClick={canCancel ? handleCancel : handleRefund}
                 >
-                  {busy ? "Memproses…" : canCancel ? "Batalkan pesanan" : "Ajukan refund"}
+                  {busy ? "Memproses..." : canCancel ? "Batalkan pesanan" : "Ajukan refund"}
                 </Button>
               </div>
             </details>
           ) : null}
 
           {data.refunds.length > 0 ? (
-            <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-              <h2 className="font-semibold">Refund</h2>
-              <ul className="mt-3 space-y-2">
+            <section className="border-t border-border/80 pt-5">
+              <h2 className="font-display text-sm font-semibold text-foreground">Refund</h2>
+              <ul className="mt-3 space-y-2.5">
                 {data.refunds.map((r: any) => (
                   <li
                     key={r.refund_number}
@@ -795,7 +795,7 @@ function DetailPesanan() {
                   >
                     <div className="min-w-0">
                       <p className="truncate font-mono text-xs">{r.refund_number}</p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
+                      <p className="text-xs tabular-nums text-muted-foreground">
                         {formatRupiah(Number(r.amount))}
                       </p>
                     </div>

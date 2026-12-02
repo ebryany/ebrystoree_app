@@ -162,9 +162,89 @@ export async function assertPermission(
   throw new ForbiddenError(permission);
 }
 
-/** @deprecated Kompatibilitas sementara — gunakan assertPermission(). */
+/** @deprecated Kompatibilitas sementara - gunakan assertPermission(). */
 export async function assertAdmin(context: AuthzContext): Promise<Access> {
   return assertPermission(context, "admin.dashboard.view");
+}
+
+/**
+ * Penjaga ketat khusus Super Administrator (zero bypass untuk role admin/staf biasa).
+ *
+ * Mewajibkan DUA syarat sekaligus:
+ * 1. Cookie HttpOnly bertanda tangan HMAC `ebry_admin_portal` ber-scope `admin` (`adminVerified === true`,
+ *    diterbitkan oleh `/as/feb/auth/admin` - menolak sesi `/auth` dan `/see/masuk`).
+ * 2. Role `super_admin` pada `user_roles` (`access.isSuperAdmin === true`).
+ */
+export async function assertSuperAdmin(
+  context: AuthzContext,
+  meta?: { endpoint?: string; routeTemplate?: string; capability?: string },
+): Promise<Access> {
+  const access = await loadAccess(context);
+  const capability = meta?.capability ?? "super_admin.required";
+  const endpoint = meta?.endpoint ?? `serverFn:social-admin:${capability}`;
+  const portalState = readAdminPortalState(context.userId);
+
+  if (!portalState.adminVerified) {
+    console.warn(
+      `[authz] super_admin portal gate ditolak user=${context.userId} capability=${capability} endpoint=${endpoint} ip=${clientIp() ?? "-"}`,
+    );
+    await Promise.all([
+      writeAudit(context, {
+        action: "social.admin.portal_gate_denied",
+        entityType: "permission",
+        after: { capability, endpoint, portal: portalState.portal ?? "none" },
+      }),
+      recordSecurityEvent({
+        eventType: "admin_portal_bypass_attempt",
+        severity: "HIGH",
+        category: "security_violation",
+        actorUserId: context.userId,
+        actorRole: access.roles.join(",") || "authenticated",
+        endpoint,
+        routeTemplate: meta?.routeTemplate ?? "/see/as/socialadmin/*",
+        actionName: capability,
+        statusCode: 403,
+        reasonCode: "ADMIN_PORTAL_GATE_REQUIRED",
+        sourceSystem: "server_fn",
+        metadata: {
+          requiredRole: "super_admin",
+          capability,
+          portal: portalState.portal ?? "none",
+        },
+      }),
+    ]);
+    throw new ForbiddenError("super_admin.required");
+  }
+
+  if (!access.isSuperAdmin) {
+    console.warn(
+      `[authz] akses super_admin ditolak user=${context.userId} roles=${access.roles.join(",") || "none"} capability=${capability} ip=${clientIp() ?? "-"}`,
+    );
+    await Promise.all([
+      writeAudit(context, {
+        action: "social.admin.denied",
+        entityType: "permission",
+        after: { capability, endpoint, roles: access.roles },
+      }),
+      recordSecurityEvent({
+        eventType: "forbidden_super_admin_access",
+        severity: "HIGH",
+        category: "security_violation",
+        actorUserId: context.userId,
+        actorRole: access.roles.join(",") || "authenticated",
+        endpoint,
+        routeTemplate: meta?.routeTemplate ?? "/see/as/socialadmin/*",
+        actionName: capability,
+        statusCode: 403,
+        reasonCode: "SUPER_ADMIN_ONLY",
+        sourceSystem: "server_fn",
+        metadata: { requiredRole: "super_admin", capability, roles: access.roles },
+      }),
+    ]);
+    throw new ForbiddenError("super_admin.required");
+  }
+
+  return access;
 }
 
 export function slugify(value: string): string {

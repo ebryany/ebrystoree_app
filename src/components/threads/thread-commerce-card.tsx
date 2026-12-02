@@ -61,26 +61,26 @@ export function ThreadCommerceCard({
       const opened = openQuickCheckout(
         item.kind === "product"
           ? {
-            kind: "product",
-            id: item.id,
-            slug: item.slug,
-            name: item.name,
-            price: item.price,
-            discountPrice: item.discountPrice,
-            thumbnailUrl: item.thumbnailUrl,
-            storeId: item.storeId,
-            storeName: item.storeName,
-          }
+              kind: "product",
+              id: item.id,
+              slug: item.slug,
+              name: item.name,
+              price: item.price,
+              discountPrice: item.discountPrice,
+              thumbnailUrl: item.thumbnailUrl,
+              storeId: item.storeId,
+              storeName: item.storeName,
+            }
           : {
-            kind: "service",
-            id: item.id,
-            name: item.name,
-            price: item.price,
-            durationDays: item.durationDays,
-            revisionLimit: item.revisionLimit,
-            storeId: item.storeId,
-            storeName: item.storeName,
-          },
+              kind: "service",
+              id: item.id,
+              name: item.name,
+              price: item.price,
+              durationDays: item.durationDays,
+              revisionLimit: item.revisionLimit,
+              storeId: item.storeId,
+              storeName: item.storeName,
+            },
       );
       if (opened) return;
     }
@@ -128,15 +128,15 @@ export function ThreadCommerceCard({
         data:
           item.kind === "product"
             ? {
-              productId: item.id,
-              subject: `Tanya produk: ${item.name}`.slice(0, 150),
-              body: `Halo, saya melihat produk "${item.name}" dari kiriman di Teras Ebrystore. Apakah masih tersedia?`,
-            }
+                productId: item.id,
+                subject: `Tanya produk: ${item.name}`.slice(0, 150),
+                body: `Halo, saya melihat produk "${item.name}" dari kiriman di Teras Ebrystore. Apakah masih tersedia?`,
+              }
             : {
-              serviceId: item.id,
-              subject: `Tanya jasa: ${item.name}`.slice(0, 150),
-              body: `Halo, saya tertarik dengan jasa "${item.name}" dari kiriman di Teras Ebrystore. Boleh diskusi detailnya?`,
-            },
+                serviceId: item.id,
+                subject: `Tanya jasa: ${item.name}`.slice(0, 150),
+                body: `Halo, saya tertarik dengan jasa "${item.name}" dari kiriman di Teras Ebrystore. Boleh diskusi detailnya?`,
+              },
       });
       if (!created.ok) {
         toast.error(created.error);
@@ -153,18 +153,17 @@ export function ThreadCommerceCard({
   }
 
   const isProduct = item.kind === "product";
-  const thumb =
-    isProduct && isRenderableImageUrl(item.thumbnailUrl) ? item.thumbnailUrl : null;
+  const thumb = isProduct && isRenderableImageUrl(item.thumbnailUrl) ? item.thumbnailUrl : null;
   const displayPrice = isProduct ? (item.discountPrice ?? item.price) : item.price;
 
   return (
     <div
       className={cn(
-        "group/commerce relative flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface/65 p-2.5 transition-colors hover:border-primary/35 hover:bg-surface",
-        compact && "p-2",
+        "group/commerce relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border/80 bg-surface/60 p-3 transition-colors hover:border-foreground/25 hover:bg-surface/85",
+        compact && "p-2.5",
       )}
     >
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/80 bg-card text-primary">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/75 bg-card text-primary">
         {thumb ? (
           <img
             src={optimizedMediaUrl(thumb, 128)}
@@ -197,10 +196,12 @@ export function ThreadCommerceCard({
           ) : null}
         </div>
 
-        <p className="mt-0.5 line-clamp-1 text-sm font-semibold text-foreground">{item.name}</p>
+        <p className="mt-0.5 line-clamp-1 font-display text-sm font-semibold text-foreground">
+          {item.name}
+        </p>
 
         <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
-          <span className="text-sm font-bold tabular-nums text-price">
+          <span className="font-display text-sm font-semibold tabular-nums text-foreground">
             {formatRupiah(displayPrice)}
           </span>
           {isProduct && item.discountPrice !== null && item.discountPrice < item.price ? (
@@ -221,7 +222,7 @@ export function ThreadCommerceCard({
           type="button"
           onClick={onRemove}
           aria-label="Hapus lampiran produk atau jasa"
-          className="grid size-9 shrink-0 place-items-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
@@ -232,7 +233,7 @@ export function ThreadCommerceCard({
             disabled={openingChat}
             onClick={(e) => void handleStartChat(e)}
             aria-label={`Chat toko mengenai ${item.name}`}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/85 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
             {openingChat ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -246,7 +247,7 @@ export function ThreadCommerceCard({
             type="button"
             onClick={handleInstantBuy}
             aria-label={isProduct ? `Beli cepat ${item.name}` : `Pesan jasa ${item.name}`}
-            className="inline-flex min-h-9 items-center gap-1 rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-9 items-center gap-1 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ShoppingCart className="size-3.5" aria-hidden="true" />
             <span>Beli</span>

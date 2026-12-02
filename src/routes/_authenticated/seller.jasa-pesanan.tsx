@@ -62,7 +62,7 @@ function SellerServiceOrders() {
   const filtered = useMemo(() => filterServiceOrders(allItems, tab), [allItems, tab]);
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-6">
       <SellerMobileSegment
         ariaLabel="Pilih jenis pesanan"
         items={[
@@ -76,12 +76,12 @@ function SellerServiceOrders() {
         description="Kerjakan dari tab Perlu tindakan. Dana ditahan sampai pembeli menerima hasil pekerjaan."
         actions={
           <>
-            <Button asChild variant="ghost" size="sm" className="min-h-11">
+            <Button asChild variant="ghost" size="sm" className="min-h-11 rounded-lg">
               <Link to="/seller/jasa">Kelola jasa saya</Link>
             </Button>
             <Button
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-lg"
               disabled={isFetching}
               onClick={() => void refetch()}
             >
@@ -101,51 +101,53 @@ function SellerServiceOrders() {
         </SellerAlertBanner>
       ) : null}
 
-      <div
-        role="tablist"
-        aria-label="Filter status pesanan jasa"
-        data-cols="5"
-        className="seller-queue-grid overflow-hidden rounded-[var(--radius-panel)] border border-border shadow-[var(--elev-1)]"
-      >
-        {SERVICE_ORDER_TABS.map((entry) => {
-          const active = tab === entry.key;
-          const count = counts[entry.key];
-          const urgent = (entry.key === "needs_action" || entry.key === "revision") && count > 0;
-          return (
-            <button
-              key={entry.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(entry.key)}
-              className={cn(
-                "seller-queue-tab flex min-h-[74px] flex-col items-start justify-between gap-1.5 bg-card p-3 text-left transition-colors hover:bg-surface active:bg-surface sm:min-h-[88px] sm:gap-2 sm:p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                active && "bg-surface-selected hover:bg-surface-selected",
-              )}
-            >
-              <span
+      <div className="space-y-2.5">
+        <div
+          role="tablist"
+          aria-label="Filter status pesanan jasa"
+          data-cols="5"
+          className="seller-queue-grid border-y border-border/80"
+        >
+          {SERVICE_ORDER_TABS.map((entry) => {
+            const active = tab === entry.key;
+            const count = counts[entry.key];
+            const urgent = (entry.key === "needs_action" || entry.key === "revision") && count > 0;
+            return (
+              <button
+                key={entry.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(entry.key)}
                 className={cn(
-                  "text-xl font-bold leading-none tabular-nums sm:text-2xl",
-                  urgent ? "text-destructive" : "text-foreground",
+                  "seller-queue-tab flex min-h-[76px] flex-col items-start justify-between gap-1.5 bg-background px-3.5 py-3.5 text-left transition-colors hover:bg-surface/65 active:bg-surface sm:min-h-[88px] sm:gap-2 sm:px-4 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  active && "bg-surface/80 hover:bg-surface/80",
                 )}
               >
-                {data ? count.toLocaleString("id-ID") : "-"}
-              </span>
-              <span
-                className={cn(
-                  "text-xs",
-                  active ? "font-semibold text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {entry.label}
-              </span>
-            </button>
-          );
-        })}
+                <span
+                  className={cn(
+                    "font-display text-xl font-semibold leading-none tracking-tight tabular-nums sm:text-2xl",
+                    urgent ? "text-destructive" : "text-foreground",
+                  )}
+                >
+                  {data ? count.toLocaleString("id-ID") : "-"}
+                </span>
+                <span
+                  className={cn(
+                    "text-xs",
+                    active ? "font-semibold text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {entry.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {SERVICE_ORDER_TABS.find((entry) => entry.key === tab)?.hint}
+        </p>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {SERVICE_ORDER_TABS.find((entry) => entry.key === tab)?.hint}
-      </p>
 
       {isPending ? (
         <CardSkeleton rows={3} />
@@ -162,7 +164,10 @@ function SellerServiceOrders() {
           description={EMPTY_HINT[tab]}
         />
       ) : data ? (
-        <section aria-label="Daftar pesanan jasa" className="space-y-3">
+        <section
+          aria-label="Daftar pesanan jasa"
+          className="divide-y divide-border/80 border-t border-border/80"
+        >
           {filtered.map((row, index) => (
             <ServiceOrderCard
               key={row.order_id}

@@ -23,6 +23,7 @@ const SAMPLE_BADGES: AdminBadges = {
   fulfillment: 1,
   po: 2,
   security: 4,
+  socialReports: 0,
 };
 
 describe("Admin Sidebar Badges — Route Resolution & Optimistic Clearing (QA)", () => {
@@ -51,6 +52,8 @@ describe("Admin Sidebar Badges — Route Resolution & Optimistic Clearing (QA)",
       ["/admin/pengerjaan/88888888-8888-4888-8888-888888888888", "fulfillment"],
       ["/admin/po", "po"],
       ["/admin/po/99999999-9999-4999-8999-999999999999", "po"],
+      ["/see/as/socialadmin", "socialReports"],
+      ["/see/as/socialadmin/moderasi", "socialReports"],
     ];
 
     for (const [pathname, expected] of cases) {
@@ -98,8 +101,13 @@ describe("Admin Sidebar Badges — Route Resolution & Optimistic Clearing (QA)",
 
 describe("Admin Sidebar Badges — SQL Migration & Isolation Contract", () => {
   const sql = readFileSync("supabase/migrations/20261125100000_admin_badge_reads.sql", "utf8");
+  const socialSql = readFileSync(
+    "supabase/migrations/20261202100000_social_super_admin_governance.sql",
+    "utf8",
+  );
+  const combinedSql = `${sql}\n${socialSql}`;
 
-  it("creates per-admin admin_badge_reads table with strict RLS and all 13 badge keys", () => {
+  it("creates per-admin admin_badge_reads table with strict RLS and all badge keys", () => {
     expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.admin_badge_reads");
     expect(sql).toContain("PRIMARY KEY (user_id, badge_key)");
     expect(sql).toContain("ALTER TABLE public.admin_badge_reads ENABLE ROW LEVEL SECURITY");
@@ -109,7 +117,7 @@ describe("Admin Sidebar Badges — SQL Migration & Isolation Contract", () => {
     expect(sql).toContain("USING (user_id = auth.uid())");
 
     for (const key of ADMIN_BADGE_KEYS) {
-      expect(sql).toContain(`'${key}'`);
+      expect(combinedSql).toContain(`'${key}'`);
     }
   });
 

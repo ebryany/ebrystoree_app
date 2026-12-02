@@ -2,11 +2,13 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  ArrowRight,
   BookOpen,
   Briefcase,
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  Download,
   HelpCircle,
   LayoutDashboard,
   LogOut,
@@ -18,6 +20,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   useCallback,
   useEffect,
@@ -51,16 +54,14 @@ import { getMyRoles } from "@/lib/admin.functions";
 import { listInquiryUnreadCounts } from "@/lib/inquiries.functions";
 import { cn, optimizedMediaUrl } from "@/lib/utils";
 
-// Match Tailwind's lg breakpoint, where the mobile controls are hidden.
+// Match Tailwind's lg breakpoint, where mobile drawer controls are hidden.
 const DESKTOP_NAV_QUERY = "(min-width: 64rem)";
-const topLink =
-  "relative inline-flex min-h-14 items-center gap-1.5 px-2.5 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring aria-[current=page]:text-primary aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-2.5 aria-[current=page]:after:bottom-0 aria-[current=page]:after:border-b-2 aria-[current=page]:after:border-current";
 
 const NAV_META: Record<string, { description: string; icon: typeof Package }> = {
-  "/produk": { description: "Produk digital dari berbagai toko", icon: Package },
-  "/layanan": { description: "Jasa website, desain, IT, konten, dan akademik", icon: Briefcase },
-  "/bantuan": { description: "Cara pesan, bayar, dan menerima produk", icon: HelpCircle },
-  "/artikel": { description: "Panduan dari tim Ebrystore", icon: BookOpen },
+  "/produk": { description: "Produk digital siap unduh otomatis", icon: Package },
+  "/layanan": { description: "Jasa seller & tim dengan perlindungan escrow", icon: Briefcase },
+  "/bantuan": { description: "Panduan pemesanan, QRIS, escrow, dan refund", icon: HelpCircle },
+  "/artikel": { description: "Catatan produk dan panduan dari Ebrystore", icon: BookOpen },
 };
 
 export type SiteHeaderProps = {
@@ -88,6 +89,7 @@ export function SiteHeader({
 }: SiteHeaderProps = {}) {
   const { user } = useSession();
   const navigate = useNavigate();
+  const reduced = useReducedMotion();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const showSearch = !/^\/(admin|seller|operator|checkout|auth)(\/|$)/.test(pathname);
   const threadsActive = /^\/dashboard\/?$|^\/dashboard\/(thread\/|profil(?:\/|$))|^\/(u|t)\//.test(
@@ -98,11 +100,14 @@ export function SiteHeader({
   const [instantClose, setInstantClose] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [hoveredNav, setHoveredNav] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const drawerId = useId();
   const drawerTitleId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
+  const desktopSearchTriggerRef = useRef<HTMLButtonElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const homeLinkRef = useRef<HTMLAnchorElement>(null);
   const settings = useWebsiteSettings();
@@ -134,6 +139,7 @@ export function SiteHeader({
     (user?.user_metadata?.full_name as string | undefined) ??
     user?.email?.split("@")[0] ??
     "Akun saya";
+  const firstName = displayName.trim().split(/\s+/)[0] || displayName;
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
 
   async function handleSignOut() {
@@ -162,6 +168,33 @@ export function SiteHeader({
     target.current?.focus({ preventScroll: true });
   }, []);
 
+  // Pantau posisi scroll untuk transisi header SaaS mengambang di desktop (non-dashboardShell)
+  useEffect(() => {
+    if (typeof window === "undefined" || dashboardShell) {
+      setScrolled(false);
+      return;
+    }
+    const onScroll = () => {
+      setScrolled(window.scrollY > 20);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [dashboardShell]);
+
+  // Pintasan keyboard global Ctrl+K / Cmd+K untuk pencarian cepat (bila tidak memakai OmniSearch dashboard)
+  useEffect(() => {
+    if (typeof window === "undefined" || !showSearch || onOpenOmniSearch) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onOpenOmniSearch, showSearch]);
+
   useEffect(() => {
     const desktop = window.matchMedia(DESKTOP_NAV_QUERY);
     function closeMobileOverlays() {
@@ -171,7 +204,6 @@ export function SiteHeader({
       }
       setInstantClose(true);
       setOpen(false);
-      setSearchOpen(false);
     }
 
     desktop.addEventListener("change", closeMobileOverlays);
@@ -179,336 +211,434 @@ export function SiteHeader({
     return () => desktop.removeEventListener("change", closeMobileOverlays);
   }, []);
 
-  function restoreMobileOverlayFocus(event: Event) {
+  function restoreSearchOverlayFocus(event: Event) {
     event.preventDefault();
-    if (searchTriggerRef.current?.getClientRects().length) searchTriggerRef.current.focus();
-    else restoreDrawerFocus();
+    if (desktopSearchTriggerRef.current?.getClientRects().length) {
+      desktopSearchTriggerRef.current.focus();
+    } else if (searchTriggerRef.current?.getClientRects().length) {
+      searchTriggerRef.current.focus();
+    } else {
+      restoreDrawerFocus();
+    }
   }
 
-  // Fokuskan input saat panel pencarian terbuka. Ditunda satu frame supaya
-  // dialog selesai dipasang; tanpa jeda ini, browser mobile kadang membuka
-  // keyboard sebelum input ada di DOM.
   useEffect(() => {
     if (!searchOpen) return;
     const id = window.setTimeout(() => searchInputRef.current?.focus(), 50);
     return () => window.clearTimeout(id);
   }, [searchOpen]);
 
+  const floatingDesktop = scrolled && !dashboardShell;
+  const hoverSpring = reduced
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 420, damping: 32 };
+
+  const navItemClass =
+    "relative inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:after:pointer-events-none aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-3 aria-[current=page]:after:-bottom-1 aria-[current=page]:after:border-b-2 aria-[current=page]:after:border-primary";
+
   return (
-    <header className="pt-safe sticky top-0 z-40">
-      {/* Navbar diam saat digulir: lebar penuh, tanpa efek mengambang. */}
-      <div>
-        <div className="relative w-full border-b border-border bg-card text-foreground">
-          <div
-            className={cn(
-              // Mobile: satu baris ringkas berisi brand, tombol pencarian ala marketplace, dan menu.
-              "mx-auto flex min-h-14 w-full max-w-7xl items-center gap-1.5 px-3 sm:gap-3 sm:px-6 lg:gap-4 lg:px-8 2xl:max-w-[88rem]",
+    <header
+      data-scrolled={floatingDesktop ? "true" : "false"}
+      className={cn(
+        "pt-safe sticky top-0 z-40 transition-[padding] duration-300 ease-out motion-reduce:transition-none",
+        floatingDesktop ? "lg:px-4 lg:pt-2.5" : "lg:px-0 lg:pt-0",
+      )}
+    >
+      <div
+        className={cn(
+          "relative mx-auto w-full text-foreground backdrop-blur-md transition-[max-width,border-radius,background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none",
+          floatingDesktop
+            ? "border-b border-border/80 bg-card/90 lg:max-w-6xl lg:rounded-2xl lg:border lg:border-border/90 lg:bg-card/88 lg:shadow-[0_14px_38px_-18px_oklch(0.18_0.04_205/20%)] lg:backdrop-blur-xl dark:lg:shadow-[0_16px_40px_-18px_oklch(0_0_0/55%)]"
+            : "border-b border-border/80 bg-card/90",
+        )}
+      >
+        <div
+          className={cn(
+            "mx-auto flex w-full items-center justify-between gap-2 px-3 transition-[min-height,padding] duration-300 sm:gap-3 sm:px-6 lg:gap-4 motion-reduce:transition-none",
+            floatingDesktop
+              ? "min-h-14 max-w-6xl lg:px-5"
+              : "min-h-14 max-w-7xl lg:min-h-16 lg:px-8 2xl:max-w-[88rem]",
+          )}
+        >
+          {/* Kiri: Identitas brand bersih */}
+          <Link
+            ref={homeLinkRef}
+            to="/"
+            aria-label={`${brandName}, beranda`}
+            className="flex min-h-11 min-w-0 max-w-44 shrink-0 items-center gap-2.5 rounded-control font-display text-base font-bold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[17px] lg:max-w-52"
+          >
+            {logoUrl ? (
+              <img
+                src={optimizedMediaUrl(logoUrl, 96)}
+                alt=""
+                width={32}
+                height={32}
+                decoding="async"
+                className="size-8 shrink-0 object-contain"
+              />
+            ) : (
+              <span className="grid size-8 shrink-0 place-items-center rounded-control bg-primary text-primary-foreground">
+                <ShoppingBag className="size-4" aria-hidden="true" />
+              </span>
             )}
+            <span className="truncate">{brandName}</span>
+          </Link>
+
+          {/* Tengah (Desktop): Navigasi SaaS bersih dengan hover-glide spring */}
+          <nav
+            aria-label="Navigasi utama"
+            onMouseLeave={() => setHoveredNav(null)}
+            className="hidden items-center gap-0.5 lg:flex"
           >
             <Link
-              ref={homeLinkRef}
-              to="/"
-              aria-label={`${brandName}, beranda`}
-              className={cn(
-                "flex min-h-11 shrink-0 items-center justify-start gap-2 rounded-md text-base font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5 sm:text-lg",
-                "min-w-0 max-w-40 shrink lg:max-w-48",
-              )}
+              to="/dashboard"
+              aria-current={threadsActive ? "page" : undefined}
+              activeOptions={{ exact: true }}
+              onMouseEnter={() => setHoveredNav("teras")}
+              onFocus={() => setHoveredNav("teras")}
+              className={navItemClass}
             >
-              {logoUrl ? (
-                <img
-                  src={optimizedMediaUrl(logoUrl, 96)}
-                  alt=""
-                  width={36}
-                  height={36}
-                  decoding="async"
-                  className="size-9 shrink-0 object-contain"
+              {hoveredNav === "teras" ? (
+                <motion.span
+                  layoutId="ebry-header-hover"
+                  transition={hoverSpring}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-lg bg-surface"
                 />
-              ) : (
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-                  <ShoppingBag className="size-5" aria-hidden="true" />
-                </span>
-              )}
-              <span className="truncate">{brandName}</span>
+              ) : null}
+              <TerasMark className="relative z-10 size-4 text-primary" />
+              <span className="relative z-10">Teras</span>
             </Link>
-            {/* Pencarian ringkas di HP, formulir / omni-search di desktop. */}
-            {showSearch ? (
-              <button
-                ref={searchTriggerRef}
-                type="button"
-                onClick={() => (onOpenOmniSearch ? onOpenOmniSearch() : setSearchOpen(true))}
-                aria-label={onOpenOmniSearch ? "Buka pencarian cepat" : "Cari produk di Ebrystore"}
-                className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:border sm:border-border sm:bg-surface sm:px-3 lg:hidden"
-              >
-                <Search className="size-5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">{onOpenOmniSearch ? "Cari cepat" : "Cari produk"}</span>
-              </button>
-            ) : null}
-            <nav
-              aria-label="Teras dan marketplace"
-              className="hidden shrink-0 items-center border-l border-border pl-3 lg:flex"
-            >
-              <Link
-                to="/dashboard"
-                aria-current={threadsActive ? "page" : undefined}
-                activeOptions={{ exact: true }}
-                className={topLink}
-              >
-                <TerasMark className="size-4" /> Teras
-              </Link>
-              {primary.map((item) => (
+
+            {primary.map((item) => {
+              const key = `${item.url}-${item.label}`;
+              return (
                 <Link
-                  key={`${item.url}-${item.label}`}
+                  key={key}
                   to={item.url as string}
                   target={item.open_in_new_tab ? "_blank" : undefined}
                   rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
-                  className={topLink}
+                  onMouseEnter={() => setHoveredNav(key)}
+                  onFocus={() => setHoveredNav(key)}
+                  className={navItemClass}
                 >
-                  <span className="max-w-28 truncate">{item.label}</span>
+                  {hoveredNav === key ? (
+                    <motion.span
+                      layoutId="ebry-header-hover"
+                      transition={hoverSpring}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-lg bg-surface"
+                    />
+                  ) : null}
+                  <span className="relative z-10 max-w-28 truncate">{item.label}</span>
                 </Link>
-              ))}
-              {secondary.length ? (
-                <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-                  <PopoverTrigger asChild>
-                    <button type="button" className={topLink}>
-                      Lainnya <ChevronDown className="size-4" aria-hidden="true" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    aria-label="Tautan lainnya"
-                    className="w-60 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl p-1.5 motion-reduce:animate-none"
+              );
+            })}
+
+            {secondary.length ? (
+              <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setHoveredNav("more")}
+                    onFocus={() => setHoveredNav("more")}
+                    className={navItemClass}
                   >
-                    {secondary.map((item) => (
+                    {hoveredNav === "more" ? (
+                      <motion.span
+                        layoutId="ebry-header-hover"
+                        transition={hoverSpring}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-lg bg-surface"
+                      />
+                    ) : null}
+                    <span className="relative z-10">Lainnya</span>
+                    <ChevronDown
+                      className={cn(
+                        "relative z-10 size-3.5 transition-transform duration-200 motion-reduce:transition-none",
+                        moreOpen && "rotate-180",
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="center"
+                  sideOffset={12}
+                  aria-label="Tautan lainnya"
+                  className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-2xl border border-border bg-card/98 p-2 shadow-[var(--elev-2)] backdrop-blur-xl motion-reduce:animate-none"
+                >
+                  {secondary.map((item) => {
+                    const meta = NAV_META[item.url];
+                    const Icon = meta?.icon ?? ChevronRight;
+                    return (
                       <Link
                         key={`${item.url}-${item.label}`}
                         to={item.url}
                         target={item.open_in_new_tab ? "_blank" : undefined}
                         rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
                         onClick={() => setMoreOpen(false)}
-                        className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-bold aria-[current=page]:text-primary"
+                        className="group flex min-h-12 items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-surface-selected/60"
                       >
-                        {item.label}
-                      </Link>
-                    ))}
-                  </PopoverContent>
-                </Popover>
-              ) : null}
-            </nav>
-            {showSearch ? (
-              onOpenOmniSearch ? (
-                <button
-                  type="button"
-                  onClick={onOpenOmniSearch}
-                  aria-label="Cari produk, Teras, kreator, atau chat (Ctrl+K)"
-                  className="ml-auto hidden min-h-10 min-w-0 max-w-sm flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
-                >
-                  <Search className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">Cari produk, Teras, atau chat...</span>
-                  <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-                    Ctrl K
-                  </kbd>
-                </button>
-              ) : (
-                <form
-                  onSubmit={searchProducts}
-                  role="search"
-                  aria-label="Cari produk di marketplace"
-                  className="ml-auto hidden min-w-0 max-w-xs flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 lg:flex"
-                >
-                  <Search
-                    className="ml-2.5 size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    name="q"
-                    maxLength={80}
-                    value={term}
-                    onChange={(event) => setTerm(event.target.value)}
-                    placeholder="Cari produk…"
-                    aria-label="Cari produk digital"
-                    className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
-                  />
-                  <Button
-                    type="submit"
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-11 px-2.5"
-                    aria-label="Cari produk"
-                  >
-                    <ChevronRight className="size-4" aria-hidden="true" />
-                  </Button>
-                </form>
-              )
-            ) : null}
-            <div className="ml-auto hidden shrink-0 items-center gap-0.5 border-l border-border pl-2 lg:flex">
-              <CartButton />
-              {user ? (
-                <>
-                  {!dashboardShell ? (
-                    <>
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="icon"
-                        className="relative min-h-11 min-w-11"
-                        aria-label={chatUnread ? `Pesan, ${chatUnread} belum dibaca` : "Pesan"}
-                      >
-                        <Link to="/dashboard/chat">
-                          <MessagesSquare className="size-5" aria-hidden="true" />
-                          {chatUnread > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground"
-                            >
-                              {chatUnread > 9 ? "9+" : chatUnread}
-                            </span>
-                          ) : null}
-                        </Link>
-                      </Button>
-                      <NotificationBell />
-                    </>
-                  ) : null}
-                  {isOperator ? (
-                    <Button asChild variant="ghost" className="min-h-11">
-                      <Link to="/operator">Tugas saya</Link>
-                    </Button>
-                  ) : null}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label="Akun saya"
-                        className="ml-1 min-h-11 gap-1.5 border-l border-border px-2"
-                      >
-                        {avatarUrl ? (
-                          <img
-                            src={avatarUrl}
-                            alt=""
-                            referrerPolicy="no-referrer"
-                            className="size-8 rounded-full object-cover"
-                          />
-                        ) : (
-                          <span
-                            aria-hidden="true"
-                            className="grid size-8 place-items-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground"
-                          >
-                            {displayName.charAt(0).toUpperCase()}
-                          </span>
-                        )}
-                        <ChevronDown
-                          className="size-3.5 text-muted-foreground"
+                        <Icon
+                          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
                           aria-hidden="true"
                         />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="end"
-                      sideOffset={8}
-                      className="w-56 rounded-xl p-1.5"
-                    >
-                      <DropdownMenuLabel className="truncate">{displayName}</DropdownMenuLabel>
-                      <DropdownMenuItem asChild className="min-h-11">
-                        <Link to="/dashboard/profil">
-                          <UserRound aria-hidden="true" /> Profil saya
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild className="min-h-11">
-                        <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
-                          <ClipboardList aria-hidden="true" /> Pesanan saya
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => void handleSignOut()} className="min-h-11">
-                        <LogOut aria-hidden="true" /> Keluar
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </>
-              ) : (
-                <>
-                  <Button asChild variant="ghost" className="min-h-11">
-                    <Link to="/auth">Masuk</Link>
-                  </Button>
-                  <Button asChild className="min-h-11">
-                    <Link to="/auth" search={{ mode: "daftar" }}>
-                      Daftar
-                    </Link>
-                  </Button>
-                </>
-              )}
-            </div>
-            {/* Di HP sempit, akses akun tetap tersedia di drawer. */}
-            <div className={cn("flex shrink-0 items-center lg:hidden", !showSearch && "ml-auto")}>
-              <CartButton />
-              {user ? (
-                dashboardShell ? (
-                  <NotificationBell />
-                ) : (
-                  <>
-                    <Link
-                      to={chatTo}
-                      aria-label={chatUnread ? `Chat, ${chatUnread} belum dibaca` : "Chat"}
-                      className="relative grid min-h-11 min-w-11 place-items-center rounded-full text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <MessagesSquare className="size-5" aria-hidden="true" />
-                      {chatUnread ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground shadow-sm"
-                        >
-                          {chatUnread > 9 ? "9+" : chatUnread}
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-foreground">
+                            {item.label}
+                          </span>
+                          {meta ? (
+                            <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+                              {meta.description}
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </Link>
-                    <Link
-                      to="/dashboard"
+                      </Link>
+                    );
+                  })}
+                </PopoverContent>
+              </Popover>
+            ) : null}
+          </nav>
+
+          {/* Kanan (Desktop): Command-K search trigger, utilitas, dan aksi akun bersih */}
+          <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
+            {showSearch ? (
+              <button
+                ref={desktopSearchTriggerRef}
+                type="button"
+                onClick={() => (onOpenOmniSearch ? onOpenOmniSearch() : setSearchOpen(true))}
+                aria-label={
+                  onOpenOmniSearch
+                    ? "Cari produk, Teras, kreator, atau chat (Ctrl+K)"
+                    : "Cari produk di marketplace (Ctrl+K)"
+                }
+                className="inline-flex h-10 items-center gap-2.5 rounded-full border border-border bg-surface/80 pl-3 pr-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Search className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline">Cari...</span>
+                <kbd className="rounded-full border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                  Ctrl K
+                </kbd>
+              </button>
+            ) : null}
+
+            <CartButton />
+
+            {user ? (
+              <>
+                {!dashboardShell ? (
+                  <>
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="icon"
+                      className="relative min-h-10 min-w-10 rounded-full"
+                      aria-label={chatUnread ? `Pesan, ${chatUnread} belum dibaca` : "Pesan"}
+                    >
+                      <Link to="/dashboard/chat">
+                        <MessagesSquare className="size-[18px]" aria-hidden="true" />
+                        {chatUnread > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground"
+                          >
+                            {chatUnread > 9 ? "9+" : chatUnread}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </Button>
+                    <NotificationBell />
+                  </>
+                ) : null}
+
+                {isOperator ? (
+                  <Button asChild variant="ghost" className="min-h-10 rounded-full px-3 text-sm">
+                    <Link to="/operator">Tugas saya</Link>
+                  </Button>
+                ) : null}
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
                       aria-label="Akun saya"
-                      className="hidden min-h-11 min-w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+                      className="ml-0.5 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-surface/75 py-1 pl-1 pr-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {avatarUrl ? (
                         <img
                           src={avatarUrl}
                           alt=""
-                          className="size-8 rounded-full object-cover"
+                          width={28}
+                          height={28}
                           referrerPolicy="no-referrer"
+                          className="size-7 rounded-full object-cover"
                         />
                       ) : (
-                        <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                        <span
+                          aria-hidden="true"
+                          className="grid size-7 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+                        >
                           {displayName.charAt(0).toUpperCase()}
                         </span>
                       )}
-                    </Link>
-                  </>
-                )
-              ) : null}
-              <Button
-                ref={menuTriggerRef}
-                variant="ghost"
-                size="icon"
-                className="relative min-h-11 min-w-11 rounded-lg bg-surface"
-                aria-label={
-                  mobileMenuBadge ? `Buka menu, ${mobileMenuBadge} perlu tindakan` : "Buka menu"
-                }
-                aria-expanded={open}
-                aria-controls={drawerId}
-                onClick={() => handleDrawerOpenChange(!open)}
-              >
-                <Menu className="size-5" aria-hidden="true" />
-                {mobileMenuBadge ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground shadow-sm"
+                      <span className="hidden max-w-24 truncate text-xs font-semibold xl:inline">
+                        {firstName}
+                      </span>
+                      <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    sideOffset={10}
+                    className="w-60 rounded-2xl border border-border p-1.5 shadow-[var(--elev-2)]"
                   >
-                    {mobileMenuBadge > 9 ? "9+" : mobileMenuBadge}
-                  </span>
-                ) : null}
-              </Button>
-            </div>
+                    <DropdownMenuLabel className="px-2.5 py-2">
+                      <span className="block truncate text-sm font-semibold text-foreground">
+                        {displayName}
+                      </span>
+                      {user.email ? (
+                        <span className="block truncate text-xs font-normal text-muted-foreground">
+                          {user.email}
+                        </span>
+                      ) : null}
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
+                      <Link to="/dashboard/profil">
+                        <UserRound aria-hidden="true" /> Profil saya
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
+                      <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
+                        <ClipboardList aria-hidden="true" /> Pesanan saya
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
+                      <Link to="/dashboard/produk-saya">
+                        <Download aria-hidden="true" /> Produk dibeli
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => void handleSignOut()}
+                      className="min-h-10 rounded-xl"
+                    >
+                      <LogOut aria-hidden="true" /> Keluar
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            ) : (
+              <div className="ml-1 flex items-center gap-1.5">
+                <Link
+                  to="/auth"
+                  className="inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Masuk
+                </Link>
+                <Link
+                  to="/auth"
+                  search={{ mode: "daftar" }}
+                  className="ebry-spring-lift inline-flex min-h-10 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span>Daftar</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Kanan (Mobile/Tablet < lg): Ringkas 44px touch targets tanpa overflow */}
+          <div className="flex shrink-0 items-center gap-0.5 lg:hidden">
+            {showSearch ? (
+              <button
+                ref={searchTriggerRef}
+                type="button"
+                onClick={() => (onOpenOmniSearch ? onOpenOmniSearch() : setSearchOpen(true))}
+                aria-label={
+                  onOpenOmniSearch ? "Buka pencarian cepat" : "Cari produk di marketplace"
+                }
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Search className="size-5 shrink-0" aria-hidden="true" />
+              </button>
+            ) : null}
+
+            <CartButton />
+
+            {user ? (
+              dashboardShell ? (
+                <NotificationBell />
+              ) : (
+                <>
+                  <Link
+                    to={chatTo}
+                    aria-label={chatUnread ? `Chat, ${chatUnread} belum dibaca` : "Chat"}
+                    className="relative grid min-h-11 min-w-11 place-items-center rounded-full text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <MessagesSquare className="size-5" aria-hidden="true" />
+                    {chatUnread ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground shadow-sm"
+                      >
+                        {chatUnread > 9 ? "9+" : chatUnread}
+                      </span>
+                    ) : null}
+                  </Link>
+                  <Link
+                    to="/dashboard"
+                    aria-label="Akun saya"
+                    className="hidden min-h-11 min-w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+                  >
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt=""
+                        width={32}
+                        height={32}
+                        className="size-8 rounded-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                        {displayName.charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                  </Link>
+                </>
+              )
+            ) : null}
+
+            <Button
+              ref={menuTriggerRef}
+              variant="ghost"
+              size="icon"
+              className="relative min-h-11 min-w-11 rounded-full hover:bg-surface"
+              aria-label={
+                mobileMenuBadge ? `Buka menu, ${mobileMenuBadge} perlu tindakan` : "Buka menu"
+              }
+              aria-expanded={open}
+              aria-controls={drawerId}
+              onClick={() => handleDrawerOpenChange(!open)}
+            >
+              <Menu className="size-5" aria-hidden="true" />
+              {mobileMenuBadge ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground shadow-sm"
+                >
+                  {mobileMenuBadge > 9 ? "9+" : mobileMenuBadge}
+                </span>
+              ) : null}
+            </Button>
           </div>
         </div>
       </div>
+
+      {/* Native top-layer Mobile Navigation Drawer */}
       <MobileNavDrawer
         id={drawerId}
         open={open}
@@ -517,14 +647,17 @@ export function SiteHeader({
         onOpenChange={handleDrawerOpenChange}
         onRestoreFocus={restoreDrawerFocus}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <h2 id={drawerTitleId} className="min-w-0 truncate text-lg font-semibold text-foreground">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5">
+          <h2
+            id={drawerTitleId}
+            className="min-w-0 truncate font-display text-base font-bold text-foreground"
+          >
             {mobileDrawerTitle ?? brandName}
           </h2>
           <Button
             variant="ghost"
             size="icon"
-            className="min-h-11 min-w-11"
+            className="min-h-11 min-w-11 rounded-full"
             aria-label="Tutup menu"
             autoFocus
             onClick={() => handleDrawerOpenChange(false)}
@@ -532,6 +665,7 @@ export function SiteHeader({
             <X className="size-5" aria-hidden="true" />
           </Button>
         </div>
+
         {mobileDrawer ? (
           mobileDrawer({
             close: () => handleDrawerOpenChange(false),
@@ -539,16 +673,16 @@ export function SiteHeader({
           })
         ) : (
           <>
-            {/* Pencarian & chat mobile (dipindah dari navbar supaya baris atas ringkas). */}
             <div className="flex gap-2 px-4 pt-4">
               {showSearch ? (
                 <Button
                   variant="outline"
-                  className="min-h-11 flex-1 justify-start gap-2 text-muted-foreground"
+                  className="min-h-11 flex-1 justify-start gap-2 rounded-control text-muted-foreground"
                   onClick={() => {
                     setInstantClose(true);
                     setOpen(false);
-                    setSearchOpen(true);
+                    if (onOpenOmniSearch) onOpenOmniSearch();
+                    else setSearchOpen(true);
                   }}
                 >
                   <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -560,7 +694,7 @@ export function SiteHeader({
                   asChild
                   variant="outline"
                   size="icon"
-                  className="min-h-11 min-w-11"
+                  className="min-h-11 min-w-11 rounded-control"
                   aria-label="Chat produk"
                 >
                   <Link to="/dashboard/chat" onClick={() => handleDrawerOpenChange(false)}>
@@ -569,29 +703,35 @@ export function SiteHeader({
                 </Button>
               ) : null}
             </div>
+
             {user ? (
               <Link
                 to="/dashboard"
                 onClick={() => handleDrawerOpenChange(false)}
-                className="m-4 flex min-h-14 items-center gap-3 rounded-lg bg-surface-selected p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="mx-4 mt-4 flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <UserRound className="size-5 shrink-0" aria-hidden="true" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  {displayName.charAt(0).toUpperCase()}
+                </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{displayName}</span>
+                  <span className="block truncate text-sm font-semibold text-foreground">
+                    {displayName}
+                  </span>
                   <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
                 </span>
               </Link>
             ) : (
-              <p className="px-4 py-4 text-sm text-muted-foreground">
-                Masuk untuk memesan dan memantau pesanan.
+              <p className="px-4 pt-4 text-sm text-muted-foreground">
+                Masuk untuk memesan produk digital, jasa ber-escrow, dan chat toko.
               </p>
             )}
+
             {user ? (
               <nav
                 aria-label="Menu akun"
-                className="grid grid-cols-2 gap-2 border-b border-border px-4 pb-4"
+                className="mt-3 grid grid-cols-2 gap-2 border-b border-border px-4 pb-4"
               >
-                <Button asChild variant="outline" className="min-h-11">
+                <Button asChild variant="outline" className="min-h-11 rounded-control">
                   <Link
                     to="/dashboard/pesanan"
                     search={{ filter: "all" }}
@@ -600,32 +740,34 @@ export function SiteHeader({
                     Pesanan
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="min-h-11">
+                <Button asChild variant="outline" className="min-h-11 rounded-control">
                   <Link to="/dashboard/produk-saya" onClick={() => handleDrawerOpenChange(false)}>
                     Produk dibeli
                   </Link>
                 </Button>
-                <Button asChild variant="ghost" className="min-h-11">
+                <Button asChild variant="ghost" className="min-h-11 rounded-control">
                   <Link to="/dashboard/notifikasi" onClick={() => handleDrawerOpenChange(false)}>
                     Notifikasi
                   </Link>
                 </Button>
-                <Button asChild variant="ghost" className="min-h-11">
+                <Button asChild variant="ghost" className="min-h-11 rounded-control">
                   <Link to="/dashboard/pengaturan" onClick={() => handleDrawerOpenChange(false)}>
                     Pengaturan
                   </Link>
                 </Button>
               </nav>
             ) : null}
-            <nav aria-label="Teras dan marketplace" className="flex flex-col gap-1 p-3">
+
+            <nav aria-label="Teras dan marketplace" className="flex flex-col gap-0.5 p-3">
               <Link
                 to="/dashboard"
                 aria-current={threadsActive ? "page" : undefined}
                 activeOptions={{ exact: true }}
                 onClick={() => handleDrawerOpenChange(false)}
-                className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-surface-selected aria-[current=page]:underline"
+                className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-surface-selected aria-[current=page]:text-primary"
               >
-                <TerasMark className="size-5 shrink-0 text-primary" /> Teras
+                <TerasMark className="size-5 shrink-0 text-primary" />
+                <span>Teras</span>
               </Link>
               {navItems
                 .filter(({ url }) => url !== "/dashboard")
@@ -639,12 +781,14 @@ export function SiteHeader({
                       target={item.open_in_new_tab ? "_blank" : undefined}
                       rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
                       onClick={() => handleDrawerOpenChange(false)}
-                      className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-3 hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      activeProps={{ className: "bg-surface-selected" }}
+                      className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      activeProps={{ className: "bg-surface-selected text-primary" }}
                     >
                       <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="min-w-0">
-                        <span className="block text-sm font-semibold">{item.label}</span>
+                        <span className="block text-sm font-semibold text-foreground">
+                          {item.label}
+                        </span>
                         {meta ? (
                           <span className="block text-xs text-muted-foreground">
                             {meta.description}
@@ -655,24 +799,29 @@ export function SiteHeader({
                   );
                 })}
             </nav>
+
             <div className="mt-auto flex flex-col gap-2 border-t border-border p-4">
               {user ? (
                 <>
                   {isOperator ? (
-                    <Button asChild variant="outline" className="min-h-11 justify-start">
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="min-h-11 justify-start rounded-control"
+                    >
                       <Link to="/operator" onClick={() => handleDrawerOpenChange(false)}>
                         <ClipboardList className="size-4" aria-hidden="true" /> Tugas saya
                       </Link>
                     </Button>
                   ) : null}
-                  <Button asChild className="min-h-11 justify-start">
+                  <Button asChild className="min-h-11 justify-start rounded-control">
                     <Link to="/dashboard" onClick={() => handleDrawerOpenChange(false)}>
                       <LayoutDashboard className="size-4" aria-hidden="true" /> Akun saya
                     </Link>
                   </Button>
                   <Button
                     variant="outline"
-                    className="min-h-11 justify-start"
+                    className="min-h-11 justify-start rounded-control"
                     onClick={handleSignOut}
                   >
                     <LogOut className="size-4" aria-hidden="true" /> Keluar
@@ -680,7 +829,7 @@ export function SiteHeader({
                 </>
               ) : (
                 <>
-                  <Button asChild className="min-h-11">
+                  <Button asChild className="min-h-11 rounded-control">
                     <Link
                       to="/auth"
                       search={{ mode: "daftar" }}
@@ -689,7 +838,7 @@ export function SiteHeader({
                       Daftar akun
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="min-h-11">
+                  <Button asChild variant="outline" className="min-h-11 rounded-control">
                     <Link to="/auth" onClick={() => handleDrawerOpenChange(false)}>
                       Masuk
                     </Link>
@@ -701,23 +850,22 @@ export function SiteHeader({
         )}
       </MobileNavDrawer>
 
-      {/* Pencarian mobile: satu panel penuh agar input lega dan keyboard tidak
-          mendorong konten navbar. Ditutup dengan X atau Escape. */}
+      {/* Dialog Pencarian Cepat (Desktop Ctrl+K & Mobile tap search) */}
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent
-          className="top-0 left-0 flex h-[100dvh] max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 [&>button]:hidden lg:hidden"
+          className="top-0 left-0 flex h-[100dvh] max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 [&>button]:hidden sm:left-1/2 sm:top-[16%] sm:h-auto sm:max-h-[75dvh] sm:max-w-lg sm:-translate-x-1/2 sm:rounded-2xl sm:border sm:border-border sm:shadow-[var(--elev-2)]"
           aria-describedby={undefined}
-          onCloseAutoFocus={restoreMobileOverlayFocus}
+          onCloseAutoFocus={restoreSearchOverlayFocus}
         >
-          <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-            <DialogTitle className="sr-only">Cari produk</DialogTitle>
+          <div className="flex items-center gap-2 border-b border-border px-3.5 py-3">
+            <DialogTitle className="sr-only">Cari produk atau halaman</DialogTitle>
             <form
               onSubmit={searchProducts}
               role="search"
               aria-label="Cari produk di marketplace"
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-background p-1 focus-within:ring-2 focus-within:ring-ring"
+              className="flex min-w-0 flex-1 items-center gap-2"
             >
-              <Search className="ml-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -725,19 +873,19 @@ export function SiteHeader({
                 maxLength={80}
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
-                placeholder="Cari produk digital…"
+                placeholder="Cari produk digital atau ketik kata kunci..."
                 aria-label="Cari produk digital"
                 enterKeyHint="search"
-                className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-muted-foreground"
+                className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
               />
-              <Button type="submit" size="sm" className="min-h-11 shrink-0">
+              <Button type="submit" size="sm" className="min-h-10 shrink-0 rounded-control px-3.5">
                 Cari
               </Button>
             </form>
             <Button
               variant="ghost"
               size="icon"
-              className="min-h-11 min-w-11 shrink-0"
+              className="min-h-11 min-w-11 shrink-0 rounded-full"
               aria-label="Tutup pencarian"
               onClick={() => setSearchOpen(false)}
             >
@@ -745,26 +893,34 @@ export function SiteHeader({
             </Button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Jelajahi
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {navItems.map((item) => {
-                const meta = NAV_META[item.url];
-                const Icon = meta?.icon ?? ChevronRight;
-                return (
-                  <Link
-                    key={`search-${item.url}-${item.label}`}
-                    to={item.url as string}
-                    onClick={() => setSearchOpen(false)}
-                    className="flex min-h-12 items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-medium hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
+            <p className="px-1 text-xs font-semibold text-muted-foreground">Pintasan cepat</p>
+            <div className="mt-2.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
+              <Link
+                to="/dashboard"
+                onClick={() => setSearchOpen(false)}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <TerasMark className="size-4 shrink-0 text-primary" />
+                <span className="truncate">Teras &amp; Klip</span>
+              </Link>
+              {navItems
+                .filter(({ url }) => url !== "/dashboard")
+                .map((item) => {
+                  const meta = NAV_META[item.url];
+                  const Icon = meta?.icon ?? ChevronRight;
+                  return (
+                    <Link
+                      key={`search-${item.url}-${item.label}`}
+                      to={item.url as string}
+                      onClick={() => setSearchOpen(false)}
+                      className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
             </div>
           </div>
         </DialogContent>

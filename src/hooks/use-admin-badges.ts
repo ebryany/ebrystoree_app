@@ -28,6 +28,7 @@ export const DEFAULT_ADMIN_BADGES: AdminBadges = {
   fulfillment: 0,
   po: 0,
   security: 0,
+  socialReports: 0,
 };
 
 const ADMIN_BADGE_REALTIME_TABLES = [
