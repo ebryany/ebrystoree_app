@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
 import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState, useCan } from "@/components/admin/admin-ui";
+import { SennpayySettingsPanel } from "@/components/admin/sennpayy-settings-panel";
 import { DetailCard, formatDateTime } from "@/components/admin/tx-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -146,6 +147,8 @@ function AdminTransactionSettings() {
           Anda hanya memiliki akses baca (settings.view). Perubahan memerlukan izin settings.manage.
         </p>
       ) : null}
+
+      <SennpayySettingsPanel />
 
       {GROUPS.map((g) => {
         const rows = g.keys.map(renderRow).filter(Boolean);

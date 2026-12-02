@@ -125,6 +125,7 @@ import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/pub
 import { Route as ApiPublicJobsEmailDispatchRouteImport } from './routes/api/public/jobs/email-dispatch'
 import { Route as ApiPublicJobsLhieFulfillmentRouteImport } from './routes/api/public/jobs/lhie-fulfillment'
 import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/public/jobs/push-dispatch'
+import { Route as ApiPublicJobsSennpayyReconcileRouteImport } from './routes/api/public/jobs/sennpayy-reconcile'
 import { Route as ApiPublicJobsShopeepayReconcileRouteImport } from './routes/api/public/jobs/shopeepay-reconcile'
 import { Route as ApiPublicJobsTelegramDispatchRouteImport } from './routes/api/public/jobs/telegram-dispatch'
 import { Route as ApiPublicOgImageSplatRouteImport } from './routes/api/public/og-image.$'
@@ -134,6 +135,7 @@ import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
 import { Route as ApiPublicIntegrationsJiofarmDemandRouteImport } from './routes/api/public/integrations/jiofarm/demand'
 import { Route as ApiPublicIntegrationsJiofarmLinksRouteImport } from './routes/api/public/integrations/jiofarm/links'
+import { Route as ApiPublicPaymentsWebhookSennpayyRouteImport } from './routes/api/public/payments/webhook.sennpayy'
 import { Route as ApiPublicPaymentsWebhookShopeepayRouteImport } from './routes/api/public/payments/webhook.shopeepay'
 import { Route as ApiPublicPaymentsWebhookSumopodRouteImport } from './routes/api/public/payments/webhook.sumopod'
 
@@ -787,6 +789,12 @@ const ApiPublicJobsPushDispatchRoute =
     path: '/api/public/jobs/push-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsSennpayyReconcileRoute =
+  ApiPublicJobsSennpayyReconcileRouteImport.update({
+    id: '/api/public/jobs/sennpayy-reconcile',
+    path: '/api/public/jobs/sennpayy-reconcile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsShopeepayReconcileRoute =
   ApiPublicJobsShopeepayReconcileRouteImport.update({
     id: '/api/public/jobs/shopeepay-reconcile',
@@ -836,6 +844,12 @@ const ApiPublicIntegrationsJiofarmLinksRoute =
   ApiPublicIntegrationsJiofarmLinksRouteImport.update({
     id: '/api/public/integrations/jiofarm/links',
     path: '/api/public/integrations/jiofarm/links',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicPaymentsWebhookSennpayyRoute =
+  ApiPublicPaymentsWebhookSennpayyRouteImport.update({
+    id: '/api/public/payments/webhook/sennpayy',
+    path: '/api/public/payments/webhook/sennpayy',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicPaymentsWebhookShopeepayRoute =
@@ -953,6 +967,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
+  '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
@@ -976,6 +991,7 @@ export interface FileRoutesByFullPath {
   '/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
+  '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
 }
@@ -1074,6 +1090,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
+  '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
@@ -1097,6 +1114,7 @@ export interface FileRoutesByTo {
   '/seller/produk': typeof AuthenticatedSellerProdukIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
+  '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
 }
@@ -1204,6 +1222,7 @@ export interface FileRoutesById {
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
+  '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
@@ -1227,6 +1246,7 @@ export interface FileRoutesById {
   '/_authenticated/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
+  '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
 }
@@ -1334,6 +1354,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
+    | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/og-image/$'
@@ -1357,6 +1378,7 @@ export interface FileRouteTypes {
     | '/seller/produk/'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
+    | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
   fileRoutesByTo: FileRoutesByTo
@@ -1455,6 +1477,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
+    | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/og-image/$'
@@ -1478,6 +1501,7 @@ export interface FileRouteTypes {
     | '/seller/produk'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
+    | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
   id:
@@ -1584,6 +1608,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
+    | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/og-image/$'
@@ -1607,6 +1632,7 @@ export interface FileRouteTypes {
     | '/_authenticated/seller/produk/'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
+    | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
   fileRoutesById: FileRoutesById
@@ -1646,6 +1672,7 @@ export interface RootRouteChildren {
   ApiPublicJobsEmailDispatchRoute: typeof ApiPublicJobsEmailDispatchRoute
   ApiPublicJobsLhieFulfillmentRoute: typeof ApiPublicJobsLhieFulfillmentRoute
   ApiPublicJobsPushDispatchRoute: typeof ApiPublicJobsPushDispatchRoute
+  ApiPublicJobsSennpayyReconcileRoute: typeof ApiPublicJobsSennpayyReconcileRoute
   ApiPublicJobsShopeepayReconcileRoute: typeof ApiPublicJobsShopeepayReconcileRoute
   ApiPublicJobsTelegramDispatchRoute: typeof ApiPublicJobsTelegramDispatchRoute
   ApiPublicOgImageSplatRoute: typeof ApiPublicOgImageSplatRoute
@@ -1655,6 +1682,7 @@ export interface RootRouteChildren {
   AsFebAuthAdminRoute: typeof AsFebAuthAdminRoute
   ApiPublicIntegrationsJiofarmDemandRoute: typeof ApiPublicIntegrationsJiofarmDemandRoute
   ApiPublicIntegrationsJiofarmLinksRoute: typeof ApiPublicIntegrationsJiofarmLinksRoute
+  ApiPublicPaymentsWebhookSennpayyRoute: typeof ApiPublicPaymentsWebhookSennpayyRoute
   ApiPublicPaymentsWebhookShopeepayRoute: typeof ApiPublicPaymentsWebhookShopeepayRoute
   ApiPublicPaymentsWebhookSumopodRoute: typeof ApiPublicPaymentsWebhookSumopodRoute
 }
@@ -2473,6 +2501,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsPushDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/sennpayy-reconcile': {
+      id: '/api/public/jobs/sennpayy-reconcile'
+      path: '/api/public/jobs/sennpayy-reconcile'
+      fullPath: '/api/public/jobs/sennpayy-reconcile'
+      preLoaderRoute: typeof ApiPublicJobsSennpayyReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/shopeepay-reconcile': {
       id: '/api/public/jobs/shopeepay-reconcile'
       path: '/api/public/jobs/shopeepay-reconcile'
@@ -2534,6 +2569,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/integrations/jiofarm/links'
       fullPath: '/api/public/integrations/jiofarm/links'
       preLoaderRoute: typeof ApiPublicIntegrationsJiofarmLinksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/payments/webhook/sennpayy': {
+      id: '/api/public/payments/webhook/sennpayy'
+      path: '/api/public/payments/webhook/sennpayy'
+      fullPath: '/api/public/payments/webhook/sennpayy'
+      preLoaderRoute: typeof ApiPublicPaymentsWebhookSennpayyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/payments/webhook/shopeepay': {
@@ -2857,6 +2899,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsEmailDispatchRoute: ApiPublicJobsEmailDispatchRoute,
   ApiPublicJobsLhieFulfillmentRoute: ApiPublicJobsLhieFulfillmentRoute,
   ApiPublicJobsPushDispatchRoute: ApiPublicJobsPushDispatchRoute,
+  ApiPublicJobsSennpayyReconcileRoute: ApiPublicJobsSennpayyReconcileRoute,
   ApiPublicJobsShopeepayReconcileRoute: ApiPublicJobsShopeepayReconcileRoute,
   ApiPublicJobsTelegramDispatchRoute: ApiPublicJobsTelegramDispatchRoute,
   ApiPublicOgImageSplatRoute: ApiPublicOgImageSplatRoute,
@@ -2868,6 +2911,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicIntegrationsJiofarmDemandRoute,
   ApiPublicIntegrationsJiofarmLinksRoute:
     ApiPublicIntegrationsJiofarmLinksRoute,
+  ApiPublicPaymentsWebhookSennpayyRoute: ApiPublicPaymentsWebhookSennpayyRoute,
   ApiPublicPaymentsWebhookShopeepayRoute:
     ApiPublicPaymentsWebhookShopeepayRoute,
   ApiPublicPaymentsWebhookSumopodRoute: ApiPublicPaymentsWebhookSumopodRoute,

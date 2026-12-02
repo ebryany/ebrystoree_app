@@ -146,16 +146,25 @@ function DetailPesanan() {
   const manualEnabled = data.manualAvailable !== false && data.manualAccount.active;
   const sumopodEnabled = data.qrisAvailable === true;
   const shopeepayEnabled = data.shopeepayAvailable === true;
-  const qrisEnabled = sumopodEnabled || shopeepayEnabled;
+  const sennpayyEnabled = data.sennpayyAvailable === true;
+  const enabledQrisProviders: readonly (readonly [QrisProvider, string])[] = [
+    ...(sennpayyEnabled ? ([["sennpayy", "QRIS SennPayy"]] as const) : []),
+    ...(sumopodEnabled ? ([["sumopod", "QRIS"]] as const) : []),
+    ...(shopeepayEnabled ? ([["shopeepay", "ShopeePay QRIS"]] as const) : []),
+  ];
+  const qrisEnabled = enabledQrisProviders.length > 0;
+  const isProviderEnabled = (p: QrisProvider | null): p is QrisProvider =>
+    Boolean(p && enabledQrisProviders.some(([key]) => key === p));
   // Provider QRIS: pilihan pembeli, lalu provider yang sedang dipakai tagihan ini.
-  const qrisProvider: QrisProvider =
-    qrisChoice && (qrisChoice === "shopeepay" ? shopeepayEnabled : sumopodEnabled)
-      ? qrisChoice
+  const qrisProvider: QrisProvider = isProviderEnabled(qrisChoice)
+    ? qrisChoice
+    : payment?.provider === "sennpayy" && sennpayyEnabled
+      ? "sennpayy"
       : payment?.provider === "shopeepay" && shopeepayEnabled
         ? "shopeepay"
-        : sumopodEnabled
+        : payment?.provider === "sumopod" && sumopodEnabled
           ? "sumopod"
-          : "shopeepay";
+          : (enabledQrisProviders[0]?.[0] ?? "sumopod");
 
   const manualConfigured =
     manualEnabled &&
@@ -358,7 +367,9 @@ function DetailPesanan() {
                       <Wallet className="size-5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">Saldo Ebrystore {formatRupiah(balance)}</p>
+                      <p className="text-sm font-semibold">
+                        Saldo Ebrystore {formatRupiah(balance)}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {creditCoversAll
                           ? "Cukup untuk melunasi pesanan ini tanpa transfer."
@@ -464,7 +475,8 @@ function DetailPesanan() {
               {!qrisEnabled && manualEligible && !manualReady ? (
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-4">
                   <p className="text-sm text-muted-foreground">
-                    Tagihan ini sebelumnya memakai QRIS. Beralih ke transfer {data.manualAccount.method} untuk mengunggah bukti pembayaran.
+                    Tagihan ini sebelumnya memakai QRIS. Beralih ke transfer{" "}
+                    {data.manualAccount.method} untuk mengunggah bukti pembayaran.
                   </p>
                   <Button
                     type="button"
@@ -473,7 +485,9 @@ function DetailPesanan() {
                     disabled={switchingManual}
                     onClick={() => void handleSelectMethod(false)}
                   >
-                    {switchingManual ? "Mengalihkan…" : `Gunakan transfer ${data.manualAccount.method}`}
+                    {switchingManual
+                      ? "Mengalihkan…"
+                      : `Gunakan transfer ${data.manualAccount.method}`}
                   </Button>
                 </div>
               ) : null}
@@ -490,18 +504,16 @@ function DetailPesanan() {
                   onSubmitted={refresh}
                 />
               ) : null}
-              {showQris && sumopodEnabled && shopeepayEnabled ? (
+              {showQris && enabledQrisProviders.length > 1 ? (
                 <div
-                  className="grid grid-cols-2 gap-2"
+                  className={cn(
+                    "grid gap-2",
+                    enabledQrisProviders.length >= 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2",
+                  )}
                   role="radiogroup"
                   aria-label="Penyedia QRIS"
                 >
-                  {(
-                    [
-                      ["sumopod", "QRIS"],
-                      ["shopeepay", "ShopeePay QRIS"],
-                    ] as const
-                  ).map(([value, label]) => (
+                  {enabledQrisProviders.map(([value, label]) => (
                     <Button
                       key={value}
                       role="radio"
@@ -516,7 +528,7 @@ function DetailPesanan() {
                 </div>
               ) : null}
               {showQris ? (
-                <div className={sumopodEnabled && shopeepayEnabled ? "mt-4" : undefined}>
+                <div className={enabledQrisProviders.length > 1 ? "mt-4" : undefined}>
                   <QrisPayment
                     key={`${qrisProvider}:${payment.expected_amount}`}
                     paymentId={payment.id}
@@ -617,7 +629,13 @@ function DetailPesanan() {
           ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
             order.status,
           ) ? (
-            <DigitalReceiptPanel orderId={order.id} onConfirmed={refresh} entitlementId={data.entitlements[0]?.id} productId={data.entitlements[0]?.product_id} productName={data.items[0]?.name_snapshot} />
+            <DigitalReceiptPanel
+              orderId={order.id}
+              onConfirmed={refresh}
+              entitlementId={data.entitlements[0]?.id}
+              productId={data.entitlements[0]?.product_id}
+              productName={data.items[0]?.name_snapshot}
+            />
           ) : null}
 
           {showProgress && order.order_type === "marketplace_service" ? (

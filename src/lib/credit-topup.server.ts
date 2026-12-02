@@ -1,18 +1,19 @@
 /**
  * Helper server-only untuk top-up saldo: settle lewat RPC service-role.
- * Dipakai checkCreditTopup (server fn) dan webhook SumoPod. RPC-nya sendiri
- * idempoten; aman dipanggil dari dua jalur.
+ * Dipakai checkCreditTopup (server fn) dan webhook provider (SumoPod / SennPayy).
+ * RPC-nya sendiri idempoten; aman dipanggil dari dua jalur.
  */
 
 export async function settleCreditTopup(
   topupId: string,
   providerRef: string,
   paidAmount: number,
+  provider: "sumopod" | "sennpayy" = "sumopod",
 ): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("settle_credit_topup", {
     _topup_id: topupId,
-    _provider: "sumopod",
+    _provider: provider,
     _provider_ref: providerRef,
     _paid_amount: paidAmount,
   });

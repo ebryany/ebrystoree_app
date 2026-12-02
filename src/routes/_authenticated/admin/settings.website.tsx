@@ -20,6 +20,7 @@ import { BannerSlidesEditor } from "@/components/admin/banner-slides-editor";
 import { EmailHealthPanel } from "@/components/admin/email-health-panel";
 import { NavEditor } from "@/components/admin/nav-editor";
 import { PaymentMethodsEditor } from "@/components/admin/payment-methods-editor";
+import { SennpayySettingsPanel } from "@/components/admin/sennpayy-settings-panel";
 import type { CustomPaymentMethod } from "@/lib/payment-methods";
 import { SettingsPreview } from "@/components/admin/settings-preview";
 import {
@@ -641,6 +642,13 @@ function WebsiteSettingsPage() {
             {section.id === "notifikasi" ? (
               <div className="mb-6">
                 <EmailHealthPanel />
+              </div>
+            ) : null}
+
+            {/* Panel khusus: konfigurasi payment gateway SennPayy (terenkripsi AES-256-GCM). */}
+            {section.id === "transaksi" ? (
+              <div className="mb-6">
+                <SennpayySettingsPanel />
               </div>
             ) : null}
 

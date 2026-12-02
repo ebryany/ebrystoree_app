@@ -147,7 +147,11 @@ const attachmentUploadUrlSchema = z
   .object({
     draftKey: z.string().uuid(),
     mimeType: z.string().trim().min(3).max(120),
-    sizeBytes: z.number().int().min(1).max(20 * 1024 * 1024),
+    sizeBytes: z
+      .number()
+      .int()
+      .min(1)
+      .max(20 * 1024 * 1024),
   })
   .strict();
 
@@ -158,11 +162,20 @@ const attachmentRegisterSchema = z
     storagePath: z.string().min(3).max(400),
     originalName: z.string().min(1).max(200),
     mimeType: z.string().max(120).optional(),
-    fileSize: z.number().int().min(1).max(20 * 1024 * 1024),
+    fileSize: z
+      .number()
+      .int()
+      .min(1)
+      .max(20 * 1024 * 1024),
   })
   .strict();
 
-const qrisTopupSchema = z.object({ amount: z.number().int().min(10_000).max(1_000_000) }).strict();
+const qrisTopupSchema = z
+  .object({
+    amount: z.number().int().min(10_000).max(1_000_000),
+    provider: z.enum(["sumopod", "sennpayy"]).optional(),
+  })
+  .strict();
 const topupIdSchema = z.object({ topupId: z.string().uuid() }).strict();
 const manualTopupSchema = z
   .object({
@@ -183,7 +196,11 @@ const topupProofPrepSchema = z
   .object({
     topupId: z.string().uuid(),
     mimeType: z.enum(PROOF_MIME),
-    sizeBytes: z.number().int().min(1).max(5 * 1024 * 1024),
+    sizeBytes: z
+      .number()
+      .int()
+      .min(1)
+      .max(5 * 1024 * 1024),
   })
   .strict();
 
@@ -206,7 +223,7 @@ const articlesQuerySchema = z
 
 async function checkUserRate(
   userId: string,
-  bucket: "order.create" | "topup.create" | "payment.proof",
+  bucket: "order.create" | "topup.create" | "payment.proof" | "qris.check",
 ) {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
   return enforceRateLimit(userId, bucket);
@@ -627,7 +644,8 @@ export async function handleMobileSlice3Route(
         items,
         total,
         nextPage:
-          items.length === parsed.data.pageSize && (parsed.data.page + 1) * parsed.data.pageSize < total
+          items.length === parsed.data.pageSize &&
+          (parsed.data.page + 1) * parsed.data.pageSize < total
             ? parsed.data.page + 1
             : null,
       };
@@ -686,10 +704,7 @@ export async function handleMobileSlice3Route(
   }
 
   const platformDetailMatch = /^\/api\/mobile\/v1\/services\/platform\/([^/]+)$/.exec(path);
-  if (
-    platformDetailMatch &&
-    !["quote", "orders", "attachments"].includes(platformDetailMatch[1])
-  ) {
+  if (platformDetailMatch && !["quote", "orders", "attachments"].includes(platformDetailMatch[1])) {
     if (method !== "GET") return h.err("METHOD_NOT_ALLOWED", "Metode tidak diizinkan.", 405);
     const slugRes = slugSchema.safeParse(decodeURIComponent(platformDetailMatch[1]));
     if (!slugRes.success) return h.err("INVALID_QUERY", "Slug layanan tidak valid.", 400);
@@ -808,7 +823,8 @@ export async function handleMobileSlice3Route(
     const bodyRes = await h.readJsonBody(request);
     if (!bodyRes.ok) return bodyRes.response;
     const parsed = academicQuoteSchema.safeParse(bodyRes.body);
-    if (!parsed.success) return h.err("INVALID_INPUT", "Parameter estimasi harga tidak valid.", 400);
+    if (!parsed.success)
+      return h.err("INVALID_INPUT", "Parameter estimasi harga tidak valid.", 400);
 
     const tx = await import("./transaction.server");
     const { data: quote, error } = await auth.context.supabase.rpc("quote_academic_order", {
@@ -919,13 +935,9 @@ export async function handleMobileSlice3Route(
     return h.ok({ items: rows ?? [] });
   }
 
-  const deleteAttachmentMatch = /^\/api\/mobile\/v1\/services\/platform\/attachments\/([^/]+)$/.exec(
-    path,
-  );
-  if (
-    deleteAttachmentMatch &&
-    !["upload-url", "register"].includes(deleteAttachmentMatch[1])
-  ) {
+  const deleteAttachmentMatch =
+    /^\/api\/mobile\/v1\/services\/platform\/attachments\/([^/]+)$/.exec(path);
+  if (deleteAttachmentMatch && !["upload-url", "register"].includes(deleteAttachmentMatch[1])) {
     if (method !== "DELETE") return h.err("METHOD_NOT_ALLOWED", "Metode tidak diizinkan.", 405);
     const auth = await h.requireAuth(request);
     if (!auth.ok) return h.err(auth.code, auth.message, auth.status);
@@ -1004,7 +1016,11 @@ export async function handleMobileSlice3Route(
       return h.err("ORDER_CREATE_FAILED", tx.rpcErrorMessage(error?.message ?? ""), 400);
     }
     const r = result as { order_id: string; order_number: string; duplicate?: boolean };
-    return h.ok({ orderId: r.order_id, orderNumber: r.order_number, duplicate: Boolean(r.duplicate) });
+    return h.ok({
+      orderId: r.order_id,
+      orderNumber: r.order_number,
+      duplicate: Boolean(r.duplicate),
+    });
   }
 
   if (path === "/api/mobile/v1/services/platform/orders/academic") {
@@ -1018,13 +1034,21 @@ export async function handleMobileSlice3Route(
     if (!bodyRes.ok) return bodyRes.response;
     const parsed = createAcademicOrderSchema.safeParse(bodyRes.body);
     if (!parsed.success) {
-      return h.err("INVALID_INPUT", "Formulir layanan akademik belum lengkap atau tidak valid.", 400);
+      return h.err(
+        "INVALID_INPUT",
+        "Formulir layanan akademik belum lengkap atau tidak valid.",
+        400,
+      );
     }
 
     const { isFeatureEnabled, readServerSetting } = await import("./website-settings.server");
     for (const flag of ["feature_checkout", "feature_academic_services"]) {
       if (!(await isFeatureEnabled(flag))) {
-        return h.err("FEATURE_DISABLED", "Fitur ini sedang dinonaktifkan sementara oleh admin.", 503);
+        return h.err(
+          "FEATURE_DISABLED",
+          "Fitur ini sedang dinonaktifkan sementara oleh admin.",
+          503,
+        );
       }
     }
     const requireIntegrity = (await readServerSetting("academic_integrity_confirmation")) !== false;
@@ -1154,7 +1178,9 @@ export async function handleMobileSlice3Route(
       if (method !== "GET") return h.err("METHOD_NOT_ALLOWED", "Metode tidak diizinkan.", 405);
       const { data: order } = await auth.context.supabase
         .from("orders")
-        .select("id, order_number, order_type, status, total, paid_at, completed_at, created_at, customer_note")
+        .select(
+          "id, order_number, order_type, status, total, paid_at, completed_at, created_at, customer_note",
+        )
         .eq("id", orderId)
         .eq("user_id", auth.context.userId)
         .maybeSingle();
@@ -1169,7 +1195,9 @@ export async function handleMobileSlice3Route(
             .maybeSingle(),
           auth.context.supabase
             .from("marketplace_service_deliveries")
-            .select("id, order_id, version, kind, url, note, summary, original_name, mime_type, file_size, created_at")
+            .select(
+              "id, order_id, version, kind, url, note, summary, original_name, mime_type, file_size, created_at",
+            )
             .eq("order_id", order.id)
             .order("version", { ascending: false }),
           auth.context.supabase
@@ -1205,7 +1233,9 @@ export async function handleMobileSlice3Route(
             .order("created_at", { ascending: false }),
           auth.context.supabase
             .from("job_results")
-            .select("id, version, summary, delivery_note, result_url, status, submitted_at, reviewed_at")
+            .select(
+              "id, version, summary, delivery_note, result_url, status, submitted_at, reviewed_at",
+            )
             .eq("order_id", order.id)
             .order("version", { ascending: false }),
           auth.context.supabase
@@ -1275,7 +1305,8 @@ export async function handleMobileSlice3Route(
       }
       if (subAction === "revision") {
         const reason = typeof rawBody.reason === "string" ? rawBody.reason.trim() : "";
-        if (reason.length < 5) return h.err("INVALID_INPUT", "Alasan revisi minimal 5 karakter.", 400);
+        if (reason.length < 5)
+          return h.err("INVALID_INPUT", "Alasan revisi minimal 5 karakter.", 400);
         const { error } = await auth.context.supabase.rpc("review_job_result", {
           _order_id: orderId,
           _decision: "revision",
@@ -1324,7 +1355,8 @@ export async function handleMobileSlice3Route(
         orderId,
         approve: rawBody.approve,
       });
-      if (!parsed.success) return h.err("INVALID_INPUT", "Keputusan perpanjangan tidak valid.", 400);
+      if (!parsed.success)
+        return h.err("INVALID_INPUT", "Keputusan perpanjangan tidak valid.", 400);
       const { error } = await auth.context.supabase.rpc("respond_service_extension", {
         _order_id: parsed.data.orderId,
         _approve: parsed.data.approve,
@@ -1439,6 +1471,7 @@ export async function handleMobileSlice3Route(
       balance: Number(balRes.data ?? 0),
       ledger: ledgerRes.data ?? [],
       qrisAvailable: Boolean(flags.qris),
+      sennpayyAvailable: Boolean(flags.sennpayyTopup),
       manualMethods: methodsCfg.methods,
       pendingManualTopup: pendingRow
         ? {
@@ -1465,12 +1498,97 @@ export async function handleMobileSlice3Route(
     if (!bodyRes.ok) return bodyRes.response;
     const parsed = qrisTopupSchema.safeParse(bodyRes.body);
     if (!parsed.success) {
-      return h.err("INVALID_INPUT", "Nominal isi saldo minimal Rp10.000 dan maksimal Rp1.000.000.", 400);
+      return h.err(
+        "INVALID_INPUT",
+        "Nominal isi saldo minimal Rp10.000 dan maksimal Rp1.000.000.",
+        400,
+      );
+    }
+
+    const { loadPaymentMethods } = await import("./transaction.server");
+    const methods = await loadPaymentMethods();
+    const chosenProvider =
+      parsed.data.provider ?? (methods.sennpayyTopup && !methods.qris ? "sennpayy" : "sumopod");
+
+    if (chosenProvider === "sennpayy") {
+      const sp = await import("./sennpayy.server");
+      const cfg = await sp.loadSennpayyConfig();
+      if (!cfg || !methods.sennpayyTopup) {
+        return h.err(
+          "SENNPAYY_UNAVAILABLE",
+          "Pembayaran isi saldo SennPayy sedang tidak aktif. Silakan gunakan metode lain.",
+          409,
+        );
+      }
+
+      const { data: topup, error } = await auth.context.supabase.rpc("create_credit_topup", {
+        _amount: parsed.data.amount,
+      });
+      if (error || !topup) {
+        return h.err("TOPUP_FAILED", "Isi saldo tidak dapat dibuat. Coba lagi.", 400);
+      }
+      const row = topup as { id: string; topup_number: string };
+      const created = await sp.createSennpayyInvoice(cfg, {
+        externalId: String(row.topup_number),
+        amount: parsed.data.amount,
+        title: `Isi Saldo ${row.topup_number}`,
+        expiresInMinutes: Math.min(cfg.expiryMinutes, 60),
+      });
+      if (!created.ok) {
+        return h.err("PROVIDER_ERROR", created.message, 502);
+      }
+      const inv = created.invoice;
+      const stored: import("./sennpayy.server").SennpayyStoredPayment = {
+        provider: "sennpayy",
+        invoiceId: inv.id,
+        externalId: inv.externalId,
+        references: [{ invoiceId: inv.id, externalId: inv.externalId }],
+        sennpayyProvider: inv.provider,
+        amount: inv.amount,
+        fee: inv.feeBearer === "customer" ? inv.feeAmount : 0,
+        feeBearer: inv.feeBearer,
+        payableAmount: inv.payableAmount,
+        netAmount: inv.netAmount,
+        uniqueCode: inv.uniqueCode,
+        total: inv.payableAmount,
+        payUrl: inv.paymentUrl,
+        qrImageUrl: inv.qrImageUrl,
+        expiredAt: inv.providerExpiresAt ?? inv.expiresAt,
+        invoiceExpiresAt: inv.expiresAt,
+        isSandbox: cfg.mode === "sandbox",
+      };
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
+        _topup_id: row.id,
+        _provider: "sennpayy",
+        _provider_payment_id: inv.id,
+        _payment_url: inv.paymentUrl,
+        _qr_reference: JSON.stringify(stored),
+      });
+      if (attachError) {
+        await sp.cancelSennpayyInvoice(cfg, inv.id).catch(() => {});
+        return h.err("TOPUP_ATTACH_FAILED", "Invoice dibuat namun gagal disimpan. Coba lagi.", 503);
+      }
+      return h.ok({
+        topupId: String(row.id),
+        topupNumber: String(row.topup_number),
+        qris: {
+          payUrl: stored.payUrl,
+          qrImageUrl: stored.qrImageUrl,
+          amount: stored.amount,
+          fee: stored.fee,
+          uniqueCode: stored.uniqueCode,
+          total: stored.payableAmount,
+          expiredAt: stored.expiredAt,
+          isSandbox: stored.isSandbox,
+          provider: "sennpayy",
+        },
+      });
     }
 
     const sumopod = await import("./sumopod.server");
     const cfg = sumopod.sumopodConfig();
-    if (!cfg) {
+    if (!cfg || !methods.qris) {
       return h.err(
         "QRIS_UNAVAILABLE",
         "Pembayaran QRIS sedang tidak aktif. Silakan gunakan metode transfer manual.",
@@ -1485,9 +1603,17 @@ export async function handleMobileSlice3Route(
       return h.err("TOPUP_FAILED", "Isi saldo tidak dapat dibuat. Coba lagi.", 400);
     }
     const row = topup as { id: string; topup_number: string };
-    const created = await sumopod.createQrisPayment(cfg, String(row.topup_number), parsed.data.amount);
+    const created = await sumopod.createQrisPayment(
+      cfg,
+      String(row.topup_number),
+      parsed.data.amount,
+    );
     if (!created) {
-      return h.err("PROVIDER_ERROR", "QRIS sedang tidak dapat dibuat. Coba lagi sebentar lagi.", 502);
+      return h.err(
+        "PROVIDER_ERROR",
+        "QRIS sedang tidak dapat dibuat. Coba lagi sebentar lagi.",
+        502,
+      );
     }
     const qr = await sumopod.fetchQrPayload(created.paymentLinkUrl);
     const qris = {
@@ -1527,6 +1653,33 @@ export async function handleMobileSlice3Route(
     const parsed = topupIdSchema.safeParse(bodyRes.body);
     if (!parsed.success) return h.err("INVALID_INPUT", "ID isi saldo tidak valid.", 400);
 
+    const { data: topup } = await auth.context.supabase
+      .from("credit_topups")
+      .select("id, topup_number, status, amount, provider, provider_payment_id, qr_reference")
+      .eq("id", parsed.data.topupId)
+      .eq("user_id", auth.context.userId)
+      .maybeSingle();
+    if (!topup) return h.err("NOT_FOUND", "Isi saldo tidak ditemukan.", 404);
+    if (topup.status === "paid") return h.ok({ status: "paid" });
+    if (topup.status !== "waiting_payment") return h.ok({ status: String(topup.status) });
+
+    const limitedCheck = await checkUserRate(auth.context.userId, "qris.check");
+    if (limitedCheck) return h.ok({ status: "waiting_payment" });
+
+    if (topup.provider === "sennpayy") {
+      const sp = await import("./sennpayy.server");
+      const spCfg = await sp.loadSennpayyConfig();
+      if (!spCfg) {
+        return h.err("SENNPAYY_UNAVAILABLE", "Pembayaran SennPayy sedang tidak aktif.", 409);
+      }
+      const outcome = await sp.verifyAndSettleSennpayyTopup(spCfg, topup);
+      if (outcome.status === "paid") return h.ok({ status: "paid" });
+      if (outcome.status === "failed") {
+        return h.err("AMOUNT_MISMATCH", "Nominal pembayaran tidak sesuai tagihan isi saldo.", 409);
+      }
+      return h.ok({ status: outcome.status === "expired" ? "expired" : "waiting_payment" });
+    }
+
     const sumopod = await import("./sumopod.server");
     const cfg = sumopod.sumopodConfig();
     if (!cfg) {
@@ -1537,21 +1690,12 @@ export async function handleMobileSlice3Route(
       );
     }
 
-    const { data: topup } = await auth.context.supabase
-      .from("credit_topups")
-      .select("id, status, amount, provider_payment_id, qr_reference")
-      .eq("id", parsed.data.topupId)
-      .eq("user_id", auth.context.userId)
-      .maybeSingle();
-    if (!topup) return h.err("NOT_FOUND", "Isi saldo tidak ditemukan.", 404);
-    if (topup.status === "paid") return h.ok({ status: "paid" });
-    if (topup.status !== "waiting_payment") return h.ok({ status: String(topup.status) });
-
     let providerId = topup.provider_payment_id as string | null;
     if (!providerId && topup.qr_reference) {
       try {
-        providerId = (JSON.parse(topup.qr_reference) as { providerPaymentId?: string })
-          .providerPaymentId ?? null;
+        providerId =
+          (JSON.parse(topup.qr_reference) as { providerPaymentId?: string }).providerPaymentId ??
+          null;
       } catch {
         providerId = null;
       }
@@ -1564,8 +1708,27 @@ export async function handleMobileSlice3Route(
       return h.ok({ status: detail.status });
     }
 
+    const expectedAmount = Number(topup.amount);
+    const reportedAmount = Number(detail.amount);
+    if (
+      Number.isFinite(reportedAmount) &&
+      reportedAmount > 0 &&
+      reportedAmount !== expectedAmount
+    ) {
+      return h.err(
+        "AMOUNT_MISMATCH",
+        "Nominal pembayaran tidak sesuai tagihan isi saldo. Hubungi admin.",
+        409,
+      );
+    }
+
     const { settleCreditTopup } = await import("./credit-topup.server");
-    const settled = await settleCreditTopup(String(topup.id), providerId, Number(topup.amount));
+    const settled = await settleCreditTopup(
+      String(topup.id),
+      providerId,
+      expectedAmount,
+      "sumopod",
+    );
     if (!settled.ok) {
       return h.err("SETTLE_FAILED", "Pembayaran terdeteksi, namun gagal diproses.", 500);
     }
@@ -1582,11 +1745,13 @@ export async function handleMobileSlice3Route(
     const bodyRes = await h.readJsonBody(request);
     if (!bodyRes.ok) return bodyRes.response;
     const parsed = manualTopupSchema.safeParse(bodyRes.body);
-    if (!parsed.success) return h.err("INVALID_INPUT", "Nominal atau metode isi saldo tidak valid.", 400);
+    if (!parsed.success)
+      return h.err("INVALID_INPUT", "Nominal atau metode isi saldo tidak valid.", 400);
 
     const { methods, deadlineHours } = await loadTopupMethodsConfig();
     const selectedMethod = methods.find((m) => m.id === parsed.data.methodId);
-    if (!selectedMethod) return h.err("METHOD_UNAVAILABLE", "Metode pembayaran tidak tersedia.", 404);
+    if (!selectedMethod)
+      return h.err("METHOD_UNAVAILABLE", "Metode pembayaran tidak tersedia.", 404);
 
     const { data: topup, error } = await auth.context.supabase.rpc("create_credit_topup", {
       _amount: parsed.data.amount,
@@ -1603,7 +1768,10 @@ export async function handleMobileSlice3Route(
       .eq("user_id", auth.context.userId)
       .eq("status", "waiting_payment");
     if (updErr) {
-      await (supabaseAdmin as any).from("credit_topups").update({ status: "cancelled" }).eq("id", row.id);
+      await (supabaseAdmin as any)
+        .from("credit_topups")
+        .update({ status: "cancelled" })
+        .eq("id", row.id);
       return h.err("TOPUP_FAILED", "Isi saldo gagal disiapkan.", 503);
     }
     return h.ok({
@@ -1629,7 +1797,11 @@ export async function handleMobileSlice3Route(
     if (!bodyRes.ok) return bodyRes.response;
     const parsed = topupProofPrepSchema.safeParse(bodyRes.body);
     if (!parsed.success) {
-      return h.err("INVALID_INPUT", "Format atau ukuran bukti transfer tidak valid (maks 5 MB).", 400);
+      return h.err(
+        "INVALID_INPUT",
+        "Format atau ukuran bukti transfer tidak valid (maks 5 MB).",
+        400,
+      );
     }
 
     const { data: topup } = await (auth.context.supabase as any)
@@ -1645,7 +1817,11 @@ export async function handleMobileSlice3Route(
       return h.err("TOPUP_EXPIRED", "Batas waktu pembayaran isi saldo sudah berakhir.", 409);
     }
     if (topup.proof_submitted_at) {
-      return h.err("ALREADY_SUBMITTED", "Bukti transfer sudah dikirim dan menunggu verifikasi.", 409);
+      return h.err(
+        "ALREADY_SUBMITTED",
+        "Bukti transfer sudah dikirim dan menunggu verifikasi.",
+        409,
+      );
     }
     const filePath = `${auth.context.userId}/topup-${topup.id}/${crypto.randomUUID()}.${PROOF_EXT[parsed.data.mimeType]}`;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1749,7 +1925,10 @@ export async function handleMobileSlice3Route(
       stores: (follows.data ?? [])
         .map((r: any) => r.stores)
         .filter(Boolean)
-        .map((s: any) => ({ ...s, presence: presence.get(s.id) ?? { online: false, lastSeenAt: null } })),
+        .map((s: any) => ({
+          ...s,
+          presence: presence.get(s.id) ?? { online: false, lastSeenAt: null },
+        })),
       products: (likes.data ?? [])
         .map((r: any) => r.digital_products)
         .filter(Boolean)

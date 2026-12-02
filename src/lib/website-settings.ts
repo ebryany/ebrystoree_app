@@ -871,6 +871,14 @@ export const SETTING_SECTIONS: SettingSection[] = [
         help: "Saklar utama pembayaran QRIS otomatis. Bila dimatikan, checkout hanya menawarkan transfer manual.",
       },
       {
+        key: "sennpayy_enabled",
+        label: "QRIS (SennPayy) aktif",
+        type: "boolean",
+        default: false,
+        isPublic: true,
+        help: "Saklar utama payment gateway SennPayy. Kredensial API key dan webhook secret diatur di panel SennPayy di atas.",
+      },
+      {
         key: "qris_payment_active",
         label: "QRIS aktif (nama lama)",
         type: "boolean",

@@ -29,22 +29,34 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     if (limited) return { ok: false as const, error: limited.error };
     const sumopod = await import("./sumopod.server");
     const cfg = sumopod.sumopodConfig();
-    if (!cfg) return { ok: false as const, error: "Pembayaran QRIS belum dikonfigurasi. Gunakan transfer manual." };
+    if (!cfg)
+      return {
+        ok: false as const,
+        error: "Pembayaran QRIS belum dikonfigurasi. Gunakan transfer manual.",
+      };
     const { loadPaymentMethods } = await import("./transaction.server");
     if (!(await loadPaymentMethods()).qris) {
-      return { ok: false as const, unavailable: true, error: "Pembayaran QRIS sedang tidak aktif." };
+      return {
+        ok: false as const,
+        unavailable: true,
+        error: "Pembayaran QRIS sedang tidak aktif.",
+      };
     }
 
     const { data: payment, error } = await (context as Ctx).supabase
       .from("payments")
-      .select("id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, payment_url, order_id")
+      .select(
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, payment_url, order_id",
+      )
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
       .maybeSingle();
 
     if (error || !payment) return { ok: false as const, error: "Pembayaran tidak ditemukan." };
-    if (payment.status === "paid") return { ok: false as const, error: "Pembayaran ini sudah lunas." };
-    if (!PAYABLE.includes(payment.status)) return { ok: false as const, error: "Status pembayaran tidak mengizinkan QRIS." };
+    if (payment.status === "paid")
+      return { ok: false as const, error: "Pembayaran ini sudah lunas." };
+    if (!PAYABLE.includes(payment.status))
+      return { ok: false as const, error: "Status pembayaran tidak mengizinkan QRIS." };
 
     const { data: order } = await (context as Ctx).supabase
       .from("orders")
@@ -79,10 +91,14 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     }
 
     // order_id provider harus unik setiap kali dibuat ulang.
-    const orderRef = data.refresh || existing ? `${payment.payment_number}-${Date.now().toString(36)}` : payment.payment_number;
+    const orderRef =
+      data.refresh || existing
+        ? `${payment.payment_number}-${Date.now().toString(36)}`
+        : payment.payment_number;
 
     const created = await sumopod.createQrisPayment(cfg, orderRef, amount);
-    if (!created) return { ok: false as const, error: "Gagal membuat QRIS. Coba lagi sebentar lagi." };
+    if (!created)
+      return { ok: false as const, error: "Gagal membuat QRIS. Coba lagi sebentar lagi." };
 
     const qr = await sumopod.fetchQrPayload(created.paymentLinkUrl);
 
@@ -122,7 +138,10 @@ export const startQrisPayment = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (updateError || !updated) {
-      return { ok: false as const, error: "Status pembayaran berubah. Muat ulang pesanan sebelum melanjutkan." };
+      return {
+        ok: false as const,
+        error: "Status pembayaran berubah. Muat ulang pesanan sebelum melanjutkan.",
+      };
     }
 
     return { ok: true as const, qris, payUrl: qris.payUrl };
@@ -148,7 +167,8 @@ export const checkQrisPayment = createServerFn({ method: "POST" })
     if (payment.status === "paid") return { ok: true as const, status: "paid" as const };
 
     const stored = parseQr(payment.qr_reference);
-    const providerId = stored?.providerPaymentId ?? (payment.external_transaction_id as string | null);
+    const providerId =
+      stored?.providerPaymentId ?? (payment.external_transaction_id as string | null);
     if (!providerId) return { ok: true as const, status: "pending" as const };
 
     const detail = await sumopod.getPaymentStatus(cfg, providerId);
@@ -177,7 +197,11 @@ export const checkQrisPayment = createServerFn({ method: "POST" })
 
     const paidAmount = Number.isFinite(reported) && reported > 0 ? Math.trunc(reported) : expected;
     const settled = await sumopod.settleSumopodPayment(payment.id, providerId, paidAmount);
-    if (!settled.ok) return { ok: false as const, error: "Pembayaran terdeteksi, namun gagal diproses. Hubungi admin." };
+    if (!settled.ok)
+      return {
+        ok: false as const,
+        error: "Pembayaran terdeteksi, namun gagal diproses. Hubungi admin.",
+      };
     return { ok: true as const, status: "paid" as const };
   });
 
@@ -208,12 +232,15 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
 
     const { data: payment, error } = await (context as Ctx).supabase
       .from("payments")
-      .select("id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id")
+      .select(
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id",
+      )
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
       .maybeSingle();
     if (error || !payment) return { ok: false as const, error: "Pembayaran tidak ditemukan." };
-    if (payment.status === "paid") return { ok: false as const, error: "Pembayaran ini sudah lunas." };
+    if (payment.status === "paid")
+      return { ok: false as const, error: "Pembayaran ini sudah lunas." };
     // Hanya status yang dapat dilunasi settle_gateway_payment; QR untuk status lain
     // berisiko dana masuk tanpa bisa dilunasi.
     if (!SHOPEEPAY_PAYABLE.includes(payment.status)) {
@@ -260,7 +287,11 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
       .eq("payment_id", payment.id)
       .eq("event_type", "qr.issued");
     const attempt = count ?? 0;
-    if (attempt >= 20) return { ok: false as const, error: "Terlalu banyak QRIS dibuat untuk tagihan ini. Hubungi admin." };
+    if (attempt >= 20)
+      return {
+        ok: false as const,
+        error: "Terlalu banyak QRIS dibuat untuk tagihan ini. Hubungi admin.",
+      };
     const ref = sp.buildPartnerReference(payment.payment_number, attempt);
     const reserved = await sp.recordShopeepayEvent({
       eventId: sp.issuedEventId(ref),
@@ -269,18 +300,28 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
       signatureValid: true,
       payloadHash: null,
       status: "received",
-      details: { amount, currency: "IDR", paymentStatus: "pending", metadata: { partnerReferenceNo: ref } },
+      details: {
+        amount,
+        currency: "IDR",
+        paymentStatus: "pending",
+        metadata: { partnerReferenceNo: ref },
+      },
     });
     if (reserved !== "inserted") {
       return { ok: false as const, error: "QRIS sedang dibuat. Tunggu sebentar lalu muat ulang." };
     }
 
     const validMs = cfg.validitySeconds * 1000;
-    const validUntil = new Date(Math.min(Date.now() + validMs, paymentDeadline ?? Number.POSITIVE_INFINITY));
+    const validUntil = new Date(
+      Math.min(Date.now() + validMs, paymentDeadline ?? Number.POSITIVE_INFINITY),
+    );
     const created = await sp.createDynamicQr(cfg, { partnerReferenceNo: ref, amount, validUntil });
     if (!created) {
       await markIssued(supabaseAdmin, ref, "failed", "generate failed");
-      return { ok: false as const, error: "Gagal membuat QRIS ShopeePay. Coba lagi sebentar lagi." };
+      return {
+        ok: false as const,
+        error: "Gagal membuat QRIS ShopeePay. Coba lagi sebentar lagi.",
+      };
     }
 
     const references = [...new Set([...(existing?.references ?? []), ref])];
@@ -316,7 +357,10 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
       // QR sudah terbit tetapi tagihan berubah: batalkan QR agar tidak bisa dibayar.
       await sp.invalidateQr(cfg, ref, "payment changed");
       await markIssued(supabaseAdmin, ref, "rejected", "payment changed before store");
-      return { ok: false as const, error: "Status pembayaran berubah. Muat ulang pesanan sebelum melanjutkan." };
+      return {
+        ok: false as const,
+        error: "Status pembayaran berubah. Muat ulang pesanan sebelum melanjutkan.",
+      };
     }
     await markIssued(supabaseAdmin, ref, "processed", null);
 
@@ -355,7 +399,8 @@ export const checkShopeepayPayment = createServerFn({ method: "POST" })
       return {
         ok: true as const,
         status: state,
-        message: "Pembayaran terdeteksi tetapi tidak sesuai tagihan. Tim Ebrystore akan memeriksanya.",
+        message:
+          "Pembayaran terdeteksi tetapi tidak sesuai tagihan. Tim Ebrystore akan memeriksanya.",
       };
     }
     return { ok: true as const, status: state };
@@ -371,7 +416,7 @@ export const switchPaymentToManual = createServerFn({ method: "POST" })
 
     const { data: payment } = await (context as Ctx).supabase
       .from("payments")
-      .select("id, provider, qr_reference")
+      .select("id, provider, qr_reference, external_transaction_id")
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
       .maybeSingle();
@@ -389,10 +434,275 @@ export const switchPaymentToManual = createServerFn({ method: "POST" })
       if (cfg && stored?.partnerReferenceNo) {
         await sp.invalidateQr(cfg, stored.partnerReferenceNo, "switched to manual").catch(() => {});
       }
+    } else if (payment?.provider === "sennpayy") {
+      const sp = await import("./sennpayy.server");
+      const cfg = await sp.loadSennpayyConfig();
+      const stored = sp.parseStoredSennpayy(payment.qr_reference);
+      const invoiceId = stored?.invoiceId ?? (payment.external_transaction_id as string | null);
+      if (cfg && invoiceId) {
+        await sp.cancelSennpayyInvoice(cfg, invoiceId).catch(() => {});
+      }
     }
 
     return { ok: true as const };
   });
+
+/* SennPayy API v1 */
+
+const SENNPAYY_OFF = "Pembayaran SennPayy belum aktif. Gunakan metode pembayaran lain.";
+
+/**
+ * Membuat / mengambil invoice QRIS SennPayy untuk sebuah pembayaran pesanan.
+ * Referensi dicadangkan di `payment_events` sebelum memanggil API SennPayy, dan
+ * update `payments` memakai Optimistic CAS; jika konflik, invoice baru langsung dibatalkan.
+ */
+export const startSennpayyPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z.object({ paymentId: z.string().uuid(), refresh: z.boolean().optional() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { loadPaymentMethods } = await import("./transaction.server");
+    const sp = await import("./sennpayy.server");
+    const [methods, cfg] = await Promise.all([loadPaymentMethods(), sp.loadSennpayyConfig()]);
+    if (!cfg || !methods.sennpayy) {
+      return { ok: false as const, unavailable: true, error: SENNPAYY_OFF };
+    }
+
+    const limited = await enforceRateLimit(context.userId, "qris.create");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const { data: payment, error } = await (context as Ctx).supabase
+      .from("payments")
+      .select(
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id",
+      )
+      .eq("id", data.paymentId)
+      .eq("user_id", (context as Ctx).userId)
+      .maybeSingle();
+    if (error || !payment) return { ok: false as const, error: "Pembayaran tidak ditemukan." };
+    if (payment.status === "paid")
+      return { ok: false as const, error: "Pembayaran ini sudah lunas." };
+    if (!PAYABLE.includes(payment.status)) {
+      return { ok: false as const, error: "Status pembayaran tidak mengizinkan SennPayy." };
+    }
+
+    const { data: order } = await (context as Ctx).supabase
+      .from("orders")
+      .select("order_number, status, expired_at")
+      .eq("id", payment.order_id)
+      .maybeSingle();
+    if (order?.status !== "awaiting_payment") {
+      return { ok: false as const, error: "Pesanan tidak lagi menunggu pembayaran." };
+    }
+
+    const amount = Number(payment.expected_amount);
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount < sp.SENNPAYY_MIN_AMOUNT ||
+      amount > sp.SENNPAYY_MAX_AMOUNT
+    ) {
+      return {
+        ok: false as const,
+        error: "Nominal pembayaran SennPayy harus antara Rp1.000 hingga Rp10.000.000.",
+      };
+    }
+
+    const deadlineIso = payment.expired_at ?? order.expired_at;
+    const deadlineMs = deadlineIso ? new Date(deadlineIso).getTime() : null;
+    if (deadlineMs !== null && deadlineMs <= Date.now() + 60_000) {
+      return { ok: false as const, error: "Batas waktu pembayaran sudah lewat." };
+    }
+
+    const existing = sp.parseStoredSennpayy(payment.qr_reference);
+    if (
+      !data.refresh &&
+      payment.status !== "rejected" &&
+      existing &&
+      existing.amount === amount &&
+      new Date(existing.expiredAt).getTime() > Date.now() + 60_000
+    ) {
+      return { ok: true as const, qris: toClientSennpayy(existing), payUrl: existing.payUrl };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { count } = await supabaseAdmin
+      .from("payment_events")
+      .select("id", { count: "exact", head: true })
+      .eq("provider", "sennpayy")
+      .eq("payment_id", payment.id)
+      .eq("event_type", "invoice.issued");
+    const attempt = count ?? 0;
+    if (attempt >= 20) {
+      return {
+        ok: false as const,
+        error: "Terlalu banyak invoice dibuat untuk tagihan ini. Hubungi admin.",
+      };
+    }
+
+    const externalId = sp.buildSennpayyExternalId(payment.payment_number, attempt);
+    const reserveId = sp.issuedEventId(externalId);
+    const reserved = await sp.recordSennpayyEvent({
+      eventId: reserveId,
+      paymentId: payment.id,
+      eventType: "invoice.issued",
+      signatureValid: true,
+      payloadHash: null,
+      status: "received",
+      details: {
+        amount,
+        currency: "IDR",
+        paymentStatus: "waiting_payment",
+        metadata: { externalId },
+      },
+    });
+    if (reserved !== "inserted") {
+      return {
+        ok: false as const,
+        error: "Pembayaran sedang disiapkan. Tunggu sebentar lalu muat ulang.",
+      };
+    }
+
+    const remainingMinutes =
+      deadlineMs !== null ? Math.floor((deadlineMs - Date.now()) / 60_000) : cfg.expiryMinutes;
+    const expiresInMinutes = sp.clampExpiryMinutes(
+      Math.min(cfg.expiryMinutes, Math.max(5, remainingMinutes)),
+      cfg.expiryMinutes,
+    );
+
+    const created = await sp.createSennpayyInvoice(cfg, {
+      externalId,
+      amount,
+      title: order.order_number
+        ? `Pesanan ${order.order_number}`
+        : `Tagihan ${payment.payment_number}`,
+      expiresInMinutes,
+    });
+    if (!created.ok) {
+      await sp.updateSennpayyEvent(reserveId, { status: "failed", error: created.code });
+      return { ok: false as const, error: created.message };
+    }
+
+    const inv = created.invoice;
+    const prevRefs = existing?.references ?? [];
+    const nextRefs = [
+      ...prevRefs.filter((r) => r.externalId !== inv.externalId),
+      { invoiceId: inv.id, externalId: inv.externalId },
+    ];
+    const stored: import("./sennpayy.server").SennpayyStoredPayment = {
+      provider: "sennpayy",
+      invoiceId: inv.id,
+      externalId: inv.externalId,
+      references: nextRefs,
+      sennpayyProvider: inv.provider,
+      amount: inv.amount,
+      fee: inv.feeBearer === "customer" ? inv.feeAmount : 0,
+      feeBearer: inv.feeBearer,
+      payableAmount: inv.payableAmount,
+      netAmount: inv.netAmount,
+      uniqueCode: inv.uniqueCode,
+      total: inv.payableAmount,
+      payUrl: inv.paymentUrl,
+      qrImageUrl: inv.qrImageUrl,
+      expiredAt: inv.providerExpiresAt ?? inv.expiresAt,
+      invoiceExpiresAt: inv.expiresAt,
+      isSandbox: cfg.mode === "sandbox",
+    };
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("payments")
+      .update({
+        ...(payment.status === "rejected" ? { status: "waiting_payment" } : {}),
+        provider: "sennpayy",
+        method: "qris",
+        qr_reference: JSON.stringify(stored),
+        payment_url: stored.payUrl,
+        external_transaction_id: inv.id,
+      })
+      .eq("id", payment.id)
+      .eq("status", payment.status)
+      .eq("provider", payment.provider)
+      .eq("method", payment.method)
+      .eq("expected_amount", payment.expected_amount)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !updated) {
+      await sp.cancelSennpayyInvoice(cfg, inv.id).catch(() => {});
+      await sp.updateSennpayyEvent(reserveId, {
+        status: "rejected",
+        error: "payment changed before store",
+        providerTransactionId: inv.id,
+      });
+      return {
+        ok: false as const,
+        error: "Status pembayaran berubah. Muat ulang pesanan sebelum melanjutkan.",
+      };
+    }
+
+    await sp.updateSennpayyEvent(reserveId, {
+      status: "processed",
+      providerTransactionId: inv.id,
+      paymentStatus: inv.status,
+      metadata: { externalId: inv.externalId, invoiceId: inv.id, sennpayyProvider: inv.provider },
+    });
+
+    if (existing && existing.invoiceId !== inv.id) {
+      await sp.cancelSennpayyInvoice(cfg, existing.invoiceId).catch(() => {});
+    }
+
+    return { ok: true as const, qris: toClientSennpayy(stored), payUrl: stored.payUrl };
+  });
+
+/** Cek status invoice SennPayy ke server SennPayy lalu lunasi bila terverifikasi. */
+export const checkSennpayyPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => z.object({ paymentId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { data: payment } = await (context as Ctx).supabase
+      .from("payments")
+      .select("id, payment_number, status, expected_amount, qr_reference, external_transaction_id")
+      .eq("id", data.paymentId)
+      .eq("user_id", (context as Ctx).userId)
+      .maybeSingle();
+    if (!payment) return { ok: false as const, error: "Pembayaran tidak ditemukan." };
+    if (payment.status === "paid") return { ok: true as const, status: "paid" as const };
+
+    const sp = await import("./sennpayy.server");
+    const cfg = await sp.loadSennpayyConfig();
+    if (!cfg) return { ok: true as const, status: "unavailable" as const };
+
+    const limited = await enforceRateLimit(context.userId, "qris.check");
+    if (limited) return { ok: true as const, status: "pending" as const };
+
+    const outcome = await sp.verifyAndSettleSennpayyOrder(cfg, payment);
+    if (outcome.status === "failed") {
+      return {
+        ok: true as const,
+        status: "failed" as const,
+        message:
+          "Pembayaran terdeteksi tetapi tidak sesuai tagihan. Tim Ebrystore akan memeriksanya.",
+      };
+    }
+    if (outcome.status === "error") {
+      return { ok: true as const, status: "unavailable" as const };
+    }
+    return { ok: true as const, status: outcome.status };
+  });
+
+function toClientSennpayy(stored: import("./sennpayy.server").SennpayyStoredPayment) {
+  return {
+    payUrl: stored.payUrl,
+    qrImageUrl: stored.qrImageUrl ?? undefined,
+    amount: stored.amount,
+    fee: stored.fee,
+    uniqueCode: stored.uniqueCode,
+    total: stored.payableAmount,
+    expiredAt: stored.expiredAt,
+    reference: stored.externalId,
+    isSandbox: stored.isSandbox,
+  };
+}
 
 function toClientQr(stored: import("./shopeepay.server").ShopeepayStoredQr) {
   return {
@@ -406,7 +716,12 @@ function toClientQr(stored: import("./shopeepay.server").ShopeepayStoredQr) {
   };
 }
 
-async function markIssued(admin: any, ref: string, status: "processed" | "failed" | "rejected", error: string | null) {
+async function markIssued(
+  admin: any,
+  ref: string,
+  status: "processed" | "failed" | "rejected",
+  error: string | null,
+) {
   const { issuedEventId } = await import("./shopeepay.server");
   const { error: updateError } = await admin
     .from("payment_events")
@@ -420,9 +735,10 @@ function parseQr(value: string | null): StoredQris | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(value);
-    // Data QR milik provider lain (ShopeePay) bukan QR SumoPod.
-    if (parsed?.provider === "shopeepay") return null;
-    if (parsed && typeof parsed.payUrl === "string" && typeof parsed.expiredAt === "string") return parsed as StoredQris;
+    // Data QR milik provider lain (ShopeePay / SennPayy) bukan QR SumoPod.
+    if (parsed?.provider === "shopeepay" || parsed?.provider === "sennpayy") return null;
+    if (parsed && typeof parsed.payUrl === "string" && typeof parsed.expiredAt === "string")
+      return parsed as StoredQris;
   } catch {
     return null;
   }

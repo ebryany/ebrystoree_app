@@ -4,7 +4,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
-import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState, useCan } from "@/components/admin/admin-ui";
+import {
+  AdminError,
+  AdminLoading,
+  AdminPageHeader,
+  EmptyRow,
+  ForbiddenState,
+  useCan,
+} from "@/components/admin/admin-ui";
 import { DetailCard, Field, StatusBadge, formatDateTime } from "@/components/admin/tx-ui";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { Button } from "@/components/ui/button";
@@ -27,9 +34,15 @@ export const Route = createFileRoute("/_authenticated/admin/payments/$id")({
   head: () => ({
     meta: [
       { title: "Detail Pembayaran — Admin Ebrystore" },
-      { name: "description", content: "Verifikasi bukti transfer, tolak, atau minta unggah ulang pembayaran." },
+      {
+        name: "description",
+        content: "Verifikasi bukti transfer, tolak, atau minta unggah ulang pembayaran.",
+      },
       { property: "og:title", content: "Detail Pembayaran — Admin Ebrystore" },
-      { property: "og:description", content: "Rincian satu pembayaran Ebrystore beserta bukti dan riwayat verifikasi." },
+      {
+        property: "og:description",
+        content: "Rincian satu pembayaran Ebrystore beserta bukti dan riwayat verifikasi.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -70,7 +83,8 @@ function AdminPaymentDetail() {
   });
 
   const mutation = useMutation({
-    mutationFn: (decision: Decision) => verify({ data: { paymentId: id, decision, reason: reason || undefined } }),
+    mutationFn: (decision: Decision) =>
+      verify({ data: { paymentId: id, decision, reason: reason || undefined } }),
     onSuccess: (res: any) => {
       if (res?.forbidden) return toast.error(`Izin ${res.permission} dibutuhkan.`);
       if (!res.ok) return toast.error(res.error);
@@ -96,8 +110,15 @@ function AdminPaymentDetail() {
   if (!p) return <AdminError message="Pembayaran tidak ditemukan." />;
 
   const submittedProof = d.proofs.find((proof: any) => proof.status === "submitted");
-  const actionable = p.provider === "manual" && p.method === "dana" && p.status === "waiting_verification" && Boolean(submittedProof);
-  const amountMismatch = submittedProof && (submittedProof.amount_claimed == null || Number(submittedProof.amount_claimed) !== Number(p.expected_amount));
+  const actionable =
+    p.provider === "manual" &&
+    p.method === "dana" &&
+    p.status === "waiting_verification" &&
+    Boolean(submittedProof);
+  const amountMismatch =
+    submittedProof &&
+    (submittedProof.amount_claimed == null ||
+      Number(submittedProof.amount_claimed) !== Number(p.expected_amount));
 
   return (
     <div className="space-y-6">
@@ -120,7 +141,9 @@ function AdminPaymentDetail() {
           <Field label="Metode">{p.method}</Field>
           <Field label="Provider">{p.provider}</Field>
           <Field label="Nominal ditagihkan">{formatRupiah(Number(p.expected_amount))}</Field>
-          <Field label="Nominal dibayar">{p.paid_amount ? formatRupiah(Number(p.paid_amount)) : "-"}</Field>
+          <Field label="Nominal dibayar">
+            {p.paid_amount ? formatRupiah(Number(p.paid_amount)) : "-"}
+          </Field>
           <Field label="Kedaluwarsa">{formatDateTime(p.expired_at)}</Field>
           <Field label="Dibayar pada">{formatDateTime(p.paid_at)}</Field>
           <Field label="Unggah ulang">{Math.max(0, Number(p.reupload_count) - 1)}x</Field>
@@ -141,13 +164,16 @@ function AdminPaymentDetail() {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{proof.original_filename}</p>
                     <p className="text-xs text-muted-foreground">
-                      {formatDateTime(proof.submitted_at)} · pengirim {proof.sender_name ?? "-"} · klaim{" "}
+                      {formatDateTime(proof.submitted_at)} · pengirim {proof.sender_name ?? "-"} ·
+                      klaim{" "}
                       {proof.amount_claimed ? formatRupiah(Number(proof.amount_claimed)) : "-"}
                     </p>
                   </div>
                   <StatusBadge value={proof.status} kind="raw" />
                 </div>
-                {proof.customer_note ? <p className="mt-2 text-muted-foreground">“{proof.customer_note}”</p> : null}
+                {proof.customer_note ? (
+                  <p className="mt-2 text-muted-foreground">“{proof.customer_note}”</p>
+                ) : null}
                 {proof.preview_url ? (
                   <a
                     href={proof.preview_url}
@@ -175,7 +201,9 @@ function AdminPaymentDetail() {
               <li key={v.id} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge value={v.new_status} kind="payment" />
-                  <span className="text-xs text-muted-foreground">{formatDateTime(v.verified_at)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDateTime(v.verified_at)}
+                  </span>
                 </div>
                 <p className="mt-1 text-muted-foreground">
                   {v.decision}
@@ -187,19 +215,58 @@ function AdminPaymentDetail() {
         )}
       </DetailCard>
 
+      {Array.isArray(d.events) && d.events.length > 0 ? (
+        <DetailCard
+          title="Riwayat event gateway"
+          description="Log webhook, query status, dan pelunasan otomatis untuk pembayaran ini."
+        >
+          <ul className="space-y-2 text-sm">
+            {d.events.map((ev: any) => (
+              <li key={ev.id} className="rounded-lg border border-border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-medium">
+                      {ev.provider}
+                    </span>
+                    <span className="font-mono text-xs text-foreground">{ev.event_type}</span>
+                    <StatusBadge value={ev.processing_status} kind="raw" />
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDateTime(ev.created_at)}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {ev.provider_transaction_id ? `Ref: ${ev.provider_transaction_id} · ` : ""}
+                  {ev.amount != null ? `Nominal: ${formatRupiah(Number(ev.amount))} · ` : ""}
+                  Signature: {ev.signature_valid ? "valid" : "tidak valid"}
+                  {ev.error ? ` · Catatan: ${ev.error}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </DetailCard>
+      ) : null}
+
       <DetailCard
         title="Tindakan verifikasi"
         description="Satu keputusan memperbarui payment, order, timeline, task, notifikasi, dan audit log sekaligus."
       >
         {!canVerify && !canReject ? (
-          <p className="text-sm text-muted-foreground">Anda tidak memiliki izin verifikasi atau penolakan pembayaran.</p>
+          <p className="text-sm text-muted-foreground">
+            Anda tidak memiliki izin verifikasi atau penolakan pembayaran.
+          </p>
         ) : !actionable ? (
           <p className="text-sm text-muted-foreground">
-            Verifikasi manual hanya tersedia untuk transfer DANA yang menunggu pemeriksaan dan memiliki bukti.
+            Verifikasi manual hanya tersedia untuk transfer DANA yang menunggu pemeriksaan dan
+            memiliki bukti.
           </p>
         ) : (
           <div className="space-y-3">
-            {amountMismatch ? <p role="alert" className="text-sm text-destructive">Nominal bukti berbeda dari tagihan. Minta unggah ulang sebelum menyetujui.</p> : null}
+            {amountMismatch ? (
+              <p role="alert" className="text-sm text-destructive">
+                Nominal bukti berbeda dari tagihan. Minta unggah ulang sebelum menyetujui.
+              </p>
+            ) : null}
             <div>
               <Label htmlFor="verify-reason">Alasan / catatan</Label>
               <Textarea
@@ -210,7 +277,10 @@ function AdminPaymentDetail() {
               />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={mutation.isPending || !canVerify || amountMismatch} onClick={() => setPending("approve")}>
+              <Button
+                disabled={mutation.isPending || !canVerify || amountMismatch}
+                onClick={() => setPending("approve")}
+              >
                 Setujui
               </Button>
               <Button
@@ -232,7 +302,10 @@ function AdminPaymentDetail() {
         )}
       </DetailCard>
 
-      <AlertDialog open={pending !== null} onOpenChange={(open) => (!open ? setPending(null) : null)}>
+      <AlertDialog
+        open={pending !== null}
+        onOpenChange={(open) => (!open ? setPending(null) : null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{pending ? DECISION_LABEL[pending] : ""}</AlertDialogTitle>
@@ -242,7 +315,9 @@ function AdminPaymentDetail() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
-            <AlertDialogAction onClick={() => pending && mutation.mutate(pending)}>Konfirmasi</AlertDialogAction>
+            <AlertDialogAction onClick={() => pending && mutation.mutate(pending)}>
+              Konfirmasi
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

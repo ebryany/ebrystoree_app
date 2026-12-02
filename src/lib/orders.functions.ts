@@ -498,6 +498,7 @@ export const getMyOrder = createServerFn({ method: "GET" })
         instruction: "",
         qrisAvailable: false,
         shopeepayAvailable: false,
+        sennpayyAvailable: false,
         error: "Pesanan tidak ditemukan." as const,
       };
     }
@@ -561,6 +562,7 @@ export const getMyOrder = createServerFn({ method: "GET" })
       instruction: instruction.instruction,
       qrisAvailable: methods.qris,
       shopeepayAvailable: methods.shopeepay,
+      sennpayyAvailable: methods.sennpayy,
       manualAvailable: methods.manual,
       error: null,
     };

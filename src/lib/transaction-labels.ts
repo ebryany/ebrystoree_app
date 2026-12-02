@@ -66,6 +66,7 @@ export const ORDER_TYPE_LABEL: Record<string, string> = {
 
 export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   qris: "QRIS",
+  sennpayy: "QRIS SennPayy",
   manual_transfer: "Transfer manual",
   bank_transfer: "Transfer manual",
   credit: "Saldo akun",

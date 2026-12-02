@@ -36,10 +36,12 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
   REASON_REQUIRED: "Alasan wajib diisi.",
   REFUND_WINDOW_CLOSED: "Masa pengajuan refund sudah lewat.",
   INVALID_REFUND_AMOUNT: "Nominal refund tidak valid.",
-  SERVICE_POST_ACCEPTANCE_REFUND_UNAVAILABLE: "Pesanan jasa yang sudah diterima tidak dapat diajukan refund.",
+  SERVICE_POST_ACCEPTANCE_REFUND_UNAVAILABLE:
+    "Pesanan jasa yang sudah diterima tidak dapat diajukan refund.",
   NO_PAID_PAYMENT: "Belum ada pembayaran lunas pada pesanan ini.",
   ORDER_NOT_PAYABLE: "Pesanan ini sudah tidak dapat dibayar karena dibatalkan atau sudah selesai.",
-  CREDIT_SETTLE_FAILED: "Saldo belum berhasil melunasi pesanan. Muat ulang halaman sebelum mencoba lagi.",
+  CREDIT_SETTLE_FAILED:
+    "Saldo belum berhasil melunasi pesanan. Muat ulang halaman sebelum mencoba lagi.",
   DIGITAL_POST_ACCEPTANCE_REFUND_UNAVAILABLE:
     "Pesanan produk digital yang sudah dikonfirmasi diterima tidak dapat diajukan refund.",
   USE_SERVICE_COMPLAINT:
@@ -144,7 +146,13 @@ export async function loadManualAccount() {
  * kanonik belum ada. Ini mencegah keadaan "kanonik false tapi alias true" yang
  * membuat saklar tampak tidak berfungsi.
  */
-export type PaymentMethods = { qris: boolean; manual: boolean; shopeepay: boolean };
+export type PaymentMethods = {
+  qris: boolean;
+  manual: boolean;
+  shopeepay: boolean;
+  sennpayy: boolean;
+  sennpayyTopup: boolean;
+};
 
 function resolveEnabled(map: Map<string, unknown>, canonical: string, aliases: string[]): boolean {
   const canonicalValue = map.get(canonical);
@@ -169,11 +177,19 @@ export async function loadPaymentMethods(): Promise<PaymentMethods> {
         "manual_payment_active",
         "feature_manual_payment",
         "shopeepay_enabled",
+        "sennpayy_enabled",
       ]);
 
     const map = new Map<string, unknown>((data ?? []).map((r: any) => [r.key, r.value]));
-    const { sumopodConfig } = await import("./sumopod.server");
-    const { shopeepayConfig } = await import("./shopeepay.server");
+    const [{ sumopodConfig }, { shopeepayConfig }, { loadSennpayyConfig }] = await Promise.all([
+      import("./sumopod.server"),
+      import("./shopeepay.server"),
+      import("./sennpayy.server"),
+    ]);
+    const sennpayyCfg = await loadSennpayyConfig();
+    const sennpayyActive =
+      Boolean(sennpayyCfg && sennpayyCfg.apiKey && sennpayyCfg.enabled) &&
+      map.get("sennpayy_enabled") !== false;
 
     return {
       // QRIS juga butuh kredensial provider; tanpa itu saklar tidak ada artinya.
@@ -184,6 +200,8 @@ export async function loadPaymentMethods(): Promise<PaymentMethods> {
       // ShopeePay resmi: wajib SHOPEEPAY_ENABLED=true + kredensial lengkap di server,
       // dan dapat dimatikan admin lewat setting shopeepay_enabled=false.
       shopeepay: Boolean(shopeepayConfig()) && map.get("shopeepay_enabled") !== false,
+      sennpayy: sennpayyActive,
+      sennpayyTopup: sennpayyActive && Boolean(sennpayyCfg?.topupEnabled),
     };
   };
   if (skipTxCache()) return fetchMethods();

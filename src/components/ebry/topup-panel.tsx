@@ -42,6 +42,10 @@ type Qris = {
   total: number;
   expiredAt: string;
   qrString?: string;
+  qrImageUrl?: string;
+  uniqueCode?: number;
+  isSandbox?: boolean;
+  provider?: "sumopod" | "sennpayy";
 };
 
 function useCountdown(target: string | null) {
@@ -80,6 +84,7 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
   const [methodStatus, setMethodStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [qrisAvailable, setQrisAvailable] = useState(false);
+  const [sennpayyAvailable, setSennpayyAvailable] = useState(false);
   const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
   const [methodId, setMethodId] = useState<string>("qris");
   const [manual, setManual] = useState<ManualTopup | null>(null);
@@ -89,9 +94,13 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
     void Promise.all([fetchMethods(), fetchPending()])
       .then(([methods, pending]) => {
         if (!active) return;
+        const hasSennpayy = Boolean((methods as { sennpayy?: boolean }).sennpayy);
         setQrisAvailable(methods.qris);
+        setSennpayyAvailable(hasSennpayy);
         setCustomMethods(methods.methods);
-        setMethodId(methods.qris ? "qris" : (methods.methods[0]?.id ?? "qris"));
+        setMethodId(
+          hasSennpayy ? "sennpayy" : methods.qris ? "qris" : (methods.methods[0]?.id ?? "qris"),
+        );
         if (pending.topup) setManual(pending.topup);
         setMethodStatus("ready");
       })
@@ -151,7 +160,8 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
 
   useEffect(() => {
     if (!qris || !topupId) return;
-    const id = setInterval(() => void verify(false), 8_000);
+    const intervalMs = qris.provider === "sennpayy" ? 12_000 : 8_000;
+    const id = setInterval(() => void verify(false), intervalMs);
     return () => clearInterval(id);
   }, [qris, topupId, verify]);
 
@@ -160,13 +170,15 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
     setCreating(true);
     setFailed(null);
     try {
-      if (methodId !== "qris") {
+      if (methodId !== "qris" && methodId !== "sennpayy") {
         const result = await createManual({ data: { amount, methodId } });
         if (!result.ok) setFailed(result.error);
         else setManual(result.topup);
         return;
       }
-      const result = await create({ data: { amount } });
+      const result = await create({
+        data: { amount, provider: methodId === "sennpayy" ? "sennpayy" : "sumopod" },
+      });
       if (!result.ok) {
         setFailed(result.error);
         return;
@@ -201,7 +213,7 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
     );
   }
 
-  const noMethod = !qrisAvailable && customMethods.length === 0;
+  const noMethod = !qrisAvailable && !sennpayyAvailable && customMethods.length === 0;
 
   // Belum ada permintaan aktif: tampilkan pilihan nominal.
   if (!qris) {
@@ -237,6 +249,15 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
           ) : (
             <div className="mt-2 grid gap-2 @min-[14rem]/topup:grid-cols-2">
               {[
+                ...(sennpayyAvailable
+                  ? [
+                      {
+                        id: "sennpayy",
+                        name: "QRIS SennPayy",
+                        sub: "Otomatis, semua e-wallet & m-banking",
+                      },
+                    ]
+                  : []),
                 ...(qrisAvailable
                   ? [{ id: "qris", name: "QRIS", sub: "Otomatis, semua e-wallet & m-banking" }]
                   : []),
@@ -340,31 +361,49 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
   }
 
   // Ada permintaan aktif: tampilkan QRIS.
+  const displayTopupQr = qrImage ?? (!qrImageFailed && qris.qrImageUrl ? qris.qrImageUrl : null);
+
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-col items-center gap-4 p-5">
-          {!expired && qrImage ? (
+          {!expired && displayTopupQr ? (
             <div className="w-full max-w-[18rem] rounded-xl border border-border bg-white p-3">
               <img
-                src={qrImage}
+                src={displayTopupQr}
                 alt="Kode QRIS isi saldo"
-                className="h-auto w-full"
+                className="h-auto w-full object-contain"
                 width={288}
                 height={288}
+                onError={() => {
+                  if (!qrImage) setQrImageFailed(true);
+                }}
               />
             </div>
-          ) : !expired && (!qris.qrString || qrImageFailed) ? (
+          ) : !expired && ((!qris.qrString && !qris.qrImageUrl) || qrImageFailed) ? (
             <div className="flex w-full max-w-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-              <span>Gambar QRIS belum tersedia.</span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={creating}
-                onClick={() => void start(qris.amount)}
-              >
-                Buat ulang kode
-              </Button>
+              <span>
+                {qris.payUrl
+                  ? "Selesaikan pembayaran melalui halaman checkout."
+                  : "Gambar QRIS belum tersedia."}
+              </span>
+              {qris.payUrl ? (
+                <Button size="sm" asChild>
+                  <a href={qris.payUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    Buka halaman bayar
+                  </a>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={creating}
+                  onClick={() => void start(qris.amount)}
+                >
+                  Buat ulang kode
+                </Button>
+              )}
             </div>
           ) : expired ? (
             <div className="flex w-full max-w-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
@@ -380,17 +419,23 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
             </div>
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
-              Menyiapkan gambar QRIS…
+              Menyiapkan gambar QRIS...
             </p>
           )}
 
           <div className="text-center">
+            {qris.isSandbox ? (
+              <span className="mb-1 inline-block rounded bg-warning/20 px-2 py-0.5 text-[11px] font-semibold text-warning-foreground dark:text-warning">
+                Mode Sandbox
+              </span>
+            ) : null}
             <p className="text-2xl font-bold tabular-nums">
               {formatRupiah(Number(qris.total ?? 0))}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground tabular-nums">
               Nominal {formatRupiah(Number(qris.amount ?? 0))}
               {qris.fee ? ` + biaya layanan ${formatRupiah(Number(qris.fee))}` : ""}
+              {qris.uniqueCode ? ` + kode unik ${formatRupiah(Number(qris.uniqueCode))}` : ""}
             </p>
             {topupNumber ? (
               <p className="mt-1 text-xs text-muted-foreground">Nomor isi saldo {topupNumber}</p>

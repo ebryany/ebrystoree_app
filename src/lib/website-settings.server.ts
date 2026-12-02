@@ -31,6 +31,7 @@ export function clearPublicSettingsCache() {
   publicCache = null;
   publicInflight = null;
   clearServerCache("tx-settings");
+  clearServerCache("sennpayy-cfg");
 }
 
 /** Nilai publik (anon) — dipakai SSR header/footer/metadata/maintenance. */

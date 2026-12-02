@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { formatRupiah } from "@/lib/format";
 import {
   checkQrisPayment,
+  checkSennpayyPayment,
   checkShopeepayPayment,
   startQrisPayment,
+  startSennpayyPayment,
   startShopeepayPayment,
 } from "@/lib/payments.functions";
 
@@ -20,13 +22,17 @@ type Qris = {
   total: number;
   expiredAt: string;
   qrString?: string;
+  qrImageUrl?: string;
+  uniqueCode?: number;
   reference?: string;
+  isSandbox?: boolean;
 };
 
-export type QrisProvider = "sumopod" | "shopeepay";
+export type QrisProvider = "sumopod" | "shopeepay" | "sennpayy";
 
 const STATUS_TEXT: Record<string, string> = {
   pending: "Menunggu pembayaran",
+  under_review: "Bukti sedang diperiksa",
   paid: "Pembayaran diterima",
   expired: "QRIS kedaluwarsa",
   failed: "Perlu pemeriksaan tim",
@@ -37,7 +43,8 @@ function useCountdown(target: string | null) {
   const [left, setLeft] = useState(0);
   useEffect(() => {
     if (!target) return;
-    const tick = () => setLeft(Math.max(0, Math.floor((new Date(target).getTime() - Date.now()) / 1000)));
+    const tick = () =>
+      setLeft(Math.max(0, Math.floor((new Date(target).getTime() - Date.now()) / 1000)));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
@@ -55,15 +62,19 @@ export function QrisPayment({
   provider?: QrisProvider;
 }) {
   const isShopee = provider === "shopeepay";
+  const isSennpayy = provider === "sennpayy";
   const startSumopod = useServerFn(startQrisPayment);
   const checkSumopod = useServerFn(checkQrisPayment);
   const startShopee = useServerFn(startShopeepayPayment);
   const checkShopee = useServerFn(checkShopeepayPayment);
-  const start = isShopee ? startShopee : startSumopod;
-  const check = isShopee ? checkShopee : checkSumopod;
+  const startSennpayy = useServerFn(startSennpayyPayment);
+  const checkSennpayy = useServerFn(checkSennpayyPayment);
+  const start = isSennpayy ? startSennpayy : isShopee ? startShopee : startSumopod;
+  const check = isSennpayy ? checkSennpayy : isShopee ? checkShopee : checkSumopod;
 
   const [qris, setQris] = useState<Qris | null>(null);
   const [qrImage, setQrImage] = useState<string | null>(null);
+  const [remoteQrFailed, setRemoteQrFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -78,6 +89,7 @@ export function QrisPayment({
     async (refresh = false) => {
       setLoading(true);
       setFailed(null);
+      setRemoteQrFailed(false);
       const result: any = await (start as any)({ data: { paymentId, refresh } });
       setLoading(false);
       if (!result.ok) {
@@ -142,18 +154,28 @@ export function QrisPayment({
 
   useEffect(() => {
     if (!qris) return;
-    const id = setInterval(() => void verify(false), 8_000);
+    // SennPayy merekomendasikan polling 10-30 detik (batas 120/menit per API key).
+    const intervalMs = isSennpayy ? 12_000 : 8_000;
+    const id = setInterval(() => void verify(false), intervalMs);
     return () => clearInterval(id);
-  }, [qris, verify]);
+  }, [isSennpayy, qris, verify]);
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">Menyiapkan pembayaran QRIS…</p>;
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        {isSennpayy ? "Menyiapkan pembayaran SennPayy..." : "Menyiapkan pembayaran QRIS..."}
+      </p>
+    );
   }
 
   if (failed) {
     return (
-      <div className="space-y-3 rounded-lg border border-dashed border-border p-4 text-sm" role="status">
+      <div
+        className="space-y-3 rounded-lg border border-dashed border-border p-4 text-sm"
+        role="status"
+      >
         {isShopee ? <p className="font-semibold text-foreground">ShopeePay QRIS</p> : null}
+        {isSennpayy ? <p className="font-semibold text-foreground">QRIS SennPayy</p> : null}
         <p className="text-muted-foreground">{failed}</p>
         {unavailable ? null : (
           <Button variant="outline" size="sm" onClick={() => void load(true)}>
@@ -169,13 +191,21 @@ export function QrisPayment({
   const ss = String(secondsLeft % 60).padStart(2, "0");
 
   const shownStatus = expired && status === "pending" ? "expired" : status;
+  const displayQrSrc = qrImage ?? (!remoteQrFailed && qris?.qrImageUrl ? qris.qrImageUrl : null);
 
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-        {isShopee ? (
+        {isShopee || isSennpayy ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3 text-sm">
-            <span className="font-semibold">ShopeePay QRIS</span>
+            <span className="font-semibold">
+              {isSennpayy ? "QRIS SennPayy" : "ShopeePay QRIS"}
+              {qris?.isSandbox ? (
+                <span className="ml-2 rounded bg-warning/20 px-1.5 py-0.5 text-[11px] font-semibold text-warning-foreground dark:text-warning">
+                  Sandbox
+                </span>
+              ) : null}
+            </span>
             <span
               role="status"
               aria-live="polite"
@@ -192,22 +222,38 @@ export function QrisPayment({
           </div>
         ) : null}
         <div className="flex flex-col items-center gap-4 p-5">
-          {!expired && qrImage ? (
+          {!expired && displayQrSrc ? (
             <div className="rounded-xl border border-border bg-white p-3">
               <img
-                src={qrImage}
+                src={displayQrSrc}
                 alt="Kode QRIS pembayaran"
-                className="h-60 w-60 sm:h-72 sm:w-72"
+                className="h-60 w-60 object-contain sm:h-72 sm:w-72"
                 width={288}
                 height={288}
+                onError={() => {
+                  if (!qrImage) setRemoteQrFailed(true);
+                }}
               />
             </div>
-          ) : !expired && qris && !qris.qrString ? (
-            <div className="flex h-60 w-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
-              <span>Gambar QRIS belum tersedia.</span>
-              <Button size="sm" variant="outline" onClick={() => void load(true)}>
-                Muat ulang kode
-              </Button>
+          ) : !expired && qris && !displayQrSrc ? (
+            <div className="flex h-60 w-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border px-4 text-center text-xs text-muted-foreground">
+              <span>
+                {isSennpayy && qris.payUrl
+                  ? "Selesaikan pembayaran melalui halaman checkout SennPayy."
+                  : "Gambar QRIS belum tersedia."}
+              </span>
+              {isSennpayy && qris.payUrl ? (
+                <Button size="sm" asChild>
+                  <a href={qris.payUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink className="mr-1.5 h-4 w-4" />
+                    Buka halaman bayar
+                  </a>
+                </Button>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => void load(true)}>
+                  Muat ulang kode
+                </Button>
+              )}
             </div>
           ) : (
             <div className="flex h-60 w-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
@@ -219,10 +265,13 @@ export function QrisPayment({
           )}
 
           <div className="text-center">
-            <p className="text-2xl font-bold">{formatRupiah(Number(qris?.total ?? 0))}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-2xl font-bold tabular-nums">
+              {formatRupiah(Number(qris?.total ?? 0))}
+            </p>
+            <p className="text-xs text-muted-foreground tabular-nums">
               Nominal {formatRupiah(Number(qris?.amount ?? 0))}
               {qris?.fee ? ` + biaya layanan ${formatRupiah(Number(qris.fee))}` : ""}
+              {qris?.uniqueCode ? ` + kode unik ${formatRupiah(Number(qris.uniqueCode))}` : ""}
             </p>
             <p className={`mt-1 text-xs ${expired ? "text-destructive" : "text-muted-foreground"}`}>
               {expired ? "Buat ulang kode untuk melanjutkan" : `Berlaku ${mm}:${ss}`}
@@ -278,7 +327,10 @@ export function QrisPayment({
 
       <ol className="space-y-1 text-xs text-muted-foreground">
         <li>
-          1. {isShopee ? "Pindai kode QRIS di atas lewat aplikasi Shopee/ShopeePay atau e-wallet/m-banking lain." : "Simpan atau pindai kode QRIS di atas lewat e-wallet atau m-banking."}
+          1.{" "}
+          {isShopee
+            ? "Pindai kode QRIS di atas lewat aplikasi Shopee/ShopeePay atau e-wallet/m-banking lain."
+            : "Simpan atau pindai kode QRIS di atas lewat e-wallet atau m-banking."}
         </li>
         <li>2. Pastikan nominal sesuai, lalu selesaikan pembayaran.</li>
         <li>3. Status pesanan diperbarui otomatis beberapa detik setelah pembayaran berhasil.</li>

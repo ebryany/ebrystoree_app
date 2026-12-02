@@ -293,7 +293,7 @@ export const getPaymentDetail = createServerFn({ method: "GET" })
         .maybeSingle();
       if (!payment) return { payment: null, error: "Pembayaran tidak ditemukan." };
 
-      const [proofs, verifications] = await Promise.all([
+      const [proofs, verifications, events] = await Promise.all([
         sb
           .from("manual_payment_proofs")
           .select("*")
@@ -304,6 +304,12 @@ export const getPaymentDetail = createServerFn({ method: "GET" })
           .select("*")
           .eq("payment_id", payment.id)
           .order("created_at", { ascending: false }),
+        sb
+          .from("payment_events")
+          .select("id, provider, event_type, processing_status, signature_valid, amount, provider_transaction_id, error, created_at")
+          .eq("payment_id", payment.id)
+          .order("created_at", { ascending: false })
+          .limit(20),
       ]);
 
       const withUrl = await Promise.all(
@@ -313,7 +319,13 @@ export const getPaymentDetail = createServerFn({ method: "GET" })
         })),
       );
 
-      return { payment, proofs: withUrl, verifications: verifications.data ?? [], error: null };
+      return {
+        payment,
+        proofs: withUrl,
+        verifications: verifications.data ?? [],
+        events: events.data ?? [],
+        error: null,
+      };
     }),
   );
 
@@ -614,7 +626,11 @@ export const listSettings = createServerFn({ method: "GET" })
         .select("key, value, description, is_public, updated_at")
         .order("key");
       if (error) return { items: [], error: "Pengaturan tidak dapat dimuat." };
-      return { items: data ?? [], error: null };
+      // Kredensial terenkripsi (*_enc) tidak pernah dikirim lewat editor JSON mentah.
+      const safeItems = ((data ?? []) as { key: string }[]).filter(
+        (row) => !row.key.endsWith("_enc"),
+      );
+      return { items: safeItems, error: null };
     }),
   );
 
@@ -625,6 +641,12 @@ export const updateSetting = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "settings.manage", async () => {
+      if (data.key.endsWith("_enc")) {
+        return {
+          ok: false,
+          error: "Kredensial terenkripsi hanya dapat diubah melalui panel konfigurasi khusus.",
+        };
+      }
       const sb = (context as Ctx).supabase;
       const helpers = await authz();
 

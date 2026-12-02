@@ -370,10 +370,16 @@ export async function handleMobileCommerceRoute(
         !process.env.SUPABASE_URL ||
         !process.env.SUPABASE_SERVICE_ROLE_KEY
       ) {
-        return { qris: false, manual: true, shopeepay: false };
+        return { qris: false, manual: true, shopeepay: false, sennpayy: false, sennpayyTopup: false };
       }
       const { loadPaymentMethods } = await import("./transaction.server");
-      return loadPaymentMethods().catch(() => ({ qris: false, manual: true, shopeepay: false }));
+      return loadPaymentMethods().catch(() => ({
+        qris: false,
+        manual: true,
+        shopeepay: false,
+        sennpayy: false,
+        sennpayyTopup: false,
+      }));
     };
 
     const [
@@ -449,6 +455,7 @@ export async function handleMobileCommerceRoute(
       unreadNotifications: unreadNotif.count ?? 0,
       creditBalance: Number(creditBal.data ?? 0),
       qrisAvailable: Boolean(paymentFlags.qris),
+      sennpayyAvailable: Boolean(paymentFlags.sennpayy),
       manualPaymentAvailable: Boolean(paymentFlags.manual),
       recentOrders: recentRes.data ?? [],
       recentNotifications: recentNotifRes.data ?? [],
@@ -772,6 +779,7 @@ export async function handleMobileCommerceRoute(
       instruction: instruction.instruction,
       qrisAvailable: methods.qris,
       shopeepayAvailable: methods.shopeepay,
+      sennpayyAvailable: methods.sennpayy,
       manualAvailable: methods.manual,
     });
   }
@@ -914,11 +922,16 @@ export async function handleMobileCommerceRoute(
     if (!["completed", "paid", "success", "settled"].includes(detail.status.toLowerCase())) {
       return h.ok({ status: detail.status });
     }
-    const settled = await sumopod.settleSumopodPayment(
-      payment.id,
-      providerId,
-      Number(payment.expected_amount),
-    );
+    const expected = Number(payment.expected_amount);
+    const reported = Number(detail.amount);
+    if (Number.isFinite(reported) && reported > 0 && reported < expected) {
+      return h.ok({
+        status: "failed",
+        message: "Nominal pembayaran kurang dari tagihan. Hubungi tim Ebrystore.",
+      });
+    }
+    const paidAmount = Number.isFinite(reported) && reported > 0 ? Math.trunc(reported) : expected;
+    const settled = await sumopod.settleSumopodPayment(payment.id, providerId, paidAmount);
     if (!settled.ok) {
       return h.err(
         "SETTLE_FAILED",
@@ -1165,6 +1178,261 @@ export async function handleMobileCommerceRoute(
       });
     }
     return h.ok({ status: state });
+  }
+
+  if (path === "/api/mobile/v1/payments/sennpayy/start") {
+    if (method !== "POST") return h.err("METHOD_NOT_ALLOWED", "Metode tidak diizinkan.", 405);
+    const auth = await h.requireAuth(request);
+    if (!auth.ok) return h.err(auth.code, auth.message, auth.status);
+
+    const sp = await import("./sennpayy.server");
+    const { loadPaymentMethods } = await import("./transaction.server");
+    const [cfg, methods] = await Promise.all([sp.loadSennpayyConfig(), loadPaymentMethods()]);
+    if (!cfg || !methods.sennpayy) {
+      return h.err(
+        "SENNPAYY_UNAVAILABLE",
+        "Pembayaran SennPayy belum aktif. Gunakan metode lain.",
+        503,
+      );
+    }
+    const limited = await checkUserRate(auth.context.userId, "qris.create");
+    if (limited) return h.err("RATE_LIMITED", limited.error, 429);
+
+    const bodyRes = await h.readJsonBody(request);
+    if (!bodyRes.ok) return bodyRes.response;
+    const parsed = paymentStartSchema.safeParse(bodyRes.body);
+    if (!parsed.success) return h.err("INVALID_INPUT", "ID pembayaran tidak valid.", 400);
+
+    const { data: payment, error } = await auth.context.supabase
+      .from("payments")
+      .select(
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id",
+      )
+      .eq("id", parsed.data.paymentId)
+      .eq("user_id", auth.context.userId)
+      .maybeSingle();
+
+    if (error || !payment) return h.err("PAYMENT_NOT_FOUND", "Pembayaran tidak ditemukan.", 404);
+    if (payment.status === "paid") return h.err("ALREADY_PAID", "Pembayaran ini sudah lunas.", 409);
+    if (!PAYABLE_SHOPEEPAY.includes(payment.status)) {
+      return h.err("INVALID_PAYMENT_STATE", "Status pembayaran tidak mengizinkan SennPayy.", 409);
+    }
+
+    const { data: order } = await auth.context.supabase
+      .from("orders")
+      .select("order_number, status, expired_at")
+      .eq("id", payment.order_id)
+      .maybeSingle();
+    if (order?.status !== "awaiting_payment") {
+      return h.err("INVALID_ORDER_STATE", "Pesanan tidak lagi menunggu pembayaran.", 409);
+    }
+
+    const amount = Number(payment.expected_amount);
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount < sp.SENNPAYY_MIN_AMOUNT ||
+      amount > sp.SENNPAYY_MAX_AMOUNT
+    ) {
+      return h.err(
+        "INVALID_AMOUNT",
+        "Nominal pembayaran SennPayy harus antara Rp1.000 hingga Rp10.000.000.",
+        400,
+      );
+    }
+
+    const deadlineIso = payment.expired_at ?? order.expired_at;
+    const deadlineMs = deadlineIso ? new Date(deadlineIso).getTime() : null;
+    if (deadlineMs !== null && deadlineMs <= Date.now() + 60_000) {
+      return h.err("PAYMENT_EXPIRED", "Batas waktu pembayaran sudah lewat.", 409);
+    }
+
+    const existing = sp.parseStoredSennpayy(payment.qr_reference);
+    if (
+      !parsed.data.refresh &&
+      payment.status !== "rejected" &&
+      existing &&
+      existing.amount === amount &&
+      new Date(existing.expiredAt).getTime() > Date.now() + 60_000
+    ) {
+      return h.ok({
+        qris: {
+          payUrl: existing.payUrl,
+          qrImageUrl: existing.qrImageUrl,
+          amount: existing.amount,
+          fee: existing.fee,
+          uniqueCode: existing.uniqueCode,
+          total: existing.payableAmount,
+          expiredAt: existing.expiredAt,
+          reference: existing.externalId,
+          isSandbox: existing.isSandbox,
+        },
+      });
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { count } = await supabaseAdmin
+      .from("payment_events")
+      .select("id", { count: "exact", head: true })
+      .eq("provider", "sennpayy")
+      .eq("payment_id", payment.id)
+      .eq("event_type", "invoice.issued");
+    const attempt = count ?? 0;
+    if (attempt >= 20) {
+      return h.err(
+        "QR_LIMIT_REACHED",
+        "Terlalu banyak invoice dibuat untuk tagihan ini. Hubungi admin.",
+        429,
+      );
+    }
+
+    const externalId = sp.buildSennpayyExternalId(payment.payment_number, attempt);
+    const reserveId = sp.issuedEventId(externalId);
+    const reserved = await sp.recordSennpayyEvent({
+      eventId: reserveId,
+      paymentId: payment.id,
+      eventType: "invoice.issued",
+      signatureValid: true,
+      payloadHash: null,
+      status: "received",
+      details: {
+        amount,
+        currency: "IDR",
+        paymentStatus: "waiting_payment",
+        metadata: { externalId },
+      },
+    });
+    if (reserved !== "inserted") {
+      return h.err("QR_IN_PROGRESS", "Pembayaran sedang disiapkan. Tunggu sebentar.", 409);
+    }
+
+    const remainingMinutes =
+      deadlineMs !== null ? Math.floor((deadlineMs - Date.now()) / 60_000) : cfg.expiryMinutes;
+    const created = await sp.createSennpayyInvoice(cfg, {
+      externalId,
+      amount,
+      title: order.order_number ? `Pesanan ${order.order_number}` : `Tagihan ${payment.payment_number}`,
+      expiresInMinutes: sp.clampExpiryMinutes(
+        Math.min(cfg.expiryMinutes, Math.max(5, remainingMinutes)),
+        cfg.expiryMinutes,
+      ),
+    });
+    if (!created.ok) {
+      await sp.updateSennpayyEvent(reserveId, { status: "failed", error: created.code });
+      return h.err("PROVIDER_ERROR", created.message, 502);
+    }
+
+    const inv = created.invoice;
+    const nextRefs = [
+      ...(existing?.references ?? []).filter((r) => r.externalId !== inv.externalId),
+      { invoiceId: inv.id, externalId: inv.externalId },
+    ];
+    const stored: import("./sennpayy.server").SennpayyStoredPayment = {
+      provider: "sennpayy",
+      invoiceId: inv.id,
+      externalId: inv.externalId,
+      references: nextRefs,
+      sennpayyProvider: inv.provider,
+      amount: inv.amount,
+      fee: inv.feeBearer === "customer" ? inv.feeAmount : 0,
+      feeBearer: inv.feeBearer,
+      payableAmount: inv.payableAmount,
+      netAmount: inv.netAmount,
+      uniqueCode: inv.uniqueCode,
+      total: inv.payableAmount,
+      payUrl: inv.paymentUrl,
+      qrImageUrl: inv.qrImageUrl,
+      expiredAt: inv.providerExpiresAt ?? inv.expiresAt,
+      invoiceExpiresAt: inv.expiresAt,
+      isSandbox: cfg.mode === "sandbox",
+    };
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("payments")
+      .update({
+        ...(payment.status === "rejected" ? { status: "waiting_payment" } : {}),
+        provider: "sennpayy",
+        method: "qris",
+        qr_reference: JSON.stringify(stored),
+        payment_url: stored.payUrl,
+        external_transaction_id: inv.id,
+      })
+      .eq("id", payment.id)
+      .eq("status", payment.status)
+      .eq("provider", payment.provider)
+      .eq("method", payment.method)
+      .eq("expected_amount", payment.expected_amount)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !updated) {
+      await sp.cancelSennpayyInvoice(cfg, inv.id).catch(() => {});
+      await sp.updateSennpayyEvent(reserveId, {
+        status: "rejected",
+        error: "payment changed before store",
+        providerTransactionId: inv.id,
+      });
+      return h.err("PAYMENT_CONFLICT", "Status pembayaran berubah. Muat ulang pesanan.", 409);
+    }
+
+    await sp.updateSennpayyEvent(reserveId, {
+      status: "processed",
+      providerTransactionId: inv.id,
+      paymentStatus: inv.status,
+      metadata: { externalId: inv.externalId, invoiceId: inv.id, sennpayyProvider: inv.provider },
+    });
+
+    if (existing && existing.invoiceId !== inv.id) {
+      await sp.cancelSennpayyInvoice(cfg, existing.invoiceId).catch(() => {});
+    }
+
+    return h.ok({
+      qris: {
+        payUrl: stored.payUrl,
+        qrImageUrl: stored.qrImageUrl,
+        amount: stored.amount,
+        fee: stored.fee,
+        uniqueCode: stored.uniqueCode,
+        total: stored.payableAmount,
+        expiredAt: stored.expiredAt,
+        reference: stored.externalId,
+        isSandbox: stored.isSandbox,
+      },
+    });
+  }
+
+  if (path === "/api/mobile/v1/payments/sennpayy/check") {
+    if (method !== "POST") return h.err("METHOD_NOT_ALLOWED", "Metode tidak diizinkan.", 405);
+    const auth = await h.requireAuth(request);
+    if (!auth.ok) return h.err(auth.code, auth.message, auth.status);
+    const bodyRes = await h.readJsonBody(request);
+    if (!bodyRes.ok) return bodyRes.response;
+    const parsed = paymentCheckSchema.safeParse(bodyRes.body);
+    if (!parsed.success) return h.err("INVALID_INPUT", "ID pembayaran tidak valid.", 400);
+
+    const { data: payment } = await auth.context.supabase
+      .from("payments")
+      .select("id, payment_number, status, expected_amount, qr_reference, external_transaction_id")
+      .eq("id", parsed.data.paymentId)
+      .eq("user_id", auth.context.userId)
+      .maybeSingle();
+    if (!payment) return h.err("PAYMENT_NOT_FOUND", "Pembayaran tidak ditemukan.", 404);
+    if (payment.status === "paid") return h.ok({ status: "paid" });
+
+    const sp = await import("./sennpayy.server");
+    const cfg = await sp.loadSennpayyConfig();
+    if (!cfg) return h.ok({ status: "unavailable" });
+    const limited = await checkUserRate(auth.context.userId, "qris.check");
+    if (limited) return h.ok({ status: "pending" });
+
+    const outcome = await sp.verifyAndSettleSennpayyOrder(cfg, payment);
+    if (outcome.status === "failed") {
+      return h.ok({
+        status: "failed",
+        message:
+          "Pembayaran terdeteksi tetapi tidak sesuai tagihan. Tim Ebrystore akan memeriksanya.",
+      });
+    }
+    return h.ok({ status: outcome.status === "error" ? "unavailable" : outcome.status });
   }
 
   if (path === "/api/mobile/v1/payments/manual/proof-upload-url") {

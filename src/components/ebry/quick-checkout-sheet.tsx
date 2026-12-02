@@ -69,7 +69,9 @@ let mountedHostCount = 0;
  */
 export function openQuickCheckout(target: QuickCheckoutTarget): boolean {
   if (typeof window === "undefined" || mountedHostCount <= 0) return false;
-  window.dispatchEvent(new CustomEvent<QuickCheckoutTarget>(QUICK_CHECKOUT_EVENT, { detail: target }));
+  window.dispatchEvent(
+    new CustomEvent<QuickCheckoutTarget>(QUICK_CHECKOUT_EVENT, { detail: target }),
+  );
   return true;
 }
 
@@ -124,12 +126,7 @@ export function QuickCheckoutSheet({
     let pressedOutside = false;
     const isOutside = (e: PointerEvent) => {
       const r = dialog.getBoundingClientRect();
-      return (
-        e.clientX < r.left ||
-        e.clientX > r.right ||
-        e.clientY < r.top ||
-        e.clientY > r.bottom
-      );
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };
     const onDown = (e: PointerEvent) => {
       pressedOutside = isOutside(e);
@@ -291,7 +288,9 @@ function QuickCheckoutSheetBody({
   const activePayment = useMemo(() => {
     const list = (orderData?.payments ?? []) as any[];
     return (
-      list.find((p) => ["waiting_payment", "pending", "processing", "rejected"].includes(p.status)) ??
+      list.find((p) =>
+        ["waiting_payment", "pending", "processing", "rejected"].includes(p.status),
+      ) ??
       list[0] ??
       null
     );
@@ -299,9 +298,10 @@ function QuickCheckoutSheetBody({
 
   useEffect(() => {
     if (!orderData) return;
-    if (orderData.shopeepayAvailable) setQrisProvider("shopeepay");
+    if (orderData.sennpayyAvailable) setQrisProvider("sennpayy");
+    else if (orderData.shopeepayAvailable) setQrisProvider("shopeepay");
     else if (orderData.qrisAvailable) setQrisProvider("sumopod");
-  }, [orderData?.shopeepayAvailable, orderData?.qrisAvailable]);
+  }, [orderData?.sennpayyAvailable, orderData?.shopeepayAvailable, orderData?.qrisAvailable]);
 
   const isSettled =
     Boolean(activeOrder) &&
@@ -446,8 +446,7 @@ function QuickCheckoutSheetBody({
 
   const estimatedSubtotal = unitPrice * quantity;
   const storeDisplay =
-    target.storeName ??
-    ((detail?.stores as { name?: string } | null)?.name ?? "Ebrystore");
+    target.storeName ?? (detail?.stores as { name?: string } | null)?.name ?? "Ebrystore";
 
   return (
     <div className="flex flex-col">
@@ -539,8 +538,8 @@ function QuickCheckoutSheetBody({
               </div>
             ) : null}
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Dana dilindungi escrow sampai hasil pekerjaan Anda setujui. Pilih paket dan isi
-              brief lengkap pada halaman jasa, atau diskusi dulu dengan seller lewat Chat.
+              Dana dilindungi escrow sampai hasil pekerjaan Anda setujui. Pilih paket dan isi brief
+              lengkap pada halaman jasa, atau diskusi dulu dengan seller lewat Chat.
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Button
@@ -615,12 +614,16 @@ function QuickCheckoutSheetBody({
               <dl className="space-y-1.5 rounded-xl border border-border bg-surface/50 p-3 text-xs">
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">Subtotal</dt>
-                  <dd className="tabular-nums font-medium">{formatRupiah(Number(activeOrder.subtotal))}</dd>
+                  <dd className="tabular-nums font-medium">
+                    {formatRupiah(Number(activeOrder.subtotal))}
+                  </dd>
                 </div>
                 {Number(activeOrder.admin_fee) > 0 ? (
                   <div className="flex justify-between gap-2">
                     <dt className="text-muted-foreground">Biaya admin</dt>
-                    <dd className="tabular-nums font-medium">{formatRupiah(Number(activeOrder.admin_fee))}</dd>
+                    <dd className="tabular-nums font-medium">
+                      {formatRupiah(Number(activeOrder.admin_fee))}
+                    </dd>
                   </div>
                 ) : null}
                 <div className="flex justify-between gap-2 border-t border-border/70 pt-1.5 text-sm font-bold">
@@ -637,7 +640,9 @@ function QuickCheckoutSheetBody({
                     </div>
                     <div className="flex justify-between gap-2 font-bold text-foreground">
                       <dt>Sisa tagihan</dt>
-                      <dd className="tabular-nums">{formatRupiah(Number(activeOrder.amount_due))}</dd>
+                      <dd className="tabular-nums">
+                        {formatRupiah(Number(activeOrder.amount_due))}
+                      </dd>
                     </div>
                   </>
                 ) : null}
@@ -672,28 +677,47 @@ function QuickCheckoutSheetBody({
                 </div>
               ) : null}
 
-              {activePayment && (orderData?.shopeepayAvailable || orderData?.qrisAvailable) ? (
+              {activePayment &&
+              (orderData?.sennpayyAvailable ||
+                orderData?.shopeepayAvailable ||
+                orderData?.qrisAvailable) ? (
                 <div className="space-y-2.5">
-                  {orderData.shopeepayAvailable && orderData.qrisAvailable ? (
-                    <div className="flex gap-1.5" role="group" aria-label="Pilih penyedia QRIS">
-                      {(["shopeepay", "sumopod"] as const).map((prov) => (
-                        <button
-                          key={prov}
-                          type="button"
-                          onClick={() => setQrisProvider(prov)}
-                          aria-pressed={qrisProvider === prov}
-                          className={cn(
-                            "min-h-9 flex-1 rounded-lg border text-xs font-semibold transition-colors",
-                            qrisProvider === prov
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-surface text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          {prov === "shopeepay" ? "QRIS Instan" : "QRIS Alternatif"}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
+                  {(() => {
+                    const providers: readonly (readonly [QrisProvider, string])[] = [
+                      ...(orderData?.sennpayyAvailable
+                        ? ([["sennpayy", "QRIS SennPayy"]] as const)
+                        : []),
+                      ...(orderData?.shopeepayAvailable
+                        ? ([["shopeepay", "ShopeePay QRIS"]] as const)
+                        : []),
+                      ...(orderData?.qrisAvailable ? ([["sumopod", "QRIS"]] as const) : []),
+                    ];
+                    if (providers.length <= 1) return null;
+                    return (
+                      <div
+                        className="flex flex-wrap gap-1.5"
+                        role="group"
+                        aria-label="Pilih penyedia QRIS"
+                      >
+                        {providers.map(([prov, label]) => (
+                          <button
+                            key={prov}
+                            type="button"
+                            onClick={() => setQrisProvider(prov)}
+                            aria-pressed={qrisProvider === prov}
+                            className={cn(
+                              "min-h-10 flex-1 rounded-lg border px-2 text-xs font-semibold transition-colors",
+                              qrisProvider === prov
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-surface text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <QrisPayment
                     key={`${qrisProvider}:${activePayment.id}:${activePayment.expected_amount}`}
                     paymentId={activePayment.id}
@@ -758,7 +782,10 @@ function QuickCheckoutSheetBody({
                             : "border-border bg-surface text-foreground hover:bg-surface-selected",
                         )}
                       >
-                        {v.name} · <span className="tabular-nums">{formatRupiah(Number(v.discount_price ?? v.price))}</span>
+                        {v.name} ·{" "}
+                        <span className="tabular-nums">
+                          {formatRupiah(Number(v.discount_price ?? v.price))}
+                        </span>
                       </button>
                     );
                   })}
@@ -823,7 +850,10 @@ function QuickCheckoutSheetBody({
             </div>
 
             {errorMsg ? (
-              <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+              >
                 {errorMsg}
               </p>
             ) : null}
@@ -831,7 +861,8 @@ function QuickCheckoutSheetBody({
             {/* Primary CTA(s) */}
             {outOfStock ? (
               <div className="rounded-xl border border-border bg-surface p-3 text-center text-xs text-muted-foreground">
-                Produk ini sedang habis stok. Hubungi toko lewat Chat untuk menanyakan jadwal restock.
+                Produk ini sedang habis stok. Hubungi toko lewat Chat untuk menanyakan jadwal
+                restock.
               </div>
             ) : (
               <div className="space-y-2">
@@ -889,7 +920,8 @@ function QuickCheckoutSheetBody({
                   </Button>
                 </div>
                 <p className="text-center text-[11px] text-muted-foreground">
-                  Total akhir termasuk biaya admin diverifikasi otomatis oleh server saat pesanan dibuat.
+                  Total akhir termasuk biaya admin diverifikasi otomatis oleh server saat pesanan
+                  dibuat.
                 </p>
               </div>
             )}
