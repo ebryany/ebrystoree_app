@@ -105,9 +105,9 @@ function InlineToast({ t }: { t: ToastT }) {
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
       }}
-      className="apple-notif-surface flex items-start gap-3 rounded-[18px] px-3.5 py-3 animate-in fade-in slide-in-from-top-2 duration-300 motion-reduce:animate-none"
+      className="apple-notif-surface flex items-start gap-2.5 rounded-[18px] px-4 py-3 animate-in fade-in slide-in-from-top-2 duration-300 motion-reduce:animate-none"
     >
-      {icon ? <span className="shrink-0">{icon}</span> : null}
+      {icon ? <span className="mt-0.5 shrink-0">{icon}</span> : null}
       <div className="min-w-0 flex-1 py-0.5">
         <p className="text-[13.5px] font-semibold leading-snug text-foreground">
           {render(t.title)}

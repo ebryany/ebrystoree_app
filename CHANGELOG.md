@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Rombak Ulang Notifikasi Anti-Slop: Apple macOS Split-View & iOS Stack
+
+- **Halaman Notifikasi (`/dashboard/notifikasi`, [dashboard.notifikasi.tsx](src/routes/_authenticated/dashboard.notifikasi.tsx))**:
+  - Menghapus pola AI-slop dari iterasi sebelumnya: kotak ikon pastel seragam di tiap baris, 3 lapisan filter bertumpuk (tab + segmented pill + bar chip kategori), sel tombol centang bersekat `border-l` yang kaku, serta kolom kiri sempit `760px` yang menyisakan ruang kosong di desktop.
+  - **Desktop (`lg+`)**: merombak menjadi **Apple Mail / macOS Split-View Notification Center** penuh dalam satu permukaan tenang (`rounded-[22px]`) dengan panel kiri stream baris inset (`rounded-xl mx-2`, tipografi murni + titik unread kiri + cap waktu ringkas ala Apple Mail `Baru/12m/3j`) dan panel kanan pembaca detail utuh lengkap dengan ikon netral monokrom, cap waktu lengkap, tombol CTA kontekstual (`Buka pesanan`, `Buka utas Teras`, `Buka percakapan`, `Lihat saldo Ebrystore`), serta kontrol suara.
+  - **Mobile (`< lg`)**: merancang tata letak khusus **iOS 26 Notification Stack** dengan judul besar iOS (`26px`), 1 baris segmen + sakelar `Hanya belum dibaca`, dan kartu notifikasi terpisah `rounded-[20px]` per hari tanpa kotak ikon pastel.
+- **Popover Lonceng & Toast Banner ([notification-bell.tsx](src/components/ebry/notification-bell.tsx), [notification-toast.tsx](src/components/ebry/notification-toast.tsx), [sonner.tsx](src/components/ui/sonner.tsx), [inline-toasts.tsx](src/components/ebry/inline-toasts.tsx))**:
+  - Mengubah popover lonceng menjadi kartu mini inset `rounded-[16px]` bergaya macOS Menu Bar Notification Center tanpa kotak ikon pastel maupun garis tabel `divide-y`.
+  - Menghapus kotak halo pastel pada `toastIcons` di [sonner.tsx](src/components/ui/sonner.tsx) dan mengganti ikon banner push di [notification-toast.tsx](src/components/ebry/notification-toast.tsx) menjadi emblem netral monokrom ala macOS HUD.
+- **Verifikasi lokal (3 Des 2026)**: Prettier bersih, ESLint lulus (`0` error), `tsc --noEmit` lulus (`0` error), Vitest `4/4` file (`30/30` tes) lulus, `git diff --check` bersih (nol em dash), dan build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`12.49s`, `.output/nitro.json` terbit). Status deploy: siap rilis ke GitHub `main` dan VPS produksi `43.156.83.235` (`ebrystore-20261203-02`).
+
 ### Redesain Sistem Notifikasi Bergaya SaaS Modern + Apple macOS/iOS
 
 - **Halaman Notifikasi (`/dashboard/notifikasi`, [dashboard.notifikasi.tsx](src/routes/_authenticated/dashboard.notifikasi.tsx))**:

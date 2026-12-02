@@ -77,18 +77,16 @@ function NotificationToastCard({
 
   const content = (
     <div className="flex items-start gap-3 px-3.5 py-3">
-      <span
-        className={cn("mt-0.5 grid size-10 shrink-0 place-items-center rounded-[12px]", tone.wrap)}
-      >
-        <Icon className="size-[19px]" aria-hidden="true" />
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[11px] border border-border/75 bg-card text-foreground shadow-[0_1px_2px_oklch(0.18_0.03_205/6%)]">
+        <Icon className="size-[17px]" strokeWidth={1.85} aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1 pr-6">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-          <span className="truncate font-semibold text-foreground/75">{tone.label}</span>
+          <span className="truncate text-foreground/75">{tone.label}</span>
           <span aria-hidden="true">·</span>
           <span className="shrink-0 tabular-nums">{nowLabel()}</span>
         </div>
-        <p className="mt-0.5 line-clamp-1 text-[13.5px] font-semibold leading-snug text-foreground">
+        <p className="mt-0.5 line-clamp-1 text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-foreground">
           {title}
         </p>
         {message ? (
@@ -97,18 +95,12 @@ function NotificationToastCard({
           </p>
         ) : null}
         {href && actionLabel ? (
-          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-primary">
+          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-foreground">
             {actionLabel}
             <ChevronRight className="size-3" aria-hidden="true" />
           </span>
         ) : null}
       </div>
-      {href && !actionLabel ? (
-        <ChevronRight
-          className="mt-4 size-4 shrink-0 text-muted-foreground/65"
-          aria-hidden="true"
-        />
-      ) : null}
     </div>
   );
 

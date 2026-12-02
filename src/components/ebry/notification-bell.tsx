@@ -159,31 +159,24 @@ export function NotificationBell({ className }: { className?: string }) {
         alignOffset={0}
         sideOffset={8}
         collisionPadding={12}
-        className="apple-notif-surface w-[min(24.5rem,calc(100vw-1.25rem))] overflow-hidden rounded-[22px] p-0"
+        className="apple-notif-surface w-[min(24rem,calc(100vw-1.25rem))] overflow-hidden rounded-[24px] p-0"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-border/80 px-4 py-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-                Notifikasi
-              </p>
-              {unread > 0 ? (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/12 px-1.5 text-[11px] font-semibold tabular-nums text-primary">
-                  {unread > 99 ? "99+" : unread}
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-              {unread > 0 ? `${unread} belum dibaca` : "Semua sudah terbaca"}
+        <div className="flex items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <p className="font-display text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+              Notifikasi
             </p>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {unread > 0 ? `${unread} baru` : "Terbaca"}
+            </span>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               onClick={sound.toggle}
               aria-label={sound.enabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
               title={sound.enabled ? "Suara aktif" : "Suara senyap"}
-              className="ios-press grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {sound.enabled ? (
                 <Volume2 className="size-4" aria-hidden="true" />
@@ -195,38 +188,39 @@ export function NotificationBell({ className }: { className?: string }) {
               <button
                 type="button"
                 onClick={handleReadAll}
-                className="ios-press inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <CheckCheck className="size-3.5" aria-hidden="true" />
-                <span>Tandai semua</span>
+                <span>Baca semua</span>
               </button>
             ) : null}
           </div>
         </div>
 
-        <ScrollArea className="max-h-[22rem]">
+        <ScrollArea className="max-h-[23rem]">
           {items.length === 0 ? (
-            <div className="px-5 py-11 text-center">
-              <div className="mx-auto grid size-11 place-items-center rounded-[14px] bg-surface text-muted-foreground ring-1 ring-inset ring-border/70">
-                <Bell className="size-5" aria-hidden="true" />
-              </div>
-              <p className="mt-3 text-sm font-semibold text-foreground">Belum ada notifikasi</p>
+            <div className="px-6 py-11 text-center">
+              <Bell
+                className="mx-auto size-5 text-muted-foreground/50"
+                strokeWidth={1.6}
+                aria-hidden="true"
+              />
+              <p className="mt-2.5 text-sm font-medium text-foreground">Belum ada notifikasi</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Kabar pesanan, saldo, dan interaksi Teras akan muncul di sini.
+                Kabar pesanan, saldo, dan Teras akan muncul di sini.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border/70">
+            <ul className="space-y-1.5 px-2.5 pb-2.5">
               {items.slice(0, 8).map((n) => {
                 const tone = notificationTone(n.type);
-                const Icon = tone.icon;
                 const isUnread = !n.read_at;
                 const actionHref = notificationHref(n, staffRoles);
 
                 const inner = (
-                  <div className="flex items-start gap-2.5 px-3.5 py-3">
+                  <div className="flex items-start gap-2.5 px-3 py-2.5">
                     <span
-                      className="mt-3.5 flex w-2 shrink-0 items-center justify-center"
+                      className="mt-1.5 flex w-2 shrink-0 items-center justify-center"
                       aria-hidden="true"
                     >
                       <span
@@ -236,25 +230,11 @@ export function NotificationBell({ className }: { className?: string }) {
                         )}
                       />
                     </span>
-                    <span
-                      className={cn(
-                        "mt-0.5 grid size-9 shrink-0 place-items-center rounded-[11px]",
-                        tone.wrap,
-                      )}
-                    >
-                      <Icon className="size-[17px]" aria-hidden="true" />
-                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p
-                          className={cn(
-                            "line-clamp-1 text-[13px] leading-snug text-foreground",
-                            isUnread ? "font-semibold" : "font-medium text-foreground/85",
-                          )}
-                        >
-                          {isUnread ? <span className="sr-only">Belum dibaca: </span> : null}
-                          {n.title}
-                        </p>
+                        <span className="truncate text-[11px] font-medium text-muted-foreground">
+                          {tone.label}
+                        </span>
                         <time
                           dateTime={n.created_at}
                           className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
@@ -262,20 +242,33 @@ export function NotificationBell({ className }: { className?: string }) {
                           {relativeTime(n.created_at)}
                         </time>
                       </div>
+                      <p
+                        className={cn(
+                          "mt-0.5 line-clamp-1 text-[13px] leading-snug tracking-[-0.01em] text-foreground",
+                          isUnread ? "font-semibold" : "font-medium text-foreground/80",
+                        )}
+                      >
+                        {isUnread ? <span className="sr-only">Belum dibaca: </span> : null}
+                        {n.title}
+                      </p>
                       <p className="mt-0.5 line-clamp-2 text-pretty text-xs leading-relaxed text-muted-foreground">
                         {n.message}
-                      </p>
-                      <p className="mt-1 text-[11px] font-medium text-muted-foreground/80">
-                        {tone.label}
                       </p>
                     </div>
                     {actionHref ? (
                       <ChevronRight
-                        className="mt-3 size-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                        className="mt-3.5 size-3.5 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
                         aria-hidden="true"
                       />
                     ) : null}
                   </div>
+                );
+
+                const itemClass = cn(
+                  "group block w-full rounded-[16px] border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isUnread
+                    ? "border-border/80 bg-card shadow-[0_1px_2px_oklch(0.18_0.03_205/5%)] hover:bg-surface/65"
+                    : "border-transparent bg-transparent hover:bg-surface/65",
                 );
 
                 return (
@@ -288,10 +281,7 @@ export function NotificationBell({ className }: { className?: string }) {
                           if (isUnread) void handleRead(n.id);
                           setOpen(false);
                         }}
-                        className={cn(
-                          "group block w-full text-left transition-colors hover:bg-surface/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                          isUnread && "bg-primary/[0.035]",
-                        )}
+                        className={itemClass}
                       >
                         {inner}
                       </Link>
@@ -301,10 +291,7 @@ export function NotificationBell({ className }: { className?: string }) {
                         onClick={() => {
                           if (isUnread) void handleRead(n.id);
                         }}
-                        className={cn(
-                          "group block w-full text-left transition-colors hover:bg-surface/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                          isUnread && "bg-primary/[0.035]",
-                        )}
+                        className={itemClass}
                       >
                         {inner}
                       </button>
@@ -316,11 +303,11 @@ export function NotificationBell({ className }: { className?: string }) {
           )}
         </ScrollArea>
 
-        <div className="border-t border-border/80 bg-surface/35 p-1.5">
+        <div className="border-t border-border/75 p-2">
           <Link
             to="/dashboard/notifikasi"
             onClick={() => setOpen(false)}
-            className="ios-press flex min-h-10 w-full items-center justify-center rounded-xl text-xs font-semibold text-foreground transition-colors hover:bg-card hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press flex min-h-9 w-full items-center justify-center rounded-xl text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Lihat semua notifikasi
           </Link>
