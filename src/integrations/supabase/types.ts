@@ -3778,6 +3778,30 @@ export type Database = {
       lhie_defer_auto_approve: { Args: { _order_id: string; _reason: string; _retry_after?: number }; Returns: boolean }
       admin_set_store_reseller: { Args: { _store_id: string; _enabled: boolean; _reason: string }; Returns: Json }
       lhie_reseller_admin_state: { Args: { _actor_id: string }; Returns: Json }
+      lhie_reseller_bulk_open: {
+        Args: {
+          _actor_id: string
+          _buffer_bps?: number
+          _markup_bps?: number
+          _min_margin_bps?: number | null
+          _default_category_id?: string | null
+          _only_available?: boolean
+          _update_existing_prices?: boolean
+        }
+        Returns: Json
+      }
+      lhie_reseller_set_auto_sync: {
+        Args: {
+          _actor_id: string
+          _enabled: boolean
+          _buffer_bps?: number
+          _markup_bps?: number
+          _min_margin_bps?: number | null
+          _default_category_id?: string | null
+          _sync_now?: boolean
+        }
+        Returns: Json
+      }
       lhie_reseller_upsert: {
         Args: {
           _actor_id: string

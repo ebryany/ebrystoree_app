@@ -54,6 +54,9 @@ const commands = z.discriminatedUnion("action", [
     publishNow: z.boolean().optional(),
     shortDescription: z.string().trim().max(240).optional(),
     thumbnailUrl: thumbnailInput.optional(),
+    alsoOpenReseller: z.boolean().optional(),
+    resellerCostIdr: z.number().int().positive().max(1_000_000_000).optional(),
+    resellerMinPriceIdr: z.number().int().positive().max(1_000_000_000).nullable().optional(),
   }),
   z.object({
     action: z.literal("toggle_mapping"),
@@ -402,6 +405,19 @@ export const updateLhieAdmin = createServerFn({ method: "POST" })
         if (data.maxCostIdr > data.sellingPrice) {
           return fail("Batas modal per unit tidak boleh melebihi harga jual.");
         }
+        if (data.alsoOpenReseller) {
+          const resellerCost = data.resellerCostIdr ?? 0;
+          if (resellerCost < data.maxCostIdr) {
+            return fail("Modal reseller harus sama atau lebih besar dari batas modal supplier.");
+          }
+          if (
+            data.resellerMinPriceIdr !== null &&
+            data.resellerMinPriceIdr !== undefined &&
+            data.resellerMinPriceIdr < resellerCost
+          ) {
+            return fail("Harga jual minimum reseller tidak boleh di bawah modal reseller.");
+          }
+        }
         const { assertPermission } = await import("./authz.server");
         try {
           await assertPermission(
@@ -426,8 +442,43 @@ export const updateLhieAdmin = createServerFn({ method: "POST" })
           _thumbnail_url: data.thumbnailUrl !== undefined ? data.thumbnailUrl : undefined,
         });
         if (pubError) return write(pubError);
+        let resellerOpened = false;
+        let resellerWarning: string | undefined;
+        if (data.alsoOpenReseller && data.resellerCostIdr) {
+          const { sanitizeResellerName } = await import("./reseller-pricing");
+          const cleanName = sanitizeResellerName(data.name, null, data.lhieProductId);
+          const cleanShort = data.shortDescription
+            ?.replace(/lhie\s*(store)?/gi, "")
+            .replace(/\s+/g, " ")
+            .trim();
+          const { error: resError } = await sb.rpc("lhie_reseller_upsert", {
+            _actor_id,
+            _lhie_product_id: data.lhieProductId,
+            _enabled: true,
+            _default_name: cleanName,
+            _reseller_cost_idr: data.resellerCostIdr,
+            _max_supplier_cost_idr: data.maxCostIdr,
+            _min_selling_price_idr: data.resellerMinPriceIdr ?? null,
+            _default_short_description: cleanShort || null,
+            _default_description: null,
+            _default_category_id: data.categoryId ?? null,
+            _default_thumbnail_url: data.thumbnailUrl?.trim() || null,
+          });
+          if (resError) {
+            resellerWarning =
+              "Produk utama berhasil diterbitkan, tetapi gagal membuka ke Katalog Reseller.";
+          } else {
+            resellerOpened = true;
+          }
+        }
         await clearCatalogCache();
-        return { ok: true as const, action: "publish_product" as const, product: published };
+        return {
+          ok: true as const,
+          action: "publish_product" as const,
+          product: published,
+          resellerOpened,
+          resellerWarning,
+        };
       }
       if (data.action === "set_auto_approve") {
         const { error: autoError } = await sb.rpc("lhie_set_auto_approve", {

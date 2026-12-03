@@ -106,6 +106,14 @@ const adminItemSchema = z.object({
   reseller_products: z.number().int(),
 });
 
+const autoSyncSchema = z.object({
+  enabled: z.boolean(),
+  buffer_bps: z.number().int().min(0).max(10000),
+  markup_bps: z.number().int().min(0).max(50000),
+  min_margin_bps: z.number().int().min(0).max(50000).nullable(),
+  default_category_id: uuid.nullable(),
+});
+
 const adminStateSchema = z.object({
   items: z.array(adminItemSchema),
   stores: z.array(
@@ -126,8 +134,10 @@ const adminStateSchema = z.object({
     seller_profit_idr: z.string(),
   }),
   categories: z.array(z.object({ id: uuid, name: z.string(), slug: z.string() })),
+  auto_sync: autoSyncSchema.optional(),
 });
 
+export type ResellerAutoSyncConfig = z.infer<typeof autoSyncSchema>;
 export type ResellerAdminItem = z.infer<typeof adminItemSchema>;
 export type ResellerAdminState = z.infer<typeof adminStateSchema>;
 
@@ -211,6 +221,109 @@ export const saveResellerCatalogItem = createServerFn({ method: "POST" })
         ok: false as const,
         error: "Katalog reseller disimpan, tetapi respons tidak valid.",
       };
+    }
+    return { ok: true as const, result: parsed.data };
+  });
+
+export const bulkOpenResellerCatalog = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        bufferBps: z.number().int().min(0).max(10000).default(500),
+        markupBps: z.number().int().min(0).max(50000).default(1500),
+        minMarginBps: z.number().int().min(0).max(50000).nullable().optional(),
+        defaultCategoryId: uuid.nullable().optional(),
+        onlyAvailable: z.boolean().default(true),
+        updateExistingPrices: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    if (!(await canManageSupplier(ctx))) {
+      return { ok: false as const, error: RESELLER_ERRORS.FORBIDDEN };
+    }
+    const limited = await enforceRateLimit(ctx.userId, "admin.seller.decision");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await supabaseAdmin.rpc("lhie_reseller_bulk_open", {
+      _actor_id: ctx.userId,
+      _buffer_bps: data.bufferBps,
+      _markup_bps: data.markupBps,
+      _min_margin_bps: data.minMarginBps ?? null,
+      _default_category_id: data.defaultCategoryId ?? null,
+      _only_available: data.onlyAvailable,
+      _update_existing_prices: data.updateExistingPrices,
+    });
+    if (error) {
+      return {
+        ok: false as const,
+        error: resellerError(error, "Gagal membuka produk massal ke katalog reseller."),
+      };
+    }
+    const parsed = z
+      .object({
+        inserted: z.number().int(),
+        updated: z.number().int(),
+        eligible: z.number().int(),
+      })
+      .safeParse(result);
+    if (!parsed.success) {
+      return { ok: false as const, error: "Produk diproses, tetapi respons tidak valid." };
+    }
+    return { ok: true as const, result: parsed.data };
+  });
+
+export const saveResellerAutoSync = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        enabled: z.boolean(),
+        bufferBps: z.number().int().min(0).max(10000).default(500),
+        markupBps: z.number().int().min(0).max(50000).default(1500),
+        minMarginBps: z.number().int().min(0).max(50000).nullable().optional(),
+        defaultCategoryId: uuid.nullable().optional(),
+        syncNow: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    if (!(await canManageSupplier(ctx))) {
+      return { ok: false as const, error: RESELLER_ERRORS.FORBIDDEN };
+    }
+    const limited = await enforceRateLimit(ctx.userId, "admin.seller.decision");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await supabaseAdmin.rpc("lhie_reseller_set_auto_sync", {
+      _actor_id: ctx.userId,
+      _enabled: data.enabled,
+      _buffer_bps: data.bufferBps,
+      _markup_bps: data.markupBps,
+      _min_margin_bps: data.minMarginBps ?? null,
+      _default_category_id: data.defaultCategoryId ?? null,
+      _sync_now: data.syncNow,
+    });
+    if (error) {
+      return {
+        ok: false as const,
+        error: resellerError(error, "Pengaturan auto-masuk reseller gagal disimpan."),
+      };
+    }
+    const parsed = z
+      .object({
+        enabled: z.boolean(),
+        buffer_bps: z.number().int(),
+        markup_bps: z.number().int(),
+        min_margin_bps: z.number().int().nullable(),
+        default_category_id: uuid.nullable(),
+        inserted: z.number().int(),
+      })
+      .safeParse(result);
+    if (!parsed.success) {
+      return { ok: false as const, error: "Pengaturan tersimpan, tetapi respons tidak valid." };
     }
     return { ok: true as const, result: parsed.data };
   });

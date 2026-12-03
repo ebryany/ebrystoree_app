@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -62,6 +62,7 @@ import {
   type LhieMappingItem,
 } from "@/lib/lhie-admin.functions";
 import { calculateMarginMetrics, type MarginMode, type RoundStep } from "@/lib/lhie-margin";
+import { computeAutoResellerPricing } from "@/lib/reseller-pricing";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/settings/supplier")({
@@ -271,9 +272,13 @@ interface PublishDraft {
   maxCostOverride: string;
   publishNow: boolean;
   isUpdatingMapped: boolean;
+  alsoOpenReseller: boolean;
+  resellerCostOverride: string;
+  resellerMinPriceOverride: string;
 }
 
 function SupplierSettings() {
+  const queryClient = useQueryClient();
   const view = useServerFn(loadLhieAdmin);
   const update = useServerFn(updateLhieAdmin);
   const canManage = useCan("settings.manage");
@@ -368,6 +373,7 @@ function SupplierSettings() {
           text: `${res.count} produk dari Lhie Store berhasil dimuat dan disimpan ke katalog admin.`,
         });
         await dashboard.refetch();
+        await queryClient.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
       } else if (res.action === "publish_product" && input.action === "publish_product") {
         setPublishDraft(null);
         setPublishError(undefined);
@@ -377,10 +383,17 @@ function SupplierSettings() {
           delete next[input.lhieProductId];
           return next;
         });
+        const suffix = res.resellerOpened
+          ? " serta dibuka di Katalog Reseller."
+          : res.resellerWarning
+            ? `. ${res.resellerWarning}`
+            : ".";
         setNotice({
-          text: `Produk "${input.name}" berhasil disimpan dan dihubungkan ke SKU Lhie #${input.lhieProductId}.`,
+          text: `Produk "${input.name}" berhasil disimpan dan dihubungkan ke SKU Lhie #${input.lhieProductId}${suffix}`,
+          failed: Boolean(res.resellerWarning),
         });
         await dashboard.refetch();
+        await queryClient.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
       } else if (res.action === "set_auto_approve") {
         setAutoDraft(null);
         setAutoCapError(undefined);
@@ -773,6 +786,13 @@ function SupplierSettings() {
       quantity: 1,
     });
 
+    const maxCostInit =
+      item.mapped_max_cost_idr ?? String(preview.recommendedMaxCost || cost || 1000);
+    const autoReseller = computeAutoResellerPricing(parseIntSafe(maxCostInit, cost || 1000), {
+      bufferBps: 0,
+      markupBps: 1500,
+    });
+
     setPublishError(undefined);
     setUploadingThumb(false);
     setPublishDraft({
@@ -791,10 +811,13 @@ function SupplierSettings() {
       roundTo,
       costBufferPercent: bufferRate,
       gatewayFeePercent: gatewayRate,
-      maxCostOverride:
-        item.mapped_max_cost_idr ?? String(preview.recommendedMaxCost || cost || 1000),
+      maxCostOverride: maxCostInit,
       publishNow: item.mapped_status ? item.mapped_status === "published" : true,
       isUpdatingMapped: Boolean(item.mapped_product_id),
+      alsoOpenReseller: false,
+      resellerCostOverride:
+        autoReseller.resellerCostIdr > 0 ? String(autoReseller.resellerCostIdr) : "",
+      resellerMinPriceOverride: "",
     });
   }
 
@@ -802,6 +825,10 @@ function SupplierSettings() {
     const cost = mapped.current_cost_idr
       ? parseIntSafe(mapped.current_cost_idr, parseIntSafe(mapped.max_cost_idr, 10000))
       : parseIntSafe(mapped.max_cost_idr, 10000);
+    const autoReseller = computeAutoResellerPricing(parseIntSafe(mapped.max_cost_idr, cost), {
+      bufferBps: 0,
+      markupBps: 1500,
+    });
     setPublishError(undefined);
     setUploadingThumb(false);
     setPublishDraft({
@@ -826,6 +853,10 @@ function SupplierSettings() {
       maxCostOverride: mapped.max_cost_idr,
       publishNow: (mapped.product_status ?? "published") === "published",
       isUpdatingMapped: true,
+      alsoOpenReseller: false,
+      resellerCostOverride:
+        autoReseller.resellerCostIdr > 0 ? String(autoReseller.resellerCostIdr) : "",
+      resellerMinPriceOverride: "",
     });
   }
 
@@ -882,6 +913,25 @@ function SupplierSettings() {
       return;
     }
 
+    let resellerCostIdr: number | undefined;
+    let resellerMinPriceIdr: number | null | undefined;
+    if (publishDraft.alsoOpenReseller) {
+      resellerCostIdr = parseIntSafe(publishDraft.resellerCostOverride, 0);
+      if (resellerCostIdr < maxCost) {
+        setPublishError("Modal reseller harus sama atau lebih besar dari batas modal supplier.");
+        return;
+      }
+      if (publishDraft.resellerMinPriceOverride.trim() !== "") {
+        resellerMinPriceIdr = parseIntSafe(publishDraft.resellerMinPriceOverride, 0);
+        if (resellerMinPriceIdr < resellerCostIdr) {
+          setPublishError("Harga jual minimum reseller tidak boleh di bawah modal reseller.");
+          return;
+        }
+      } else {
+        resellerMinPriceIdr = null;
+      }
+    }
+
     command.mutate({
       action: "publish_product",
       lhieProductId: publishDraft.lhieProductId,
@@ -895,6 +945,9 @@ function SupplierSettings() {
       publishNow: publishDraft.publishNow,
       shortDescription: publishDraft.shortDescription.trim() || undefined,
       thumbnailUrl: publishDraft.thumbnailUrl.trim(),
+      alsoOpenReseller: publishDraft.alsoOpenReseller,
+      resellerCostIdr,
+      resellerMinPriceIdr,
     });
   }
 
@@ -3056,6 +3109,94 @@ function SupplierSettings() {
                       setPublishDraft((prev) => (prev ? { ...prev, publishNow: checked } : prev))
                     }
                   />
+                </div>
+
+                <div className="space-y-3 rounded-lg border border-border px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <Label htmlFor="pub-reseller-switch" className="text-sm font-medium">
+                        Sekaligus buka di Katalog Reseller
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Produk juga tersedia bagi toko seller reseller yang diizinkan admin.
+                      </p>
+                    </div>
+                    <Switch
+                      id="pub-reseller-switch"
+                      checked={publishDraft.alsoOpenReseller}
+                      onCheckedChange={(checked) =>
+                        setPublishDraft((prev) => {
+                          if (!prev) return prev;
+                          const curMax = parseIntSafe(prev.maxCostOverride, prev.costIdr);
+                          const curRes = parseIntSafe(prev.resellerCostOverride, 0);
+                          const suggested = computeAutoResellerPricing(curMax, {
+                            bufferBps: 0,
+                            markupBps: 1500,
+                          }).resellerCostIdr;
+                          return {
+                            ...prev,
+                            alsoOpenReseller: checked,
+                            resellerCostOverride:
+                              checked && curRes < curMax && suggested > 0
+                                ? String(suggested)
+                                : prev.resellerCostOverride,
+                          };
+                        })
+                      }
+                    />
+                  </div>
+
+                  {publishDraft.alsoOpenReseller ? (
+                    <div className="grid gap-3 border-t border-border/80 pt-3 sm:grid-cols-2">
+                      <div>
+                        <Label htmlFor="pub-reseller-cost" className="text-xs">
+                          Modal reseller (Rp)
+                        </Label>
+                        <Input
+                          id="pub-reseller-cost"
+                          inputMode="numeric"
+                          value={publishDraft.resellerCostOverride}
+                          onChange={(e) =>
+                            setPublishDraft((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    resellerCostOverride: e.target.value
+                                      .replace(/\D/g, "")
+                                      .slice(0, 10),
+                                  }
+                                : prev,
+                            )
+                          }
+                          className="mt-1 min-h-10 tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="pub-reseller-min" className="text-xs">
+                          Harga minimum reseller (Rp)
+                        </Label>
+                        <Input
+                          id="pub-reseller-min"
+                          inputMode="numeric"
+                          placeholder="Opsional"
+                          value={publishDraft.resellerMinPriceOverride}
+                          onChange={(e) =>
+                            setPublishDraft((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    resellerMinPriceOverride: e.target.value
+                                      .replace(/\D/g, "")
+                                      .slice(0, 10),
+                                  }
+                                : prev,
+                            )
+                          }
+                          className="mt-1 min-h-10 tabular-nums"
+                        />
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </div>
 

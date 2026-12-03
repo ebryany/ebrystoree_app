@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Admin Reseller: Buka Massal 1 Klik, Auto-Masuk Saat Sinkron Katalog, & Opsi Sekaligus Saat Publish
+
+- **Migrasi SQL aditif ([20261203130000_lhie_reseller_auto_sync.sql](supabase/migrations/20261203130000_lhie_reseller_auto_sync.sql), [types.ts](src/integrations/supabase/types.ts))**:
+  - Menambahkan kolom konfigurasi auto-sync pada `lhie_private.control` (`reseller_auto_sync`, `reseller_buffer_bps`, `reseller_markup_bps`, `reseller_min_margin_bps`, `reseller_default_category_id`) lengkap dengan constraint batas nilai.
+  - Menambahkan helper `lhie_private.sanitize_reseller_name` (menghapus penyebutan supplier agar tetap white-label) dan `lhie_private.reseller_bulk_sync_internal`, serta RPC `service_role`-only `public.lhie_reseller_bulk_open` dan `public.lhie_reseller_set_auto_sync` dengan audit log.
+  - Menghubungkan `public.lhie_save_catalog_snapshot` agar ketika `reseller_auto_sync = true`, setiap sinkronisasi katalog supplier (manual maupun cron) otomatis membuka SKU baru yang tersedia ke `lhie_private.reseller_catalog` tanpa menimpa produk yang sudah diatur atau ditutup manual oleh admin.
+  - Menyertakan blok `auto_sync` pada `public.lhie_reseller_admin_state`.
+- **Server functions, helper harga, & UI Admin ([reseller-pricing.ts](src/lib/reseller-pricing.ts), [lhie-reseller.functions.ts](src/lib/lhie-reseller.functions.ts), [lhie-admin.functions.ts](src/lib/lhie-admin.functions.ts), [lhie-reseller-panel.tsx](src/components/admin/lhie-reseller-panel.tsx), [settings.supplier.tsx](src/routes/_authenticated/admin/settings.supplier.tsx))**:
+  - Menambahkan `computeAutoResellerPricing` (aritmetika integer presisi yang identik dengan SQL) dan `sanitizeResellerName`, serta server functions `bulkOpenResellerCatalog` dan `saveResellerAutoSync`.
+  - Menambahkan tombol **Buka semua / Buka massal** + dialog konfigurasi (cakupan produk tersedia/semua IDR, buffer %, margin platform %, margin minimum seller opsional, kategori bawaan, opsi hitung ulang harga produk lama, dan simulasi rupiah live) serta kartu **Auto-masuk saat sinkron** pada tab `Katalog Reseller` di `/admin/settings/supplier`.
+  - Menambahkan sakelar **Sekaligus buka di Katalog Reseller** beserta input modal reseller & harga minimum opsional langsung pada dialog **Terbitkan Produk Lhie ke Ebrystore** di tab `Katalog & Kalkulator`.
+- **Verifikasi lokal (3 Des 2026)**: memperluas [reseller-auto-products.test.ts](src/lib/__tests__/reseller-auto-products.test.ts) (`15` tes); Prettier bersih, ESLint lulus (`0` error, `0` warning pada seluruh berkas yang disentuh), `tsc --noEmit` lulus (`0` error), Vitest `4/4` suite (`42/42` tes termasuk `reseller-auto-products`, `lhie-admin-credentials`, `lhie-margin`, `lhie-store`) lulus penuh, `git diff --check` bersih, dan build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`4.98s`, `.output/nitro.json` terbit).
+- **Status migrasi & deploy**: migrasi `20261203130000_lhie_reseller_auto_sync.sql` telah diterapkan, dicatat (`applied`), dan diverifikasi pada Supabase produksi `wcxaheqnnsbhifpgiedk` (5 kolom `reseller_*` + 3 constraint pada `lhie_private.control`, 2 helper privat, serta RPC `lhie_reseller_bulk_open` & `lhie_reseller_set_auto_sync` khusus `service_role`, ditambah reload skema PostgREST). Siap commit/push ke GitHub `main` dan deploy ke VPS produksi `43.156.83.235` (`ebrystore-20261203-04`).
+
 ### Fitur Produk Reseller Otomatis (Khusus Seller Pilihan, Auto-Split, White-Label)
 
 - **Migrasi SQL aditif ([20261203120000_lhie_reseller_auto_products.sql](supabase/migrations/20261203120000_lhie_reseller_auto_products.sql), [types.ts](src/integrations/supabase/types.ts))**:

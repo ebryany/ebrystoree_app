@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkResellerPrice,
+  computeAutoResellerPricing,
   parseIdr,
   RESELLER_MAX_PRICE,
+  sanitizeResellerName,
   suggestResellerPrice,
 } from "../reseller-pricing";
 
@@ -78,6 +80,38 @@ describe("reseller-pricing helpers", () => {
     expect(parseIdr(undefined)).toBeNull();
     expect(parseIdr("")).toBeNull();
     expect(parseIdr("not-a-number")).toBeNull();
+  });
+
+  it("computes exact auto reseller pricing and sanitizes white-label names", () => {
+    expect(computeAutoResellerPricing(20000)).toEqual({
+      maxSupplierCostIdr: 21000,
+      resellerCostIdr: 24500,
+      minSellingPriceIdr: null,
+    });
+    expect(
+      computeAutoResellerPricing(20000, {
+        bufferBps: 500,
+        markupBps: 1500,
+        minMarginBps: 2000,
+      }),
+    ).toEqual({
+      maxSupplierCostIdr: 21000,
+      resellerCostIdr: 24500,
+      minSellingPriceIdr: 29500,
+    });
+    expect(computeAutoResellerPricing(0)).toEqual({
+      maxSupplierCostIdr: 0,
+      resellerCostIdr: 0,
+      minSellingPriceIdr: null,
+    });
+
+    expect(sanitizeResellerName("Lhie Store ChatGPT Plus", "1 Bulan", "101")).toBe(
+      "ChatGPT Plus - 1 Bulan",
+    );
+    expect(sanitizeResellerName("Lhie Store", null, "999")).toBe("Produk Digital #999");
+    expect(sanitizeResellerName("Netflix Private 1 Bulan", "1 Bulan", "102")).toBe(
+      "Netflix Private 1 Bulan",
+    );
   });
 });
 
@@ -192,6 +226,69 @@ describe("lhie-reseller server functions", () => {
 
     assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
     const denied = await loadResellerAdmin();
+    expect(denied).toMatchObject({ ok: false });
+  });
+
+  it("handles bulkOpenResellerCatalog and saveResellerAutoSync with permission checks", async () => {
+    const actorCtx = { userId: "10000000-0000-4000-8000-000000000003", supabase: {} };
+    mockServerFnRuntime(() => actorCtx);
+    const adminRpc = vi.fn(async (fn: string) => {
+      if (fn === "lhie_reseller_bulk_open") {
+        return { data: { inserted: 8, updated: 0, eligible: 8 }, error: null };
+      }
+      if (fn === "lhie_reseller_set_auto_sync") {
+        return {
+          data: {
+            enabled: true,
+            buffer_bps: 500,
+            markup_bps: 1500,
+            min_margin_bps: 1000,
+            default_category_id: null,
+            inserted: 3,
+          },
+          error: null,
+        };
+      }
+      throw new Error(`Unexpected RPC: ${fn}`);
+    });
+    const assertPermission = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: { rpc: adminRpc },
+    }));
+    vi.doMock("../authz.server", () => ({ assertPermission }));
+    vi.doMock("../rate-limit.server", () => ({
+      enforceRateLimit: vi.fn().mockResolvedValue(null),
+    }));
+
+    const { bulkOpenResellerCatalog, saveResellerAutoSync } =
+      await import("../lhie-reseller.functions");
+
+    await expect(
+      bulkOpenResellerCatalog({ data: { bufferBps: 15000, markupBps: 1500 } }),
+    ).rejects.toThrow();
+
+    const bulkRes = await bulkOpenResellerCatalog({
+      data: { bufferBps: 500, markupBps: 1500, onlyAvailable: true, updateExistingPrices: false },
+    });
+    expect(bulkRes).toEqual({ ok: true, result: { inserted: 8, updated: 0, eligible: 8 } });
+    expect(adminRpc).toHaveBeenCalledWith(
+      "lhie_reseller_bulk_open",
+      expect.objectContaining({
+        _actor_id: actorCtx.userId,
+        _buffer_bps: 500,
+        _markup_bps: 1500,
+        _only_available: true,
+        _update_existing_prices: false,
+      }),
+    );
+
+    const autoRes = await saveResellerAutoSync({
+      data: { enabled: true, bufferBps: 500, markupBps: 1500, minMarginBps: 1000, syncNow: true },
+    });
+    expect(autoRes).toMatchObject({ ok: true, result: { enabled: true, inserted: 3 } });
+
+    assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
+    const denied = await bulkOpenResellerCatalog({ data: { bufferBps: 500, markupBps: 1500 } });
     expect(denied).toMatchObject({ ok: false });
   });
 
@@ -392,6 +489,7 @@ describe("reseller migration SQL and white-label contracts", () => {
   it("contains no em dashes in new reseller files", () => {
     for (const file of [
       "supabase/migrations/20261203120000_lhie_reseller_auto_products.sql",
+      "supabase/migrations/20261203130000_lhie_reseller_auto_sync.sql",
       "src/lib/reseller-pricing.ts",
       "src/lib/lhie-reseller.functions.ts",
       "src/components/admin/lhie-reseller-panel.tsx",
@@ -400,5 +498,21 @@ describe("reseller migration SQL and white-label contracts", () => {
       const content = readFileSync(file, "utf8");
       expect(content).not.toContain("\u2014");
     }
+  });
+
+  it("enforces bulk-open and auto-sync SQL migration contracts", () => {
+    const autoSyncSql = readFileSync(
+      "supabase/migrations/20261203130000_lhie_reseller_auto_sync.sql",
+      "utf8",
+    );
+    expect(autoSyncSql).toContain("ADD COLUMN IF NOT EXISTS reseller_auto_sync boolean");
+    expect(autoSyncSql).toContain("lhie_private.sanitize_reseller_name");
+    expect(autoSyncSql).toContain("lhie_private.reseller_bulk_sync_internal");
+    expect(autoSyncSql).toContain("ON CONFLICT (lhie_product_id) DO NOTHING");
+    expect(autoSyncSql).toContain("IF FOUND AND v_ctrl.reseller_auto_sync THEN");
+    expect(autoSyncSql).toContain("public.lhie_reseller_bulk_open");
+    expect(autoSyncSql).toContain("public.lhie_reseller_set_auto_sync");
+    expect(autoSyncSql).toContain("FROM PUBLIC, anon, authenticated;");
+    expect(autoSyncSql).toContain("'auto_sync'");
   });
 });

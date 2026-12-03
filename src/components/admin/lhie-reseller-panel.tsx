@@ -20,12 +20,15 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format";
 import {
+  bulkOpenResellerCatalog,
   loadResellerAdmin,
+  saveResellerAutoSync,
   saveResellerCatalogItem,
   type ResellerAdminItem,
   type ResellerAdminState,
+  type ResellerAutoSyncConfig,
 } from "@/lib/lhie-reseller.functions";
-import { parseIdr } from "@/lib/reseller-pricing";
+import { computeAutoResellerPricing, parseIdr, sanitizeResellerName } from "@/lib/reseller-pricing";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | "active" | "unset";
@@ -34,6 +37,25 @@ const SELECT_CLASS =
   "h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const onlyDigits = (value: string) => value.replace(/\D/g, "").slice(0, 10);
+const onlyPercent = (value: string) =>
+  value
+    .replace(",", ".")
+    .replace(/[^0-9.]/g, "")
+    .replace(/^(\d*\.\d*).*$/, "$1")
+    .slice(0, 6);
+
+function percentToBps(raw: string): number | null {
+  if (raw.trim() === "") return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Math.round(num * 100);
+}
+
+function bpsToPercentStr(bps: number | null | undefined): string {
+  if (bps === null || bps === undefined) return "";
+  const pct = bps / 100;
+  return Number.isInteger(pct) ? String(pct) : String(pct);
+}
 
 function idr(value: string | null | undefined) {
   const n = parseIdr(value);
@@ -41,23 +63,31 @@ function idr(value: string | null | undefined) {
 }
 
 /** Nilai awal yang aman: batas modal = harga supplier + 5%, modal reseller = batas + 15%. */
-function defaultsFor(item: ResellerAdminItem) {
+function defaultsFor(item: ResellerAdminItem, autoSync?: ResellerAutoSyncConfig) {
   const supplier = parseIdr(item.supplier_cost_idr) ?? 0;
-  const maxCost =
-    parseIdr(item.max_supplier_cost_idr) ??
-    (supplier > 0 ? Math.ceil((supplier * 1.05) / 100) * 100 : 0);
-  const resellerCost =
-    parseIdr(item.reseller_cost_idr) ?? (maxCost > 0 ? Math.ceil((maxCost * 1.15) / 500) * 500 : 0);
+  const auto = computeAutoResellerPricing(supplier, {
+    bufferBps: autoSync?.buffer_bps ?? 500,
+    markupBps: autoSync?.markup_bps ?? 1500,
+    minMarginBps: autoSync?.min_margin_bps ?? null,
+  });
+  const maxCost = parseIdr(item.max_supplier_cost_idr) ?? auto.maxSupplierCostIdr;
+  const resellerCost = parseIdr(item.reseller_cost_idr) ?? auto.resellerCostIdr;
+  const minPrice =
+    item.min_selling_price_idr ??
+    (!item.configured && auto.minSellingPriceIdr !== null ? String(auto.minSellingPriceIdr) : "");
   return {
     enabled: item.configured ? item.enabled : true,
-    name: item.default_name ?? (item.supplier_name ?? "").replace(/lhie\s*(store)?/gi, "").trim(),
+    name:
+      item.default_name ??
+      sanitizeResellerName(item.supplier_name ?? "", item.plan_label, item.lhie_product_id),
     shortDescription: item.default_short_description ?? "",
     description: item.default_description ?? "",
-    categoryId: item.default_category_id ?? "",
+    categoryId:
+      item.default_category_id ?? (!item.configured ? (autoSync?.default_category_id ?? "") : ""),
     thumbnailUrl: item.default_thumbnail_url ?? "",
     maxCost: maxCost > 0 ? String(maxCost) : "",
     resellerCost: resellerCost > 0 ? String(resellerCost) : "",
-    minPrice: item.min_selling_price_idr ?? "",
+    minPrice,
   };
 }
 
@@ -65,9 +95,12 @@ export function LhieResellerPanel() {
   const qc = useQueryClient();
   const load = useServerFn(loadResellerAdmin);
   const save = useServerFn(saveResellerCatalogItem);
+  const bulkOpen = useServerFn(bulkOpenResellerCatalog);
+  const saveAutoSync = useServerFn(saveResellerAutoSync);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<ResellerAdminItem | null>(null);
+  const [bulkOpenDialog, setBulkOpenDialog] = useState(false);
 
   const query = useQuery({
     queryKey: ["lhie-reseller-admin"],
@@ -92,11 +125,30 @@ export function LhieResellerPanel() {
 
   const counts = useMemo(() => {
     const all = state?.items ?? [];
+    const eligibleUnsetAll = all.filter(
+      (i) => !i.configured && (parseIdr(i.supplier_cost_idr) ?? 0) > 0,
+    ).length;
+    const eligibleUnsetAvailable = all.filter(
+      (i) => !i.configured && i.supplier_available && (parseIdr(i.supplier_cost_idr) ?? 0) > 0,
+    ).length;
     return {
       all: all.length,
       active: all.filter((i) => i.configured && i.enabled).length,
       unset: all.filter((i) => !i.configured).length,
+      eligibleUnsetAll,
+      eligibleUnsetAvailable,
     };
+  }, [state]);
+
+  const sampleItem = useMemo(() => {
+    const all = state?.items ?? [];
+    return (
+      all.find(
+        (i) => !i.configured && i.supplier_available && (parseIdr(i.supplier_cost_idr) ?? 0) > 0,
+      ) ??
+      all.find((i) => (parseIdr(i.supplier_cost_idr) ?? 0) > 0) ??
+      null
+    );
   }, [state]);
 
   const mutation = useMutation({
@@ -111,6 +163,49 @@ export function LhieResellerPanel() {
       await qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
     },
     onError: () => toast.error("Katalog reseller gagal disimpan."),
+  });
+
+  const bulkMutation = useMutation({
+    mutationFn: (payload: BulkPayload) => bulkOpen({ data: payload }),
+    onSuccess: async (res) => {
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      const { inserted, updated } = res.result;
+      if (inserted === 0 && updated === 0) {
+        toast.info("Tidak ada produk baru yang perlu dibuka atau diperbarui.");
+      } else {
+        const parts: string[] = [];
+        if (inserted > 0) parts.push(`${inserted} produk dibuka ke Katalog Reseller`);
+        if (updated > 0) parts.push(`${updated} harga produk diperbarui`);
+        toast.success(`${parts.join(", ")}.`);
+      }
+      setBulkOpenDialog(false);
+      await qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
+    },
+    onError: () => toast.error("Gagal membuka produk massal ke katalog reseller."),
+  });
+
+  const autoSyncMutation = useMutation({
+    mutationFn: (payload: AutoSyncPayload) => saveAutoSync({ data: payload }),
+    onSuccess: async (res) => {
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      const extra =
+        res.result.inserted > 0
+          ? ` ${res.result.inserted} produk baru langsung dibuka ke Katalog Reseller.`
+          : "";
+      toast.success(
+        (res.result.enabled
+          ? "Auto-masuk katalog reseller aktif."
+          : "Auto-masuk katalog reseller dimatikan.") + extra,
+      );
+      await qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
+    },
+    onError: () => toast.error("Pengaturan auto-masuk reseller gagal disimpan."),
   });
 
   if (query.isPending) return <AdminLoading label="Memuat katalog reseller..." />;
@@ -184,15 +279,27 @@ export function LhieResellerPanel() {
                 tidak ditampilkan ke seller.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => void query.refetch()}
-              disabled={query.isFetching}
-            >
-              {query.isFetching ? "Memuat..." : "Muat ulang"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                className="min-h-11"
+                onClick={() => setBulkOpenDialog(true)}
+                disabled={state.items.length === 0}
+              >
+                {counts.eligibleUnsetAvailable > 0
+                  ? `Buka semua (${counts.eligibleUnsetAvailable})`
+                  : "Buka massal"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => void query.refetch()}
+                disabled={query.isFetching}
+              >
+                {query.isFetching ? "Memuat..." : "Muat ulang"}
+              </Button>
+            </div>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -334,42 +441,53 @@ export function LhieResellerPanel() {
           )}
         </section>
 
-        <aside aria-labelledby="reseller-stores-heading" className="space-y-3">
-          <div>
-            <h2 id="reseller-stores-heading" className="text-base font-bold">
-              Toko reseller
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Izin diberikan per toko dari halaman detail seller.
-            </p>
+        <aside aria-labelledby="reseller-stores-heading" className="space-y-6">
+          <AutoSyncCard
+            key={JSON.stringify(state.auto_sync ?? null)}
+            config={state.auto_sync}
+            categories={state.categories}
+            eligibleUnsetAvailable={counts.eligibleUnsetAvailable}
+            saving={autoSyncMutation.isPending}
+            onSave={(payload) => autoSyncMutation.mutate(payload)}
+          />
+
+          <div className="space-y-3">
+            <div>
+              <h2 id="reseller-stores-heading" className="text-base font-bold">
+                Toko reseller
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Izin diberikan per toko dari halaman detail seller.
+              </p>
+            </div>
+            {state.stores.length === 0 ? (
+              <EmptyRow message="Belum ada toko yang diizinkan menjadi reseller." />
+            ) : (
+              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                {state.stores.map((store) => (
+                  <li key={store.id}>
+                    <Link
+                      to="/admin/seller/$id"
+                      params={{ id: store.id }}
+                      className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-foreground">
+                          {store.name}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          /toko/{store.slug}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {store.reseller_products} produk
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          {state.stores.length === 0 ? (
-            <EmptyRow message="Belum ada toko yang diizinkan menjadi reseller." />
-          ) : (
-            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-              {state.stores.map((store) => (
-                <li key={store.id}>
-                  <Link
-                    to="/admin/seller/$id"
-                    params={{ id: store.id }}
-                    className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium text-foreground">
-                        {store.name}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        /toko/{store.slug}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      {store.reseller_products} produk
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
         </aside>
       </div>
 
@@ -377,10 +495,24 @@ export function LhieResellerPanel() {
         <ResellerItemDialog
           key={editing.lhie_product_id}
           item={editing}
+          autoSync={state.auto_sync}
           categories={state.categories}
           saving={mutation.isPending}
           onClose={() => setEditing(null)}
           onSubmit={(payload) => mutation.mutate(payload)}
+        />
+      ) : null}
+
+      {bulkOpenDialog ? (
+        <BulkOpenResellerDialog
+          autoSync={state.auto_sync}
+          categories={state.categories}
+          eligibleUnsetAvailable={counts.eligibleUnsetAvailable}
+          eligibleUnsetAll={counts.eligibleUnsetAll}
+          sampleItem={sampleItem}
+          saving={bulkMutation.isPending}
+          onClose={() => setBulkOpenDialog(false)}
+          onSubmit={(payload) => bulkMutation.mutate(payload)}
         />
       ) : null}
     </div>
@@ -400,20 +532,434 @@ type SavePayload = {
   minSellingPriceIdr?: number | null;
 };
 
+type BulkPayload = {
+  bufferBps: number;
+  markupBps: number;
+  minMarginBps: number | null;
+  defaultCategoryId: string | null;
+  onlyAvailable: boolean;
+  updateExistingPrices: boolean;
+};
+
+type AutoSyncPayload = {
+  enabled: boolean;
+  bufferBps: number;
+  markupBps: number;
+  minMarginBps: number | null;
+  defaultCategoryId: string | null;
+  syncNow: boolean;
+};
+
+function AutoSyncCard({
+  config,
+  categories,
+  eligibleUnsetAvailable,
+  saving,
+  onSave,
+}: {
+  config?: ResellerAutoSyncConfig;
+  categories: ResellerAdminState["categories"];
+  eligibleUnsetAvailable: number;
+  saving: boolean;
+  onSave: (payload: AutoSyncPayload) => void;
+}) {
+  const [enabled, setEnabled] = useState(config?.enabled ?? false);
+  const [bufferPct, setBufferPct] = useState(bpsToPercentStr(config?.buffer_bps ?? 500));
+  const [markupPct, setMarkupPct] = useState(bpsToPercentStr(config?.markup_bps ?? 1500));
+  const [minMarginPct, setMinMarginPct] = useState(bpsToPercentStr(config?.min_margin_bps));
+  const [categoryId, setCategoryId] = useState(config?.default_category_id ?? "");
+  const [syncNow, setSyncNow] = useState(eligibleUnsetAvailable > 0);
+  const [error, setError] = useState<string | null>(null);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const bufferBps = percentToBps(bufferPct);
+    const markupBps = percentToBps(markupPct);
+    const minMarginBps = minMarginPct.trim() === "" ? null : percentToBps(minMarginPct);
+    if (bufferBps === null || bufferBps > 10000) {
+      return setError("Buffer batas modal harus antara 0% sampai 100%.");
+    }
+    if (markupBps === null || markupBps > 50000) {
+      return setError("Margin platform harus antara 0% sampai 500%.");
+    }
+    if (minMarginPct.trim() !== "" && (minMarginBps === null || minMarginBps > 50000)) {
+      return setError("Margin minimum seller harus antara 0% sampai 500%.");
+    }
+    setError(null);
+    onSave({
+      enabled,
+      bufferBps,
+      markupBps,
+      minMarginBps,
+      defaultCategoryId: categoryId || null,
+      syncNow: enabled && syncNow,
+    });
+  }
+
+  return (
+    <section
+      aria-labelledby="reseller-autosync-heading"
+      className="rounded-xl border border-border bg-card p-4"
+    >
+      <form className="space-y-3.5" onSubmit={handleSubmit} noValidate>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="reseller-autosync-heading" className="text-sm font-bold text-foreground">
+              Auto-masuk saat sinkron
+            </h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              SKU baru yang tersedia otomatis dibuka ke Katalog Reseller tiap sinkron katalog tanpa
+              menimpa item yang sudah diatur.
+            </p>
+          </div>
+          <Switch
+            id="reseller-autosync-switch"
+            aria-label="Aktifkan auto-masuk katalog reseller saat sinkron"
+            checked={enabled}
+            onCheckedChange={setEnabled}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-1">
+            <Label htmlFor="auto-buffer" className="text-xs">
+              Buffer modal (%)
+            </Label>
+            <Input
+              id="auto-buffer"
+              name="buffer_pct"
+              value={bufferPct}
+              onChange={(e) => setBufferPct(onlyPercent(e.target.value))}
+              inputMode="decimal"
+              className="min-h-10 tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="auto-markup" className="text-xs">
+              Margin platform (%)
+            </Label>
+            <Input
+              id="auto-markup"
+              name="markup_pct"
+              value={markupPct}
+              onChange={(e) => setMarkupPct(onlyPercent(e.target.value))}
+              inputMode="decimal"
+              className="min-h-10 tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-1">
+            <Label htmlFor="auto-min-margin" className="text-xs">
+              Min seller (%)
+            </Label>
+            <Input
+              id="auto-min-margin"
+              name="min_margin_pct"
+              value={minMarginPct}
+              onChange={(e) => setMinMarginPct(onlyPercent(e.target.value))}
+              inputMode="decimal"
+              placeholder="Opsional"
+              className="min-h-10 tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="auto-category" className="text-xs">
+              Kategori bawaan
+            </Label>
+            <select
+              id="auto-category"
+              name="default_category_id"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Tanpa kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {enabled && eligibleUnsetAvailable > 0 ? (
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              name="sync_now"
+              checked={syncNow}
+              onChange={(e) => setSyncNow(e.target.checked)}
+              className="size-4 accent-[var(--color-primary)]"
+            />
+            Sekaligus buka {eligibleUnsetAvailable} SKU belum diatur sekarang
+          </label>
+        ) : null}
+
+        {error ? (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
+
+        <Button type="submit" variant="outline" className="min-h-10 w-full" disabled={saving}>
+          {saving ? "Menyimpan..." : "Simpan aturan otomatis"}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function BulkOpenResellerDialog({
+  autoSync,
+  categories,
+  eligibleUnsetAvailable,
+  eligibleUnsetAll,
+  sampleItem,
+  saving,
+  onClose,
+  onSubmit,
+}: {
+  autoSync?: ResellerAutoSyncConfig;
+  categories: ResellerAdminState["categories"];
+  eligibleUnsetAvailable: number;
+  eligibleUnsetAll: number;
+  sampleItem: ResellerAdminItem | null;
+  saving: boolean;
+  onClose: () => void;
+  onSubmit: (payload: BulkPayload) => void;
+}) {
+  const [onlyAvailable, setOnlyAvailable] = useState(true);
+  const [bufferPct, setBufferPct] = useState(bpsToPercentStr(autoSync?.buffer_bps ?? 500));
+  const [markupPct, setMarkupPct] = useState(bpsToPercentStr(autoSync?.markup_bps ?? 1500));
+  const [minMarginPct, setMinMarginPct] = useState(bpsToPercentStr(autoSync?.min_margin_bps));
+  const [categoryId, setCategoryId] = useState(autoSync?.default_category_id ?? "");
+  const [updateExistingPrices, setUpdateExistingPrices] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const sampleCost = parseIdr(sampleItem?.supplier_cost_idr) ?? 20000;
+  const previewBufferBps = percentToBps(bufferPct) ?? 0;
+  const previewMarkupBps = percentToBps(markupPct) ?? 0;
+  const previewMinMarginBps = minMarginPct.trim() === "" ? null : percentToBps(minMarginPct);
+  const preview = computeAutoResellerPricing(sampleCost, {
+    bufferBps: previewBufferBps,
+    markupBps: previewMarkupBps,
+    minMarginBps: previewMinMarginBps,
+  });
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const bufferBps = percentToBps(bufferPct);
+    const markupBps = percentToBps(markupPct);
+    const minMarginBps = minMarginPct.trim() === "" ? null : percentToBps(minMarginPct);
+    if (bufferBps === null || bufferBps > 10000) {
+      return setError("Buffer batas modal harus antara 0% sampai 100%.");
+    }
+    if (markupBps === null || markupBps > 50000) {
+      return setError("Margin platform harus antara 0% sampai 500%.");
+    }
+    if (minMarginPct.trim() !== "" && (minMarginBps === null || minMarginBps > 50000)) {
+      return setError("Margin minimum seller harus antara 0% sampai 500%.");
+    }
+    setError(null);
+    onSubmit({
+      bufferBps,
+      markupBps,
+      minMarginBps,
+      defaultCategoryId: categoryId || null,
+      onlyAvailable,
+      updateExistingPrices,
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Buka massal ke Katalog Reseller</DialogTitle>
+          <DialogDescription>
+            Tambahkan seluruh SKU supplier IDR yang memenuhi syarat ke Katalog Reseller dalam 1
+            klik. Nama produk otomatis dibersihkan agar tetap white-label.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form id="reseller-bulk-form" className="space-y-4" onSubmit={handleSubmit} noValidate>
+          <fieldset className="space-y-2 rounded-lg border border-border p-3">
+            <legend className="px-1 text-sm font-semibold">Cakupan produk</legend>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
+              <input
+                type="radio"
+                name="bulk-scope"
+                checked={onlyAvailable}
+                onChange={() => setOnlyAvailable(true)}
+                className="size-4 accent-[var(--color-primary)]"
+              />
+              <span>
+                Hanya produk tersedia & belum diatur{" "}
+                <span className="tabular-nums text-muted-foreground">
+                  ({eligibleUnsetAvailable} SKU)
+                </span>
+              </span>
+            </label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
+              <input
+                type="radio"
+                name="bulk-scope"
+                checked={!onlyAvailable}
+                onChange={() => setOnlyAvailable(false)}
+                className="size-4 accent-[var(--color-primary)]"
+              />
+              <span>
+                Semua produk IDR belum diatur{" "}
+                <span className="tabular-nums text-muted-foreground">({eligibleUnsetAll} SKU)</span>
+              </span>
+            </label>
+          </fieldset>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="bulk-buffer">Buffer modal (%)</Label>
+              <Input
+                id="bulk-buffer"
+                name="buffer_pct"
+                value={bufferPct}
+                onChange={(e) => setBufferPct(onlyPercent(e.target.value))}
+                inputMode="decimal"
+                className="min-h-11 tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bulk-markup">Margin platform (%)</Label>
+              <Input
+                id="bulk-markup"
+                name="markup_pct"
+                value={markupPct}
+                onChange={(e) => setMarkupPct(onlyPercent(e.target.value))}
+                inputMode="decimal"
+                className="min-h-11 tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bulk-min">Min seller (%)</Label>
+              <Input
+                id="bulk-min"
+                name="min_margin_pct"
+                value={minMarginPct}
+                onChange={(e) => setMinMarginPct(onlyPercent(e.target.value))}
+                inputMode="decimal"
+                placeholder="Opsional"
+                className="min-h-11 tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="bulk-category">Kategori bawaan (opsional)</Label>
+            <select
+              id="bulk-category"
+              name="default_category_id"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className={SELECT_CLASS}
+            >
+              <option value="">Tanpa kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <label className="flex min-h-10 cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              name="update_existing_prices"
+              checked={updateExistingPrices}
+              onChange={(e) => setUpdateExistingPrices(e.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+            />
+            <span>
+              <strong className="font-medium text-foreground">
+                Perbarui juga harga produk yang sudah ada
+              </strong>
+              <span className="mt-0.5 block">
+                Jika dicentang, batas modal & modal reseller produk yang sudah diatur ikut dihitung
+                ulang (nama, deskripsi, gambar, dan status buka/tutup tetap dipertahankan).
+              </span>
+            </span>
+          </label>
+
+          <dl className="divide-y divide-border/70 rounded-lg border border-border bg-surface px-3 text-xs">
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-muted-foreground">
+                Contoh {sampleItem ? `(${sampleItem.supplier_name ?? "SKU"})` : "(simulasi)"}
+              </dt>
+              <dd className="tabular-nums text-foreground">Supplier {formatRupiah(sampleCost)}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-muted-foreground">Batas modal supplier</dt>
+              <dd className="tabular-nums text-foreground">
+                {formatRupiah(preview.maxSupplierCostIdr)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="font-medium text-foreground">Modal reseller</dt>
+              <dd className="font-semibold tabular-nums text-foreground">
+                {formatRupiah(preview.resellerCostIdr)}{" "}
+                <span className="font-normal text-muted-foreground">
+                  (margin {formatRupiah(preview.resellerCostIdr - sampleCost)})
+                </span>
+              </dd>
+            </div>
+            {preview.minSellingPriceIdr !== null ? (
+              <div className="flex items-center justify-between py-2">
+                <dt className="text-muted-foreground">Harga jual minimum seller</dt>
+                <dd className="tabular-nums text-foreground">
+                  {formatRupiah(preview.minSellingPriceIdr)}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </form>
+
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
+            Batal
+          </Button>
+          <Button type="submit" form="reseller-bulk-form" className="min-h-11" disabled={saving}>
+            {saving ? "Memproses..." : "Buka ke Katalog Reseller"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ResellerItemDialog({
   item,
+  autoSync,
   categories,
   saving,
   onClose,
   onSubmit,
 }: {
   item: ResellerAdminItem;
+  autoSync?: ResellerAutoSyncConfig;
   categories: ResellerAdminState["categories"];
   saving: boolean;
   onClose: () => void;
   onSubmit: (payload: SavePayload) => void;
 }) {
-  const initial = defaultsFor(item);
+  const initial = defaultsFor(item, autoSync);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [name, setName] = useState(initial.name);
   const [shortDescription, setShortDescription] = useState(initial.shortDescription);

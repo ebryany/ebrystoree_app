@@ -50,3 +50,76 @@ export function parseIdr(value: string | number | null | undefined): number | nu
   const num = typeof value === "number" ? value : Number(value);
   return Number.isFinite(num) ? num : null;
 }
+
+function ceilDivInt(numerator: number, denominator: number): number {
+  return Math.floor((numerator + denominator - 1) / denominator);
+}
+
+/**
+ * Menghitung batas modal supplier (+bufferBps, bulat Rp100), modal reseller
+ * (+markupBps di atas batas modal, bulat Rp500), dan harga jual minimum opsional
+ * (+minMarginBps di atas modal reseller, bulat Rp500). Menggunakan aritmetika
+ * integer agar identik dengan perhitungan numeric di SQL.
+ */
+export function computeAutoResellerPricing(
+  supplierCostIdr: number,
+  options: {
+    bufferBps?: number;
+    markupBps?: number;
+    minMarginBps?: number | null;
+  } = {},
+): {
+  maxSupplierCostIdr: number;
+  resellerCostIdr: number;
+  minSellingPriceIdr: number | null;
+} {
+  const safeCost = Number.isFinite(supplierCostIdr) ? Math.max(0, Math.trunc(supplierCostIdr)) : 0;
+  if (safeCost <= 0) {
+    return { maxSupplierCostIdr: 0, resellerCostIdr: 0, minSellingPriceIdr: null };
+  }
+  const bufferBps = Math.max(0, Math.min(10000, Math.trunc(options.bufferBps ?? 500)));
+  const markupBps = Math.max(0, Math.min(50000, Math.trunc(options.markupBps ?? 1500)));
+  const minMarginBps =
+    options.minMarginBps === null || options.minMarginBps === undefined
+      ? null
+      : Math.max(0, Math.min(50000, Math.trunc(options.minMarginBps)));
+
+  const rawMax = ceilDivInt(safeCost * (10000 + bufferBps), 1_000_000) * 100;
+  const maxSupplierCostIdr = Math.min(RESELLER_MAX_PRICE, Math.max(safeCost, rawMax));
+  const rawReseller = ceilDivInt(maxSupplierCostIdr * (10000 + markupBps), 5_000_000) * 500;
+  const resellerCostIdr = Math.min(RESELLER_MAX_PRICE, Math.max(maxSupplierCostIdr, rawReseller));
+  const minSellingPriceIdr =
+    minMarginBps !== null
+      ? Math.min(
+          RESELLER_MAX_PRICE,
+          Math.max(
+            resellerCostIdr,
+            ceilDivInt(resellerCostIdr * (10000 + minMarginBps), 5_000_000) * 500,
+          ),
+        )
+      : null;
+
+  return { maxSupplierCostIdr, resellerCostIdr, minSellingPriceIdr };
+}
+
+/** Menghapus penyebutan nama supplier dari nama produk agar aman untuk white-label reseller. */
+export function sanitizeResellerName(
+  raw: string,
+  planLabel?: string | null,
+  fallbackSku = "0",
+): string {
+  const clean = raw
+    .replace(/lhie\s*(store)?/gi, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s\-:/|]+|[\s\-:/|]+$/g, "");
+  const plan = (planLabel ?? "")
+    .replace(/lhie\s*(store)?/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const base = clean.length >= 3 ? clean : `Produk Digital #${fallbackSku.slice(0, 20)}`;
+  const full =
+    plan.length > 0 && !base.toLowerCase().includes(plan.toLowerCase())
+      ? `${base} - ${plan}`
+      : base;
+  return full.trim().slice(0, 120);
+}
