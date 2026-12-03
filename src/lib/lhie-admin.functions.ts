@@ -150,6 +150,7 @@ const jobItemSchema = z.object({
   order_subtotal: z.string().nullable().optional(),
   approved_amount: z.string().nullable(),
   auto_approved: z.boolean().optional(),
+  reseller_cost_idr: z.string().nullable().optional(),
   supplier_invoice: z.string().nullable(),
   dispatched_at: z.string().nullable(),
   reason: z.string().nullable(),

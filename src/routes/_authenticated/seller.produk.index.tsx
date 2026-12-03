@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Package, PackagePlus, Search, X } from "lucide-react";
+import { Package, PackagePlus, Repeat, Search, X } from "lucide-react";
 
 import { AdminError } from "@/components/admin/admin-ui";
 import {
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatRupiah, priceDetails } from "@/lib/format";
 import { listMyStoreProducts, getMyInventorySummary } from "@/lib/seller.functions";
+import { getResellerCatalog } from "@/lib/lhie-reseller.functions";
 import { cn, optimizedMediaUrl } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/seller/produk/")({
@@ -52,6 +53,7 @@ type Product = {
   thumbnail_url: string | null;
   delivery_mode: string | null;
   available_stock: number | null;
+  reseller_catalog_id?: string | null;
 };
 
 const TABS = [
@@ -66,7 +68,10 @@ const TABS = [
   {
     key: "stock",
     label: "Stok habis",
-    match: (p: Product) => p.delivery_mode !== "shared" && Number(p.available_stock ?? 0) === 0,
+    match: (p: Product) =>
+      !p.reseller_catalog_id &&
+      p.delivery_mode !== "shared" &&
+      Number(p.available_stock ?? 0) === 0,
   },
   { key: "draft", label: "Draf & arsip", match: (p: Product) => p.status !== "published" },
 ] as const;
@@ -74,6 +79,9 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 function stockLabel(p: Product) {
+  // Produk reseller memakai stok supplier yang dicek otomatis saat checkout.
+  if (p.reseller_catalog_id)
+    return { text: "Stok otomatis dari katalog", tone: "text-muted-foreground" };
   if ((p.delivery_mode ?? "shared") === "shared") return null;
   const stock = Number(p.available_stock ?? 0);
   if (stock === 0) return { text: "Stok habis", tone: "text-destructive font-semibold" };
@@ -85,6 +93,7 @@ function stockLabel(p: Product) {
 function SellerProducts() {
   const fetchProducts = useServerFn(listMyStoreProducts);
   const fetchInventory = useServerFn(getMyInventorySummary);
+  const fetchResellerCatalog = useServerFn(getResellerCatalog);
   const [tab, setTab] = useState<TabKey>("all");
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
@@ -97,6 +106,12 @@ function SellerProducts() {
     queryKey: ["my-inventory-summary"],
     queryFn: () => fetchInventory({}),
   });
+  const resellerQ = useQuery({
+    queryKey: ["reseller-catalog"],
+    queryFn: () => fetchResellerCatalog({}),
+    staleTime: 60_000,
+  });
+  const resellerEnabled = Boolean(resellerQ.data?.catalog.enabled);
   // RLS digital_products mengirim hanya baris milik toko sendiri, termasuk keputusan moderasi.
   useRealtimeRefresh({
     channel: "seller-products",
@@ -133,12 +148,22 @@ function SellerProducts() {
         title="Produk Digital"
         description={`${items.length.toLocaleString("id-ID")} total produk · ${counts.published.toLocaleString("id-ID")} aktif tayang di etalase toko Anda.`}
         actions={
-          <Button asChild className="min-h-11 rounded-lg">
-            <Link to="/seller/produk/baru">
-              <PackagePlus className="size-4" aria-hidden="true" />
-              Tambah produk
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {resellerEnabled ? (
+              <Button asChild variant="outline" className="min-h-11 rounded-lg">
+                <Link to="/seller/produk/reseller">
+                  <Repeat className="size-4" aria-hidden="true" />
+                  Tambahkan Produk Reseller Otomatis
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild className="min-h-11 rounded-lg">
+              <Link to="/seller/produk/baru">
+                <PackagePlus className="size-4" aria-hidden="true" />
+                Tambah produk
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -278,6 +303,9 @@ function ProductCard({ p, index }: { p: Product; index: number }) {
           <span className="line-clamp-2 font-display text-sm font-semibold leading-snug tracking-tight text-foreground sm:min-h-[2.5rem]">
             {p.name}
           </span>
+          {p.reseller_catalog_id ? (
+            <span className="text-[11px] font-medium text-muted-foreground">Reseller otomatis</span>
+          ) : null}
           <span className="flex flex-wrap items-baseline gap-1.5">
             <span className="font-display text-sm font-semibold tabular-nums text-foreground">
               {formatRupiah(price)}

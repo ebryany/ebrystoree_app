@@ -33,15 +33,24 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   decideSellerApplication,
   getStoreForAdmin,
+  getStoreResellerStatus,
   listStoreLedgerForAdmin,
   listStoreOrdersForAdmin,
   setSellerSuspended,
+  setStoreReseller,
 } from "@/lib/admin-seller.functions";
 import { formatRupiah } from "@/lib/format";
 
@@ -102,13 +111,7 @@ function KpiCard({
   );
 }
 
-function ApplicationDecisionPanel({
-  storeId,
-  onDone,
-}: {
-  storeId: string;
-  onDone: () => void;
-}) {
+function ApplicationDecisionPanel({ storeId, onDone }: { storeId: string; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const decide = useServerFn(decideSellerApplication);
   const canApprove = useCan("sellers.approve");
@@ -258,6 +261,90 @@ function SuspendPanel({
   );
 }
 
+function ResellerAccessPanel({ storeId, storeStatus }: { storeId: string; storeStatus: string }) {
+  const qc = useQueryClient();
+  const canManage = useCan("sellers.manage");
+  const fetchStatus = useServerFn(getStoreResellerStatus);
+  const setReseller = useServerFn(setStoreReseller);
+  const [reason, setReason] = useState("");
+
+  const statusQ = useQuery({
+    queryKey: ["admin-store-reseller", storeId],
+    queryFn: () => fetchStatus({ data: { storeId } }),
+  });
+  const status: any = statusQ.data;
+
+  const mutation = useMutation({
+    mutationFn: (enabled: boolean) =>
+      setReseller({ data: { storeId, enabled, reason: reason.trim() } }),
+    onSuccess: async (res: any, enabled: boolean) => {
+      if (res?.forbidden) return toast.error(`Butuh izin ${res.permission}.`);
+      if (!res?.ok) return toast.error(res?.error ?? "Izin reseller gagal diubah.");
+      toast.success(enabled ? "Toko diizinkan menjual produk reseller." : "Izin reseller dicabut.");
+      setReason("");
+      await qc.invalidateQueries({ queryKey: ["admin-store-reseller", storeId] });
+    },
+    onError: () => toast.error("Izin reseller gagal diubah."),
+  });
+
+  if (statusQ.isPending) return <AdminLoading label="Memuat status reseller..." />;
+  if (status?.forbidden) return null;
+  if (!status?.supported) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Fitur reseller belum aktif di database. Terapkan migrasi 20261203120000 terlebih dahulu.
+      </p>
+    );
+  }
+
+  const enabled = Boolean(status.enabled);
+  const tooShort = reason.trim().length < 5;
+
+  return (
+    <div className="space-y-3">
+      <dl className="grid gap-4 sm:grid-cols-3">
+        <Field label="Status">{enabled ? "Diizinkan" : "Belum diizinkan"}</Field>
+        <Field label="Sejak">{enabled ? formatDateTime(status.enabledAt) : "-"}</Field>
+        <Field label="Produk reseller aktif">{status.products ?? 0}</Field>
+      </dl>
+      {canManage ? (
+        <>
+          <div className="space-y-1.5">
+            <Label htmlFor="reseller-reason">Alasan (wajib, minimal 5 karakter)</Label>
+            <Textarea
+              id="reseller-reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={2}
+              maxLength={500}
+              placeholder={
+                enabled
+                  ? "Contoh: reseller melanggar ketentuan harga."
+                  : "Contoh: seller terpilih untuk program reseller."
+              }
+            />
+          </div>
+          <Button
+            className="min-h-11"
+            variant={enabled ? "outline" : "default"}
+            disabled={tooShort || mutation.isPending || (!enabled && storeStatus !== "active")}
+            onClick={() => mutation.mutate(!enabled)}
+          >
+            {enabled ? "Cabut izin reseller" : "Izinkan jadi reseller"}
+          </Button>
+          {!enabled && storeStatus !== "active" ? (
+            <p className="text-xs text-muted-foreground">Toko harus aktif terlebih dahulu.</p>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Anda tidak punya izin mengubah akses reseller (butuh sellers.manage).
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AdminSellerDetail() {
   const { id } = Route.useParams();
   const canView = useCan("sellers.view");
@@ -322,14 +409,8 @@ function AdminSellerDetail() {
   const ledgerItems: any[] = (ledgerQ.data as any)?.items ?? [];
 
   const isPending = store.status === "pending";
-  const ratingDisplay =
-    Number(rating.total ?? 0) > 0
-      ? `${rating.average} / 5`
-      : "—";
-  const ratingSub =
-    Number(rating.total ?? 0) > 0
-      ? `${rating.total} ulasan`
-      : "Belum ada ulasan";
+  const ratingDisplay = Number(rating.total ?? 0) > 0 ? `${rating.average} / 5` : "—";
+  const ratingSub = Number(rating.total ?? 0) > 0 ? `${rating.total} ulasan` : "Belum ada ulasan";
 
   return (
     <div className="space-y-6">
@@ -379,8 +460,8 @@ function AdminSellerDetail() {
         <Alert className="border-amber-300/60 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-950/20">
           <Store className="size-4 text-amber-600 dark:text-amber-400" />
           <AlertDescription className="text-sm">
-            <span className="font-semibold">Pengajuan menunggu verifikasi.</span>{" "}
-            Tinjau profil toko dan pemilik di bawah, lalu setujui atau tolak.
+            <span className="font-semibold">Pengajuan menunggu verifikasi.</span> Tinjau profil toko
+            dan pemilik di bawah, lalu setujui atau tolak.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -390,8 +471,8 @@ function AdminSellerDetail() {
         <Alert variant="destructive">
           <Ban className="size-4" />
           <AlertDescription className="text-sm">
-            <span className="font-semibold">Toko ditangguhkan.</span>{" "}
-            Alasan: {store.suspended_reason}
+            <span className="font-semibold">Toko ditangguhkan.</span> Alasan:{" "}
+            {store.suspended_reason}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -416,12 +497,7 @@ function AdminSellerDetail() {
           value={formatRupiah(Number(s.balance ?? 0))}
           sub={`Penjualan ${formatRupiah(Number(orders.gross ?? 0))}`}
         />
-        <KpiCard
-          icon={Star}
-          label="Rating"
-          value={ratingDisplay}
-          sub={ratingSub}
-        />
+        <KpiCard icon={Star} label="Rating" value={ratingDisplay} sub={ratingSub} />
       </div>
 
       {/* Decision panel for pending stores */}
@@ -502,14 +578,19 @@ function AdminSellerDetail() {
           {/* Suspend / reactivate control */}
           {!store.is_platform && !isPending ? (
             <DetailCard
+              title="Reseller otomatis"
+              description="Toko yang diizinkan bisa menambahkan produk dari katalog reseller. Kode dikirim otomatis, modal reseller ditahan platform, dan seller menerima selisihnya."
+            >
+              <ResellerAccessPanel storeId={id} storeStatus={store.status} />
+            </DetailCard>
+          ) : null}
+
+          {!store.is_platform && !isPending ? (
+            <DetailCard
               title="Kontrol status toko"
               description="Menangguhkan toko menghentikan tampilnya toko di marketplace, tanpa menghapus data atau pesanan yang sudah ada."
             >
-              <SuspendPanel
-                storeId={id}
-                currentStatus={store.status}
-                onDone={invalidateAll}
-              />
+              <SuspendPanel storeId={id} currentStatus={store.status} onDone={invalidateAll} />
             </DetailCard>
           ) : null}
         </TabsContent>
@@ -563,17 +644,21 @@ function AdminSellerDetail() {
         {/* ── Tab: Saldo ── */}
         <TabsContent value="saldo" className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Menunggu penerimaan: {formatRupiah(Number(s.finances?.held_receipt ?? 0))}.
-            Cadangan refund: {formatRupiah(Number(s.finances?.refund_reserved ?? 0))}.
+            Menunggu penerimaan: {formatRupiah(Number(s.finances?.held_receipt ?? 0))}. Cadangan
+            refund: {formatRupiah(Number(s.finances?.refund_reserved ?? 0))}.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-card px-4 py-3.5">
               <p className="text-xs text-muted-foreground">Saldo tersedia</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{formatRupiah(Number(s.balance ?? 0))}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums">
+                {formatRupiah(Number(s.balance ?? 0))}
+              </p>
             </div>
             <div className="rounded-xl border border-border bg-card px-4 py-3.5">
               <p className="text-xs text-muted-foreground">Nilai penjualan</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{formatRupiah(Number(orders.gross ?? 0))}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums">
+                {formatRupiah(Number(orders.gross ?? 0))}
+              </p>
             </div>
             <div className="rounded-xl border border-border bg-card px-4 py-3.5">
               <p className="text-xs text-muted-foreground">Pesanan dibayar</p>
@@ -609,7 +694,9 @@ function AdminSellerDetail() {
                         </TableCell>
                         <TableCell
                           className={`text-right font-semibold tabular-nums ${
-                            credit ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+                            credit
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-red-600 dark:text-red-400"
                           }`}
                         >
                           {credit ? "+" : "−"}

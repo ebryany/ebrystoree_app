@@ -819,6 +819,7 @@ export type Database = {
           moderation_status: string
           name: string
           price: number
+          reseller_catalog_id: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           search_vector: unknown
@@ -850,6 +851,7 @@ export type Database = {
           moderation_status?: string
           name: string
           price: number
+          reseller_catalog_id?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           search_vector?: unknown
@@ -881,6 +883,7 @@ export type Database = {
           moderation_status?: string
           name?: string
           price?: number
+          reseller_catalog_id?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           search_vector?: unknown
@@ -3289,6 +3292,9 @@ export type Database = {
           logo_url: string | null
           name: string
           owner_id: string | null
+          reseller_enabled: boolean
+          reseller_enabled_at: string | null
+          reseller_enabled_by: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           slug: string
@@ -3309,6 +3315,9 @@ export type Database = {
           logo_url?: string | null
           name: string
           owner_id?: string | null
+          reseller_enabled?: boolean
+          reseller_enabled_at?: string | null
+          reseller_enabled_by?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           slug: string
@@ -3329,6 +3338,9 @@ export type Database = {
           logo_url?: string | null
           name?: string
           owner_id?: string | null
+          reseller_enabled?: boolean
+          reseller_enabled_at?: string | null
+          reseller_enabled_by?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           slug?: string
@@ -3764,6 +3776,39 @@ export type Database = {
       lhie_get_auto_candidate: { Args: { _order_id?: string; _payment_id?: string }; Returns: Json }
       lhie_auto_approve_purchase: { Args: { _order_id: string; _amount_idr: string; _credential: string; _generation: string }; Returns: boolean }
       lhie_defer_auto_approve: { Args: { _order_id: string; _reason: string; _retry_after?: number }; Returns: boolean }
+      admin_set_store_reseller: { Args: { _store_id: string; _enabled: boolean; _reason: string }; Returns: Json }
+      lhie_reseller_admin_state: { Args: { _actor_id: string }; Returns: Json }
+      lhie_reseller_upsert: {
+        Args: {
+          _actor_id: string
+          _lhie_product_id: string
+          _enabled: boolean
+          _default_name: string
+          _reseller_cost_idr: number
+          _max_supplier_cost_idr: number
+          _min_selling_price_idr?: number | null
+          _default_short_description?: string | null
+          _default_description?: string | null
+          _default_category_id?: string | null
+          _default_thumbnail_url?: string | null
+        }
+        Returns: Json
+      }
+      seller_reseller_catalog: { Args: never; Returns: Json }
+      seller_create_reseller_product: {
+        Args: {
+          _catalog_id: string
+          _name: string
+          _price: number
+          _short_description?: string | null
+          _description?: string | null
+          _thumbnail_url?: string | null
+          _category_id?: string | null
+          _publish?: boolean
+        }
+        Returns: Json
+      }
+      seller_reseller_product_info: { Args: { _product_id: string }; Returns: Json }
       complete_withdrawal: { Args: { _note?: string | null; _withdrawal_id: string }; Returns: Json }
       confirm_digital_receipt: { Args: { _order_id: string }; Returns: Json }
       consume_download: {

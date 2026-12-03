@@ -207,16 +207,20 @@ export const getMyProduct = createServerFn({ method: "GET" })
     const sb = (context as Ctx).supabase;
     const storeId = (await sb.rpc("my_store_id")).data as string | null;
     if (!storeId) return { product: null };
-    const { data: product } = await sb
-      .from("digital_products")
-      .select(
-        "id, name, slug, short_description, description, price, discount_price, status, moderation_status, moderation_note, thumbnail_url, delivery_mode, available_stock, created_at",
-      )
-      .eq("id", data.productId)
-      .eq("store_id", storeId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    return { product: product ?? null };
+    const baseColumns =
+      "id, name, slug, short_description, description, price, discount_price, status, moderation_status, moderation_note, thumbnail_url, delivery_mode, available_stock, created_at";
+    const query = (columns: string) =>
+      sb
+        .from("digital_products")
+        .select(columns)
+        .eq("id", data.productId)
+        .eq("store_id", storeId)
+        .is("deleted_at", null)
+        .maybeSingle();
+    let res = await query(`${baseColumns}, reseller_catalog_id`);
+    // Fallback bila migrasi reseller (kolom reseller_catalog_id) belum diterapkan.
+    if (res.error?.code === "42703") res = await query(baseColumns);
+    return { product: res.data ?? null };
   });
 
 export const listMyStoreProducts = createServerFn({ method: "GET" })
@@ -225,16 +229,20 @@ export const listMyStoreProducts = createServerFn({ method: "GET" })
     const sb = (context as Ctx).supabase;
     const storeId = await sb.rpc("my_store_id");
     if (!storeId.data) return { items: [], error: null };
-    const { data, error } = await sb
-      .from("digital_products")
-      .select(
-        "id, name, slug, price, discount_price, status, moderation_status, moderation_note, thumbnail_url, delivery_mode, available_stock, created_at",
-      )
-      .eq("store_id", storeId.data)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false });
-    if (error) return { items: [], error: "Produk tidak dapat dimuat." as const };
-    return { items: data ?? [], error: null };
+    const baseColumns =
+      "id, name, slug, price, discount_price, status, moderation_status, moderation_note, thumbnail_url, delivery_mode, available_stock, created_at";
+    const query = (columns: string) =>
+      sb
+        .from("digital_products")
+        .select(columns)
+        .eq("store_id", storeId.data)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false });
+    let res = await query(`${baseColumns}, reseller_catalog_id`);
+    // Fallback bila migrasi reseller (kolom reseller_catalog_id) belum diterapkan.
+    if (res.error?.code === "42703") res = await query(baseColumns);
+    if (res.error) return { items: [], error: "Produk tidak dapat dimuat." as const };
+    return { items: res.data ?? [], error: null };
   });
 
 export const saveMyProduct = createServerFn({ method: "POST" })
@@ -283,12 +291,21 @@ export const saveMyProduct = createServerFn({ method: "POST" })
       thumbnail_url: data.thumbnailUrl || null,
       download_limit: data.downloadLimit,
       validity_days: data.validityDays,
-      category_id: data.categoryId ?? null,
+      ...(data.id && data.categoryId === undefined ? {} : { category_id: data.categoryId ?? null }),
     };
 
     if (data.id) {
       const { error } = await sb.from("digital_products").update(payload).eq("id", data.id);
-      if (error) return { ok: false as const, error: "Produk gagal disimpan." };
+      if (error) {
+        const clean = error.message.replace(/^.*?:\s*/, "").trim();
+        if (clean === "RESELLER_PRICE_BELOW_COST") {
+          return {
+            ok: false as const,
+            error: "Harga jual produk reseller tidak boleh di bawah modal atau harga minimum.",
+          };
+        }
+        return { ok: false as const, error: "Produk gagal disimpan." };
+      }
       return { ok: true as const, id: data.id };
     }
 

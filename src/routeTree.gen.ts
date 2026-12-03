@@ -120,6 +120,7 @@ import { Route as AuthenticatedSellerChatIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedSellerProdukIndexRouteImport } from './routes/_authenticated/seller.produk.index'
 import { Route as AuthenticatedSellerProdukIdRouteImport } from './routes/_authenticated/seller.produk.$id'
 import { Route as AuthenticatedSellerProdukBaruRouteImport } from './routes/_authenticated/seller.produk.baru'
+import { Route as AuthenticatedSellerProdukResellerRouteImport } from './routes/_authenticated/seller.produk.reseller'
 import { Route as ApiMobileV1SplatRouteImport } from './routes/api/mobile/v1/$'
 import { Route as ApiPublicAnalyticsTrackRouteImport } from './routes/api/public/analytics/track'
 import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/public/catalog-image.$'
@@ -768,6 +769,12 @@ const AuthenticatedSellerProdukBaruRoute =
     path: '/baru',
     getParentRoute: () => AuthenticatedSellerProdukRoute,
   } as any)
+const AuthenticatedSellerProdukResellerRoute =
+  AuthenticatedSellerProdukResellerRouteImport.update({
+    id: '/reseller',
+    path: '/reseller',
+    getParentRoute: () => AuthenticatedSellerProdukRoute,
+  } as any)
 const ApiMobileV1SplatRoute = ApiMobileV1SplatRouteImport.update({
   id: '/api/mobile/v1/$',
   path: '/api/mobile/v1/$',
@@ -1014,6 +1021,7 @@ export interface FileRoutesByFullPath {
   '/seller/chat/$id': typeof AuthenticatedSellerChatIdRoute
   '/seller/produk/$id': typeof AuthenticatedSellerProdukIdRoute
   '/seller/produk/baru': typeof AuthenticatedSellerProdukBaruRoute
+  '/seller/produk/reseller': typeof AuthenticatedSellerProdukResellerRoute
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
@@ -1144,6 +1152,7 @@ export interface FileRoutesByTo {
   '/seller/chat/$id': typeof AuthenticatedSellerChatIdRoute
   '/seller/produk/$id': typeof AuthenticatedSellerProdukIdRoute
   '/seller/produk/baru': typeof AuthenticatedSellerProdukBaruRoute
+  '/seller/produk/reseller': typeof AuthenticatedSellerProdukResellerRoute
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
@@ -1284,6 +1293,7 @@ export interface FileRoutesById {
   '/_authenticated/seller/chat/$id': typeof AuthenticatedSellerChatIdRoute
   '/_authenticated/seller/produk/$id': typeof AuthenticatedSellerProdukIdRoute
   '/_authenticated/seller/produk/baru': typeof AuthenticatedSellerProdukBaruRoute
+  '/_authenticated/seller/produk/reseller': typeof AuthenticatedSellerProdukResellerRoute
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
@@ -1424,6 +1434,7 @@ export interface FileRouteTypes {
     | '/seller/chat/$id'
     | '/seller/produk/$id'
     | '/seller/produk/baru'
+    | '/seller/produk/reseller'
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
@@ -1554,6 +1565,7 @@ export interface FileRouteTypes {
     | '/seller/chat/$id'
     | '/seller/produk/$id'
     | '/seller/produk/baru'
+    | '/seller/produk/reseller'
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
@@ -1693,6 +1705,7 @@ export interface FileRouteTypes {
     | '/_authenticated/seller/chat/$id'
     | '/_authenticated/seller/produk/$id'
     | '/_authenticated/seller/produk/baru'
+    | '/_authenticated/seller/produk/reseller'
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
@@ -2565,6 +2578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSellerProdukBaruRouteImport
       parentRoute: typeof AuthenticatedSellerProdukRoute
     }
+    '/_authenticated/seller/produk/reseller': {
+      id: '/_authenticated/seller/produk/reseller'
+      path: '/reseller'
+      fullPath: '/seller/produk/reseller'
+      preLoaderRoute: typeof AuthenticatedSellerProdukResellerRouteImport
+      parentRoute: typeof AuthenticatedSellerProdukRoute
+    }
     '/api/mobile/v1/$': {
       id: '/api/mobile/v1/$'
       path: '/api/mobile/v1/$'
@@ -2920,6 +2940,7 @@ const AuthenticatedOperatorRouteWithChildren =
 interface AuthenticatedSellerProdukRouteChildren {
   AuthenticatedSellerProdukIdRoute: typeof AuthenticatedSellerProdukIdRoute
   AuthenticatedSellerProdukBaruRoute: typeof AuthenticatedSellerProdukBaruRoute
+  AuthenticatedSellerProdukResellerRoute: typeof AuthenticatedSellerProdukResellerRoute
   AuthenticatedSellerProdukIndexRoute: typeof AuthenticatedSellerProdukIndexRoute
 }
 
@@ -2927,6 +2948,8 @@ const AuthenticatedSellerProdukRouteChildren: AuthenticatedSellerProdukRouteChil
   {
     AuthenticatedSellerProdukIdRoute: AuthenticatedSellerProdukIdRoute,
     AuthenticatedSellerProdukBaruRoute: AuthenticatedSellerProdukBaruRoute,
+    AuthenticatedSellerProdukResellerRoute:
+      AuthenticatedSellerProdukResellerRoute,
     AuthenticatedSellerProdukIndexRoute: AuthenticatedSellerProdukIndexRoute,
   }
 

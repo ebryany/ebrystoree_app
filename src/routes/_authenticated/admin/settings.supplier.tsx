@@ -30,6 +30,7 @@ import {
   useCan,
 } from "@/components/admin/admin-ui";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import { LhieResellerPanel } from "@/components/admin/lhie-reseller-panel";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,12 +69,13 @@ export const Route = createFileRoute("/_authenticated/admin/settings/supplier")(
   component: SupplierSettings,
 });
 
-type MainTab = "catalog" | "queue" | "connection";
+type MainTab = "catalog" | "queue" | "reseller" | "connection";
 type CatalogFilter = "all" | "eligible" | "mapped" | "unmapped" | "unavailable";
 
 const TABS: { id: MainTab; label: string }[] = [
   { id: "catalog", label: "Katalog & Kalkulator" },
   { id: "queue", label: "Antrean & Laba" },
+  { id: "reseller", label: "Katalog Reseller" },
   { id: "connection", label: "Koneksi & API Key" },
 ];
 
@@ -1139,9 +1141,11 @@ function SupplierSettings() {
               ? catalog.length
               : tab.id === "queue"
                 ? state.jobs.length
-                : !configured
-                  ? 1
-                  : 0;
+                : tab.id === "reseller"
+                  ? 0
+                  : !configured
+                    ? 1
+                    : 0;
           return (
             <button
               key={tab.id}
@@ -2325,7 +2329,16 @@ function SupplierSettings() {
           ) : (
             <div className="space-y-3">
               {state.jobs.map((job) => {
-                const revenue = job.item_total ? parseIntSafe(job.item_total, 0) : null;
+                const resellerCost = job.reseller_cost_idr
+                  ? parseIntSafe(job.reseller_cost_idr, 0)
+                  : null;
+                // Produk reseller: pendapatan platform = modal reseller, sisanya milik seller.
+                const revenue =
+                  resellerCost !== null
+                    ? resellerCost
+                    : job.item_total
+                      ? parseIntSafe(job.item_total, 0)
+                      : null;
                 const costUsed = job.approved_amount
                   ? parseIntSafe(job.approved_amount, 0)
                   : parseIntSafe(job.max_cost_idr, 0);
@@ -2344,6 +2357,7 @@ function SupplierSettings() {
                             {JOB_LABEL[job.state] ?? job.state}
                           </Badge>
                           {job.auto_approved && <Badge variant="secondary">Auto-Buy</Badge>}
+                          {job.reseller_cost_idr && <Badge variant="outline">Reseller</Badge>}
                         </div>
                         <p className="text-sm text-muted-foreground">
                           {job.name} · SKU <span className="font-mono">#{job.lhie_product_id}</span>
@@ -2353,7 +2367,9 @@ function SupplierSettings() {
                       <dl className="grid grid-cols-2 gap-4 text-right text-xs sm:grid-cols-3">
                         {revenue !== null && (
                           <div>
-                            <dt className="text-muted-foreground">Omzet Item</dt>
+                            <dt className="text-muted-foreground">
+                              {resellerCost !== null ? "Modal Reseller" : "Omzet Item"}
+                            </dt>
                             <dd className="font-semibold tabular-nums">{rupiah(revenue)}</dd>
                           </div>
                         )}
@@ -2439,7 +2455,18 @@ function SupplierSettings() {
         </div>
       </section>
 
-      {/* TAB 3: KONEKSI & API KEY */}
+      {/* TAB 3: KATALOG RESELLER */}
+      <section
+        id="supplier-panel-reseller"
+        role="tabpanel"
+        aria-labelledby="supplier-tab-reseller"
+        hidden={activeTab !== "reseller"}
+        className="space-y-5"
+      >
+        {activeTab === "reseller" ? <LhieResellerPanel /> : null}
+      </section>
+
+      {/* TAB 4: KONEKSI & API KEY */}
       <section
         id="supplier-panel-connection"
         role="tabpanel"

@@ -201,6 +201,72 @@ export const setSellerSuspended = createServerFn({ method: "POST" })
     }),
   );
 
+/** Status izin reseller otomatis untuk satu toko (dibaca staff). */
+export const getStoreResellerStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => z.object({ storeId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) =>
+    guard(context as Ctx, "sellers.view", async () => {
+      const sb = (context as Ctx).supabase;
+      const { data: store, error } = await sb
+        .from("stores")
+        .select("reseller_enabled, reseller_enabled_at")
+        .eq("id", data.storeId)
+        .maybeSingle();
+      if (error) {
+        // Kolom belum ada: migrasi reseller belum diterapkan.
+        return { supported: false as const, enabled: false, enabledAt: null, products: 0 };
+      }
+      const { count } = await sb
+        .from("digital_products")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", data.storeId)
+        .not("reseller_catalog_id", "is", null)
+        .is("deleted_at", null);
+      return {
+        supported: true as const,
+        enabled: Boolean(store?.reseller_enabled),
+        enabledAt: (store?.reseller_enabled_at as string | null) ?? null,
+        products: count ?? 0,
+      };
+    }),
+  );
+
+/** Nyalakan / matikan izin reseller otomatis untuk toko. Wajib alasan. */
+export const setStoreReseller = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        storeId: z.string().uuid(),
+        enabled: z.boolean(),
+        reason: z.string().trim().min(5).max(500),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) =>
+    guard(context as Ctx, "sellers.manage", async () => {
+      const sb = (context as Ctx).supabase;
+      const limited = await enforceRateLimit((context as Ctx).userId, "admin.seller.decision");
+      if (limited) return { ok: false as const, error: limited.error };
+      const { error } = await sb.rpc("admin_set_store_reseller", {
+        _store_id: data.storeId,
+        _enabled: data.enabled,
+        _reason: data.reason,
+      });
+      if (error) {
+        const clean = error.message.replace(/^.*?:\s*/, "").trim();
+        const map: Record<string, string> = {
+          STORE_INACTIVE: "Toko harus aktif sebelum diizinkan menjadi reseller.",
+          SELF_APPROVAL_FORBIDDEN: "Anda tidak boleh mengubah izin reseller toko milik sendiri.",
+          INVALID_STATE: "Toko platform tidak memakai izin reseller.",
+        };
+        return { ok: false as const, error: map[clean] ?? sellerError(error.message) };
+      }
+      return { ok: true as const, error: null };
+    }),
+  );
+
 /** Setujui / tolak produk seller (moderasi). Wajib alasan. */
 export const decideProductModeration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

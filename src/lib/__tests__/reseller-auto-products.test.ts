@@ -1,0 +1,404 @@
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  checkResellerPrice,
+  parseIdr,
+  RESELLER_MAX_PRICE,
+  suggestResellerPrice,
+} from "../reseller-pricing";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.resetModules();
+});
+
+describe("reseller-pricing helpers", () => {
+  it("validates price bounds, profit, and margin percent", () => {
+    expect(checkResellerPrice(0, 15000)).toEqual({
+      valid: false,
+      profit: -15000,
+      marginPercent: 0,
+      reason: "empty",
+    });
+    expect(checkResellerPrice(-5000, 15000)).toEqual({
+      valid: false,
+      profit: -20000,
+      marginPercent: 0,
+      reason: "empty",
+    });
+    expect(checkResellerPrice(Number.NaN, 15000)).toMatchObject({
+      valid: false,
+      reason: "empty",
+    });
+    expect(checkResellerPrice(RESELLER_MAX_PRICE + 1, 15000)).toMatchObject({
+      valid: false,
+      reason: "too_high",
+    });
+    expect(checkResellerPrice(14999, 15000)).toEqual({
+      valid: false,
+      profit: -1,
+      marginPercent: 0,
+      reason: "below_cost",
+    });
+    expect(checkResellerPrice(16000, 15000, 18000)).toEqual({
+      valid: false,
+      profit: 1000,
+      marginPercent: 6.3,
+      reason: "below_minimum",
+    });
+    expect(checkResellerPrice(15000, 15000)).toEqual({
+      valid: true,
+      profit: 0,
+      marginPercent: 0,
+    });
+    expect(checkResellerPrice(25000, 15000, 20000)).toEqual({
+      valid: true,
+      profit: 10000,
+      marginPercent: 40,
+    });
+    expect(checkResellerPrice(25000.9, 15000)).toEqual({
+      valid: true,
+      profit: 10000,
+      marginPercent: 40,
+    });
+  });
+
+  it("suggests reseller prices rounded up to Rp500 and respecting minimums", () => {
+    expect(suggestResellerPrice(10000)).toBe(12000);
+    expect(suggestResellerPrice(12300)).toBe(15000);
+    expect(suggestResellerPrice(10000, 15000)).toBe(15000);
+    expect(suggestResellerPrice(20000, 15000)).toBe(24000);
+    expect(suggestResellerPrice(0, null)).toBe(0);
+  });
+
+  it("parses bigint string and numeric IDR values safely", () => {
+    expect(parseIdr("25000")).toBe(25000);
+    expect(parseIdr(18000)).toBe(18000);
+    expect(parseIdr(null)).toBeNull();
+    expect(parseIdr(undefined)).toBeNull();
+    expect(parseIdr("")).toBeNull();
+    expect(parseIdr("not-a-number")).toBeNull();
+  });
+});
+
+describe("lhie-reseller server functions", () => {
+  function mockServerFnRuntime(getContext: () => unknown) {
+    vi.doMock("@/integrations/supabase/auth-middleware", () => ({
+      requireSupabaseAuth: {},
+    }));
+    vi.doMock("@tanstack/react-start", () => ({
+      createServerFn: () => {
+        let validator: ((v: unknown) => unknown) | undefined;
+        type Handler = (arg: { data?: unknown; context?: unknown }) => Promise<unknown>;
+        const builder = {
+          middleware: () => builder,
+          validator: (fn: (v: unknown) => unknown) => {
+            validator = fn;
+            return builder;
+          },
+          handler:
+            (fn: Handler) =>
+            async (input: { data?: unknown } = {}) => {
+              const parsed = validator ? validator(input.data) : input.data;
+              return fn({ data: parsed, context: getContext() });
+            },
+        };
+        return builder;
+      },
+    }));
+  }
+
+  it("enforces admin permissions and cost hierarchy in saveResellerCatalogItem", async () => {
+    const actorCtx = { userId: "10000000-0000-4000-8000-000000000003", supabase: {} };
+    mockServerFnRuntime(() => actorCtx);
+    const adminRpc = vi.fn().mockResolvedValue({
+      data: { catalog_id: "10000000-0000-4000-8000-000000000021", enabled: true },
+      error: null,
+    });
+    const assertPermission = vi.fn().mockResolvedValue(undefined);
+    const enforceRateLimit = vi.fn().mockResolvedValue(null);
+
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: { rpc: adminRpc },
+    }));
+    vi.doMock("../authz.server", () => ({ assertPermission }));
+    vi.doMock("../rate-limit.server", () => ({ enforceRateLimit }));
+
+    const { loadResellerAdmin, saveResellerCatalogItem } =
+      await import("../lhie-reseller.functions");
+
+    // Rejects resellerCostIdr < maxSupplierCostIdr at validator boundary
+    await expect(
+      saveResellerCatalogItem({
+        data: {
+          lhieProductId: "101",
+          enabled: true,
+          defaultName: "Paket AI Pro",
+          maxSupplierCostIdr: 25000,
+          resellerCostIdr: 20000,
+        },
+      }),
+    ).rejects.toThrow();
+
+    // Rejects minSellingPriceIdr < resellerCostIdr
+    await expect(
+      saveResellerCatalogItem({
+        data: {
+          lhieProductId: "101",
+          enabled: true,
+          defaultName: "Paket AI Pro",
+          maxSupplierCostIdr: 20000,
+          resellerCostIdr: 25000,
+          minSellingPriceIdr: 24000,
+        },
+      }),
+    ).rejects.toThrow();
+
+    // Rejects unsafe thumbnail URL scheme
+    await expect(
+      saveResellerCatalogItem({
+        data: {
+          lhieProductId: "101",
+          enabled: true,
+          defaultName: "Paket AI Pro",
+          maxSupplierCostIdr: 20000,
+          resellerCostIdr: 25000,
+          defaultThumbnailUrl: "javascript:alert(1)",
+        },
+      }),
+    ).rejects.toThrow();
+
+    const saved = await saveResellerCatalogItem({
+      data: {
+        lhieProductId: "101",
+        enabled: true,
+        defaultName: "Paket AI Pro",
+        maxSupplierCostIdr: 20000,
+        resellerCostIdr: 25000,
+        minSellingPriceIdr: 30000,
+      },
+    });
+    expect(saved).toMatchObject({ ok: true, result: { enabled: true } });
+    expect(adminRpc).toHaveBeenCalledWith(
+      "lhie_reseller_upsert",
+      expect.objectContaining({
+        _actor_id: actorCtx.userId,
+        _lhie_product_id: "101",
+        _reseller_cost_idr: 25000,
+        _max_supplier_cost_idr: 20000,
+        _min_selling_price_idr: 30000,
+      }),
+    );
+
+    assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
+    const denied = await loadResellerAdmin();
+    expect(denied).toMatchObject({ ok: false });
+  });
+
+  it("degrades seller catalog gracefully when migration is not applied and maps reseller errors", async () => {
+    let activeRpc = vi.fn();
+    mockServerFnRuntime(() => ({
+      userId: "10000000-0000-4000-8000-000000000005",
+      supabase: { rpc: activeRpc },
+    }));
+    vi.doMock("../rate-limit.server", () => ({
+      enforceRateLimit: vi.fn().mockResolvedValue(null),
+    }));
+
+    const { createResellerProduct, getResellerCatalog, getResellerProductInfo } =
+      await import("../lhie-reseller.functions");
+
+    activeRpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: {
+        code: "PGRST202",
+        message: "Could not find the function public.seller_reseller_catalog",
+      },
+    });
+    const missing = await getResellerCatalog();
+    expect(missing).toEqual({
+      catalog: { enabled: false, store_active: false, supplier_ready: false, items: [] },
+      error: null,
+    });
+
+    activeRpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "P0001", message: "ERROR: RESELLER_PRICE_BELOW_COST" },
+    });
+    const failed = await createResellerProduct({
+      data: {
+        catalogId: "10000000-0000-4000-8000-000000000021",
+        name: "Produk Reseller Uji",
+        price: 10000,
+        publish: true,
+      },
+    });
+    expect(failed).toEqual({
+      ok: false,
+      error: "Harga jual tidak boleh di bawah modal reseller.",
+    });
+
+    activeRpc = vi.fn().mockResolvedValue({
+      data: {
+        reseller_cost_idr: "22000",
+        min_selling_price_idr: "26000",
+        catalog_enabled: true,
+        store_enabled: true,
+        available: true,
+        stock: 9,
+      },
+      error: null,
+    });
+    const infoRes = await getResellerProductInfo({
+      data: { productId: "10000000-0000-4000-8000-000000000033" },
+    });
+    expect(infoRes).toEqual({
+      info: {
+        reseller_cost_idr: "22000",
+        min_selling_price_idr: "26000",
+        catalog_enabled: true,
+        store_enabled: true,
+        available: true,
+        stock: 9,
+      },
+    });
+  });
+});
+
+describe("reseller migration SQL and white-label contracts", () => {
+  const migrationSql = readFileSync(
+    "supabase/migrations/20261203120000_lhie_reseller_auto_products.sql",
+    "utf8",
+  );
+
+  function extractSqlFunction(name: string): string {
+    const start = migrationSql.indexOf(`FUNCTION ${name}(`);
+    expect(start).toBeGreaterThan(-1);
+    const afterStart = migrationSql.slice(start);
+    const end = afterStart.indexOf("$$;");
+    expect(end).toBeGreaterThan(-1);
+    return afterStart.slice(0, end + 3);
+  }
+
+  it("locks reseller store flags and product links behind session guard triggers", () => {
+    expect(migrationSql).toContain("CREATE TRIGGER stores_guard_reseller_flag");
+    expect(migrationSql).toContain("CREATE TRIGGER products_guard_reseller");
+    expect(migrationSql).toContain("current_setting('ebry.reseller_write', true)");
+    expect(migrationSql).toContain("RAISE EXCEPTION 'RESELLER_FLAG_LOCKED'");
+    expect(migrationSql).toContain("RAISE EXCEPTION 'RESELLER_LINK_LOCKED'");
+    expect(migrationSql).toContain("RAISE EXCEPTION 'RESELLER_PRICE_BELOW_COST'");
+    expect(migrationSql).toContain("NEW.delivery_mode := 'code'");
+  });
+
+  it("isolates lhie_private.reseller_catalog and supports multi-store partial SKU uniqueness", () => {
+    expect(migrationSql).toContain(
+      "ALTER TABLE lhie_private.reseller_catalog ENABLE ROW LEVEL SECURITY;",
+    );
+    expect(migrationSql).toContain(
+      "REVOKE ALL ON TABLE lhie_private.reseller_catalog FROM PUBLIC, anon, authenticated;",
+    );
+    expect(migrationSql).toContain(
+      "DROP INDEX IF EXISTS lhie_private.lhie_product_mapping_lhie_sku_uidx;",
+    );
+    expect(migrationSql).toContain("lhie_product_mapping_platform_sku_uidx");
+    expect(migrationSql).toContain("WHERE ownership_kind = 'platform'");
+    expect(migrationSql).toContain("lhie_product_mapping_reseller_sku_uidx");
+    expect(migrationSql).toContain("ON lhie_private.product_mapping (store_id, lhie_product_id)");
+    expect(migrationSql).toContain("WHERE ownership_kind = 'reseller'");
+  });
+
+  it("checks shared SKU stock capacity, deducts reseller cost on settlement, and delays release until ready", () => {
+    const availFn = extractSqlFunction("public.lhie_product_available");
+    expect(availFn).toContain("lhie_private.sku_capacity_open(m.lhie_product_id)");
+    expect(availFn).toContain("s.reseller_enabled");
+    expect(availFn).toContain("rc.enabled");
+
+    const creditFn = extractSqlFunction("public.credit_seller_earnings");
+    expect(creditFn).toContain("j.reseller_cost_idr IS NOT NULL AND j.state <> 'ready'");
+    expect(creditFn).toContain("'pending_supplier'");
+    expect(creditFn).toContain("LEAST(oi.total, j.reseller_cost_idr)");
+    expect(migrationSql).toContain("CREATE TRIGGER lhie_reseller_job_ready");
+
+    const financesFn = extractSqlFunction("public.get_store_finances");
+    expect(financesFn).toContain("oi.total - COALESCE(LEAST(oi.total, j.reseller_cost_idr), 0)");
+  });
+
+  it("exempts price-only edits from re-moderation while keeping content edits moderated", () => {
+    const modFn = extractSqlFunction("public.protect_moderation_fields");
+    expect(modFn).toContain("NEW.reseller_catalog_id IS NOT NULL");
+    expect(modFn).toContain("OLD.reseller_catalog_id IS NULL");
+    expect(modFn).toContain("NEW.name IS DISTINCT FROM OLD.name");
+    expect(modFn).toContain("NEW.thumbnail_url IS DISTINCT FROM OLD.thumbnail_url");
+  });
+
+  it("excludes reseller products from manual seller low-stock alerts", () => {
+    const invSummary = extractSqlFunction("public.get_my_inventory_summary");
+    const lowStock = extractSqlFunction("public.get_my_low_stock_products");
+    expect(invSummary).toContain("reseller_catalog_id IS NULL");
+    expect(lowStock).toContain("dp.reseller_catalog_id IS NULL");
+  });
+
+  it("preserves supplier white-label in seller RPC payloads and seller UI copy", () => {
+    const upsertFn = extractSqlFunction("public.lhie_reseller_upsert");
+    expect(upsertFn).toContain("RESELLER_TEXT_EXPOSES_SUPPLIER");
+
+    const sellerCatalogFn = extractSqlFunction("public.seller_reseller_catalog");
+    // Only internal boolean availability calculation may inspect cc.idr_total / rc.max_supplier_cost_idr;
+    // projected JSON column names must stay strictly within the white-label allowlist.
+    const selectClause = sellerCatalogFn.slice(
+      sellerCatalogFn.indexOf("rc.id,"),
+      sellerCatalogFn.indexOf("FROM lhie_private.reseller_catalog"),
+    );
+    expect(selectClause).not.toContain("lhie_product_id");
+    const projectedAliases = [...selectClause.matchAll(/\bAS\s+([a-z_]+)\b/g)].map((m) => m[1]);
+    expect(projectedAliases).toEqual([
+      "name",
+      "short_description",
+      "description",
+      "category_id",
+      "category_name",
+      "thumbnail_url",
+      "reseller_cost_idr",
+      "min_selling_price_idr",
+      "available",
+      "stock",
+      "my_product_id",
+      "my_product_slug",
+      "my_product_status",
+    ]);
+
+    const sellerInfoFn = extractSqlFunction("public.seller_reseller_product_info");
+    expect(sellerInfoFn).not.toContain("lhie_product_id");
+    expect(sellerInfoFn).not.toContain("idr_total");
+    expect(sellerInfoFn).not.toContain("max_supplier_cost_idr");
+
+    for (const file of [
+      "src/routes/_authenticated/seller.produk.reseller.tsx",
+      "src/routes/_authenticated/seller.produk.$id.tsx",
+      "src/routes/_authenticated/seller.produk.index.tsx",
+    ]) {
+      const content = readFileSync(file, "utf8");
+      // Strip import lines (which reference module filename lhie-reseller.functions) before checking UI copy.
+      const withoutImports = content
+        .split("\n")
+        .filter(
+          (line) => !line.trimStart().startsWith("import ") && !line.includes('from "@/lib/lhie-'),
+        )
+        .join("\n");
+      expect(withoutImports.toLowerCase()).not.toContain("lhie");
+    }
+  });
+
+  it("contains no em dashes in new reseller files", () => {
+    for (const file of [
+      "supabase/migrations/20261203120000_lhie_reseller_auto_products.sql",
+      "src/lib/reseller-pricing.ts",
+      "src/lib/lhie-reseller.functions.ts",
+      "src/components/admin/lhie-reseller-panel.tsx",
+      "src/routes/_authenticated/seller.produk.reseller.tsx",
+    ]) {
+      const content = readFileSync(file, "utf8");
+      expect(content).not.toContain("\u2014");
+    }
+  });
+});

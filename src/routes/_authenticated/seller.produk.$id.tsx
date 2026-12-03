@@ -41,6 +41,10 @@ import { ProductVariantEditor } from "@/components/product/variant-editor";
 import { StockInput } from "@/components/product/stock-input";
 import { decodeAccount } from "@/lib/account-stock";
 import type { DeliveryChoice } from "@/lib/product-files.functions";
+import { formatRupiah } from "@/lib/format";
+import { getResellerProductInfo } from "@/lib/lhie-reseller.functions";
+import { checkResellerPrice, parseIdr } from "@/lib/reseller-pricing";
+import { cn } from "@/lib/utils";
 import {
   archiveMyProduct,
   getMyProduct,
@@ -83,6 +87,7 @@ function EditProduct() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fetchProduct = useServerFn(getMyProduct);
+  const fetchResellerInfo = useServerFn(getResellerProductInfo);
   const save = useServerFn(saveMyProduct);
   const submit = useServerFn(submitMyProduct);
   const archive = useServerFn(archiveMyProduct);
@@ -92,6 +97,16 @@ function EditProduct() {
     queryFn: () => fetchProduct({ data: { productId: id } }),
   });
   const product = (data as any)?.product as any;
+  const isReseller = Boolean(product?.reseller_catalog_id);
+
+  const resellerInfoQ = useQuery({
+    queryKey: ["reseller-product-info", id],
+    queryFn: () => fetchResellerInfo({ data: { productId: id } }),
+    enabled: isReseller,
+  });
+  const resellerInfo = resellerInfoQ.data?.info ?? null;
+  const resellerCost = parseIdr(resellerInfo?.reseller_cost_idr);
+  const resellerMin = parseIdr(resellerInfo?.min_selling_price_idr);
 
   const [name, setName] = useState("");
   const [shortDescription, setShortDesc] = useState("");
@@ -100,6 +115,13 @@ function EditProduct() {
   const [discountPrice, setDiscountPrice] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [touched, setTouched] = useState<{ name?: boolean; price?: boolean; discount?: boolean }>(
+    {},
+  );
+  const nameRef = useRef<HTMLInputElement>(null);
+  const priceRef = useRef<HTMLInputElement>(null);
+  const discountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!product) return;
@@ -110,6 +132,42 @@ function EditProduct() {
     setDiscountPrice(product.discount_price != null ? String(product.discount_price) : "");
     setThumbnailUrl(product.thumbnail_url ?? "");
   }, [product]);
+
+  const priceNum = Number(price || 0);
+  const hasDiscount = discountPrice.trim() !== "";
+  const discountNum = hasDiscount ? Number(discountPrice) : null;
+  const discountActive =
+    discountNum !== null && Number.isFinite(discountNum) && discountNum < priceNum;
+  const effectivePrice = discountActive ? discountNum : priceNum;
+  const priceCheck =
+    isReseller && resellerCost !== null
+      ? checkResellerPrice(effectivePrice, resellerCost, resellerMin)
+      : null;
+
+  const resellerFloorMessage = (() => {
+    if (!priceCheck || priceCheck.valid || resellerCost === null) return undefined;
+    if (priceCheck.reason === "empty") return "Isi harga jual produk reseller.";
+    if (priceCheck.reason === "below_cost") {
+      return `Harga jual tidak boleh di bawah modal reseller (${formatRupiah(resellerCost)}).`;
+    }
+    if (priceCheck.reason === "below_minimum") {
+      return `Harga jual minimal ${formatRupiah(resellerMin ?? resellerCost)}.`;
+    }
+    return "Harga jual terlalu besar.";
+  })();
+
+  const nameError =
+    (submitted || touched.name) && name.trim().length < 3
+      ? "Nama produk minimal 3 karakter."
+      : undefined;
+  const discountError =
+    (submitted || touched.discount) && discountActive && resellerFloorMessage
+      ? resellerFloorMessage
+      : undefined;
+  const priceError =
+    (submitted || touched.price) && !discountActive && resellerFloorMessage
+      ? resellerFloorMessage
+      : undefined;
 
   const saveMutation = useMutation({
     mutationFn: async () =>
@@ -129,6 +187,9 @@ function EditProduct() {
       toast.success("Produk disimpan.");
       await queryClient.invalidateQueries({ queryKey: ["my-product", id] });
       await queryClient.invalidateQueries({ queryKey: ["my-store-products"] });
+      if (isReseller) {
+        await queryClient.invalidateQueries({ queryKey: ["reseller-product-info", id] });
+      }
     },
     onError: () => toast.error("Gagal menyimpan produk."),
   });
@@ -177,15 +238,82 @@ function EditProduct() {
         ? "Ditolak"
         : "Menunggu moderasi";
 
+  const resellerNeedsAttention = Boolean(
+    resellerInfo &&
+    (!resellerInfo.store_enabled || !resellerInfo.catalog_enabled || !resellerInfo.available),
+  );
+
   return (
     <div className="space-y-8">
       <SellerPageHeader
         title={product.name || "Kelola Produk"}
-        description="Perbarui informasi katalog, variasi, serta file atau stok kode pengiriman produk digital."
+        description={
+          isReseller
+            ? "Produk reseller otomatis. Ubah nama, deskripsi, gambar, atau harga jual; stok dan pengiriman kode dikelola otomatis."
+            : "Perbarui informasi katalog, variasi, serta file atau stok kode pengiriman produk digital."
+        }
         backTo="/seller/produk"
         backLabel="Kembali ke daftar produk"
-        badge={<StatusPill value={product.moderation_status} kind="raw" label={modLabel} />}
+        badge={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill value={product.moderation_status} kind="raw" label={modLabel} />
+            {isReseller ? (
+              <span className="inline-flex items-center rounded-md border border-border/80 bg-surface px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                Reseller otomatis
+              </span>
+            ) : null}
+          </div>
+        }
       />
+
+      {isReseller ? (
+        <SellerAlertBanner
+          tone={resellerNeedsAttention ? "warning" : "info"}
+          title="Produk reseller otomatis"
+        >
+          {resellerInfoQ.isPending ? (
+            <p>Memuat informasi modal dan ketersediaan katalog...</p>
+          ) : resellerInfo ? (
+            <div className="space-y-1.5">
+              <p>
+                Modal reseller{" "}
+                <strong className="tabular-nums text-foreground">
+                  {formatRupiah(resellerCost ?? 0)}
+                </strong>
+                {resellerMin !== null ? (
+                  <>
+                    {" "}
+                    · Harga jual minimum{" "}
+                    <strong className="tabular-nums text-foreground">
+                      {formatRupiah(resellerMin)}
+                    </strong>
+                  </>
+                ) : null}
+                {" · "}
+                {!resellerInfo.store_enabled
+                  ? "Izin reseller toko sedang nonaktif."
+                  : !resellerInfo.catalog_enabled
+                    ? "Item katalog sedang ditutup admin."
+                    : resellerInfo.available
+                      ? resellerInfo.stock !== null
+                        ? `Tersedia (stok otomatis ${resellerInfo.stock})`
+                        : "Tersedia (stok otomatis)"
+                      : "Stok katalog sedang kosong sementara."}
+              </p>
+              <p>
+                Pengiriman kode berjalan otomatis saat pembeli membayar. Mengubah harga saja tidak
+                memicu moderasi ulang; mengubah nama, deskripsi, atau gambar akan masuk antrean
+                moderasi.
+              </p>
+            </div>
+          ) : (
+            <p>
+              Pengiriman kode produk ini dikelola otomatis dari katalog reseller. Mengubah nama,
+              deskripsi, atau gambar akan mengirim produk ke antrean moderasi.
+            </p>
+          )}
+        </SellerAlertBanner>
+      ) : null}
 
       {product.moderation_status === "rejected" && product.moderation_note ? (
         <SellerAlertBanner tone="danger" title="Produk ditolak moderasi">
@@ -201,9 +329,19 @@ function EditProduct() {
 
       <form
         noValidate
+        aria-labelledby="edit-product-heading"
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim().length < 3) return toast.error("Nama produk minimal 3 karakter.");
+          setSubmitted(true);
+          if (name.trim().length < 3) {
+            nameRef.current?.focus();
+            return;
+          }
+          if (isReseller && priceCheck && !priceCheck.valid) {
+            if (discountActive) discountRef.current?.focus();
+            else priceRef.current?.focus();
+            return;
+          }
           saveMutation.mutate();
         }}
       >
@@ -219,15 +357,17 @@ function EditProduct() {
               >
                 {saveMutation.isPending ? "Menyimpan..." : "Simpan perubahan"}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 rounded-lg"
-                disabled={submitMutation.isPending || product.status === "archived"}
-                onClick={() => submitMutation.mutate()}
-              >
-                Ajukan moderasi
-              </Button>
+              {!(isReseller && product.moderation_status === "approved") ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 rounded-lg"
+                  disabled={submitMutation.isPending || product.status === "archived"}
+                  onClick={() => submitMutation.mutate()}
+                >
+                  Ajukan moderasi
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
@@ -247,13 +387,19 @@ function EditProduct() {
               required
               counter={`${name.length}/160`}
               hint="Minimal 3 karakter, maksimal 160 karakter."
+              error={nameError}
             >
               <Input
+                ref={nameRef}
                 id="p-name"
+                name="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
                 maxLength={160}
                 required
+                aria-invalid={nameError ? "true" : "false"}
+                aria-describedby={nameError ? "p-name-hint p-name-error" : "p-name-hint"}
                 className="seller-field-control min-h-11"
               />
             </SellerField>
@@ -265,6 +411,7 @@ function EditProduct() {
             >
               <Input
                 id="p-short"
+                name="short_description"
                 value={shortDescription}
                 onChange={(e) => setShortDesc(e.target.value)}
                 maxLength={300}
@@ -279,6 +426,7 @@ function EditProduct() {
             >
               <Textarea
                 id="p-desc"
+                name="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={5}
@@ -287,32 +435,102 @@ function EditProduct() {
             </SellerField>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <SellerField id="p-price" label="Harga (Rp)" required>
+              <SellerField id="p-price" label="Harga (Rp)" required error={priceError}>
                 <Input
+                  ref={priceRef}
                   id="p-price"
+                  name="price"
                   value={price}
                   onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+                  onBlur={() => setTouched((prev) => ({ ...prev, price: true }))}
                   inputMode="numeric"
+                  required
+                  aria-invalid={priceError ? "true" : "false"}
+                  aria-describedby={
+                    [
+                      isReseller && resellerCost !== null ? "p-reseller-profit" : "",
+                      priceError ? "p-price-error" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
                   className="min-h-11 tabular-nums"
                 />
               </SellerField>
-              <SellerField id="p-disc" label="Harga diskon (Rp)">
+              <SellerField id="p-disc" label="Harga diskon (Rp)" error={discountError}>
                 <Input
+                  ref={discountRef}
                   id="p-disc"
+                  name="discount_price"
                   value={discountPrice}
                   onChange={(e) => setDiscountPrice(e.target.value.replace(/\D/g, ""))}
+                  onBlur={() => setTouched((prev) => ({ ...prev, discount: true }))}
                   inputMode="numeric"
+                  aria-invalid={discountError ? "true" : "false"}
+                  aria-describedby={
+                    [
+                      isReseller && resellerCost !== null ? "p-reseller-profit" : "",
+                      discountError ? "p-disc-error" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
                   className="min-h-11 tabular-nums"
                 />
               </SellerField>
             </div>
 
+            {isReseller && resellerCost !== null && priceCheck ? (
+              <dl
+                id="p-reseller-profit"
+                aria-live="polite"
+                className="divide-y divide-border/70 border-y border-border/70 text-sm"
+              >
+                <div className="flex items-center justify-between py-2">
+                  <dt className="text-muted-foreground">Modal reseller</dt>
+                  <dd className="tabular-nums text-foreground">{formatRupiah(resellerCost)}</dd>
+                </div>
+                {resellerMin !== null ? (
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-muted-foreground">Harga jual minimum</dt>
+                    <dd className="tabular-nums text-foreground">{formatRupiah(resellerMin)}</dd>
+                  </div>
+                ) : null}
+                {discountActive ? (
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-muted-foreground">Harga jual aktif (diskon)</dt>
+                    <dd className="tabular-nums text-foreground">{formatRupiah(effectivePrice)}</dd>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between py-2">
+                  <dt className="font-medium text-foreground">Estimasi profit per penjualan</dt>
+                  <dd
+                    className={cn(
+                      "font-semibold tabular-nums",
+                      priceCheck.profit < 0 ? "text-destructive" : "text-foreground",
+                    )}
+                  >
+                    {formatRupiah(priceCheck.profit)}
+                    {effectivePrice > 0 ? (
+                      <span className="ml-1 text-xs font-normal text-muted-foreground">
+                        ({priceCheck.marginPercent}%)
+                      </span>
+                    ) : null}
+                  </dd>
+                </div>
+              </dl>
+            ) : null}
+
             <SellerField id="p-thumb" label="URL gambar">
               <Input
                 id="p-thumb"
+                name="thumbnail_url"
                 value={thumbnailUrl}
                 onChange={(e) => setThumbnailUrl(e.target.value)}
                 maxLength={500}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 className="min-h-11"
               />
             </SellerField>
@@ -342,17 +560,21 @@ function EditProduct() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <ProductVariantEditor
-        productId={id}
-        deliveryMode={product.delivery_mode}
-        moderationNotice
-        onSaved={() => {
-          void queryClient.invalidateQueries({ queryKey: ["my-product", id] });
-          void queryClient.invalidateQueries({ queryKey: ["my-store-products"] });
-        }}
-      />
+      {!isReseller ? (
+        <>
+          <ProductVariantEditor
+            productId={id}
+            deliveryMode={product.delivery_mode}
+            moderationNotice
+            onSaved={() => {
+              void queryClient.invalidateQueries({ queryKey: ["my-product", id] });
+              void queryClient.invalidateQueries({ queryKey: ["my-store-products"] });
+            }}
+          />
 
-      <SellerFilesSection productId={id} />
+          <SellerFilesSection productId={id} />
+        </>
+      ) : null}
     </div>
   );
 }
