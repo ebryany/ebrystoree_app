@@ -25,6 +25,8 @@ import { StickyActionBar } from "@/components/ebry/cards";
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { CreditUseOption } from "@/components/checkout/credit-use-option";
 import { applyCreditToOrder, createDigitalOrder, getProductDetail } from "@/lib/orders.functions";
+import { getMyResellerDirectPrice } from "@/lib/lhie-reseller.functions";
+import { parseIdr } from "@/lib/reseller-pricing";
 import { effectivePrice, formatRupiah } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/checkout/produk/$slug")({
@@ -60,6 +62,7 @@ function CheckoutProduk() {
   const { variant: variantParam } = Route.useSearch();
   const navigate = useNavigate();
   const fetchDetail = useServerFn(getProductDetail);
+  const fetchResellerDirectPrice = useServerFn(getMyResellerDirectPrice);
   const submitOrder = useServerFn(createDigitalOrder);
   const applyCredit = useServerFn(applyCreditToOrder);
 
@@ -72,6 +75,19 @@ function CheckoutProduk() {
   const { data, isPending, error } = useQuery({
     queryKey: ["product-detail", slug],
     queryFn: () => fetchDetail({ data: { slug } }),
+  });
+
+  const loadedProduct = data?.product;
+  const loadedVariants = loadedProduct?.variants ?? [];
+  const resellerDirectQ = useQuery({
+    queryKey: ["reseller-direct-price", loadedProduct?.id ?? ""],
+    queryFn: () => fetchResellerDirectPrice({ data: { productId: loadedProduct!.id } }),
+    enabled: Boolean(
+      loadedProduct?.id &&
+      typeof loadedProduct.supplierAvailable === "boolean" &&
+      loadedVariants.length === 0,
+    ),
+    staleTime: 30_000,
   });
 
   if (isPending) {
@@ -108,9 +124,16 @@ function CheckoutProduk() {
   const variant = variants.find((v) => v.id === variantParam) ?? variants[0] ?? null;
   const basePrice = Number(variant ? variant.price : p.price);
   const baseDiscount = variant ? variant.discount_price : p.discount_price;
-  const unit = effectivePrice(basePrice, baseDiscount === null ? null : Number(baseDiscount));
+  const retailUnit = effectivePrice(basePrice, baseDiscount === null ? null : Number(baseDiscount));
+  const resellerDirectUnit = !variant
+    ? parseIdr(resellerDirectQ.data?.pricing?.reseller_price)
+    : null;
+  const hasResellerDirectPrice =
+    resellerDirectUnit !== null && resellerDirectUnit > 0 && resellerDirectUnit < retailUnit;
+  const unit = hasResellerDirectPrice ? resellerDirectUnit : retailUnit;
   const subtotal = unit * quantity;
-  const hasDiscount = unit < basePrice;
+  const strikeUnit = hasResellerDirectPrice ? retailUnit : basePrice;
+  const hasDiscount = unit < strikeUnit;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -258,8 +281,13 @@ function CheckoutProduk() {
                   </span>
                   {hasDiscount ? (
                     <span className="text-sm tabular-nums text-muted-foreground line-through">
-                      {formatRupiah(basePrice)}
+                      {formatRupiah(strikeUnit)}
                     </span>
+                  ) : null}
+                  {hasResellerDirectPrice ? (
+                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                      Harga reseller
+                    </Badge>
                   ) : null}
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
                     <Zap className="size-3" aria-hidden="true" />
@@ -384,10 +412,27 @@ function CheckoutProduk() {
               Ringkasan pesanan
             </h2>
             <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Harga satuan x {quantity}</dt>
-                <dd className="tabular-nums text-foreground">{formatRupiah(subtotal)}</dd>
-              </div>
+              {hasResellerDirectPrice ? (
+                <>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Harga retail x {quantity}</dt>
+                    <dd className="tabular-nums text-muted-foreground line-through">
+                      {formatRupiah(retailUnit * quantity)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Potongan khusus reseller</dt>
+                    <dd className="font-medium tabular-nums text-primary">
+                      -{formatRupiah((retailUnit - unit) * quantity)}
+                    </dd>
+                  </div>
+                </>
+              ) : (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">Harga satuan x {quantity}</dt>
+                  <dd className="tabular-nums text-foreground">{formatRupiah(subtotal)}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Biaya admin</dt>
                 <dd className="text-muted-foreground">Dihitung server</dd>

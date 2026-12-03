@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Reseller Jalur 1 & Jalur 2: Harga Khusus Reseller di Produk Resmi + Pintasan Beli Pakai Saldo
+
+- **Migrasi SQL aditif ([20261203140000_lhie_reseller_direct_pricing.sql](supabase/migrations/20261203140000_lhie_reseller_direct_pricing.sql), [types.ts](src/integrations/supabase/types.ts))**:
+  - Menambahkan RPC `public.my_reseller_direct_price(_product_id)` (`authenticated`-only, white-label) yang menghitung harga khusus reseller (`lhie_private.reseller_catalog.reseller_cost_idr`) untuk produk resmi platform (`ownership_kind = 'platform'`) khusus bagi pemilik toko aktif dengan `stores.reseller_enabled = true`, hanya jika lebih hemat dari harga retail dan tetap `>= max_cost_idr`.
+  - Memperbarui `public.create_digital_order` agar menegakkan harga khusus reseller secara penuh di database saat checkout produk resmi (baik memakai Saldo Ebrystore maupun pembayaran biasa) tanpa menyentuh Jalur 1 (`ownership_kind = 'reseller'`) maupun toko seller lain, serta mencatat `pricing_tier = 'reseller_direct'` di metadata item dan `audit_logs`.
+  - Memperbarui `public.seller_reseller_catalog` untuk menyertakan `platform_product_slug` (white-label) sebagai tautan pintasan **Beli langsung** pada halaman katalog reseller seller.
+- **Server functions & UI ([lhie-reseller.functions.ts](src/lib/lhie-reseller.functions.ts), [produk.$slug.tsx](src/routes/produk.$slug.tsx), [checkout.produk.$slug.tsx](src/routes/_authenticated/checkout.produk.$slug.tsx), [seller.produk.reseller.tsx](src/routes/_authenticated/seller.produk.reseller.tsx))**:
+  - Menambahkan `getMyResellerDirectPrice` yang dipanggil secara terautentikasi pada sisi klien agar halaman publik `/produk/$slug` tetap aman di-cache untuk pengunjung umum.
+  - Menampilkan label **Harga reseller**, harga retail tercoret, dan catatan hemat di `/produk/$slug` (termasuk sticky bar mobile) serta rincian potongan khusus reseller & total akurat pada `CreditUseOption` (Saldo Ebrystore) di `/checkout/produk/$slug`.
+  - Memperbarui panduan 2 jalur penjualan dan menambahkan tombol pintasan **Beli langsung** menuju checkout produk resmi pada tiap produk yang tersedia di `/seller/produk/reseller`.
+- **Verifikasi lokal (3 Des 2026)**: memperluas [reseller-auto-products.test.ts](src/lib/__tests__/reseller-auto-products.test.ts) (`16` tes); Prettier bersih, ESLint lulus (`0` error), `tsc --noEmit` lulus (`0` error), Vitest `6/6` suite (`62/62` tes termasuk `reseller-auto-products`, `lhie-admin-credentials`, `lhie-margin`, `lhie-store`, `public-catalog`, `escrow-invariants`) lulus penuh, `git diff --check` bersih, dan build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`5.19s`, `.output/nitro.json` terbit).
+- **Status migrasi & deploy**: migrasi `20261203140000_lhie_reseller_direct_pricing.sql` telah diterapkan, dicatat (`applied`), dan diverifikasi pada Supabase produksi `wcxaheqnnsbhifpgiedk` (`my_reseller_direct_price`, `create_digital_order`, dan `seller_reseller_catalog` dengan hak akses `anon = false` & `authenticated = true`, plus reload skema PostgREST). Siap commit/push ke GitHub `main` dan deploy ke VPS produksi `43.156.83.235` (`ebrystore-20261203-05`).
+
 ### Admin Reseller: Buka Massal 1 Klik, Auto-Masuk Saat Sinkron Katalog, & Opsi Sekaligus Saat Publish
 
 - **Migrasi SQL aditif ([20261203130000_lhie_reseller_auto_sync.sql](supabase/migrations/20261203130000_lhie_reseller_auto_sync.sql), [types.ts](src/integrations/supabase/types.ts))**:

@@ -120,13 +120,22 @@ function ResellerProductPage() {
         <>
           <section aria-labelledby="how-reseller-works" className="border-y border-border/80 py-4">
             <h2 id="how-reseller-works" className="text-sm font-semibold text-foreground">
-              Cara kerjanya
+              Dua cara berjualan sebagai reseller
             </h2>
-            <ol className="mt-2 grid gap-2 text-sm text-muted-foreground sm:grid-cols-3">
-              <li>Pembeli membayar harga jual Anda ke Ebrystore.</li>
-              <li>Kode produk dibeli dan dikirim otomatis ke halaman pesanan pembeli.</li>
+            <ol className="mt-2 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
               <li>
-                Setelah pesanan diterima, selisih harga jual dan modal masuk ke saldo toko Anda.
+                <strong className="font-medium text-foreground">
+                  1. Jual otomatis di toko Anda (tanpa deposit):
+                </strong>{" "}
+                tambahkan produk ke toko Anda, pembeli bayar ke Ebrystore, kode terkirim otomatis,
+                dan selisih profit masuk ke saldo toko setelah pesanan diterima.
+              </li>
+              <li>
+                <strong className="font-medium text-foreground">
+                  2. Beli langsung pakai Saldo Ebrystore (jual manual WA/IG):
+                </strong>{" "}
+                klik <span className="font-medium text-foreground">Beli langsung</span> untuk
+                checkout produk resmi dengan harga modal reseller dan kirim kodenya ke pembeli Anda.
               </li>
             </ol>
           </section>
@@ -216,24 +225,40 @@ function ResellerProductPage() {
                               : " · Stok kosong"}
                           </p>
                         </div>
-                        {owned ? (
-                          <Button asChild variant="ghost" className="min-h-10 shrink-0 rounded-lg">
-                            <Link to="/seller/produk/$id" params={{ id: item.my_product_id! }}>
-                              <Check className="size-4" aria-hidden="true" />
-                              Sudah di toko
-                            </Link>
-                          </Button>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant={isSelected ? "default" : "outline"}
-                            className="min-h-10 shrink-0 rounded-lg"
-                            aria-pressed={isSelected}
-                            onClick={() => choose(item)}
-                          >
-                            {isSelected ? "Dipilih" : "Pilih"}
-                          </Button>
-                        )}
+                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                          {item.platform_product_slug && item.available ? (
+                            <Button
+                              asChild
+                              variant="ghost"
+                              className="min-h-10 rounded-lg text-xs text-muted-foreground hover:text-foreground"
+                            >
+                              <Link
+                                to="/checkout/produk/$slug"
+                                params={{ slug: item.platform_product_slug }}
+                              >
+                                Beli langsung
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {owned ? (
+                            <Button asChild variant="ghost" className="min-h-10 rounded-lg">
+                              <Link to="/seller/produk/$id" params={{ id: item.my_product_id! }}>
+                                <Check className="size-4" aria-hidden="true" />
+                                Sudah di toko
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant={isSelected ? "default" : "outline"}
+                              className="min-h-10 rounded-lg"
+                              aria-pressed={isSelected}
+                              onClick={() => choose(item)}
+                            >
+                              {isSelected ? "Dipilih" : "Pilih"}
+                            </Button>
+                          )}
+                        </div>
                       </li>
                     );
                   })}

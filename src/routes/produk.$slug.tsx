@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   BadgeCheck,
@@ -36,6 +37,9 @@ import { ProductDescription } from "@/components/product/product-description";
 import { LikeProductButton } from "@/components/store/social-buttons";
 import { addToCart } from "@/lib/cart-store";
 import { getProductDetail, type ProductVariant } from "@/lib/orders.functions";
+import { getMyResellerDirectPrice } from "@/lib/lhie-reseller.functions";
+import { parseIdr } from "@/lib/reseller-pricing";
+import { useSession } from "@/hooks/use-session";
 import { listProducts } from "@/lib/catalog.functions";
 import { listProductReviews } from "@/lib/reviews.functions";
 import { effectivePrice, formatRupiah } from "@/lib/format";
@@ -170,6 +174,21 @@ function DetailProduk() {
     queryFn: () => listProductReviews({ data: { productId: p!.id } }),
     enabled: Boolean(p),
   });
+  const { user } = useSession();
+  const fetchResellerDirectPrice = useServerFn(getMyResellerDirectPrice);
+  const storePreview = p?.seller as DetailStore | undefined;
+  const resellerDirectQ = useQuery({
+    queryKey: ["reseller-direct-price", user?.id ?? "anon", p?.id ?? ""],
+    queryFn: () => fetchResellerDirectPrice({ data: { productId: p!.id } }),
+    enabled: Boolean(
+      user &&
+      p &&
+      typeof p.supplierAvailable === "boolean" &&
+      !selectedVariant &&
+      !(storePreview && !storePreview.is_platform),
+    ),
+    staleTime: 30_000,
+  });
   const activeSection = useSectionScrollspy([
     "spesifikasi-produk",
     "deskripsi-produk",
@@ -182,9 +201,19 @@ function DetailProduk() {
   // Harga tampilan mengikuti variasi terpilih; harga final tetap dihitung server.
   const basePrice = Number(selectedVariant ? selectedVariant.price : p.price);
   const baseDiscount = selectedVariant ? selectedVariant.discount_price : p.discount_price;
-  const price = effectivePrice(basePrice, baseDiscount === null ? null : Number(baseDiscount));
-  const discounted = price < basePrice;
-  const discountPct = discounted ? Math.round((1 - price / basePrice) * 100) : 0;
+  const retailPrice = effectivePrice(
+    basePrice,
+    baseDiscount === null ? null : Number(baseDiscount),
+  );
+  const resellerDirectPrice = !selectedVariant
+    ? parseIdr(resellerDirectQ.data?.pricing?.reseller_price)
+    : null;
+  const hasResellerDirectPrice =
+    resellerDirectPrice !== null && resellerDirectPrice > 0 && resellerDirectPrice < retailPrice;
+  const price = hasResellerDirectPrice ? resellerDirectPrice : retailPrice;
+  const strikePrice = hasResellerDirectPrice ? retailPrice : basePrice;
+  const discounted = price < strikePrice;
+  const discountPct = discounted ? Math.round((1 - price / strikePrice) * 100) : 0;
   const checkoutSearch = selectedVariant ? { variant: selectedVariant.id } : {};
   const downloadLimit = p.download_limit ?? 5;
   const delivery: Delivery =
@@ -402,15 +431,27 @@ function DetailProduk() {
                 {discounted ? (
                   <>
                     <s className="text-sm tabular-nums text-muted-foreground">
-                      <span className="sr-only">Harga sebelumnya </span>
-                      {formatRupiah(basePrice)}
+                      <span className="sr-only">
+                        {hasResellerDirectPrice ? "Harga retail " : "Harga sebelumnya "}
+                      </span>
+                      {formatRupiah(strikePrice)}
                     </s>
                     <span className="rounded-md bg-primary/12 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
-                      -{discountPct}%
+                      {hasResellerDirectPrice ? "Harga reseller" : `-${discountPct}%`}
                     </span>
                   </>
                 ) : null}
               </div>
+              {hasResellerDirectPrice ? (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Hemat{" "}
+                  <strong className="font-medium tabular-nums text-foreground">
+                    {formatRupiah(retailPrice - price)}
+                  </strong>{" "}
+                  khusus akun reseller. Berlaku otomatis saat checkout dan bisa dibayar memakai
+                  Saldo Ebrystore.
+                </p>
+              ) : null}
               {selectedVariant ? (
                 <p className="mt-1.5 text-xs text-muted-foreground">
                   Harga untuk variasi{" "}
@@ -680,8 +721,10 @@ function DetailProduk() {
             <div className="min-w-0 flex-1">
               {discounted ? (
                 <s className="block text-xs tabular-nums text-muted-foreground">
-                  <span className="sr-only">Harga sebelumnya </span>
-                  {formatRupiah(basePrice)}
+                  <span className="sr-only">
+                    {hasResellerDirectPrice ? "Harga retail " : "Harga sebelumnya "}
+                  </span>
+                  {formatRupiah(strikePrice)}
                 </s>
               ) : null}
               <p className="truncate text-base font-bold tabular-nums text-price">

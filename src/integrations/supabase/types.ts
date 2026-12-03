@@ -3833,6 +3833,7 @@ export type Database = {
         Returns: Json
       }
       seller_reseller_product_info: { Args: { _product_id: string }; Returns: Json }
+      my_reseller_direct_price: { Args: { _product_id: string }; Returns: Json }
       complete_withdrawal: { Args: { _note?: string | null; _withdrawal_id: string }; Returns: Json }
       confirm_digital_receipt: { Args: { _order_id: string }; Returns: Json }
       consume_download: {

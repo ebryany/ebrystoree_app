@@ -302,8 +302,12 @@ describe("lhie-reseller server functions", () => {
       enforceRateLimit: vi.fn().mockResolvedValue(null),
     }));
 
-    const { createResellerProduct, getResellerCatalog, getResellerProductInfo } =
-      await import("../lhie-reseller.functions");
+    const {
+      createResellerProduct,
+      getMyResellerDirectPrice,
+      getResellerCatalog,
+      getResellerProductInfo,
+    } = await import("../lhie-reseller.functions");
 
     activeRpc = vi.fn().mockResolvedValue({
       data: null,
@@ -359,6 +363,35 @@ describe("lhie-reseller server functions", () => {
         stock: 9,
       },
     });
+
+    activeRpc = vi.fn().mockResolvedValue({
+      data: {
+        eligible: true,
+        reseller_price: "23000",
+        retail_price: "26000",
+        savings: "3000",
+        min_selling_price: "25000",
+      },
+      error: null,
+    });
+    const directRes = await getMyResellerDirectPrice({
+      data: { productId: "10000000-0000-4000-8000-000000000044" },
+    });
+    expect(directRes).toEqual({
+      pricing: {
+        eligible: true,
+        reseller_price: "23000",
+        retail_price: "26000",
+        savings: "3000",
+        min_selling_price: "25000",
+      },
+    });
+
+    activeRpc = vi.fn().mockResolvedValue({ data: null, error: null });
+    const nonResellerRes = await getMyResellerDirectPrice({
+      data: { productId: "10000000-0000-4000-8000-000000000044" },
+    });
+    expect(nonResellerRes).toEqual({ pricing: null });
   });
 });
 
@@ -490,6 +523,7 @@ describe("reseller migration SQL and white-label contracts", () => {
     for (const file of [
       "supabase/migrations/20261203120000_lhie_reseller_auto_products.sql",
       "supabase/migrations/20261203130000_lhie_reseller_auto_sync.sql",
+      "supabase/migrations/20261203140000_lhie_reseller_direct_pricing.sql",
       "src/lib/reseller-pricing.ts",
       "src/lib/lhie-reseller.functions.ts",
       "src/components/admin/lhie-reseller-panel.tsx",
@@ -498,6 +532,52 @@ describe("reseller migration SQL and white-label contracts", () => {
       const content = readFileSync(file, "utf8");
       expect(content).not.toContain("\u2014");
     }
+  });
+
+  it("enforces direct reseller pricing SQL contracts for Jalur 2 without weakening Jalur 1", () => {
+    const directSql = readFileSync(
+      "supabase/migrations/20261203140000_lhie_reseller_direct_pricing.sql",
+      "utf8",
+    );
+    expect(directSql).toContain("CREATE OR REPLACE FUNCTION public.my_reseller_direct_price");
+    expect(directSql).toContain("m.ownership_kind = 'platform'");
+    expect(directSql).toContain("v_reseller >= v_retail");
+    expect(directSql).toContain("v_reseller < v_max_cost");
+    expect(directSql).toContain(
+      "REVOKE ALL ON FUNCTION public.my_reseller_direct_price(uuid) FROM PUBLIC, anon;",
+    );
+    expect(directSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.my_reseller_direct_price(uuid) TO authenticated;",
+    );
+    expect(directSql).toContain("v_direct_reseller_price < v_unit");
+    expect(directSql).toContain("v_direct_reseller_price >= v_supplier.max_cost_idr");
+    expect(directSql).toContain("'pricing_tier', 'reseller_direct'");
+    expect(directSql).toContain("plat.slug AS platform_product_slug");
+
+    // Ensure seller_reseller_catalog in 140000 keeps strict white-label projection allowlist.
+    const catStart = directSql.indexOf("FUNCTION public.seller_reseller_catalog()");
+    const catBody = directSql.slice(catStart);
+    const selectClause = catBody.slice(
+      catBody.indexOf("rc.id,"),
+      catBody.indexOf("FROM lhie_private.reseller_catalog"),
+    );
+    const aliases = [...selectClause.matchAll(/\bAS\s+([a-z_]+)\b/g)].map((m) => m[1]);
+    expect(aliases).toEqual([
+      "name",
+      "short_description",
+      "description",
+      "category_id",
+      "category_name",
+      "thumbnail_url",
+      "reseller_cost_idr",
+      "min_selling_price_idr",
+      "available",
+      "stock",
+      "my_product_id",
+      "my_product_slug",
+      "my_product_status",
+      "platform_product_slug",
+    ]);
   });
 
   it("enforces bulk-open and auto-sync SQL migration contracts", () => {

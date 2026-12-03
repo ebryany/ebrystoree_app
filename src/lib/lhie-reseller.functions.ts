@@ -345,6 +345,7 @@ const sellerItemSchema = z.object({
   my_product_id: uuid.nullable(),
   my_product_slug: z.string().nullable(),
   my_product_status: z.string().nullable(),
+  platform_product_slug: z.string().nullable().optional(),
 });
 
 const sellerCatalogSchema = z.object({
@@ -448,4 +449,32 @@ export const getResellerProductInfo = createServerFn({ method: "GET" })
     if (error || !info) return { info: null };
     const parsed = productInfoSchema.safeParse(info);
     return { info: parsed.success ? parsed.data : null };
+  });
+
+const directPriceSchema = z.object({
+  eligible: z.literal(true),
+  reseller_price: idrString,
+  retail_price: idrString,
+  savings: idrString,
+  min_selling_price: idrString.nullable(),
+});
+
+export type ResellerDirectPrice = z.infer<typeof directPriceSchema>;
+
+/**
+ * Harga khusus reseller (Jalur 2) untuk produk resmi platform.
+ * Mengembalikan null bila pemanggil bukan toko reseller aktif atau harga retail
+ * sudah lebih rendah/sama dengan modal reseller.
+ */
+export const getMyResellerDirectPrice = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ productId: uuid }).parse(input))
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    const { data: result, error } = await ctx.supabase.rpc("my_reseller_direct_price", {
+      _product_id: data.productId,
+    });
+    if (error || !result) return { pricing: null };
+    const parsed = directPriceSchema.safeParse(result);
+    return { pricing: parsed.success ? parsed.data : null };
   });
