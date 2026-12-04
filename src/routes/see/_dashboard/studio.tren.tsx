@@ -127,7 +127,7 @@ function PromoTrendsPage() {
         {canCreate ? (
           <SectionCard
             title="Catat referensi tren baru"
-            description="URL referensi dibatasi ke domain HTTPS resmi (TikTok, Instagram, YouTube, Threads, Facebook, Ebrystore) untuk mencegah XSS dan open redirect (OWASP A01/A05:2025)."
+            description="Masukkan tautan referensi dari TikTok, Instagram, YouTube, Threads, Facebook, atau Ebrystore beserta catatan hook dan durasi."
           >
             <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5 sm:col-span-2">

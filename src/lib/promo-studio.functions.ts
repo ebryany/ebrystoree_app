@@ -110,16 +110,22 @@ export const getPromoStudioSummary = createServerFn({ method: "GET" })
       accountsQ,
       productsQ,
       campaignsQ,
+      scriptsReviewQ,
+      postsReviewQ,
+      rendersQ,
+      commentsQ,
+      settingsQ,
+      auditsQ,
     ] = await Promise.all([
-      sb.from("promo_trends").select("id, lifecycle_status"),
-      sb.from("promo_ideas").select("id, status"),
+      sb.from("promo_trends").select("id, title, platform, lifecycle_status, relevance_score"),
+      sb.from("promo_ideas").select("id, status, pillar"),
       sb.from("promo_assets").select("id, asset_kind, license_status"),
       sb
         .from("promo_post_targets")
         .select("id, platform, status, scheduled_for, published_at, post_id")
         .order("scheduled_for", { ascending: true })
-        .limit(50),
-      // Proyeksi DTO eksplisit (OWASP API3:2023): kolom token ciphertext TIDAK PERNAH dipilih
+        .limit(120),
+      // Proyeksi DTO eksplisit: kolom token ciphertext TIDAK PERNAH dipilih
       sb
         .from("promo_accounts")
         .select("id, platform, account_label, status, token_expires_at, is_sandbox, last_checked_at"),
@@ -136,6 +142,21 @@ export const getPromoStudioSummary = createServerFn({ method: "GET" })
         .eq("status", "active")
         .order("created_at", { ascending: false })
         .limit(5),
+      sb.from("promo_scripts").select("id").eq("status", "review"),
+      sb.from("promo_posts").select("id").eq("status", "review"),
+      sb.from("promo_renders").select("id, status").in("status", ["queued", "rendering"]),
+      sb.from("promo_comments").select("id, status").in("status", ["baru", "ditugaskan"]),
+      sb
+        .from("promo_settings")
+        .select("publish_kill_switch, weekly_targets_json, pinned_notes_json, monthly_ai_budget_usd")
+        .eq("slug", "ebrystore")
+        .maybeSingle(),
+      sb
+        .from("audit_logs")
+        .select("id, action, entity_type, created_at")
+        .like("action", "promo.%")
+        .order("created_at", { ascending: false })
+        .limit(8),
     ]);
 
     const schemaReady =
@@ -145,8 +166,18 @@ export const getPromoStudioSummary = createServerFn({ method: "GET" })
       !isMissingPromoRelation(targetsQ.error) &&
       !isMissingPromoRelation(accountsQ.error);
 
-    const trends = (schemaReady ? (trendsQ.data ?? []) : []) as Array<{ id: string; lifecycle_status: string }>;
-    const ideas = (schemaReady ? (ideasQ.data ?? []) : []) as Array<{ id: string; status: string }>;
+    const trends = (schemaReady ? (trendsQ.data ?? []) : []) as Array<{
+      id: string;
+      title: string;
+      platform: string;
+      lifecycle_status: string;
+      relevance_score: number;
+    }>;
+    const ideas = (schemaReady ? (ideasQ.data ?? []) : []) as Array<{
+      id: string;
+      status: string;
+      pillar: string;
+    }>;
     const assets = (schemaReady ? (assetsQ.data ?? []) : []) as Array<{
       id: string;
       asset_kind: string;
@@ -177,16 +208,61 @@ export const getPromoStudioSummary = createServerFn({ method: "GET" })
       (t) => t.status === "published" && t.published_at && t.published_at >= startIso,
     ).length;
     const failedTargets = targets.filter((t) => t.status === "failed").length;
-    const expiringAccounts = accounts.filter((a) => a.status === "expiring" || a.status === "revoked" || a.status === "error").length;
+    const expiringAccounts = accounts.filter(
+      (a) => a.status === "expiring" || a.status === "revoked" || a.status === "error",
+    ).length;
     const assetsNeedLicenseReview = assets.filter((a) => a.license_status !== "cleared").length;
+    const pendingApprovals =
+      (scriptsReviewQ.error ? 0 : (scriptsReviewQ.data ?? []).length) +
+      (postsReviewQ.error ? 0 : (postsReviewQ.data ?? []).length);
+    const activeRenders = rendersQ.error ? 0 : (rendersQ.data ?? []).length;
+    const unreadComments = commentsQ.error ? 0 : (commentsQ.data ?? []).length;
+
+    const weekAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const next3DaysIso = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const nowIso = now.toISOString();
+    const publishedLast7dByChannel: Record<string, number> = {};
+    for (const t of targets) {
+      if (t.status === "published" && t.published_at && t.published_at >= weekAgoIso) {
+        publishedLast7dByChannel[t.platform] = (publishedLast7dByChannel[t.platform] ?? 0) + 1;
+      }
+    }
+    const scheduledNext3Days = targets.filter(
+      (t) =>
+        t.status === "scheduled" &&
+        t.scheduled_for &&
+        t.scheduled_for >= nowIso &&
+        t.scheduled_for <= next3DaysIso,
+    ).length;
 
     const nextSlots = targets
       .filter((t) => t.status === "scheduled" && t.scheduled_for)
       .slice(0, 7);
 
+    const settingsRow = settingsQ.error ? null : settingsQ.data;
+    const weeklyTargets = (settingsRow?.weekly_targets_json ?? {
+      teras: 5,
+      youtube: 4,
+      facebook_page: 4,
+      instagram: 4,
+      tiktok: 4,
+      threads: 3,
+    }) as Record<string, number>;
+    const pinnedNotes = (settingsRow?.pinned_notes_json ?? []) as Array<{
+      id: string;
+      text: string;
+      author?: string;
+    }>;
+
     return {
       forbidden: false as const,
       schemaReady,
+      publishKillSwitch: Boolean(settingsRow?.publish_kill_switch),
+      weeklyTargets,
+      publishedLast7dByChannel,
+      pinnedNotes,
+      emptyNext3Days: scheduledNext3Days === 0,
+      lowIdeaStock: ideas.filter((i) => i.status === "mentah" || i.status === "disetujui").length < 5,
       securityReadiness: {
         vaultKeyReady: isPromoTokenVaultReady(),
         pexelsConfigured: Boolean(process.env["PEXELS_API_KEY"]?.trim()),
@@ -200,7 +276,15 @@ export const getPromoStudioSummary = createServerFn({ method: "GET" })
         publishedToday,
         failedTargets,
         expiringAccounts,
-        trendsActive: trends.filter((t) => t.lifecycle_status === "baru" || t.lifecycle_status === "naik" || t.lifecycle_status === "puncak").length,
+        pendingApprovals,
+        activeRenders,
+        unreadComments,
+        trendsActive: trends.filter(
+          (t) =>
+            t.lifecycle_status === "baru" ||
+            t.lifecycle_status === "naik" ||
+            t.lifecycle_status === "puncak",
+        ).length,
         ideasReady: ideas.filter((i) => i.status === "mentah" || i.status === "disetujui").length,
         ideasTotal: ideas.length,
         assetsTotal: assets.length,
@@ -208,6 +292,16 @@ export const getPromoStudioSummary = createServerFn({ method: "GET" })
         accountsConnected: accounts.filter((a) => a.status === "active").length,
       },
       nextSlots,
+      topTrends: trends
+        .filter((t) => t.lifecycle_status === "baru" || t.lifecycle_status === "naik" || t.lifecycle_status === "puncak")
+        .sort((a, b) => b.relevance_score - a.relevance_score)
+        .slice(0, 4),
+      recentActivity: (auditsQ.data ?? []) as Array<{
+        id: string;
+        action: string;
+        entity_type: string;
+        created_at: string;
+      }>,
       accounts,
       topProducts: (productsQ.data ?? []) as Array<{
         id: string;

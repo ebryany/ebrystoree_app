@@ -27,6 +27,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
+import { StudioCommandPalette } from "@/components/studio/studio-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
@@ -108,6 +109,7 @@ function GrowthLayout() {
     select: (s) => s.location.pathname.replace(/\/$/, "") || "/see",
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const reportedRef = useRef<string | null>(null);
@@ -269,9 +271,6 @@ function GrowthLayout() {
             <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
               Studio Promosi
             </p>
-            <span className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-              OWASP
-            </span>
           </div>
 
           {PROMO_STUDIO_NAV_GROUPS.map((group) => (
@@ -287,32 +286,14 @@ function GrowthLayout() {
                         ? pathname === item.to
                         : pathname === item.to || pathname.startsWith(`${item.to}/`);
                   const badgeVal =
-                    item.badgeKey && promoCounts ? promoCounts[item.badgeKey] : 0;
-
-                  if (!item.available) {
-                    return (
-                      <li key={item.to}>
-                        <span
-                          aria-disabled="true"
-                          title={`Dijadwalkan pada fase ${item.phase ?? "berikutnya"}`}
-                          className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground/70"
-                        >
-                          <Icon className="size-4 shrink-0 opacity-65" aria-hidden="true" />
-                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                          {item.phase ? (
-                            <span className="shrink-0 rounded border border-border/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                              {item.phase}
-                            </span>
-                          ) : null}
-                        </span>
-                      </li>
-                    );
-                  }
+                    item.badgeKey && promoCounts
+                      ? Number((promoCounts as Record<string, number>)[item.badgeKey] ?? 0)
+                      : 0;
 
                   return (
                     <li key={item.to}>
                       <Link
-                        to={item.to}
+                        to={item.to as never}
                         activeOptions={{ exact: Boolean(item.exact) }}
                         activeProps={{}}
                         aria-current={isActive ? "page" : undefined}
@@ -402,6 +383,21 @@ function GrowthLayout() {
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {canViewPromo ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="hidden min-h-10 gap-2 text-xs text-muted-foreground shadow-none sm:inline-flex"
+                  onClick={() => setPaletteOpen(true)}
+                >
+                  <Search className="size-3.5" aria-hidden="true" />
+                  <span>Cari menu Studio...</span>
+                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">
+                    Ctrl+K
+                  </kbd>
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="ghost"
@@ -473,6 +469,9 @@ function GrowthLayout() {
           </main>
         </div>
       </div>
+      {canViewPromo ? (
+        <StudioCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      ) : null}
     </AccessProvider>
   );
 }

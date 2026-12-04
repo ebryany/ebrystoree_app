@@ -123,7 +123,7 @@ function PromoBrandKitPage() {
           <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-xs text-muted-foreground">
             <ShieldAlert className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>
-              Mode baca-saja. Perubahan Brand Kit memerlukan izin <code className="font-mono">promo.accounts.manage</code> (OWASP A01:2025).
+              Mode baca-saja. Perubahan Brand Kit memerlukan izin <code className="font-mono">promo.accounts.manage</code>.
             </span>
           </div>
         ) : null}
@@ -131,8 +131,8 @@ function PromoBrandKitPage() {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]">
           <div className="space-y-6">
             <SectionCard
-              title="Identitas & logo (non-SVG)"
-              description="URL logo wajib HTTPS atau path internal berformat PNG/WebP untuk mencegah Stored XSS melalui SVG (OWASP A05:2025 / ASVS V5)."
+              title="Identitas & logo"
+              description="Gunakan tautan HTTPS atau path internal berformat PNG/WebP agar tampilan logo konsisten di semua kanvas video."
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">

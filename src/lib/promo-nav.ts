@@ -21,9 +21,15 @@ import {
   Radar,
   Send,
   Settings,
-  ShieldCheck,
   Users,
 } from "lucide-react";
+
+export type PromoBadgeKey =
+  | "pendingApprovals"
+  | "failedTargets"
+  | "expiringAccounts"
+  | "unreadComments"
+  | "assetsNeedLicenseReview";
 
 export type PromoNavItem = {
   to: string;
@@ -31,9 +37,8 @@ export type PromoNavItem = {
   description: string;
   icon: typeof Radar;
   exact?: boolean;
-  available: boolean;
-  phase?: "P1-1" | "P1-2" | "P1-3" | "P2";
-  badgeKey?: "failedTargets" | "expiringAccounts" | "assetsNeedLicenseReview";
+  badgeKey?: PromoBadgeKey;
+  keywords?: string[];
 };
 
 export type PromoNavGroup = {
@@ -42,8 +47,9 @@ export type PromoNavGroup = {
 };
 
 /**
- * 8 grup navigasi Studio Promosi pada shell `/see` (sesuai Bagian 5.1 laporan).
- * Modul P1-1 aktif penuh; modul P1-2, P1-3, dan P2 ditandai jelas tanpa link 404.
+ * 8 grup navigasi terstruktur Studio Promosi pada shell `/see`.
+ * Seluruh 23 menu aktif penuh untuk produksi & distribusi konten (P1 + P2 + P3).
+ * Pemantauan keamanan OWASP dipisahkan ke Dashboard Security Monitoring tersendiri.
  */
 export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
   {
@@ -52,11 +58,10 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio",
         label: "Pusat Kendali",
-        description: "Status harian, antrean tindakan, kesiapan OWASP, dan katalog siap promosi.",
+        description: "Status harian, target konsistensi mingguan, streak kanal, dan 7 slot tayang.",
         icon: Radar,
         exact: true,
-        available: true,
-        phase: "P1-1",
+        keywords: ["ringkasan", "hari ini", "streak", "target"],
       },
     ],
   },
@@ -66,26 +71,23 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio/tren",
         label: "Radar Tren",
-        description: "Tangkap tren video pendek tervalidasi HTTPS dan ubah menjadi ide konten.",
+        description: "Tangkap tren video pendek, impor hashtag, voting tim, dan ubah jadi ide.",
         icon: Flame,
-        available: true,
-        phase: "P1-1",
+        keywords: ["tren", "viral", "hashtag", "tiktok", "reels"],
       },
       {
         to: "/see/studio/momen",
         label: "Kalender Momen",
-        description: "Momen promosi Indonesia, Harbolnas, Ramadan, dan kalender akademik.",
+        description: "Momen belanja Indonesia, Ramadan, Harbolnas, gajian, dan kalender akademik.",
         icon: CalendarClock,
-        available: false,
-        phase: "P2",
+        keywords: ["harbolnas", "ramadan", "uts", "uas", "skripsi", "gajian"],
       },
       {
         to: "/see/studio/ide",
         label: "Bank Ide",
-        description: "Ide berbasis produk katalog & ulasan anonim dengan filter klaim akademik.",
+        description: "Kanban ide, matriks dampak x usaha, generator katalog, dan variasi hook.",
         icon: Lightbulb,
-        available: true,
-        phase: "P1-1",
+        keywords: ["ide", "kanban", "hook", "katalog", "ulasan"],
       },
     ],
   },
@@ -95,34 +97,30 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio/naskah",
         label: "Naskah & Caption",
-        description: "Naskah per scene terkunci pasca-approval dan caption per platform.",
+        description: "Editor naskah per scene, durasi baca, caption multi-kanal, dan pemeriksa klaim.",
         icon: FilePenLine,
-        available: false,
-        phase: "P1-2",
+        keywords: ["naskah", "script", "caption", "storyboard", "hashtag"],
       },
       {
         to: "/see/studio/template",
         label: "Template Animasi",
-        description: "Template animasi React (kinetic typography, 2.5D mockup, promo, testimoni).",
+        description: "12 template animasi tren dengan pratinjau 9:16 langsung & overlay safe area.",
         icon: Layers,
-        available: false,
-        phase: "P1-2",
+        keywords: ["animasi", "kinetic", "mockup", "carousel", "story", "meme"],
       },
       {
         to: "/see/studio/editor",
         label: "Editor Video",
-        description: "Trim klip, rasio 9:16, dan subtitle karaoke dengan validasi spesifikasi.",
+        description: "Trim klip, rasio 9:16/4:5/1:1, subtitle karaoke, audio ducking, dan cek spesifikasi.",
         icon: Clapperboard,
-        available: false,
-        phase: "P1-2",
+        keywords: ["editor", "trim", "subtitle", "karaoke", "watermark"],
       },
       {
         to: "/see/studio/render",
         label: "Antrean Render",
-        description: "Status job worker render terisolasi beserta durasi dan biaya.",
+        description: "Antrean job render video, prioritas, estimasi durasi/biaya, dan riwayat versi.",
         icon: Cpu,
-        available: false,
-        phase: "P1-2",
+        keywords: ["render", "antrean", "mp4", "batch"],
       },
     ],
   },
@@ -132,35 +130,31 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio/aset",
         label: "Pustaka Media",
-        description: "Storage privat ber-magic-bytes dengan pencatatan lisensi wajib.",
+        description: "Storage media privat, koleksi kampanye, lisensi wajib, dan deteksi duplikat.",
         icon: FolderOpen,
-        available: true,
-        phase: "P1-1",
         badgeKey: "assetsNeedLicenseReview",
+        keywords: ["aset", "media", "video", "gambar", "koleksi"],
       },
       {
         to: "/see/studio/stok",
         label: "Stok Video",
-        description: "Pencarian Pexels & Pixabay server-side dengan SSRF guard dan cache 24 jam.",
+        description: "Pencarian footage Pexels & Pixabay bebas royalti dan impor lokal ber-atribusi.",
         icon: Film,
-        available: true,
-        phase: "P1-1",
+        keywords: ["stok", "pexels", "pixabay", "footage", "b-roll"],
       },
       {
         to: "/see/studio/audio",
         label: "Audio & Musik",
-        description: "Pustaka audio berlisensi komersial dan pelacak ID TikTok CML.",
+        description: "Pustaka audio berlisensi komersial, ID TikTok CML, rekam voice-over, dan -14 LUFS.",
         icon: Music,
-        available: false,
-        phase: "P1-2",
+        keywords: ["audio", "musik", "cml", "voice over", "sfx", "bpm"],
       },
       {
         to: "/see/studio/brand",
         label: "Brand Kit",
-        description: "Logo, palet kontras WCAG, tipografi, tone, dan aturan klaim Ebrystore.",
+        description: "Logo, palet kontras WCAG, font, tone, glosarium, safe area, dan multi-brand.",
         icon: Palette,
-        available: true,
-        phase: "P1-1",
+        keywords: ["brand", "logo", "warna", "font", "disclaimer", "bio"],
       },
     ],
   },
@@ -170,36 +164,32 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio/kalender",
         label: "Kalender Konten",
-        description: "Jadwal lintas kanal dalam WIB dengan slot posting berulang.",
+        description: "Jadwal bulan/minggu/agenda WIB, pindah tanggal, grid IG, dan slot evergreen.",
         icon: Calendar,
-        available: false,
-        phase: "P1-3",
+        keywords: ["kalender", "jadwal", "wib", "slot", "evergreen", "ical"],
       },
       {
         to: "/see/studio/posting/baru",
         label: "Buat Posting",
-        description: "Composer multi-kanal (Teras, YouTube Shorts, Facebook Page, IG Reels).",
+        description: "Composer multi-kanal dengan publikasi langsung ke Teras & paket siap unggah.",
         icon: Send,
-        available: false,
-        phase: "P1-3",
+        keywords: ["posting", "publish", "composer", "teras", "shorts", "reels"],
       },
       {
         to: "/see/studio/publikasi",
         label: "Riwayat Publikasi",
-        description: "Status publikasi per kanal, permalink, kunci idempotensi, dan retry.",
+        description: "Status terbit per kanal, permalink, retry, dan unduh paket posting manual.",
         icon: Activity,
-        available: false,
-        phase: "P1-3",
         badgeKey: "failedTargets",
+        keywords: ["riwayat", "publikasi", "gagal", "retry", "permalink"],
       },
       {
         to: "/see/studio/akun",
         label: "Akun Terhubung",
-        description: "Koneksi OAuth resmi dengan token AES-256-GCM fail-closed.",
+        description: "Status koneksi kanal resmi, prasyarat App Review, mode uji, dan kuota harian.",
         icon: Link2,
-        available: false,
-        phase: "P1-3",
         badgeKey: "expiringAccounts",
+        keywords: ["akun", "oauth", "instagram", "youtube", "tiktok", "facebook"],
       },
     ],
   },
@@ -209,26 +199,23 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio/analitik",
         label: "Analitik Konten",
-        description: "Tayangan, klik UTM, dan order teratribusi per konten promosi.",
+        description: "Performa konten, tayangan, klik UTM, order teratribusi, dan perbandingan format.",
         icon: BarChart3,
-        available: false,
-        phase: "P1-3",
+        keywords: ["analitik", "performa", "tayangan", "utm", "order"],
       },
       {
         to: "/see/kampanye",
         label: "Kampanye & Konversi",
-        description: "Tautan UTM siap pakai dan atribusi order per kampanye.",
+        description: "Kampanye UTM, tautan pendek, kode voucher, dan atribusi pendapatan.",
         icon: Megaphone,
-        available: true,
-        phase: "P1-1",
+        keywords: ["kampanye", "utm", "konversi", "voucher", "roi"],
       },
       {
         to: "/see/studio/laporan",
         label: "Laporan",
-        description: "Ringkasan mingguan dan bulanan ekspor CSV aman anti-formula-injection.",
+        description: "Ringkasan mingguan/bulanan, ROI biaya konten, tautan pendek UTM, dan ekspor CSV/PDF.",
         icon: FileSpreadsheet,
-        available: false,
-        phase: "P2",
+        keywords: ["laporan", "csv", "pdf", "mingguan", "bulanan", "shortlink"],
       },
     ],
   },
@@ -238,10 +225,10 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio/inbox",
         label: "Inbox Komentar",
-        description: "Komentar terpadu dengan draf balasan tinjauan manusia dan tag minat beli.",
+        description: "Komentar terpadu lintas kanal, tag minat beli, draf balasan, dan eskalasi keluhan.",
         icon: Inbox,
-        available: false,
-        phase: "P2",
+        badgeKey: "unreadComments",
+        keywords: ["inbox", "komentar", "balas", "keluhan", "minat beli"],
       },
     ],
   },
@@ -251,34 +238,24 @@ export const PROMO_STUDIO_NAV_GROUPS: PromoNavGroup[] = [
       {
         to: "/see/studio/persetujuan",
         label: "Persetujuan",
-        description: "Antrean review Separation of Duties sebelum konten dijadwalkan.",
+        description: "Antrean review naskah & posting, checklist pra-publish, dan permintaan revisi.",
         icon: CheckSquare,
-        available: false,
-        phase: "P1-2",
+        badgeKey: "pendingApprovals",
+        keywords: ["persetujuan", "approval", "review", "checklist"],
       },
       {
         to: "/see/studio/tim",
         label: "Tim & Peran",
-        description: "Matriks izin promo.* dan kebijakan 2FA wajib penerbit.",
+        description: "Matriks peran tim konten, beban kerja mingguan, SOP, dan panduan ringkas.",
         icon: Users,
-        available: false,
-        phase: "P2",
+        keywords: ["tim", "peran", "sop", "kebijakan", "beban kerja"],
       },
       {
         to: "/see/studio/pengaturan",
         label: "Pengaturan",
-        description: "Batas biaya AI bulanan, zona waktu, retensi, dan kill-switch publikasi.",
+        description: "Default WIB, batas anggaran AI, retensi media, kill-switch publikasi, dan ekspor data.",
         icon: Settings,
-        available: false,
-        phase: "P2",
-      },
-      {
-        to: "/see/studio/status",
-        label: "Audit & Status OWASP",
-        description: "Kesiapan 6 lapisan keamanan OWASP, status migrasi, dan log audit promosi.",
-        icon: ShieldCheck,
-        available: true,
-        phase: "P1-1",
+        keywords: ["pengaturan", "budget", "kill-switch", "retensi", "ekspor"],
       },
     ],
   },

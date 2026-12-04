@@ -165,7 +165,7 @@ function PromoIdeaBankPage() {
         {canCreate ? (
           <SectionCard
             title="Buat draf ide dari katalog produk nyata"
-            description="Mengambil data harga, jumlah terjual, dan ulasan anonim bebas PII (OWASP LLM02/LLM09). Semua hasil tampil sebagai draf yang wajib diedit manusia."
+            description="Mengambil data harga, jumlah terjual, dan ulasan anonim dari katalog Ebrystore. Semua hasil tampil sebagai draf yang dapat diedit."
           >
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto]">
               <div className="space-y-1.5">
@@ -412,7 +412,7 @@ function PromoIdeaBankPage() {
 
         <SectionCard
           title={`Antrean Bank Ide (${data.items.length})`}
-          description="Status disetujui memerlukan izin promo.approve terpisah (Separation of Duties OWASP A01:2025)."
+          description="Status disetujui memerlukan izin promo.approve dari reviewer tim."
         >
           {data.items.length === 0 ? (
             <EmptyWell>

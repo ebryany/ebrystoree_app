@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -16,10 +16,14 @@ import {
   scrubPiiForPrompt,
 } from "@/lib/promo-security.server";
 import {
+  PROMO_TEMPLATE_CATALOG_FALLBACK,
+  computeCaptionReadability,
   computeWcagContrastRatio,
   detectProhibitedPromoClaims,
+  estimateReadingSeconds,
+  formatWibDateTime,
 } from "@/lib/promo-studio.shared";
-import { PROMO_STUDIO_NAV_GROUPS } from "@/lib/promo-nav";
+import { ALL_PROMO_NAV_ITEMS, PROMO_STUDIO_NAV_GROUPS } from "@/lib/promo-nav";
 
 describe("Promo Studio OWASP Security Gate (Tahap P1-1)", () => {
   const originalVaultKey = process.env["PROMO_TOKEN_ENCRYPTION_KEY"];
@@ -145,32 +149,68 @@ describe("Promo Studio OWASP Security Gate (Tahap P1-1)", () => {
     expect(computeWcagContrastRatio("#0F5C5C", "#FFFFFF")).toBeGreaterThan(7);
   });
 
-  it("enforces OWASP static architecture contracts across migration, authz, rate-limit, sidebar, and UI", () => {
-    const migrationSql = readFileSync(
+  it("enforces full P1+P2+P3 Studio contracts, OWASP backend guardrails, and separation of OWASP UI out of Studio", () => {
+    const migrationP1 = readFileSync(
       "supabase/migrations/20261205010000_promo_studio_foundation.sql",
+      "utf8",
+    );
+    const migrationP2 = readFileSync(
+      "supabase/migrations/20261205020000_promo_studio_p2_p3.sql",
       "utf8",
     );
     const authzSrc = readFileSync("src/lib/authz.server.ts", "utf8");
     const rateLimitSrc = readFileSync("src/lib/rate-limit.server.ts", "utf8");
     const fnSrc = readFileSync("src/lib/promo-studio.functions.ts", "utf8");
+    const prodFnSrc = readFileSync("src/lib/promo-production.functions.ts", "utf8");
+    const distFnSrc = readFileSync("src/lib/promo-distribution.functions.ts", "utf8");
     const routeSrc = readFileSync("src/routes/see/_dashboard/route.tsx", "utf8");
+
+    // UI OWASP dipisahkan keluar dari Studio Promosi
+    expect(existsSync("src/routes/see/_dashboard/studio.status.tsx")).toBe(false);
+    expect(ALL_PROMO_NAV_ITEMS.some((i) => i.to.includes("/status"))).toBe(false);
+
+    // 8 grup sidebar terstruktur & 23 menu aktif (semua modul P1+P2+P3) + 12 template animasi
+    expect(PROMO_STUDIO_NAV_GROUPS.length).toBe(8);
+    expect(ALL_PROMO_NAV_ITEMS.length).toBe(23);
+    expect(PROMO_TEMPLATE_CATALOG_FALLBACK.length).toBe(12);
+
+    // Helper P2/P3 bekerja akurat
+    expect(estimateReadingSeconds("satu dua tiga empat lima enam tujuh delapan")).toBeGreaterThanOrEqual(3);
+    expect(computeCaptionReadability("Caption singkat rapi untuk produk Ebrystore. #ebrystore").score).toBeGreaterThan(70);
+    expect(formatWibDateTime("2026-12-05T05:00:00.000Z")).toContain("WIB");
+
     const uiFiles = [
       routeSrc,
+      readFileSync("src/components/studio/studio-ui.tsx", "utf8"),
       readFileSync("src/routes/see/_dashboard/studio.index.tsx", "utf8"),
-      readFileSync("src/routes/see/_dashboard/studio.brand.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.tren.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.momen.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.ide.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.naskah.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.template.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.editor.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.render.tsx", "utf8"),
       readFileSync("src/routes/see/_dashboard/studio.aset.tsx", "utf8"),
       readFileSync("src/routes/see/_dashboard/studio.stok.tsx", "utf8"),
-      readFileSync("src/routes/see/_dashboard/studio.tren.tsx", "utf8"),
-      readFileSync("src/routes/see/_dashboard/studio.ide.tsx", "utf8"),
-      readFileSync("src/routes/see/_dashboard/studio.status.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.audio.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.brand.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.kalender.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.posting.baru.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.publikasi.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.akun.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.analitik.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.laporan.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.inbox.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.persetujuan.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.tim.tsx", "utf8"),
+      readFileSync("src/routes/see/_dashboard/studio.pengaturan.tsx", "utf8"),
     ];
-
-    // 8 grup sidebar Studio Promosi sesuai laporan
-    expect(PROMO_STUDIO_NAV_GROUPS.length).toBe(8);
 
     // Portal gate `/see` mencakup prefix `promo` & seluruh server fn pakai serverFn:see:promo.
     expect(authzSrc).toContain("campaigns|see|promo");
     expect(fnSrc).toContain("serverFn:see:promo.");
+    expect(prodFnSrc).toContain("serverFn:see:promo.");
+    expect(distFnSrc).toContain("serverFn:see:promo.");
     expect(fnSrc).not.toContain("access_token_ciphertext");
     expect(fnSrc).not.toContain("refresh_token_ciphertext");
 
@@ -186,18 +226,23 @@ describe("Promo Studio OWASP Security Gate (Tahap P1-1)", () => {
       expect(rateLimitSrc).toContain(`"${bucket}"`);
     }
 
-    // Migrasi memiliki RLS, anti self-approval, lock naskah approved, dan bucket privat
-    expect(migrationSql).toContain("ENABLE ROW LEVEL SECURITY");
-    expect(migrationSql).toContain("CHECK (approver_id <> author_id)");
-    expect(migrationSql).toContain("PROMO_SCRIPT_LOCKED_AFTER_APPROVAL");
-    expect(migrationSql).toContain("UNIQUE (post_id, platform, idempotency_key)");
-    expect(migrationSql).toContain("public = false");
+    // Kedua migrasi memiliki RLS default-deny dan guard integritas DB
+    expect(migrationP1).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(migrationP1).toContain("CHECK (approver_id <> author_id)");
+    expect(migrationP1).toContain("PROMO_SCRIPT_LOCKED_AFTER_APPROVAL");
+    expect(migrationP1).toContain("UNIQUE (post_id, platform, idempotency_key)");
+    expect(migrationP1).toContain("public = false");
+    expect(migrationP2).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(migrationP2).toContain("promo_moments");
+    expect(migrationP2).toContain("promo_editor_projects");
+    expect(migrationP2).toContain("promo_shortlinks");
 
-    // Anti-slop: nol em dash & nol <Sparkles> di semua UI Studio Promosi
+    // Anti-slop & bersih dari label OWASP di seluruh UI Studio Promosi
     for (const src of uiFiles) {
       expect(src).not.toContain("\u2014");
       expect(src).not.toContain("<Sparkles");
       expect(src).not.toContain("<Zap");
+      expect(src).not.toContain("OWASP");
     }
   });
 });

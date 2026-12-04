@@ -100,7 +100,7 @@ function PromoStockVideoPage() {
       <div className="space-y-6">
         <SectionCard
           title="Cari stok video bebas royalti"
-          description="Permintaan dikirim lewat server dengan kunci API privat, validasi Zod (OWASP API10:2023), cache 24 jam (kepatuhan Pixabay), dan SSRF guard + verifikasi magic bytes saat impor lokal (tanpa hotlink)."
+          description="Pencarian footage bebas royalti dengan cache 24 jam dan impor salinan lokal ber-atribusi kreator tanpa hotlink."
         >
           <form onSubmit={handleSearch} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[180px_180px_minmax(0,1fr)_auto]">
             <div className="space-y-1.5">
@@ -166,7 +166,7 @@ function PromoStockVideoPage() {
         {data && !data.configured ? (
           <SectionCard
             title={`Kunci API ${provider === "pexels" ? "Pexels" : "Pixabay"} belum terpasang di server`}
-            description="Sesuai OWASP A02/A04, kunci API hanya dibaca dari environment server, bukan dari browser."
+            description="Kunci API dikelola di sisi server. Sambil menunggu kunci API, Anda tetap bisa mengunggah video langsung lewat Pustaka Media."
           >
             <div className="space-y-2 text-xs text-muted-foreground">
               <p>
@@ -180,8 +180,7 @@ function PromoStockVideoPage() {
               <p className="flex items-center gap-1.5 text-foreground">
                 <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
                 <span>
-                  Saat aktif, setiap video yang diimpor otomatis melewati DNS/IP SSRF guard, magic
-                  bytes check, dan penyimpanan privat dengan atribusi kreator.
+                  Saat aktif, setiap video yang diimpor otomatis disimpan ke Pustaka Media lengkap dengan atribusi kreator.
                 </span>
               </p>
             </div>

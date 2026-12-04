@@ -167,7 +167,7 @@ function PromoMediaLibraryPage() {
         {canCreate ? (
           <SectionCard
             title="Unggah aset ke storage privat"
-            description="Setiap berkas diperiksa magic bytes biner (MP4, WebM, PNG, JPG, WebP, MP3, WAV, OGG), di-hash SHA-256 anti duplikat, dan mewajibkan keterangan lisensi (OWASP ASVS V5)."
+            description="Mendukung MP4, WebM, PNG, JPG, WebP, MP3, WAV, dan OGG dengan deteksi duplikat otomatis dan pencatatan lisensi wajib."
           >
             <form onSubmit={handleUploadSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5 sm:col-span-2">

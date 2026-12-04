@@ -136,11 +136,25 @@ import { Route as ApiPublicSocialReelSplatRouteImport } from './routes/api/publi
 import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$'
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
 import { Route as SeeDashboardStudioIndexRouteImport } from './routes/see/_dashboard/studio.index'
+import { Route as SeeDashboardStudioAkunRouteImport } from './routes/see/_dashboard/studio.akun'
+import { Route as SeeDashboardStudioAnalitikRouteImport } from './routes/see/_dashboard/studio.analitik'
 import { Route as SeeDashboardStudioAsetRouteImport } from './routes/see/_dashboard/studio.aset'
+import { Route as SeeDashboardStudioAudioRouteImport } from './routes/see/_dashboard/studio.audio'
 import { Route as SeeDashboardStudioBrandRouteImport } from './routes/see/_dashboard/studio.brand'
+import { Route as SeeDashboardStudioEditorRouteImport } from './routes/see/_dashboard/studio.editor'
 import { Route as SeeDashboardStudioIdeRouteImport } from './routes/see/_dashboard/studio.ide'
-import { Route as SeeDashboardStudioStatusRouteImport } from './routes/see/_dashboard/studio.status'
+import { Route as SeeDashboardStudioInboxRouteImport } from './routes/see/_dashboard/studio.inbox'
+import { Route as SeeDashboardStudioKalenderRouteImport } from './routes/see/_dashboard/studio.kalender'
+import { Route as SeeDashboardStudioLaporanRouteImport } from './routes/see/_dashboard/studio.laporan'
+import { Route as SeeDashboardStudioMomenRouteImport } from './routes/see/_dashboard/studio.momen'
+import { Route as SeeDashboardStudioNaskahRouteImport } from './routes/see/_dashboard/studio.naskah'
+import { Route as SeeDashboardStudioPengaturanRouteImport } from './routes/see/_dashboard/studio.pengaturan'
+import { Route as SeeDashboardStudioPersetujuanRouteImport } from './routes/see/_dashboard/studio.persetujuan'
+import { Route as SeeDashboardStudioPublikasiRouteImport } from './routes/see/_dashboard/studio.publikasi'
+import { Route as SeeDashboardStudioRenderRouteImport } from './routes/see/_dashboard/studio.render'
 import { Route as SeeDashboardStudioStokRouteImport } from './routes/see/_dashboard/studio.stok'
+import { Route as SeeDashboardStudioTemplateRouteImport } from './routes/see/_dashboard/studio.template'
+import { Route as SeeDashboardStudioTimRouteImport } from './routes/see/_dashboard/studio.tim'
 import { Route as SeeDashboardStudioTrenRouteImport } from './routes/see/_dashboard/studio.tren'
 import { Route as SeeAsSocialadminIndexRouteImport } from './routes/see/as/socialadmin/index'
 import { Route as SeeAsSocialadminCommerceRouteImport } from './routes/see/as/socialadmin/commerce'
@@ -154,6 +168,7 @@ import { Route as ApiPublicIntegrationsJiofarmLinksRouteImport } from './routes/
 import { Route as ApiPublicPaymentsWebhookSennpayyRouteImport } from './routes/api/public/payments/webhook.sennpayy'
 import { Route as ApiPublicPaymentsWebhookShopeepayRouteImport } from './routes/api/public/payments/webhook.shopeepay'
 import { Route as ApiPublicPaymentsWebhookSumopodRouteImport } from './routes/api/public/payments/webhook.sumopod'
+import { Route as SeeDashboardStudioPostingBaruRouteImport } from './routes/see/_dashboard/studio.posting.baru'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -866,9 +881,25 @@ const SeeDashboardStudioIndexRoute = SeeDashboardStudioIndexRouteImport.update({
   path: '/studio/',
   getParentRoute: () => SeeDashboardRouteRoute,
 } as any)
+const SeeDashboardStudioAkunRoute = SeeDashboardStudioAkunRouteImport.update({
+  id: '/studio/akun',
+  path: '/studio/akun',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioAnalitikRoute =
+  SeeDashboardStudioAnalitikRouteImport.update({
+    id: '/studio/analitik',
+    path: '/studio/analitik',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
 const SeeDashboardStudioAsetRoute = SeeDashboardStudioAsetRouteImport.update({
   id: '/studio/aset',
   path: '/studio/aset',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioAudioRoute = SeeDashboardStudioAudioRouteImport.update({
+  id: '/studio/audio',
+  path: '/studio/audio',
   getParentRoute: () => SeeDashboardRouteRoute,
 } as any)
 const SeeDashboardStudioBrandRoute = SeeDashboardStudioBrandRouteImport.update({
@@ -876,20 +907,83 @@ const SeeDashboardStudioBrandRoute = SeeDashboardStudioBrandRouteImport.update({
   path: '/studio/brand',
   getParentRoute: () => SeeDashboardRouteRoute,
 } as any)
+const SeeDashboardStudioEditorRoute =
+  SeeDashboardStudioEditorRouteImport.update({
+    id: '/studio/editor',
+    path: '/studio/editor',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
 const SeeDashboardStudioIdeRoute = SeeDashboardStudioIdeRouteImport.update({
   id: '/studio/ide',
   path: '/studio/ide',
   getParentRoute: () => SeeDashboardRouteRoute,
 } as any)
-const SeeDashboardStudioStatusRoute =
-  SeeDashboardStudioStatusRouteImport.update({
-    id: '/studio/status',
-    path: '/studio/status',
+const SeeDashboardStudioInboxRoute = SeeDashboardStudioInboxRouteImport.update({
+  id: '/studio/inbox',
+  path: '/studio/inbox',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioKalenderRoute =
+  SeeDashboardStudioKalenderRouteImport.update({
+    id: '/studio/kalender',
+    path: '/studio/kalender',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioLaporanRoute =
+  SeeDashboardStudioLaporanRouteImport.update({
+    id: '/studio/laporan',
+    path: '/studio/laporan',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioMomenRoute = SeeDashboardStudioMomenRouteImport.update({
+  id: '/studio/momen',
+  path: '/studio/momen',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioNaskahRoute =
+  SeeDashboardStudioNaskahRouteImport.update({
+    id: '/studio/naskah',
+    path: '/studio/naskah',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioPengaturanRoute =
+  SeeDashboardStudioPengaturanRouteImport.update({
+    id: '/studio/pengaturan',
+    path: '/studio/pengaturan',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioPersetujuanRoute =
+  SeeDashboardStudioPersetujuanRouteImport.update({
+    id: '/studio/persetujuan',
+    path: '/studio/persetujuan',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioPublikasiRoute =
+  SeeDashboardStudioPublikasiRouteImport.update({
+    id: '/studio/publikasi',
+    path: '/studio/publikasi',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioRenderRoute =
+  SeeDashboardStudioRenderRouteImport.update({
+    id: '/studio/render',
+    path: '/studio/render',
     getParentRoute: () => SeeDashboardRouteRoute,
   } as any)
 const SeeDashboardStudioStokRoute = SeeDashboardStudioStokRouteImport.update({
   id: '/studio/stok',
   path: '/studio/stok',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioTemplateRoute =
+  SeeDashboardStudioTemplateRouteImport.update({
+    id: '/studio/template',
+    path: '/studio/template',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioTimRoute = SeeDashboardStudioTimRouteImport.update({
+  id: '/studio/tim',
+  path: '/studio/tim',
   getParentRoute: () => SeeDashboardRouteRoute,
 } as any)
 const SeeDashboardStudioTrenRoute = SeeDashboardStudioTrenRouteImport.update({
@@ -965,6 +1059,12 @@ const ApiPublicPaymentsWebhookSumopodRoute =
     id: '/api/public/payments/webhook/sumopod',
     path: '/api/public/payments/webhook/sumopod',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const SeeDashboardStudioPostingBaruRoute =
+  SeeDashboardStudioPostingBaruRouteImport.update({
+    id: '/studio/posting/baru',
+    path: '/studio/posting/baru',
+    getParentRoute: () => SeeDashboardRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -1079,11 +1179,25 @@ export interface FileRoutesByFullPath {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/studio/akun': typeof SeeDashboardStudioAkunRoute
+  '/see/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
+  '/see/studio/audio': typeof SeeDashboardStudioAudioRoute
   '/see/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/studio/editor': typeof SeeDashboardStudioEditorRoute
   '/see/studio/ide': typeof SeeDashboardStudioIdeRoute
-  '/see/studio/status': typeof SeeDashboardStudioStatusRoute
+  '/see/studio/inbox': typeof SeeDashboardStudioInboxRoute
+  '/see/studio/kalender': typeof SeeDashboardStudioKalenderRoute
+  '/see/studio/laporan': typeof SeeDashboardStudioLaporanRoute
+  '/see/studio/momen': typeof SeeDashboardStudioMomenRoute
+  '/see/studio/naskah': typeof SeeDashboardStudioNaskahRoute
+  '/see/studio/pengaturan': typeof SeeDashboardStudioPengaturanRoute
+  '/see/studio/persetujuan': typeof SeeDashboardStudioPersetujuanRoute
+  '/see/studio/publikasi': typeof SeeDashboardStudioPublikasiRoute
+  '/see/studio/render': typeof SeeDashboardStudioRenderRoute
   '/see/studio/stok': typeof SeeDashboardStudioStokRoute
+  '/see/studio/template': typeof SeeDashboardStudioTemplateRoute
+  '/see/studio/tim': typeof SeeDashboardStudioTimRoute
   '/see/studio/tren': typeof SeeDashboardStudioTrenRoute
   '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
   '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
@@ -1112,6 +1226,7 @@ export interface FileRoutesByFullPath {
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
+  '/see/studio/posting/baru': typeof SeeDashboardStudioPostingBaruRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1217,11 +1332,25 @@ export interface FileRoutesByTo {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/studio/akun': typeof SeeDashboardStudioAkunRoute
+  '/see/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
+  '/see/studio/audio': typeof SeeDashboardStudioAudioRoute
   '/see/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/studio/editor': typeof SeeDashboardStudioEditorRoute
   '/see/studio/ide': typeof SeeDashboardStudioIdeRoute
-  '/see/studio/status': typeof SeeDashboardStudioStatusRoute
+  '/see/studio/inbox': typeof SeeDashboardStudioInboxRoute
+  '/see/studio/kalender': typeof SeeDashboardStudioKalenderRoute
+  '/see/studio/laporan': typeof SeeDashboardStudioLaporanRoute
+  '/see/studio/momen': typeof SeeDashboardStudioMomenRoute
+  '/see/studio/naskah': typeof SeeDashboardStudioNaskahRoute
+  '/see/studio/pengaturan': typeof SeeDashboardStudioPengaturanRoute
+  '/see/studio/persetujuan': typeof SeeDashboardStudioPersetujuanRoute
+  '/see/studio/publikasi': typeof SeeDashboardStudioPublikasiRoute
+  '/see/studio/render': typeof SeeDashboardStudioRenderRoute
   '/see/studio/stok': typeof SeeDashboardStudioStokRoute
+  '/see/studio/template': typeof SeeDashboardStudioTemplateRoute
+  '/see/studio/tim': typeof SeeDashboardStudioTimRoute
   '/see/studio/tren': typeof SeeDashboardStudioTrenRoute
   '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
   '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
@@ -1250,6 +1379,7 @@ export interface FileRoutesByTo {
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
+  '/see/studio/posting/baru': typeof SeeDashboardStudioPostingBaruRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1365,11 +1495,25 @@ export interface FileRoutesById {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/_dashboard/studio/akun': typeof SeeDashboardStudioAkunRoute
+  '/see/_dashboard/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/_dashboard/studio/aset': typeof SeeDashboardStudioAsetRoute
+  '/see/_dashboard/studio/audio': typeof SeeDashboardStudioAudioRoute
   '/see/_dashboard/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/_dashboard/studio/editor': typeof SeeDashboardStudioEditorRoute
   '/see/_dashboard/studio/ide': typeof SeeDashboardStudioIdeRoute
-  '/see/_dashboard/studio/status': typeof SeeDashboardStudioStatusRoute
+  '/see/_dashboard/studio/inbox': typeof SeeDashboardStudioInboxRoute
+  '/see/_dashboard/studio/kalender': typeof SeeDashboardStudioKalenderRoute
+  '/see/_dashboard/studio/laporan': typeof SeeDashboardStudioLaporanRoute
+  '/see/_dashboard/studio/momen': typeof SeeDashboardStudioMomenRoute
+  '/see/_dashboard/studio/naskah': typeof SeeDashboardStudioNaskahRoute
+  '/see/_dashboard/studio/pengaturan': typeof SeeDashboardStudioPengaturanRoute
+  '/see/_dashboard/studio/persetujuan': typeof SeeDashboardStudioPersetujuanRoute
+  '/see/_dashboard/studio/publikasi': typeof SeeDashboardStudioPublikasiRoute
+  '/see/_dashboard/studio/render': typeof SeeDashboardStudioRenderRoute
   '/see/_dashboard/studio/stok': typeof SeeDashboardStudioStokRoute
+  '/see/_dashboard/studio/template': typeof SeeDashboardStudioTemplateRoute
+  '/see/_dashboard/studio/tim': typeof SeeDashboardStudioTimRoute
   '/see/_dashboard/studio/tren': typeof SeeDashboardStudioTrenRoute
   '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
   '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
@@ -1398,6 +1542,7 @@ export interface FileRoutesById {
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
+  '/see/_dashboard/studio/posting/baru': typeof SeeDashboardStudioPostingBaruRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1513,11 +1658,25 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/studio/akun'
+    | '/see/studio/analitik'
     | '/see/studio/aset'
+    | '/see/studio/audio'
     | '/see/studio/brand'
+    | '/see/studio/editor'
     | '/see/studio/ide'
-    | '/see/studio/status'
+    | '/see/studio/inbox'
+    | '/see/studio/kalender'
+    | '/see/studio/laporan'
+    | '/see/studio/momen'
+    | '/see/studio/naskah'
+    | '/see/studio/pengaturan'
+    | '/see/studio/persetujuan'
+    | '/see/studio/publikasi'
+    | '/see/studio/render'
     | '/see/studio/stok'
+    | '/see/studio/template'
+    | '/see/studio/tim'
     | '/see/studio/tren'
     | '/see/as/socialadmin/commerce'
     | '/see/as/socialadmin/konten'
@@ -1546,6 +1705,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
+    | '/see/studio/posting/baru'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1651,11 +1811,25 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/studio/akun'
+    | '/see/studio/analitik'
     | '/see/studio/aset'
+    | '/see/studio/audio'
     | '/see/studio/brand'
+    | '/see/studio/editor'
     | '/see/studio/ide'
-    | '/see/studio/status'
+    | '/see/studio/inbox'
+    | '/see/studio/kalender'
+    | '/see/studio/laporan'
+    | '/see/studio/momen'
+    | '/see/studio/naskah'
+    | '/see/studio/pengaturan'
+    | '/see/studio/persetujuan'
+    | '/see/studio/publikasi'
+    | '/see/studio/render'
     | '/see/studio/stok'
+    | '/see/studio/template'
+    | '/see/studio/tim'
     | '/see/studio/tren'
     | '/see/as/socialadmin/commerce'
     | '/see/as/socialadmin/konten'
@@ -1684,6 +1858,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
+    | '/see/studio/posting/baru'
   id:
     | '__root__'
     | '/'
@@ -1798,11 +1973,25 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/_dashboard/studio/akun'
+    | '/see/_dashboard/studio/analitik'
     | '/see/_dashboard/studio/aset'
+    | '/see/_dashboard/studio/audio'
     | '/see/_dashboard/studio/brand'
+    | '/see/_dashboard/studio/editor'
     | '/see/_dashboard/studio/ide'
-    | '/see/_dashboard/studio/status'
+    | '/see/_dashboard/studio/inbox'
+    | '/see/_dashboard/studio/kalender'
+    | '/see/_dashboard/studio/laporan'
+    | '/see/_dashboard/studio/momen'
+    | '/see/_dashboard/studio/naskah'
+    | '/see/_dashboard/studio/pengaturan'
+    | '/see/_dashboard/studio/persetujuan'
+    | '/see/_dashboard/studio/publikasi'
+    | '/see/_dashboard/studio/render'
     | '/see/_dashboard/studio/stok'
+    | '/see/_dashboard/studio/template'
+    | '/see/_dashboard/studio/tim'
     | '/see/_dashboard/studio/tren'
     | '/see/as/socialadmin/commerce'
     | '/see/as/socialadmin/konten'
@@ -1831,6 +2020,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
+    | '/see/_dashboard/studio/posting/baru'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -2775,11 +2965,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SeeDashboardStudioIndexRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
+    '/see/_dashboard/studio/akun': {
+      id: '/see/_dashboard/studio/akun'
+      path: '/studio/akun'
+      fullPath: '/see/studio/akun'
+      preLoaderRoute: typeof SeeDashboardStudioAkunRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/analitik': {
+      id: '/see/_dashboard/studio/analitik'
+      path: '/studio/analitik'
+      fullPath: '/see/studio/analitik'
+      preLoaderRoute: typeof SeeDashboardStudioAnalitikRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
     '/see/_dashboard/studio/aset': {
       id: '/see/_dashboard/studio/aset'
       path: '/studio/aset'
       fullPath: '/see/studio/aset'
       preLoaderRoute: typeof SeeDashboardStudioAsetRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/audio': {
+      id: '/see/_dashboard/studio/audio'
+      path: '/studio/audio'
+      fullPath: '/see/studio/audio'
+      preLoaderRoute: typeof SeeDashboardStudioAudioRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
     '/see/_dashboard/studio/brand': {
@@ -2789,6 +3000,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SeeDashboardStudioBrandRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
+    '/see/_dashboard/studio/editor': {
+      id: '/see/_dashboard/studio/editor'
+      path: '/studio/editor'
+      fullPath: '/see/studio/editor'
+      preLoaderRoute: typeof SeeDashboardStudioEditorRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
     '/see/_dashboard/studio/ide': {
       id: '/see/_dashboard/studio/ide'
       path: '/studio/ide'
@@ -2796,11 +3014,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SeeDashboardStudioIdeRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
-    '/see/_dashboard/studio/status': {
-      id: '/see/_dashboard/studio/status'
-      path: '/studio/status'
-      fullPath: '/see/studio/status'
-      preLoaderRoute: typeof SeeDashboardStudioStatusRouteImport
+    '/see/_dashboard/studio/inbox': {
+      id: '/see/_dashboard/studio/inbox'
+      path: '/studio/inbox'
+      fullPath: '/see/studio/inbox'
+      preLoaderRoute: typeof SeeDashboardStudioInboxRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/kalender': {
+      id: '/see/_dashboard/studio/kalender'
+      path: '/studio/kalender'
+      fullPath: '/see/studio/kalender'
+      preLoaderRoute: typeof SeeDashboardStudioKalenderRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/laporan': {
+      id: '/see/_dashboard/studio/laporan'
+      path: '/studio/laporan'
+      fullPath: '/see/studio/laporan'
+      preLoaderRoute: typeof SeeDashboardStudioLaporanRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/momen': {
+      id: '/see/_dashboard/studio/momen'
+      path: '/studio/momen'
+      fullPath: '/see/studio/momen'
+      preLoaderRoute: typeof SeeDashboardStudioMomenRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/naskah': {
+      id: '/see/_dashboard/studio/naskah'
+      path: '/studio/naskah'
+      fullPath: '/see/studio/naskah'
+      preLoaderRoute: typeof SeeDashboardStudioNaskahRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/pengaturan': {
+      id: '/see/_dashboard/studio/pengaturan'
+      path: '/studio/pengaturan'
+      fullPath: '/see/studio/pengaturan'
+      preLoaderRoute: typeof SeeDashboardStudioPengaturanRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/persetujuan': {
+      id: '/see/_dashboard/studio/persetujuan'
+      path: '/studio/persetujuan'
+      fullPath: '/see/studio/persetujuan'
+      preLoaderRoute: typeof SeeDashboardStudioPersetujuanRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/publikasi': {
+      id: '/see/_dashboard/studio/publikasi'
+      path: '/studio/publikasi'
+      fullPath: '/see/studio/publikasi'
+      preLoaderRoute: typeof SeeDashboardStudioPublikasiRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/render': {
+      id: '/see/_dashboard/studio/render'
+      path: '/studio/render'
+      fullPath: '/see/studio/render'
+      preLoaderRoute: typeof SeeDashboardStudioRenderRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
     '/see/_dashboard/studio/stok': {
@@ -2808,6 +3082,20 @@ declare module '@tanstack/react-router' {
       path: '/studio/stok'
       fullPath: '/see/studio/stok'
       preLoaderRoute: typeof SeeDashboardStudioStokRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/template': {
+      id: '/see/_dashboard/studio/template'
+      path: '/studio/template'
+      fullPath: '/see/studio/template'
+      preLoaderRoute: typeof SeeDashboardStudioTemplateRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/tim': {
+      id: '/see/_dashboard/studio/tim'
+      path: '/studio/tim'
+      fullPath: '/see/studio/tim'
+      preLoaderRoute: typeof SeeDashboardStudioTimRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
     '/see/_dashboard/studio/tren': {
@@ -2900,6 +3188,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/payments/webhook/sumopod'
       preLoaderRoute: typeof ApiPublicPaymentsWebhookSumopodRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/see/_dashboard/studio/posting/baru': {
+      id: '/see/_dashboard/studio/posting/baru'
+      path: '/studio/posting/baru'
+      fullPath: '/see/studio/posting/baru'
+      preLoaderRoute: typeof SeeDashboardStudioPostingBaruRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
     }
   }
 }
@@ -3162,13 +3457,28 @@ interface SeeDashboardRouteRouteChildren {
   SeeDashboardMarketingRoute: typeof SeeDashboardMarketingRoute
   SeeDashboardSeoRoute: typeof SeeDashboardSeoRoute
   SeeDashboardIndexRoute: typeof SeeDashboardIndexRoute
+  SeeDashboardStudioAkunRoute: typeof SeeDashboardStudioAkunRoute
+  SeeDashboardStudioAnalitikRoute: typeof SeeDashboardStudioAnalitikRoute
   SeeDashboardStudioAsetRoute: typeof SeeDashboardStudioAsetRoute
+  SeeDashboardStudioAudioRoute: typeof SeeDashboardStudioAudioRoute
   SeeDashboardStudioBrandRoute: typeof SeeDashboardStudioBrandRoute
+  SeeDashboardStudioEditorRoute: typeof SeeDashboardStudioEditorRoute
   SeeDashboardStudioIdeRoute: typeof SeeDashboardStudioIdeRoute
-  SeeDashboardStudioStatusRoute: typeof SeeDashboardStudioStatusRoute
+  SeeDashboardStudioInboxRoute: typeof SeeDashboardStudioInboxRoute
+  SeeDashboardStudioKalenderRoute: typeof SeeDashboardStudioKalenderRoute
+  SeeDashboardStudioLaporanRoute: typeof SeeDashboardStudioLaporanRoute
+  SeeDashboardStudioMomenRoute: typeof SeeDashboardStudioMomenRoute
+  SeeDashboardStudioNaskahRoute: typeof SeeDashboardStudioNaskahRoute
+  SeeDashboardStudioPengaturanRoute: typeof SeeDashboardStudioPengaturanRoute
+  SeeDashboardStudioPersetujuanRoute: typeof SeeDashboardStudioPersetujuanRoute
+  SeeDashboardStudioPublikasiRoute: typeof SeeDashboardStudioPublikasiRoute
+  SeeDashboardStudioRenderRoute: typeof SeeDashboardStudioRenderRoute
   SeeDashboardStudioStokRoute: typeof SeeDashboardStudioStokRoute
+  SeeDashboardStudioTemplateRoute: typeof SeeDashboardStudioTemplateRoute
+  SeeDashboardStudioTimRoute: typeof SeeDashboardStudioTimRoute
   SeeDashboardStudioTrenRoute: typeof SeeDashboardStudioTrenRoute
   SeeDashboardStudioIndexRoute: typeof SeeDashboardStudioIndexRoute
+  SeeDashboardStudioPostingBaruRoute: typeof SeeDashboardStudioPostingBaruRoute
 }
 
 const SeeDashboardRouteRouteChildren: SeeDashboardRouteRouteChildren = {
@@ -3177,13 +3487,28 @@ const SeeDashboardRouteRouteChildren: SeeDashboardRouteRouteChildren = {
   SeeDashboardMarketingRoute: SeeDashboardMarketingRoute,
   SeeDashboardSeoRoute: SeeDashboardSeoRoute,
   SeeDashboardIndexRoute: SeeDashboardIndexRoute,
+  SeeDashboardStudioAkunRoute: SeeDashboardStudioAkunRoute,
+  SeeDashboardStudioAnalitikRoute: SeeDashboardStudioAnalitikRoute,
   SeeDashboardStudioAsetRoute: SeeDashboardStudioAsetRoute,
+  SeeDashboardStudioAudioRoute: SeeDashboardStudioAudioRoute,
   SeeDashboardStudioBrandRoute: SeeDashboardStudioBrandRoute,
+  SeeDashboardStudioEditorRoute: SeeDashboardStudioEditorRoute,
   SeeDashboardStudioIdeRoute: SeeDashboardStudioIdeRoute,
-  SeeDashboardStudioStatusRoute: SeeDashboardStudioStatusRoute,
+  SeeDashboardStudioInboxRoute: SeeDashboardStudioInboxRoute,
+  SeeDashboardStudioKalenderRoute: SeeDashboardStudioKalenderRoute,
+  SeeDashboardStudioLaporanRoute: SeeDashboardStudioLaporanRoute,
+  SeeDashboardStudioMomenRoute: SeeDashboardStudioMomenRoute,
+  SeeDashboardStudioNaskahRoute: SeeDashboardStudioNaskahRoute,
+  SeeDashboardStudioPengaturanRoute: SeeDashboardStudioPengaturanRoute,
+  SeeDashboardStudioPersetujuanRoute: SeeDashboardStudioPersetujuanRoute,
+  SeeDashboardStudioPublikasiRoute: SeeDashboardStudioPublikasiRoute,
+  SeeDashboardStudioRenderRoute: SeeDashboardStudioRenderRoute,
   SeeDashboardStudioStokRoute: SeeDashboardStudioStokRoute,
+  SeeDashboardStudioTemplateRoute: SeeDashboardStudioTemplateRoute,
+  SeeDashboardStudioTimRoute: SeeDashboardStudioTimRoute,
   SeeDashboardStudioTrenRoute: SeeDashboardStudioTrenRoute,
   SeeDashboardStudioIndexRoute: SeeDashboardStudioIndexRoute,
+  SeeDashboardStudioPostingBaruRoute: SeeDashboardStudioPostingBaruRoute,
 }
 
 const SeeDashboardRouteRouteWithChildren =
