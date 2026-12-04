@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Lock, Mail, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 
+import { TurnstileWidget } from "@/components/security/turnstile-widget";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
-import { growthPortalSignIn } from "@/lib/admin-auth.functions";
+import { getTurnstileClientConfig, growthPortalSignIn } from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,10 +42,21 @@ function HalamanMasukSee() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const signInGrowth = useServerFn(growthPortalSignIn);
+  const fetchTurnstile = useServerFn(getTurnstileClientConfig);
   const fetchAccess = useServerFn(getMyAccess);
   const { user, loading } = useSession();
+  const { data: turnstileCfg } = useQuery({
+    queryKey: ["turnstile-client-config"],
+    queryFn: () => fetchTurnstile({}),
+    staleTime: 5 * 60_000,
+  });
+  const turnstileEnabled = Boolean(turnstileCfg?.enabled && turnstileCfg.siteKey);
+  const turnstileSiteKey = turnstileCfg?.siteKey ?? "";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -70,6 +82,10 @@ function HalamanMasukSee() {
       setError("Isi email dan kata sandi dengan benar.");
       return;
     }
+    if (turnstileEnabled && !turnstileToken) {
+      setError("Selesaikan verifikasi keamanan (Cloudflare Turnstile) terlebih dahulu.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -77,8 +93,10 @@ function HalamanMasukSee() {
         data: {
           email: email.trim(),
           password,
+          ...(turnstileToken ? { turnstileToken } : {}),
         },
       });
+      setTurnstileReset((n) => n + 1);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -170,6 +188,15 @@ function HalamanMasukSee() {
               >
                 {error}
               </p>
+            ) : null}
+
+            {turnstileEnabled ? (
+              <TurnstileWidget
+                siteKey={turnstileSiteKey}
+                action="growth_login"
+                onTokenChange={setTurnstileToken}
+                resetNonce={turnstileReset}
+              />
             ) : null}
 
             <Button type="submit" className="min-h-11 w-full" disabled={busy}>

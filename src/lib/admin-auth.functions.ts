@@ -88,14 +88,59 @@ async function logPortalSecurityEvent(params: {
   }
 }
 
-/* --------------------- Konfigurasi Portal Admin --------------------- */
+/* --------------------- Konfigurasi Portal Admin & Turnstile --------------------- */
+
+export const getTurnstileClientConfig = createServerFn({ method: "GET" }).handler(async () => {
+  const { getTurnstileSiteKey, isTurnstileEnforced } = await import("./turnstile.server");
+  const enabled = isTurnstileEnforced();
+  return {
+    enabled,
+    siteKey: enabled ? getTurnstileSiteKey() : null,
+  };
+});
 
 export const getAdminPortalConfig = createServerFn({ method: "GET" }).handler(async () => {
   const { isAdminPortalPasscodeConfigured } = await import("./admin-portal.server");
+  const { getTurnstileSiteKey, isTurnstileEnforced } = await import("./turnstile.server");
+  const turnstileEnabled = isTurnstileEnforced();
   return {
     passcodeRequired: isAdminPortalPasscodeConfigured(),
+    turnstileEnabled,
+    turnstileSiteKey: turnstileEnabled ? getTurnstileSiteKey() : null,
   };
 });
+
+const passwordBreachSchema = z.object({
+  password: z.string().min(8).max(200),
+});
+
+/** Periksa apakah kata sandi baru muncul dalam kebocoran publik HIBP (k-Anonymity). */
+export const checkPasswordBreach = createServerFn({ method: "POST" })
+  .validator((data: unknown) => passwordBreachSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { getCachedSocSettings } = await import("./live-security-telemetry.server");
+    const { checkPwnedPassword, formatPwnedPasswordError } = await import("./hibp-password.server");
+
+    const ip = await getClientIp();
+    const limited = await enforceRateLimit(`ip:${ip}`, "user.login");
+    if (limited) return { ok: false as const, pwned: false, error: limited.error };
+
+    if (!getCachedSocSettings().hibp_password_check_enabled) {
+      return { ok: true as const, pwned: false, breachCount: 0 };
+    }
+
+    const res = await checkPwnedPassword(data.password);
+    if (res.pwned) {
+      return {
+        ok: true as const,
+        pwned: true,
+        breachCount: res.breachCount,
+        error: formatPwnedPasswordError(res.breachCount),
+      };
+    }
+    return { ok: true as const, pwned: false, breachCount: 0 };
+  });
 
 /* --------------------- Login Portal Khusus Admin --------------------- */
 
@@ -105,6 +150,7 @@ const adminLoginSchema = z.object({
   passcode: z.string().trim().max(120).optional(),
   /** Honeypot anti-bot: wajib kosong untuk pengguna manusia. */
   website: z.string().max(200).optional(),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export const adminPortalSignIn = createServerFn({ method: "POST" })
@@ -140,6 +186,26 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
     ]);
     if (ipLimited) return { ok: false as const, error: ipLimited.error };
     if (accountLimited) return { ok: false as const, error: accountLimited.error };
+
+    const { verifyTurnstileToken } = await import("./turnstile.server");
+    const tsCheck = await verifyTurnstileToken({
+      token: data.turnstileToken,
+      expectedAction: "admin_login",
+      clientIp: ip,
+    });
+    if (!tsCheck.ok) {
+      await logPortalSecurityEvent({
+        eventType: "turnstile_verification_failed",
+        severity: "HIGH",
+        category: "suspicious_activity",
+        endpoint: portal.ADMIN_PORTAL_LOGIN_PATH,
+        reasonCode: tsCheck.reasonCode,
+        actorEmail: data.email,
+        statusCode: 403,
+      });
+      await randomDelay();
+      return { ok: false as const, error: tsCheck.error };
+    }
 
     if (!portal.verifyAdminPortalPasscode(data.passcode)) {
       await logPortalSecurityEvent({
@@ -333,6 +399,7 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
 const growthLoginSchema = z.object({
   email: z.string().trim().email().max(160),
   password: z.string().min(6).max(200),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export const growthPortalSignIn = createServerFn({ method: "POST" })
@@ -352,6 +419,26 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
     ]);
     if (ipLimited) return { ok: false as const, error: ipLimited.error };
     if (accountLimited) return { ok: false as const, error: accountLimited.error };
+
+    const { verifyTurnstileToken } = await import("./turnstile.server");
+    const tsCheck = await verifyTurnstileToken({
+      token: data.turnstileToken,
+      expectedAction: "growth_login",
+      clientIp: ip,
+    });
+    if (!tsCheck.ok) {
+      await logPortalSecurityEvent({
+        eventType: "turnstile_verification_failed",
+        severity: "HIGH",
+        category: "suspicious_activity",
+        endpoint: "/see/masuk",
+        reasonCode: tsCheck.reasonCode,
+        actorEmail: data.email,
+        statusCode: 403,
+      });
+      await randomDelay();
+      return { ok: false as const, error: tsCheck.error };
+    }
 
     const authClient = await createEphemeralAuthClient();
     const { data: authData, error: signInError } = await authClient.auth.signInWithPassword({
@@ -428,6 +515,7 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
 const userLoginSchema = z.object({
   email: z.string().trim().email().max(160),
   password: z.string().min(8).max(200),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export const userPortalSignIn = createServerFn({ method: "POST" })
@@ -443,6 +531,26 @@ export const userPortalSignIn = createServerFn({ method: "POST" })
     const ip = await getClientIp();
     const limited = await enforceRateLimit(`ip:${ip}`, "user.login");
     if (limited) return { ok: false as const, error: limited.error };
+
+    const { verifyTurnstileToken } = await import("./turnstile.server");
+    const tsCheck = await verifyTurnstileToken({
+      token: data.turnstileToken,
+      expectedAction: "login",
+      clientIp: ip,
+    });
+    if (!tsCheck.ok) {
+      await logPortalSecurityEvent({
+        eventType: "turnstile_verification_failed",
+        severity: "MEDIUM",
+        category: "suspicious_activity",
+        endpoint: "/auth",
+        reasonCode: tsCheck.reasonCode,
+        actorEmail: data.email,
+        statusCode: 403,
+      });
+      await randomDelay();
+      return { ok: false as const, code: "TURNSTILE_FAILED" as const, error: tsCheck.error };
+    }
 
     const authClient = await createEphemeralAuthClient();
     const { data: authData, error: signInError } = await authClient.auth.signInWithPassword({
@@ -495,6 +603,112 @@ export const userPortalSignIn = createServerFn({ method: "POST" })
       ok: true as const,
       accessToken,
       refreshToken,
+    };
+  });
+
+/* --------------------- Daftar Akun Portal User (/auth) --------------------- */
+
+const userSignUpSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(8).max(200),
+  redirectPath: z.string().max(240).optional(),
+  turnstileToken: z.string().max(2048).optional(),
+});
+
+export const userPortalSignUp = createServerFn({ method: "POST" })
+  .validator((data: unknown) => userSignUpSchema.parse(data))
+  .handler(async ({ data }) => {
+    const portal = await import("./admin-portal.server");
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { getCachedSocSettings } = await import("./live-security-telemetry.server");
+    const { verifyTurnstileToken } = await import("./turnstile.server");
+    const { checkPwnedPassword, formatPwnedPasswordError } = await import("./hibp-password.server");
+
+    portal.clearAdminPortalCookie();
+
+    const socSettings = getCachedSocSettings();
+    if (socSettings.freeze_registration) {
+      return {
+        ok: false as const,
+        code: "REGISTRATION_FROZEN" as const,
+        error: "Pendaftaran akun baru sedang dibekukan sementara demi keamanan sistem.",
+      };
+    }
+
+    const ip = await getClientIp();
+    const limited = await enforceRateLimit(`ip:${ip}`, "user.signup.ip");
+    if (limited) return { ok: false as const, code: "RATE_LIMITED" as const, error: limited.error };
+
+    const tsCheck = await verifyTurnstileToken({
+      token: data.turnstileToken,
+      expectedAction: "signup",
+      clientIp: ip,
+    });
+    if (!tsCheck.ok) {
+      await logPortalSecurityEvent({
+        eventType: "turnstile_verification_failed",
+        severity: "MEDIUM",
+        category: "suspicious_activity",
+        endpoint: "/auth#daftar",
+        reasonCode: tsCheck.reasonCode,
+        actorEmail: data.email,
+        statusCode: 403,
+      });
+      await randomDelay();
+      return { ok: false as const, code: "TURNSTILE_FAILED" as const, error: tsCheck.error };
+    }
+
+    if (socSettings.hibp_password_check_enabled) {
+      const pwned = await checkPwnedPassword(data.password);
+      if (pwned.pwned) {
+        return {
+          ok: false as const,
+          code: "PWNED_PASSWORD" as const,
+          error: formatPwnedPasswordError(pwned.breachCount),
+        };
+      }
+    }
+
+    const safeNext =
+      data.redirectPath && data.redirectPath.startsWith("/") && !data.redirectPath.startsWith("//")
+        ? data.redirectPath
+        : "/dashboard";
+    const origin =
+      process.env.NODE_ENV === "production"
+        ? "https://app.ebrystore.my.id"
+        : "http://localhost:3000";
+
+    const authClient = await createEphemeralAuthClient();
+    const { data: signUpData, error } = await authClient.auth.signUp({
+      email: data.email.trim(),
+      password: data.password,
+      options: {
+        emailRedirectTo: `${origin}${safeNext}`,
+        data: { full_name: data.fullName.trim() },
+      },
+    });
+
+    if (error) {
+      const msg = error.message ?? "";
+      if (msg.toLowerCase().includes("already registered")) {
+        return {
+          ok: false as const,
+          code: "ALREADY_REGISTERED" as const,
+          error: "Email ini sudah terdaftar. Silakan masuk.",
+        };
+      }
+      return {
+        ok: false as const,
+        code: "SIGNUP_ERROR" as const,
+        error: "Gagal membuat akun. Periksa data Anda lalu coba lagi.",
+      };
+    }
+
+    return {
+      ok: true as const,
+      accessToken: signUpData.session?.access_token ?? null,
+      refreshToken: signUpData.session?.refresh_token ?? null,
     };
   });
 

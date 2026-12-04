@@ -18,13 +18,18 @@ import { toast } from "sonner";
 
 import { EbryAuth3d, type Auth3dMode, type AuthFocusField } from "@/components/auth/ebry-auth-3d";
 import { PageShell } from "@/components/page-shell";
+import { TurnstileWidget } from "@/components/security/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
-import { userPortalSignIn } from "@/lib/admin-auth.functions";
+import {
+  getTurnstileClientConfig,
+  userPortalSignIn,
+  userPortalSignUp,
+} from "@/lib/admin-auth.functions";
 import { listRecentReviews } from "@/lib/reviews.functions";
 import { cn, safeUserNextPath } from "@/lib/utils";
 
@@ -92,13 +97,25 @@ function HalamanAuth() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const signInUserPortal = useServerFn(userPortalSignIn);
+  const signUpUserPortal = useServerFn(userPortalSignUp);
+  const fetchTurnstileConfig = useServerFn(getTurnstileClientConfig);
   const reduced = useReducedMotion();
   const { next, mode: initialMode } = Route.useSearch();
   const { user, loading } = useSession();
   const websiteSettings = useWebsiteSettings();
   const registrationEnabled = websiteSettings.feature_registration !== false;
 
+  const { data: turnstileCfg } = useQuery({
+    queryKey: ["turnstile-client-config"],
+    queryFn: () => fetchTurnstileConfig({}),
+    staleTime: 5 * 60_000,
+  });
+  const turnstileEnabled = Boolean(turnstileCfg?.enabled && turnstileCfg.siteKey);
+  const turnstileSiteKey = turnstileCfg?.siteKey ?? "";
+
   const [mode, setMode] = useState<Mode>(initialMode ?? "masuk");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   useEffect(() => {
     if (initialMode) setMode(initialMode);
@@ -149,6 +166,8 @@ function HalamanAuth() {
     setMode(value);
     setErrors({});
     setFocusField("idle");
+    setTurnstileToken("");
+    setTurnstileReset((n) => n + 1);
   }
 
   function clearFieldError(field: FieldKey) {
@@ -229,12 +248,18 @@ function HalamanAuth() {
         if (error) throw error;
         setResetSent(true);
       } else if (mode === "masuk") {
+        if (turnstileEnabled && !turnstileToken) {
+          toast.error("Selesaikan verifikasi keamanan (Cloudflare Turnstile) terlebih dahulu.");
+          return;
+        }
         const res = await signInUserPortal({
           data: {
             email: email.trim(),
             password,
+            ...(turnstileToken ? { turnstileToken } : {}),
           },
         });
+        setTurnstileReset((n) => n + 1);
         if (!res.ok) {
           if (res.code === "INVALID_CREDENTIALS" || res.code === "ADMIN_BLOCKED") {
             setErrors({ password: res.error });
@@ -259,17 +284,39 @@ function HalamanAuth() {
           toast.error("Pendaftaran akun baru sedang dinonaktifkan sementara oleh admin.");
           return;
         }
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}${next || "/dashboard"}`,
-            data: { full_name: fullName.trim() },
+        if (turnstileEnabled && !turnstileToken) {
+          toast.error("Selesaikan verifikasi keamanan (Cloudflare Turnstile) terlebih dahulu.");
+          return;
+        }
+        const res = await signUpUserPortal({
+          data: {
+            fullName: fullName.trim(),
+            email: email.trim(),
+            password,
+            ...(next ? { redirectPath: next } : {}),
+            ...(turnstileToken ? { turnstileToken } : {}),
           },
         });
-        if (error) throw error;
+        setTurnstileReset((n) => n + 1);
+        if (!res.ok) {
+          if (res.code === "PWNED_PASSWORD") {
+            setErrors({ password: res.error });
+            passwordRef.current?.focus();
+          } else if (res.code === "ALREADY_REGISTERED") {
+            setErrors({ email: res.error });
+            emailRef.current?.focus();
+          } else {
+            toast.error(res.error);
+          }
+          return;
+        }
         rememberMethod("email");
-        if (data.session) {
+        if (res.accessToken && res.refreshToken) {
+          const { error: sessionErr } = await supabase.auth.setSession({
+            access_token: res.accessToken,
+            refresh_token: res.refreshToken,
+          });
+          if (sessionErr) throw sessionErr;
           toast.success("Akun dibuat. Mengarahkan ke dashboard.");
           goNext();
         } else {
@@ -704,6 +751,17 @@ function HalamanAuth() {
                     </p>
                   ) : null}
                 </div>
+              ) : null}
+
+              {turnstileEnabled && mode !== "lupa" ? (
+                <TurnstileWidget
+                  key={mode}
+                  siteKey={turnstileSiteKey}
+                  action={mode === "daftar" ? "signup" : "login"}
+                  onTokenChange={setTurnstileToken}
+                  resetNonce={turnstileReset}
+                  className="pt-1"
+                />
               ) : null}
 
               <Button

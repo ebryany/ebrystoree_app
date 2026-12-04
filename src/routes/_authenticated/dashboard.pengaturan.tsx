@@ -42,6 +42,7 @@ import { Switch } from "@/components/ui/switch";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { formatRupiah } from "@/lib/format";
+import { checkPasswordBreach } from "@/lib/admin-auth.functions";
 import {
   getCustomerSummary,
   getMyCredit,
@@ -274,8 +275,18 @@ function ProfilSaya() {
     onError: () => toast.error("Nama minimal 2 karakter dan nomor telepon harus valid."),
   });
 
+  const checkBreach = useServerFn(checkPasswordBreach);
   const passwordMutation = useMutation({
     mutationFn: async () => {
+      const breach = await checkBreach({ data: { password } });
+      if (!breach.ok) {
+        throw new Error(breach.error);
+      }
+      if (breach.pwned) {
+        throw new Error(
+          breach.error ?? "Kata sandi terdeteksi dalam kebocoran data publik. Gunakan kata sandi lain.",
+        );
+      }
       const { error: err } = await supabase.auth.updateUser({ password });
       if (err) throw err;
     },

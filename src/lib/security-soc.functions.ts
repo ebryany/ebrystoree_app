@@ -813,3 +813,455 @@ export const runSocRetentionCleanup = createServerFn({ method: "POST" })
     });
     return { ok: true as const, deletedCount: Number(deletedCount ?? 0) };
   });
+
+/* -------------------------------------------------------------------------- */
+/* 9. Real-Time Live DDoS Radar, IP Blocklist, Cloudflare, Telegram & Rules   */
+/* -------------------------------------------------------------------------- */
+
+export const getSocLiveRadar = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const auth = await requireSocAccess(context, "live.radar");
+    if (!auth.ok) return { forbidden: true as const };
+
+    const { getCachedSocSettings, getLiveTelemetrySnapshot } = await import(
+      "./live-security-telemetry.server"
+    );
+    const { getCloudflareEdgeSnapshot, isCloudflareApiConfigured } = await import(
+      "./cloudflare-edge.server"
+    );
+    const { getTurnstileSiteKey, isTurnstileEnforced } = await import("./turnstile.server");
+    const { isTelegramBotTokenConfigured } = await import("./security-telegram.server");
+
+    const telemetry = getLiveTelemetrySnapshot();
+    const settings = getCachedSocSettings();
+    const cloudflare = await getCloudflareEdgeSnapshot();
+
+    return {
+      forbidden: false as const,
+      telemetry,
+      cloudflare,
+      runtimeStatus: {
+        turnstileEnforced: isTurnstileEnforced(),
+        turnstileSiteKey: getTurnstileSiteKey(),
+        telegramTokenReady: isTelegramBotTokenConfigured(),
+        cloudflareTokenReady: isCloudflareApiConfigured(),
+        honeypotEnabled: settings.honeypot_enabled,
+        honeypotAutoBlock: settings.honeypot_auto_block,
+        freezeRegistration: settings.freeze_registration,
+        hibpEnabled: settings.hibp_password_check_enabled,
+        telegramAlertsEnabled: settings.telegram_alerts_enabled,
+      },
+    };
+  });
+
+export const getSocSettingsAndBlocks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const auth = await requireSocAccess(context, "settings.read");
+    if (!auth.ok) return { forbidden: true as const };
+
+    const sb = await getAdminSb();
+    const { DEFAULT_SOC_SETTINGS } = await import("./live-security-telemetry.server");
+    const { getCloudflareEdgeSnapshot, isCloudflareApiConfigured } = await import(
+      "./cloudflare-edge.server"
+    );
+    const { getTurnstileSiteKey, isTurnstileEnforced } = await import("./turnstile.server");
+    const { isTelegramBotTokenConfigured, resolveTelegramChatId } = await import(
+      "./security-telegram.server"
+    );
+
+    const [settingsQ, blocksQ, cloudflare] = await Promise.all([
+      sb.from("security_soc_settings").select("*").eq("id", "default").maybeSingle(),
+      sb
+        .from("security_ip_blocks")
+        .select(
+          "id, ip_address, reason, source, cloudflare_rule_id, expires_at, is_active, hit_count, last_hit_at, created_at",
+        )
+        .order("is_active", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(100),
+      getCloudflareEdgeSnapshot(),
+    ]);
+
+    const raw = (settingsQ.data ?? {}) as Partial<typeof DEFAULT_SOC_SETTINGS>;
+    const settings = {
+      ddos_rps_warn: Number(raw.ddos_rps_warn ?? DEFAULT_SOC_SETTINGS.ddos_rps_warn),
+      ddos_rps_critical: Number(raw.ddos_rps_critical ?? DEFAULT_SOC_SETTINGS.ddos_rps_critical),
+      ddos_ip_burst_10s: Number(raw.ddos_ip_burst_10s ?? DEFAULT_SOC_SETTINGS.ddos_ip_burst_10s),
+      honeypot_enabled: raw.honeypot_enabled ?? DEFAULT_SOC_SETTINGS.honeypot_enabled,
+      honeypot_auto_block: raw.honeypot_auto_block ?? DEFAULT_SOC_SETTINGS.honeypot_auto_block,
+      freeze_registration: raw.freeze_registration ?? DEFAULT_SOC_SETTINGS.freeze_registration,
+      hibp_password_check_enabled:
+        raw.hibp_password_check_enabled ?? DEFAULT_SOC_SETTINGS.hibp_password_check_enabled,
+      telegram_alerts_enabled:
+        raw.telegram_alerts_enabled ?? DEFAULT_SOC_SETTINGS.telegram_alerts_enabled,
+      telegram_min_severity: (raw.telegram_min_severity ??
+        DEFAULT_SOC_SETTINGS.telegram_min_severity) as "MEDIUM" | "HIGH" | "CRITICAL",
+      telegram_chat_id: String(raw.telegram_chat_id ?? ""),
+      security_txt_contact: String(
+        raw.security_txt_contact ?? DEFAULT_SOC_SETTINGS.security_txt_contact,
+      ),
+      security_txt_policy_url: String(
+        raw.security_txt_policy_url ?? DEFAULT_SOC_SETTINGS.security_txt_policy_url,
+      ),
+      security_txt_preferred_languages: String(
+        raw.security_txt_preferred_languages ??
+          DEFAULT_SOC_SETTINGS.security_txt_preferred_languages,
+      ),
+      security_txt_canonical: String(
+        raw.security_txt_canonical ?? DEFAULT_SOC_SETTINGS.security_txt_canonical,
+      ),
+      security_txt_expires_at: String(
+        raw.security_txt_expires_at ?? DEFAULT_SOC_SETTINGS.security_txt_expires_at,
+      ),
+    };
+
+    const blocks = (
+      (blocksQ.data ?? []) as Array<{
+        id: string;
+        ip_address: string;
+        reason: string;
+        source: string;
+        cloudflare_rule_id: string | null;
+        expires_at: string | null;
+        is_active: boolean;
+        hit_count: number;
+        last_hit_at: string | null;
+        created_at: string;
+      }>
+    ).map((b) => ({
+      id: b.id,
+      ip_address: b.ip_address,
+      reason: b.reason,
+      source: b.source,
+      cloudflare_rule_id: b.cloudflare_rule_id,
+      expires_at: b.expires_at,
+      is_active: Boolean(b.is_active),
+      hit_count: Number(b.hit_count ?? 0),
+      last_hit_at: b.last_hit_at,
+      created_at: b.created_at,
+    }));
+
+    return {
+      forbidden: false as const,
+      settings,
+      blocks,
+      cloudflare,
+      envStatus: {
+        turnstileEnforced: isTurnstileEnforced(),
+        turnstileSiteKey: getTurnstileSiteKey(),
+        telegramBotTokenReady: isTelegramBotTokenConfigured(),
+        telegramChatIdResolved: Boolean(resolveTelegramChatId(settings.telegram_chat_id)),
+        cloudflareApiReady: isCloudflareApiConfigured(),
+      },
+    };
+  });
+
+const updateSocSettingsSchema = z
+  .object({
+    ddos_rps_warn: z.number().int().min(5).max(5000),
+    ddos_rps_critical: z.number().int().min(10).max(20000),
+    ddos_ip_burst_10s: z.number().int().min(10).max(5000),
+    honeypot_enabled: z.boolean(),
+    honeypot_auto_block: z.boolean(),
+    freeze_registration: z.boolean(),
+    hibp_password_check_enabled: z.boolean(),
+    telegram_alerts_enabled: z.boolean(),
+    telegram_min_severity: z.enum(["MEDIUM", "HIGH", "CRITICAL"]),
+    telegram_chat_id: z
+      .string()
+      .trim()
+      .max(32)
+      .refine((v) => v === "" || /^-?[0-9]{4,32}$/.test(v), "Chat ID Telegram harus berupa angka."),
+    security_txt_contact: z.string().trim().min(5).max(200),
+    security_txt_policy_url: z.string().trim().url().max(240),
+    security_txt_preferred_languages: z.string().trim().min(2).max(60),
+    security_txt_canonical: z.string().trim().url().max(240),
+    security_txt_expires_days: z.number().int().min(30).max(365).optional(),
+  })
+  .strict();
+
+export const updateSocSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => updateSocSettingsSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const auth = await requireSocAccess(context, "settings.update", true);
+    if (!auth.ok) return { ok: false as const, error: "Diperlukan izin security.settings.manage." };
+
+    if (data.ddos_rps_critical <= data.ddos_rps_warn) {
+      return {
+        ok: false as const,
+        error: "Ambang RPS Kritis harus lebih besar dari Ambang RPS Waspada.",
+      };
+    }
+
+    const sb = await getAdminSb();
+    const { writeAudit } = await import("./authz.server");
+    const { forceReloadSocRuntimeCache } = await import("./live-security-telemetry.server");
+
+    const expiresAt = data.security_txt_expires_days
+      ? new Date(Date.now() + data.security_txt_expires_days * 24 * 3600 * 1000).toISOString()
+      : undefined;
+
+    const payload = {
+      id: "default",
+      ddos_rps_warn: data.ddos_rps_warn,
+      ddos_rps_critical: data.ddos_rps_critical,
+      ddos_ip_burst_10s: data.ddos_ip_burst_10s,
+      honeypot_enabled: data.honeypot_enabled,
+      honeypot_auto_block: data.honeypot_auto_block,
+      freeze_registration: data.freeze_registration,
+      hibp_password_check_enabled: data.hibp_password_check_enabled,
+      telegram_alerts_enabled: data.telegram_alerts_enabled,
+      telegram_min_severity: data.telegram_min_severity,
+      telegram_chat_id: data.telegram_chat_id || null,
+      security_txt_contact: data.security_txt_contact,
+      security_txt_policy_url: data.security_txt_policy_url,
+      security_txt_preferred_languages: data.security_txt_preferred_languages,
+      security_txt_canonical: data.security_txt_canonical,
+      ...(expiresAt ? { security_txt_expires_at: expiresAt } : {}),
+      updated_by: auth.ctx.userId,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await sb
+      .from("security_soc_settings")
+      .upsert(payload, { onConflict: "id" });
+    if (error) {
+      return { ok: false as const, error: "Gagal menyimpan pengaturan SOC." };
+    }
+
+    await forceReloadSocRuntimeCache();
+    await writeAudit(auth.ctx, {
+      action: "security.soc.settings_update",
+      entityType: "security_soc_settings",
+      entityId: "default",
+      after: {
+        ddos_rps_warn: data.ddos_rps_warn,
+        ddos_rps_critical: data.ddos_rps_critical,
+        honeypot_enabled: data.honeypot_enabled,
+        honeypot_auto_block: data.honeypot_auto_block,
+        freeze_registration: data.freeze_registration,
+        hibp_password_check_enabled: data.hibp_password_check_enabled,
+        telegram_alerts_enabled: data.telegram_alerts_enabled,
+      },
+    });
+
+    return { ok: true as const };
+  });
+
+const blockIpSchema = z
+  .object({
+    ip: z.string().trim().min(3).max(64),
+    reason: z.string().trim().min(3).max(160).default("Diblokir manual dari SOC Radar"),
+    durationHours: z.number().int().min(0).max(720).default(24),
+    syncCloudflare: z.boolean().default(false),
+  })
+  .strict();
+
+export const blockSocIp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => blockIpSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const auth = await requireSocAccess(context, "ip.block", true);
+    if (!auth.ok) return { ok: false as const, error: "Diperlukan izin security.settings.manage." };
+
+    const {
+      forceReloadSocRuntimeCache,
+      isLoopbackIp,
+      normalizeIpAddress,
+      setInMemoryIpBlock,
+    } = await import("./live-security-telemetry.server");
+    const { isCloudflareApiConfigured, syncIpBlockToCloudflare } = await import(
+      "./cloudflare-edge.server"
+    );
+    const { writeAudit } = await import("./authz.server");
+    const { recordSecurityEvent } = await import("./security-event.server");
+
+    const normalizedIp = normalizeIpAddress(data.ip);
+    if (!normalizedIp) {
+      return { ok: false as const, error: "Format alamat IPv4/IPv6 tidak valid." };
+    }
+    if (isLoopbackIp(normalizedIp)) {
+      return { ok: false as const, error: "Alamat loopback/localhost tidak boleh diblokir." };
+    }
+
+    const expiresAtMs =
+      data.durationHours > 0 ? Date.now() + data.durationHours * 3600 * 1000 : null;
+    const expiresAtIso = expiresAtMs ? new Date(expiresAtMs).toISOString() : null;
+
+    let cfRuleId: string | null = null;
+    let cfNote = "";
+    if (data.syncCloudflare && isCloudflareApiConfigured()) {
+      const cf = await syncIpBlockToCloudflare(normalizedIp, data.reason);
+      if (cf.ok) cfRuleId = cf.ruleId;
+      else cfNote = ` (Sync Cloudflare gagal: ${cf.error})`;
+    }
+
+    const sb = await getAdminSb();
+    const { error } = await sb.from("security_ip_blocks").upsert(
+      {
+        ip_address: normalizedIp,
+        reason: data.reason,
+        source: "soc_manual",
+        blocked_by: auth.ctx.userId,
+        cloudflare_rule_id: cfRuleId,
+        expires_at: expiresAtIso,
+        is_active: true,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "ip_address" },
+    );
+
+    if (error) {
+      return { ok: false as const, error: "Gagal menyimpan blokir IP ke database." };
+    }
+
+    // Aktifkan blokir instan di memori origin tanpa menunggu TTL cache
+    setInMemoryIpBlock(normalizedIp, data.reason, expiresAtMs);
+    await forceReloadSocRuntimeCache();
+
+    await writeAudit(auth.ctx, {
+      action: "security.ip.block",
+      entityType: "security_ip_blocks",
+      entityId: normalizedIp,
+      after: { ip: normalizedIp, reason: data.reason, durationHours: data.durationHours, cfRuleId },
+    });
+
+    await recordSecurityEvent({
+      eventType: "soc_ip_blocked",
+      severity: "MEDIUM",
+      category: "security_violation",
+      endpoint: "/as/see/securityserv",
+      reasonCode: "MANUAL_IP_BLOCK",
+      actorUserId: auth.ctx.userId,
+      ipAddress: normalizedIp,
+      statusCode: 403,
+      sourceSystem: "server_fn",
+      metadata: { reason: data.reason, durationHours: data.durationHours, cloudflareSynced: Boolean(cfRuleId) },
+    });
+
+    return {
+      ok: true as const,
+      ip: normalizedIp,
+      cloudflareSynced: Boolean(cfRuleId),
+      note: cfNote,
+    };
+  });
+
+export const unblockSocIp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const auth = await requireSocAccess(context, "ip.unblock", true);
+    if (!auth.ok) return { ok: false as const, error: "Diperlukan izin security.settings.manage." };
+
+    const sb = await getAdminSb();
+    const { data: row } = await sb
+      .from("security_ip_blocks")
+      .select("id, ip_address, cloudflare_rule_id")
+      .eq("id", data.id)
+      .maybeSingle();
+
+    if (!row) return { ok: false as const, error: "Entri blokir IP tidak ditemukan." };
+
+    const typedRow = row as { id: string; ip_address: string; cloudflare_rule_id: string | null };
+    if (typedRow.cloudflare_rule_id) {
+      const { removeIpBlockFromCloudflare } = await import("./cloudflare-edge.server");
+      await removeIpBlockFromCloudflare(typedRow.cloudflare_rule_id);
+    }
+
+    const { error } = await sb
+      .from("security_ip_blocks")
+      .update({ is_active: false, cloudflare_rule_id: null, updated_at: new Date().toISOString() })
+      .eq("id", data.id);
+
+    if (error) return { ok: false as const, error: "Gagal mencabut blokir IP." };
+
+    const { forceReloadSocRuntimeCache, removeInMemoryIpBlock } = await import(
+      "./live-security-telemetry.server"
+    );
+    const { writeAudit } = await import("./authz.server");
+    removeInMemoryIpBlock(typedRow.ip_address);
+    await forceReloadSocRuntimeCache();
+
+    await writeAudit(auth.ctx, {
+      action: "security.ip.unblock",
+      entityType: "security_ip_blocks",
+      entityId: typedRow.ip_address,
+      after: { ip: typedRow.ip_address, is_active: false },
+    });
+
+    return { ok: true as const, ip: typedRow.ip_address };
+  });
+
+export const toggleCloudflareUnderAttack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        level: z.enum(["medium", "high", "under_attack"]),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const auth = await requireSocAccess(context, "cloudflare.security_level", true);
+    if (!auth.ok) return { ok: false as const, error: "Diperlukan izin security.settings.manage." };
+
+    const { setCloudflareSecurityLevel } = await import("./cloudflare-edge.server");
+    const { writeAudit } = await import("./authz.server");
+
+    const res = await setCloudflareSecurityLevel(data.level);
+    if (!res.ok) return { ok: false as const, error: res.error };
+
+    await writeAudit(auth.ctx, {
+      action: "security.cloudflare.security_level",
+      entityType: "cloudflare_zone",
+      entityId: "ebrystore.my.id",
+      after: { security_level: res.value },
+    });
+    return { ok: true as const, level: res.value };
+  });
+
+export const sendSocTelegramTest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ chatId: z.string().trim().max(32).optional() }).strict().parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const auth = await requireSocAccess(context, "telegram.test", true);
+    if (!auth.ok) return { ok: false as const, error: "Diperlukan izin security.settings.manage." };
+
+    const { getCachedSocSettings } = await import("./live-security-telemetry.server");
+    const { sendTelegramSecurityAlert } = await import("./security-telegram.server");
+
+    const settings = getCachedSocSettings();
+    const res = await sendTelegramSecurityAlert({
+      severity: "HIGH",
+      title: "Tes Koneksi Alert Ebrystore SOC",
+      details: "Notifikasi keamanan Telegram terhubung dengan benar ke Command Center /as/see/securityserv.",
+      endpoint: "/as/see/securityserv/rules",
+      chatIdOverride: data.chatId || settings.telegram_chat_id,
+      enabled: true,
+      bypassCooldown: true,
+    });
+
+    if (!res.ok) {
+      if (res.skipped === "missing_token") {
+        return {
+          ok: false as const,
+          error: "SECURITY_TELEGRAM_BOT_TOKEN belum dipasang di environment server VPS.",
+        };
+      }
+      if (res.skipped === "missing_chat_id") {
+        return {
+          ok: false as const,
+          error: "Isi Telegram Chat ID terlebih dahulu sebelum mengirim tes alert.",
+        };
+      }
+      return { ok: false as const, error: res.error ?? "Gagal mengirim pesan Telegram." };
+    }
+    return { ok: true as const };
+  });

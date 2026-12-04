@@ -1,7 +1,16 @@
 import "./lib/error-capture";
 
+import { clientIpFrom } from "./lib/client-ip.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import {
+  checkBlockedIp,
+  getCachedSocSettings,
+  isHoneypotPath,
+  recordBlockedIpHit,
+  recordHoneypotHit,
+  recordHttpRequestTelemetry,
+} from "./lib/live-security-telemetry.server";
 import { generateRequestId } from "./lib/security-event.server";
 
 type ServerEntry = {
@@ -95,13 +104,13 @@ const lovableConnectSource = isProduction ? "" : "https://*.lovable.app";
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   `media-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
-  `connect-src 'self' ${supabaseConnectSources} ${lovableConnectSource}`.replace(/\s+/g, " ").trim(),
-  "frame-src 'self' https://*.sumopod.com https://*.pymnt.app https://checkout.pymnt.app https://sennpayy.com https://www.openstreetmap.org https://maps.google.com https://www.google.com",
+  `connect-src 'self' https://challenges.cloudflare.com ${supabaseConnectSources} ${lovableConnectSource}`.replace(/\s+/g, " ").trim(),
+  "frame-src 'self' https://challenges.cloudflare.com https://*.sumopod.com https://*.pymnt.app https://checkout.pymnt.app https://sennpayy.com https://www.openstreetmap.org https://maps.google.com https://www.google.com",
   `frame-ancestors ${frameAncestors}`,
   "base-uri 'self'",
   "form-action 'self'",
@@ -172,13 +181,76 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const rawReqId = request.headers.get("x-request-id")?.trim() ?? "";
     const requestId = /^[a-zA-Z0-9._-]{4,64}$/.test(rawReqId) ? rawReqId : generateRequestId();
+    const clientIp = clientIpFrom((name) => request.headers.get(name));
+    const userAgent = request.headers.get("user-agent");
+    let pathname = "/";
+    try {
+      pathname = new URL(request.url).pathname;
+    } catch {
+      pathname = "/";
+    }
+
+    // 1. Gerbang blokir IP instan SOC (O(1) in-memory cache)
+    if (checkBlockedIp(clientIp).blocked) {
+      recordBlockedIpHit(clientIp, pathname);
+      return applySecurityHeaders(
+        new Response("Forbidden", {
+          status: 403,
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "no-store",
+          },
+        }),
+        requestId,
+        request.url,
+      );
+    }
+
+    // 2. Perangkap Honeypot scanner (`/.env`, `/wp-login.php`, `/phpmyadmin`, `/.git/config`, dll.)
+    if (getCachedSocSettings().honeypot_enabled && isHoneypotPath(pathname)) {
+      recordHoneypotHit({
+        ip: clientIp,
+        path: pathname,
+        method: request.method,
+        userAgent,
+        requestId,
+      });
+      return applySecurityHeaders(
+        new Response("Not Found", {
+          status: 404,
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "no-store",
+          },
+        }),
+        requestId,
+        request.url,
+      );
+    }
+
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response, request, requestId);
+      recordHttpRequestTelemetry({
+        ip: clientIp,
+        path: pathname,
+        method: request.method,
+        status: normalized.status,
+        userAgent,
+        requestId,
+      });
       return applySecurityHeaders(normalized, requestId, request.url);
     } catch (error) {
       console.error(`[server] requestId=${requestId}`, error);
+      recordHttpRequestTelemetry({
+        ip: clientIp,
+        path: pathname,
+        method: request.method,
+        status: 500,
+        userAgent,
+        requestId,
+      });
       const isApi =
         request.url.includes("/api/") ||
         request.url.includes("/mcp") ||

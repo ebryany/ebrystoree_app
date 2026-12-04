@@ -15,6 +15,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
 import { EbryAuth3d, type AuthFocusField } from "@/components/auth/ebry-auth-3d";
+import { TurnstileWidget } from "@/components/security/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,12 +69,16 @@ function AdminPortalLoginPage() {
     staleTime: 5 * 60_000,
   });
   const passcodeRequired = Boolean(config?.passcodeRequired);
+  const turnstileEnabled = Boolean(config?.turnstileEnabled && config.turnstileSiteKey);
+  const turnstileSiteKey = config?.turnstileSiteKey ?? "";
 
   const [focusField, setFocusField] = useState<AuthFocusField>("idle");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passcode, setPasscode] = useState("");
   const [website, setWebsite] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasscode, setShowPasscode] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -102,7 +107,7 @@ function AdminPortalLoginPage() {
           void navigate({ to: "/admin", replace: true });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -205,6 +210,10 @@ function AdminPortalLoginPage() {
     if (busy) return;
     setFormError("");
     if (!validateCredentials()) return;
+    if (turnstileEnabled && !turnstileToken) {
+      setFormError("Selesaikan verifikasi keamanan (Cloudflare Turnstile) terlebih dahulu.");
+      return;
+    }
 
     setBusy(true);
     try {
@@ -214,8 +223,10 @@ function AdminPortalLoginPage() {
           password,
           ...(passcodeRequired ? { passcode: passcode.trim() } : {}),
           ...(website ? { website } : {}),
+          ...(turnstileToken ? { turnstileToken } : {}),
         },
       });
+      setTurnstileReset((n) => n + 1);
 
       if (!res.ok) {
         setFormError(res.error);
@@ -572,6 +583,16 @@ function AdminPortalLoginPage() {
                 </AdminFormField>
               ) : null}
 
+              {turnstileEnabled ? (
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  action="admin_login"
+                  onTokenChange={setTurnstileToken}
+                  resetNonce={turnstileReset}
+                  className="pt-1"
+                />
+              ) : null}
+
               <Button
                 type="submit"
                 disabled={busy}
@@ -610,13 +631,13 @@ function AdminStudioPanel({
   const copy =
     step === "mfa"
       ? {
-          headline: "Konfirmasi identitas sebelum membuka ruang kendali.",
-          sub: "Verifikasi dua langkah memastikan hanya perangkat autentikator resmi milik Anda yang dapat mengaktifkan sesi administrasi.",
-        }
+        headline: "Konfirmasi identitas sebelum membuka ruang kendali.",
+        sub: "Verifikasi dua langkah memastikan hanya perangkat autentikator resmi milik Anda yang dapat mengaktifkan sesi administrasi.",
+      }
       : {
-          headline: "Ruang kendali operasional dalam sesi terisolasi.",
-          sub: "Kelola pesanan, pembayaran, payout seller, supplier, dan moderasi dengan cookie terverifikasi HMAC serta pencatatan audit penuh.",
-        };
+        headline: "Ruang kendali operasional dalam sesi terisolasi.",
+        sub: "Kelola pesanan, pembayaran, payout seller, supplier, dan moderasi dengan cookie terverifikasi HMAC serta pencatatan audit penuh.",
+      };
 
   return (
     <aside
@@ -745,11 +766,7 @@ function AdminFormField({
         {trailing}
       </div>
       {error ? (
-        <p
-          id={errorId ?? `${id}-error`}
-          role="alert"
-          className="text-xs font-medium text-destructive"
-        >
+        <p id={errorId ?? `${id}-error`} role="alert" className="text-xs font-medium text-destructive">
           {error}
         </p>
       ) : null}

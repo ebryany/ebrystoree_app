@@ -129,6 +129,10 @@ function SecuritySocLayout() {
         void queryClient.invalidateQueries({ queryKey: ["soc-overview"] });
         void queryClient.invalidateQueries({ queryKey: ["soc-alerts"] });
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "security_ip_blocks" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["soc-live-radar"] });
+        void queryClient.invalidateQueries({ queryKey: ["soc-settings-blocks"] });
+      })
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
