@@ -1,12 +1,13 @@
 # Dokumentasi Ebrystore
 
-Indeks dokumentasi proyek Ebrystore (Marketplace Produk Digital & Jasa — React, TanStack Start SSR, TypeScript, Supabase).
+Indeks dokumentasi proyek Ebrystore (Platform Social-Commerce Produk Digital & Jasa: React 19, TanStack Start SSR, TypeScript, Supabase).
 
 ## Dokumentasi Utama
 
 | Area | Folder / Dokumen |
 |---|---|
-| **System Design (Acuan Terbaru)** | `system-design/README.md` (`01`–`06`: konteks bisnis, arsitektur, database, API, keamanan, operasional); [pilot Lhie Store](system-design/07-lhie-supplier-pilot.md) |
+| **System Design (Acuan Terbaru)** | [system-design/README.md](system-design/README.md) (`01`-`06`: konteks bisnis, arsitektur, database, API, keamanan, operasional); [pilot Lhie Store](system-design/07-lhie-supplier-pilot.md) |
+| **Engineering & Setup** | [engineering/firebase-push-setup.md](engineering/firebase-push-setup.md), [engineering/pecutai/README.md](engineering/pecutai/README.md) |
 | **Produk & Bisnis** | `00-product/product-brief.md`, `01-business/` |
 | **Kebutuhan & Aturan Bisnis** | `02-requirements/user-stories.md`, `business-rules.md`, `mvp-scope.md`, `order-state-machine.md`, `notification-matrix.md` |
 | **UX & Baseline Mobile** | `03-ux/ui-ux-specification.md`, `03-ux/mobile-baseline.md`, `ui/`, `ui-ux/` |
@@ -18,10 +19,11 @@ Indeks dokumentasi proyek Ebrystore (Marketplace Produk Digital & Jasa — React
 
 ## Domain & Arsip Audit
 
-| Folder | Isi |
+| Folder / Dokumen | Isi |
 |---|---|
-| `marketplace/` | Spesifikasi & dokumen domain marketplace seller/jasa |
+| `marketplace/` | Spesifikasi dan dokumen domain marketplace seller/jasa, escrow, top-up saldo, dan email transaksional |
 | `academic-service/` | Spesifikasi layanan pendampingan akademik |
+| [seller-notification-center.md](seller-notification-center.md) | Rancangan pusat notifikasi realtime seller |
 | `audit/` | Laporan audit lintas fase (arsip historis) |
-| `remediation/` | Catatan remediasi & backup historis |
-| `evidence/` & `11-evidence/` | Bukti pengujian & verifikasi |
+| `remediation/` | Catatan dan laporan remediasi historis |
+| `evidence/` & `11-evidence/` | Bukti pengujian dan verifikasi |

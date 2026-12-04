@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Perapihan Repositori GitHub, `.gitignore`, dan Dokumentasi Proyek
+
+- **Pembersihan berkas sementara & sampah ([.gitignore](.gitignore))**:
+  - Menghapus folder `_research/` (237 berkas halaman web scrape mentah, skrip scraper Python, dan bytecode `__pycache__`, total ~3,72 MB) yang tidak dirujuk oleh kode maupun pengujian.
+  - Menghentikan pelacakan Git pada `supabase/.temp/` (9 berkas metadata sementara CLI) menggunakan `git rm --cached` sambil mempertahankan salinan lokal untuk CLI, serta menambahkan `supabase/.temp/`, `__pycache__/`, `*.pyc`, dan `*.pyo` ke `.gitignore` (dan menghapus entri sekali pakai `ebrystore (1).zip` setelah arsip lokal dibersihkan).
+  - Menghapus salinan lama `docs/remediation/backups/` (15 berkas `.ts/.tsx` dari 2 Oktober 2026) yang sudah tersimpan di riwayat Git dan sebelumnya ikut terpindai ESLint.
+- **Pembaruan dokumentasi & template environment ([README.md](README.md), [docs/README.md](docs/README.md), [.env.example](.env.example))**:
+  - Memperbarui `README.md` agar akurat mencerminkan kondisi EBRYSTORE saat ini (produk digital & Reseller Otomatis Jalur 1 & 2, jasa seller, Teras & Klip, pembayaran multi-jalur SennPayy/ShopeePay/SumoPod/manual/Saldo Ebrystore, payout seller, REST Mobile API v1, Capacitor, dan Firebase push worker).
+  - Memperbarui indeks `docs/README.md` termasuk tautan `docs/engineering/` dan `docs/seller-notification-center.md`.
+  - Melengkapi `.env.example` berdasarkan pemindaian variabel `process.env` dan `import.meta.env` aktual di `src/` serta `scripts/` tanpa menyertakan nilai rahasia.
+- **Verifikasi lokal (4 Des 2026)**: `npm run typecheck` lulus (`0` error), build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`5.26s`, `.output/nitro.json` terbit), dan `git diff --check` bersih. Pada `npm run lint` tidak ada error baru (ditemukan 3 error bawaan pada file `src/` yang tidak disentuh: `src/components/mobile-nav-drawer.tsx:21` dan `src/routes/_authenticated/admin/settings.security.tsx:134-135`); pada `npm run test:unit` lulus `80/85` file (`937/944` tes, `1` file skip) dengan `4` kegagalan bawaan di luar cakupan perapihan (`business-logic-integrity.test.ts`, `digital-receipt.test.ts`, `mobile-api-slice3.test.ts`, `security-h1-h4.test.ts`).
+- **Status deploy**: tidak diperlukan deploy VPS karena tidak ada perubahan kode aplikasi/runtime maupun migrasi database (produksi tetap berjalan di rilis `ebrystore-20261203-05`).
+
 ### Reseller Jalur 1 & Jalur 2: Harga Khusus Reseller di Produk Resmi + Pintasan Beli Pakai Saldo
 
 - **Migrasi SQL aditif ([20261203140000_lhie_reseller_direct_pricing.sql](supabase/migrations/20261203140000_lhie_reseller_direct_pricing.sql), [types.ts](src/integrations/supabase/types.ts))**:
