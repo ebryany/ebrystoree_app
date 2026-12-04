@@ -77,6 +77,14 @@ _sess-*.json
 *token*.json
 nul
 
+# Supabase CLI local temporary metadata
+supabase/.temp/
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
 # Artefak sesi kerja lokal (scan results, screenshots tmp, scripts tmp)
 .audit-*.json
 .audit-*.err
@@ -84,4 +92,3 @@ nul
 .img_*
 .ocr*
 .pg_*.html
-ebrystore (1).zip
