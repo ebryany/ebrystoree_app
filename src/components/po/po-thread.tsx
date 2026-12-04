@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Send, Sparkles, Upload } from "lucide-react";
+import { Loader2, MessageSquare, Send, Upload } from "lucide-react";
 
 import { AdminLoading } from "@/components/admin/admin-ui";
 import { ErrorState } from "@/components/ebry/states";
@@ -488,9 +488,9 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
       ) : null}
 
       {/* Chat */}
-      <section className="rounded-2xl border border-border/70 bg-card">
+      <section className="rounded-xl border border-border/70 bg-card">
         <div className="flex items-center gap-2 border-b border-border/70 px-5 py-3">
-          <Sparkles className="size-4 text-accent" aria-hidden="true" />
+          <MessageSquare className="size-4 text-accent" aria-hidden="true" />
           <h2 className="text-sm font-semibold">Diskusi</h2>
         </div>
         <div ref={listRef} className="max-h-[420px] space-y-3 overflow-y-auto p-5">

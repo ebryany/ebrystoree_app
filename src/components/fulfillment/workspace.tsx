@@ -229,8 +229,8 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
           <div
             key={s.label}
             className={cn(
-              "rounded-2xl border border-border bg-card p-4 shadow-sm",
-              isAdmin && "rounded-xl p-3 shadow-none sm:p-3.5",
+              "rounded-xl border border-border bg-card p-4 shadow-sm",
+              isAdmin && "p-3 shadow-none sm:p-3.5",
             )}
           >
             <div className={cn(isAdmin && "flex items-center justify-between gap-2")}>
@@ -240,7 +240,7 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
                   isAdmin && "order-2 size-7 bg-transparent",
                   s.tone === "accent" && "bg-accent/15 text-accent",
                   s.tone === "info" && "bg-info/12 text-info",
-                  s.tone === "warning" && "bg-warning/20 text-warning-foreground",
+                  s.tone === "warning" && "bg-warning/20 text-warning-foreground dark:text-warning",
                   s.tone === "success" && "bg-success/12 text-success",
                 )}
               >
@@ -424,7 +424,7 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
                       dl.tone === "danger"
                         ? "bg-destructive/10 font-semibold text-destructive"
                         : dl.tone === "warn"
-                          ? "bg-warning/20 font-semibold text-warning-foreground"
+                          ? "bg-warning/20 font-semibold text-warning-foreground dark:text-warning"
                           : "text-muted-foreground",
                       isAdmin && dl.tone !== "muted" && "bg-transparent",
                     )}

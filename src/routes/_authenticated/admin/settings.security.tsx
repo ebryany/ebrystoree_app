@@ -65,12 +65,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/admin/settings/security")({
   head: () => ({
     meta: [
-      { title: "Pusat Keamanan & Monitoring — Admin Ebrystore" },
+      { title: "Pusat Keamanan & Monitoring | Admin Ebrystore" },
       {
         name: "description",
         content: "Monitoring percobaan akses API, security alerts, dan kondisi RLS database Ebrystore.",
       },
-      { property: "og:title", content: "Pusat Keamanan & Monitoring — Admin Ebrystore" },
+      { property: "og:title", content: "Pusat Keamanan & Monitoring | Admin Ebrystore" },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex" },
     ],
@@ -95,7 +95,7 @@ const FINDING_LABEL: Record<SecurityFinding["severity"], string> = {
 
 const EVENT_SEVERITY_BADGE: Record<SecurityEventRecord["severity"], string> = {
   CRITICAL: "border-destructive/40 bg-destructive/15 text-destructive",
-  HIGH: "border-warning/50 bg-warning/15 text-warning-foreground",
+  HIGH: "border-warning/50 bg-warning/15 text-warning-foreground dark:text-warning",
   MEDIUM: "border-accent/40 bg-accent/10 text-accent",
   LOW: "border-border bg-muted text-muted-foreground",
 };
@@ -112,7 +112,7 @@ const WORKFLOW_STATUS_LABEL: Record<string, string> = {
 const WORKFLOW_STATUS_CLASS: Record<string, string> = {
   NEW: "border-destructive/30 bg-destructive/10 text-destructive",
   OPEN: "border-destructive/30 bg-destructive/10 text-destructive",
-  INVESTIGATING: "border-warning/40 bg-warning/15 text-warning-foreground",
+  INVESTIGATING: "border-warning/40 bg-warning/15 text-warning-foreground dark:text-warning",
   ACKNOWLEDGED: "border-border bg-muted text-foreground",
   RESOLVED: "border-success/40 bg-success/10 text-success",
   FALSE_POSITIVE: "border-border bg-muted text-muted-foreground",
@@ -131,8 +131,11 @@ function SecurityCenterPage() {
   const queryClient = useQueryClient();
   const canViewPosture = useCan("settings.view");
   const canReadEvents = useCan("security.events.read");
-  const canResolveEvents = useCan("security.events.resolve") || useCan("settings.manage");
-  const canManageAlerts = useCan("security.alerts.manage") || useCan("settings.manage");
+  const canManageSettings = useCan("settings.manage");
+  const canResolveOnly = useCan("security.events.resolve");
+  const canManageAlertsOnly = useCan("security.alerts.manage");
+  const canResolveEvents = canResolveOnly || canManageSettings;
+  const canManageAlerts = canManageAlertsOnly || canManageSettings;
   const canView = canReadEvents || canViewPosture;
 
   const fetchOverview = useServerFn(getSecurityOverview);
@@ -309,7 +312,7 @@ function SecurityCenterPage() {
       {summary?.migrationPending ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-warning/50 bg-warning/10 p-4 text-sm text-warning-foreground"
+          className="flex items-start gap-2.5 rounded-xl border border-warning/50 bg-warning/10 p-4 text-sm text-warning-foreground dark:text-warning"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div>
@@ -760,7 +763,7 @@ function SecurityCenterPage() {
                             finding.severity === "ok"
                               ? "text-success"
                               : finding.severity === "warning"
-                                ? "text-warning-foreground"
+                                ? "text-warning-foreground dark:text-warning"
                                 : "text-destructive",
                           )}
                           aria-hidden="true"

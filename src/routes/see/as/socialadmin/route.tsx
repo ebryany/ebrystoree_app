@@ -10,10 +10,10 @@ import {
   FileText,
   Flag,
   LogOut,
+  Megaphone,
   Menu,
   Shield,
   SlidersHorizontal,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -107,7 +107,7 @@ const SOCIAL_ADMIN_NAV: readonly SocialAdminNavItem[] = [
     to: "/see/as/socialadmin/commerce",
     label: "Auto-DM & Freebie",
     description: "Audit tautan eksternal dan kampanye Auto-DM",
-    icon: Sparkles,
+    icon: Megaphone,
   },
   {
     to: "/see/as/socialadmin/kreator",
@@ -408,16 +408,16 @@ function SocialAdminLayout() {
         {activeKillSwitches.length > 0 ? (
           <div
             role="status"
-            className="border-b border-amber-300/80 bg-amber-50 px-4 py-2 text-xs text-amber-950 lg:pl-[280px]"
+            className="border-b border-warning/40 bg-warning/15 px-4 py-2 text-xs text-warning-foreground dark:text-warning lg:pl-[280px]"
           >
             <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-semibold">
-                <AlertTriangle className="size-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <AlertTriangle className="size-4 shrink-0 text-warning-foreground dark:text-warning" aria-hidden="true" />
                 <span>Pembatasan darurat aktif: {activeKillSwitches.join(" · ")}</span>
               </span>
               <Link
                 to="/see/as/socialadmin/pengaturan"
-                className="font-semibold text-amber-900 underline underline-offset-2 hover:opacity-80"
+                className="font-semibold text-warning-foreground underline underline-offset-2 hover:opacity-80 dark:text-warning"
               >
                 Kelola saklar
               </Link>

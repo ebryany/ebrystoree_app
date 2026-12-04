@@ -57,12 +57,12 @@ import { formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/admin/seller/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Seller — Admin Ebrystore" },
+      { title: "Detail Seller | Admin Ebrystore" },
       {
         name: "description",
         content: "Rincian satu seller: profil, produk, transaksi, dan saldo.",
       },
-      { property: "og:title", content: "Detail Seller — Admin Ebrystore" },
+      { property: "og:title", content: "Detail Seller | Admin Ebrystore" },
       { property: "og:description", content: "Kelola satu seller Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -79,34 +79,23 @@ const SOURCE_LABEL: Record<string, string> = {
   payout: "Penarikan",
 };
 
-const STATUS_COLOR: Record<string, string> = {
-  active: "bg-emerald-500",
-  pending: "bg-amber-500",
-  suspended: "bg-red-500",
-  rejected: "bg-zinc-400",
-};
-
 function KpiCard({
-  icon: Icon,
   label,
   value,
   sub,
 }: {
-  icon: typeof Store;
+  icon?: typeof Store;
   label: string;
   value: string | number;
   sub?: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3.5">
-      <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10">
-        <Icon className="size-4 text-accent" aria-hidden="true" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="mt-0.5 text-lg font-bold tabular-nums leading-tight">{value}</p>
-        {sub ? <p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p> : null}
-      </div>
+    <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3.5">
+      <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate font-display text-xl font-bold tracking-tight tabular-nums leading-tight">
+        {value}
+      </p>
+      {sub ? <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</p> : null}
     </div>
   );
 }
@@ -409,15 +398,18 @@ function AdminSellerDetail() {
   const ledgerItems: any[] = (ledgerQ.data as any)?.items ?? [];
 
   const isPending = store.status === "pending";
-  const ratingDisplay = Number(rating.total ?? 0) > 0 ? `${rating.average} / 5` : "—";
+  const ratingDisplay = Number(rating.total ?? 0) > 0 ? `${rating.average} / 5` : "-";
   const ratingSub = Number(rating.total ?? 0) > 0 ? `${rating.total} ulasan` : "Belum ada ulasan";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <AdminPageHeader
         title={store.name}
-        crumb="Detail Seller"
+        crumbs={[
+          { label: "Seller", to: "/admin/seller" },
+          { label: store.name },
+        ]}
         description={`/toko/${store.slug} · diajukan ${formatDateTime(store.created_at)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -442,10 +434,6 @@ function AdminSellerDetail() {
 
       {/* Status strip */}
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={`inline-block size-2.5 rounded-full ${STATUS_COLOR[store.status] ?? "bg-zinc-400"}`}
-          aria-hidden="true"
-        />
         <StatusBadge value={store.status} kind="raw" />
         {store.is_platform ? (
           <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/5 px-2.5 py-0.5 text-[11px] font-medium text-accent">
@@ -457,8 +445,8 @@ function AdminSellerDetail() {
 
       {/* Pending application banner */}
       {isPending ? (
-        <Alert className="border-amber-300/60 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-950/20">
-          <Store className="size-4 text-amber-600 dark:text-amber-400" />
+        <Alert className="border-warning/50 bg-warning/10">
+          <Store className="size-4 text-warning-foreground dark:text-warning" />
           <AlertDescription className="text-sm">
             <span className="font-semibold">Pengajuan menunggu verifikasi.</span> Tinjau profil toko
             dan pemilik di bawah, lalu setujui atau tolak.
@@ -643,34 +631,28 @@ function AdminSellerDetail() {
 
         {/* ── Tab: Saldo ── */}
         <TabsContent value="saldo" className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Menunggu penerimaan: {formatRupiah(Number(s.finances?.held_receipt ?? 0))}. Cadangan
-            refund: {formatRupiah(Number(s.finances?.refund_reserved ?? 0))}.
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-border bg-card px-4 py-3.5">
-              <p className="text-xs text-muted-foreground">Saldo tersedia</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">
-                {formatRupiah(Number(s.balance ?? 0))}
-              </p>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border bg-card px-4 py-3">
+              <dt className="text-xs text-muted-foreground">Dana menunggu penerimaan pembeli</dt>
+              <dd className="mt-0.5 font-display text-lg font-bold tabular-nums">
+                {formatRupiah(Number(s.finances?.held_receipt ?? 0))}
+              </dd>
             </div>
-            <div className="rounded-xl border border-border bg-card px-4 py-3.5">
-              <p className="text-xs text-muted-foreground">Nilai penjualan</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">
-                {formatRupiah(Number(orders.gross ?? 0))}
-              </p>
+            <div className="rounded-xl border border-border bg-card px-4 py-3">
+              <dt className="text-xs text-muted-foreground">Cadangan refund tertahan</dt>
+              <dd className="mt-0.5 font-display text-lg font-bold tabular-nums">
+                {formatRupiah(Number(s.finances?.refund_reserved ?? 0))}
+              </dd>
             </div>
-            <div className="rounded-xl border border-border bg-card px-4 py-3.5">
-              <p className="text-xs text-muted-foreground">Pesanan dibayar</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{orders.paid ?? 0}</p>
-            </div>
-          </div>
+          </dl>
 
           <DetailCard title="Riwayat mutasi saldo" description="20 mutasi terakhir.">
             {ledgerQ.isPending ? (
               <AdminLoading label="Memuat riwayat…" />
             ) : ledgerItems.length === 0 ? (
-              <EmptyRow message="Belum ada mutasi saldo." />
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                Belum ada mutasi saldo.
+              </p>
             ) : (
               <Table>
                 <TableHeader>
@@ -693,16 +675,14 @@ function AdminSellerDetail() {
                           {l.note || "-"}
                         </TableCell>
                         <TableCell
-                          className={`text-right font-semibold tabular-nums ${
-                            credit
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-red-600 dark:text-red-400"
+                          className={`text-right font-mono font-semibold tabular-nums ${
+                            credit ? "text-success" : "text-destructive"
                           }`}
                         >
-                          {credit ? "+" : "−"}
+                          {credit ? "+" : "-"}
                           {formatRupiah(Number(l.amount))}
                         </TableCell>
-                        <TableCell className="text-right text-xs text-muted-foreground">
+                        <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(l.created_at)}
                         </TableCell>
                       </TableRow>

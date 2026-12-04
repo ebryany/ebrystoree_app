@@ -6,9 +6,9 @@ import {
   BadgeCheck,
   Flag,
   Hash,
+  Megaphone,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   Users,
 } from "lucide-react";
 
@@ -163,7 +163,7 @@ function SocialAdminOverviewPage() {
           className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
         >
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-600">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-info/15 text-info">
               <BadgeCheck className="size-4" aria-hidden="true" />
             </span>
             <div>
@@ -185,7 +185,7 @@ function SocialAdminOverviewPage() {
         >
           <div className="flex items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Sparkles className="size-4" aria-hidden="true" />
+              <Megaphone className="size-4" aria-hidden="true" />
             </span>
             <div>
               <p className="text-sm font-semibold text-foreground">Audit Auto-DM &amp; Freebie</p>
@@ -213,7 +213,7 @@ function SocialAdminOverviewPage() {
                 <span className="size-2.5 rounded-sm bg-primary" /> Utas
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm bg-sky-500" /> Klip
+                <span className="size-2.5 rounded-sm bg-chart-4" /> Klip
               </span>
             </div>
           </div>
@@ -237,7 +237,7 @@ function SocialAdminOverviewPage() {
                     title={`${day.date}: ${day.threads} utas, ${day.reels} Klip`}
                   >
                     {day.reels > 0 ? (
-                      <div className="w-full bg-sky-500" style={{ height: `${reelPct}%` }} />
+                      <div className="w-full bg-chart-4" style={{ height: `${reelPct}%` }} />
                     ) : null}
                     <div className="w-full flex-1 bg-primary" />
                   </div>

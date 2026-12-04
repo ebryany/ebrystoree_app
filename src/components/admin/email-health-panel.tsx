@@ -73,7 +73,7 @@ export function EmailHealthPanel() {
     staleTime: 15_000,
   });
 
-  // Isi form dari status server (tanpa password — memang tidak pernah dikirim).
+  // Isi form dari status server (tanpa password karena memang tidak pernah dikirim).
   const status = data as any;
   useEffect(() => {
     if (!status || status.forbidden) return;
@@ -161,7 +161,9 @@ export function EmailHealthPanel() {
       <div className="flex items-start gap-3">
         <span
           className={`grid size-10 shrink-0 place-items-center rounded-xl ${
-            status.ready ? "bg-success/10 text-success" : "bg-warning/10 text-warning-foreground"
+            status.ready
+              ? "bg-success/10 text-success"
+              : "bg-warning/15 text-warning-foreground dark:text-warning"
           }`}
         >
           <Mail className="size-5" aria-hidden="true" />
@@ -189,7 +191,7 @@ export function EmailHealthPanel() {
           {
             label: "Menunggu",
             value: status.summary?.pending ?? 0,
-            tone: "text-warning-foreground",
+            tone: "text-warning-foreground dark:text-warning",
           },
         ].map((item) => (
           <div key={item.label} className="rounded-lg border border-border bg-surface p-3">
@@ -423,13 +425,13 @@ export function EmailHealthPanel() {
                   <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-hidden="true" />
                 ) : (
                   <AlertTriangle
-                    className="size-3.5 shrink-0 text-warning-foreground"
+                    className="size-3.5 shrink-0 text-warning-foreground dark:text-warning"
                     aria-hidden="true"
                   />
                 )}
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
                   {row.template}
-                  {row.error ? ` — ${row.error}` : ""}
+                  {row.error ? `: ${row.error}` : ""}
                 </span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
                   {new Date(row.created_at).toLocaleString("id-ID", {

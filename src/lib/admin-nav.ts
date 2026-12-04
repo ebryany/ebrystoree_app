@@ -1,26 +1,31 @@
 import {
-  BadgeCheck,
   Banknote,
   BarChart3,
+  BellRing,
   BookOpen,
+  Boxes,
+  Briefcase,
   ClipboardList,
   CreditCard,
   FileClock,
   Globe,
   Hammer,
+  KeyRound,
   LayoutDashboard,
+  LineChart,
   MessageSquarePlus,
-  MessageSquareWarning,
   MessagesSquare,
   Package,
   PackageSearch,
+  Radio,
   Receipt,
-  Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   Timer,
   Undo2,
   Users,
+  Wallet,
   Wrench,
 } from "lucide-react";
 
@@ -40,13 +45,15 @@ export type AdminNavItem = {
   superAdminOnly?: boolean;
   /** Kunci badge notifikasi/antrean real-time pada sidebar admin */
   badgeKey?: AdminBadgeKey;
+  /** Kata kunci tambahan untuk pencarian Command Palette */
+  keywords?: string[];
 };
 
 export type AdminNavGroup = { label: string; items: AdminNavItem[] };
 
 export const adminNav: AdminNavGroup[] = [
   {
-    label: "Ringkasan",
+    label: "Utama",
     items: [
       {
         to: "/admin",
@@ -55,121 +62,30 @@ export const adminNav: AdminNavGroup[] = [
         permission: "admin.dashboard.view",
         exact: true,
         available: true,
+        keywords: ["ringkasan", "overview", "home", "kpi"],
       },
-    ],
-  },
-  {
-    label: "Social Media",
-    items: [
+      {
+        to: "/admin/reports",
+        label: "Laporan",
+        icon: BarChart3,
+        permission: "reports.view",
+        available: true,
+        keywords: ["statistik", "pendapatan", "omzet", "csv"],
+      },
       {
         to: "/see/as/socialadmin",
         label: "Social Admin (Teras)",
-        icon: ShieldCheck,
+        icon: Radio,
         permission: "super_admin.required",
         available: true,
         superAdminOnly: true,
         badgeKey: "socialReports",
+        keywords: ["teras", "social", "moderasi", "klip", "kreator"],
       },
     ],
   },
   {
-    label: "Katalog",
-    items: [
-      {
-        to: "/admin/produk",
-        label: "Produk Platform Store",
-        icon: Package,
-        permission: "products.view",
-        available: true,
-      },
-      {
-        to: "/admin/layanan",
-        label: "Layanan Akademik",
-        icon: Wrench,
-        permission: "services.view",
-        available: true,
-      },
-      {
-        to: "/admin/artikel",
-        label: "Artikel",
-        icon: BookOpen,
-        permission: "articles.view",
-        available: true,
-      },
-    ],
-  },
-  {
-    label: "Marketplace",
-    items: [
-      {
-        to: "/admin/seller",
-        label: "Seller",
-        icon: Store,
-        permission: "sellers.view",
-        available: true,
-        badgeKey: "sellers",
-      },
-      {
-        to: "/admin/seller/produk",
-        label: "Moderasi Produk",
-        icon: PackageSearch,
-        permission: "products.view",
-        available: true,
-        badgeKey: "productModeration",
-      },
-      {
-        to: "/admin/seller/jasa",
-        label: "Moderasi Jasa",
-        icon: Wrench,
-        permission: "services.view",
-        available: true,
-        badgeKey: "serviceModeration",
-      },
-      {
-        to: "/admin/seller/laporan",
-        label: "Laporan Marketplace",
-        icon: BarChart3,
-        permission: "sellers.view",
-        available: true,
-      },
-    ],
-  },
-  {
-    label: "Akses",
-    items: [
-      {
-        to: "/admin/pengguna",
-        label: "Pengguna & Peran",
-        icon: Users,
-        permission: "users.view",
-        available: true,
-      },
-      {
-        to: "/admin/izin",
-        label: "Matriks Izin",
-        icon: ShieldCheck,
-        permission: "permissions.view",
-        available: true,
-      },
-      {
-        to: "/admin/audit",
-        label: "Audit Log",
-        icon: FileClock,
-        permission: "audit_logs.view",
-        available: true,
-      },
-      {
-        to: "/admin/settings/security",
-        label: "Pusat Keamanan",
-        icon: ShieldCheck,
-        permission: "settings.view",
-        available: true,
-        badgeKey: "security",
-      },
-    ],
-  },
-  {
-    label: "Transaksi",
+    label: "Transaksi & Keuangan",
     items: [
       {
         to: "/admin/orders",
@@ -178,14 +94,7 @@ export const adminNav: AdminNavGroup[] = [
         permission: "orders.view",
         available: true,
         badgeKey: "orders",
-      },
-      {
-        to: "/admin/chat",
-        label: "Chat Produk",
-        icon: MessagesSquare,
-        permission: "orders.view",
-        available: true,
-        badgeKey: "chats",
+        keywords: ["pesanan", "ebs", "invoice"],
       },
       {
         to: "/admin/payments",
@@ -194,14 +103,16 @@ export const adminNav: AdminNavGroup[] = [
         permission: "payments.view",
         available: true,
         badgeKey: "payments",
+        keywords: ["pay", "qris", "transfer", "bukti"],
       },
       {
         to: "/admin/topups",
         label: "Top Up Saldo",
-        icon: CreditCard,
+        icon: Wallet,
         permission: "payments.view",
         available: true,
         badgeKey: "topups",
+        keywords: ["kredit", "deposit", "saldo"],
       },
       {
         to: "/admin/refunds",
@@ -210,6 +121,7 @@ export const adminNav: AdminNavGroup[] = [
         permission: "refunds.view",
         available: true,
         badgeKey: "refunds",
+        keywords: ["pengembalian", "dana", "komplain"],
       },
       {
         to: "/admin/payouts",
@@ -218,6 +130,7 @@ export const adminNav: AdminNavGroup[] = [
         permission: "payouts.view",
         available: true,
         badgeKey: "payouts",
+        keywords: ["pencairan", "withdraw", "wdr", "rekonsiliasi"],
       },
       {
         to: "/admin/tasks",
@@ -226,41 +139,26 @@ export const adminNav: AdminNavGroup[] = [
         permission: "tasks.view",
         available: true,
         badgeKey: "tasks",
+        keywords: ["antrean", "tugas", "operator"],
       },
       {
-        to: "/admin/reports",
-        label: "Laporan",
-        icon: BadgeCheck,
-        permission: "reports.view",
+        to: "/admin/chat",
+        label: "Chat Produk",
+        icon: MessagesSquare,
+        permission: "orders.view",
         available: true,
+        badgeKey: "chats",
+        keywords: ["pesan", "inbox", "cs"],
       },
       {
-        to: "/admin/settings/transactions",
-        label: "Pengaturan Transaksi",
-        icon: Settings,
-        permission: "settings.view",
-        available: true,
-      },
-      {
-        to: "/admin/settings/supplier",
-        label: "Supplier Lhie Store",
-        icon: Settings,
-        permission: "settings.manage",
-        available: true,
-      },
-    ],
-  },
-  {
-    // Layanan yang dijalankan operator platform (M-11: tidak di-seller-kan).
-    label: "Layanan Platform",
-    items: [
-      {
+        // Layanan yang dijalankan operator platform (M-11: tidak di-seller-kan).
         to: "/admin/pengerjaan",
         label: "Pengerjaan Jasa",
         icon: Hammer,
         permission: "orders.fulfill",
         available: true,
         badgeKey: "fulfillment",
+        keywords: ["fulfillment", "progres", "jasa"],
       },
       {
         to: "/admin/po",
@@ -269,18 +167,117 @@ export const adminNav: AdminNavGroup[] = [
         permission: "orders.view",
         available: true,
         badgeKey: "po",
+        keywords: ["preorder", "penawaran", "custom"],
       },
     ],
   },
   {
-    label: "Website",
+    label: "Marketplace & Katalog",
     items: [
       {
-        to: "/admin/settings/website",
-        label: "Pengaturan Website",
-        icon: Globe,
-        permission: "settings.website.view",
+        to: "/admin/produk",
+        label: "Produk Platform Store",
+        icon: Package,
+        permission: "products.view",
         available: true,
+        keywords: ["katalog", "digital", "stok"],
+      },
+      {
+        to: "/admin/layanan",
+        label: "Layanan Akademik",
+        icon: Wrench,
+        permission: "services.view",
+        available: true,
+        keywords: ["jasa", "paket", "akademik"],
+      },
+      {
+        to: "/admin/artikel",
+        label: "Artikel",
+        icon: BookOpen,
+        permission: "articles.view",
+        available: true,
+        keywords: ["blog", "panduan", "konten"],
+      },
+      {
+        to: "/admin/seller",
+        label: "Seller",
+        icon: Store,
+        permission: "sellers.view",
+        available: true,
+        badgeKey: "sellers",
+        keywords: ["toko", "mitra", "pengajuan"],
+      },
+      {
+        to: "/admin/seller/produk",
+        label: "Moderasi Produk",
+        icon: PackageSearch,
+        permission: "products.view",
+        available: true,
+        badgeKey: "productModeration",
+        keywords: ["review", "approve", "seller"],
+      },
+      {
+        to: "/admin/seller/jasa",
+        label: "Moderasi Jasa",
+        icon: Briefcase,
+        permission: "services.view",
+        available: true,
+        badgeKey: "serviceModeration",
+        keywords: ["komplain", "escrow", "jasa seller"],
+      },
+      {
+        to: "/admin/seller/laporan",
+        label: "Laporan Marketplace",
+        icon: LineChart,
+        permission: "sellers.view",
+        available: true,
+        keywords: ["performa", "seller", "komisi"],
+      },
+    ],
+  },
+  {
+    label: "Pengguna & Keamanan",
+    items: [
+      {
+        to: "/admin/pengguna",
+        label: "Pengguna & Peran",
+        icon: Users,
+        permission: "users.view",
+        available: true,
+        keywords: ["user", "akun", "role", "email"],
+      },
+      {
+        to: "/admin/izin",
+        label: "Matriks Izin",
+        icon: KeyRound,
+        permission: "permissions.view",
+        available: true,
+        keywords: ["rbac", "permission", "akses"],
+      },
+      {
+        to: "/admin/audit",
+        label: "Audit Log",
+        icon: FileClock,
+        permission: "audit_logs.view",
+        available: true,
+        keywords: ["riwayat", "diff", "log"],
+      },
+      {
+        to: "/admin/settings/security",
+        label: "Pusat Keamanan",
+        icon: ShieldCheck,
+        permission: "settings.view",
+        available: true,
+        badgeKey: "security",
+        keywords: ["security", "alert", "rls", "incident"],
+      },
+      {
+        to: "/admin/notifikasi",
+        label: "Kirim Notifikasi",
+        icon: BellRing,
+        permission: "notifications.broadcast",
+        available: true,
+        keywords: ["broadcast", "pengumuman", "push"],
       },
       {
         to: "/admin/jobs",
@@ -288,17 +285,58 @@ export const adminNav: AdminNavGroup[] = [
         icon: Timer,
         permission: "audit_logs.view",
         available: true,
+        keywords: ["cron", "scheduler", "worker"],
+      },
+    ],
+  },
+  {
+    label: "Pengaturan",
+    items: [
+      {
+        to: "/admin/settings/website",
+        label: "Pengaturan Website",
+        icon: Globe,
+        permission: "settings.website.view",
+        available: true,
+        keywords: ["branding", "seo", "banner", "sennpayy", "smtp"],
       },
       {
-        to: "/admin/notifikasi",
-        label: "Kirim Notifikasi",
-        icon: MessageSquareWarning,
-        permission: "notifications.broadcast",
+        to: "/admin/settings/transactions",
+        label: "Pengaturan Transaksi",
+        icon: SlidersHorizontal,
+        permission: "settings.view",
         available: true,
+        keywords: ["fee", "qris", "gateway", "pembayaran"],
+      },
+      {
+        to: "/admin/settings/supplier",
+        label: "Supplier Lhie Store",
+        icon: Boxes,
+        permission: "settings.manage",
+        available: true,
+        keywords: ["lhie", "reseller", "margin", "auto-buy"],
       },
     ],
   },
 ];
+
+export function findActiveAdminNav(
+  pathname: string,
+): { group: string; item: AdminNavItem } | null {
+  const clean = pathname.replace(/\/$/, "") || "/admin";
+  const matches: Array<{ group: string; item: AdminNavItem }> = [];
+  for (const group of adminNav) {
+    for (const item of group.items) {
+      if (!item.to || !item.available) continue;
+      const isMatch =
+        clean === item.to ||
+        (!item.exact && item.to !== "/admin" && clean.startsWith(`${item.to}/`));
+      if (isMatch) matches.push({ group: group.label, item });
+    }
+  }
+  matches.sort((a, b) => (b.item.to?.length ?? 0) - (a.item.to?.length ?? 0));
+  return matches[0] ?? null;
+}
 
 export const ROLE_LABELS: Record<string, string> = {
   customer: "Pelanggan",

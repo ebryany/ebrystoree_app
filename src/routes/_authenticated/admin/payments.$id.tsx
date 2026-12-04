@@ -33,12 +33,12 @@ import { formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/admin/payments/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Pembayaran — Admin Ebrystore" },
+      { title: "Detail Pembayaran | Admin Ebrystore" },
       {
         name: "description",
         content: "Verifikasi bukti transfer, tolak, atau minta unggah ulang pembayaran.",
       },
-      { property: "og:title", content: "Detail Pembayaran — Admin Ebrystore" },
+      { property: "og:title", content: "Detail Pembayaran | Admin Ebrystore" },
       {
         property: "og:description",
         content: "Rincian satu pembayaran Ebrystore beserta bukti dan riwayat verifikasi.",
@@ -124,10 +124,13 @@ function AdminPaymentDetail() {
     <div className="space-y-6">
       <AdminPageHeader
         title={p.payment_number}
-        crumb="Detail pembayaran"
+        crumbs={[
+          { label: "Pembayaran", to: "/admin/payments" },
+          { label: p.payment_number },
+        ]}
         description={`Order ${p.orders?.order_number ?? "-"}`}
         actions={
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11">
             <Link to="/admin/payments">Kembali</Link>
           </Button>
         }
@@ -175,14 +178,24 @@ function AdminPaymentDetail() {
                   <p className="mt-2 text-muted-foreground">“{proof.customer_note}”</p>
                 ) : null}
                 {proof.preview_url ? (
-                  <a
-                    href={proof.preview_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-block text-sm font-medium text-primary underline"
-                  >
-                    Buka bukti
-                  </a>
+                  <div className="mt-3 space-y-2">
+                    <div className="overflow-hidden rounded-lg border border-border bg-muted/40 p-2">
+                      <img
+                        src={proof.preview_url}
+                        alt={`Bukti pembayaran ${proof.original_filename}`}
+                        loading="lazy"
+                        className="max-h-72 w-auto rounded object-contain"
+                      />
+                    </div>
+                    <a
+                      href={proof.preview_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs font-semibold text-primary underline underline-offset-4"
+                    >
+                      Buka bukti ukuran penuh di tab baru
+                    </a>
+                  </div>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">Pratinjau tidak tersedia.</p>
                 )}
@@ -207,7 +220,7 @@ function AdminPaymentDetail() {
                 </div>
                 <p className="mt-1 text-muted-foreground">
                   {v.decision}
-                  {v.reason ? ` — ${v.reason}` : ""}
+                  {v.reason ? `: ${v.reason}` : ""}
                 </p>
               </li>
             ))}

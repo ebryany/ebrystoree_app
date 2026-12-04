@@ -248,7 +248,7 @@ function ModerationQueue() {
 
 function ModerationCard({
   listing,
-  index,
+  index: _index,
   reduced,
   canDecide,
   pending,
@@ -267,12 +267,12 @@ function ModerationCard({
 
   return (
     <motion.article
-      layout={!reduced}
-      initial={reduced ? false : { opacity: 0, y: 8 }}
+      layout={false}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
-      exit={reduced ? undefined : { opacity: 0, y: -8 }}
-      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], delay: reduced ? 0 : index * 0.04 }}
-      className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+      exit={reduced ? undefined : { opacity: 0 }}
+      transition={{ duration: 0.14 }}
+      className="rounded-xl border border-border bg-card p-4"
     >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1.5">

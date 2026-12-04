@@ -8,7 +8,6 @@ import {
   AdminError,
   AdminLoading,
   AdminPageHeader,
-  EmptyRow,
   ForbiddenState,
   useCan,
 } from "@/components/admin/admin-ui";
@@ -32,12 +31,12 @@ import { formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/admin/payouts/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Payout — Admin Ebrystore" },
+      { title: "Detail Payout | Admin Ebrystore" },
       {
         name: "description",
         content: "Review pengajuan penarikan seller, catat transfer manual, dan rekonsiliasi.",
       },
-      { property: "og:title", content: "Detail Payout — Admin Ebrystore" },
+      { property: "og:title", content: "Detail Payout | Admin Ebrystore" },
       { property: "og:description", content: "Rincian satu pengajuan penarikan saldo seller." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -154,10 +153,13 @@ function AdminPayoutDetail() {
     <div className="space-y-6">
       <AdminPageHeader
         title={w.withdrawal_number}
-        crumb="Detail payout"
+        crumbs={[
+          { label: "Payout Seller", to: "/admin/payouts" },
+          { label: w.withdrawal_number },
+        ]}
         description={`Toko ${w.stores?.name ?? "-"}`}
         actions={
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11">
             <Link to="/admin/payouts">Kembali</Link>
           </Button>
         }
@@ -271,12 +273,12 @@ function AdminPayoutDetail() {
                 disabled={!canProcess || note.trim().length < 5 || reconMutation.isPending}
                 onClick={() => reconMutation.mutate()}
               >
-                Status tak pasti — buka rekonsiliasi
+                Status tak pasti: buka rekonsiliasi
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
               Bila status transfer di bank belum pasti, jangan konfirmasi selesai dan jangan
-              mengulang transfer — buka rekonsiliasi.
+              mengulang transfer. Buka rekonsiliasi terlebih dahulu.
             </p>
           </div>
         ) : resolvable ? (
@@ -294,14 +296,14 @@ function AdminPayoutDetail() {
                 disabled={!canApprove || note.trim().length < 5 || resolveMutation.isPending}
                 onClick={() => resolveMutation.mutate("completed")}
               >
-                Transfer terkonfirmasi — selesai
+                Transfer terkonfirmasi (selesai)
               </Button>
               <Button
                 variant="destructive"
                 disabled={!canApprove || note.trim().length < 5 || resolveMutation.isPending}
                 onClick={() => resolveMutation.mutate("cancelled")}
               >
-                Dana tidak keluar — batalkan &amp; kembalikan saldo
+                Dana tidak keluar: batalkan &amp; kembalikan saldo
               </Button>
             </div>
           </div>
@@ -312,20 +314,20 @@ function AdminPayoutDetail() {
         )}
         {isOwnStore && (
           <p className="mt-3 text-xs text-destructive">
-            Pengaju adalah pemilik toko ini — database menolak pemrosesan payout toko sendiri.
+            Pengaju adalah pemilik toko ini. Database menolak pemrosesan payout toko sendiri.
           </p>
         )}
       </DetailCard>
 
       <DetailCard title="Timeline">
         {!(w.events ?? []).length ? (
-          <EmptyRow message="Belum ada event." />
+          <p className="text-sm text-muted-foreground">Belum ada event tercatat.</p>
         ) : (
-          <ol className="space-y-2 text-sm">
+          <ol className="divide-y divide-border/70 text-sm">
             {(w.events as any[]).map((ev) => (
-              <li key={ev.id} className="rounded-lg border border-border p-3">
+              <li key={ev.id} className="py-2.5 first:pt-0 last:pb-0">
                 <p className="font-medium">{ev.event_type.replace(/_/g, " ")}</p>
-                <p className="text-xs text-muted-foreground">{formatDateTime(ev.created_at)}</p>
+                <p className="text-xs text-muted-foreground tabular-nums">{formatDateTime(ev.created_at)}</p>
                 {ev.note && <p className="mt-1 text-xs text-muted-foreground">{ev.note}</p>}
               </li>
             ))}

@@ -576,12 +576,24 @@ export const getTransactionReport = createServerFn({ method: "GET" })
         .from("operator_assignments")
         .select("operator_id, status, completed_at, created_at")
         .gte("created_at", since);
-      const operatorPerf: Record<string, { total: number; completed: number }> = {};
+      const operatorPerf: Record<string, { total: number; completed: number; name?: string }> = {};
       for (const a of assignments ?? []) {
         const entry = operatorPerf[a.operator_id] ?? { total: 0, completed: 0 };
         entry.total += 1;
         if (a.completed_at) entry.completed += 1;
         operatorPerf[a.operator_id] = entry;
+      }
+      const operatorIds = Object.keys(operatorPerf);
+      if (operatorIds.length > 0) {
+        const { data: opProfiles } = await sb
+          .from("profiles")
+          .select("id, full_name, email")
+          .in("id", operatorIds);
+        for (const p of (opProfiles ?? []) as Array<{ id: string; full_name: string | null; email: string | null }>) {
+          if (operatorPerf[p.id]) {
+            operatorPerf[p.id].name = p.full_name?.trim() || p.email?.trim() || p.id;
+          }
+        }
       }
 
       const daily = new Map<string, { date: string; orders: number; revenue: number }>();

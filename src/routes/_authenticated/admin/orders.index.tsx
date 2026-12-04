@@ -2,8 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { motion, useReducedMotion } from "motion/react";
-import { ChevronDown, Download, GraduationCap, Package, Search, Store, Wallet } from "lucide-react";
+import { ChevronDown, Download, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -13,6 +12,7 @@ import {
   EmptyRow,
   ForbiddenState,
   Pager,
+  StatStrip,
   useCan,
 } from "@/components/admin/admin-ui";
 import { StoreChip, StatusBadge, formatDateTime } from "@/components/admin/tx-ui";
@@ -27,6 +27,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { listOrders } from "@/lib/admin-transaction.functions";
 import {
   ORDER_STATUS_LABEL,
@@ -37,15 +45,17 @@ import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/orders/")({
+  validateSearch: (search: Record<string, unknown>): { q?: string } =>
+    typeof search.q === "string" && search.q.trim() ? { q: search.q } : {},
   head: () => ({
     meta: [
-      { title: "Daftar Order — Admin Ebrystore" },
+      { title: "Daftar Order | Admin Ebrystore" },
       {
         name: "description",
         content:
           "Kelola order produk digital, jasa seller, dan pesanan akademik Ebrystore dalam satu papan kerja.",
       },
-      { property: "og:title", content: "Daftar Order — Admin Ebrystore" },
+      { property: "og:title", content: "Daftar Order | Admin Ebrystore" },
       {
         property: "og:description",
         content: "Pencarian, filter, dan tindak lanjut order Ebrystore.",
@@ -59,24 +69,13 @@ export const Route = createFileRoute("/_authenticated/admin/orders/")({
 
 const PAGE_SIZE = 15;
 
-/** Ikon jenis order: penanda cepat saat memindai daftar. */
-const TYPE_ICON: Record<string, typeof Package> = {
-  digital_product: Package,
-  service: GraduationCap,
-  marketplace_service: Store,
-};
-
-/**
- * Satu langkah berikutnya yang bisa dibaca admin dari baris tertutup.
- * Mengembalikan null bila order tidak menunggu tindakan.
- */
 function nextAction(order: any): { label: string; tone: "action" | "waiting" | "danger" } | null {
   const paymentStatus = order.payment?.status ?? null;
   if (order.status === "payment_under_review" || paymentStatus === "waiting_verification") {
     return { label: "Verifikasi pembayaran", tone: "action" };
   }
   if (order.status === "awaiting_payment") {
-    return { label: "Menunggu pembayaran pembeli", tone: "waiting" };
+    return { label: "Menunggu pembayaran", tone: "waiting" };
   }
   if (["refund_requested", "refund_processing"].includes(order.status)) {
     return { label: "Tinjau refund", tone: "danger" };
@@ -87,14 +86,14 @@ function nextAction(order: any): { label: string; tone: "action" | "waiting" | "
   if (order.order_type === "marketplace_service" && order.status === "paid") {
     return { label: "Pantau pengerjaan jasa", tone: "waiting" };
   }
-  if (order.status === "completed") return null;
   return null;
 }
 
 function AdminOrders() {
   const canView = useCan("orders.view");
   const canExport = useCan("reports.export");
-  const [search, setSearch] = useState("");
+  const routeSearch = Route.useSearch();
+  const [search, setSearch] = useState(routeSearch.q ?? "");
   const [status, setStatus] = useState("all");
   const [type, setType] = useState("all");
   const [paymentStatus, setPaymentStatus] = useState("all");
@@ -103,7 +102,6 @@ function AdminOrders() {
   const [sort, setSort] = useState<"newest" | "oldest" | "amount_desc" | "amount_asc">("newest");
   const [page, setPage] = useState(1);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const reduced = useReducedMotion();
 
   const fetchOrders = useServerFn(listOrders);
   const { data, isPending, error } = useQuery({
@@ -119,9 +117,8 @@ function AdminOrders() {
     enabled: canView,
   });
 
-  // Ringkasan kerja dihitung dari data halaman ini; tidak ada angka karangan.
-  // Dihitung sebelum early return supaya urutan hook selalu sama.
   const items = useMemo<any[]>(() => (data as any)?.items ?? [], [data]);
+  const totalCount = Number((data as any)?.total ?? 0);
 
   const summary = useMemo(() => {
     const needsVerification = items.filter(
@@ -134,8 +131,7 @@ function AdminOrders() {
     const refundActive = items.filter((o: any) =>
       ["refund_requested", "refund_processing", "disputed"].includes(o.status),
     ).length;
-    const completed = items.filter((o: any) => o.status === "completed").length;
-    return { needsVerification, inProgress, refundActive, completed };
+    return { needsVerification, inProgress, refundActive };
   }, [items]);
 
   if (!canView) return <ForbiddenState permission="orders.view" />;
@@ -154,7 +150,7 @@ function AdminOrders() {
       o.created_at,
     ]);
     const csv = [header, ...rows]
-      .map((r) => r.map((c: unknown) => `"${String(c ?? "")}"`).join(","))
+      .map((r) => r.map((c: unknown) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))
       .join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
@@ -162,7 +158,7 @@ function AdminOrders() {
     a.download = `orders-halaman-${page}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("CSV halaman ini diunduh.");
+    toast.success(`CSV halaman ${page} (${items.length} baris) diunduh.`);
   };
 
   const reset = (fn: () => void) => {
@@ -171,45 +167,52 @@ function AdminOrders() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AdminPageHeader
         title="Order"
         crumb="Order"
         description="Papan kerja order: produk digital, jasa seller, dan pesanan akademik."
         actions={
           canExport ? (
-            <Button variant="outline" size="sm" className="min-h-10" onClick={exportCsv}>
+            <Button variant="outline" size="sm" className="min-h-11" onClick={exportCsv}>
               <Download className="size-4" aria-hidden="true" /> Ekspor CSV
             </Button>
           ) : null
         }
       />
 
-      {/* Ringkasan kerja: angka yang membantu memutuskan, bukan hiasan. */}
       {data ? (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(
-            [
-              ["Perlu verifikasi", summary.needsVerification, "text-warning-foreground"],
-              ["Sedang berjalan", summary.inProgress, "text-accent"],
-              ["Refund/sengketa", summary.refundActive, "text-destructive"],
-              ["Selesai (halaman ini)", summary.completed, "text-success"],
-            ] as const
-          ).map(([label, value, tone]) => (
-            <div key={label} className="rounded-xl border border-border bg-card px-3 py-2.5">
-              <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
-              <dd className={cn("mt-0.5 text-lg font-bold tabular-nums", tone)}>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <StatStrip
+          items={[
+            {
+              label: "Total cocok filter",
+              value: totalCount.toLocaleString("id-ID"),
+              hint: `Halaman ${page}`,
+            },
+            {
+              label: "Perlu verifikasi (halaman)",
+              value: summary.needsVerification,
+              tone: summary.needsVerification > 0 ? "warning" : "neutral",
+            },
+            {
+              label: "Sedang berjalan (halaman)",
+              value: summary.inProgress,
+              tone: "accent",
+            },
+            {
+              label: "Refund / sengketa (halaman)",
+              value: summary.refundActive,
+              tone: summary.refundActive > 0 ? "danger" : "neutral",
+            },
+          ]}
+        />
       ) : null}
 
-      {/* Filter utama: pencarian dan dua penyaring yang paling sering dipakai. */}
       <div className="space-y-3 rounded-xl border border-border bg-card p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
             <Label htmlFor="order-search">Cari nomor order</Label>
-            <div className="relative">
+            <div className="relative mt-1">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -226,7 +229,7 @@ function AdminOrders() {
           <div>
             <Label htmlFor="order-type">Jenis order</Label>
             <Select value={type} onValueChange={(v) => reset(() => setType(v))}>
-              <SelectTrigger id="order-type" className="min-h-11">
+              <SelectTrigger id="order-type" className="mt-1 min-h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -240,7 +243,7 @@ function AdminOrders() {
           <div>
             <Label htmlFor="order-status">Status order</Label>
             <Select value={status} onValueChange={(v) => reset(() => setStatus(v))}>
-              <SelectTrigger id="order-status" className="min-h-11">
+              <SelectTrigger id="order-status" className="mt-1 min-h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -259,7 +262,7 @@ function AdminOrders() {
           type="button"
           onClick={() => setAdvancedOpen((prev) => !prev)}
           aria-expanded={advancedOpen}
-          className="flex min-h-10 items-center gap-1.5 rounded-lg text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronDown
             className={cn("size-4 transition-transform", advancedOpen && "rotate-180")}
@@ -269,11 +272,11 @@ function AdminOrders() {
         </button>
 
         {advancedOpen ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 border-t border-border/70 pt-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <Label htmlFor="order-payment">Status pembayaran</Label>
               <Select value={paymentStatus} onValueChange={(v) => reset(() => setPaymentStatus(v))}>
-                <SelectTrigger id="order-payment" className="min-h-11">
+                <SelectTrigger id="order-payment" className="mt-1 min-h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -292,7 +295,7 @@ function AdminOrders() {
                 id="order-from"
                 type="date"
                 value={from}
-                className="min-h-11"
+                className="mt-1 min-h-11"
                 onChange={(e) => reset(() => setFrom(e.target.value))}
               />
             </div>
@@ -302,14 +305,14 @@ function AdminOrders() {
                 id="order-to"
                 type="date"
                 value={to}
-                className="min-h-11"
+                className="mt-1 min-h-11"
                 onChange={(e) => reset(() => setTo(e.target.value))}
               />
             </div>
             <div>
               <Label htmlFor="order-sort">Urutkan</Label>
               <Select value={sort} onValueChange={(v) => reset(() => setSort(v as typeof sort))}>
-                <SelectTrigger id="order-sort" className="min-h-11">
+                <SelectTrigger id="order-sort" className="mt-1 min-h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -332,31 +335,17 @@ function AdminOrders() {
         <EmptyRow message="Belum ada order yang cocok dengan filter ini." />
       ) : (
         <>
-          <ul aria-label="Daftar order" className="space-y-2">
-            {items.map((o: any, index: number) => {
-              const Icon = TYPE_ICON[o.order_type] ?? Package;
+          {/* Mobile clean cards */}
+          <ul aria-label="Daftar order" className="space-y-2 md:hidden">
+            {items.map((o: any) => {
               const next = nextAction(o);
-              const initial =
-                String(o.customer?.full_name ?? o.customer?.email ?? "?")
-                  .trim()
-                  .charAt(0)
-                  .toUpperCase() || "?";
               return (
-                <motion.li
-                  key={o.id}
-                  initial={reduced ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.16,
-                    ease: [0.16, 1, 0.3, 1],
-                    delay: reduced ? 0 : index * 0.02,
-                  }}
-                >
+                <li key={o.id}>
                   <Link
                     to="/admin/orders/$id"
                     params={{ id: o.id }}
                     className={cn(
-                      "block min-w-0 rounded-xl border bg-card px-4 py-3.5 transition-colors hover:border-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+                      "block min-w-0 rounded-xl border bg-card px-4 py-3.5 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       next?.tone === "action"
                         ? "border-warning/50"
                         : next?.tone === "danger"
@@ -365,51 +354,35 @@ function AdminOrders() {
                     )}
                     aria-label={`Order ${o.order_number}`}
                   >
-                    {/* Baris atas: identitas dan nilai. */}
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-start gap-2.5">
-                        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-surface-selected text-accent">
-                          <Icon className="size-4" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="break-all font-mono text-xs font-semibold">
-                            {o.order_number}
-                          </p>
-                          <p className="mt-0.5 truncate text-sm font-medium">
-                            {ORDER_TYPE_LABEL[o.order_type] ?? o.order_type}
-                          </p>
-                        </div>
+                      <div className="min-w-0">
+                        <p className="break-all font-mono text-xs font-semibold">{o.order_number}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {ORDER_TYPE_LABEL[o.order_type] ?? o.order_type}
+                        </p>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         <StatusBadge value={o.status} />
-                        <span className="text-sm font-bold tabular-nums text-price">
+                        <span className="font-mono text-sm font-bold tabular-nums">
                           {formatRupiah(Number(o.total))}
                         </span>
                       </div>
                     </div>
 
-                    {/* Baris tengah: pembeli, toko, waktu. */}
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className="grid size-5 place-items-center rounded-full bg-surface-selected text-[10px] font-bold text-accent"
-                          aria-hidden="true"
-                        >
-                          {initial}
-                        </span>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                      <span className="truncate font-medium text-foreground">
                         {o.customer?.full_name ?? o.customer?.email ?? "Pembeli"}
                       </span>
                       <StoreChip name={o.storeName} />
                       <span className="tabular-nums">{formatDateTime(o.created_at)}</span>
                     </div>
 
-                    {/* Baris bawah: langkah berikutnya, bila ada. */}
                     {next ? (
                       <p
                         className={cn(
-                          "mt-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                          "mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
                           next.tone === "action"
-                            ? "border-warning/50 bg-warning/10 text-warning-foreground"
+                            ? "border-warning/50 bg-warning/10 text-warning-foreground dark:text-warning"
                             : next.tone === "danger"
                               ? "border-destructive/40 bg-destructive/5 text-destructive"
                               : "border-border bg-surface text-muted-foreground",
@@ -419,14 +392,93 @@ function AdminOrders() {
                       </p>
                     ) : null}
                   </Link>
-                </motion.li>
+                </li>
               );
             })}
           </ul>
+
+          {/* Desktop High-Density Table */}
+          <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Order</TableHead>
+                  <TableHead>Pembeli &amp; Toko</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Tindak lanjut</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Dibuat</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((o: any) => {
+                  const next = nextAction(o);
+                  return (
+                    <TableRow
+                      key={o.id}
+                      className={cn(
+                        next?.tone === "action" && "bg-warning/5 hover:bg-warning/10",
+                        next?.tone === "danger" && "bg-destructive/5 hover:bg-destructive/10",
+                      )}
+                    >
+                      <TableCell className="py-2.5">
+                        <Link
+                          to="/admin/orders/$id"
+                          params={{ id: o.id }}
+                          className="font-mono text-xs font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+                        >
+                          {o.order_number}
+                        </Link>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {ORDER_TYPE_LABEL[o.order_type] ?? o.order_type}
+                        </p>
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        <p className="max-w-48 truncate text-xs font-medium text-foreground">
+                          {o.customer?.full_name ?? o.customer?.email ?? "Pembeli"}
+                        </p>
+                        <div className="mt-0.5">
+                          <StoreChip name={o.storeName} />
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        <StatusBadge value={o.status} />
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        {next ? (
+                          <span
+                            className={cn(
+                              "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                              next.tone === "action"
+                                ? "border-warning/50 bg-warning/10 text-warning-foreground dark:text-warning"
+                                : next.tone === "danger"
+                                  ? "border-destructive/40 bg-destructive/5 text-destructive"
+                                  : "border-border bg-surface text-muted-foreground",
+                            )}
+                          >
+                            {next.label}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-2.5 text-right font-mono text-xs font-bold tabular-nums">
+                        {formatRupiah(Number(o.total))}
+                      </TableCell>
+                      <TableCell className="py-2.5 text-right text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(o.created_at)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
           <Pager
             page={page}
             pageSize={PAGE_SIZE}
-            total={(data as any)?.total ?? 0}
+            total={totalCount}
             onChange={setPage}
           />
         </>

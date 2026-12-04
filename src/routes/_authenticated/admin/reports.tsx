@@ -9,7 +9,6 @@ import {
   AdminError,
   AdminLoading,
   AdminPageHeader,
-  EmptyRow,
   ForbiddenState,
   useCan,
 } from "@/components/admin/admin-ui";
@@ -38,12 +37,12 @@ import { formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/admin/reports")({
   head: () => ({
     meta: [
-      { title: "Laporan Transaksi — Admin Ebrystore" },
+      { title: "Laporan Transaksi | Admin Ebrystore" },
       {
         name: "description",
         content: "Ringkasan order, pembayaran, refund, dan performa operator Ebrystore.",
       },
-      { property: "og:title", content: "Laporan Transaksi — Admin Ebrystore" },
+      { property: "og:title", content: "Laporan Transaksi | Admin Ebrystore" },
       { property: "og:description", content: "Laporan transaksi Ebrystore berbasis data nyata." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -132,7 +131,7 @@ function AdminReports() {
         description="Seluruh angka dihitung dari data transaksi nyata, tanpa data contoh."
         actions={
           canExport ? (
-            <Button variant="outline" size="sm" onClick={exportCsv}>
+            <Button variant="outline" size="sm" className="min-h-11" onClick={exportCsv}>
               <Download className="size-4" aria-hidden="true" /> Ekspor CSV
             </Button>
           ) : null
@@ -202,19 +201,23 @@ function AdminReports() {
         description="Area menampilkan nilai transaksi, garis menampilkan jumlah order per hari."
       >
         {!daily.length ? (
-          <EmptyRow message="Belum ada transaksi pada periode ini." />
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Belum ada transaksi pada periode ini.
+          </p>
         ) : (
           <RevenueTrendChart daily={daily} />
         )}
       </DetailCard>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <DetailCard
           title="Per jenis order"
-          description="Donut: proporsi nilai transaksi. Tabel: angka eksak per jenis."
+          description="Donut: proporsi nilai transaksi. Legenda: angka eksak per jenis."
         >
           {!typeData.length ? (
-            <EmptyRow message="Belum ada order pada periode ini." />
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Belum ada order pada periode ini.
+            </p>
           ) : (
             <div className="grid items-center gap-4 lg:grid-cols-2">
               <DonutChart data={typeData} centerLabel="Total pendapatan" currency legend={false} />
@@ -237,7 +240,9 @@ function AdminReports() {
           description="Donut: proporsi jumlah pembayaran. Legenda: angka eksak."
         >
           {!methodData.length ? (
-            <EmptyRow message="Belum ada pembayaran pada periode ini." />
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Belum ada pembayaran pada periode ini.
+            </p>
           ) : (
             <div className="grid items-center gap-4 lg:grid-cols-2">
               <DonutChart
@@ -269,26 +274,30 @@ function AdminReports() {
         description="Jumlah order pada tiap status periode terpilih."
       >
         {!statusData.length ? (
-          <EmptyRow message="Belum ada order pada periode ini." />
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Belum ada order pada periode ini.
+          </p>
         ) : (
           <StatusBarChart data={statusData} showValues />
         )}
       </DetailCard>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <DetailCard
           title="Performa operator"
           description="Berdasarkan penugasan pada periode terpilih."
         >
           {!Object.keys(r.operatorPerf ?? {}).length ? (
-            <EmptyRow message="Belum ada penugasan operator." />
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Belum ada penugasan operator.
+            </p>
           ) : (
             <ul className="space-y-3">
               {Object.entries(r.operatorPerf).map(([k, v]: [string, any]) => (
                 <li key={k} className="min-w-0">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="truncate font-mono text-xs" title={k}>
-                      {k}
+                    <span className="truncate text-sm font-medium text-foreground" title={k}>
+                      {v.name ?? `Operator ${k.slice(0, 8)}`}
                     </span>
                     <span className="shrink-0 text-sm font-medium tabular-nums">
                       {v.completed}/{v.total} selesai
@@ -307,7 +316,9 @@ function AdminReports() {
 
         <DetailCard title="Transaksi harian">
           {!r.daily?.length ? (
-            <EmptyRow message="Belum ada transaksi pada periode ini." />
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Belum ada transaksi pada periode ini.
+            </p>
           ) : (
             <div className="max-h-80 overflow-y-auto">
               <Table>

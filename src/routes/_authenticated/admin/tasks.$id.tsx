@@ -16,9 +16,9 @@ import { TASK_TYPE_LABEL } from "@/lib/transaction-labels";
 export const Route = createFileRoute("/_authenticated/admin/tasks/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Task — Admin Ebrystore" },
+      { title: "Detail Task | Admin Ebrystore" },
       { name: "description", content: "Rincian task operasional Ebrystore beserta sumber dan riwayatnya." },
-      { property: "og:title", content: "Detail Task — Admin Ebrystore" },
+      { property: "og:title", content: "Detail Task | Admin Ebrystore" },
       { property: "og:description", content: "Kelola satu task operasional Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -84,10 +84,13 @@ function AdminTaskDetail() {
     <div className="space-y-6">
       <AdminPageHeader
         title={t.title}
-        crumb="Detail task"
+        crumbs={[
+          { label: "Task Operasional", to: "/admin/tasks" },
+          { label: t.task_number },
+        ]}
         description={`${t.task_number} · ${TASK_TYPE_LABEL[t.task_type] ?? t.task_type}`}
         actions={
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11">
             <Link to="/admin/tasks">Kembali</Link>
           </Button>
         }

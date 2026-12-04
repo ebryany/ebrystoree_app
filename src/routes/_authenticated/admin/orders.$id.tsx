@@ -32,12 +32,12 @@ import { formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/admin/orders/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Order — Admin Ebrystore" },
+      { title: "Detail Order | Admin Ebrystore" },
       {
         name: "description",
         content: "Detail order Ebrystore: item, invoice, pembayaran, timeline, dan audit.",
       },
-      { property: "og:title", content: "Detail Order — Admin Ebrystore" },
+      { property: "og:title", content: "Detail Order | Admin Ebrystore" },
       { property: "og:description", content: "Rincian lengkap satu order Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -96,10 +96,13 @@ function AdminOrderDetail() {
     <div className="space-y-6">
       <AdminPageHeader
         title={order.order_number}
-        crumb="Detail order"
+        crumbs={[
+          { label: "Order", to: "/admin/orders" },
+          { label: order.order_number },
+        ]}
         description={`${ORDER_TYPE_LABEL[order.order_type] ?? order.order_type} · dibuat ${formatDateTime(order.created_at)}`}
         actions={
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11">
             <Link to="/admin/orders">Kembali</Link>
           </Button>
         }

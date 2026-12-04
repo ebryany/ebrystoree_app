@@ -6,9 +6,9 @@ import { PoThread } from "@/components/po/po-thread";
 export const Route = createFileRoute("/_authenticated/admin/po/$id")({
   head: () => ({
     meta: [
-      { title: "Detail PO Custom — Admin Ebrystore" },
+      { title: "Detail PO Custom | Admin Ebrystore" },
       { name: "description", content: "Kelola penawaran, verifikasi pembayaran, dan kirim hasil permintaan custom." },
-      { property: "og:title", content: "Detail PO Custom — Admin Ebrystore" },
+      { property: "og:title", content: "Detail PO Custom | Admin Ebrystore" },
       { property: "og:description", content: "Panel tim untuk permintaan produk custom." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

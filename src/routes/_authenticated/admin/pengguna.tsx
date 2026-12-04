@@ -36,19 +36,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ROLE_LABELS } from "@/lib/admin-nav";
 import { changeUserRole, listAdminUsers } from "@/lib/admin.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/pengguna")({
+  validateSearch: (search: Record<string, unknown>): { q?: string } =>
+    typeof search.q === "string" && search.q.trim() ? { q: search.q } : {},
   head: () => ({
     meta: [
-      { title: "Pengguna & Peran — Admin Ebrystore" },
+      { title: "Pengguna & Peran | Admin Ebrystore" },
       {
         name: "description",
         content: "Cari pengguna, lihat peran, serta beri atau cabut peran dengan audit penuh.",
       },
-      { property: "og:title", content: "Pengguna & Peran — Admin Ebrystore" },
+      { property: "og:title", content: "Pengguna & Peran | Admin Ebrystore" },
       { property: "og:description", content: "Manajemen pengguna dan peran Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -57,10 +67,9 @@ export const Route = createFileRoute("/_authenticated/admin/pengguna")({
   component: AdminPengguna,
 });
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 15;
 const ROLES = ["customer", "operator", "support", "finance", "admin", "super_admin"] as const;
 
-/** Warna peran: staf ditonjolkan, pelanggan netral. */
 function roleClass(role: string) {
   if (role === "super_admin") return "border-foreground bg-foreground text-background";
   if (role === "admin") return "border-accent/40 bg-accent/10 text-accent";
@@ -78,15 +87,15 @@ type PendingChange = {
 function AdminPengguna() {
   const qc = useQueryClient();
   const canManage = useCan("roles.manage");
+  const routeSearch = Route.useSearch();
 
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState(routeSearch.q ?? "");
+  const [search, setSearch] = useState(routeSearch.q ?? "");
   const [role, setRole] = useState<string>("all");
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [draftRole, setDraftRole] = useState<Record<string, string>>({});
 
-  // Debounce agar tidak memanggil server di setiap ketukan.
   useEffect(() => {
     const t = setTimeout(() => {
       setSearch(searchInput.trim().slice(0, 120));
@@ -127,25 +136,28 @@ function AdminPengguna() {
         description="Cari berdasarkan nama atau email, lalu kelola peran. Semua perubahan tercatat di audit log."
       />
 
-      <SearchField
-        id="user-search"
-        label="Cari pengguna"
-        value={searchInput}
-        onChange={setSearchInput}
-        placeholder="Cari nama atau email…"
-      />
-      <StatusTabs
-        label="Filter peran"
-        value={role}
-        onChange={(v) => {
-          setRole(v);
-          setPage(1);
-        }}
-        options={[
-          { value: "all", label: "Semua" },
-          ...ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] ?? r })),
-        ]}
-      />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <StatusTabs
+          label="Filter peran"
+          value={role}
+          onChange={(v) => {
+            setRole(v);
+            setPage(1);
+          }}
+          options={[
+            { value: "all", label: "Semua" },
+            ...ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] ?? r })),
+          ]}
+        />
+        <SearchField
+          id="user-search"
+          label="Cari pengguna"
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Cari nama atau email…"
+          className="lg:w-72"
+        />
+      </div>
 
       {isPending ? (
         <AdminLoading />
@@ -159,7 +171,8 @@ function AdminPengguna() {
         <EmptyRow message="Tidak ada pengguna yang cocok." />
       ) : (
         <>
-          <ul className="space-y-2" aria-label="Daftar pengguna">
+          {/* Mobile cards */}
+          <ul className="space-y-2 md:hidden" aria-label="Daftar pengguna">
             {data.items.map((u: any) => {
               const label = u.email ?? u.userId;
               const available = ROLES.filter((r) => !u.roles.includes(r));
@@ -167,10 +180,10 @@ function AdminPengguna() {
               return (
                 <li
                   key={u.userId}
-                  className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 lg:flex-row lg:items-center"
+                  className="space-y-3 rounded-xl border border-border bg-card p-4"
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <Initial name={u.fullName ?? u.email} className="size-10" />
+                  <div className="flex min-w-0 items-start gap-3">
+                    <Initial name={u.fullName ?? u.email} className="size-9" />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate font-semibold">
                         <span className="truncate">{u.fullName ?? "(tanpa nama)"}</span>
@@ -189,11 +202,7 @@ function AdminPengguna() {
                             {u.phone}
                           </span>
                         ) : null}
-                        <span className="tabular-nums">
-                          Bergabung {formatDateTime(u.createdAt)}
-                        </span>
                       </div>
-
                       <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Peran">
                         {u.roles.length === 0 ? (
                           <li className="text-xs text-muted-foreground">Belum punya peran</li>
@@ -212,7 +221,7 @@ function AdminPengguna() {
                                 <button
                                   type="button"
                                   aria-label={`Cabut peran ${ROLE_LABELS[r] ?? r} dari ${label}`}
-                                  className="grid size-8 place-items-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                                  className="grid size-9 place-items-center rounded-full opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   onClick={() =>
                                     setPending({
                                       userId: u.userId,
@@ -233,7 +242,7 @@ function AdminPengguna() {
                   </div>
 
                   {canManage && available.length > 0 ? (
-                    <div className="flex gap-2 lg:w-64 lg:shrink-0">
+                    <div className="flex gap-2">
                       <Select
                         value={draftRole[u.userId] ?? ""}
                         onValueChange={(v) => setDraftRole({ ...draftRole, [u.userId]: v })}
@@ -274,6 +283,138 @@ function AdminPengguna() {
               );
             })}
           </ul>
+
+          {/* Desktop High-Density Table */}
+          <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Pengguna</TableHead>
+                  <TableHead>Kontak</TableHead>
+                  <TableHead>Peran Aktif</TableHead>
+                  <TableHead>Bergabung</TableHead>
+                  {canManage ? <TableHead className="text-right">Kelola Peran</TableHead> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.items.map((u: any) => {
+                  const label = u.email ?? u.userId;
+                  const available = ROLES.filter((r) => !u.roles.includes(r));
+                  const isStaff = u.roles.some((r: string) => r !== "customer");
+                  return (
+                    <TableRow key={u.userId}>
+                      <TableCell className="py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <Initial name={u.fullName ?? u.email} className="size-8 text-xs" />
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 truncate text-sm font-medium">
+                              <span className="truncate">{u.fullName ?? "(tanpa nama)"}</span>
+                              {isStaff ? (
+                                <ShieldCheck
+                                  className="size-3.5 shrink-0 text-accent"
+                                  aria-label="Staf"
+                                />
+                              ) : null}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-2.5 text-xs text-muted-foreground">
+                        <p className="max-w-52 truncate text-foreground">{u.email ?? u.userId}</p>
+                        {u.phone ? <p className="tabular-nums">{u.phone}</p> : null}
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {u.roles.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">-</span>
+                          ) : (
+                            u.roles.map((r: string) => (
+                              <span
+                                key={r}
+                                className={cn(
+                                  "inline-flex items-center rounded-full border text-[11px] font-semibold",
+                                  roleClass(r),
+                                  canManage ? "py-0 pl-2.5 pr-0.5" : "px-2.5 py-0.5",
+                                )}
+                              >
+                                {ROLE_LABELS[r] ?? r}
+                                {canManage ? (
+                                  <button
+                                    type="button"
+                                    aria-label={`Cabut peran ${ROLE_LABELS[r] ?? r} dari ${label}`}
+                                    className="grid size-7 place-items-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    onClick={() =>
+                                      setPending({
+                                        userId: u.userId,
+                                        label,
+                                        role: r,
+                                        action: "remove",
+                                      })
+                                    }
+                                  >
+                                    <X className="size-3" aria-hidden="true" />
+                                  </button>
+                                ) : null}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-2.5 text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(u.createdAt)}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="py-2.5 text-right">
+                          {available.length > 0 ? (
+                            <div className="ml-auto flex w-56 items-center gap-1.5">
+                              <Select
+                                value={draftRole[u.userId] ?? ""}
+                                onValueChange={(v) => setDraftRole({ ...draftRole, [u.userId]: v })}
+                              >
+                                <SelectTrigger
+                                  className="h-9 min-w-0 flex-1 text-xs"
+                                  aria-label={`Pilih peran untuk ${label}`}
+                                >
+                                  <SelectValue placeholder="Tambah peran" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {available.map((r) => (
+                                    <SelectItem key={r} value={r}>
+                                      {ROLE_LABELS[r]}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-9 shrink-0"
+                                disabled={!draftRole[u.userId]}
+                                onClick={() =>
+                                  setPending({
+                                    userId: u.userId,
+                                    label,
+                                    role: draftRole[u.userId]!,
+                                    action: "assign",
+                                  })
+                                }
+                              >
+                                <Plus className="size-3.5" aria-hidden="true" />
+                                Beri
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Lengkap</span>
+                          )}
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
           <Pager page={page} pageSize={PAGE_SIZE} total={data.total} onChange={setPage} />
         </>
       )}
@@ -292,16 +433,16 @@ function AdminPengguna() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
             <AlertDialogAction
-              className={
+              className={cn(
+                "min-h-11",
                 pending?.action === "remove"
                   ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  : undefined
-              }
+                  : undefined,
+              )}
               disabled={mutation.isPending}
               onClick={(e) => {
-                // Tahan dialog sampai server menjawab, supaya error tetap terlihat konteksnya.
                 e.preventDefault();
                 if (pending)
                   mutation.mutate({

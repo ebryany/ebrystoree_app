@@ -140,7 +140,7 @@ export function ImageUploader({
             {busy ? "Mengunggah…" : "Klik atau seret gambar ke sini"}
           </span>
           <span className="text-xs text-muted-foreground">
-            {hint ?? "JPG, PNG, WEBP, atau AVIF — maksimal 3 MB"}
+            {hint ?? "JPG, PNG, WEBP, atau AVIF, maksimal 3 MB"}
           </span>
         </button>
       )}

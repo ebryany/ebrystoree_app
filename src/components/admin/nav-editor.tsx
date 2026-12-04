@@ -123,8 +123,8 @@ export function NavEditor({
                       URL tidak aman atau kosong.
                     </p>
                   ) : unknownRoute ? (
-                    <p id={`nav-url-help-${index}`} className="mt-1 text-xs text-amber-600">
-                      Route ini belum dikenal aplikasi — periksa sebelum diaktifkan.
+                    <p id={`nav-url-help-${index}`} className="mt-1 text-xs text-warning-foreground dark:text-warning">
+                      Route ini belum dikenal aplikasi. Periksa sebelum diaktifkan.
                     </p>
                   ) : null}
                 </div>
@@ -168,6 +168,7 @@ export function NavEditor({
                     type="button"
                     size="icon"
                     variant="ghost"
+                    className="min-h-10 min-w-10"
                     disabled={disabled || position === 0}
                     onClick={() => move(position, -1)}
                     aria-label={`Naikkan ${item.label}`}
@@ -178,6 +179,7 @@ export function NavEditor({
                     type="button"
                     size="icon"
                     variant="ghost"
+                    className="min-h-10 min-w-10"
                     disabled={disabled || position === scoped.length - 1}
                     onClick={() => move(position, 1)}
                     aria-label={`Turunkan ${item.label}`}
@@ -188,6 +190,7 @@ export function NavEditor({
                     type="button"
                     size="icon"
                     variant="ghost"
+                    className="min-h-10 min-w-10"
                     disabled={disabled || protectedItem}
                     onClick={() => onChange(items.filter((_, i) => i !== index))}
                     aria-label={`Hapus ${item.label}`}
@@ -197,7 +200,7 @@ export function NavEditor({
                 </div>
               </div>
               {protectedItem ? (
-                <p className="mt-2 text-xs text-muted-foreground">Link legal wajib — tidak dapat dihapus atau dinonaktifkan.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Link legal wajib, tidak dapat dihapus atau dinonaktifkan.</p>
               ) : null}
             </li>
           );

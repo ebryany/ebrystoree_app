@@ -4,7 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw, Search } from "lucide-react";
 
-import { AdminError, AdminLoading, ForbiddenState, useCan } from "@/components/admin/admin-ui";
+import {
+  AdminError,
+  AdminLoading,
+  AdminPageHeader,
+  ForbiddenState,
+  useCan,
+} from "@/components/admin/admin-ui";
 import { formatDateTime } from "@/components/admin/tx-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -233,53 +239,35 @@ function AdminMarketplaceReport() {
   if (data && "forbidden" in data) return <ForbiddenState permission={data.permission} />;
   return (
     <div className="space-y-6">
-      <header>
-        <nav
-          aria-label="Breadcrumb laporan"
-          className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          <Link
-            to="/admin"
-            className={`inline-flex min-h-11 items-center hover:text-foreground ${focus}`}
-          >
-            Admin
-          </Link>
-          <span aria-hidden="true">/</span>
-          <Link
-            to="/admin/seller"
-            className={`inline-flex min-h-11 items-center hover:text-foreground ${focus}`}
-          >
-            Seller
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Laporan marketplace</span>
-        </nav>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-              Laporan Marketplace
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Pantau penjualan, kondisi toko, dan performa seller dalam satu laporan.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            className="min-h-11 bg-card"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-          >
-            <RefreshCw className="size-4" aria-hidden="true" />
-            {isFetching ? "Memperbarui…" : "Perbarui laporan"}
-          </Button>
-        </div>
-        <div className="mt-4 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+      <div className="space-y-2">
+        <AdminPageHeader
+          title="Laporan Marketplace"
+          crumbs={[
+            { label: "Seller", to: "/admin/seller" },
+            { label: "Laporan marketplace" },
+          ]}
+          description="Pantau penjualan, kondisi toko, dan performa seller dalam satu laporan."
+          actions={
+            <Button
+              variant="outline"
+              className="min-h-11 bg-card"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw className="size-4" aria-hidden="true" />
+              {isFetching ? "Memperbarui…" : "Perbarui laporan"}
+            </Button>
+          }
+        />
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
           <p>Seluruh periode. Tidak ada filter tanggal; transaksi uji belum dikecualikan.</p>
           {dataUpdatedAt > 0 && report && !report.error ? (
-            <p>Diperbarui {formatDateTime(new Date(dataUpdatedAt).toISOString())}</p>
+            <p className="tabular-nums">
+              Diperbarui {formatDateTime(new Date(dataUpdatedAt).toISOString())}
+            </p>
           ) : null}
         </div>
-      </header>
+      </div>
       {isPending ? (
         <AdminLoading label="Memuat penjualan, kondisi toko, dan performa seller…" />
       ) : error || report?.error || !overview ? (

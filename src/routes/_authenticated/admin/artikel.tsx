@@ -38,9 +38,9 @@ import { deleteArticle, listAdminArticles, saveArticle, setArticleStatus } from 
 export const Route = createFileRoute("/_authenticated/admin/artikel")({
   head: () => ({
     meta: [
-      { title: "Kelola Artikel — Admin Ebrystore" },
+      { title: "Kelola Artikel | Admin Ebrystore" },
       { name: "description", content: "Tulis, terbitkan, dan kelola artikel panduan Ebrystore." },
-      { property: "og:title", content: "Kelola Artikel — Admin Ebrystore" },
+      { property: "og:title", content: "Kelola Artikel | Admin Ebrystore" },
       { property: "og:description", content: "Manajemen artikel dan panduan Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -235,13 +235,13 @@ function AdminArtikel() {
                         {STATUS_LABEL[item.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {item.published_at ? new Date(item.published_at).toLocaleDateString("id-ID") : "—"}
+                    <TableCell className="text-sm text-muted-foreground tabular-nums">
+                      {item.published_at ? new Date(item.published_at).toLocaleDateString("id-ID") : "-"}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         {item.status === "published" ? (
-                          <Button asChild size="icon" variant="ghost" title="Lihat publik">
+                          <Button asChild size="icon" variant="ghost" className="min-h-10 min-w-10" title="Lihat publik">
                             <Link to="/artikel/$slug" params={{ slug: item.slug }} target="_blank">
                               <ExternalLink className="size-4" aria-hidden="true" />
                             </Link>
@@ -252,6 +252,7 @@ function AdminArtikel() {
                             <Button
                               size="icon"
                               variant="ghost"
+                              className="min-h-10 min-w-10"
                               title={item.status === "published" ? "Jadikan draf" : "Terbitkan"}
                               onClick={() =>
                                 statusMutation.mutate({
@@ -269,6 +270,7 @@ function AdminArtikel() {
                             <Button
                               size="icon"
                               variant="ghost"
+                              className="min-h-10 min-w-10"
                               title="Ubah"
                               onClick={() =>
                                 setForm({

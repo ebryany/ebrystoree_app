@@ -39,8 +39,8 @@ const STATUS_META: Record<
   { label: string; dot: string }
 > = {
   subscribed: { label: "Live", dot: "bg-success" },
-  connecting: { label: "Menghubungkan…", dot: "bg-amber-500" },
-  reconnecting: { label: "Menyambung ulang…", dot: "bg-amber-500 animate-pulse" },
+  connecting: { label: "Menghubungkan…", dot: "bg-warning" },
+  reconnecting: { label: "Menyambung ulang…", dot: "bg-warning" },
   error: { label: "Terputus (Sinkronisasi manual)", dot: "bg-destructive" },
   offline: { label: "Offline", dot: "bg-muted-foreground" },
 };
@@ -48,7 +48,7 @@ const STATUS_META: Record<
 const TONE_WRAP: Record<AdminSellerNotificationTone, string> = {
   accent: "bg-surface-selected text-accent border border-accent/20",
   success: "bg-success/12 text-success border border-success/20",
-  warning: "bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25",
+  warning: "bg-warning/15 text-warning-foreground dark:text-warning border border-warning/30",
   danger: "bg-destructive/10 text-destructive border border-destructive/20",
   neutral: "bg-muted text-muted-foreground border border-border",
 };
@@ -84,7 +84,6 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
     forbidden,
     error,
     connectionStatus,
-    pulse,
     soundEnabled,
     toggleSound,
     refetch,
@@ -132,13 +131,7 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
             )}
           >
             <span className="relative inline-flex items-center">
-              <Bell
-                className={cn(
-                  "size-4 text-accent transition-transform motion-reduce:animate-none",
-                  pulse && "animate-bounce",
-                )}
-                aria-hidden="true"
-              />
+              <Bell className="size-4 text-accent" aria-hidden="true" />
               <span
                 title={`Status realtime: ${statusInfo.label}`}
                 aria-hidden="true"
@@ -161,7 +154,7 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="w-[min(27rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border bg-card p-0 text-card-foreground shadow-xl"
+          className="w-[min(27rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-card p-0 text-card-foreground shadow-md"
         >
           {/* Header Panel */}
           <div className="border-b border-border bg-surface-selected/45 px-4 py-3">
@@ -188,7 +181,7 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8"
+                  className="min-h-10 min-w-10"
                   onClick={toggleSound}
                   aria-label={soundEnabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
                   title={soundEnabled ? "Suara aktif" : "Suara mati"}
@@ -203,7 +196,7 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8"
+                  className="min-h-10 min-w-10"
                   onClick={() => void refetch()}
                   disabled={isFetching}
                   aria-label="Segarkan notifikasi seller"
@@ -219,7 +212,7 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 gap-1 px-2 text-xs text-accent hover:bg-surface-selected hover:text-accent"
+                    className="min-h-10 gap-1 px-2.5 text-xs text-accent hover:bg-surface-selected hover:text-accent"
                     onClick={() => void markAllRead()}
                   >
                     <CheckCheck className="size-3.5" aria-hidden="true" />
@@ -246,9 +239,9 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
                     aria-pressed={active}
                     onClick={() => setFilter(f.key)}
                     className={cn(
-                      "inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
-                        ? "border-accent bg-accent text-accent-foreground"
+                        ? "border-foreground bg-foreground text-background"
                         : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
@@ -258,7 +251,7 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
                         className={cn(
                           "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
                           active
-                            ? "bg-accent-foreground/20 text-accent-foreground"
+                            ? "bg-background/20 text-background"
                             : "bg-muted text-foreground",
                         )}
                       >
@@ -308,7 +301,7 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
               </div>
             ) : items.length === 0 ? (
               <div className="px-4 py-10 text-center">
-                <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-surface-selected text-accent">
+                <div className="mx-auto grid size-11 place-items-center rounded-xl bg-surface-selected text-accent">
                   <Bell className="size-5" aria-hidden="true" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-foreground">

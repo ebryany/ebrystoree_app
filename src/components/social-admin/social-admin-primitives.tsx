@@ -93,14 +93,14 @@ export function SocialConfirmDialog({
         e.currentTarget.returnValue = "";
         onOpenChange(false);
       }}
-      className="m-auto w-[min(92vw,460px)] rounded-2xl border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-slate-950/50"
+      className="m-auto w-[min(92vw,460px)] rounded-xl border border-border bg-card p-0 text-foreground shadow-md backdrop:bg-foreground/45"
     >
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 id={titleId} className="font-display text-base font-bold text-foreground">
+            <h2 id={titleId} className="font-display text-base font-bold text-foreground">
               {title}
-            </h1>
+            </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
           </div>
           <button
@@ -218,9 +218,9 @@ export function SocialMigrationBanner({ pending }: { pending?: boolean }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-amber-300/80 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100"
+      className="flex items-start gap-3 rounded-xl border border-warning/50 bg-warning/10 px-4 py-3 text-xs text-warning-foreground dark:text-warning"
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-foreground dark:text-warning" aria-hidden="true" />
       <div className="min-w-0 leading-relaxed">
         <p className="font-semibold">
           Migrasi skema tata kelola sosial belum diterapkan ke database.
@@ -228,7 +228,7 @@ export function SocialMigrationBanner({ pending }: { pending?: boolean }) {
         <p className="mt-0.5 opacity-90">
           Beberapa fitur baru (status antrean laporan, verifikasi Centang Biru, sanksi sosial, dan
           aturan blokir) membutuhkan penerapan file{" "}
-          <code className="rounded bg-amber-200/70 px-1 py-0.5 font-mono text-[11px] dark:bg-amber-900/60">
+          <code className="rounded bg-warning/20 px-1 py-0.5 font-mono text-[11px]">
             supabase/migrations/20261202100000_social_super_admin_governance.sql
           </code>
           .
@@ -280,7 +280,7 @@ export function SocialStatCell({
           tone === "danger"
             ? "text-destructive"
             : tone === "warning"
-              ? "text-amber-600 dark:text-amber-400"
+              ? "text-warning-foreground dark:text-warning"
               : tone === "primary"
                 ? "text-primary"
                 : "text-foreground",

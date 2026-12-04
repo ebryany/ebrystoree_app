@@ -3,21 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  AlertTriangle,
-  BadgeCheck,
-  ChevronRight,
-  ClipboardList,
-  CreditCard,
-  Hand,
-  MessageSquareWarning,
-  Package,
-  Search as SearchIcon,
-  Store,
-  Undo2,
-  UserCog,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { AlertTriangle, BadgeCheck, ChevronRight, Hand } from "lucide-react";
 
 import {
   AdminError,
@@ -33,6 +19,7 @@ import {
 import { StatusBadge, formatDateTime } from "@/components/admin/tx-ui";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -40,6 +27,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { listTasks, updateTask } from "@/lib/admin-transaction.functions";
 import { TASK_TYPE_LABEL } from "@/lib/transaction-labels";
 import { cn } from "@/lib/utils";
@@ -47,12 +42,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/admin/tasks/")({
   head: () => ({
     meta: [
-      { title: "Task Operasional — Admin Ebrystore" },
+      { title: "Task Operasional | Admin Ebrystore" },
       {
         name: "description",
         content: "Antrean pekerjaan operasional Ebrystore: verifikasi, penugasan, dan refund.",
       },
-      { property: "og:title", content: "Task Operasional — Admin Ebrystore" },
+      { property: "og:title", content: "Task Operasional | Admin Ebrystore" },
       { property: "og:description", content: "Kelola task operasional Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -80,22 +75,11 @@ const PRIORITY: Record<string, { label: string; className: string; rank: number 
   },
   high: {
     label: "Tinggi",
-    className: "border-warning/50 bg-warning/15 text-warning-foreground",
+    className: "border-warning/50 bg-warning/15 text-warning-foreground dark:text-warning",
     rank: 1,
   },
   normal: { label: "Normal", className: "border-border bg-muted text-muted-foreground", rank: 2 },
   low: { label: "Rendah", className: "border-border bg-card text-muted-foreground", rank: 3 },
-};
-
-const TYPE_ICON: Record<string, LucideIcon> = {
-  verify_payment: CreditCard,
-  assign_operator: UserCog,
-  review_refund: Undo2,
-  follow_up_customer_data: ClipboardList,
-  check_transaction: SearchIcon,
-  review_seller: Store,
-  review_product: Package,
-  review_service_complaint: MessageSquareWarning,
 };
 
 const ACTIVE = ["open", "in_progress", "blocked"];
@@ -107,6 +91,8 @@ function AdminTasks() {
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState("all");
   const [page, setPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const fetchTasks = useServerFn(listTasks);
   const update = useServerFn(updateTask);
@@ -135,7 +121,6 @@ function AdminTasks() {
     onError: (e: any) => toast.error(e?.message ?? "Gagal memperbarui task."),
   });
 
-  // Prioritas & pencarian berlaku pada halaman yang sedang dimuat (server memfilter status saja).
   const items = useMemo(() => {
     const all: any[] = (data as any)?.items ?? [];
     const q = search.trim().toLowerCase();
@@ -148,10 +133,35 @@ function AdminTasks() {
       .sort((a, b) => (PRIORITY[a.priority]?.rank ?? 9) - (PRIORITY[b.priority]?.rank ?? 9));
   }, [data, search, priority]);
 
+  const claimableSelected = useMemo(
+    () => items.filter((t) => t.status === "open" && selectedIds.includes(t.id)),
+    [items, selectedIds],
+  );
+
+  async function bulkClaim() {
+    if (!claimableSelected.length || bulkBusy) return;
+    setBulkBusy(true);
+    let ok = 0;
+    try {
+      for (const task of claimableSelected) {
+        const res: any = await update({ data: { taskId: task.id, action: "claim" } });
+        if (res?.ok) ok += 1;
+      }
+      setSelectedIds([]);
+      if (ok > 0) toast.success(`${ok} task berhasil diambil.`);
+      else toast.error("Tidak ada task yang dapat diambil.");
+      void qc.invalidateQueries({ queryKey: ["admin-tasks"] });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   if (!canView) return <ForbiddenState permission="tasks.view" />;
   if ((data as any)?.forbidden) return <ForbiddenState permission={(data as any).permission} />;
 
   const now = Date.now();
+  const openIds = items.filter((t) => t.status === "open").map((t) => t.id as string);
+  const allOpenSelected = openIds.length > 0 && openIds.every((id) => selectedIds.includes(id));
 
   return (
     <div className="space-y-5">
@@ -168,6 +178,7 @@ function AdminTasks() {
         onChange={(v) => {
           setStatus(v);
           setPage(1);
+          setSelectedIds([]);
         }}
       />
 
@@ -194,6 +205,34 @@ function AdminTasks() {
         </Select>
       </div>
 
+      {/* Contextual Bulk Action Bar */}
+      {claimableSelected.length > 0 ? (
+        <div
+          role="region"
+          aria-label="Aksi massal task"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-foreground/20 bg-surface-selected px-4 py-2.5 text-sm"
+        >
+          <span className="font-medium text-foreground tabular-nums">
+            {claimableSelected.length} task terbuka dipilih
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="min-h-10"
+              disabled={bulkBusy}
+              onClick={() => setSelectedIds([])}
+            >
+              Batal pilih
+            </Button>
+            <Button size="sm" className="min-h-10" disabled={bulkBusy} onClick={() => void bulkClaim()}>
+              <Hand className="size-4" aria-hidden="true" />
+              {bulkBusy ? "Mengambil…" : `Ambil ${claimableSelected.length} task`}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {isPending ? (
         <AdminLoading />
       ) : error || (data as any)?.error ? (
@@ -208,9 +247,9 @@ function AdminTasks() {
         />
       ) : (
         <>
-          <ul className="space-y-2" aria-label="Daftar task">
+          {/* Mobile cards */}
+          <ul className="space-y-2 md:hidden" aria-label="Daftar task">
             {items.map((t) => {
-              const Icon = TYPE_ICON[t.task_type] ?? ClipboardList;
               const prio = PRIORITY[t.priority] ?? PRIORITY.normal;
               const overdue =
                 ACTIVE.includes(t.status) && t.due_at && new Date(t.due_at).getTime() < now;
@@ -219,7 +258,7 @@ function AdminTasks() {
                 <li
                   key={t.id}
                   className={cn(
-                    "flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center",
+                    "space-y-2.5 rounded-xl border bg-card p-4",
                     overdue
                       ? "border-destructive/40"
                       : t.priority === "urgent" && ACTIVE.includes(t.status)
@@ -227,62 +266,44 @@ function AdminTasks() {
                         : "border-border",
                   )}
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-selected text-accent">
-                      <Icon className="size-5" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">{t.task_number}</span>
+                    <span
+                      className={cn(
+                        "rounded-full border px-2 py-px text-[11px] font-semibold",
+                        prio.className,
+                      )}
+                    >
+                      {prio.label}
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {t.task_number}
-                        </span>
-                        <span
-                          className={cn(
-                            "rounded-full border px-2 py-px text-[11px] font-semibold",
-                            prio.className,
-                          )}
-                        >
-                          {prio.label}
-                        </span>
-                      </div>
-                      <Link
-                        to="/admin/tasks/$id"
-                        params={{ id: t.id }}
-                        className="mt-0.5 line-clamp-2 break-words text-sm font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        {t.title}
-                      </Link>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                        <StatusBadge value={t.status} kind="raw" />
-                        <span>{TASK_TYPE_LABEL[t.task_type] ?? t.task_type}</span>
-                        {t.due_at ? (
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1 tabular-nums",
-                              overdue && "font-semibold text-destructive",
-                            )}
-                          >
-                            {overdue ? (
-                              <AlertTriangle className="size-3.5" aria-hidden="true" />
-                            ) : null}
-                            {overdue ? "Lewat tenggat" : "Tenggat"} {formatDateTime(t.due_at)}
-                          </span>
-                        ) : null}
-                        {t.assignee_id && t.status === "in_progress" ? (
-                          <span className="inline-flex items-center gap-1">
-                            <BadgeCheck className="size-3.5" aria-hidden="true" />
-                            Sudah diambil
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
+                    <StatusBadge value={t.status} kind="raw" />
                   </div>
-
-                  <div className="flex shrink-0 gap-2 sm:justify-end">
+                  <Link
+                    to="/admin/tasks/$id"
+                    params={{ id: t.id }}
+                    className="block text-sm font-semibold hover:underline"
+                  >
+                    {t.title}
+                  </Link>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>{TASK_TYPE_LABEL[t.task_type] ?? t.task_type}</span>
+                    {t.due_at ? (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 tabular-nums",
+                          overdue && "font-semibold text-destructive",
+                        )}
+                      >
+                        {overdue ? <AlertTriangle className="size-3.5" aria-hidden="true" /> : null}
+                        {overdue ? "Lewat tenggat" : "Tenggat"} {formatDateTime(t.due_at)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex gap-2 pt-1">
                     {t.status === "open" ? (
                       <Button
                         size="sm"
-                        className="min-h-11 flex-1 sm:flex-none"
+                        className="min-h-11 flex-1"
                         disabled={busy}
                         onClick={() => mutation.mutate({ taskId: t.id, action: "claim" })}
                       >
@@ -290,15 +311,9 @@ function AdminTasks() {
                         {busy ? "Mengambil…" : "Ambil"}
                       </Button>
                     ) : null}
-                    <Button
-                      asChild
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 flex-1 sm:flex-none"
-                    >
+                    <Button asChild size="sm" variant="outline" className="min-h-11 flex-1">
                       <Link to="/admin/tasks/$id" params={{ id: t.id }}>
-                        Detail
-                        <ChevronRight className="size-4" aria-hidden="true" />
+                        Detail <ChevronRight className="size-4" aria-hidden="true" />
                       </Link>
                     </Button>
                   </div>
@@ -306,6 +321,123 @@ function AdminTasks() {
               );
             })}
           </ul>
+
+          {/* Desktop High-Density Table */}
+          <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-10">
+                    {openIds.length > 0 ? (
+                      <Checkbox
+                        checked={allOpenSelected}
+                        aria-label="Pilih semua task terbuka"
+                        onCheckedChange={(checked) =>
+                          setSelectedIds(checked ? openIds : [])
+                        }
+                      />
+                    ) : null}
+                  </TableHead>
+                  <TableHead>Task</TableHead>
+                  <TableHead>Prioritas</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Tenggat</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((t) => {
+                  const prio = PRIORITY[t.priority] ?? PRIORITY.normal;
+                  const overdue =
+                    ACTIVE.includes(t.status) && t.due_at && new Date(t.due_at).getTime() < now;
+                  const busy = mutation.isPending && mutation.variables?.taskId === t.id;
+                  const checked = selectedIds.includes(t.id);
+                  return (
+                    <TableRow
+                      key={t.id}
+                      className={cn(overdue && "bg-destructive/5 hover:bg-destructive/10")}
+                    >
+                      <TableCell className="py-2.5">
+                        {t.status === "open" ? (
+                          <Checkbox
+                            checked={checked}
+                            aria-label={`Pilih task ${t.task_number}`}
+                            onCheckedChange={(val) =>
+                              setSelectedIds((prev) =>
+                                val ? [...prev, t.id] : prev.filter((id) => id !== t.id),
+                              )
+                            }
+                          />
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="max-w-sm py-2.5">
+                        <Link
+                          to="/admin/tasks/$id"
+                          params={{ id: t.id }}
+                          className="block truncate text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                        >
+                          {t.title}
+                        </Link>
+                        <p className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                          <span className="font-mono">{t.task_number}</span>
+                          <span>·</span>
+                          <span>{TASK_TYPE_LABEL[t.task_type] ?? t.task_type}</span>
+                          {t.assignee_id && t.status === "in_progress" ? (
+                            <span className="inline-flex items-center gap-1 text-foreground">
+                              <BadgeCheck className="size-3" aria-hidden="true" />
+                              Diambil
+                            </span>
+                          ) : null}
+                        </p>
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        <span
+                          className={cn(
+                            "rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                            prio.className,
+                          )}
+                        >
+                          {prio.label}
+                        </span>
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        <StatusBadge value={t.status} kind="raw" />
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "py-2.5 text-xs tabular-nums",
+                          overdue ? "font-semibold text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        {t.due_at ? formatDateTime(t.due_at) : "-"}
+                      </TableCell>
+                      <TableCell className="py-2.5 text-right">
+                        <div className="flex justify-end gap-1.5">
+                          {t.status === "open" ? (
+                            <Button
+                              size="sm"
+                              className="min-h-9"
+                              disabled={busy}
+                              onClick={() => mutation.mutate({ taskId: t.id, action: "claim" })}
+                            >
+                              <Hand className="size-3.5" aria-hidden="true" />
+                              {busy ? "…" : "Ambil"}
+                            </Button>
+                          ) : null}
+                          <Button asChild size="sm" variant="outline" className="min-h-9">
+                            <Link to="/admin/tasks/$id" params={{ id: t.id }}>
+                              Detail
+                            </Link>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
           <Pager
             page={page}
             pageSize={PAGE_SIZE}

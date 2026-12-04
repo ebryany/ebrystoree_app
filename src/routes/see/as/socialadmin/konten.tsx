@@ -191,7 +191,7 @@ function SocialAdminContentPage() {
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10.5px]">
                       {post.postKind === "reel" ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 font-semibold text-sky-700">
+                        <span className="inline-flex items-center gap-1 rounded bg-info/15 px-1.5 py-0.5 font-semibold text-info">
                           <Film className="size-3" aria-hidden="true" /> Klip
                         </span>
                       ) : null}
@@ -202,7 +202,7 @@ function SocialAdminContentPage() {
                         </span>
                       ) : null}
                       {post.hasCommerce ? (
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-700">
+                        <span className="rounded bg-success/15 px-1.5 py-0.5 font-semibold text-success">
                           Produk/Jasa
                         </span>
                       ) : null}
@@ -212,7 +212,7 @@ function SocialAdminContentPage() {
                         </span>
                       ) : null}
                       {post.hasFreebie ? (
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-800">
+                        <span className="rounded bg-warning/15 px-1.5 py-0.5 font-semibold text-warning-foreground dark:text-warning">
                           Freebie
                         </span>
                       ) : null}
@@ -239,7 +239,7 @@ function SocialAdminContentPage() {
                         ) : null}
                       </div>
                     ) : (
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700">
+                      <span className="rounded-full bg-success/15 px-2 py-0.5 font-semibold text-success">
                         Aktif
                       </span>
                     )}

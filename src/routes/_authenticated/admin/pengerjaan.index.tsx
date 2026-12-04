@@ -5,13 +5,13 @@ import { FulfillmentBoard } from "@/components/fulfillment/workspace";
 export const Route = createFileRoute("/_authenticated/admin/pengerjaan/")({
   head: () => ({
     meta: [
-      { title: "Pengerjaan Jasa — Admin Ebrystore" },
+      { title: "Pengerjaan Jasa | Admin Ebrystore" },
       {
         name: "description",
         content:
           "Layanan platform: kelola tugas pengerjaan jasa akademik yang dijalankan operator Ebrystore.",
       },
-      { property: "og:title", content: "Pengerjaan Jasa — Admin Ebrystore" },
+      { property: "og:title", content: "Pengerjaan Jasa | Admin Ebrystore" },
       {
         property: "og:description",
         content: "Progres, revisi, dan hasil pengerjaan jasa secara realtime.",

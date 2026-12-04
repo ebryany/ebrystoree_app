@@ -219,7 +219,7 @@ function SocialAdminVerificationPage() {
           >
             <span>Akun Terverifikasi ({data?.verifiedAccounts.length ?? 0})</span>
             {(data?.flaggedCount ?? 0) > 0 ? (
-              <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span className="rounded-full bg-warning px-1.5 py-0.5 text-[10px] font-bold text-warning-foreground">
                 {data?.flaggedCount} tinjau ulang
               </span>
             ) : null}
@@ -436,7 +436,7 @@ function SocialAdminVerificationPage() {
                         <span className="text-[11px] text-muted-foreground">Handle bebas</span>
                       )}
                       {acc.verificationReviewRequired ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-warning-foreground dark:text-warning">
                           <ShieldAlert className="size-3" aria-hidden="true" /> Perlu tinjau ulang!
                         </span>
                       ) : null}
@@ -467,7 +467,7 @@ function SocialAdminVerificationPage() {
                       }}
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold hover:bg-muted"
                     >
-                      <BadgeCheck className="size-3.5 text-sky-600" aria-hidden="true" />
+                      <BadgeCheck className="size-3.5 text-info" aria-hidden="true" />
                       <span>Atur / Cabut</span>
                     </button>
                   </td>

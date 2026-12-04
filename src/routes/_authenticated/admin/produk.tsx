@@ -68,13 +68,13 @@ import { formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/admin/produk")({
   head: () => ({
     meta: [
-      { title: "Produk Platform Store — Admin Ebrystore" },
+      { title: "Produk Platform Store | Admin Ebrystore" },
       {
         name: "description",
         content:
           "Kelola katalog produk milik platform store Ebrystore: buat, ubah, terbitkan, dan arsipkan.",
       },
-      { property: "og:title", content: "Produk Platform Store — Admin Ebrystore" },
+      { property: "og:title", content: "Produk Platform Store | Admin Ebrystore" },
       { property: "og:description", content: "Manajemen katalog produk platform store Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -304,10 +304,14 @@ function AdminProduk() {
                     </TableCell>
                     <TableCell>
                       <Badge variant={p.status === "published" ? "default" : "secondary"}>
-                        {p.status}
+                        {p.status === "published"
+                          ? "Terbit"
+                          : p.status === "archived"
+                            ? "Arsip"
+                            : "Draf"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="text-right font-mono tabular-nums">
                       {formatRupiah(p.price)}
                       {p.discount_price ? (
                         <span className="block text-xs text-muted-foreground">
@@ -322,6 +326,7 @@ function AdminProduk() {
                             <Button
                               variant="outline"
                               size="sm"
+                              className="min-h-10"
                               onClick={() => setFilesTarget({ id: p.id, name: p.name })}
                             >
                               <FileArchive className="mr-1 size-4" aria-hidden="true" />
@@ -330,6 +335,7 @@ function AdminProduk() {
                             <Button
                               variant="outline"
                               size="sm"
+                              className="min-h-10"
                               onClick={() =>
                                 statusMutation.mutate({
                                   id: p.id,
@@ -337,11 +343,12 @@ function AdminProduk() {
                                 })
                               }
                             >
-                              {p.status === "published" ? "Unpublish" : "Publish"}
+                              {p.status === "published" ? "Jadikan draf" : "Terbitkan"}
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
+                              className="min-h-10 min-w-10"
                               aria-label={`Ubah ${p.name}`}
                               onClick={() =>
                                 setForm({
@@ -368,6 +375,7 @@ function AdminProduk() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            className="min-h-10 min-w-10"
                             aria-label={`Hapus ${p.name}`}
                             onClick={() => setDeleteTarget({ id: p.id, name: p.name })}
                           >
@@ -462,7 +470,7 @@ function AdminProduk() {
                 description="Isi angka rupiah tanpa titik atau koma."
               >
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={`Harga (IDR) — ${formatRupiah(Number(form.price) || 0)}`}>
+                  <Field label={`Harga (IDR): ${formatRupiah(Number(form.price) || 0)}`}>
                     <Input
                       inputMode="numeric"
                       value={form.price}
@@ -472,7 +480,7 @@ function AdminProduk() {
                     />
                   </Field>
                   <Field
-                    label={`Harga diskon — ${form.discountPrice ? formatRupiah(Number(form.discountPrice) || 0) : "tidak ada"}`}
+                    label={`Harga diskon: ${form.discountPrice ? formatRupiah(Number(form.discountPrice) || 0) : "tidak ada"}`}
                   >
                     <Input
                       inputMode="numeric"

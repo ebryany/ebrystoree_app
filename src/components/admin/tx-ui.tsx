@@ -94,13 +94,13 @@ export function DetailCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
+    <section className="rounded-xl border border-border bg-card p-5">
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border/70 pb-3">
+        <div className="min-w-0">
+          <h2 className="font-display text-sm font-semibold tracking-tight text-foreground">
             {title}
           </h2>
-          {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+          {description ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
         </div>
         {actions}
       </header>
@@ -112,8 +112,8 @@ export function DetailCard({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 break-words text-sm font-medium">{children ?? "-"}</dd>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 break-words text-sm font-medium tabular-nums">{children ?? "-"}</dd>
     </div>
   );
 }

@@ -17,9 +17,9 @@ import { formatRupiah } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/admin/refunds/$id")({
   head: () => ({
     meta: [
-      { title: "Detail Refund — Admin Ebrystore" },
+      { title: "Detail Refund | Admin Ebrystore" },
       { name: "description", content: "Tinjau kelayakan refund, setujui, tolak, atau proses pencairan dana." },
-      { property: "og:title", content: "Detail Refund — Admin Ebrystore" },
+      { property: "og:title", content: "Detail Refund | Admin Ebrystore" },
       { property: "og:description", content: "Rincian satu pengajuan refund Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -100,10 +100,13 @@ function AdminRefundDetail() {
     <div className="space-y-6">
       <AdminPageHeader
         title={r.refund_number}
-        crumb="Detail refund"
+        crumbs={[
+          { label: "Refund", to: "/admin/refunds" },
+          { label: r.refund_number },
+        ]}
         description={`Order ${r.orders?.order_number ?? "-"}`}
         actions={
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11">
             <Link to="/admin/refunds">Kembali</Link>
           </Button>
         }

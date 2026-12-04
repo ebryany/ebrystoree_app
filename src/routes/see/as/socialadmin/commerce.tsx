@@ -7,9 +7,9 @@ import {
   Ban,
   ExternalLink,
   Gift,
+  Megaphone,
   MessageSquareOff,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -135,7 +135,7 @@ function SocialAdminCommercePage() {
               : "border-border bg-card text-foreground hover:bg-muted",
           )}
         >
-          <Sparkles className="size-3.5" aria-hidden="true" />
+          <Megaphone className="size-3.5" aria-hidden="true" />
           <span>Kampanye Auto-DM ({data?.autoDmCampaigns.length ?? 0})</span>
         </button>
         <button
@@ -210,7 +210,7 @@ function SocialAdminCommercePage() {
                           <ShieldAlert className="size-3" aria-hidden="true" /> Domain Terblokir
                         </span>
                       ) : (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700">
+                        <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10.5px] font-semibold text-success">
                           Diizinkan
                         </span>
                       )}

@@ -133,13 +133,13 @@ function numberUnit(field: SettingField): string | null {
 export const Route = createFileRoute("/_authenticated/admin/settings/website")({
   head: () => ({
     meta: [
-      { title: "Pengaturan Website — Admin Ebrystore" },
+      { title: "Pengaturan Website | Admin Ebrystore" },
       {
         name: "description",
         content:
           "Kelola identitas, branding, navigasi, SEO, storefront, fitur, dan maintenance Ebrystore dari satu halaman.",
       },
-      { property: "og:title", content: "Pengaturan Website — Admin Ebrystore" },
+      { property: "og:title", content: "Pengaturan Website | Admin Ebrystore" },
       {
         property: "og:description",
         content: "Konfigurasi website Ebrystore berbasis data nyata dan tercatat pada audit log.",
@@ -485,7 +485,7 @@ function WebsiteSettingsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduced ? undefined : { opacity: 0, y: -6 }}
                 transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute left-0 right-0 top-full z-40 mt-1 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover shadow-lg"
+                className="absolute left-0 right-0 top-full z-40 mt-1 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover shadow-md"
               >
                 {searchResults.length === 0 ? (
                   <p className="px-3 py-3 text-sm text-muted-foreground">
@@ -591,7 +591,7 @@ function WebsiteSettingsPage() {
                         <span className="min-w-0 flex-1 break-words">{target.label}</span>
                         {entry.risky ? (
                           <AlertTriangle
-                            className="size-3.5 shrink-0 text-warning-foreground"
+                            className="size-3.5 shrink-0 text-warning-foreground dark:text-warning"
                             aria-label="Menyentuh uang atau perilaku sistem"
                           />
                         ) : null}
@@ -726,7 +726,7 @@ function WebsiteSettingsPage() {
                 <span className="text-muted-foreground">Tidak ada perubahan</span>
               )}
               {otherDirtySections > 0 ? (
-                <span className="block text-xs text-warning-foreground">
+                <span className="block text-xs text-warning-foreground dark:text-warning">
                   {otherDirtySections} bagian lain juga punya perubahan belum disimpan
                 </span>
               ) : null}
@@ -796,7 +796,7 @@ function WebsiteSettingsPage() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-warning-foreground" aria-hidden="true" />
+              <AlertTriangle className="size-4 text-warning-foreground dark:text-warning" aria-hidden="true" />
               Konfirmasi perubahan berisiko
             </DialogTitle>
             <DialogDescription>
@@ -834,7 +834,7 @@ function WebsiteSettingsPage() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-warning-foreground" aria-hidden="true" />
+              <AlertTriangle className="size-4 text-warning-foreground dark:text-warning" aria-hidden="true" />
               Kembalikan ke nilai default?
             </DialogTitle>
             <DialogDescription>
@@ -874,7 +874,7 @@ function WebsiteSettingsPage() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-warning-foreground" aria-hidden="true" />
+              <AlertTriangle className="size-4 text-warning-foreground dark:text-warning" aria-hidden="true" />
               Periksa dampak sebelum menyimpan
             </DialogTitle>
             <DialogDescription>
@@ -981,7 +981,7 @@ function FieldRow({
         </span>
         {changedFromDefault ? <span>· Diubah dari default</span> : null}
         {field.enforcedInDatabase ? (
-          <span className="font-semibold text-warning-foreground">· Ditegakkan database</span>
+          <span className="font-semibold text-warning-foreground dark:text-warning">· Ditegakkan database</span>
         ) : null}
       </p>
       {field.help ? (

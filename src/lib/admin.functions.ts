@@ -73,59 +73,118 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       const access = await helpers.loadAccess(context as Ctx);
       const can = (permission: string) =>
         access.isSuperAdmin || access.permissions.includes(permission);
-      const queueDefinitions = [
-        {
-          label: "Pembayaran perlu verifikasi",
-          to: "/admin/payments",
-          permission: "payments.view",
-          table: "payments",
-          column: "status",
-          status: "waiting_verification",
-        },
-        {
-          label: "Pengajuan toko",
-          to: "/admin/seller",
-          permission: "sellers.view",
-          table: "stores",
-          column: "status",
-          status: "pending",
-        },
-        {
-          label: "Produk perlu moderasi",
-          to: "/admin/seller/produk",
-          permission: "products.view",
-          table: "digital_products",
-          column: "moderation_status",
-          status: "pending",
-        },
-        {
-          label: "Refund perlu ditinjau",
-          to: "/admin/refunds",
-          permission: "refunds.view",
-          table: "refunds",
-          column: "status",
-          status: "requested",
-        },
-      ];
-      const queues = await Promise.all(
-        queueDefinitions
-          .filter((queue) => can(queue.permission))
-          .map(async (queue) => {
-            let query = sb.from(queue.table).select("id", { count: "exact", head: true });
-            query =
-              queue.table === "refunds"
-                ? query.in(queue.column, ["requested", "under_review", "information_requested"])
-                : query.eq(queue.column, queue.status);
-            if (queue.table === "digital_products") query = query.is("deleted_at", null);
-            const result = await query;
-            return {
-              label: queue.label,
-              to: queue.to,
-              count: result.error ? null : result.count,
+      const queueTasks: Array<
+        Promise<{ label: string; to: string; count: number | null; error: string | null }>
+      > = [];
+
+      const pushQueue = (
+        allowed: boolean,
+        label: string,
+        to: string,
+        run: () => Promise<{ count: number | null; error: unknown }>,
+      ) => {
+        if (!allowed) return;
+        queueTasks.push(
+          run()
+            .then((result) => ({
+              label,
+              to,
+              count: result.error ? null : Math.max(0, Number(result.count ?? 0)),
               error: result.error ? "Jumlah belum dapat dimuat." : null,
-            };
-          }),
+            }))
+            .catch(() => ({
+              label,
+              to,
+              count: null,
+              error: "Jumlah belum dapat dimuat.",
+            })),
+        );
+      };
+
+      pushQueue(can("payments.view"), "Pembayaran verifikasi", "/admin/payments", () =>
+        sb
+          .from("payments")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "waiting_verification"),
       );
+      pushQueue(can("payments.view"), "Top up saldo manual", "/admin/topups", () =>
+        sb
+          .from("credit_topups")
+          .select("id", { count: "exact", head: true })
+          .eq("provider", "manual")
+          .eq("status", "waiting_payment")
+          .not("proof_submitted_at", "is", null),
+      );
+      pushQueue(can("payouts.view"), "Payout & rekonsiliasi", "/admin/payouts", () =>
+        sb
+          .from("withdrawals")
+          .select("id", { count: "exact", head: true })
+          .in("status", ["requested", "approved", "needs_reconciliation"]),
+      );
+      pushQueue(can("refunds.view"), "Refund ditinjau", "/admin/refunds", () =>
+        sb
+          .from("refunds")
+          .select("id", { count: "exact", head: true })
+          .in("status", ["requested", "under_review", "information_requested"]),
+      );
+      pushQueue(can("sellers.view"), "Pengajuan toko", "/admin/seller", () =>
+        sb
+          .from("stores")
+          .select("id", { count: "exact", head: true })
+          .eq("is_platform", false)
+          .eq("status", "pending"),
+      );
+      pushQueue(can("products.view"), "Moderasi produk", "/admin/seller/produk", () =>
+        sb
+          .from("digital_products")
+          .select("id", { count: "exact", head: true })
+          .eq("moderation_status", "pending")
+          .is("deleted_at", null),
+      );
+      if (can("services.view")) {
+        queueTasks.push(
+          Promise.all([
+            sb
+              .from("marketplace_services")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "in_review"),
+            sb
+              .from("marketplace_service_orders")
+              .select("order_id", { count: "exact", head: true })
+              .eq("complaint_open", true)
+              .is("accepted_delivery_id", null),
+          ])
+            .then(([rev, cmp]) => ({
+              label: "Moderasi jasa & komplain",
+              to: "/admin/seller/jasa",
+              count:
+                rev.error && cmp.error
+                  ? null
+                  : Math.max(0, Number(rev.count ?? 0)) + Math.max(0, Number(cmp.count ?? 0)),
+              error: rev.error && cmp.error ? "Jumlah belum dapat dimuat." : null,
+            }))
+            .catch(() => ({
+              label: "Moderasi jasa & komplain",
+              to: "/admin/seller/jasa",
+              count: null,
+              error: "Jumlah belum dapat dimuat.",
+            })),
+        );
+      }
+      pushQueue(
+        can("settings.view") || can("security.alerts.read"),
+        "Alert keamanan aktif",
+        "/admin/settings/security",
+        () =>
+          sb
+            .from("security_alerts")
+            .select("id", { count: "exact", head: true })
+            .in("status", ["OPEN", "INVESTIGATING"]),
+      );
+
+      const queues = await Promise.all(queueTasks);
+      const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
       const [
         products,
         published,
@@ -135,6 +194,9 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         roleAssignments,
         users,
         audits,
+        settingsRes,
+        emailFailRes,
+        jobsRes,
       ] = await Promise.all([
         sb
           .from("digital_products")
@@ -159,13 +221,119 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           .select("id, action, entity_type, created_at, actor_role")
           .order("created_at", { ascending: false })
           .limit(8),
+        can("settings.view") || can("settings.website.view") || can("settings.manage")
+          ? sb
+              .from("system_settings")
+              .select("key, value")
+              .in("key", [
+                "sennpayy_enabled",
+                "payment_qris_enabled",
+                "smtp_host",
+                "lhie_auto_fulfill_enabled",
+                "lhie_auto_buy_paused",
+              ])
+          : Promise.resolve({ data: null, error: null }),
+        can("settings.website.view") || can("settings.view")
+          ? sb
+              .from("email_logs")
+              .select("id", { count: "exact", head: true })
+              .eq("status", "failed")
+              .gte("created_at", since24h)
+          : Promise.resolve({ count: null, error: null }),
+        can("audit_logs.view")
+          ? sb
+              .from("scheduled_job_runs")
+              .select("job_name, status, started_at")
+              .order("started_at", { ascending: false })
+              .limit(10)
+          : Promise.resolve({ data: null, error: null }),
       ]);
+
+      const settingsMap = new Map<string, unknown>();
+      if (!settingsRes.error && Array.isArray(settingsRes.data)) {
+        for (const row of settingsRes.data as Array<{ key: string; value: unknown }>) {
+          settingsMap.set(row.key, row.value);
+        }
+      }
+
+      const systemHealth: Array<{
+        key: string;
+        label: string;
+        status: "ok" | "warn" | "error" | "muted";
+        detail: string;
+        to: string;
+      }> = [];
+
+      if (can("settings.website.view") || can("settings.view")) {
+        const sennpayyOn =
+          settingsMap.get("sennpayy_enabled") === true ||
+          settingsMap.get("sennpayy_enabled") === "true" ||
+          Boolean(process.env.SENNPAYY_API_KEY);
+        systemHealth.push({
+          key: "gateway",
+          label: "SennPayy",
+          status: sennpayyOn ? "ok" : "muted",
+          detail: sennpayyOn ? "Aktif" : "Belum aktif",
+          to: "/admin/settings/website",
+        });
+
+        const smtpHost =
+          (typeof settingsMap.get("smtp_host") === "string" &&
+            String(settingsMap.get("smtp_host")).trim()) ||
+          process.env.SMTP_HOST;
+        const failedEmails = !emailFailRes.error ? Number(emailFailRes.count ?? 0) : 0;
+        systemHealth.push({
+          key: "smtp",
+          label: "SMTP Email",
+          status: !smtpHost ? "warn" : failedEmails > 0 ? "warn" : "ok",
+          detail: !smtpHost
+            ? "Belum diatur"
+            : failedEmails > 0
+              ? `${failedEmails} gagal (24j)`
+              : "Normal",
+          to: "/admin/settings/website",
+        });
+      }
+
+      if (can("settings.manage")) {
+        const lhieAuto =
+          settingsMap.get("lhie_auto_fulfill_enabled") === true ||
+          settingsMap.get("lhie_auto_fulfill_enabled") === "true";
+        const lhiePaused =
+          settingsMap.get("lhie_auto_buy_paused") === true ||
+          settingsMap.get("lhie_auto_buy_paused") === "true";
+        systemHealth.push({
+          key: "lhie",
+          label: "Supplier Lhie",
+          status: lhiePaused ? "warn" : lhieAuto ? "ok" : "muted",
+          detail: lhiePaused ? "Dijeda" : lhieAuto ? "Auto-Buy aktif" : "Mode manual",
+          to: "/admin/settings/supplier",
+        });
+      }
+
+      if (can("audit_logs.view")) {
+        const jobRows = !jobsRes.error && Array.isArray(jobsRes.data) ? (jobsRes.data as Array<{ job_name: string; status: string }>) : [];
+        const failedJobs = jobRows.filter((j) => j.status === "error").length;
+        systemHealth.push({
+          key: "jobs",
+          label: "Job Terjadwal",
+          status: failedJobs > 0 ? "error" : jobRows.length > 0 ? "ok" : "muted",
+          detail:
+            failedJobs > 0
+              ? `${failedJobs} eksekusi gagal`
+              : jobRows.length > 0
+                ? "Semua berjalan"
+                : "Belum ada log",
+          to: "/admin/jobs",
+        });
+      }
 
       const countValue = (result: { count: number | null; error: unknown }) =>
         result.error ? null : result.count;
       return {
         forbidden: false as const,
         queues,
+        systemHealth,
         auditError: audits.error ? "Aktivitas belum dapat dimuat." : null,
         counts: {
           products: countValue(products),
@@ -1526,6 +1694,7 @@ export const listAuditLogs = createServerFn({ method: "POST" })
     z
       .object({
         search: z.string().trim().max(120).optional().default(""),
+        entityType: z.string().trim().max(60).optional().default(""),
         page: z.number().int().min(1).optional().default(1),
         pageSize: z.number().int().min(5).max(50).optional().default(15),
       })
@@ -1543,6 +1712,9 @@ export const listAuditLogs = createServerFn({ method: "POST" })
           },
         );
       if (data.search) q = q.ilike("action", `%${data.search}%`);
+      if (data.entityType && data.entityType !== "all") {
+        q = q.eq("entity_type", data.entityType);
+      }
 
       const {
         data: items,

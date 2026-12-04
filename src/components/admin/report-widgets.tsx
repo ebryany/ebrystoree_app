@@ -1,35 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import { animate, useReducedMotion } from "motion/react";
-
 /**
  * Widget kecil khusus halaman laporan admin.
- * Angka selalu dari props (server-authoritative) — tidak ada nilai hiasan.
+ * Angka selalu dari props (server-authoritative) dan ditampilkan seketika tanpa jeda animasi.
  */
 
-/** Angka beranimasi count-up. Hanya bergerak saat nilai berubah; hormati reduced-motion. */
+/** Render angka eksak langsung dengan tabular-nums agar data finansial terbaca seketika. */
 export function CountUp({ value, format }: { value: number; format?: (v: number) => string }) {
-  const reduced = useReducedMotion();
-  const [display, setDisplay] = useState(value);
-  const startRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (reduced) {
-      setDisplay(value);
-      startRef.current = value;
-      return;
-    }
-    const from = startRef.current ?? 0;
-    startRef.current = value;
-    const controls = animate(from, value, {
-      duration: 0.8,
-      ease: [0.16, 1, 0.3, 1],
-      onUpdate: (v) => setDisplay(v),
-    });
-    return () => controls.stop();
-  }, [value, reduced]);
-
-  const safe = Number.isFinite(display) ? display : value;
-  return <span>{format ? format(safe) : Math.round(safe).toLocaleString("id-ID")}</span>;
+  const safe = Number.isFinite(value) ? value : 0;
+  return (
+    <span className="tabular-nums">
+      {format ? format(safe) : Math.round(safe).toLocaleString("id-ID")}
+    </span>
+  );
 }
 
 /** Bar proporsi kecil untuk data completed/total (bukan hiasan: lebar = data). */

@@ -15,9 +15,9 @@ import { listSettings, updateSetting } from "@/lib/admin-transaction.functions";
 export const Route = createFileRoute("/_authenticated/admin/settings/transactions")({
   head: () => ({
     meta: [
-      { title: "Pengaturan Transaksi — Admin Ebrystore" },
+      { title: "Pengaturan Transaksi | Admin Ebrystore" },
       { name: "description", content: "Atur penomoran, batas pembayaran, refund window, biaya admin, dan metode manual." },
-      { property: "og:title", content: "Pengaturan Transaksi — Admin Ebrystore" },
+      { property: "og:title", content: "Pengaturan Transaksi | Admin Ebrystore" },
       { property: "og:description", content: "Konfigurasi aturan transaksi Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -52,7 +52,7 @@ const GROUPS: { title: string; description?: string; keys: string[] }[] = [
   },
   {
     title: "Provider pembayaran",
-    description: "Kredensial provider tidak pernah disimpan atau ditampilkan di sini — hanya melalui secret backend.",
+    description: "Kredensial provider tidak pernah disimpan atau ditampilkan di sini, hanya melalui secret backend.",
     keys: ["payment_provider", "payment_provider_mode"],
   },
   {
@@ -125,6 +125,7 @@ function AdminTransactionSettings() {
         </div>
         <Button
           size="sm"
+          className="min-h-11"
           disabled={!canManage || !dirty || mutation.isPending}
           onClick={() => mutation.mutate({ key, value })}
         >

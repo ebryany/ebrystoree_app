@@ -196,7 +196,7 @@ function SocialAdminModerationPage() {
         <AdminLoading label="Memuat antrean laporan..." />
       ) : items.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-10 text-center">
-          <CheckCircle2 className="mx-auto size-8 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 className="mx-auto size-8 text-success" aria-hidden="true" />
           <p className="mt-2 font-display text-sm font-bold text-foreground">
             Tidak ada tiket laporan pada filter ini
           </p>
@@ -230,7 +230,7 @@ function SocialAdminModerationPage() {
                         item.priority >= 3
                           ? "bg-destructive/15 text-destructive"
                           : item.priority === 2
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            ? "bg-warning/15 text-warning-foreground dark:text-warning"
                             : "bg-muted text-muted-foreground",
                       )}
                     >
@@ -247,7 +247,7 @@ function SocialAdminModerationPage() {
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                     <span>@{item.post?.author?.handle ?? "unknown"}</span>
                     {item.post?.postKind === "reel" ? (
-                      <span className="inline-flex items-center gap-0.5 font-semibold text-sky-700">
+                      <span className="inline-flex items-center gap-0.5 font-semibold text-info">
                         <Film className="size-3" aria-hidden="true" /> Klip
                       </span>
                     ) : null}
@@ -297,7 +297,7 @@ function SocialAdminModerationPage() {
                         Sudah Diturunkan
                       </span>
                     ) : (
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700">
+                      <span className="rounded-full bg-success/15 px-2.5 py-0.5 font-semibold text-success">
                         Tayang Aktif
                       </span>
                     )}
@@ -372,14 +372,14 @@ function SocialAdminModerationPage() {
 
                   {/* Inspeksi Freebie URL asli & Auto-DM */}
                   {detail.freebie ? (
-                    <div className="rounded-xl border border-amber-300/80 bg-amber-50/70 p-3 text-xs text-amber-950">
+                    <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-warning-foreground dark:text-warning">
                       <p className="font-semibold">Tautan Freebie Terdeteksi (Terisolasi):</p>
                       <p className="mt-0.5 font-medium">{detail.freebie.title}</p>
                       <a
                         href={detail.freebie.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 break-all font-mono text-[11px] text-amber-900 underline"
+                        className="mt-1 inline-flex items-center gap-1 break-all font-mono text-[11px] text-warning-foreground underline dark:text-warning"
                       >
                         <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
                         <span>{detail.freebie.url}</span>

@@ -251,7 +251,7 @@ function SocialAdminCreatorsPage() {
                   </td>
                   <td className="px-4 py-3 align-top">
                     {item.activeSanctions.length === 0 ? (
-                      <span className="text-[11px] text-emerald-700 font-medium">Bersih</span>
+                      <span className="text-[11px] font-medium text-success">Bersih</span>
                     ) : (
                       <div className="space-y-1">
                         {item.activeSanctions.map((s) => (
@@ -311,10 +311,10 @@ function SocialAdminCreatorsPage() {
                             currentBadges: item.customBadges,
                           });
                         }}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-sky-200 bg-sky-50/70 px-2.5 text-[11px] font-semibold text-sky-800 hover:bg-sky-100/70"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-info/30 bg-info/10 px-2.5 text-[11px] font-semibold text-info hover:bg-info/15"
                       >
                         <BadgeCheck
-                          className="size-3.5 fill-sky-500 text-white"
+                          className="size-3.5 fill-info text-info-foreground"
                           aria-hidden="true"
                         />
                         <span>Centang Biru</span>

@@ -1,9 +1,10 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, Fragment, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ChevronRight, Loader2, Search, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ChevronRight, Search, ShieldAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 export type AdminAccess = {
@@ -31,34 +32,79 @@ export function useCan(permission: string) {
   return access.isSuperAdmin || access.permissions.includes(permission);
 }
 
+export type AdminCrumb = {
+  label: string;
+  to?: string;
+};
+
 export function AdminPageHeader({
   title,
   description,
   crumb,
+  crumbs,
   actions,
 }: {
   title: string;
   description?: string;
-  crumb: string;
+  crumb?: string;
+  crumbs?: AdminCrumb[];
   actions?: ReactNode;
 }) {
+  const trail: AdminCrumb[] =
+    crumbs && crumbs.length > 0
+      ? crumbs
+      : crumb
+        ? [{ label: crumb }]
+        : [{ label: title }];
+
   return (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-border/70 pb-4 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-1 text-xs text-muted-foreground"
-        >
-          <Link to="/admin" className="hover:text-foreground">
-            Admin
-          </Link>
-          <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
-          <span className="truncate text-foreground">{crumb}</span>
+        <nav aria-label="Breadcrumbs">
+          <ol className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            <li className="inline-flex items-center">
+              <Link
+                to="/admin"
+                className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Admin
+              </Link>
+            </li>
+            {trail.map((item, idx) => {
+              const isLast = idx === trail.length - 1;
+              return (
+                <Fragment key={`${item.label}-${idx}`}>
+                  <li aria-hidden="true" className="inline-flex items-center text-muted-foreground/60">
+                    <ChevronRight className="size-3 shrink-0" />
+                  </li>
+                  <li className="inline-flex min-w-0 items-center">
+                    {!isLast && item.to ? (
+                      <Link
+                        to={item.to}
+                        className="truncate rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {item.label}
+                      </Link>
+                    ) : (
+                      <span
+                        aria-current={isLast ? "page" : undefined}
+                        className={cn("truncate", isLast ? "font-medium text-foreground" : "")}
+                      >
+                        {item.label}
+                      </span>
+                    )}
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ol>
         </nav>
-        <h1 className="mt-1 truncate text-xl font-bold sm:text-2xl">{title}</h1>
+        <h1 className="mt-1.5 truncate font-display text-xl font-bold tracking-tight sm:text-2xl">
+          {title}
+        </h1>
         {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
@@ -92,16 +138,30 @@ export function ForbiddenState({
 
 export function AdminLoading({ label = "Memuat data…" }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-dashed border-border p-8 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-      {label}
+    <div
+      role="status"
+      aria-live="polite"
+      className="space-y-3 rounded-xl border border-border bg-card p-5"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-4 w-40" />
+        <span className="text-xs text-muted-foreground">{label}</span>
+      </div>
+      <div className="space-y-2.5">
+        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-10 w-3/4 rounded-lg" />
+      </div>
     </div>
   );
 }
 
 export function AdminError({ message = "Data tidak dapat dimuat." }: { message?: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/5 p-4 text-sm text-destructive"
+    >
       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>{message}</span>
     </div>
@@ -110,9 +170,26 @@ export function AdminError({ message = "Data tidak dapat dimuat." }: { message?:
 
 export function EmptyRow({ message }: { message: string }) {
   return (
-    <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+    <p className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-center text-sm text-muted-foreground">
       {message}
     </p>
+  );
+}
+
+/** Baris kosong valid untuk digunakan di dalam <tbody>/<TableBody>. */
+export function AdminTableEmptyRow({
+  colSpan,
+  message,
+}: {
+  colSpan: number;
+  message: string;
+}) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="px-4 py-10 text-center text-sm text-muted-foreground">
+        {message}
+      </td>
+    </tr>
   );
 }
 
@@ -120,7 +197,7 @@ export type StatTone = "neutral" | "warning" | "accent" | "danger" | "success";
 
 const STAT_TONE: Record<StatTone, string> = {
   neutral: "text-foreground",
-  warning: "text-warning-foreground",
+  warning: "text-warning-foreground dark:text-warning",
   accent: "text-accent",
   danger: "text-destructive",
   success: "text-success",
@@ -132,25 +209,33 @@ export function StatStrip({
 }: {
   items: { label: string; value: ReactNode; tone?: StatTone; hint?: string }[];
 }) {
+  const cols =
+    items.length >= 5
+      ? "sm:grid-cols-3 lg:grid-cols-5"
+      : items.length === 4
+        ? "sm:grid-cols-4"
+        : items.length === 3
+          ? "sm:grid-cols-3"
+          : "";
   return (
-    <dl
-      className={cn(
-        "grid grid-cols-2 gap-2",
-        items.length >= 4 ? "sm:grid-cols-4" : items.length === 3 ? "sm:grid-cols-3" : "",
-      )}
-    >
+    <dl className={cn("grid grid-cols-2 gap-2.5", cols)}>
       {items.map((s) => (
-        <div key={s.label} className="min-w-0 rounded-xl border border-border bg-card px-3.5 py-3">
-          <dt className="truncate text-[11px] font-medium text-muted-foreground">{s.label}</dt>
+        <div
+          key={s.label}
+          className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 transition-colors"
+        >
+          <dt className="truncate text-xs font-medium text-muted-foreground">{s.label}</dt>
           <dd
             className={cn(
-              "mt-0.5 truncate text-lg font-bold tabular-nums",
+              "mt-1 truncate font-display text-xl font-bold tracking-tight tabular-nums",
               STAT_TONE[s.tone ?? "neutral"],
             )}
           >
             {s.value}
           </dd>
-          {s.hint ? <p className="truncate text-[11px] text-muted-foreground">{s.hint}</p> : null}
+          {s.hint ? (
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{s.hint}</p>
+          ) : null}
         </div>
       ))}
     </dl>

@@ -6,6 +6,16 @@ import { BellRing, Check, Loader2, Search, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState } from "@/components/admin/admin-ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,9 +34,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/admin/notifikasi")({
   head: () => ({
     meta: [
-      { title: "Kirim Notifikasi — Admin Ebrystore" },
+      { title: "Kirim Notifikasi | Admin Ebrystore" },
       { name: "description", content: "Kirim pengumuman dan notifikasi ke pengguna Ebrystore." },
-      { property: "og:title", content: "Kirim Notifikasi — Admin Ebrystore" },
+      { property: "og:title", content: "Kirim Notifikasi | Admin Ebrystore" },
       { property: "og:description", content: "Broadcast pengumuman ke pelanggan Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -51,6 +61,7 @@ function AdminNotifikasi() {
   const [role, setRole] = useState<string>("customer");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<{ id: string; name: string; email: string }[]>([]);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const history = useQuery({ queryKey: ["broadcast-history"], queryFn: () => historyFn({}) });
   const recipients = useQuery({
@@ -72,6 +83,7 @@ function AdminNotifikasi() {
         },
       }),
     onSuccess: (res: any) => {
+      setConfirmOpen(false);
       if (res?.forbidden) return toast.error("Anda tidak berhak mengirim notifikasi.");
       if (!res?.ok) return toast.error(res?.error ?? "Notifikasi gagal dikirim.");
       toast.success(`Notifikasi terkirim ke ${res.recipients} penerima.`);
@@ -81,7 +93,10 @@ function AdminNotifikasi() {
       queryClient.invalidateQueries({ queryKey: ["broadcast-history"] });
       queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
     },
-    onError: () => toast.error("Notifikasi gagal dikirim."),
+    onError: () => {
+      setConfirmOpen(false);
+      toast.error("Notifikasi gagal dikirim.");
+    },
   });
 
   const valid = useMemo(() => {
@@ -93,9 +108,17 @@ function AdminNotifikasi() {
   if ((history.data as any)?.forbidden) return <ForbiddenState permission="notifications.broadcast" />;
 
   const items = (recipients.data as any)?.items ?? [];
+  const audienceSummary =
+    audience === "all"
+      ? "Seluruh pengguna terdaftar"
+      : audience === "role"
+        ? `Semua akun dengan peran ${ROLE_LABELS[role] ?? role}`
+        : `${selected.length} pengguna terpilih`;
 
   function toggleUser(u: { id: string; name: string; email: string }) {
-    setSelected((prev) => (prev.some((s) => s.id === u.id) ? prev.filter((s) => s.id !== u.id) : [...prev, u]));
+    setSelected((prev) =>
+      prev.some((s) => s.id === u.id) ? prev.filter((s) => s.id !== u.id) : [...prev, u],
+    );
   }
 
   return (
@@ -106,8 +129,8 @@ function AdminNotifikasi() {
         description="Pengumuman akan muncul sebagai pop-up dan lonceng notifikasi di dashboard pengguna secara realtime."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-xl border border-border bg-card p-5">
           <div className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="notif-title">Judul</Label>
@@ -115,6 +138,7 @@ function AdminNotifikasi() {
                 id="notif-title"
                 value={title}
                 maxLength={120}
+                className="min-h-11"
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Contoh: Promo layanan akademik akhir bulan"
               />
@@ -129,14 +153,14 @@ function AdminNotifikasi() {
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Tulis isi pengumuman dengan jelas dan singkat."
               />
-              <p className="text-xs text-muted-foreground">{message.length}/1000 karakter</p>
+              <p className="text-xs text-muted-foreground tabular-nums">{message.length}/1000 karakter</p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div className="grid min-w-0 gap-2">
                 <Label>Jenis</Label>
                 <Select value={type} onValueChange={setType}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="min-h-11 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -151,7 +175,7 @@ function AdminNotifikasi() {
               <div className="grid min-w-0 gap-2">
                 <Label>Penerima</Label>
                 <Select value={audience} onValueChange={(v) => setAudience(v as typeof audience)}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="min-h-11 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -167,7 +191,7 @@ function AdminNotifikasi() {
               <div className="grid gap-2">
                 <Label>Peran</Label>
                 <Select value={role} onValueChange={setRole}>
-                  <SelectTrigger className="w-full sm:w-64">
+                  <SelectTrigger className="min-h-11 w-full sm:w-64">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -185,13 +209,16 @@ function AdminNotifikasi() {
               <div className="grid gap-2">
                 <Label htmlFor="notif-search">Cari pengguna</Label>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <Input
                     id="notif-search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Nama atau email"
-                    className="pl-9"
+                    className="min-h-11 pl-9"
                   />
                 </div>
                 {selected.length > 0 ? (
@@ -199,7 +226,12 @@ function AdminNotifikasi() {
                     {selected.map((s) => (
                       <Badge key={s.id} variant="secondary" className="gap-1">
                         {s.name}
-                        <button type="button" onClick={() => toggleUser(s)} aria-label={`Hapus ${s.name}`}>
+                        <button
+                          type="button"
+                          onClick={() => toggleUser(s)}
+                          aria-label={`Hapus ${s.name}`}
+                          className="ml-0.5 px-1"
+                        >
                           ×
                         </button>
                       </Badge>
@@ -220,15 +252,19 @@ function AdminNotifikasi() {
                             type="button"
                             onClick={() => toggleUser(u)}
                             className={cn(
-                              "flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-muted/60",
-                              active && "bg-accent/10",
+                              "flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-muted/60",
+                              active && "bg-surface-selected",
                             )}
                           >
                             <span className="min-w-0">
                               <span className="block truncate font-medium">{u.name}</span>
-                              <span className="block truncate text-xs text-muted-foreground">{u.email}</span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {u.email}
+                              </span>
                             </span>
-                            {active ? <Check className="size-4 shrink-0 text-accent" aria-hidden="true" /> : null}
+                            {active ? (
+                              <Check className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                            ) : null}
                           </button>
                         </li>
                       );
@@ -239,14 +275,13 @@ function AdminNotifikasi() {
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-              <p className="text-xs text-muted-foreground">
-                {audience === "all"
-                  ? "Dikirim ke seluruh pengguna terdaftar."
-                  : audience === "role"
-                    ? `Dikirim ke semua ${ROLE_LABELS[role] ?? role}.`
-                    : `${selected.length} pengguna dipilih.`}
-              </p>
-              <Button onClick={() => mutation.mutate()} disabled={!valid || mutation.isPending} className="gap-2">
+              <p className="text-xs text-muted-foreground">{audienceSummary}.</p>
+              <Button
+                type="button"
+                onClick={() => setConfirmOpen(true)}
+                disabled={!valid || mutation.isPending}
+                className="min-h-11 gap-2"
+              >
                 {mutation.isPending ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
@@ -259,23 +294,25 @@ function AdminNotifikasi() {
         </section>
 
         <aside className="min-w-0 space-y-4">
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
               <BellRing className="size-4 text-accent" aria-hidden="true" />
               Pratinjau pop-up pengguna
             </h2>
-            <div className="mt-3 rounded-2xl border border-border bg-gradient-to-br from-accent/10 to-transparent p-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-accent">
+            <div className="mt-3 rounded-lg border border-border bg-surface p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-accent">
                 {NOTIF_TYPES.find((t) => t.value === type)?.label ?? "Pengumuman"}
               </p>
-              <p className="mt-1 font-semibold leading-snug">{title || "Judul pengumuman"}</p>
+              <p className="mt-1 font-semibold leading-snug text-foreground">
+                {title || "Judul pengumuman"}
+              </p>
               <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
                 {message || "Isi pesan akan tampil di sini."}
               </p>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
               <Users className="size-4 text-muted-foreground" aria-hidden="true" />
               Riwayat pengiriman
@@ -288,14 +325,18 @@ function AdminNotifikasi() {
               ) : ((history.data as any)?.items ?? []).length === 0 ? (
                 <EmptyRow message="Belum ada pengumuman terkirim." />
               ) : (
-                <ul className="space-y-2">
+                <ul className="divide-y divide-border/70">
                   {((history.data as any).items as any[]).map((h) => (
-                    <li key={h.id} className="rounded-xl border border-border p-3">
+                    <li key={h.id} className="py-2.5 first:pt-0 last:pb-0">
                       <p className="truncate text-sm font-medium">{h.title}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
+                      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                         {h.recipients} penerima ·{" "}
-                        {h.audience === "all" ? "Semua" : h.audience === "role" ? (ROLE_LABELS[h.role] ?? h.role) : "Terpilih"} ·{" "}
-                        {new Date(h.createdAt).toLocaleString("id-ID")}
+                        {h.audience === "all"
+                          ? "Semua"
+                          : h.audience === "role"
+                            ? (ROLE_LABELS[h.role] ?? h.role)
+                            : "Terpilih"}{" "}
+                        · {new Date(h.createdAt).toLocaleString("id-ID")}
                       </p>
                     </li>
                   ))}
@@ -305,6 +346,41 @@ function AdminNotifikasi() {
           </section>
         </aside>
       </div>
+
+      {/* Konfirmasi wajib sebelum broadcast massal */}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Konfirmasi kirim notifikasi</AlertDialogTitle>
+            <AlertDialogDescription>
+              Notifikasi akan segera dikirim secara realtime dan tidak dapat ditarik kembali setelah
+              terkirim.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 rounded-xl border border-border bg-surface p-3.5 text-sm">
+            <p className="text-xs font-medium text-muted-foreground">Target: {audienceSummary}</p>
+            <p className="font-semibold text-foreground">{title.trim()}</p>
+            <p className="line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground">
+              {message.trim()}
+            </p>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11" disabled={mutation.isPending}>
+              Batal
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="min-h-11"
+              disabled={mutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                mutation.mutate();
+              }}
+            >
+              {mutation.isPending ? "Mengirim…" : "Ya, kirim sekarang"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

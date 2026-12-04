@@ -54,8 +54,8 @@ const STATUS_META: Record<
   },
   partial: {
     icon: AlertTriangle,
-    wrap: "border-warning/50 bg-warning/10",
-    iconClass: "text-warning-foreground",
+    wrap: "border-warning/40 bg-warning/10",
+    iconClass: "text-warning-foreground dark:text-warning",
   },
 };
 
@@ -88,8 +88,7 @@ export function ActionResultDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
       <DialogContent
-        surface="glass"
-        className="max-w-md"
+        className="max-w-md border-border bg-card"
         // Dialog status bersifat informatif; tombol tutup tetap tersedia saat tidak sibuk.
         onEscapeKeyDown={(event) => {
           if (busy) event.preventDefault();

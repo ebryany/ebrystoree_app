@@ -217,7 +217,7 @@ export function ProductFilesDialog({ product, onOpenChange }: Props) {
     <Dialog open={product !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Pengiriman — {product?.name}</DialogTitle>
+          <DialogTitle>Pengiriman: {product?.name}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">

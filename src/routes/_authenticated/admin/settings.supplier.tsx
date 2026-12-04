@@ -1012,7 +1012,7 @@ function SupplierSettings() {
           className="flex items-start gap-2.5 rounded-xl border border-warning/50 bg-warning/10 p-3.5 text-sm text-foreground"
         >
           <AlertTriangle
-            className="mt-0.5 size-4 shrink-0 text-warning-foreground"
+            className="mt-0.5 size-4 shrink-0 text-warning-foreground dark:text-warning"
             aria-hidden="true"
           />
           <p>
@@ -1028,7 +1028,7 @@ function SupplierSettings() {
           className="flex items-start gap-2.5 rounded-xl border border-warning/50 bg-warning/10 p-3.5 text-sm text-foreground"
         >
           <AlertTriangle
-            className="mt-0.5 size-4 shrink-0 text-warning-foreground"
+            className="mt-0.5 size-4 shrink-0 text-warning-foreground dark:text-warning"
             aria-hidden="true"
           />
           <div className="space-y-1">
@@ -1080,7 +1080,7 @@ function SupplierSettings() {
           >
             <div className="flex items-start gap-2.5">
               <AlertTriangle
-                className="mt-0.5 size-4 shrink-0 text-warning-foreground"
+                className="mt-0.5 size-4 shrink-0 text-warning-foreground dark:text-warning"
                 aria-hidden="true"
               />
               <div className="space-y-0.5">
@@ -1566,7 +1566,7 @@ function SupplierSettings() {
                         "font-bold tabular-nums",
                         simMetrics.isLoss
                           ? "text-destructive"
-                          : "text-emerald-700 dark:text-emerald-300",
+                          : "text-success",
                       )}
                     >
                       {rupiah(simMetrics.netProfit)}
@@ -1618,7 +1618,7 @@ function SupplierSettings() {
                           "font-bold tabular-nums",
                           simMetrics.totalNetProfit < 0
                             ? "text-destructive"
-                            : "text-emerald-700 dark:text-emerald-300",
+                            : "text-success",
                         )}
                       >
                         {rupiah(simMetrics.totalNetProfit)}
@@ -1783,7 +1783,7 @@ function SupplierSettings() {
                                 className={cn(
                                   "size-2 shrink-0 rounded-full",
                                   ready
-                                    ? "bg-emerald-600 dark:bg-emerald-400"
+                                    ? "bg-success"
                                     : "bg-muted-foreground",
                                 )}
                                 aria-hidden="true"
@@ -1876,7 +1876,7 @@ function SupplierSettings() {
                                     "font-bold",
                                     rowCalc.isLoss
                                       ? "text-destructive"
-                                      : "text-emerald-700 dark:text-emerald-300",
+                                      : "text-success",
                                   )}
                                 >
                                   {rupiah(rowCalc.netProfit)}
@@ -2035,7 +2035,7 @@ function SupplierSettings() {
                               "font-bold tabular-nums",
                               rowCalc?.isLoss
                                 ? "text-destructive"
-                                : "text-emerald-700 dark:text-emerald-300",
+                                : "text-success",
                             )}
                           >
                             {rowCalc
@@ -2240,7 +2240,7 @@ function SupplierSettings() {
                               "font-bold tabular-nums",
                               estProfit < 0
                                 ? "text-destructive"
-                                : "text-emerald-700 dark:text-emerald-300",
+                                : "text-success",
                             )}
                           >
                             {rupiah(estProfit)}
@@ -2253,7 +2253,7 @@ function SupplierSettings() {
                           className={cn(
                             "size-2 rounded-full",
                             mapped.available && isFresh
-                              ? "bg-emerald-600 dark:bg-emerald-400"
+                              ? "bg-success"
                               : "bg-warning",
                           )}
                           aria-hidden="true"
@@ -2344,7 +2344,7 @@ function SupplierSettings() {
             </div>
             <div className="rounded-lg border border-border bg-surface p-3">
               <dt className="text-xs text-muted-foreground">Laba Bersih Realisasi</dt>
-              <dd className="mt-1 text-base font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+              <dd className="mt-1 text-base font-bold text-success tabular-nums">
                 {rupiah(state.metrics.realized_profit_idr)}
               </dd>
             </div>
@@ -2440,7 +2440,7 @@ function SupplierSettings() {
                                 "font-bold tabular-nums",
                                 estMargin < 0
                                   ? "text-destructive"
-                                  : "text-emerald-700 dark:text-emerald-300",
+                                  : "text-success",
                               )}
                             >
                               {rupiah(estMargin)}
@@ -3085,7 +3085,7 @@ function SupplierSettings() {
                         "font-bold tabular-nums",
                         dialogCalc.isLoss
                           ? "text-destructive"
-                          : "text-emerald-700 dark:text-emerald-300",
+                          : "text-success",
                       )}
                     >
                       {rupiah(dialogCalc.netProfit)} ({dialogCalc.marginPercent.toFixed(1)}%)

@@ -335,7 +335,7 @@ export const listPendingProducts = createServerFn({ method: "GET" })
       const { data: rows, error } = await sb
         .from("digital_products")
         .select(
-          "id, name, slug, price, discount_price, thumbnail_url, status, moderation_status, created_at, store_id, stores(name, slug, status)",
+          "id, name, slug, short_description, description, delivery_mode, price, discount_price, thumbnail_url, status, moderation_status, created_at, store_id, categories(name), stores(name, slug, status)",
         )
         .eq("moderation_status", "pending")
         .is("deleted_at", null)

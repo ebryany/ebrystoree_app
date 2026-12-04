@@ -92,12 +92,12 @@ import { isAcademicCategorySlug } from "@/lib/service-types";
 export const Route = createFileRoute("/_authenticated/admin/layanan")({
   head: () => ({
     meta: [
-      { title: "Manajemen Layanan — Admin Ebrystore" },
+      { title: "Manajemen Layanan | Admin Ebrystore" },
       {
         name: "description",
         content: "Kelola layanan, kategori, harga, publikasi, dan pesanan jasa Ebrystore.",
       },
-      { property: "og:title", content: "Manajemen Layanan — Admin Ebrystore" },
+      { property: "og:title", content: "Manajemen Layanan | Admin Ebrystore" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -282,7 +282,7 @@ function AdminLayanan() {
   const statsData =
     stats.data && !("forbidden" in stats.data && stats.data.forbidden) ? (stats.data as any) : null;
   const statValue = (v: number | null | undefined) =>
-    stats.isPending ? "…" : v == null ? "—" : v.toLocaleString("id-ID");
+    stats.isPending ? "…" : v == null ? "-" : v.toLocaleString("id-ID");
 
   const actions: RowActions = {
     canUpdate,
@@ -442,7 +442,7 @@ function AdminLayanan() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm">{s.category?.name ?? "—"}</TableCell>
+                        <TableCell className="text-sm">{s.category?.name ?? "-"}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm">
                           <PriceText sum={sum} />
                         </TableCell>
@@ -640,7 +640,7 @@ function PriceText({ sum }: { sum: Summary }) {
 }
 
 function EstimateText({ sum }: { sum: Summary }) {
-  if (sum.minDays === null) return <>—</>;
+  if (sum.minDays === null) return <>-</>;
   if (sum.minDays === sum.maxDays) return <>{sum.minDays} hari</>;
   return (
     <>
