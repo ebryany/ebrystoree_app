@@ -1334,8 +1334,15 @@ dialog.teras-sheet-dialog[open]::backdrop {
   transition: transform 180ms var(--ease-ebry);
 }
 
+.teras-site-header {
+  transition:
+    transform 220ms var(--ease-ebry),
+    padding 300ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .teras-mobile-bar {
+  .teras-mobile-bar,
+  .teras-site-header {
     transition: none;
   }
 }
@@ -1368,6 +1375,39 @@ dialog.teras-sheet-dialog[open]::backdrop {
   .dark .ios-glass-bar {
     background-color: color-mix(in oklch, var(--color-card) 78%, transparent);
   }
+}
+
+/* High-readability frosted mobile bottom dock so feed copy never bleeds visually behind icons */
+.teras-mobile-dock {
+  box-shadow: 0 -4px 20px -8px oklch(0.18 0.03 205 / 12%);
+}
+
+.dark .teras-mobile-dock {
+  box-shadow: 0 -6px 24px -8px oklch(0 0 0 / 55%);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .teras-mobile-dock.ios-glass-bar {
+    background-color: color-mix(in oklch, var(--color-card) 95%, transparent);
+    backdrop-filter: saturate(185%) blur(20px);
+    -webkit-backdrop-filter: saturate(185%) blur(20px);
+  }
+
+  .dark .teras-mobile-dock.ios-glass-bar {
+    background-color: color-mix(in oklch, var(--color-card) 90%, transparent);
+  }
+}
+
+/* Horizontal avatar rail soft right-edge fade hinting scrollability */
+.teras-avatar-rail {
+  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+}
+
+/* Seamless join between compact wallet pill row and creator Avatar Rail when both are visible */
+.teras-utility-strip:has(+ [data-teras-active-strip]) {
+  border-bottom-width: 0;
+  padding-bottom: 0.25rem;
 }
 
 .ios-glass-dock {
@@ -1486,10 +1526,26 @@ dialog.teras-sheet-dialog[open]::backdrop {
   }
 }
 
-/* Safe-area scroll padding for edge-to-edge mobile bottom nav (modern-web-guidance: form-factor-adaptation) */
+/* Safe-area scroll padding and mobile scroll-reactive header for edge-to-edge Teras */
 @media (max-width: 767px) {
   html:has(.teras-mobile-dock) {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .teras-sticky-shell {
+    transition: top 220ms var(--ease-ebry);
+  }
+
+  html[data-teras-header-hidden="true"] .teras-site-header:not(:focus-within) {
+    transform: translateY(-100%);
+  }
+
+  html[data-teras-header-hidden="true"] .teras-sticky-shell {
+    top: 0px;
+  }
+
+  html[data-teras-header-hidden="true"] .teras-new-pill-anchor {
+    top: 48px;
   }
 }
 
@@ -1562,6 +1618,7 @@ dialog.teras-sheet-dialog[open]::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
 
+  .teras-sticky-shell,
   .teras-sticky-surface,
   .ios-press {
     transition: none;
@@ -1589,6 +1646,11 @@ dialog.teras-sheet-dialog[open]::backdrop {
   border-radius: 9999px 9999px 0 0;
 }
 
+/* When spring layoutId underline is rendered inside Teras tabs, keep a single indicator */
+.teras-tab-btn--motion[aria-selected="true"]::after {
+  display: none;
+}
+
 @media (forced-colors: active) {
   .ios-glass-dock {
     border: 1px solid CanvasText;
@@ -1596,6 +1658,11 @@ dialog.teras-sheet-dialog[open]::backdrop {
   }
 
   .teras-tab-btn[aria-selected="true"]::after {
+    border-block-end: 2.5px solid Highlight;
+  }
+
+  .teras-tab-btn--motion[aria-selected="true"]::after {
+    display: block;
     border-block-end: 2.5px solid Highlight;
   }
 }

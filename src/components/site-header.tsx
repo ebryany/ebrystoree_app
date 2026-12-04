@@ -241,6 +241,7 @@ export function SiteHeader({
       data-scrolled={floatingDesktop ? "true" : "false"}
       className={cn(
         "pt-safe sticky top-0 z-40 transition-[padding] duration-300 ease-out motion-reduce:transition-none",
+        dashboardShell && !open && !searchOpen && "teras-site-header",
         floatingDesktop ? "lg:px-4 lg:pt-2.5" : "lg:px-0 lg:pt-0",
       )}
     >

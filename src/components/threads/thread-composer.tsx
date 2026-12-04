@@ -110,20 +110,20 @@ const POLICY_OPTIONS: Array<{
   shortLabel: string;
   icon: typeof Globe;
 }> = [
-  { value: "everyone", label: "Siapa saja bisa membalas", shortLabel: "Semua orang", icon: Globe },
-  {
-    value: "followers",
-    label: "Hanya pengikut Anda yang bisa membalas",
-    shortLabel: "Pengikut",
-    icon: Users,
-  },
-  {
-    value: "mentioned",
-    label: "Hanya akun yang disebut (@) yang bisa membalas",
-    shortLabel: "Yang disebut",
-    icon: AtSign,
-  },
-];
+    { value: "everyone", label: "Siapa saja bisa membalas", shortLabel: "Semua orang", icon: Globe },
+    {
+      value: "followers",
+      label: "Hanya pengikut Anda yang bisa membalas",
+      shortLabel: "Pengikut",
+      icon: Users,
+    },
+    {
+      value: "mentioned",
+      label: "Hanya akun yang disebut (@) yang bisa membalas",
+      shortLabel: "Yang disebut",
+      icon: AtSign,
+    },
+  ];
 
 /**
  * Iconic top-of-feed Threads inline prompt ("Apa yang baru?") + 1-tap Reel & Produk shortcuts.
@@ -140,8 +140,8 @@ export function InlineThreadPrompt({
   onOpenWithCommerce: () => void;
 }) {
   return (
-    <div className="border-b border-border/75 px-3.5 py-2.5 sm:px-5 sm:py-3">
-      <div className="flex items-center gap-2.5 sm:gap-3">
+    <div className="hidden border-b border-border/65 px-5 py-3 md:block">
+      <div className="flex items-center gap-3">
         <AuthorAvatar
           displayName={me?.displayName ?? "Anda"}
           avatarUrl={me?.avatarUrl ?? null}
@@ -730,9 +730,9 @@ export function ThreadComposerModal({
                                     prev.map((item) =>
                                       item.key === seg.key
                                         ? {
-                                            ...item,
-                                            media: item.media.filter((_, i) => i !== mIdx),
-                                          }
+                                          ...item,
+                                          media: item.media.filter((_, i) => i !== mIdx),
+                                        }
                                         : item,
                                     ),
                                   )

@@ -170,6 +170,25 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(activeStripSrc).not.toContain("ring-2 ring-primary/45");
   });
 
+  it("enforces modern mobile-first Teras layout contracts and accurate dock order badge", () => {
+    // Spring active tab underline, mobile scroll-reactive header, and desktop editorial canvas
+    expect(feedSrc).toContain('layoutId="teras-active-tab-line"');
+    expect(feedSrc).toContain("terasHeaderHidden");
+    expect(feedSrc).toContain("sm:rounded-t-[24px]");
+    expect(siteHeaderSrc).toContain("teras-site-header");
+    // No duplicate inline composer on mobile (< md)
+    expect(composerSrc).toContain("hidden border-b border-border/65 px-5 py-3 md:block");
+    // Compact Avatar Rail with right-edge fade and 48px avatars
+    expect(activeStripSrc).toContain("teras-avatar-rail");
+    expect(activeStripSrc).toContain('size="rail"');
+    // Mobile dock uses accurate pendingOrdersCount (not general notification unread) and Ink-Teal compose CTA
+    const mobileDockSrc = navRailSrc.slice(navRailSrc.indexOf("export function ThreadsMobileDock"));
+    expect(dashboardLayoutSrc).toContain("pendingOrdersCount={pendingOrdersCount}");
+    expect(mobileDockSrc).toContain("pendingOrdersCount");
+    expect(mobileDockSrc).not.toContain("{unread > 0 ?");
+    expect(mobileDockSrc).toContain("rounded-2xl bg-primary text-primary-foreground");
+  });
+
   it("keeps every new and updated Teras/Chat/Quick-Checkout UI file free of em dashes", () => {
     for (const src of [
       utilityStripSrc,

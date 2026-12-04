@@ -83,7 +83,7 @@ export function TerasEtalaseShelf() {
   return (
     <section
       aria-labelledby="teras-etalase-heading"
-      className="border-b border-border/75 bg-surface/35 px-4 py-4 sm:px-5"
+      className="border-b border-border/55 bg-surface/25 px-3.5 py-4 sm:px-5"
     >
       <div className="mb-3.5 flex items-center justify-between gap-2">
         <div>
@@ -106,7 +106,7 @@ export function TerasEtalaseShelf() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
         {featured.map((product) => {
           const thumb = isRenderableImageUrl(product.thumbnail_url) ? product.thumbnail_url : null;
           const activePrice = product.discount_price ?? product.price;
@@ -117,7 +117,7 @@ export function TerasEtalaseShelf() {
           return (
             <article
               key={product.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-colors hover:border-foreground/25"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_1px_2px_oklch(0.18_0.03_205/4%)] transition-colors hover:border-border"
             >
               <Link
                 to="/produk/$slug"
@@ -181,7 +181,7 @@ export function TerasEtalaseShelf() {
                     });
                   }}
                   aria-label={`Beli cepat ${product.name}`}
-                  className="ios-press mt-2.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press mt-2.5 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
                 >
                   <ShoppingCart className="size-3.5" aria-hidden="true" />
                   <span>Beli cepat</span>

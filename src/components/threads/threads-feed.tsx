@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, Hash, Loader2, Plus, RefreshCw, Search, ShoppingBag, X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
 import {
@@ -78,6 +79,7 @@ export function ThreadsFeedView() {
     select: (s) => s.location.search as { reviewProductId?: string; tab?: ThreadFeedTab },
   });
   const { user } = useSession();
+  const reducedMotion = useReducedMotion();
   const [tab, setTab] = useState<ThreadFeedTab>(locationSearch.tab ?? "for_you");
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -105,6 +107,54 @@ export function ThreadsFeedView() {
 
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
+
+  // Mobile (<768px) scroll-reactive header collapse: reclaim +56px saat scroll turun, tampil instan saat scroll naik
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const root = document.documentElement;
+    const mq = window.matchMedia("(max-width: 767px)");
+    let lastY = window.scrollY;
+    let hidden = false;
+
+    const setHidden = (next: boolean) => {
+      if (hidden === next) return;
+      hidden = next;
+      if (next) {
+        root.dataset.terasHeaderHidden = "true";
+      } else {
+        delete root.dataset.terasHeaderHidden;
+      }
+    };
+
+    const onScroll = () => {
+      if (!mq.matches) {
+        setHidden(false);
+        return;
+      }
+      const y = window.scrollY;
+      const delta = y - lastY;
+      if (y <= 40) {
+        setHidden(false);
+      } else if (delta > 8 && y > 72) {
+        setHidden(true);
+      } else if (delta < -6) {
+        setHidden(false);
+      }
+      lastY = y;
+    };
+
+    const onMediaChange = () => {
+      if (!mq.matches) setHidden(false);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    mq.addEventListener("change", onMediaChange);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      mq.removeEventListener("change", onMediaChange);
+      delete root.dataset.terasHeaderHidden;
+    };
+  }, []);
 
   // Fallback state-aware sticky header via IntersectionObserver untuk browser tanpa CSS scroll-state
   useEffect(() => {
@@ -607,10 +657,10 @@ export function ThreadsFeedView() {
     <div className="flex w-full items-start justify-center gap-7 lg:justify-start">
       {/* Kolom Editorial Utama Teras: rata kiri sejajar dengan seluruh section /dashboard/* */}
       <div className="w-full min-w-0 flex-1 max-w-[680px]">
-        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-2xl sm:border-x sm:border-t sm:border-border/80">
-          {/* State-aware sticky header editorial: tab flush dengan satu indikator garis bawah */}
-          <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-2xl">
-            <header className="teras-sticky-surface flex h-12 items-stretch justify-between gap-1 px-1 sm:rounded-t-2xl sm:px-3">
+        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/75">
+          {/* State-aware sticky header editorial: tab flush dengan satu indikator garis bawah spring */}
+          <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-[24px]">
+            <header className="teras-sticky-surface flex h-12 items-stretch justify-between gap-1 px-1 sm:rounded-t-[24px] sm:px-3">
               <nav
                 role="tablist"
                 aria-label="Kategori linimasa Teras"
@@ -637,24 +687,36 @@ export function ThreadsFeedView() {
                         } as ScrollIntoViewOptions);
                       }}
                       className={cn(
-                        "teras-tab-btn inline-flex min-h-12 flex-1 shrink-0 snap-start items-center justify-center whitespace-nowrap px-2.5 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-3.5 sm:text-sm",
+                        "teras-tab-btn teras-tab-btn--motion inline-flex min-h-12 flex-1 shrink-0 snap-start items-center justify-center whitespace-nowrap px-2.5 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-3.5 sm:text-sm",
                         selected
                           ? "text-foreground"
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       <span>{t.label}</span>
+                      {selected ? (
+                        <motion.span
+                          layoutId="teras-active-tab-line"
+                          transition={
+                            reducedMotion
+                              ? { duration: 0 }
+                              : { type: "spring", stiffness: 460, damping: 36 }
+                          }
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-full bg-primary forced-colors:hidden"
+                        />
+                      ) : null}
                     </button>
                   );
                 })}
               </nav>
 
-              <div className="flex shrink-0 items-center gap-0.5 self-center pr-1 sm:pr-0">
+              <div className="hidden shrink-0 items-center gap-0.5 self-center sm:flex">
                 {realtimeStatusQ.data === "reconnecting" ? (
                   <span
                     role="status"
                     title="Menyambungkan pembaruan otomatis"
-                    className="hidden rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
+                    className="inline-block rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
                   >
                     Menyambung
                   </span>
@@ -665,7 +727,7 @@ export function ThreadsFeedView() {
                   aria-label="Cari kiriman di Teras"
                   aria-expanded={searchOpen}
                   className={cn(
-                    "ios-press grid size-11 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9",
+                    "ios-press grid size-9 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     searchOpen
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-surface/80 hover:text-foreground",
@@ -681,7 +743,7 @@ export function ThreadsFeedView() {
                     void bootstrapQ.refetch();
                   }}
                   aria-label="Segarkan linimasa Teras"
-                  className="ios-press hidden size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+                  className="ios-press grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <RefreshCw
                     className={cn("size-4", feedQ.isFetching && "animate-spin")}
@@ -764,7 +826,7 @@ export function ThreadsFeedView() {
 
           {/* Floating realtime new-posts trigger (tidak menggeser layout) */}
           {liveNewCount > 0 ? (
-            <div className="pointer-events-none sticky top-[104px] z-20 flex h-0 justify-center overflow-visible lg:top-[112px]">
+            <div className="teras-new-pill-anchor pointer-events-none sticky top-[104px] z-20 flex h-0 justify-center overflow-visible lg:top-[112px]">
               <button
                 type="button"
                 onClick={() => {

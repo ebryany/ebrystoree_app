@@ -6,8 +6,6 @@ import {
   BarChart3,
   Bookmark,
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   ExternalLink,
   Flag,
@@ -89,7 +87,7 @@ export function AuthorAvatar({
   authorId?: string;
   displayName: string;
   avatarUrl: string | null;
-  size?: "sm" | "md" | "lg" | "profile";
+  size?: "sm" | "md" | "lg" | "rail" | "profile";
   showFollowBadge?: boolean;
   onFollowClick?: () => void;
 }) {
@@ -103,11 +101,13 @@ export function AuthorAvatar({
   const dims =
     size === "profile"
       ? "size-[76px] text-2xl sm:size-[84px]"
-      : size === "sm"
-        ? "size-7 text-xs"
-        : size === "lg"
-          ? "size-11 text-base"
-          : "size-10 text-sm";
+      : size === "rail"
+        ? "size-12 text-base"
+        : size === "sm"
+          ? "size-7 text-xs"
+          : size === "lg"
+            ? "size-11 text-base"
+            : "size-10 text-sm";
 
   return (
     <span
@@ -663,13 +663,16 @@ export const ThreadCard = memo(function ThreadCard({
     (!focal && (connectBottom || post.replyPreviewAuthors.length > 0 || post.repliesCount > 0));
   const totalReposts = post.repostsCount + post.quotesCount;
   const effectiveRepliesCount = Math.max(post.repliesCount, inlineReplies.length);
+  const hasVerificationTier = Boolean(
+    post.author.verificationTier && post.author.verificationTier !== "none",
+  );
 
   return (
     <article
       aria-label={`Utas dari ${post.author.displayName}`}
       className={cn(
-        "relative px-3.5 py-3 transition-colors sm:px-5 sm:py-3.5",
-        !connectBottom && "border-b border-border/80",
+        "relative px-3.5 py-3.5 transition-colors sm:px-5 sm:py-4",
+        !connectBottom && "border-b border-border/55",
         focal && "bg-card",
       )}
     >
@@ -748,50 +751,36 @@ export const ThreadCard = memo(function ThreadCard({
 
         {/* Right content column */}
         <div className="min-w-0">
-          {/* Header row */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          {/* Header row: dikunci 1 baris tegas agar timestamp tidak pernah patah ke baris baru */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
               <Link
                 to="/u/$handle"
                 params={{ handle: post.author.handle }}
-                className="truncate text-[15px] font-bold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                className="truncate rounded-xs text-[15px] font-semibold tracking-[-0.01em] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {post.author.handle}
               </Link>
 
-              <SocialVerificationBadge
-                tier={post.author.verificationTier}
-                label={post.author.verificationLabel}
-                size="xs"
-              />
-
-              {post.author.verifiedStore ? (
-                <Link
-                  to="/toko/$slug"
-                  params={{ slug: post.author.verifiedStore.slug }}
-                  title={`Toko terverifikasi: ${post.author.verifiedStore.name}`}
-                  className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
-                >
-                  <BadgeCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="max-w-[130px] truncate">{post.author.verifiedStore.name}</span>
-                </Link>
+              {hasVerificationTier ? (
+                <SocialVerificationBadge
+                  tier={post.author.verificationTier}
+                  label={post.author.verificationLabel}
+                  size="xs"
+                />
+              ) : post.author.verifiedStore ? (
+                <BadgeCheck
+                  className="size-3.5 shrink-0 text-primary"
+                  aria-label="Toko terverifikasi"
+                />
               ) : null}
+            </div>
 
-              {post.isVerifiedBuyer ? (
-                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-success">
-                  <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>Pembeli Terverifikasi</span>
-                </span>
-              ) : null}
-
-              <span aria-hidden="true" className="text-xs text-muted-foreground/60">
-                ·
-              </span>
-
+            <div className="flex shrink-0 items-center gap-1">
               <Link
                 to={readOnly ? "/t/$id" : "/dashboard/thread/$id"}
                 params={{ id: post.targetPostId }}
-                className="shrink-0 text-xs tabular-nums text-muted-foreground hover:underline"
+                className="shrink-0 rounded-xs px-0.5 text-xs tabular-nums text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={new Date(post.createdAt).toLocaleString("id-ID", {
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -799,81 +788,104 @@ export const ThreadCard = memo(function ThreadCard({
               >
                 {formatRelativeThreadTime(post.createdAt)}
               </Link>
-            </div>
 
-            {!readOnly ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Opsi utas"
-                    className="-mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <MoreHorizontal className="size-4" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
-                  <DropdownMenuItem
-                    className="min-h-10 gap-2.5 rounded-xl"
-                    onSelect={() => actions.onBookmark(post)}
-                  >
-                    <Bookmark className="size-4" />
-                    {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="min-h-10 gap-2.5 rounded-xl"
-                    onSelect={handleShareClick}
-                  >
-                    <Copy className="size-4" /> Bagikan / Kartu PNG
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                    <Link to="/u/$handle" params={{ handle: post.author.handle }}>
-                      <UserCheck className="size-4" /> Profil @{post.author.handle}
-                    </Link>
-                  </DropdownMenuItem>
-                  {post.author.verifiedStore ? (
-                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                      <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
-                        <Store className="size-4" /> Kunjungi toko
-                      </Link>
-                    </DropdownMenuItem>
-                  ) : null}
-                  {!post.author.isSelf ? (
+              {!readOnly ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Opsi utas"
+                      className="-my-1.5 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <MoreHorizontal className="size-4" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
                     <DropdownMenuItem
                       className="min-h-10 gap-2.5 rounded-xl"
-                      onSelect={() => actions.onFollow(post.author.id)}
+                      onSelect={() => actions.onBookmark(post)}
                     >
-                      {post.author.isFollowedByMe ? (
-                        <>
-                          <UserCheck className="size-4" /> Berhenti mengikuti
-                        </>
-                      ) : (
-                        <>
-                          <UserPlus className="size-4" /> Ikuti @{post.author.handle}
-                        </>
-                      )}
+                      <Bookmark className="size-4" />
+                      {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
                     </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuSeparator />
-                  {post.author.isSelf ? (
                     <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
-                      onSelect={() => setConfirmDeleteOpen(true)}
+                      className="min-h-10 gap-2.5 rounded-xl"
+                      onSelect={handleShareClick}
                     >
-                      <Trash2 className="size-4" /> Hapus utas
+                      <Copy className="size-4" /> Bagikan / Kartu PNG
                     </DropdownMenuItem>
-                  ) : actions.onReport ? (
-                    <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
-                      onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
-                    >
-                      <Flag className="size-4" /> Laporkan utas
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                      <Link to="/u/$handle" params={{ handle: post.author.handle }}>
+                        <UserCheck className="size-4" /> Profil @{post.author.handle}
+                      </Link>
                     </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+                    {post.author.verifiedStore ? (
+                      <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                        <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
+                          <Store className="size-4" /> Kunjungi toko
+                        </Link>
+                      </DropdownMenuItem>
+                    ) : null}
+                    {!post.author.isSelf ? (
+                      <DropdownMenuItem
+                        className="min-h-10 gap-2.5 rounded-xl"
+                        onSelect={() => actions.onFollow(post.author.id)}
+                      >
+                        {post.author.isFollowedByMe ? (
+                          <>
+                            <UserCheck className="size-4" /> Berhenti mengikuti
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="size-4" /> Ikuti @{post.author.handle}
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    {post.author.isSelf ? (
+                      <DropdownMenuItem
+                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                        onSelect={() => setConfirmDeleteOpen(true)}
+                      >
+                        <Trash2 className="size-4" /> Hapus utas
+                      </DropdownMenuItem>
+                    ) : actions.onReport ? (
+                      <DropdownMenuItem
+                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                        onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
+                      >
+                        <Flag className="size-4" /> Laporkan utas
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
           </div>
+
+          {/* Baris 2 opsional: mikro byline toko terverifikasi atau pembeli terverifikasi */}
+          {post.author.verifiedStore || post.isVerifiedBuyer ? (
+            <div className="mt-0.5 mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] leading-snug text-muted-foreground">
+              {post.author.verifiedStore ? (
+                <Link
+                  to="/toko/$slug"
+                  params={{ slug: post.author.verifiedStore.slug }}
+                  title={`Toko terverifikasi: ${post.author.verifiedStore.name}`}
+                  className="inline-flex min-w-0 max-w-[220px] items-center gap-1 rounded-xs font-medium text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Store className="size-3 shrink-0 text-primary/80" aria-hidden="true" />
+                  <span className="truncate">{post.author.verifiedStore.name}</span>
+                </Link>
+              ) : null}
+              {post.isVerifiedBuyer ? (
+                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success">
+                  <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
+                  <span>Pembeli Terverifikasi</span>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Post body */}
           {post.body ? (
@@ -998,96 +1010,107 @@ export const ThreadCard = memo(function ThreadCard({
             </p>
           ) : null}
 
-          {/* Threads action row bergaya taktil iOS */}
-          <div className="-ml-2 mt-2 flex flex-wrap items-center gap-0.5 sm:mt-2.5 sm:gap-1">
-            <button
-              type="button"
-              onClick={() => (readOnly ? void navigate({ to: "/auth" }) : actions.onLike(post))}
-              aria-label={post.viewerLiked ? "Batal suka" : "Sukai utas"}
-              aria-pressed={post.viewerLiked}
-              className={cn(
-                "ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9",
-                post.viewerLiked
-                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                  : "text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400",
-              )}
-            >
-              <Heart
+          {/* Balanced social action row: aksi interaksi kiri, Simpan rata kanan */}
+          <div className="-ml-2 -mr-1.5 mt-2 flex items-center justify-between gap-1 sm:mt-2.5">
+            <div className="flex items-center gap-0.5 sm:gap-1">
+              <button
+                type="button"
+                onClick={() => (readOnly ? void navigate({ to: "/auth" }) : actions.onLike(post))}
+                aria-label={post.viewerLiked ? "Batal suka" : "Sukai utas"}
+                aria-pressed={post.viewerLiked}
                 className={cn(
-                  "size-[19px] transition-transform",
-                  post.viewerLiked && "threads-heart-pop fill-current",
+                  "ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9 sm:px-3",
+                  post.viewerLiked
+                    ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                    : "text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400",
                 )}
-                strokeWidth={1.85}
-                aria-hidden="true"
-              />
-              {post.likesCount > 0 ? (
-                <span className="tabular-nums">{formatCompactCount(post.likesCount)}</span>
-              ) : null}
-            </button>
+              >
+                <Heart
+                  className={cn(
+                    "size-[19px] transition-transform",
+                    post.viewerLiked && "threads-heart-pop fill-current",
+                  )}
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+                {post.likesCount > 0 ? (
+                  <span className="tabular-nums">{formatCompactCount(post.likesCount)}</span>
+                ) : null}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (allowInlineReplies && !focal) {
-                  toggleInlineReplies();
-                } else if (readOnly) {
-                  void navigate({ to: "/auth" });
-                } else {
-                  actions.onReply(post);
-                }
-              }}
-              aria-label="Balas atau buka balasan utas"
-              aria-expanded={allowInlineReplies && !focal ? repliesExpanded : undefined}
-              className={cn(
-                "ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9",
-                repliesExpanded
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
-              )}
-            >
-              <MessageCircle className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
-              {effectiveRepliesCount > 0 ? (
-                <span className="tabular-nums">{formatCompactCount(effectiveRepliesCount)}</span>
-              ) : null}
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (allowInlineReplies && !focal) {
+                    toggleInlineReplies();
+                  } else if (readOnly) {
+                    void navigate({ to: "/auth" });
+                  } else {
+                    actions.onReply(post);
+                  }
+                }}
+                aria-label="Balas atau buka balasan utas"
+                aria-expanded={allowInlineReplies && !focal ? repliesExpanded : undefined}
+                className={cn(
+                  "ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9 sm:px-3",
+                  repliesExpanded
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
+                )}
+              >
+                <MessageCircle className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
+                {effectiveRepliesCount > 0 ? (
+                  <span className="tabular-nums">{formatCompactCount(effectiveRepliesCount)}</span>
+                ) : null}
+              </button>
 
-            {!readOnly ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Posting ulang atau kutip utas"
-                    aria-pressed={post.viewerReposted}
-                    className={cn(
-                      "ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9",
-                      post.viewerReposted
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
-                    )}
-                  >
-                    <Repeat2 className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
-                    {totalReposts > 0 ? (
-                      <span className="tabular-nums">{formatCompactCount(totalReposts)}</span>
-                    ) : null}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-48 rounded-2xl p-1.5">
-                  <DropdownMenuItem
-                    className="min-h-10 gap-2.5 rounded-xl"
-                    onSelect={() => actions.onRepost(post)}
-                  >
-                    <Repeat2 className="size-4" />
-                    {post.viewerReposted ? "Batalkan posting ulang" : "Posting ulang"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="min-h-10 gap-2.5 rounded-xl"
-                    onSelect={() => actions.onQuote(post)}
-                  >
-                    <Quote className="size-4" /> Kutip utas
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+              {!readOnly ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Posting ulang atau kutip utas"
+                      aria-pressed={post.viewerReposted}
+                      className={cn(
+                        "ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9 sm:px-3",
+                        post.viewerReposted
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
+                      )}
+                    >
+                      <Repeat2 className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
+                      {totalReposts > 0 ? (
+                        <span className="tabular-nums">{formatCompactCount(totalReposts)}</span>
+                      ) : null}
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48 rounded-2xl p-1.5">
+                    <DropdownMenuItem
+                      className="min-h-10 gap-2.5 rounded-xl"
+                      onSelect={() => actions.onRepost(post)}
+                    >
+                      <Repeat2 className="size-4" />
+                      {post.viewerReposted ? "Batalkan posting ulang" : "Posting ulang"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-10 gap-2.5 rounded-xl"
+                      onSelect={() => actions.onQuote(post)}
+                    >
+                      <Quote className="size-4" /> Kutip utas
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={handleShareClick}
+                aria-label="Bagikan tautan dan kartu utas"
+                className="ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9 sm:px-3"
+              >
+                <Send className="size-[17px]" strokeWidth={1.85} aria-hidden="true" />
+              </button>
+            </div>
 
             {!readOnly ? (
               <button
@@ -1096,9 +1119,9 @@ export const ThreadCard = memo(function ThreadCard({
                 aria-label={post.viewerBookmarked ? "Hapus simpanan" : "Simpan utas"}
                 aria-pressed={post.viewerBookmarked}
                 className={cn(
-                  "ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9",
+                  "ios-press ml-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9 sm:px-2.5",
                   post.viewerBookmarked
-                    ? "bg-surface text-foreground"
+                    ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -1109,35 +1132,20 @@ export const ThreadCard = memo(function ThreadCard({
                 />
               </button>
             ) : null}
-
-            <button
-              type="button"
-              onClick={handleShareClick}
-              aria-label="Bagikan tautan dan kartu utas"
-              className="ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9"
-            >
-              <Send className="size-[17px]" strokeWidth={1.85} aria-hidden="true" />
-            </button>
           </div>
 
-          {/* Satu pemicu ekspansi balasan bersih tanpa menduplikasi angka suka/balasan */}
+          {/* Pemicu ekspansi balasan bergaya sosial modern sejajar avatar penjawab */}
           {!focal && effectiveRepliesCount > 0 && allowInlineReplies ? (
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <button
                 type="button"
                 onClick={toggleInlineReplies}
-                className="inline-flex min-h-8 items-center gap-1 rounded-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-expanded={repliesExpanded}
+                className="inline-flex min-h-8 items-center rounded-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="tabular-nums">
-                  {repliesExpanded
-                    ? "Sembunyikan balasan"
-                    : `Lihat ${effectiveRepliesCount} balasan`}
+                  {repliesExpanded ? "Sembunyikan balasan" : `${effectiveRepliesCount} balasan`}
                 </span>
-                {repliesExpanded ? (
-                  <ChevronUp className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="size-3.5" aria-hidden="true" />
-                )}
               </button>
 
               {repliesExpanded ? (

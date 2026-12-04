@@ -2,6 +2,22 @@
 
 ## Belum dirilis
 
+### Redesain UI/UX Modern Social-Commerce Teras (Mobile-First, Scroll-Reactive, & Commerce Polish)
+
+- **Header feed, spring tab, & scroll-reactive mobile ([threads-feed.tsx](src/components/threads/threads-feed.tsx), [site-header.tsx](src/components/site-header.tsx), [thread-composer.tsx](src/components/threads/thread-composer.tsx), [styles.css](src/styles.css))**:
+  - Menghapus duplikasi tombol pencarian di bilah tab mobile (`hidden sm:flex`) dan menyembunyikan `InlineThreadPrompt` pada layar `< md` (`hidden ... md:block`) agar tidak bertumpuk dengan tombol `+` di bottom dock sehingga ruang layar atas untuk postingan pertama bertambah ~68px.
+  - Menambahkan indikator tab aktif bergeser halus memakai `motion.span` (`layoutId="teras-active-tab-line"`, hormat `useReducedMotion` dan fallback `forced-colors`), menyusutkan `SiteHeader` secara responsif saat menggulir turun di mobile (`< 768px`, tetap tampil saat `:focus-within` atau menu/pencarian aktif), serta memperhalus kanvas utama desktop menjadi `sm:rounded-t-[24px]`.
+- **Compact Wallet Pill & 48px Creator Avatar Rail ([teras-utility-strip.tsx](src/components/threads/teras-utility-strip.tsx), [teras-active-strip.tsx](src/components/threads/teras-active-strip.tsx))**:
+  - Mengubah strip tabel saldo datar menjadi baris kapsul dompet ringkas (`saldo + Top up` 1-tap di kiri, chip status tagihan/pesanan/produk di kanan) dengan target sentuh mobile `min-h-11` dan tetap memakai native `<dialog closedby="any">`.
+  - Mengubah daftar pill kreator lebar menjadi *Avatar Rail* vertikal `w-[68px]` beravatar `48px` (`size="rail"`), lencana verifikasi sudut, status online nyata tanpa ring Stories dekoratif, serta *right-edge fade mask* (`.teras-avatar-rail`).
+- **Header utas 1 baris, action bar kiri-kanan, & kartu commerce ([thread-card.tsx](src/components/threads/thread-card.tsx), [thread-commerce-card.tsx](src/components/threads/thread-commerce-card.tsx), [teras-etalase-shelf.tsx](src/components/threads/teras-etalase-shelf.tsx))**:
+  - Mengunci header utas pada 1 baris non-wrapping (`handle` + maksimal 1 lencana verifikasi di kiri, timestamp + opsi `...` di kanan) dan memindahkan nama toko terverifikasi serta lencana pembeli ke mikro-byline tenang di baris ke-2 agar timestamp tidak pernah patah baris dan centang verifikasi tidak ganda.
+  - Memisahkan tombol `Simpan` (`Bookmark`) ke sisi kanan (`ml-auto`), memperhalus pembatas utas (`border-border/55`), mengganti tombol dropdown `"Lihat N balasan v"` menjadi teks sosial `"N balasan"`, serta menyempurnakan tata letak responsif 2 baris kartu produk di mobile (`Tanya` + `Beli cepat` `min-h-10`) dan kartu rak Etalase.
+- **Bottom Dock mobile & akurasi badge Pesanan ([threads-nav-rail.tsx](src/components/threads/threads-nav-rail.tsx), [dashboard.tsx](src/routes/_authenticated/dashboard.tsx))**:
+  - Menaikkan opasitas frosted `.teras-mobile-dock` (95% terang / 90% gelap + bayangan lembut ke atas) agar teks feed tidak tembus di belakang ikon, menyelaraskan tombol `+` tengah ke Ink-Teal (`bg-primary`), dan memutus badge `Pesanan` dari `unread` notifikasi umum agar hanya tampil berdasarkan `pendingOrdersCount` (`awaitingPayment + activeOrders` dari `getCustomerSummary`).
+- **Verifikasi lokal (4 Des 2026)**: memperluas kontrak regresi di [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts); ESLint `0` error pada seluruh 11 berkas TS/TSX tersentuh, `tsc --noEmit` `0` error, Vitest `4/4` suite (`40/40` tes termasuk `teras-superapp-ux`, `social-threads`, `threads-profile-media`, `social-super-admin`) lulus penuh, nol em dash pada diff, build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`6.96s`), serta audit Playwright Chromium lokal pada `/u/vinzz_store` dan `/u/admin_ebrystore` (`390x844` Light & Dark, `768x1024`, `1440x900`: `0` console/page error, `overflowX: false`, `headerWrapped: false`, target sentuh aksi mobile `44x44px`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261204-03`).
+
 ### Halaman Penolakan Akses Dashboard Memakai Halaman 404 Ilustrasi (Tanpa Kartu 403)
 
 - **Komponen error ([security-error-page.tsx](src/components/security-error-page.tsx), [error-page.ts](src/lib/error-page.ts))**: menghapus kartu `403 · Ebrystore Security` (ikon pastel, kotak `Waktu Kejadian`) dan menyatukan seluruh status (`401`, `403`, `404`, `429`, `500`) ke desain ilustrasi dua kolom (kotak susu hilang, angka besar, tautan `Kembali ke beranda`). Status `403` ditampilkan ke publik sebagai `404` agar keberadaan rute admin tidak terbuka.

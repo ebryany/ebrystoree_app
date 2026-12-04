@@ -159,98 +159,102 @@ export function ThreadCommerceCard({
   return (
     <div
       className={cn(
-        "group/commerce relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border/80 bg-surface/60 p-3 transition-colors hover:border-foreground/25 hover:bg-surface/85",
+        "group/commerce relative flex flex-col gap-2.5 overflow-hidden rounded-2xl border border-border/75 bg-surface/50 p-3 transition-colors hover:border-border hover:bg-surface/80 sm:flex-row sm:items-center sm:gap-3",
         compact && "p-2.5",
       )}
     >
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/75 bg-card text-primary">
-        {thumb ? (
-          <img
-            src={optimizedMediaUrl(thumb, 128)}
-            alt={item.name}
-            width={56}
-            height={56}
-            loading="lazy"
-            className="size-full object-cover"
-          />
-        ) : isProduct ? (
-          <Package className="size-5" aria-hidden="true" />
-        ) : (
-          <BriefcaseBusiness className="size-5" aria-hidden="true" />
-        )}
-      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/70 bg-card text-primary sm:size-14">
+          {thumb ? (
+            <img
+              src={optimizedMediaUrl(thumb, 128)}
+              alt={item.name}
+              width={56}
+              height={56}
+              loading="lazy"
+              className="size-full object-cover"
+            />
+          ) : isProduct ? (
+            <Package className="size-5" aria-hidden="true" />
+          ) : (
+            <BriefcaseBusiness className="size-5" aria-hidden="true" />
+          )}
+        </div>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-          <span className="font-semibold text-primary">
-            {isProduct ? "Produk digital" : "Jasa seller"}
-          </span>
-          {item.storeName ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                <Store className="size-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{item.storeName}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <span className="shrink-0 font-semibold text-primary">
+              {isProduct ? "Produk digital" : "Jasa seller"}
+            </span>
+            {item.storeName ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                  <Store className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{item.storeName}</span>
+                </span>
+              </>
+            ) : null}
+          </div>
+
+          <p className="mt-0.5 line-clamp-1 font-display text-sm font-semibold text-foreground">
+            {item.name}
+          </p>
+
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
+            <span className="font-display text-sm font-semibold tabular-nums text-foreground">
+              {formatRupiah(displayPrice)}
+            </span>
+            {isProduct && item.discountPrice !== null && item.discountPrice < item.price ? (
+              <span className="text-xs tabular-nums text-muted-foreground line-through">
+                {formatRupiah(item.price)}
               </span>
-            </>
-          ) : null}
+            ) : null}
+            {!isProduct && item.durationDays ? (
+              <span className="text-xs text-muted-foreground">
+                {item.durationDays} hari · {item.revisionLimit} revisi
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        <p className="mt-0.5 line-clamp-1 font-display text-sm font-semibold text-foreground">
-          {item.name}
-        </p>
-
-        <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
-          <span className="font-display text-sm font-semibold tabular-nums text-foreground">
-            {formatRupiah(displayPrice)}
-          </span>
-          {isProduct && item.discountPrice !== null && item.discountPrice < item.price ? (
-            <span className="text-xs tabular-nums text-muted-foreground line-through">
-              {formatRupiah(item.price)}
-            </span>
-          ) : null}
-          {!isProduct && item.durationDays ? (
-            <span className="text-xs text-muted-foreground">
-              {item.durationDays} hari · {item.revisionLimit} revisi
-            </span>
-          ) : null}
-        </div>
+        {onRemove ? (
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label="Hapus lampiran produk atau jasa"
+            className="ios-press grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
 
-      {onRemove ? (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label="Hapus lampiran produk atau jasa"
-          className="ios-press grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
-      ) : (
-        <div className="flex shrink-0 items-center gap-1.5">
+      {!onRemove ? (
+        <div className="flex shrink-0 items-center gap-1.5 sm:self-center">
           <button
             type="button"
             disabled={openingChat}
             onClick={(e) => void handleStartChat(e)}
             aria-label={`Chat toko mengenai ${item.name}`}
-            className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/85 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            className="ios-press inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:min-h-9 sm:flex-none"
           >
             {openingChat ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             ) : (
               <MessageCircle className="size-3.5 text-primary" aria-hidden="true" />
             )}
-            <span className="hidden sm:inline">Chat</span>
+            <span>Tanya</span>
           </button>
 
           <button
             type="button"
             onClick={handleInstantBuy}
             aria-label={isProduct ? `Beli cepat ${item.name}` : `Pesan jasa ${item.name}`}
-            className="ios-press inline-flex min-h-9 items-center gap-1 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:flex-none"
           >
             <ShoppingCart className="size-3.5" aria-hidden="true" />
-            <span>Beli</span>
+            <span>{isProduct ? "Beli cepat" : "Pesan"}</span>
           </button>
 
           {!compact ? (
@@ -259,7 +263,7 @@ export function ThreadCommerceCard({
                 to="/produk/$slug"
                 params={{ slug: item.slug }}
                 aria-label={`Lihat detail ${item.name}`}
-                className="hidden min-h-9 items-center gap-1 rounded-control border border-border bg-card px-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:inline-flex"
+                className="hidden min-h-9 items-center gap-1 rounded-full border border-border/80 bg-card px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
               >
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </Link>
@@ -268,14 +272,14 @@ export function ThreadCommerceCard({
                 to="/jasa/$id"
                 params={{ id: item.id }}
                 aria-label={`Lihat detail ${item.name}`}
-                className="hidden min-h-9 items-center gap-1 rounded-control border border-border bg-card px-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:inline-flex"
+                className="hidden min-h-9 items-center gap-1 rounded-full border border-border/80 bg-card px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
               >
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </Link>
             )
           ) : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

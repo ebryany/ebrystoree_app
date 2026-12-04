@@ -12,7 +12,7 @@ import { ThreadsDesktopRail, ThreadsMobileDock } from "@/components/threads/thre
 import { ThreadsOnlineProvider } from "@/components/threads/threads-online";
 import { useSession } from "@/hooks/use-session";
 import { listInquiryUnreadCounts } from "@/lib/inquiries.functions";
-import { listMyNotifications } from "@/lib/orders.functions";
+import { getCustomerSummary, listMyNotifications } from "@/lib/orders.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardLayout,
@@ -35,6 +35,7 @@ function DashboardLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const fetchNotifications = useServerFn(listMyNotifications);
   const fetchChatUnread = useServerFn(listInquiryUnreadCounts);
+  const fetchCustomerSummary = useServerFn(getCustomerSummary);
   const { data } = useQuery({
     queryKey: ["my-notifications"],
     queryFn: () => fetchNotifications({}),
@@ -45,11 +46,18 @@ function DashboardLayout() {
     queryFn: () => fetchChatUnread({}),
     enabled: Boolean(user),
   });
+  const { data: summaryData } = useQuery({
+    queryKey: ["customer-summary"],
+    queryFn: () => fetchCustomerSummary({}),
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
   const unread = (((data as any)?.items ?? []) as any[]).filter((n) => !n.read_at).length;
   const unreadChats = (chatUnreadData?.items ?? []).reduce(
     (sum, item) => sum + (Number(item.unread) > 0 ? 1 : 0),
     0,
   );
+  const pendingOrdersCount = (summaryData?.awaitingPayment ?? 0) + (summaryData?.activeOrders ?? 0);
 
   const isChatThreadMobile =
     pathname.startsWith("/dashboard/chat/") && pathname !== "/dashboard/chat/";
@@ -127,7 +135,9 @@ function DashboardLayout() {
         </div>
       ) : null}
 
-      {!isChatThreadMobile ? <ThreadsMobileDock unread={unread} unreadChats={unreadChats} /> : null}
+      {!isChatThreadMobile ? (
+        <ThreadsMobileDock pendingOrdersCount={pendingOrdersCount} unreadChats={unreadChats} />
+      ) : null}
 
       <QuickCheckoutHost />
       <OmniSearchDialog />

@@ -323,10 +323,10 @@ export function ThreadsDesktopRail({
  * Floating Apple iOS 26 Liquid Glass Tab Dock untuk mobile (`< md`), konsisten di seluruh `/dashboard/*`.
  */
 export function ThreadsMobileDock({
-  unread = 0,
+  pendingOrdersCount = 0,
   unreadChats = 0,
 }: {
-  unread?: number;
+  pendingOrdersCount?: number;
   unreadChats?: number;
 }) {
   const navigate = useNavigate();
@@ -361,7 +361,7 @@ export function ThreadsMobileDock({
   return (
     <nav
       aria-label="Navigasi Teras mobile"
-      className="teras-mobile-dock ios-glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-border/85 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:hidden"
+      className="teras-mobile-dock ios-glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-border/75 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:hidden"
     >
       <div className="mx-auto grid h-14 max-w-lg grid-cols-5 items-center">
         <Link
@@ -406,7 +406,7 @@ export function ThreadsMobileDock({
             type="button"
             onClick={handleComposeClick}
             aria-label="Buat kiriman atau Klip baru"
-            className="ios-press grid size-11 place-items-center rounded-xl bg-foreground text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary dark:text-primary-foreground"
+            className="ios-press grid size-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_oklch(0.32_0.06_205/45%)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Plus className="size-5" strokeWidth={2.35} aria-hidden="true" />
           </button>
@@ -415,7 +415,7 @@ export function ThreadsMobileDock({
         <Link
           to="/dashboard/pesanan"
           search={{ filter: "all" }}
-          aria-label="Pesanan"
+          aria-label={pendingOrdersCount > 0 ? `Pesanan, ${pendingOrdersCount} aktif` : "Pesanan"}
           aria-current={isOrders ? "page" : undefined}
           className={slotClass(isOrders)}
         >
@@ -428,11 +428,10 @@ export function ThreadsMobileDock({
               strokeWidth={isOrders ? 2.2 : 1.8}
               aria-hidden="true"
             />
-            {unread > 0 ? (
-              <span
-                className="absolute -right-1.5 -top-1 size-2 rounded-full bg-destructive ring-2 ring-card"
-                aria-hidden="true"
-              />
+            {pendingOrdersCount > 0 ? (
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-card">
+                {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
+              </span>
             ) : null}
           </span>
           <span>Pesanan</span>
