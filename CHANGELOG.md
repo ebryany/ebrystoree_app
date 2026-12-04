@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### Isolasi 3 Subdomain Portal Internal (`dash-sysadmin`, `studio-sys`, `syssecurity-system`) & Zero-Leak Portal Handoff SSO
+
+- **Infrastruktur Cloudflare & VPS Produksi (`ebrystore.my.id`, `43.156.83.235`)**:
+  - Menambahkan 3 CNAME proxied ke Cloudflare Tunnel `ebrystore-origin` tanpa menyentuh `ebrystore.my.id` (Lovable), `app.ebrystore.my.id` (toko/pembeli/seller/Teras/webhook), email, maupun `router.ebrystore.my.id`:
+    - `dash-sysadmin.ebrystore.my.id` -> Dashboard Admin (`/admin/*`) & Social Admin (`/see/as/socialadmin/*`)
+    - `studio-sys.ebrystore.my.id` -> Dashboard Studio Promosi & Pertumbuhan (`/see/studio/*`, `/see/*`)
+    - `syssecurity-system.ebrystore.my.id` -> Dashboard Security SOC (`/as/see/securityserv/*`)
+  - Memperbarui domain widget Cloudflare Turnstile (`0x4AAAAAAGgTiqyJfd0jxmGy`), 3 aturan Custom WAF, 1 aturan Edge Rate Limit, `/etc/cloudflared/config.yml`, dan `/etc/nginx/sites-available/ebrystore` (seluruhnya tervalidasi `cloudflared tunnel ingress validate` & `nginx -t`).
+- **Zero-Leak Single-Use Portal Handoff & Routing Subdomain ([20261205050000_portal_handoff_tokens.sql](supabase/migrations/20261205050000_portal_handoff_tokens.sql), [portal-domains.ts](src/lib/portal-domains.ts), [portal-handoff.server.ts](src/lib/portal-handoff.server.ts), [turnstile.server.ts](src/lib/turnstile.server.ts), [server.ts](src/server.ts), [admin-auth.functions.ts](src/lib/admin-auth.functions.ts), [as.portal-handoff.tsx](src/routes/as.portal-handoff.tsx), [portal-switcher.tsx](src/components/security/portal-switcher.tsx), [as.feb.auth.admin.tsx](src/routes/as.feb.auth.admin.tsx), [masuk.tsx](src/routes/see/masuk.tsx), [admin/route.tsx](src/routes/_authenticated/admin/route.tsx), [see/_dashboard/route.tsx](src/routes/see/_dashboard/route.tsx), [securityserv/route.tsx](src/routes/as/see/securityserv/route.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Menambahkan tabel ber-RLS default-deny `public.portal_handoff_tokens` untuk kode transisi sekali-pakai 30 detik (hash SHA-256 + enkripsi AES-256-GCM, terikat `target_host` & `ua_hash`, tanpa wildcard cookie `.ebrystore.my.id` agar sesi tidak pernah bocor ke domain apex).
+  - Menerapkan redirect otomatis di `src/server.ts` pada host produksi (termasuk redirect jalur `/admin`, `/see/studio`, `/as/see/securityserv` dari `app.ebrystore.my.id` ke subdomain masing-masing, root `/` setiap subdomain ke beranda portalnya, serta `X-Robots-Tag: noindex, nofollow, noarchive` di ketiga subdomain), tanpa mengganggu `localhost` dev.
+  - Memasang redirect otomatis pasca-login pada `/as/feb/auth/admin` (`dash-sysadmin` / `syssecurity-system`) dan `/see/masuk` (`studio-sys`) serta tombol perpindahan portal 1-klik di header/menu Admin, Studio, dan Security SOC.
+- **Verifikasi (5 Des 2026)**: menambahkan [portal-subdomain-isolation.test.ts](src/lib/__tests__/portal-subdomain-isolation.test.ts); Vitest `4/4` suite (`24/24` tes) lulus; ESLint `--quiet` `0` error; `tsc --noEmit` `0` error; Nitro build lulus; migrasi `20261205050000` terverifikasi aktif di Supabase produksi (`rls_enabled = true`, `non_service_grants = 0`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-05`).
+
 ### Hardening Cloudflare Edge, Real-Time Security & DDoS Radar (`/as/see/securityserv`), dan Paket Gratis Cepat
 
 - **Hardening Cloudflare Edge Zona `ebrystore.my.id` (via Cloudflare MCP)**:

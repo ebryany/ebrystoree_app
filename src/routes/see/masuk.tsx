@@ -8,8 +8,17 @@ import { toast } from "sonner";
 import { TurnstileWidget } from "@/components/security/turnstile-widget";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
-import { getTurnstileClientConfig, growthPortalSignIn } from "@/lib/admin-auth.functions";
+import {
+  createCrossPortalHandoff,
+  getTurnstileClientConfig,
+  growthPortalSignIn,
+} from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
+import {
+  PORTAL_HOSTS,
+  isProductionPortalHost,
+  normalizeHostname,
+} from "@/lib/portal-domains";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +52,7 @@ function HalamanMasukSee() {
   const queryClient = useQueryClient();
   const signInGrowth = useServerFn(growthPortalSignIn);
   const fetchTurnstile = useServerFn(getTurnstileClientConfig);
+  const mintHandoff = useServerFn(createCrossPortalHandoff);
   const fetchAccess = useServerFn(getMyAccess);
   const { user, loading } = useSession();
   const { data: turnstileCfg } = useQuery({
@@ -60,21 +70,37 @@ function HalamanMasukSee() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // Sudah masuk melalui portal pertumbuhan/admin: langsung ke /see.
+  // Sudah masuk melalui portal pertumbuhan/admin: langsung ke subdomain Studio Promosi.
   useEffect(() => {
     if (loading || !user || busy) return;
     let alive = true;
     void fetchAccess({})
-      .then((access) => {
-        if (alive && access?.seePortalVerified) {
-          void navigate({ to: "/see", replace: true });
+      .then(async (access) => {
+        if (!alive || !access?.seePortalVerified) return;
+        const currentHost =
+          typeof window !== "undefined" ? normalizeHostname(window.location.hostname) : "";
+        if (isProductionPortalHost(currentHost) && currentHost !== PORTAL_HOSTS.studio) {
+          const { data: sessData } = await supabase.auth.getSession();
+          const refreshToken = sessData.session?.refresh_token;
+          if (refreshToken) {
+            const handoff = await mintHandoff({
+              data: { targetPortal: "studio", targetPath: "/see/studio", refreshToken },
+            });
+            if (alive && handoff.ok) {
+              window.location.assign(handoff.handoffUrl);
+              return;
+            }
+          }
+        }
+        if (alive) {
+          void navigate({ to: "/see/studio", replace: true });
         }
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [loading, user, busy, fetchAccess, navigate]);
+  }, [loading, user, busy, fetchAccess, mintHandoff, navigate]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,6 +127,11 @@ function HalamanMasukSee() {
         setError(res.error);
         return;
       }
+      if (res.handoffUrl) {
+        toast.success("Berhasil masuk. Mengarahkan ke Studio...");
+        window.location.assign(res.handoffUrl);
+        return;
+      }
       const { error: sessionErr } = await supabase.auth.setSession({
         access_token: res.accessToken,
         refresh_token: res.refreshToken,
@@ -109,7 +140,7 @@ function HalamanMasukSee() {
       await queryClient.cancelQueries();
       queryClient.clear();
       toast.success("Berhasil masuk.");
-      navigate({ to: "/see", replace: true });
+      navigate({ to: "/see/studio", replace: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Terjadi kesalahan.";
       setError(

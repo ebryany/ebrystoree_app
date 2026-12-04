@@ -26,6 +26,7 @@ import {
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
 import { SocCommandPalette } from "@/components/security-soc/soc-ui";
+import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
 import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
@@ -62,6 +63,7 @@ function SecuritySocLayout() {
   const fetchOverview = useServerFn(getSocOverview);
   const signOutPortal = useServerFn(adminPortalSignOut);
   const reportDenied = useServerFn(reportUnauthorizedRouteAccess);
+  const { switchPortal, switchingTo } = usePortalSwitch();
   const pathname = useRouterState({
     select: (s) => s.location.pathname.replace(/\/$/, "") || "/as/see/securityserv",
   });
@@ -320,11 +322,25 @@ function SecuritySocLayout() {
               >
                 {isDark ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
               </Button>
-              <Button asChild variant="ghost" className="hidden min-h-11 md:inline-flex">
-                <Link to="/admin">
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  Admin Cockpit
-                </Link>
+              <Button
+                type="button"
+                variant="ghost"
+                className="hidden min-h-11 md:inline-flex"
+                disabled={switchingTo === "admin"}
+                onClick={() => void switchPortal("admin", "/admin")}
+              >
+                <ExternalLink className="size-4" aria-hidden="true" />
+                Admin Cockpit
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="hidden min-h-11 xl:inline-flex"
+                disabled={switchingTo === "studio"}
+                onClick={() => void switchPortal("studio", "/see/studio")}
+              >
+                <ExternalLink className="size-4" aria-hidden="true" />
+                Studio Promosi
               </Button>
               <Button
                 variant="outline"

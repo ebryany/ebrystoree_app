@@ -25,12 +25,23 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   adminPortalSignIn,
   adminPortalVerifyMfa,
+  createCrossPortalHandoff,
   getAdminPortalConfig,
 } from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
+import {
+  PORTAL_HOSTS,
+  defaultPathForPortal,
+  isProductionPortalHost,
+  normalizeHostname,
+  portalKindFromHost,
+} from "@/lib/portal-domains";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/as/feb/auth/admin")({
+  validateSearch: (s: Record<string, unknown>): { portal?: "admin" | "security" } => ({
+    portal: s["portal"] === "security" ? "security" : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Portal Administrasi | Ebrystore" },
@@ -62,6 +73,14 @@ function AdminPortalLoginPage() {
   const fetchAccess = useServerFn(getMyAccess);
   const submitSignIn = useServerFn(adminPortalSignIn);
   const submitMfa = useServerFn(adminPortalVerifyMfa);
+  const mintHandoff = useServerFn(createCrossPortalHandoff);
+  const search = Route.useSearch();
+
+  const resolvedTargetPortal: "admin" | "security" =
+    search.portal === "security" ||
+    (typeof window !== "undefined" && portalKindFromHost(window.location.hostname) === "security")
+      ? "security"
+      : "admin";
 
   const { data: config } = useQuery({
     queryKey: ["admin-portal-config"],
@@ -93,25 +112,42 @@ function AdminPortalLoginPage() {
   const passcodeRef = useRef<HTMLInputElement>(null);
   const totpRef = useRef<HTMLInputElement>(null);
 
-  // Bila sesi admin sudah terverifikasi oleh cookie HttpOnly di server, langsung masuk ke /admin.
+  // Bila sesi admin sudah terverifikasi oleh cookie HttpOnly di server, langsung masuk ke subdomain portal tujuan.
   useEffect(() => {
     if (sessionLoading || !user || busy || mfa) return;
     let alive = true;
     void fetchAccess({})
-      .then((access) => {
+      .then(async (access) => {
         if (!alive) return;
         const allowed =
           Boolean(access?.adminPortalVerified) &&
           (access.isSuperAdmin || access.permissions.includes("admin.dashboard.view"));
-        if (allowed) {
-          void navigate({ to: "/admin", replace: true });
+        if (!allowed) return;
+        const currentHost =
+          typeof window !== "undefined" ? normalizeHostname(window.location.hostname) : "";
+        const targetHost = PORTAL_HOSTS[resolvedTargetPortal];
+        if (isProductionPortalHost(currentHost) && currentHost !== targetHost) {
+          const { data: sessData } = await supabase.auth.getSession();
+          const refreshToken = sessData.session?.refresh_token;
+          if (refreshToken) {
+            const handoff = await mintHandoff({
+              data: { targetPortal: resolvedTargetPortal, refreshToken },
+            });
+            if (alive && handoff.ok) {
+              window.location.assign(handoff.handoffUrl);
+              return;
+            }
+          }
+        }
+        if (alive) {
+          void navigate({ to: defaultPathForPortal(resolvedTargetPortal) as never, replace: true });
         }
       })
       .catch(() => { });
     return () => {
       alive = false;
     };
-  }, [sessionLoading, user, busy, mfa, fetchAccess, navigate]);
+  }, [sessionLoading, user, busy, mfa, fetchAccess, mintHandoff, navigate, resolvedTargetPortal]);
 
   // Pindahkan fokus ke input kode OTP saat transisi ke langkah verifikasi 2FA.
   useEffect(() => {
@@ -191,7 +227,17 @@ function AdminPortalLoginPage() {
     return true;
   }
 
-  async function finalizeSession(accessToken: string, refreshToken: string) {
+  async function finalizeSession(
+    accessToken: string,
+    refreshToken: string,
+    handoffUrl?: string | null,
+    targetPortal: "admin" | "security" = resolvedTargetPortal,
+  ) {
+    if (handoffUrl) {
+      toast.success("Autentikasi admin berhasil. Mengarahkan ke subdomain portal...");
+      window.location.assign(handoffUrl);
+      return;
+    }
     const { error } = await supabase.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
@@ -202,7 +248,7 @@ function AdminPortalLoginPage() {
     await queryClient.cancelQueries();
     queryClient.clear();
     toast.success("Autentikasi admin berhasil.");
-    await navigate({ to: "/admin", replace: true });
+    await navigate({ to: defaultPathForPortal(targetPortal) as never, replace: true });
   }
 
   async function handleCredentialsSubmit(event: FormEvent<HTMLFormElement>) {
@@ -224,6 +270,7 @@ function AdminPortalLoginPage() {
           ...(passcodeRequired ? { passcode: passcode.trim() } : {}),
           ...(website ? { website } : {}),
           ...(turnstileToken ? { turnstileToken } : {}),
+          targetPortal: resolvedTargetPortal,
         },
       });
       setTurnstileReset((n) => n + 1);
@@ -246,7 +293,7 @@ function AdminPortalLoginPage() {
         return;
       }
 
-      await finalizeSession(res.accessToken, res.refreshToken);
+      await finalizeSession(res.accessToken, res.refreshToken, res.handoffUrl, res.targetPortal);
     } catch {
       setFormError("Tidak dapat memproses login saat ini. Coba lagi.");
     } finally {
@@ -274,6 +321,7 @@ function AdminPortalLoginPage() {
           factorId: mfa.factorId,
           challengeId: mfa.challengeId,
           code: cleaned,
+          targetPortal: resolvedTargetPortal,
         },
       });
       if (!res.ok) {
@@ -281,7 +329,7 @@ function AdminPortalLoginPage() {
         totpRef.current?.focus();
         return;
       }
-      await finalizeSession(res.accessToken, res.refreshToken);
+      await finalizeSession(res.accessToken, res.refreshToken, res.handoffUrl, res.targetPortal);
     } catch {
       setFormError("Verifikasi kode gagal. Coba lagi.");
     } finally {

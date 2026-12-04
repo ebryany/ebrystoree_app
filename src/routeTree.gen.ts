@@ -30,6 +30,7 @@ import { Route as AuthenticatedSellerRouteImport } from './routes/_authenticated
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ArtikelIndexRouteImport } from './routes/artikel.index'
 import { Route as ArtikelSlugRouteImport } from './routes/artikel.$slug'
+import { Route as AsPortalHandoffRouteImport } from './routes/as.portal-handoff'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as JasaIdRouteImport } from './routes/jasa.$id'
 import { Route as LayananIndexRouteImport } from './routes/layanan.index'
@@ -291,6 +292,11 @@ const ArtikelIndexRoute = ArtikelIndexRouteImport.update({
 const ArtikelSlugRoute = ArtikelSlugRouteImport.update({
   id: '/artikel/$slug',
   path: '/artikel/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AsPortalHandoffRoute = AsPortalHandoffRouteImport.update({
+  id: '/as/portal-handoff',
+  path: '/as/portal-handoff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -1188,6 +1194,7 @@ export interface FileRoutesByFullPath {
   '/seller': typeof AuthenticatedSellerRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/artikel/$slug': typeof ArtikelSlugRoute
+  '/as/portal-handoff': typeof AsPortalHandoffRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/jasa/$id': typeof JasaIdRoute
   '/layanan/$slug': typeof LayananSlugRoute
@@ -1360,6 +1367,7 @@ export interface FileRoutesByTo {
   '/akun': typeof AuthenticatedAkunRoute
   '/api/health': typeof ApiHealthRoute
   '/artikel/$slug': typeof ArtikelSlugRoute
+  '/as/portal-handoff': typeof AsPortalHandoffRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/jasa/$id': typeof JasaIdRoute
   '/layanan/$slug': typeof LayananSlugRoute
@@ -1535,6 +1543,7 @@ export interface FileRoutesById {
   '/_authenticated/seller': typeof AuthenticatedSellerRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/artikel/$slug': typeof ArtikelSlugRoute
+  '/as/portal-handoff': typeof AsPortalHandoffRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/jasa/$id': typeof JasaIdRoute
   '/layanan/$slug': typeof LayananSlugRoute
@@ -1714,6 +1723,7 @@ export interface FileRouteTypes {
     | '/seller'
     | '/api/health'
     | '/artikel/$slug'
+    | '/as/portal-handoff'
     | '/auth/callback'
     | '/jasa/$id'
     | '/layanan/$slug'
@@ -1886,6 +1896,7 @@ export interface FileRouteTypes {
     | '/akun'
     | '/api/health'
     | '/artikel/$slug'
+    | '/as/portal-handoff'
     | '/auth/callback'
     | '/jasa/$id'
     | '/layanan/$slug'
@@ -2060,6 +2071,7 @@ export interface FileRouteTypes {
     | '/_authenticated/seller'
     | '/api/health'
     | '/artikel/$slug'
+    | '/as/portal-handoff'
     | '/auth/callback'
     | '/jasa/$id'
     | '/layanan/$slug'
@@ -2234,6 +2246,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93SecurityChar91DotChar93txtRoute: typeof Char91DotwellKnownChar93SecurityChar91DotChar93txtRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ArtikelSlugRoute: typeof ArtikelSlugRoute
+  AsPortalHandoffRoute: typeof AsPortalHandoffRoute
   JasaIdRoute: typeof JasaIdRoute
   LayananSlugRoute: typeof LayananSlugRoute
   PIdRoute: typeof PIdRoute
@@ -2417,6 +2430,13 @@ declare module '@tanstack/react-router' {
       path: '/artikel/$slug'
       fullPath: '/artikel/$slug'
       preLoaderRoute: typeof ArtikelSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/as/portal-handoff': {
+      id: '/as/portal-handoff'
+      path: '/as/portal-handoff'
+      fullPath: '/as/portal-handoff'
+      preLoaderRoute: typeof AsPortalHandoffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -3906,6 +3926,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93SecurityChar91DotChar93txtRoute,
   ApiHealthRoute: ApiHealthRoute,
   ArtikelSlugRoute: ArtikelSlugRoute,
+  AsPortalHandoffRoute: AsPortalHandoffRoute,
   JasaIdRoute: JasaIdRoute,
   LayananSlugRoute: LayananSlugRoute,
   PIdRoute: PIdRoute,

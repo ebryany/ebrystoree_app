@@ -11,6 +11,7 @@ import {
   recordHoneypotHit,
   recordHttpRequestTelemetry,
 } from "./lib/live-security-telemetry.server";
+import { computePortalHostRedirect, isIsolatedPortalHost } from "./lib/portal-domains";
 import { generateRequestId } from "./lib/security-event.server";
 
 type ServerEntry = {
@@ -118,14 +119,18 @@ const CSP = [
   "upgrade-insecure-requests",
 ].join("; ");
 
-function isPrivatePortalPath(url: string): boolean {
+function isPrivatePortalPath(url: string, requestHost = ""): boolean {
+  if (isIsolatedPortalHost(requestHost)) return true;
   try {
-    const pathname = new URL(url).pathname.toLowerCase();
+    const parsed = new URL(url);
+    if (isIsolatedPortalHost(parsed.hostname)) return true;
+    const pathname = parsed.pathname.toLowerCase();
     return (
       pathname === "/admin" ||
       pathname.startsWith("/admin/") ||
       pathname === "/as/feb/auth/admin" ||
       pathname.startsWith("/as/feb/auth/admin/") ||
+      pathname === "/as/portal-handoff" ||
       pathname === "/as/see/securityserv" ||
       pathname.startsWith("/as/see/securityserv/") ||
       pathname === "/see" ||
@@ -136,10 +141,15 @@ function isPrivatePortalPath(url: string): boolean {
   }
 }
 
-function applySecurityHeaders(response: Response, requestId: string, requestUrl = ""): Response {
+function applySecurityHeaders(
+  response: Response,
+  requestId: string,
+  requestUrl = "",
+  requestHost = "",
+): Response {
   const contentType = response.headers.get("content-type") ?? "";
   const isHtml = contentType.includes("text/html");
-  const isPrivatePortal = isPrivatePortalPath(requestUrl);
+  const isPrivatePortal = isPrivatePortalPath(requestUrl, requestHost);
   const headers = new Headers(response.headers);
   // Request Reference ID unik untuk korelasi audit & security monitoring.
   if (!headers.has("X-Request-Id")) {
@@ -184,11 +194,20 @@ export default {
     const clientIp = clientIpFrom((name) => request.headers.get(name));
     const userAgent = request.headers.get("user-agent");
     let pathname = "/";
+    let search = "";
+    let urlHost = "";
     try {
-      pathname = new URL(request.url).pathname;
+      const parsed = new URL(request.url);
+      pathname = parsed.pathname;
+      search = parsed.search;
+      urlHost = parsed.host;
     } catch {
       pathname = "/";
     }
+    const requestHost =
+      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      request.headers.get("host")?.trim() ||
+      urlHost;
 
     // 1. Gerbang blokir IP instan SOC (O(1) in-memory cache)
     if (checkBlockedIp(clientIp).blocked) {
@@ -203,6 +222,7 @@ export default {
         }),
         requestId,
         request.url,
+        requestHost,
       );
     }
 
@@ -225,7 +245,28 @@ export default {
         }),
         requestId,
         request.url,
+        requestHost,
       );
+    }
+
+    // 3. Isolasi & redirect lintas subdomain portal internal (dash-sysadmin, studio-sys, syssecurity-system)
+    if (request.method === "GET" || request.method === "HEAD") {
+      const portalRedirect = computePortalHostRedirect(requestHost, pathname, search);
+      if (portalRedirect) {
+        return applySecurityHeaders(
+          new Response(null, {
+            status: 302,
+            headers: {
+              location: portalRedirect,
+              "cache-control": "no-store",
+              "x-robots-tag": "noindex, nofollow, noarchive",
+            },
+          }),
+          requestId,
+          request.url,
+          requestHost,
+        );
+      }
     }
 
     try {
@@ -240,7 +281,7 @@ export default {
         userAgent,
         requestId,
       });
-      return applySecurityHeaders(normalized, requestId, request.url);
+      return applySecurityHeaders(normalized, requestId, request.url, requestHost);
     } catch (error) {
       console.error(`[server] requestId=${requestId}`, error);
       recordHttpRequestTelemetry({
@@ -271,6 +312,7 @@ export default {
           ),
           requestId,
           request.url,
+          requestHost,
         );
       }
       return applySecurityHeaders(
@@ -280,6 +322,7 @@ export default {
         }),
         requestId,
         request.url,
+        requestHost,
       );
     }
   },

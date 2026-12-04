@@ -29,8 +29,10 @@ import {
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { StudioCommandPalette } from "@/components/studio/studio-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
+import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 import { ALL_PROMO_NAV_ITEMS, PROMO_STUDIO_NAV_GROUPS } from "@/lib/promo-nav";
 import { getPromoStudioSummary } from "@/lib/promo-studio.functions";
 import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
@@ -105,6 +107,7 @@ function GrowthLayout() {
   const fetchPromoSummary = useServerFn(getPromoStudioSummary);
   const signOutPortal = useServerFn(adminPortalSignOut);
   const reportDenied = useServerFn(reportUnauthorizedRouteAccess);
+  const { switchPortal, switchingTo } = usePortalSwitch();
   const pathname = useRouterState({
     select: (s) => s.location.pathname.replace(/\/$/, "") || "/see",
   });
@@ -230,6 +233,15 @@ function GrowthLayout() {
 
   const promoCounts =
     promoBadgeQ.data && !promoBadgeQ.data.forbidden ? promoBadgeQ.data.counts : null;
+
+  const canSwitchSoc =
+    Boolean(data?.adminPortalVerified) &&
+    Boolean(
+      data?.isSuperAdmin ||
+        data?.permissions.includes("security.events.read") ||
+        data?.permissions.includes("security.events.view") ||
+        data?.permissions.includes("audit_logs.view"),
+    );
 
   const navList = (onNavigate?: () => void) => (
     <nav aria-label="Navigasi dashboard pertumbuhan dan studio promosi" className="space-y-5 px-3 py-4">
@@ -413,11 +425,35 @@ function GrowthLayout() {
                 )}
               </Button>
               <Button asChild variant="ghost" className="hidden min-h-11 md:inline-flex">
-                <Link to="/">
+                <a href={getPublicWebsiteHref("/")}>
                   <ExternalLink className="size-4" aria-hidden="true" />
                   Lihat website
-                </Link>
+                </a>
               </Button>
+              {data.adminPortalVerified ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="hidden min-h-11 xl:inline-flex"
+                  disabled={switchingTo === "admin"}
+                  onClick={() => void switchPortal("admin", "/admin")}
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  Admin Cockpit
+                </Button>
+              ) : null}
+              {canSwitchSoc ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="hidden min-h-11 xl:inline-flex"
+                  disabled={switchingTo === "security"}
+                  onClick={() => void switchPortal("security", "/as/see/securityserv")}
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  Security SOC
+                </Button>
+              ) : null}
               <Button
                 variant="outline"
                 className="min-h-11 shadow-none"

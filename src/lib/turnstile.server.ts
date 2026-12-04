@@ -49,7 +49,23 @@ export function resolveTurnstileExpectedHostnames(): Set<string> {
       });
     return new Set(parsed);
   }
-  return new Set(isProd ? ["app.ebrystore.my.id"] : ["localhost", "127.0.0.1", "app.ebrystore.my.id"]);
+  return new Set(
+    isProd
+      ? [
+          "app.ebrystore.my.id",
+          "dash-sysadmin.ebrystore.my.id",
+          "studio-sys.ebrystore.my.id",
+          "syssecurity-system.ebrystore.my.id",
+        ]
+      : [
+          "localhost",
+          "127.0.0.1",
+          "app.ebrystore.my.id",
+          "dash-sysadmin.ebrystore.my.id",
+          "studio-sys.ebrystore.my.id",
+          "syssecurity-system.ebrystore.my.id",
+        ],
+  );
 }
 
 export async function verifyTurnstileToken(params: {

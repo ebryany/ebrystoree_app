@@ -46,10 +46,12 @@ import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { AdminCommandPalette } from "@/components/admin/admin-command-palette";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { SecurityErrorView } from "@/components/security-error-page";
+import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { adminNav, findActiveAdminNav, ROLE_LABELS, type AdminBadgeKey } from "@/lib/admin-nav";
 import { sumAdminBadges } from "@/lib/admin-badges";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess, type AdminBadges } from "@/lib/admin.functions";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 import { useAdminBadges } from "@/hooks/use-admin-badges";
 import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -284,6 +286,7 @@ function AdminLayout() {
   const fetchAccess = useServerFn(getMyAccess);
   const signOutPortal = useServerFn(adminPortalSignOut);
   const reportDenied = useServerFn(reportUnauthorizedRouteAccess);
+  const { switchPortal, switchingTo } = usePortalSwitch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -578,10 +581,10 @@ function AdminLayout() {
                   size="sm"
                   className="hidden min-h-10 gap-1.5 md:inline-flex"
                 >
-                  <Link to="/">
+                  <a href={getPublicWebsiteHref("/")}>
                     <ExternalLink className="size-4" aria-hidden="true" />
                     <span className="hidden xl:inline">Lihat website</span>
-                  </Link>
+                  </a>
                 </Button>
 
                 <DropdownMenu>
@@ -615,11 +618,33 @@ function AdminLayout() {
                       )}
                       {darkMode ? "Mode terang" : "Mode gelap"}
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-10"
+                      disabled={switchingTo === "studio"}
+                      onSelect={() => void switchPortal("studio", "/see/studio")}
+                    >
+                      <ExternalLink className="size-4" aria-hidden="true" />
+                      Studio Promosi (studio-sys)
+                    </DropdownMenuItem>
+                    {data.isSuperAdmin ||
+                    data.permissions.includes("security.events.read") ||
+                    data.permissions.includes("security.events.view") ||
+                    data.permissions.includes("audit_logs.view") ? (
+                      <DropdownMenuItem
+                        className="min-h-10"
+                        disabled={switchingTo === "security"}
+                        onSelect={() => void switchPortal("security", "/as/see/securityserv")}
+                      >
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                        Security SOC (syssecurity-system)
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem asChild className="min-h-10">
-                      <Link to="/dashboard">Akun saya</Link>
+                      <a href={getPublicWebsiteHref("/dashboard")}>Akun saya</a>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="min-h-10">
-                      <Link to="/">Kembali ke website</Link>
+                      <a href={getPublicWebsiteHref("/")}>Kembali ke website</a>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

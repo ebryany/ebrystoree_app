@@ -59,6 +59,48 @@ async function getClientIp(): Promise<string> {
   }
 }
 
+async function getRequestHostAndUa(): Promise<{ host: string; userAgent: string }> {
+  try {
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const host =
+      getRequestHeader("x-forwarded-host")?.split(",")[0]?.trim() ||
+      getRequestHeader("host")?.trim() ||
+      "";
+    const userAgent = getRequestHeader("user-agent") ?? "";
+    return { host, userAgent };
+  } catch {
+    return { host: "", userAgent: "" };
+  }
+}
+
+async function maybeMintCrossHostHandoff(params: {
+  userId: string;
+  portalScope: "admin" | "see";
+  targetPortal: "admin" | "studio" | "security";
+  targetPath?: string;
+  accessToken: string;
+  refreshToken: string;
+}): Promise<string | null> {
+  const { host, userAgent } = await getRequestHostAndUa();
+  const { PORTAL_HOSTS, isProductionPortalHost, normalizeHostname } = await import(
+    "./portal-domains"
+  );
+  if (!isProductionPortalHost(host)) return null;
+  if (normalizeHostname(host) === PORTAL_HOSTS[params.targetPortal]) return null;
+
+  const { createPortalHandoffToken } = await import("./portal-handoff.server");
+  const handoff = await createPortalHandoffToken({
+    userId: params.userId,
+    portalScope: params.portalScope,
+    targetPortal: params.targetPortal,
+    targetPath: params.targetPath,
+    accessToken: params.accessToken,
+    refreshToken: params.refreshToken,
+    userAgent,
+  });
+  return handoff.ok ? handoff.handoffUrl : null;
+}
+
 async function randomDelay(minMs = 140, maxMs = 280) {
   if (process.env.VITEST) return;
   const ms = minMs + Math.floor(Math.random() * (maxMs - minMs));
@@ -151,6 +193,7 @@ const adminLoginSchema = z.object({
   /** Honeypot anti-bot: wajib kosong untuk pengguna manusia. */
   website: z.string().max(200).optional(),
   turnstileToken: z.string().max(2048).optional(),
+  targetPortal: z.enum(["admin", "security"]).optional(),
 });
 
 export const adminPortalSignIn = createServerFn({ method: "POST" })
@@ -302,12 +345,28 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
       },
     );
 
+    const { host } = await getRequestHostAndUa();
+    const { portalKindFromHost } = await import("./portal-domains");
+    const resolvedTarget: "admin" | "security" =
+      data.targetPortal === "security" || portalKindFromHost(host) === "security"
+        ? "security"
+        : "admin";
+    const handoffUrl = await maybeMintCrossHostHandoff({
+      userId,
+      portalScope: "admin",
+      targetPortal: resolvedTarget,
+      accessToken,
+      refreshToken,
+    });
+
     return {
       ok: true as const,
       mfaRequired: false as const,
       accessToken,
       refreshToken,
       expiresAt,
+      handoffUrl,
+      targetPortal: resolvedTarget,
     };
   });
 
@@ -320,6 +379,7 @@ const adminMfaSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9]{6}$/, "Kode verifikasi harus 6 digit angka."),
+  targetPortal: z.enum(["admin", "security"]).optional(),
 });
 
 export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
@@ -386,11 +446,27 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
       },
     );
 
+    const { host } = await getRequestHostAndUa();
+    const { portalKindFromHost } = await import("./portal-domains");
+    const resolvedTarget: "admin" | "security" =
+      data.targetPortal === "security" || portalKindFromHost(host) === "security"
+        ? "security"
+        : "admin";
+    const handoffUrl = await maybeMintCrossHostHandoff({
+      userId,
+      portalScope: "admin",
+      targetPortal: resolvedTarget,
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
+    });
+
     return {
       ok: true as const,
       accessToken: session.access_token,
       refreshToken: session.refresh_token,
       expiresAt,
+      handoffUrl,
+      targetPortal: resolvedTarget,
     };
   });
 
@@ -503,10 +579,20 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
       },
     );
 
+    const handoffUrl = await maybeMintCrossHostHandoff({
+      userId,
+      portalScope: "see",
+      targetPortal: "studio",
+      targetPath: "/see/studio",
+      accessToken,
+      refreshToken,
+    });
+
     return {
       ok: true as const,
       accessToken,
       refreshToken,
+      handoffUrl,
     };
   });
 
@@ -751,3 +837,101 @@ export const adminPortalSignOut = createServerFn({ method: "POST" }).handler(asy
   portal.clearAdminPortalCookie();
   return { ok: true as const };
 });
+
+/* --------------------- Cross-Portal Zero-Leak Handoff --------------------- */
+
+const crossPortalHandoffSchema = z.object({
+  targetPortal: z.enum(["admin", "studio", "security"]),
+  targetPath: z.string().max(240).optional(),
+  refreshToken: z.string().min(5).max(4096),
+});
+
+/**
+ * Buat kode handoff sekali-pakai (30 detik, AES-256-GCM) untuk berpindah mulus
+ * antar-subdomain portal internal (`dash-sysadmin` <-> `studio-sys` <-> `syssecurity-system`)
+ * tanpa menaruh cookie wildcard di `.ebrystore.my.id`.
+ */
+export const createCrossPortalHandoff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => crossPortalHandoffSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const ctx = context as { supabase: any; userId: string };
+    const { readAdminPortalState, isAdminPortalAccount } = await import("./admin-portal.server");
+    const { loadAccess } = await import("./authz.server");
+    const { createPortalHandoffToken } = await import("./portal-handoff.server");
+    const { getRequest } = await import("@tanstack/react-start/server");
+
+    const portalState = readAdminPortalState(ctx.userId);
+    if (!portalState.portal) {
+      return { ok: false as const, error: "Sesi portal terverifikasi tidak ditemukan. Silakan masuk ulang." };
+    }
+
+    const access = await loadAccess(ctx);
+    if (!isAdminPortalAccount(access)) {
+      return { ok: false as const, error: "Akun tidak memiliki akses portal internal." };
+    }
+
+    if (data.targetPortal === "security") {
+      const canSoc =
+        portalState.adminVerified &&
+        (access.isSuperAdmin ||
+          access.permissions.includes("security.events.read") ||
+          access.permissions.includes("security.events.view") ||
+          access.permissions.includes("audit_logs.view"));
+      if (!canSoc) {
+        return { ok: false as const, error: "Sesi ini tidak memiliki izin membuka Security SOC." };
+      }
+    }
+
+    if (data.targetPortal === "admin" && !portalState.adminVerified) {
+      return {
+        ok: false as const,
+        error: "Sesi Studio/Pertumbuhan tidak dapat naik ke Dashboard Admin. Masuk melalui portal admin.",
+      };
+    }
+
+    const authHeader = getRequest()?.headers.get("authorization") ?? "";
+    const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (!accessToken) {
+      return { ok: false as const, error: "Token sesi tidak valid." };
+    }
+
+    const { userAgent } = await getRequestHostAndUa();
+    const minted = await createPortalHandoffToken({
+      userId: ctx.userId,
+      portalScope: portalState.portal,
+      targetPortal: data.targetPortal,
+      targetPath: data.targetPath,
+      accessToken,
+      refreshToken: data.refreshToken,
+      userAgent,
+    });
+    if (!minted.ok) return { ok: false as const, error: minted.error };
+
+    return {
+      ok: true as const,
+      handoffUrl: minted.handoffUrl,
+    };
+  });
+
+const redeemHandoffSchema = z.object({
+  code: z.string().trim().regex(/^[0-9a-f]{64}$/, "Format kode transisi tidak valid."),
+});
+
+export const redeemPortalHandoff = createServerFn({ method: "POST" })
+  .validator((data: unknown) => redeemHandoffSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { redeemPortalHandoffToken } = await import("./portal-handoff.server");
+
+    const ip = await getClientIp();
+    const limited = await enforceRateLimit(`ip:${ip}`, "admin.login.ip");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const { host, userAgent } = await getRequestHostAndUa();
+    return redeemPortalHandoffToken({
+      code: data.code,
+      requestHost: host,
+      userAgent,
+    });
+  });
