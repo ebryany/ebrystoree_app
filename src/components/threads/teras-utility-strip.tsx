@@ -75,7 +75,7 @@ export function TerasUtilityStrip() {
     <>
       <div
         aria-label="Ringkasan saldo dan pesanan"
-        className="teras-utility-strip flex items-center justify-between gap-2 border-b border-border/55 bg-card px-3.5 pb-2 pt-2 sm:px-5 xl:hidden"
+        className="teras-utility-strip flex items-center justify-between gap-2 px-4 py-1 xl:hidden"
       >
         <button
           type="button"

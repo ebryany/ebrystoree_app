@@ -36,6 +36,7 @@ import { CartButton } from "@/components/ebry/cart-button";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
 import { TerasMark } from "@/components/threads/teras-brand";
+import { TerasUtilityStrip } from "@/components/threads/teras-utility-strip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -109,6 +110,7 @@ export function SiteHeader({
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const desktopSearchTriggerRef = useRef<HTMLButtonElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const socialMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const homeLinkRef = useRef<HTMLAnchorElement>(null);
   const settings = useWebsiteSettings();
   const navItems = useSiteNav("header", Boolean(user));
@@ -164,8 +166,15 @@ export function SiteHeader({
 
   const restoreDrawerFocus = useCallback(() => {
     if (typeof window === "undefined") return;
-    const target = window.matchMedia(DESKTOP_NAV_QUERY).matches ? homeLinkRef : menuTriggerRef;
-    target.current?.focus({ preventScroll: true });
+    if (window.matchMedia(DESKTOP_NAV_QUERY).matches) {
+      homeLinkRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (socialMenuTriggerRef.current?.getClientRects().length) {
+      socialMenuTriggerRef.current.focus({ preventScroll: true });
+      return;
+    }
+    menuTriggerRef.current?.focus({ preventScroll: true });
   }, []);
 
   // Pantau posisi scroll untuk transisi header SaaS mengambang di desktop (non-dashboardShell)
@@ -229,6 +238,7 @@ export function SiteHeader({
   }, [searchOpen]);
 
   const floatingDesktop = scrolled && !dashboardShell;
+  const socialMobileHeader = dashboardShell && threadsActive;
   const hoverSpring = reduced
     ? { duration: 0 }
     : { type: "spring" as const, stiffness: 420, damping: 32 };
@@ -239,6 +249,7 @@ export function SiteHeader({
   return (
     <header
       data-scrolled={floatingDesktop ? "true" : "false"}
+      data-social-mobile={socialMobileHeader ? "true" : undefined}
       className={cn(
         "pt-safe sticky top-0 z-40 transition-[padding] duration-300 ease-out motion-reduce:transition-none",
         dashboardShell && !open && !searchOpen && "teras-site-header",
@@ -250,12 +261,73 @@ export function SiteHeader({
           "relative mx-auto w-full text-foreground backdrop-blur-md transition-[max-width,border-radius,background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none",
           floatingDesktop
             ? "border-b border-border/80 bg-card/90 lg:max-w-6xl lg:rounded-2xl lg:border lg:border-border/90 lg:bg-card/88 lg:shadow-[0_14px_38px_-18px_oklch(0.18_0.04_205/20%)] lg:backdrop-blur-xl dark:lg:shadow-[0_16px_40px_-18px_oklch(0_0_0/55%)]"
-            : "border-b border-border/80 bg-card/90",
+            : socialMobileHeader
+              ? "bg-white/95 dark:bg-[#0a0a0a]/95 md:border-b md:border-border/80 md:bg-card/90"
+              : "border-b border-border/80 bg-card/90",
         )}
       >
+        {/* Minimalist Meta Threads / Instagram mobile top bar khusus Teras (< md) */}
+        {socialMobileHeader ? (
+          <div className="grid h-12 w-full grid-cols-[44px_minmax(0,1fr)_44px] items-center px-2 md:hidden">
+            <Button
+              ref={socialMenuTriggerRef}
+              variant="ghost"
+              size="icon"
+              className="relative min-h-11 min-w-11 rounded-full text-foreground/85 hover:bg-foreground/[0.06] hover:text-foreground"
+              aria-label={
+                mobileMenuBadge ? `Buka menu, ${mobileMenuBadge} perlu tindakan` : "Buka menu"
+              }
+              aria-expanded={open}
+              aria-controls={drawerId}
+              onClick={() => handleDrawerOpenChange(!open)}
+            >
+              <Menu className="size-[21px]" strokeWidth={1.85} aria-hidden="true" />
+              {mobileMenuBadge ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold leading-none text-destructive-foreground ring-2 ring-white dark:ring-[#0a0a0a]"
+                >
+                  {mobileMenuBadge > 9 ? "9+" : mobileMenuBadge}
+                </span>
+              ) : null}
+            </Button>
+
+            <Link
+              to="/dashboard"
+              onClick={() => {
+                if (pathname === "/dashboard" || pathname === "/dashboard/") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+              aria-label={`${brandName} Teras, gulir ke atas`}
+              className="mx-auto inline-flex min-h-11 items-center justify-center rounded-full px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {logoUrl ? (
+                <img
+                  src={optimizedMediaUrl(logoUrl, 96)}
+                  alt={brandName}
+                  width={26}
+                  height={26}
+                  decoding="async"
+                  className="size-[26px] shrink-0 object-contain"
+                />
+              ) : (
+                <TerasMark className="size-[22px] text-foreground" />
+              )}
+            </Link>
+
+            <div className="flex items-center justify-end">
+              {user ? (
+                <NotificationBell className="text-foreground/85 hover:bg-foreground/[0.06] hover:text-foreground" />
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         <div
           className={cn(
-            "mx-auto flex w-full items-center justify-between gap-2 px-3 transition-[min-height,padding] duration-300 sm:gap-3 sm:px-6 lg:gap-4 motion-reduce:transition-none",
+            "mx-auto w-full items-center justify-between gap-2 px-3 transition-[min-height,padding] duration-300 sm:gap-3 sm:px-6 lg:gap-4 motion-reduce:transition-none",
+            socialMobileHeader ? "hidden md:flex" : "flex",
             floatingDesktop
               ? "min-h-14 max-w-6xl lg:px-5"
               : "min-h-14 max-w-7xl lg:min-h-16 lg:px-8 2xl:max-w-[88rem]",
@@ -726,6 +798,12 @@ export function SiteHeader({
                 Masuk untuk memesan produk digital, jasa ber-escrow, dan chat toko.
               </p>
             )}
+
+            {user && dashboardShell ? (
+              <div className="mt-3">
+                <TerasUtilityStrip />
+              </div>
+            ) : null}
 
             {user ? (
               <nav

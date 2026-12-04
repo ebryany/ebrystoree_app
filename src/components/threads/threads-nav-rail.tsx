@@ -13,6 +13,7 @@ import {
   PenSquare,
   Plus,
   ReceiptText,
+  Search,
   Settings,
   Store,
   UserRound,
@@ -319,8 +320,61 @@ export function ThreadsDesktopRail({
   );
 }
 
+function DockHomeIcon({ active }: { active: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-6"
+      fill={active ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={active ? 1.6 : 1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3.75 10.6 12 3.75l8.25 6.85v8.65a1.5 1.5 0 0 1-1.5 1.5h-4.5v-5.5a2.25 2.25 0 0 0-4.5 0v5.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-8.65Z" />
+    </svg>
+  );
+}
+
+function DockChatIcon({ active }: { active: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-[23px]"
+      fill={active ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={active ? 1.6 : 1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3.75c4.83 0 8.75 3.55 8.75 7.93 0 4.38-3.92 7.92-8.75 7.92a9.4 9.4 0 0 1-3.44-.64l-3.96 1.29 1.15-3.45A7.46 7.46 0 0 1 3.25 11.68c0-4.38 3.92-7.93 8.75-7.93Z" />
+    </svg>
+  );
+}
+
+function DockProfileIcon({ active }: { active: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-6"
+      fill={active ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={active ? 1.6 : 1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="8.25" r="3.75" />
+      <path d="M5.25 19.75c.6-3.35 3.32-5.5 6.75-5.5s6.15 2.15 6.75 5.5" />
+    </svg>
+  );
+}
+
 /**
- * Floating Apple iOS 26 Liquid Glass Tab Dock untuk mobile (`< md`), konsisten di seluruh `/dashboard/*`.
+ * Native social bottom tab dock bergaya Meta Threads / Instagram untuk mobile (`< md`):
+ * permukaan solid monokrom, ikon filled saat aktif, tombol `+` lembut sejajar tanpa FAB mencuat.
  */
 export function ThreadsMobileDock({
   pendingOrdersCount = 0,
@@ -336,9 +390,10 @@ export function ThreadsMobileDock({
     pathname === "/dashboard/" ||
     pathname.startsWith("/dashboard/thread/");
   const isChat = pathname.startsWith("/dashboard/chat");
-  const isOrders =
-    pathname.startsWith("/dashboard/pesanan") || pathname.startsWith("/dashboard/produk-saya");
-  const isProfile = pathname.startsWith("/dashboard/profil");
+  const isProfile =
+    pathname.startsWith("/dashboard/profil") ||
+    pathname.startsWith("/dashboard/pesanan") ||
+    pathname.startsWith("/dashboard/produk-saya");
 
   function handleComposeClick() {
     if (pathname === "/dashboard" || pathname === "/dashboard/") {
@@ -352,30 +407,52 @@ export function ThreadsMobileDock({
     });
   }
 
+  function handleSearchClick() {
+    window.dispatchEvent(new CustomEvent("ebry:open-omni-search"));
+  }
+
   const slotClass = (active: boolean) =>
     cn(
-      "ios-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-      active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
+      "ios-press relative flex min-h-12 items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      active ? "text-foreground" : "text-muted-foreground/75 hover:text-foreground",
     );
 
   return (
     <nav
       aria-label="Navigasi Teras mobile"
-      className="teras-mobile-dock ios-glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-border/75 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:hidden"
+      className="teras-mobile-dock fixed inset-x-0 bottom-0 z-40 border-t border-border/45 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:hidden"
     >
-      <div className="mx-auto grid h-14 max-w-lg grid-cols-5 items-center">
+      <div className="mx-auto grid h-[52px] max-w-lg grid-cols-5 items-center">
         <Link
           to="/dashboard"
           aria-label="Beranda Teras"
           aria-current={isHome ? "page" : undefined}
           className={slotClass(isHome)}
         >
-          {isHome ? (
-            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
-          ) : null}
-          <TerasMark className={cn("size-5", isHome && "text-primary")} />
-          <span>Teras</span>
+          <DockHomeIcon active={isHome} />
+          <span className="sr-only">Teras</span>
         </Link>
+
+        <button
+          type="button"
+          onClick={handleSearchClick}
+          aria-label="Cari di Teras dan katalog"
+          className={slotClass(false)}
+        >
+          <Search className="size-[22px]" strokeWidth={1.95} aria-hidden="true" />
+          <span className="sr-only">Cari</span>
+        </button>
+
+        <div className="flex items-center justify-center">
+          <button
+            type="button"
+            onClick={handleComposeClick}
+            aria-label="Buat kiriman atau Klip baru"
+            className="ios-press grid h-10 w-12 place-items-center rounded-xl bg-foreground/[0.07] text-foreground/80 transition-colors hover:bg-foreground/[0.12] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.1]"
+          >
+            <Plus className="size-[22px]" strokeWidth={2.25} aria-hidden="true" />
+          </button>
+        </div>
 
         <Link
           to="/dashboard/chat"
@@ -383,75 +460,37 @@ export function ThreadsMobileDock({
           aria-current={isChat ? "page" : undefined}
           className={slotClass(isChat)}
         >
-          {isChat ? (
-            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
-          ) : null}
           <span className="relative">
-            <MessagesSquare
-              className={cn("size-5", isChat && "text-primary")}
-              strokeWidth={isChat ? 2.2 : 1.8}
-              aria-hidden="true"
-            />
+            <DockChatIcon active={isChat} />
             {unreadChats > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold tabular-nums text-destructive-foreground ring-2 ring-card">
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold tabular-nums text-destructive-foreground ring-2 ring-white dark:ring-[#0a0a0a]">
                 {unreadChats > 9 ? "9+" : unreadChats}
               </span>
             ) : null}
           </span>
-          <span>Chat</span>
-        </Link>
-
-        <div className="flex items-center justify-center">
-          <button
-            type="button"
-            onClick={handleComposeClick}
-            aria-label="Buat kiriman atau Klip baru"
-            className="ios-press grid size-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_oklch(0.32_0.06_205/45%)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="size-5" strokeWidth={2.35} aria-hidden="true" />
-          </button>
-        </div>
-
-        <Link
-          to="/dashboard/pesanan"
-          search={{ filter: "all" }}
-          aria-label={pendingOrdersCount > 0 ? `Pesanan, ${pendingOrdersCount} aktif` : "Pesanan"}
-          aria-current={isOrders ? "page" : undefined}
-          className={slotClass(isOrders)}
-        >
-          {isOrders ? (
-            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
-          ) : null}
-          <span className="relative">
-            <ReceiptText
-              className={cn("size-5", isOrders && "text-primary")}
-              strokeWidth={isOrders ? 2.2 : 1.8}
-              aria-hidden="true"
-            />
-            {pendingOrdersCount > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-card">
-                {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
-              </span>
-            ) : null}
-          </span>
-          <span>Pesanan</span>
+          <span className="sr-only">Chat</span>
         </Link>
 
         <Link
           to="/dashboard/profil"
-          aria-label="Profil Saya"
+          aria-label={
+            pendingOrdersCount > 0
+              ? `Profil Saya, ${pendingOrdersCount} pesanan aktif`
+              : "Profil Saya"
+          }
           aria-current={isProfile ? "page" : undefined}
           className={slotClass(isProfile)}
         >
-          {isProfile ? (
-            <span className="absolute top-0 h-0.5 w-6 rounded-full bg-primary" aria-hidden="true" />
-          ) : null}
-          <UserRound
-            className={cn("size-5", isProfile && "text-primary")}
-            strokeWidth={isProfile ? 2.2 : 1.8}
-            aria-hidden="true"
-          />
-          <span>Profil</span>
+          <span className="relative">
+            <DockProfileIcon active={isProfile} />
+            {pendingOrdersCount > 0 ? (
+              <span
+                className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-white dark:ring-[#0a0a0a]"
+                aria-hidden="true"
+              />
+            ) : null}
+          </span>
+          <span className="sr-only">Profil</span>
         </Link>
       </div>
     </nav>

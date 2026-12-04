@@ -1341,6 +1341,7 @@ dialog.teras-sheet-dialog[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .teras-mobile-bar,
   .teras-site-header {
     transition: none;
@@ -1353,11 +1354,15 @@ dialog.teras-sheet-dialog[open]::backdrop {
   contain-intrinsic-size: auto none auto 620px;
 }
 
-/* Editorial Teras feed column: Apple iOS elevated stage + overflow-anchor guard for sticky header */
+/* Editorial Teras feed column: crisp pure monochrome social canvas + overflow-anchor guard */
 .threads-stage-column {
-  background-color: var(--color-card);
-  border-color: var(--color-border);
+  background-color: #ffffff;
+  border-color: color-mix(in oklch, var(--color-border) 60%, transparent);
   overflow-anchor: none;
+}
+
+.dark .threads-stage-column {
+  background-color: #0a0a0a;
 }
 
 /* Apple iOS vibrancy surface for translucent navigation bars & floating dock */
@@ -1377,25 +1382,14 @@ dialog.teras-sheet-dialog[open]::backdrop {
   }
 }
 
-/* High-readability frosted mobile bottom dock so feed copy never bleeds visually behind icons */
+/* Solid monochrome native mobile bottom dock (zero feed text bleed-through behind icons) */
 .teras-mobile-dock {
-  box-shadow: 0 -4px 20px -8px oklch(0.18 0.03 205 / 12%);
+  background-color: #ffffff;
+  border-top-color: color-mix(in oklch, var(--color-border) 50%, transparent);
 }
 
 .dark .teras-mobile-dock {
-  box-shadow: 0 -6px 24px -8px oklch(0 0 0 / 55%);
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  .teras-mobile-dock.ios-glass-bar {
-    background-color: color-mix(in oklch, var(--color-card) 95%, transparent);
-    backdrop-filter: saturate(185%) blur(20px);
-    -webkit-backdrop-filter: saturate(185%) blur(20px);
-  }
-
-  .dark .teras-mobile-dock.ios-glass-bar {
-    background-color: color-mix(in oklch, var(--color-card) 90%, transparent);
-  }
+  background-color: #0a0a0a;
 }
 
 /* Horizontal avatar rail soft right-edge fade hinting scrollability */
@@ -1476,10 +1470,16 @@ dialog.teras-sheet-dialog[open]::backdrop {
 /* State-aware sticky Teras feed header (modern-web-guidance: state-aware-sticky-headers) */
 .teras-sticky-shell {
   position: sticky;
-  top: 56px;
+  top: 48px;
   z-index: 20;
   container-type: scroll-state;
   container-name: teras-header;
+}
+
+@media (min-width: 768px) {
+  .teras-sticky-shell {
+    top: 56px;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -1489,40 +1489,48 @@ dialog.teras-sheet-dialog[open]::backdrop {
 }
 
 .teras-sticky-surface {
-  background-color: var(--color-card);
-  border-bottom: 1px solid color-mix(in oklch, var(--color-border) 72%, transparent);
+  background-color: #ffffff;
+  border-bottom: 1px solid color-mix(in oklch, var(--color-border) 48%, transparent);
   transition:
     background-color 220ms ease,
-    border-color 220ms ease,
-    box-shadow 220ms ease;
+    border-color 220ms ease;
+}
+
+.dark .teras-sticky-surface {
+  background-color: #0a0a0a;
 }
 
 @container teras-header scroll-state(stuck: top) {
   .teras-sticky-surface {
-    background-color: color-mix(in oklch, var(--color-card) 84%, transparent);
-    backdrop-filter: saturate(185%) blur(20px);
-    -webkit-backdrop-filter: saturate(185%) blur(20px);
-    border-bottom-color: var(--color-border);
-    box-shadow: 0 8px 24px -18px oklch(0.18 0.03 205 / 26%);
+    background-color: color-mix(in srgb, #ffffff 94%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom-color: color-mix(in oklch, var(--color-border) 62%, transparent);
+  }
+
+  .dark .teras-sticky-surface {
+    background-color: color-mix(in srgb, #0a0a0a 92%, transparent);
   }
 }
 
 .teras-sticky-shell.is-stuck .teras-sticky-surface {
-  background-color: color-mix(in oklch, var(--color-card) 84%, transparent);
-  backdrop-filter: saturate(185%) blur(20px);
-  -webkit-backdrop-filter: saturate(185%) blur(20px);
-  border-bottom-color: var(--color-border);
-  box-shadow: 0 8px 24px -18px oklch(0.18 0.03 205 / 26%);
+  background-color: color-mix(in srgb, #ffffff 94%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom-color: color-mix(in oklch, var(--color-border) 62%, transparent);
 }
 
 .dark .teras-sticky-shell.is-stuck .teras-sticky-surface {
-  background-color: color-mix(in oklch, var(--color-card) 78%, transparent);
-  box-shadow: 0 10px 26px -16px oklch(0 0 0 / 55%);
+  background-color: color-mix(in srgb, #0a0a0a 92%, transparent);
 }
 
 @supports not (backdrop-filter: blur(1px)) {
   .teras-sticky-shell.is-stuck .teras-sticky-surface {
-    background-color: var(--color-card);
+    background-color: #ffffff;
+  }
+
+  .dark .teras-sticky-shell.is-stuck .teras-sticky-surface {
+    background-color: #0a0a0a;
   }
 }
 

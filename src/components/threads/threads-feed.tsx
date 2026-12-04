@@ -475,10 +475,10 @@ export function ThreadsFeedView() {
       patchFeedItems((it) =>
         it.targetPostId === targetId
           ? {
-              ...it,
-              viewerReposted: nextReposted,
-              repostsCount: Math.max(0, it.repostsCount + delta),
-            }
+            ...it,
+            viewerReposted: nextReposted,
+            repostsCount: Math.max(0, it.repostsCount + delta),
+          }
           : it,
       );
       const res = await repostFn({ data: { postId: targetId } });
@@ -759,10 +759,10 @@ export function ThreadsFeedView() {
 
           {/* Real Active Stores & Creators Strip for < xl only (auto-hidden when empty) */}
           {!setupRequired &&
-          tab === "for_you" &&
-          !activeTag &&
-          !authorFilter &&
-          !normalizedSearch ? (
+            tab === "for_you" &&
+            !activeTag &&
+            !authorFilter &&
+            !normalizedSearch ? (
             <TerasActiveStrip creators={bootstrapQ.data?.suggestedCreators ?? []} />
           ) : null}
 
@@ -854,10 +854,10 @@ export function ThreadsFeedView() {
 
           {/* Hybrid Etalase Ready-to-Buy Digital Product Shelf */}
           {!setupRequired &&
-          tab === "commerce" &&
-          !activeTag &&
-          !authorFilter &&
-          !normalizedSearch ? (
+            tab === "commerce" &&
+            !activeTag &&
+            !authorFilter &&
+            !normalizedSearch ? (
             <TerasEtalaseShelf />
           ) : null}
 

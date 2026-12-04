@@ -75,7 +75,7 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-card sm:bg-surface/45 dark:bg-background">
+    <div className="flex min-h-dvh flex-col bg-white sm:bg-surface/45 dark:bg-[#0a0a0a] sm:dark:bg-background">
       <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
       {/* Bilah navigasi bergaya iPadOS untuk tablet (md..lg) */}

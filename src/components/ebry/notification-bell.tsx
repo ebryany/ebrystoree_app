@@ -141,14 +141,14 @@ export function NotificationBell({ className }: { className?: string }) {
         >
           <Bell
             className={cn(
-              "size-[19px] transition-transform duration-200 motion-reduce:transition-none",
+              "size-[20px] transition-transform duration-200 motion-reduce:transition-none",
               pulse && "scale-110 text-foreground",
             )}
-            strokeWidth={1.9}
+            strokeWidth={1.85}
             aria-hidden="true"
           />
           {unreadBadge ? (
-            <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none tabular-nums text-destructive-foreground ring-2 ring-card">
+            <span className="absolute right-1.5 top-2 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none tabular-nums text-destructive-foreground ring-2 ring-card">
               {unreadBadge}
             </span>
           ) : null}

@@ -1,60 +1,100 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { BadgeCheck } from "lucide-react";
 
 import type { SuggestedCreator } from "@/lib/social-threads.shared";
+import { cn } from "@/lib/utils";
 import { AuthorAvatar } from "./thread-card";
 import { SocialVerificationBadge } from "./social-verification-badge";
 
 /**
- * Avatar Rail ringkas "Kreator & toko" hanya untuk viewport `< xl` (di layar `xl+`,
- * daftar kreator sudah tampil dengan aksi Ikuti di panel kanan agar tidak duplikat).
- * Tanpa ring dekoratif palsu ala Stories karena Teras tidak memiliki fitur Stories.
+ * Kartu geser horizontal "Saran untuk diikuti" di sela linimasa hanya untuk viewport `< xl`
+ * (di layar `xl+`, daftar kreator tampil di panel kanan agar tidak duplikat).
+ * Tanpa ring dekoratif palsu ala Stories.
  */
-export function TerasActiveStrip({ creators }: { creators: SuggestedCreator[] }) {
+export function TerasActiveStrip({
+  creators,
+  onFollow,
+}: {
+  creators: SuggestedCreator[];
+  onFollow?: (userId: string) => void;
+}) {
+  const [followedIds, setFollowedIds] = useState<Record<string, boolean>>({});
+
   if (creators.length === 0) return null;
 
   return (
     <section
-      data-teras-active-strip=""
-      aria-label="Kreator dan toko aktif"
-      className="border-b border-border/55 bg-card pb-2.5 pt-1 xl:hidden"
+      aria-label="Saran kreator dan toko untuk diikuti"
+      className="border-b border-border/45 py-3.5 xl:hidden"
     >
-      <div className="teras-avatar-rail flex items-start gap-2.5 overflow-x-auto overscroll-x-contain px-3.5 pr-8 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mb-2.5 flex items-center justify-between px-4 sm:px-5">
+        <h2 className="text-[13px] font-semibold text-muted-foreground">Saran untuk diikuti</h2>
+      </div>
+      <div className="teras-avatar-rail flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-4 pr-8 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {creators.map((creator) => {
           const label = creator.verifiedStore?.name ?? creator.displayName;
           const hasTier = Boolean(creator.verificationTier && creator.verificationTier !== "none");
+          const isFollowed = followedIds[creator.id] ?? creator.isFollowedByMe;
+
           return (
-            <Link
+            <div
               key={creator.id}
-              to="/u/$handle"
-              params={{ handle: creator.handle }}
-              className="ios-press group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl py-0.5 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-[142px] shrink-0 flex-col items-center rounded-2xl border border-border/55 bg-zinc-50/75 px-3 pb-3 pt-3.5 text-center dark:bg-white/[0.03]"
             >
-              <span className="relative inline-flex">
-                <AuthorAvatar
-                  authorId={creator.id}
-                  displayName={creator.displayName}
-                  avatarUrl={creator.avatarUrl}
-                  size="rail"
-                />
-                {hasTier ? (
-                  <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-card shadow-xs ring-1 ring-card">
-                    <SocialVerificationBadge
-                      tier={creator.verificationTier}
-                      label={creator.verificationLabel}
-                      size="xs"
-                    />
-                  </span>
-                ) : creator.verifiedStore ? (
-                  <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-card shadow-xs ring-1 ring-card">
-                    <BadgeCheck className="size-3.5 text-primary" aria-hidden="true" />
-                  </span>
-                ) : null}
-              </span>
-              <span className="w-full truncate text-[11px] font-medium leading-tight text-foreground/90 transition-colors group-hover:text-foreground">
-                {label}
-              </span>
-            </Link>
+              <Link
+                to="/u/$handle"
+                params={{ handle: creator.handle }}
+                className="group flex w-full flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+              >
+                <span className="relative inline-flex">
+                  <AuthorAvatar
+                    authorId={creator.id}
+                    displayName={creator.displayName}
+                    avatarUrl={creator.avatarUrl}
+                    size="rail"
+                  />
+                  {hasTier ? (
+                    <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-card ring-1 ring-card">
+                      <SocialVerificationBadge
+                        tier={creator.verificationTier}
+                        label={creator.verificationLabel}
+                        size="xs"
+                      />
+                    </span>
+                  ) : creator.verifiedStore ? (
+                    <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-card ring-1 ring-card">
+                      <BadgeCheck className="size-3.5 text-primary" aria-hidden="true" />
+                    </span>
+                  ) : null}
+                </span>
+
+                <span className="mt-2 w-full truncate text-[13px] font-semibold leading-tight text-foreground group-hover:underline">
+                  {label}
+                </span>
+                <span className="mt-0.5 w-full truncate text-[11.5px] text-muted-foreground">
+                  @{creator.handle}
+                </span>
+              </Link>
+
+              {onFollow ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFollowedIds((prev) => ({ ...prev, [creator.id]: !isFollowed }));
+                    onFollow(creator.id);
+                  }}
+                  className={cn(
+                    "ios-press mt-2.5 inline-flex h-8 w-full items-center justify-center rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isFollowed
+                      ? "border border-border bg-transparent text-muted-foreground hover:text-foreground"
+                      : "bg-foreground text-background hover:opacity-90",
+                  )}
+                >
+                  {isFollowed ? "Mengikuti" : "Ikuti"}
+                </button>
+              ) : null}
+            </div>
           );
         })}
       </div>
