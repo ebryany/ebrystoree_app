@@ -1,14 +1,25 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Eye, EyeOff, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldCheck,
+  TriangleAlert,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
+import { EbryAuth3d, type AuthFocusField } from "@/components/auth/ebry-auth-3d";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSession } from "@/hooks/use-session";
+import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import { supabase } from "@/integrations/supabase/client";
 import {
   adminPortalSignIn,
@@ -35,11 +46,15 @@ type MfaChallengeState = {
   refreshToken: string;
 };
 
-type FieldErrors = Partial<Record<"email" | "password" | "passcode" | "code", string>>;
+type FieldKey = "email" | "password" | "passcode" | "code";
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function AdminPortalLoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const reduced = useReducedMotion();
   const { user, loading: sessionLoading } = useSession();
 
   const fetchConfig = useServerFn(getAdminPortalConfig);
@@ -54,11 +69,13 @@ function AdminPortalLoginPage() {
   });
   const passcodeRequired = Boolean(config?.passcodeRequired);
 
+  const [focusField, setFocusField] = useState<AuthFocusField>("idle");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passcode, setPasscode] = useState("");
   const [website, setWebsite] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showPasscode, setShowPasscode] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [mfa, setMfa] = useState<MfaChallengeState | null>(null);
   const [totpCode, setTotpCode] = useState("");
@@ -101,12 +118,50 @@ function AdminPortalLoginPage() {
   const trackCaps = (e: React.KeyboardEvent<HTMLInputElement>) =>
     setCapsLock(e.getModifierState?.("CapsLock") ?? false);
 
+  function clearFieldError(field: FieldKey) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateSingleField(field: FieldKey) {
+    if (field === "email") {
+      const trimmed = email.trim();
+      if (trimmed.length > 0 && !EMAIL_PATTERN.test(trimmed)) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          email: "Masukkan alamat email dengan format nama@domain.com.",
+        }));
+      }
+      return;
+    }
+    if (field === "password") {
+      if (password.length > 0 && password.length < 8) {
+        setFieldErrors((prev) => ({ ...prev, password: "Kata sandi minimal 8 karakter." }));
+      }
+      return;
+    }
+    if (field === "code") {
+      const cleaned = totpCode.replace(/\s+/g, "");
+      if (cleaned.length > 0 && !/^[0-9]{6}$/.test(cleaned)) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          code: "Masukkan tepat 6 digit kode autentikator.",
+        }));
+      }
+    }
+  }
+
   function validateCredentials(): boolean {
     const nextErrors: FieldErrors = {};
     const trimmedEmail = email.trim();
-    if (!trimmedEmail) nextErrors.email = "Email wajib diisi.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail))
-      nextErrors.email = "Format email tidak valid.";
+    if (!trimmedEmail) nextErrors.email = "Email admin wajib diisi.";
+    else if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      nextErrors.email = "Masukkan alamat email dengan format nama@domain.com.";
+    }
 
     if (!password) nextErrors.password = "Kata sandi wajib diisi.";
     else if (password.length < 8) nextErrors.password = "Kata sandi minimal 8 karakter.";
@@ -175,6 +230,8 @@ function AdminPortalLoginPage() {
           refreshToken: res.refreshToken,
         });
         setTotpCode("");
+        setFieldErrors({});
+        setFocusField("idle");
         return;
       }
 
@@ -221,60 +278,69 @@ function AdminPortalLoginPage() {
     }
   }
 
+  const stepKey = mfa ? "mfa" : "admin";
+  const inputClass =
+    "h-12 rounded-control border-border bg-card text-base sm:text-sm focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
-    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-      {/* Sisi arsitektural gelap tenang untuk portal internal */}
-      <aside className="hidden flex-col justify-between border-r border-border/80 bg-[#051417] p-12 text-white lg:flex">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="size-5 text-[#58c4c6]" aria-hidden="true" />
-          <span className="font-mono text-xs uppercase tracking-[0.16em] text-white/75">
-            Ebrystore Operations
-          </span>
-        </div>
+    <div className="grid min-h-dvh bg-card text-foreground lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)]">
+      {/* Kiri (desktop): Panggung shader fluida 3D Three.js + ringkasan editorial portal admin */}
+      <AdminStudioPanel step={stepKey} focusField={focusField} />
 
-        <div className="max-w-md">
-          <h2 className="font-display text-3xl font-semibold leading-tight tracking-[-0.03em] text-white">
-            Kontrol operasional dan keamanan dalam sesi terisolasi.
-          </h2>
-          <p className="mt-4 text-sm leading-relaxed text-white/70">
-            Akses dibatasi khusus bagi operator dan administrator berwenang dengan cookie
-            terverifikasi HMAC, audit penuh, serta kedaluwarsa otomatis 8 jam.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-white/15 pt-6 font-mono text-[11px] text-white/55">
-          <span>ISOLATED PORTAL</span>
-          <span>AUDIT LOGGING ACTIVE</span>
-        </div>
-      </aside>
-
-      {/* Panel form unboxed */}
-      <main className="flex flex-col justify-center px-6 py-12 sm:px-10">
-        <section aria-labelledby="admin-portal-heading" className="mx-auto w-full max-w-sm">
-          <div className="flex items-center gap-2 text-primary lg:hidden">
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            <span className="font-mono text-xs uppercase tracking-[0.14em]">
-              Ebrystore Operations
-            </span>
+      {/* Kanan: Form autentikasi terbuka & bersih selaras halaman /auth */}
+      <main className="flex min-w-0 flex-col justify-center bg-card px-5 py-10 sm:px-10 lg:px-14 xl:px-20">
+        <section aria-labelledby="admin-portal-heading" className="mx-auto w-full max-w-[24.5rem]">
+          {/* Identitas ringkas pada layar mobile/tablet */}
+          <div className="mb-6 flex items-center justify-between lg:hidden">
+            <AdminBrandMark />
+            <span className="text-xs font-semibold text-muted-foreground">Portal Admin</span>
           </div>
 
-          <h1
-            id="admin-portal-heading"
-            className="mt-3 font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl lg:mt-0"
-          >
-            {mfa ? "Verifikasi Dua Langkah" : "Portal Administrasi"}
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {mfa
-              ? "Buka aplikasi autentikator Anda dan masukkan 6 digit kode verifikasi untuk melanjutkan ke panel admin."
-              : "Akses terbatas untuk operator dan administrator berwenang."}
-          </p>
+          {mfa ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMfa(null);
+                setTotpCode("");
+                setFormError("");
+                setFieldErrors({});
+                setFocusField("idle");
+              }}
+              className="mb-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Kembali ke kredensial
+            </button>
+          ) : null}
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={stepKey}
+              initial={reduced ? false : { opacity: 0.6, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? undefined : { opacity: 0.6, y: -4 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.18 }}
+            >
+              <h1
+                id="admin-portal-heading"
+                className="font-display text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-[1.75rem]"
+              >
+                {mfa ? "Verifikasi dua langkah" : "Portal Administrasi"}
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                {mfa
+                  ? "Masukkan 6 digit kode dari aplikasi autentikator Anda untuk mengaktifkan sesi admin."
+                  : "Masuk dengan akun operator atau administrator berwenang untuk mengakses panel operasional."}
+              </p>
+            </motion.div>
+          </AnimatePresence>
 
           {formError ? (
             <div
               role="alert"
               aria-live="assertive"
-              className="mt-6 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
+              className="mt-6 flex items-start gap-2 rounded-control border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
             >
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>{formError}</span>
@@ -282,11 +348,15 @@ function AdminPortalLoginPage() {
           ) : null}
 
           {mfa ? (
-            <form method="post" onSubmit={handleMfaSubmit} noValidate className="mt-7 space-y-5">
-              <div className="space-y-1.5">
-                <Label htmlFor="admin-totp" className="text-xs font-semibold text-foreground">
-                  Kode Autentikator (6 digit)
-                </Label>
+            <form method="post" onSubmit={handleMfaSubmit} noValidate className="mt-6 space-y-4">
+              <AdminFormField
+                id="admin-totp"
+                label="Kode autentikator"
+                hint="Gunakan 6 digit angka terbaru dari aplikasi autentikator Anda."
+                hintId="admin-totp-hint"
+                error={fieldErrors.code}
+                errorId="admin-totp-error"
+              >
                 <Input
                   ref={totpRef}
                   id="admin-totp"
@@ -301,43 +371,37 @@ function AdminPortalLoginPage() {
                   value={totpCode}
                   onChange={(e) => {
                     setTotpCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6));
-                    if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: undefined }));
+                    clearFieldError("code");
+                  }}
+                  onFocus={() => setFocusField("password")}
+                  onBlur={() => {
+                    setFocusField("idle");
+                    validateSingleField("code");
                   }}
                   placeholder="000000"
-                  className="min-h-12 rounded-xl border-border/90 bg-background font-mono text-base tracking-[0.25em] tabular-nums"
+                  className={cn(
+                    inputClass,
+                    "font-mono text-base tracking-[0.28em] tabular-nums sm:text-base",
+                  )}
                   aria-invalid={Boolean(fieldErrors.code)}
-                  aria-describedby={fieldErrors.code ? "admin-totp-error" : undefined}
+                  aria-describedby={
+                    ["admin-totp-hint", fieldErrors.code && "admin-totp-error"]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
                 />
-                {fieldErrors.code ? (
-                  <p id="admin-totp-error" role="alert" className="text-xs text-destructive">
-                    {fieldErrors.code}
-                  </p>
-                ) : null}
-              </div>
+              </AdminFormField>
 
               <Button
                 type="submit"
                 disabled={busy}
-                className="min-h-12 w-full rounded-xl font-semibold"
+                className="ebry-spring-lift min-h-12 w-full rounded-control text-sm font-semibold"
               >
-                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {busy ? "Memverifikasi..." : "Verifikasi & Masuk"}
-              </Button>
-
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11 w-full"
-                disabled={busy}
-                onClick={() => {
-                  setMfa(null);
-                  setTotpCode("");
-                  setFormError("");
-                  setFieldErrors({});
-                }}
-              >
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                Kembali ke form kredensial
+                {busy ? (
+                  <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                <span>{busy ? "Memverifikasi..." : "Verifikasi & Masuk"}</span>
+                {!busy ? <ArrowRight className="ml-1.5 size-4" aria-hidden="true" /> : null}
               </Button>
             </form>
           ) : (
@@ -345,7 +409,7 @@ function AdminPortalLoginPage() {
               method="post"
               onSubmit={handleCredentialsSubmit}
               noValidate
-              className="mt-7 space-y-5"
+              className="mt-6 space-y-4"
             >
               {/* Honeypot anti-bot: tersembunyi dari pengguna dan pembaca layar */}
               <div className="sr-only" aria-hidden="true">
@@ -361,10 +425,12 @@ function AdminPortalLoginPage() {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="admin-email" className="text-xs font-semibold text-foreground">
-                  Email Admin
-                </Label>
+              <AdminFormField
+                id="admin-email"
+                label="Email admin"
+                error={fieldErrors.email}
+                errorId="admin-email-error"
+              >
                 <Input
                   ref={emailRef}
                   id="admin-email"
@@ -372,141 +438,321 @@ function AdminPortalLoginPage() {
                   type="email"
                   autoComplete="username"
                   spellCheck={false}
+                  autoCorrect="off"
                   autoCapitalize="none"
                   enterKeyHint="next"
                   required
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    if (fieldErrors.email) {
-                      setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                    }
+                    clearFieldError("email");
+                  }}
+                  onFocus={() => setFocusField("email")}
+                  onBlur={() => {
+                    setFocusField("idle");
+                    validateSingleField("email");
                   }}
                   placeholder="admin@ebrystore.my.id"
-                  className="min-h-12 rounded-xl border-border/90 bg-background text-base"
+                  className={inputClass}
                   aria-invalid={Boolean(fieldErrors.email)}
                   aria-describedby={fieldErrors.email ? "admin-email-error" : undefined}
                 />
-                {fieldErrors.email ? (
-                  <p id="admin-email-error" role="alert" className="text-xs text-destructive">
-                    {fieldErrors.email}
-                  </p>
-                ) : null}
-              </div>
+              </AdminFormField>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="admin-password" className="text-xs font-semibold text-foreground">
-                  Kata Sandi
-                </Label>
-                <div className="relative">
-                  <Input
-                    ref={passwordRef}
-                    id="admin-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    enterKeyHint={passcodeRequired ? "next" : "done"}
-                    required
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (fieldErrors.password) {
-                        setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                      }
-                    }}
-                    onKeyUp={trackCaps}
-                    onKeyDown={trackCaps}
-                    onBlur={() => setCapsLock(false)}
-                    placeholder="Masukkan kata sandi"
-                    className={cn(
-                      "min-h-12 rounded-xl border-border/90 bg-background pr-12 text-base",
-                    )}
-                    aria-invalid={Boolean(fieldErrors.password)}
-                    aria-describedby={fieldErrors.password ? "admin-password-error" : undefined}
-                  />
-                  <button
-                    type="button"
-                    aria-pressed={showPassword}
-                    aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                    aria-describedby="admin-pw-toggle-hint"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="size-4" aria-hidden="true" />
-                    )}
-                  </button>
-                  <span id="admin-pw-toggle-hint" className="sr-only">
-                    Peringatan: menampilkan kata sandi akan memperlihatkannya di layar.
-                  </span>
-                </div>
-                {fieldErrors.password ? (
-                  <p id="admin-password-error" role="alert" className="text-xs text-destructive">
-                    {fieldErrors.password}
-                  </p>
-                ) : null}
-                {capsLock ? (
-                  <p
-                    role="status"
-                    className="flex items-center gap-1.5 text-xs font-medium text-warning-foreground dark:text-warning"
-                  >
-                    <TriangleAlert className="size-3.5" aria-hidden="true" />
-                    Caps Lock aktif
-                  </p>
-                ) : null}
-              </div>
+              <AdminFormField
+                id="admin-password"
+                label="Kata sandi"
+                error={fieldErrors.password}
+                errorId="admin-password-error"
+                trailing={
+                  <>
+                    <button
+                      type="button"
+                      aria-pressed={showPassword}
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      aria-describedby="admin-pw-toggle-hint"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                    <span id="admin-pw-toggle-hint" className="sr-only">
+                      Peringatan: menampilkan kata sandi akan memperlihatkannya di layar.
+                    </span>
+                  </>
+                }
+              >
+                <Input
+                  ref={passwordRef}
+                  id="admin-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  enterKeyHint={passcodeRequired ? "next" : "done"}
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError("password");
+                  }}
+                  onFocus={() => setFocusField("password")}
+                  onKeyUp={trackCaps}
+                  onKeyDown={trackCaps}
+                  onBlur={() => {
+                    setCapsLock(false);
+                    setFocusField("idle");
+                    validateSingleField("password");
+                  }}
+                  placeholder="Minimal 8 karakter"
+                  className={cn(inputClass, "pr-12")}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? "admin-password-error" : undefined}
+                />
+              </AdminFormField>
+
+              {capsLock ? (
+                <p
+                  role="status"
+                  className="-mt-1.5 flex items-center gap-1.5 text-xs font-medium text-warning-foreground dark:text-warning"
+                >
+                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                  Caps Lock aktif
+                </p>
+              ) : null}
 
               {passcodeRequired ? (
-                <div className="space-y-1.5">
-                  <Label htmlFor="admin-passcode" className="text-xs font-semibold text-foreground">
-                    Kode Akses Admin
-                  </Label>
+                <AdminFormField
+                  id="admin-passcode"
+                  label="Kode akses admin"
+                  error={fieldErrors.passcode}
+                  errorId="admin-passcode-error"
+                  trailing={
+                    <button
+                      type="button"
+                      aria-pressed={showPasscode}
+                      aria-label={
+                        showPasscode ? "Sembunyikan kode akses admin" : "Tampilkan kode akses admin"
+                      }
+                      onClick={() => setShowPasscode((v) => !v)}
+                      className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {showPasscode ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  }
+                >
                   <Input
                     ref={passcodeRef}
                     id="admin-passcode"
                     name="passcode"
-                    type="password"
+                    type={showPasscode ? "text" : "password"}
                     autoComplete="off"
                     enterKeyHint="done"
                     required
                     value={passcode}
                     onChange={(e) => {
                       setPasscode(e.target.value);
-                      if (fieldErrors.passcode) {
-                        setFieldErrors((prev) => ({ ...prev, passcode: undefined }));
-                      }
+                      clearFieldError("passcode");
                     }}
+                    onFocus={() => setFocusField("password")}
+                    onBlur={() => setFocusField("idle")}
                     placeholder="Masukkan kode akses tambahan"
-                    className="min-h-12 rounded-xl border-border/90 bg-background text-base"
+                    className={cn(inputClass, "pr-12")}
                     aria-invalid={Boolean(fieldErrors.passcode)}
                     aria-describedby={fieldErrors.passcode ? "admin-passcode-error" : undefined}
                   />
-                  {fieldErrors.passcode ? (
-                    <p id="admin-passcode-error" role="alert" className="text-xs text-destructive">
-                      {fieldErrors.passcode}
-                    </p>
-                  ) : null}
-                </div>
+                </AdminFormField>
               ) : null}
 
               <Button
                 type="submit"
                 disabled={busy}
-                className="min-h-12 w-full rounded-xl text-sm font-semibold"
+                className="ebry-spring-lift min-h-12 w-full rounded-control text-sm font-semibold"
               >
-                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {busy ? "Memverifikasi kredensial..." : "Masuk ke Panel Admin"}
+                {busy ? (
+                  <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                <span>{busy ? "Memverifikasi kredensial..." : "Masuk ke Panel Admin"}</span>
+                {!busy ? <ArrowRight className="ml-1.5 size-4" aria-hidden="true" /> : null}
               </Button>
             </form>
           )}
 
-          <p className="mt-8 border-t border-border/80 pt-5 text-xs leading-relaxed text-muted-foreground">
-            Sesi administrasi terpisah, diaudit, dan berakhir otomatis setelah 8 jam.
+          <p className="mt-6 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+            Sesi administrasi terisolasi dengan cookie HttpOnly terverifikasi HMAC, tercatat di
+            audit log, dan berakhir otomatis setelah 8 jam.
           </p>
         </section>
       </main>
+    </div>
+  );
+}
+
+/* ====================== Komponen pendukung ====================== */
+
+function AdminStudioPanel({
+  step,
+  focusField,
+}: {
+  step: "admin" | "mfa";
+  focusField: AuthFocusField;
+}) {
+  const reduced = useReducedMotion();
+
+  const copy =
+    step === "mfa"
+      ? {
+          headline: "Konfirmasi identitas sebelum membuka ruang kendali.",
+          sub: "Verifikasi dua langkah memastikan hanya perangkat autentikator resmi milik Anda yang dapat mengaktifkan sesi administrasi.",
+        }
+      : {
+          headline: "Ruang kendali operasional dalam sesi terisolasi.",
+          sub: "Kelola pesanan, pembayaran, payout seller, supplier, dan moderasi dengan cookie terverifikasi HMAC serta pencatatan audit penuh.",
+        };
+
+  return (
+    <aside
+      aria-label="Portal Administrasi Ebrystore"
+      className="relative hidden overflow-hidden border-r border-border text-[#faf8f3] lg:flex lg:flex-col lg:justify-between"
+    >
+      {/* Latar shader fluida & pita cahaya 3D WebGL penuh satu panel selaras halaman /auth */}
+      <EbryAuth3d mode={step} focusField={focusField} />
+
+      {/* Scrim atas & bawah tipis agar tipografi selalu berkontras tinggi di seluruh fase gelombang */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-32 bg-gradient-to-b from-[#031619]/60 to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-2/3 bg-gradient-to-t from-[#031619]/92 via-[#031619]/40 to-transparent"
+      />
+
+      <div className="relative z-10 flex items-center justify-between px-10 pt-8 xl:px-14">
+        <AdminBrandMark inverted />
+        <span className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-[#faf8f3]/80">
+          <ShieldCheck className="size-4 text-[#58c4c6]" aria-hidden="true" />
+          Portal Terisolasi
+        </span>
+      </div>
+
+      {/* Tipografi editorial tunggal bersih selaras halaman login utama */}
+      <div className="relative z-10 max-w-xl px-10 pb-12 pr-20 xl:px-14 xl:pb-14">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={reduced ? false : { opacity: 0.45, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0.45, y: -8 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <h2 className="font-display text-3xl font-bold leading-[1.14] tracking-[-0.03em] text-[#faf8f3] xl:text-[2.2rem]">
+              {copy.headline}
+            </h2>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-[#faf8f3]/85 sm:text-[15px]">
+              {copy.sub}
+            </p>
+          </motion.div>
+        </AnimatePresence>
+
+        <div className="mt-8 flex items-center justify-between gap-4 border-t border-white/15 pt-5 text-[11px] text-[#faf8f3]/80">
+          <span className="font-semibold text-[#faf8f3]">Sesi HMAC 8 jam</span>
+          <span>Audit log &amp; proteksi rate limit aktif</span>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function AdminBrandMark({ inverted }: { inverted?: boolean }) {
+  const settings = useWebsiteSettings();
+  const brandName = String(settings.store_name ?? "Ebrystore");
+  const logoUrl = String(settings.site_logo_url ?? "");
+
+  return (
+    <div
+      className={cn(
+        "inline-flex min-h-11 items-center gap-2.5 font-display text-base font-bold tracking-tight",
+        inverted ? "text-[#faf8f3]" : "text-foreground",
+      )}
+    >
+      {logoUrl ? (
+        <img
+          src={logoUrl}
+          alt=""
+          width={36}
+          height={36}
+          className="size-9 shrink-0 object-contain"
+        />
+      ) : (
+        <span
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-control",
+            inverted
+              ? "border border-white/25 bg-white/10 text-[#faf8f3] backdrop-blur-sm"
+              : "bg-primary text-primary-foreground",
+          )}
+        >
+          <ShieldCheck className="size-4" aria-hidden="true" />
+        </span>
+      )}
+      <span className="truncate">{brandName}</span>
+    </div>
+  );
+}
+
+function AdminFormField({
+  id,
+  label,
+  hint,
+  hintId,
+  error,
+  errorId,
+  trailing,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  hintId?: string;
+  error?: string;
+  errorId?: string;
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex min-h-5 items-center justify-between gap-2">
+        <Label htmlFor={id} className="text-sm font-medium text-foreground">
+          {label}
+        </Label>
+      </div>
+      {hint ? (
+        <p id={hintId} className="text-xs leading-relaxed text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+      <div className="relative">
+        {children}
+        {trailing}
+      </div>
+      {error ? (
+        <p
+          id={errorId ?? `${id}-error`}
+          role="alert"
+          className="text-xs font-medium text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

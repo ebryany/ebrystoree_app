@@ -3,7 +3,7 @@ import { Pause, Play } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export type Auth3dMode = "masuk" | "daftar" | "lupa";
+export type Auth3dMode = "masuk" | "daftar" | "lupa" | "admin" | "mfa";
 export type AuthFocusField = "idle" | "name" | "email" | "password";
 
 const MODE_PALETTE: Record<
@@ -36,6 +36,20 @@ const MODE_PALETTE: Record<
     ribbon: "#1b748a",
     highlight: "#7ad1e6",
     warm: "#c7dce0",
+  },
+  admin: {
+    base: "#031518",
+    deep: "#063238",
+    ribbon: "#116c73",
+    highlight: "#4fc4c8",
+    warm: "#d8b46a",
+  },
+  mfa: {
+    base: "#04161e",
+    deep: "#0a3644",
+    ribbon: "#16687c",
+    highlight: "#6bc6da",
+    warm: "#bfd6dc",
   },
 };
 

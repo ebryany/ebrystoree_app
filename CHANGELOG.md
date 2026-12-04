@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Penyelarasan UI/UX Portal Login Admin (`/as/feb/auth/admin`) dengan Halaman Login Utama (`/auth`)
+
+- **Panggung WebGL 3D & Komponen Autentikasi ([ebry-auth-3d.tsx](src/components/auth/ebry-auth-3d.tsx), [as.feb.auth.admin.tsx](src/routes/as.feb.auth.admin.tsx), [auth-page.test.tsx](src/components/auth/auth-page.test.tsx))**:
+  - Memperluas `EbryAuth3d` dengan palet khusus mode `"admin"` (Ink-Teal dalam + champagne halus) dan `"mfa"` (slate-teal fokus untuk tahap 2FA), tetap mendukung peredaman aliran otomatis (`uCalm`) saat fokus di kolom rahasia, `prefers-reduced-motion`, dan tombol jeda WCAG 2.2.2 (`Jeda animasi 3D`).
+  - Menyamakan tata letak `/as/feb/auth/admin` menjadi full-bleed split-screen (`1.04fr : 0.96fr`) dengan panel kiri WebGL 3D + scrim kontras atas/bawah + brand mark Ebrystore + tipografi editorial tunggal (`AnimatePresence`), serta panel kanan form unboxed (`max-w-[24.5rem]`), validasi `onBlur` + clear saat ketik, fokus otomatis ke field invalid pertama, tombol tampil/sembunyikan kata sandi & kode akses `44x44px` (`aria-pressed`), deteksi Caps Lock, dan petunjuk format 2FA TOTP 6 digit di atas input (`aria-describedby`).
+  - Mempertahankan penuh isolasi keamanan portal admin (`noindex, nofollow, noarchive`, tanpa `PageShell`/navbar publik, tanpa login Google/OAuth, tanpa tautan `/auth`, honeypot `tabIndex={-1}`, passcode opsional, dan sesi cookie HttpOnly HMAC 8 jam).
+- **Verifikasi lokal (4 Des 2026)**: memperluas [auth-page.test.tsx](src/components/auth/auth-page.test.tsx) (`4` tes SSR); ESLint `--max-warnings=0` pada 3 file diubah lulus (`0` error, `0` warning), `npm run typecheck` lulus (`0` error), Vitest `2/2` suite (`15/15` tes termasuk `admin-portal-isolation.test.ts` `11/11` & `auth-page.test.tsx` `4/4`) lulus penuh, cek kontras WCAG AA (`17.47:1` / `12.19:1` / `8.94:1`), nol em dash, `git diff --check` bersih, build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`15.92s`), serta verifikasi visual & klik-through Playwright Chromium pada `1440x900`, `768x1024`, dan `390x844` (`0` console/page error, `0` horizontal overflow, seluruh target sentuh `>= 44px`).
+- **Status deploy**: siap commit/push ke GitHub `main` dan rilis ke VPS produksi `43.156.83.235` (`ebrystore-20261204-01`).
+
 ### Perapihan Repositori GitHub, `.gitignore`, dan Dokumentasi Proyek
 
 - **Pembersihan berkas sementara & sampah ([.gitignore](.gitignore))**:
