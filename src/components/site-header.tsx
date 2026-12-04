@@ -35,7 +35,8 @@ import { Button } from "@/components/ui/button";
 import { CartButton } from "@/components/ebry/cart-button";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
-import { TerasMark } from "@/components/threads/teras-brand";
+import { SocialMenuIcon, TerasMark, TerasWordmark } from "@/components/threads/teras-brand";
+import { TerasSocialDrawerContent } from "@/components/threads/teras-social-drawer";
 import { TerasUtilityStrip } from "@/components/threads/teras-utility-strip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -273,15 +274,17 @@ export function SiteHeader({
               ref={socialMenuTriggerRef}
               variant="ghost"
               size="icon"
-              className="relative min-h-11 min-w-11 rounded-full text-foreground/85 hover:bg-foreground/[0.06] hover:text-foreground"
+              className="relative min-h-11 min-w-11 rounded-full text-foreground/90 hover:bg-foreground/[0.06] hover:text-foreground"
               aria-label={
-                mobileMenuBadge ? `Buka menu, ${mobileMenuBadge} perlu tindakan` : "Buka menu"
+                mobileMenuBadge
+                  ? `Buka menu Teras, ${mobileMenuBadge} perlu tindakan`
+                  : "Buka menu Teras"
               }
               aria-expanded={open}
               aria-controls={drawerId}
               onClick={() => handleDrawerOpenChange(!open)}
             >
-              <Menu className="size-[21px]" strokeWidth={1.85} aria-hidden="true" />
+              <SocialMenuIcon />
               {mobileMenuBadge ? (
                 <span
                   aria-hidden="true"
@@ -299,26 +302,15 @@ export function SiteHeader({
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }
               }}
-              aria-label={`${brandName} Teras, gulir ke atas`}
+              aria-label="Teras, gulir ke atas"
               className="mx-auto inline-flex min-h-11 items-center justify-center rounded-full px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {logoUrl ? (
-                <img
-                  src={optimizedMediaUrl(logoUrl, 96)}
-                  alt={brandName}
-                  width={26}
-                  height={26}
-                  decoding="async"
-                  className="size-[26px] shrink-0 object-contain"
-                />
-              ) : (
-                <TerasMark className="size-[22px] text-foreground" />
-              )}
+              <TerasWordmark />
             </Link>
 
             <div className="flex items-center justify-end">
               {user ? (
-                <NotificationBell className="text-foreground/85 hover:bg-foreground/[0.06] hover:text-foreground" />
+                <NotificationBell className="text-foreground/90 hover:bg-foreground/[0.06] hover:text-foreground" />
               ) : null}
             </div>
           </div>
@@ -716,215 +708,244 @@ export function SiteHeader({
         id={drawerId}
         open={open}
         instantClose={instantClose}
+        side={socialMobileHeader && !mobileDrawer ? "left" : "right"}
         labelledBy={drawerTitleId}
         onOpenChange={handleDrawerOpenChange}
         onRestoreFocus={restoreDrawerFocus}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5">
-          <h2
-            id={drawerTitleId}
-            className="min-w-0 truncate font-display text-base font-bold text-foreground"
-          >
-            {mobileDrawerTitle ?? brandName}
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="min-h-11 min-w-11 rounded-full"
-            aria-label="Tutup menu"
-            autoFocus
-            onClick={() => handleDrawerOpenChange(false)}
-          >
-            <X className="size-5" aria-hidden="true" />
-          </Button>
-        </div>
-
-        {mobileDrawer ? (
-          mobileDrawer({
-            close: () => handleDrawerOpenChange(false),
-            signOut: () => void handleSignOut(),
-          })
+        {socialMobileHeader && user && !mobileDrawer ? (
+          <TerasSocialDrawerContent
+            titleId={drawerTitleId}
+            displayName={displayName}
+            email={user.email ?? ""}
+            avatarUrl={avatarUrl ?? null}
+            isOperator={isOperator}
+            close={() => handleDrawerOpenChange(false)}
+            signOut={() => void handleSignOut()}
+          />
         ) : (
           <>
-            <div className="flex gap-2 px-4 pt-4">
-              {showSearch ? (
-                <Button
-                  variant="outline"
-                  className="min-h-11 flex-1 justify-start gap-2 rounded-control text-muted-foreground"
-                  onClick={() => {
-                    setInstantClose(true);
-                    setOpen(false);
-                    if (onOpenOmniSearch) onOpenOmniSearch();
-                    else setSearchOpen(true);
-                  }}
-                >
-                  <Search className="size-4 shrink-0" aria-hidden="true" />
-                  Cari produk
-                </Button>
-              ) : null}
-              {user ? (
-                <Button
-                  asChild
-                  variant="outline"
-                  size="icon"
-                  className="min-h-11 min-w-11 rounded-control"
-                  aria-label="Chat produk"
-                >
-                  <Link to="/dashboard/chat" onClick={() => handleDrawerOpenChange(false)}>
-                    <MessagesSquare className="size-5" aria-hidden="true" />
-                  </Link>
-                </Button>
-              ) : null}
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5">
+              <h2
+                id={drawerTitleId}
+                className="min-w-0 truncate font-display text-base font-bold text-foreground"
+              >
+                {mobileDrawerTitle ?? brandName}
+              </h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11 rounded-full"
+                aria-label="Tutup menu"
+                autoFocus
+                onClick={() => handleDrawerOpenChange(false)}
+              >
+                <X className="size-5" aria-hidden="true" />
+              </Button>
             </div>
 
-            {user ? (
-              <Link
-                to="/dashboard"
-                onClick={() => handleDrawerOpenChange(false)}
-                className="mx-4 mt-4 flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                  {displayName.charAt(0).toUpperCase()}
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold text-foreground">
-                    {displayName}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
-                </span>
-              </Link>
+            {mobileDrawer ? (
+              mobileDrawer({
+                close: () => handleDrawerOpenChange(false),
+                signOut: () => void handleSignOut(),
+              })
             ) : (
-              <p className="px-4 pt-4 text-sm text-muted-foreground">
-                Masuk untuk memesan produk digital, jasa ber-escrow, dan chat toko.
-              </p>
-            )}
-
-            {user && dashboardShell ? (
-              <div className="mt-3">
-                <TerasUtilityStrip />
-              </div>
-            ) : null}
-
-            {user ? (
-              <nav
-                aria-label="Menu akun"
-                className="mt-3 grid grid-cols-2 gap-2 border-b border-border px-4 pb-4"
-              >
-                <Button asChild variant="outline" className="min-h-11 rounded-control">
-                  <Link
-                    to="/dashboard/pesanan"
-                    search={{ filter: "all" }}
-                    onClick={() => handleDrawerOpenChange(false)}
-                  >
-                    Pesanan
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" className="min-h-11 rounded-control">
-                  <Link to="/dashboard/produk-saya" onClick={() => handleDrawerOpenChange(false)}>
-                    Produk dibeli
-                  </Link>
-                </Button>
-                <Button asChild variant="ghost" className="min-h-11 rounded-control">
-                  <Link to="/dashboard/notifikasi" onClick={() => handleDrawerOpenChange(false)}>
-                    Notifikasi
-                  </Link>
-                </Button>
-                <Button asChild variant="ghost" className="min-h-11 rounded-control">
-                  <Link to="/dashboard/pengaturan" onClick={() => handleDrawerOpenChange(false)}>
-                    Pengaturan
-                  </Link>
-                </Button>
-              </nav>
-            ) : null}
-
-            <nav aria-label="Teras dan marketplace" className="flex flex-col gap-0.5 p-3">
-              <Link
-                to="/dashboard"
-                aria-current={threadsActive ? "page" : undefined}
-                activeOptions={{ exact: true }}
-                onClick={() => handleDrawerOpenChange(false)}
-                className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-surface-selected aria-[current=page]:text-primary"
-              >
-                <TerasMark className="size-5 shrink-0 text-primary" />
-                <span>Teras</span>
-              </Link>
-              {navItems
-                .filter(({ url }) => url !== "/dashboard")
-                .map((item) => {
-                  const meta = NAV_META[item.url];
-                  const Icon = meta?.icon ?? ChevronRight;
-                  return (
-                    <Link
-                      key={`${item.url}-${item.label}`}
-                      to={item.url as string}
-                      target={item.open_in_new_tab ? "_blank" : undefined}
-                      rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
-                      onClick={() => handleDrawerOpenChange(false)}
-                      className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      activeProps={{ className: "bg-surface-selected text-primary" }}
+              <>
+                <div className="flex gap-2 px-4 pt-4">
+                  {showSearch ? (
+                    <Button
+                      variant="outline"
+                      className="min-h-11 flex-1 justify-start gap-2 rounded-control text-muted-foreground"
+                      onClick={() => {
+                        setInstantClose(true);
+                        setOpen(false);
+                        if (onOpenOmniSearch) onOpenOmniSearch();
+                        else setSearchOpen(true);
+                      }}
                     >
-                      <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-foreground">
-                          {item.label}
-                        </span>
-                        {meta ? (
-                          <span className="block text-xs text-muted-foreground">
-                            {meta.description}
-                          </span>
-                        ) : null}
-                      </span>
-                    </Link>
-                  );
-                })}
-            </nav>
-
-            <div className="mt-auto flex flex-col gap-2 border-t border-border p-4">
-              {user ? (
-                <>
-                  {isOperator ? (
+                      <Search className="size-4 shrink-0" aria-hidden="true" />
+                      Cari produk
+                    </Button>
+                  ) : null}
+                  {user ? (
                     <Button
                       asChild
                       variant="outline"
-                      className="min-h-11 justify-start rounded-control"
+                      size="icon"
+                      className="min-h-11 min-w-11 rounded-control"
+                      aria-label="Chat produk"
                     >
-                      <Link to="/operator" onClick={() => handleDrawerOpenChange(false)}>
-                        <ClipboardList className="size-4" aria-hidden="true" /> Tugas saya
+                      <Link to="/dashboard/chat" onClick={() => handleDrawerOpenChange(false)}>
+                        <MessagesSquare className="size-5" aria-hidden="true" />
                       </Link>
                     </Button>
                   ) : null}
-                  <Button asChild className="min-h-11 justify-start rounded-control">
-                    <Link to="/dashboard" onClick={() => handleDrawerOpenChange(false)}>
-                      <LayoutDashboard className="size-4" aria-hidden="true" /> Akun saya
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="min-h-11 justify-start rounded-control"
-                    onClick={handleSignOut}
+                </div>
+
+                {user ? (
+                  <Link
+                    to="/dashboard"
+                    onClick={() => handleDrawerOpenChange(false)}
+                    className="mx-4 mt-4 flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <LogOut className="size-4" aria-hidden="true" /> Keluar
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button asChild className="min-h-11 rounded-control">
-                    <Link
-                      to="/auth"
-                      search={{ mode: "daftar" }}
-                      onClick={() => handleDrawerOpenChange(false)}
-                    >
-                      Daftar akun
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" className="min-h-11 rounded-control">
-                    <Link to="/auth" onClick={() => handleDrawerOpenChange(false)}>
-                      Masuk
-                    </Link>
-                  </Button>
-                </>
-              )}
-            </div>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                      {displayName.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-foreground">
+                        {displayName}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {user.email}
+                      </span>
+                    </span>
+                  </Link>
+                ) : (
+                  <p className="px-4 pt-4 text-sm text-muted-foreground">
+                    Masuk untuk memesan produk digital, jasa ber-escrow, dan chat toko.
+                  </p>
+                )}
+
+                {user && dashboardShell ? (
+                  <div className="mt-3">
+                    <TerasUtilityStrip />
+                  </div>
+                ) : null}
+
+                {user ? (
+                  <nav
+                    aria-label="Menu akun"
+                    className="mt-3 grid grid-cols-2 gap-2 border-b border-border px-4 pb-4"
+                  >
+                    <Button asChild variant="outline" className="min-h-11 rounded-control">
+                      <Link
+                        to="/dashboard/pesanan"
+                        search={{ filter: "all" }}
+                        onClick={() => handleDrawerOpenChange(false)}
+                      >
+                        Pesanan
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" className="min-h-11 rounded-control">
+                      <Link
+                        to="/dashboard/produk-saya"
+                        onClick={() => handleDrawerOpenChange(false)}
+                      >
+                        Produk dibeli
+                      </Link>
+                    </Button>
+                    <Button asChild variant="ghost" className="min-h-11 rounded-control">
+                      <Link
+                        to="/dashboard/notifikasi"
+                        onClick={() => handleDrawerOpenChange(false)}
+                      >
+                        Notifikasi
+                      </Link>
+                    </Button>
+                    <Button asChild variant="ghost" className="min-h-11 rounded-control">
+                      <Link
+                        to="/dashboard/pengaturan"
+                        onClick={() => handleDrawerOpenChange(false)}
+                      >
+                        Pengaturan
+                      </Link>
+                    </Button>
+                  </nav>
+                ) : null}
+
+                <nav aria-label="Teras dan marketplace" className="flex flex-col gap-0.5 p-3">
+                  <Link
+                    to="/dashboard"
+                    aria-current={threadsActive ? "page" : undefined}
+                    activeOptions={{ exact: true }}
+                    onClick={() => handleDrawerOpenChange(false)}
+                    className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-surface-selected aria-[current=page]:text-primary"
+                  >
+                    <TerasMark className="size-5 shrink-0 text-primary" />
+                    <span>Teras</span>
+                  </Link>
+                  {navItems
+                    .filter(({ url }) => url !== "/dashboard")
+                    .map((item) => {
+                      const meta = NAV_META[item.url];
+                      const Icon = meta?.icon ?? ChevronRight;
+                      return (
+                        <Link
+                          key={`${item.url}-${item.label}`}
+                          to={item.url as string}
+                          target={item.open_in_new_tab ? "_blank" : undefined}
+                          rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
+                          onClick={() => handleDrawerOpenChange(false)}
+                          className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          activeProps={{ className: "bg-surface-selected text-primary" }}
+                        >
+                          <Icon
+                            className="size-5 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-foreground">
+                              {item.label}
+                            </span>
+                            {meta ? (
+                              <span className="block text-xs text-muted-foreground">
+                                {meta.description}
+                              </span>
+                            ) : null}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                </nav>
+
+                <div className="mt-auto flex flex-col gap-2 border-t border-border p-4">
+                  {user ? (
+                    <>
+                      {isOperator ? (
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="min-h-11 justify-start rounded-control"
+                        >
+                          <Link to="/operator" onClick={() => handleDrawerOpenChange(false)}>
+                            <ClipboardList className="size-4" aria-hidden="true" /> Tugas saya
+                          </Link>
+                        </Button>
+                      ) : null}
+                      <Button asChild className="min-h-11 justify-start rounded-control">
+                        <Link to="/dashboard" onClick={() => handleDrawerOpenChange(false)}>
+                          <LayoutDashboard className="size-4" aria-hidden="true" /> Akun saya
+                        </Link>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="min-h-11 justify-start rounded-control"
+                        onClick={handleSignOut}
+                      >
+                        <LogOut className="size-4" aria-hidden="true" /> Keluar
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button asChild className="min-h-11 rounded-control">
+                        <Link
+                          to="/auth"
+                          search={{ mode: "daftar" }}
+                          onClick={() => handleDrawerOpenChange(false)}
+                        >
+                          Daftar akun
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" className="min-h-11 rounded-control">
+                        <Link to="/auth" onClick={() => handleDrawerOpenChange(false)}>
+                          Masuk
+                        </Link>
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </>
         )}
       </MobileNavDrawer>

@@ -37,6 +37,7 @@ interface MobileNavDrawerProps {
   id: string;
   open: boolean;
   instantClose?: boolean;
+  side?: "left" | "right";
   labelledBy: string;
   onOpenChange: (open: boolean) => void;
   onRestoreFocus?: () => void;
@@ -56,6 +57,7 @@ export function MobileNavDrawer({
   id,
   open,
   instantClose = false,
+  side = "right",
   labelledBy,
   onOpenChange,
   onRestoreFocus,
@@ -155,6 +157,7 @@ export function MobileNavDrawer({
     <dialog
       ref={dialogRef}
       id={id}
+      data-side={side === "left" ? "left" : undefined}
       aria-labelledby={labelledBy}
       onClick={handleBackdropClick}
       className="ebry-mobile-drawer lg:hidden"

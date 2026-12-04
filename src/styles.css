@@ -757,9 +757,25 @@ dialog.ebry-mobile-drawer {
   transition-behavior: allow-discrete;
 }
 
+dialog.ebry-mobile-drawer[data-side="left"] {
+  inset: 0 auto 0 0;
+  width: min(82dvw, 20.5rem);
+  border-left: 0;
+  border-right: 1px solid color-mix(in oklch, var(--color-border) 55%, transparent);
+  background-color: #ffffff;
+}
+
+.dark dialog.ebry-mobile-drawer[data-side="left"] {
+  background-color: #0a0a0a;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   dialog.ebry-mobile-drawer {
     transform: translateX(100%);
+  }
+
+  dialog.ebry-mobile-drawer[data-side="left"] {
+    transform: translateX(-100%);
   }
 }
 
@@ -797,6 +813,10 @@ dialog.ebry-mobile-drawer[open]:where(:not([data-closing])) {
   @starting-style {
     dialog.ebry-mobile-drawer[open]:where(:not([data-closing])) {
       transform: translateX(100%);
+    }
+
+    dialog.ebry-mobile-drawer[data-side="left"][open]:where(:not([data-closing])) {
+      transform: translateX(-100%);
     }
   }
 }

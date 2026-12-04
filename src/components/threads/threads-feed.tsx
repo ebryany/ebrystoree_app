@@ -52,7 +52,6 @@ import { cn } from "@/lib/utils";
 import { TerasActiveStrip } from "./teras-active-strip";
 import { TerasMark } from "./teras-brand";
 import { TerasEtalaseShelf } from "./teras-etalase-shelf";
-import { TerasUtilityStrip } from "./teras-utility-strip";
 import { ThreadCard, type ThreadCardActions } from "./thread-card";
 import { InlineThreadPrompt, ThreadComposerModal } from "./thread-composer";
 import { ThreadImageLightbox } from "./thread-lightbox";
@@ -475,10 +474,10 @@ export function ThreadsFeedView() {
       patchFeedItems((it) =>
         it.targetPostId === targetId
           ? {
-            ...it,
-            viewerReposted: nextReposted,
-            repostsCount: Math.max(0, it.repostsCount + delta),
-          }
+              ...it,
+              viewerReposted: nextReposted,
+              repostsCount: Math.max(0, it.repostsCount + delta),
+            }
           : it,
       );
       const res = await repostFn({ data: { postId: targetId } });
@@ -657,10 +656,10 @@ export function ThreadsFeedView() {
     <div className="flex w-full items-start justify-center gap-7 lg:justify-start">
       {/* Kolom Editorial Utama Teras: rata kiri sejajar dengan seluruh section /dashboard/* */}
       <div className="w-full min-w-0 flex-1 max-w-[680px]">
-        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/75">
-          {/* State-aware sticky header editorial: tab flush dengan satu indikator garis bawah spring */}
+        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
+          {/* State-aware sticky header editorial: tab monokrom flush ala Threads */}
           <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-[24px]">
-            <header className="teras-sticky-surface flex h-12 items-stretch justify-between gap-1 px-1 sm:rounded-t-[24px] sm:px-3">
+            <header className="teras-sticky-surface flex h-11 items-stretch justify-between gap-1 px-1 sm:h-12 sm:rounded-t-[24px] sm:px-3">
               <nav
                 role="tablist"
                 aria-label="Kategori linimasa Teras"
@@ -687,10 +686,10 @@ export function ThreadsFeedView() {
                         } as ScrollIntoViewOptions);
                       }}
                       className={cn(
-                        "teras-tab-btn teras-tab-btn--motion inline-flex min-h-12 flex-1 shrink-0 snap-start items-center justify-center whitespace-nowrap px-2.5 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-3.5 sm:text-sm",
+                        "teras-tab-btn teras-tab-btn--motion inline-flex min-h-11 flex-1 shrink-0 snap-start items-center justify-center whitespace-nowrap px-2.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-12 sm:px-3.5",
                         selected
-                          ? "text-foreground"
-                          : "text-muted-foreground hover:text-foreground",
+                          ? "font-semibold text-foreground"
+                          : "font-medium text-muted-foreground/85 hover:text-foreground",
                       )}
                     >
                       <span>{t.label}</span>
@@ -703,7 +702,7 @@ export function ThreadsFeedView() {
                               : { type: "spring", stiffness: 460, damping: 36 }
                           }
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-full bg-primary forced-colors:hidden"
+                          className="pointer-events-none absolute inset-x-3 bottom-0 h-[2px] rounded-t-full bg-foreground forced-colors:hidden"
                         />
                       ) : null}
                     </button>
@@ -753,18 +752,6 @@ export function ThreadsFeedView() {
               </div>
             </header>
           </div>
-
-          {/* Compact Wallet & Active Order Strip for < xl (mobile, tablet, 1024px laptop) */}
-          <TerasUtilityStrip />
-
-          {/* Real Active Stores & Creators Strip for < xl only (auto-hidden when empty) */}
-          {!setupRequired &&
-            tab === "for_you" &&
-            !activeTag &&
-            !authorFilter &&
-            !normalizedSearch ? (
-            <TerasActiveStrip creators={bootstrapQ.data?.suggestedCreators ?? []} />
-          ) : null}
 
           {/* Expandable search bar */}
           {searchOpen ? (
@@ -854,10 +841,10 @@ export function ThreadsFeedView() {
 
           {/* Hybrid Etalase Ready-to-Buy Digital Product Shelf */}
           {!setupRequired &&
-            tab === "commerce" &&
-            !activeTag &&
-            !authorFilter &&
-            !normalizedSearch ? (
+          tab === "commerce" &&
+          !activeTag &&
+          !authorFilter &&
+          !normalizedSearch ? (
             <TerasEtalaseShelf />
           ) : null}
 
@@ -990,11 +977,27 @@ export function ThreadsFeedView() {
                   </p>
                 </div>
               ) : null}
-              {items.map((post, idx) => (
-                <div key={post.id} className={idx >= 4 ? "teras-feed-item-deferred" : undefined}>
-                  <ThreadCard post={post} actions={cardActions} viewer={me} />
-                </div>
-              ))}
+              {items.map((post, idx) => {
+                const showInlineSuggestions =
+                  !setupRequired &&
+                  tab === "for_you" &&
+                  !activeTag &&
+                  !authorFilter &&
+                  !normalizedSearch &&
+                  items.length >= 2 &&
+                  idx === (items.length >= 3 ? 2 : items.length - 1);
+                return (
+                  <div key={post.id} className={idx >= 4 ? "teras-feed-item-deferred" : undefined}>
+                    <ThreadCard post={post} actions={cardActions} viewer={me} />
+                    {showInlineSuggestions ? (
+                      <TerasActiveStrip
+                        creators={bootstrapQ.data?.suggestedCreators ?? []}
+                        onFollow={(uid) => void handleFollow(uid)}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
 
               <div ref={loadMoreSentinelRef} className="p-5 text-center">
                 {isFetchingNextPage ? (

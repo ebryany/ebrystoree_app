@@ -184,6 +184,19 @@ function RootComponent() {
   useStorePresenceHeartbeat();
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("ebrystore.theme");
+      if (saved === "dark") {
+        document.documentElement.classList.add("dark");
+      } else if (saved === "light") {
+        document.documentElement.classList.remove("dark");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();

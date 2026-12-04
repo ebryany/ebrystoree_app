@@ -23,6 +23,8 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
   const utilityStripSrc = readFileSync("src/components/threads/teras-utility-strip.tsx", "utf8");
   const etalaseShelfSrc = readFileSync("src/components/threads/teras-etalase-shelf.tsx", "utf8");
   const activeStripSrc = readFileSync("src/components/threads/teras-active-strip.tsx", "utf8");
+  const socialDrawerSrc = readFileSync("src/components/threads/teras-social-drawer.tsx", "utf8");
+  const brandSrc = readFileSync("src/components/threads/teras-brand.tsx", "utf8");
   const quickCheckoutSrc = readFileSync("src/components/ebry/quick-checkout-sheet.tsx", "utf8");
   const omniSearchSrc = readFileSync("src/components/ebry/omni-search-dialog.tsx", "utf8");
   const digitalReceiptSrc = readFileSync("src/components/ebry/digital-receipt.tsx", "utf8");
@@ -172,12 +174,24 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
   });
 
   it("enforces Meta Threads-style social-first layout and native solid mobile dock", () => {
-    // Minimalist mobile top bar on Teras, monochrome spring tab underline, and desktop editorial canvas
+    // Minimalist mobile top bar on Teras with TerasWordmark, asymmetric 2-line SocialMenuIcon, and left social drawer
     expect(siteHeaderSrc).toContain("socialMobileHeader");
     expect(siteHeaderSrc).toContain("teras-site-header");
+    expect(siteHeaderSrc).toContain("<TerasWordmark />");
+    expect(siteHeaderSrc).toContain("<SocialMenuIcon />");
+    expect(siteHeaderSrc).toContain("TerasSocialDrawerContent");
+    expect(brandSrc).toContain("export function TerasWordmark");
+    expect(brandSrc).toContain("export function SocialMenuIcon");
+    expect(socialDrawerSrc).toContain("<TerasUtilityStrip />");
+    expect(socialDrawerSrc).toContain("ebrystore.theme");
+    // Monochrome spring tab underline, mobile scroll-reactive header, and desktop editorial canvas
     expect(feedSrc).toContain('layoutId="teras-active-tab-line"');
+    expect(feedSrc).toContain("bg-foreground");
     expect(feedSrc).toContain("terasHeaderHidden");
     expect(feedSrc).toContain("sm:rounded-t-[24px]");
+    // Feed starts cleanly below tabs without top wallet strip; in-feed suggestions include follow action
+    expect(feedSrc).not.toContain("<TerasUtilityStrip />");
+    expect(feedSrc).toContain("onFollow={(uid) => void handleFollow(uid)}");
     // No duplicate inline composer on mobile (< md)
     expect(composerSrc).toContain("hidden border-b border-border/65 px-5 py-3 md:block");
     // In-feed "Saran untuk diikuti" horizontal cards instead of fake Stories bar at top of feed
@@ -199,6 +213,8 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       utilityStripSrc,
       etalaseShelfSrc,
       activeStripSrc,
+      socialDrawerSrc,
+      brandSrc,
       quickCheckoutSrc,
       omniSearchSrc,
       chatContextSrc,
