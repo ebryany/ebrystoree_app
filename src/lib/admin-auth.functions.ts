@@ -359,6 +359,20 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
       password: data.password,
     });
     if (signInError || !authData.session || !authData.user) {
+      const { recordSecurityEvent } = await import("./security-event.server");
+      await recordSecurityEvent({
+        eventType: "see_portal_login_failed",
+        severity: "MEDIUM",
+        category: "access_denial",
+        actorEmail: data.email.trim(),
+        ipAddress: ip,
+        endpoint: "serverFn:see:login",
+        routeTemplate: "/see/masuk",
+        actionName: "see.portal_login",
+        statusCode: 401,
+        reasonCode: "INVALID_CREDENTIALS",
+        sourceSystem: "server_fn",
+      });
       await randomDelay();
       return { ok: false as const, error: "Email atau kata sandi salah." };
     }
@@ -370,6 +384,22 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
 
     const access = await loadAccess({ supabase: userClient, userId });
     if (!portal.isAdminPortalAccount(access)) {
+      const { recordSecurityEvent } = await import("./security-event.server");
+      await recordSecurityEvent({
+        eventType: "see_portal_unauthorized_role",
+        severity: "HIGH",
+        category: "access_denial",
+        actorUserId: userId,
+        actorEmail: data.email.trim(),
+        actorRole: access.roles.join(","),
+        ipAddress: ip,
+        endpoint: "serverFn:see:login",
+        routeTemplate: "/see/masuk",
+        actionName: "see.portal_login",
+        statusCode: 403,
+        reasonCode: "ROLE_NOT_ALLOWED",
+        sourceSystem: "server_fn",
+      });
       await randomDelay();
       return { ok: false as const, error: "Akun ini tidak memiliki akses ke dashboard pertumbuhan." };
     }

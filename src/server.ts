@@ -117,6 +117,8 @@ function isPrivatePortalPath(url: string): boolean {
       pathname.startsWith("/admin/") ||
       pathname === "/as/feb/auth/admin" ||
       pathname.startsWith("/as/feb/auth/admin/") ||
+      pathname === "/as/see/securityserv" ||
+      pathname.startsWith("/as/see/securityserv/") ||
       pathname === "/see" ||
       pathname.startsWith("/see/")
     );
@@ -168,7 +170,8 @@ function applySecurityHeaders(response: Response, requestId: string, requestUrl 
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    const requestId = request.headers.get("x-request-id")?.trim() || generateRequestId();
+    const rawReqId = request.headers.get("x-request-id")?.trim() ?? "";
+    const requestId = /^[a-zA-Z0-9._-]{4,64}$/.test(rawReqId) ? rawReqId : generateRequestId();
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

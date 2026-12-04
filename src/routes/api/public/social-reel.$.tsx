@@ -49,6 +49,17 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
           linkedPosts.length > 0 &&
           linkedPosts.every((row: { deleted_at?: string | null }) => Boolean(row.deleted_at))
         ) {
+          const { recordSecurityEvent } = await import("@/lib/security-event.server");
+          await recordSecurityEvent({
+            eventType: "teras_deleted_reel_probe",
+            severity: "LOW",
+            category: "suspicious_activity",
+            endpoint: "/api/public/social-reel/$",
+            httpMethod: "GET",
+            statusCode: 404,
+            reasonCode: "REEL_TAKEDOWN_BLOCKED",
+            sourceSystem: "app_server",
+          });
           return new Response("Not found", {
             status: 404,
             headers: { "Cache-Control": "no-store" },
@@ -73,7 +84,7 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
         const headers = new Headers();
         headers.set("Content-Type", upstream.headers.get("content-type") || fallbackMime);
         headers.set("Accept-Ranges", "bytes");
-        headers.set("Cache-Control", "public, max-age=300");
+        headers.set("Cache-Control", "private, max-age=30, must-revalidate");
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
 

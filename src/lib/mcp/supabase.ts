@@ -151,6 +151,19 @@ export async function requireMcpPermission(
   });
   if (!superErr && isSuper) return null;
 
+  const { recordSecurityEvent } = await import("../security-event.server");
+  await recordSecurityEvent({
+    eventType: "mcp_permission_denied",
+    severity: "MEDIUM",
+    category: "access_denial",
+    actorUserId: userId,
+    endpoint: `mcp:${permission}`,
+    actionName: permission,
+    statusCode: 403,
+    reasonCode: "MCP_MISSING_PERMISSION",
+    sourceSystem: "mcp",
+  });
+
   return errorResult(`Akun tidak memiliki izin ${permission}.`);
 }
 

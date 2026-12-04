@@ -124,11 +124,15 @@ async function requireSecurityAccess(
   fallbackPermission: string,
   endpoint: string,
 ) {
+  const { readAdminPortalState } = await import("./admin-portal.server");
+  const portalState = readAdminPortalState(ctx.userId);
   const access = await loadAccess(ctx);
+  // SEC-03: Wajib cookie portal HMAC `adminVerified` (menolak sesi /see/masuk atau JWT /auth)
   if (
-    access.isSuperAdmin ||
-    access.permissions.includes(primaryPermission) ||
-    access.permissions.includes(fallbackPermission)
+    portalState.adminVerified &&
+    (access.isSuperAdmin ||
+      access.permissions.includes(primaryPermission) ||
+      access.permissions.includes(fallbackPermission))
   ) {
     return access;
   }
@@ -150,7 +154,7 @@ export const reportUnauthorizedRouteAccess = createServerFn({ method: "POST" })
   .validator((data: unknown) =>
     z
       .object({
-        area: z.enum(["admin", "see", "social_admin", "operator", "seller"]),
+        area: z.enum(["admin", "see", "social_admin", "security_soc", "operator", "seller"]),
         route: z.string().trim().min(1).max(240),
       })
       .parse(data),
@@ -242,33 +246,33 @@ export const getSecurityOverview = createServerFn({ method: "GET" })
     findings.push(
       tablesWithRls === tablesTotal
         ? {
-            id: "rls",
-            severity: "ok",
-            title: "Row Level Security aktif di semua tabel",
-            detail: `${tablesWithRls} dari ${tablesTotal} tabel public memakai RLS.`,
-          }
+          id: "rls",
+          severity: "ok",
+          title: "Row Level Security aktif di semua tabel",
+          detail: `${tablesWithRls} dari ${tablesTotal} tabel public memakai RLS.`,
+        }
         : {
-            id: "rls",
-            severity: "critical",
-            title: "Ada tabel tanpa Row Level Security",
-            detail: `${tablesTotal - tablesWithRls} tabel public belum memakai RLS.`,
-          },
+          id: "rls",
+          severity: "critical",
+          title: "Ada tabel tanpa Row Level Security",
+          detail: `${tablesTotal - tablesWithRls} tabel public belum memakai RLS.`,
+        },
     );
 
     findings.push(
       anonWrite === 0
         ? {
-            id: "anon_write",
-            severity: "ok",
-            title: "Anon tidak punya hak tulis",
-            detail: "Tidak ada grant INSERT/UPDATE/DELETE/TRUNCATE untuk anon.",
-          }
+          id: "anon_write",
+          severity: "ok",
+          title: "Anon tidak punya hak tulis",
+          detail: "Tidak ada grant INSERT/UPDATE/DELETE/TRUNCATE untuk anon.",
+        }
         : {
-            id: "anon_write",
-            severity: "critical",
-            title: "Anon masih punya hak tulis",
-            detail: `${anonWrite} tabel memberi grant tulis ke anon.`,
-          },
+          id: "anon_write",
+          severity: "critical",
+          title: "Anon masih punya hak tulis",
+          detail: `${anonWrite} tabel memberi grant tulis ke anon.`,
+        },
     );
 
     const expectedAnon = ["product_rating_summary", "search_products_fts", "store_rating_summary"];
@@ -276,49 +280,49 @@ export const getSecurityOverview = createServerFn({ method: "GET" })
     findings.push(
       unexpectedAnon.length === 0
         ? {
-            id: "anon_fn",
-            severity: "ok",
-            title: "Fungsi publik anon sesuai daftar",
-            detail: `Hanya ${anonNames.length} fungsi publik yang dapat dipanggil anon.`,
-          }
+          id: "anon_fn",
+          severity: "ok",
+          title: "Fungsi publik anon sesuai daftar",
+          detail: `Hanya ${anonNames.length} fungsi publik yang dapat dipanggil anon.`,
+        }
         : {
-            id: "anon_fn",
-            severity: "warning",
-            title: "Ada fungsi tambahan yang dapat dipanggil anon",
-            detail: unexpectedAnon.join(", "),
-          },
+          id: "anon_fn",
+          severity: "warning",
+          title: "Ada fungsi tambahan yang dapat dipanggil anon",
+          detail: unexpectedAnon.join(", "),
+        },
     );
 
     findings.push(
       definerList.length === 0
         ? {
-            id: "search_path",
-            severity: "ok",
-            title: "Semua fungsi definer memakai search_path",
-            detail: "Tidak ada fungsi SECURITY DEFINER tanpa search_path eksplisit.",
-          }
+          id: "search_path",
+          severity: "ok",
+          title: "Semua fungsi definer memakai search_path",
+          detail: "Tidak ada fungsi SECURITY DEFINER tanpa search_path eksplisit.",
+        }
         : {
-            id: "search_path",
-            severity: "warning",
-            title: "Fungsi definer tanpa search_path",
-            detail: definerList.map((row) => row.fn).join(", "),
-          },
+          id: "search_path",
+          severity: "warning",
+          title: "Fungsi definer tanpa search_path",
+          detail: definerList.map((row) => row.fn).join(", "),
+        },
     );
 
     findings.push(
       publicBuckets.length === 0
         ? {
-            id: "buckets",
-            severity: "ok",
-            title: "Tidak ada bucket publik",
-            detail: `${bucketList.length} bucket storage semuanya privat.`,
-          }
+          id: "buckets",
+          severity: "ok",
+          title: "Tidak ada bucket publik",
+          detail: `${bucketList.length} bucket storage semuanya privat.`,
+        }
         : {
-            id: "buckets",
-            severity: "critical",
-            title: "Ada bucket storage publik",
-            detail: publicBuckets.join(", "),
-          },
+          id: "buckets",
+          severity: "critical",
+          title: "Ada bucket storage publik",
+          detail: publicBuckets.join(", "),
+        },
     );
 
     const overview: SecurityOverview = {

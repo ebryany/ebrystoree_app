@@ -255,7 +255,7 @@ export const getSocialAdminOverview = createServerFn({ method: "GET" })
           .select("id", { count: "exact", head: true })
           .is("deleted_at", null)
           .or("attached_product_id.not.is.null,attached_service_id.not.is.null"),
-        adminDb.from("social_post_auto_dm_deliveries").select("id", { count: "exact", head: true }),
+        adminDb.from("social_post_auto_dm_deliveries").select("post_id", { count: "exact", head: true }),
         adminDb.from("social_post_freebies").select("post_id", { count: "exact", head: true }),
         adminDb.from("social_profiles").select("user_id", { count: "exact", head: true }),
         (async () => {
@@ -346,13 +346,13 @@ export const getSocialAdminOverview = createServerFn({ method: "GET" })
           .limit(12),
         (async () => {
           try {
-            const { data } = await adminDb
+            const { count } = await adminDb
               .schema("threads_presence_private")
               .from("members")
               .select("user_id", { count: "exact", head: true })
               .eq("sharing", true)
               .gt("active_until", new Date().toISOString());
-            return Number(data?.length ?? 0);
+            return Number(count ?? 0);
           } catch {
             return 0;
           }
@@ -2019,15 +2019,17 @@ export const getSocialGovernanceSettingsAdmin = createServerFn({ method: "GET" }
         })(),
         adminDb
           .from("audit_logs")
-          .select("id, action, entity_type, entity_id, reason, actor_role, ip_address, created_at")
+          .select("id, action, entity_type, entity_id, reason, actor_role, ip, created_at")
           .like("action", "social.admin.%")
           .order("created_at", { ascending: false })
           .limit(30),
         adminDb
           .from("security_events")
-          .select("id", { count: "exact", head: true })
+          .select("occurrence_count")
           .eq("event_type", "rate_limit_exceeded")
-          .gte("created_at", new Date(Date.now() - 7 * 24 * 3_600_000).toISOString()),
+          .or("endpoint.ilike.%social%,action_name.ilike.social.%")
+          .gte("created_at", new Date(Date.now() - 7 * 24 * 3_600_000).toISOString())
+          .limit(500),
       ]);
 
       const rules: Array<{
@@ -2062,7 +2064,7 @@ export const getSocialGovernanceSettingsAdmin = createServerFn({ method: "GET" }
         entityType: String(a.entity_type ?? ""),
         entityId: a.entity_id ? String(a.entity_id) : null,
         reason: a.reason ? String(a.reason) : null,
-        ipAddress: a.ip_address ? String(a.ip_address) : null,
+        ipAddress: a.ip ? String(a.ip) : null,
         createdAt: String(a.created_at),
       }));
 
@@ -2079,7 +2081,10 @@ export const getSocialGovernanceSettingsAdmin = createServerFn({ method: "GET" }
           { bucket: "social.verify_request", limit: 3, windowSeconds: 3600 },
           { bucket: "admin.social.decision", limit: 90, windowSeconds: 300 },
         ],
-        rateLimitHits7d: Number(rateLimitEventsRes.count ?? 0),
+        rateLimitHits7d: ((rateLimitEventsRes.data ?? []) as Array<{ occurrence_count?: number }>).reduce(
+          (sum, row) => sum + Math.max(1, Number(row.occurrence_count ?? 1)),
+          0,
+        ),
         audits,
       };
     }),

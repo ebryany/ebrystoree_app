@@ -14,6 +14,17 @@ export const Route = createFileRoute("/api/public/jobs/lhie-fulfillment")({
           provided.length !== expected.length ||
           !timingSafeEqual(expected, provided)
         ) {
+          const { recordSecurityEvent } = await import("@/lib/security-event.server");
+          await recordSecurityEvent({
+            eventType: "cron_unauthorized_attempt",
+            severity: "HIGH",
+            category: "access_denial",
+            endpoint: "/api/public/jobs/lhie-fulfillment",
+            httpMethod: "POST",
+            statusCode: 401,
+            reasonCode: "INVALID_CRON_TOKEN",
+            sourceSystem: "internal_job",
+          });
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
         try {

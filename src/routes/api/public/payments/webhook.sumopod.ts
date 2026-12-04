@@ -130,12 +130,29 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
         const paidAmount = Number(parsed.data.amount);
         const expectedAmount = Number(payment.expected_amount);
         if (!Number.isFinite(paidAmount) || paidAmount < expectedAmount) {
+          const { recordSecurityEvent } = await import("@/lib/security-event.server");
+          await recordSecurityEvent({
+            eventType: "webhook_amount_mismatch",
+            severity: "HIGH",
+            category: "security_violation",
+            endpoint: "/api/public/payments/webhook.sumopod",
+            httpMethod: "POST",
+            statusCode: 400,
+            reasonCode: "SUMOPOD_AMOUNT_MISMATCH",
+            sourceSystem: "webhook",
+            metadata: { paymentId: payment.id, expectedAmount, paidAmount },
+          });
           await logEvent("failed", "amount mismatch");
           return new Response("ok");
         }
 
         const detail = await sumopod.getPaymentStatus(cfg, parsed.data.payment_id);
-        const effectiveStatus = (detail?.status ?? parsed.data.status ?? "").toLowerCase();
+        // SEC-09: Fail-closed bila verifikasi server-to-server SumoPod gagal/null
+        if (!detail || !detail.status) {
+          await logEvent("failed", "upstream status verification unavailable");
+          return new Response("upstream unavailable", { status: 503 });
+        }
+        const effectiveStatus = detail.status.toLowerCase();
         const ok = ["completed", "paid", "success", "settled"].includes(effectiveStatus);
         if (!ok) {
           await logEvent("failed", "unverified status");
@@ -143,10 +160,22 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
         }
 
         const verifiedAmount =
-          detail && Number.isFinite(detail.amount) && detail.amount > 0
+          Number.isFinite(detail.amount) && detail.amount > 0
             ? Math.trunc(detail.amount)
             : Math.trunc(paidAmount);
         if (verifiedAmount < expectedAmount) {
+          const { recordSecurityEvent } = await import("@/lib/security-event.server");
+          await recordSecurityEvent({
+            eventType: "webhook_amount_mismatch",
+            severity: "HIGH",
+            category: "security_violation",
+            endpoint: "/api/public/payments/webhook.sumopod",
+            httpMethod: "POST",
+            statusCode: 400,
+            reasonCode: "SUMOPOD_VERIFIED_AMOUNT_MISMATCH",
+            sourceSystem: "webhook",
+            metadata: { paymentId: payment.id, expectedAmount, verifiedAmount },
+          });
           await logEvent("failed", "verified amount mismatch");
           return new Response("ok");
         }

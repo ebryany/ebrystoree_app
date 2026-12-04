@@ -201,6 +201,18 @@ export async function checkSocialWriteGuard(
 
   const suspend = sanctions.find((s) => s.sanctionType === "social_suspend");
   if (suspend) {
+    const { recordSecurityEvent } = await import("./security-event.server");
+    await recordSecurityEvent({
+      eventType: "teras_suspended_write_attempt",
+      severity: "MEDIUM",
+      category: "access_denial",
+      actorUserId: userId,
+      endpoint: `serverFn:social:${input.action}`,
+      actionName: `social.${input.action}`,
+      statusCode: 403,
+      reasonCode: "USER_SUSPENDED",
+      sourceSystem: "server_fn",
+    });
     return {
       ok: false,
       error: `Akses sosial akun Anda ditangguhkan ${formatExpiryLabel(suspend.expiresAt)}. Alasan: ${suspend.reason}`,
@@ -254,6 +266,19 @@ export async function checkSocialWriteGuard(
         const host = extractUrlHostname(url);
         const blocked = isHostnameBlocked(host, rules.blockedDomains);
         if (blocked) {
+          const { recordSecurityEvent } = await import("./security-event.server");
+          await recordSecurityEvent({
+            eventType: "teras_blocked_domain_attempt",
+            severity: "HIGH",
+            category: "security_violation",
+            actorUserId: userId,
+            endpoint: "serverFn:social:post",
+            actionName: "social.freebie",
+            statusCode: 400,
+            reasonCode: "BLOCKED_DOMAIN_FREEBIE",
+            sourceSystem: "server_fn",
+            metadata: { domain: blocked },
+          });
           return {
             ok: false,
             error: `Domain tautan Freebie (${blocked}) diblokir oleh kebijakan keamanan Ebrystore.`,
@@ -262,8 +287,46 @@ export async function checkSocialWriteGuard(
       }
     }
     for (const text of input.texts ?? []) {
+      // SEC-07: Periksa juga URL tertanam di body/Auto-DM terhadap blockedDomains
+      const embeddedUrls = text.match(/https?:\/\/[^\s<>")']+/gi) ?? [];
+      for (const rawUrl of embeddedUrls) {
+        const host = extractUrlHostname(rawUrl);
+        const blocked = isHostnameBlocked(host, rules.blockedDomains);
+        if (blocked) {
+          const { recordSecurityEvent } = await import("./security-event.server");
+          await recordSecurityEvent({
+            eventType: "teras_blocked_domain_attempt",
+            severity: "HIGH",
+            category: "security_violation",
+            actorUserId: userId,
+            endpoint: "serverFn:social:post",
+            actionName: "social.post",
+            statusCode: 400,
+            reasonCode: "BLOCKED_DOMAIN_BODY",
+            sourceSystem: "server_fn",
+            metadata: { domain: blocked },
+          });
+          return {
+            ok: false,
+            error: `Tautan ke domain (${blocked}) diblokir oleh kebijakan keamanan Ebrystore.`,
+          };
+        }
+      }
       const matched = findMatchedBlockedKeyword(text, rules.blockedKeywords);
       if (matched) {
+        const { recordSecurityEvent } = await import("./security-event.server");
+        await recordSecurityEvent({
+          eventType: "teras_blocked_keyword_attempt",
+          severity: "MEDIUM",
+          category: "security_violation",
+          actorUserId: userId,
+          endpoint: "serverFn:social:post",
+          actionName: "social.post",
+          statusCode: 400,
+          reasonCode: "BLOCKED_KEYWORD",
+          sourceSystem: "server_fn",
+          metadata: { matched },
+        });
         return {
           ok: false,
           error: "Kiriman mengandung kata kunci yang dibatasi kebijakan keamanan komunitas.",
@@ -285,13 +348,37 @@ export async function checkSocialWriteGuard(
     }
   }
 
-  if (input.action === "profile_update" && input.requestedHandle) {
-    const clean = input.requestedHandle.trim().toLowerCase();
-    if (rules.reservedHandles.includes(clean)) {
-      return {
-        ok: false,
-        error: "Handle ini dilindungi sistem dan tidak dapat digunakan.",
-      };
+  if (input.action === "profile_update") {
+    if (input.requestedHandle) {
+      const clean = input.requestedHandle.trim().toLowerCase();
+      if (rules.reservedHandles.includes(clean)) {
+        const { recordSecurityEvent } = await import("./security-event.server");
+        await recordSecurityEvent({
+          eventType: "teras_reserved_handle_attempt",
+          severity: "MEDIUM",
+          category: "security_violation",
+          actorUserId: userId,
+          endpoint: "serverFn:social:profile_update",
+          actionName: "social.profile.update",
+          statusCode: 400,
+          reasonCode: "RESERVED_HANDLE",
+          sourceSystem: "server_fn",
+          metadata: { requestedHandle: clean },
+        });
+        return {
+          ok: false,
+          error: "Handle ini dilindungi sistem dan tidak dapat digunakan.",
+        };
+      }
+    }
+    for (const text of input.texts ?? []) {
+      const matched = findMatchedBlockedKeyword(text, rules.blockedKeywords);
+      if (matched) {
+        return {
+          ok: false,
+          error: "Profil mengandung kata yang dibatasi kebijakan keamanan komunitas.",
+        };
+      }
     }
   }
 

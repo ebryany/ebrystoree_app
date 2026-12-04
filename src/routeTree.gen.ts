@@ -73,6 +73,7 @@ import { Route as AuthenticatedSellerPengaturanRouteImport } from './routes/_aut
 import { Route as AuthenticatedSellerPerformaRouteImport } from './routes/_authenticated/seller.performa'
 import { Route as AuthenticatedSellerPesananRouteImport } from './routes/_authenticated/seller.pesanan'
 import { Route as AuthenticatedSellerProdukRouteImport } from './routes/_authenticated/seller.produk'
+import { Route as AsSeeSecurityservRouteRouteImport } from './routes/as/see/securityserv/route'
 import { Route as SeeDashboardIndexRouteImport } from './routes/see/_dashboard/index'
 import { Route as SeeDashboardKampanyeRouteImport } from './routes/see/_dashboard/kampanye'
 import { Route as SeeDashboardKontenRouteImport } from './routes/see/_dashboard/konten'
@@ -135,6 +136,20 @@ import { Route as ApiPublicServiceMediaSplatRouteImport } from './routes/api/pub
 import { Route as ApiPublicSocialReelSplatRouteImport } from './routes/api/public/social-reel.$'
 import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$'
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
+import { Route as AsSeeSecurityservIndexRouteImport } from './routes/as/see/securityserv/index'
+import { Route as AsSeeSecurityservAccessRouteImport } from './routes/as/see/securityserv/access'
+import { Route as AsSeeSecurityservAlertsRouteImport } from './routes/as/see/securityserv/alerts'
+import { Route as AsSeeSecurityservAuditRouteImport } from './routes/as/see/securityserv/audit'
+import { Route as AsSeeSecurityservAuthRouteImport } from './routes/as/see/securityserv/auth'
+import { Route as AsSeeSecurityservCommerceRouteImport } from './routes/as/see/securityserv/commerce'
+import { Route as AsSeeSecurityservDatabaseRouteImport } from './routes/as/see/securityserv/database'
+import { Route as AsSeeSecurityservEventsRouteImport } from './routes/as/see/securityserv/events'
+import { Route as AsSeeSecurityservInfraRouteImport } from './routes/as/see/securityserv/infra'
+import { Route as AsSeeSecurityservOwaspRouteImport } from './routes/as/see/securityserv/owasp'
+import { Route as AsSeeSecurityservRatelimitRouteImport } from './routes/as/see/securityserv/ratelimit'
+import { Route as AsSeeSecurityservRulesRouteImport } from './routes/as/see/securityserv/rules'
+import { Route as AsSeeSecurityservStudioRouteImport } from './routes/as/see/securityserv/studio'
+import { Route as AsSeeSecurityservTerasRouteImport } from './routes/as/see/securityserv/teras'
 import { Route as SeeDashboardStudioIndexRouteImport } from './routes/see/_dashboard/studio.index'
 import { Route as SeeDashboardStudioAkunRouteImport } from './routes/see/_dashboard/studio.akun'
 import { Route as SeeDashboardStudioAnalitikRouteImport } from './routes/see/_dashboard/studio.analitik'
@@ -516,6 +531,11 @@ const AuthenticatedSellerProdukRoute =
     path: '/produk',
     getParentRoute: () => AuthenticatedSellerRoute,
   } as any)
+const AsSeeSecurityservRouteRoute = AsSeeSecurityservRouteRouteImport.update({
+  id: '/as/see/securityserv',
+  path: '/as/see/securityserv',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SeeDashboardIndexRoute = SeeDashboardIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -876,6 +896,79 @@ const AsFebAuthAdminRoute = AsFebAuthAdminRouteImport.update({
   path: '/as/feb/auth/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AsSeeSecurityservIndexRoute = AsSeeSecurityservIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservAccessRoute = AsSeeSecurityservAccessRouteImport.update({
+  id: '/access',
+  path: '/access',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservAlertsRoute = AsSeeSecurityservAlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservAuditRoute = AsSeeSecurityservAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservAuthRoute = AsSeeSecurityservAuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservCommerceRoute =
+  AsSeeSecurityservCommerceRouteImport.update({
+    id: '/commerce',
+    path: '/commerce',
+    getParentRoute: () => AsSeeSecurityservRouteRoute,
+  } as any)
+const AsSeeSecurityservDatabaseRoute =
+  AsSeeSecurityservDatabaseRouteImport.update({
+    id: '/database',
+    path: '/database',
+    getParentRoute: () => AsSeeSecurityservRouteRoute,
+  } as any)
+const AsSeeSecurityservEventsRoute = AsSeeSecurityservEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservInfraRoute = AsSeeSecurityservInfraRouteImport.update({
+  id: '/infra',
+  path: '/infra',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservOwaspRoute = AsSeeSecurityservOwaspRouteImport.update({
+  id: '/owasp',
+  path: '/owasp',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservRatelimitRoute =
+  AsSeeSecurityservRatelimitRouteImport.update({
+    id: '/ratelimit',
+    path: '/ratelimit',
+    getParentRoute: () => AsSeeSecurityservRouteRoute,
+  } as any)
+const AsSeeSecurityservRulesRoute = AsSeeSecurityservRulesRouteImport.update({
+  id: '/rules',
+  path: '/rules',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservStudioRoute = AsSeeSecurityservStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
+const AsSeeSecurityservTerasRoute = AsSeeSecurityservTerasRouteImport.update({
+  id: '/teras',
+  path: '/teras',
+  getParentRoute: () => AsSeeSecurityservRouteRoute,
+} as any)
 const SeeDashboardStudioIndexRoute = SeeDashboardStudioIndexRouteImport.update({
   id: '/studio/',
   path: '/studio/',
@@ -1099,6 +1192,7 @@ export interface FileRoutesByFullPath {
   '/artikel/': typeof ArtikelIndexRoute
   '/layanan/': typeof LayananIndexRoute
   '/produk/': typeof ProdukIndexRoute
+  '/as/see/securityserv': typeof AsSeeSecurityservRouteRouteWithChildren
   '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -1179,6 +1273,19 @@ export interface FileRoutesByFullPath {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
+  '/as/see/securityserv/alerts': typeof AsSeeSecurityservAlertsRoute
+  '/as/see/securityserv/audit': typeof AsSeeSecurityservAuditRoute
+  '/as/see/securityserv/auth': typeof AsSeeSecurityservAuthRoute
+  '/as/see/securityserv/commerce': typeof AsSeeSecurityservCommerceRoute
+  '/as/see/securityserv/database': typeof AsSeeSecurityservDatabaseRoute
+  '/as/see/securityserv/events': typeof AsSeeSecurityservEventsRoute
+  '/as/see/securityserv/infra': typeof AsSeeSecurityservInfraRoute
+  '/as/see/securityserv/owasp': typeof AsSeeSecurityservOwaspRoute
+  '/as/see/securityserv/ratelimit': typeof AsSeeSecurityservRatelimitRoute
+  '/as/see/securityserv/rules': typeof AsSeeSecurityservRulesRoute
+  '/as/see/securityserv/studio': typeof AsSeeSecurityservStudioRoute
+  '/as/see/securityserv/teras': typeof AsSeeSecurityservTerasRoute
   '/see/studio/akun': typeof SeeDashboardStudioAkunRoute
   '/see/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
@@ -1219,6 +1326,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/po/': typeof AuthenticatedDashboardPoIndexRoute
   '/seller/chat/': typeof AuthenticatedSellerChatIndexRoute
   '/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
+  '/as/see/securityserv/': typeof AsSeeSecurityservIndexRoute
   '/see/studio/': typeof SeeDashboardStudioIndexRoute
   '/see/as/socialadmin/': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
@@ -1332,6 +1440,19 @@ export interface FileRoutesByTo {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
+  '/as/see/securityserv/alerts': typeof AsSeeSecurityservAlertsRoute
+  '/as/see/securityserv/audit': typeof AsSeeSecurityservAuditRoute
+  '/as/see/securityserv/auth': typeof AsSeeSecurityservAuthRoute
+  '/as/see/securityserv/commerce': typeof AsSeeSecurityservCommerceRoute
+  '/as/see/securityserv/database': typeof AsSeeSecurityservDatabaseRoute
+  '/as/see/securityserv/events': typeof AsSeeSecurityservEventsRoute
+  '/as/see/securityserv/infra': typeof AsSeeSecurityservInfraRoute
+  '/as/see/securityserv/owasp': typeof AsSeeSecurityservOwaspRoute
+  '/as/see/securityserv/ratelimit': typeof AsSeeSecurityservRatelimitRoute
+  '/as/see/securityserv/rules': typeof AsSeeSecurityservRulesRoute
+  '/as/see/securityserv/studio': typeof AsSeeSecurityservStudioRoute
+  '/as/see/securityserv/teras': typeof AsSeeSecurityservTerasRoute
   '/see/studio/akun': typeof SeeDashboardStudioAkunRoute
   '/see/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
@@ -1372,6 +1493,7 @@ export interface FileRoutesByTo {
   '/dashboard/po': typeof AuthenticatedDashboardPoIndexRoute
   '/seller/chat': typeof AuthenticatedSellerChatIndexRoute
   '/seller/produk': typeof AuthenticatedSellerProdukIndexRoute
+  '/as/see/securityserv': typeof AsSeeSecurityservIndexRoute
   '/see/studio': typeof SeeDashboardStudioIndexRoute
   '/see/as/socialadmin': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
@@ -1415,6 +1537,7 @@ export interface FileRoutesById {
   '/artikel/': typeof ArtikelIndexRoute
   '/layanan/': typeof LayananIndexRoute
   '/produk/': typeof ProdukIndexRoute
+  '/as/see/securityserv': typeof AsSeeSecurityservRouteRouteWithChildren
   '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -1495,6 +1618,19 @@ export interface FileRoutesById {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
+  '/as/see/securityserv/alerts': typeof AsSeeSecurityservAlertsRoute
+  '/as/see/securityserv/audit': typeof AsSeeSecurityservAuditRoute
+  '/as/see/securityserv/auth': typeof AsSeeSecurityservAuthRoute
+  '/as/see/securityserv/commerce': typeof AsSeeSecurityservCommerceRoute
+  '/as/see/securityserv/database': typeof AsSeeSecurityservDatabaseRoute
+  '/as/see/securityserv/events': typeof AsSeeSecurityservEventsRoute
+  '/as/see/securityserv/infra': typeof AsSeeSecurityservInfraRoute
+  '/as/see/securityserv/owasp': typeof AsSeeSecurityservOwaspRoute
+  '/as/see/securityserv/ratelimit': typeof AsSeeSecurityservRatelimitRoute
+  '/as/see/securityserv/rules': typeof AsSeeSecurityservRulesRoute
+  '/as/see/securityserv/studio': typeof AsSeeSecurityservStudioRoute
+  '/as/see/securityserv/teras': typeof AsSeeSecurityservTerasRoute
   '/see/_dashboard/studio/akun': typeof SeeDashboardStudioAkunRoute
   '/see/_dashboard/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/_dashboard/studio/aset': typeof SeeDashboardStudioAsetRoute
@@ -1535,6 +1671,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/po/': typeof AuthenticatedDashboardPoIndexRoute
   '/_authenticated/seller/chat/': typeof AuthenticatedSellerChatIndexRoute
   '/_authenticated/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
+  '/as/see/securityserv/': typeof AsSeeSecurityservIndexRoute
   '/see/_dashboard/studio/': typeof SeeDashboardStudioIndexRoute
   '/see/as/socialadmin/': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
@@ -1578,6 +1715,7 @@ export interface FileRouteTypes {
     | '/artikel/'
     | '/layanan/'
     | '/produk/'
+    | '/as/see/securityserv'
     | '/see/as/socialadmin'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -1658,6 +1796,19 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/as/see/securityserv/access'
+    | '/as/see/securityserv/alerts'
+    | '/as/see/securityserv/audit'
+    | '/as/see/securityserv/auth'
+    | '/as/see/securityserv/commerce'
+    | '/as/see/securityserv/database'
+    | '/as/see/securityserv/events'
+    | '/as/see/securityserv/infra'
+    | '/as/see/securityserv/owasp'
+    | '/as/see/securityserv/ratelimit'
+    | '/as/see/securityserv/rules'
+    | '/as/see/securityserv/studio'
+    | '/as/see/securityserv/teras'
     | '/see/studio/akun'
     | '/see/studio/analitik'
     | '/see/studio/aset'
@@ -1698,6 +1849,7 @@ export interface FileRouteTypes {
     | '/dashboard/po/'
     | '/seller/chat/'
     | '/seller/produk/'
+    | '/as/see/securityserv/'
     | '/see/studio/'
     | '/see/as/socialadmin/'
     | '/api/public/integrations/jiofarm/demand'
@@ -1811,6 +1963,19 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/as/see/securityserv/access'
+    | '/as/see/securityserv/alerts'
+    | '/as/see/securityserv/audit'
+    | '/as/see/securityserv/auth'
+    | '/as/see/securityserv/commerce'
+    | '/as/see/securityserv/database'
+    | '/as/see/securityserv/events'
+    | '/as/see/securityserv/infra'
+    | '/as/see/securityserv/owasp'
+    | '/as/see/securityserv/ratelimit'
+    | '/as/see/securityserv/rules'
+    | '/as/see/securityserv/studio'
+    | '/as/see/securityserv/teras'
     | '/see/studio/akun'
     | '/see/studio/analitik'
     | '/see/studio/aset'
@@ -1851,6 +2016,7 @@ export interface FileRouteTypes {
     | '/dashboard/po'
     | '/seller/chat'
     | '/seller/produk'
+    | '/as/see/securityserv'
     | '/see/studio'
     | '/see/as/socialadmin'
     | '/api/public/integrations/jiofarm/demand'
@@ -1893,6 +2059,7 @@ export interface FileRouteTypes {
     | '/artikel/'
     | '/layanan/'
     | '/produk/'
+    | '/as/see/securityserv'
     | '/see/as/socialadmin'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -1973,6 +2140,19 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/as/see/securityserv/access'
+    | '/as/see/securityserv/alerts'
+    | '/as/see/securityserv/audit'
+    | '/as/see/securityserv/auth'
+    | '/as/see/securityserv/commerce'
+    | '/as/see/securityserv/database'
+    | '/as/see/securityserv/events'
+    | '/as/see/securityserv/infra'
+    | '/as/see/securityserv/owasp'
+    | '/as/see/securityserv/ratelimit'
+    | '/as/see/securityserv/rules'
+    | '/as/see/securityserv/studio'
+    | '/as/see/securityserv/teras'
     | '/see/_dashboard/studio/akun'
     | '/see/_dashboard/studio/analitik'
     | '/see/_dashboard/studio/aset'
@@ -2013,6 +2193,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/po/'
     | '/_authenticated/seller/chat/'
     | '/_authenticated/seller/produk/'
+    | '/as/see/securityserv/'
     | '/see/_dashboard/studio/'
     | '/see/as/socialadmin/'
     | '/api/public/integrations/jiofarm/demand'
@@ -2050,6 +2231,7 @@ export interface RootRouteChildren {
   ArtikelIndexRoute: typeof ArtikelIndexRoute
   LayananIndexRoute: typeof LayananIndexRoute
   ProdukIndexRoute: typeof ProdukIndexRoute
+  AsSeeSecurityservRouteRoute: typeof AsSeeSecurityservRouteRouteWithChildren
   SeeAsSocialadminRouteRoute: typeof SeeAsSocialadminRouteRouteWithChildren
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -2524,6 +2706,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSellerProdukRouteImport
       parentRoute: typeof AuthenticatedSellerRoute
     }
+    '/as/see/securityserv': {
+      id: '/as/see/securityserv'
+      path: '/as/see/securityserv'
+      fullPath: '/as/see/securityserv'
+      preLoaderRoute: typeof AsSeeSecurityservRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/see/_dashboard/': {
       id: '/see/_dashboard/'
       path: '/'
@@ -2957,6 +3146,104 @@ declare module '@tanstack/react-router' {
       fullPath: '/as/feb/auth/admin'
       preLoaderRoute: typeof AsFebAuthAdminRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/as/see/securityserv/': {
+      id: '/as/see/securityserv/'
+      path: '/'
+      fullPath: '/as/see/securityserv/'
+      preLoaderRoute: typeof AsSeeSecurityservIndexRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/access': {
+      id: '/as/see/securityserv/access'
+      path: '/access'
+      fullPath: '/as/see/securityserv/access'
+      preLoaderRoute: typeof AsSeeSecurityservAccessRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/alerts': {
+      id: '/as/see/securityserv/alerts'
+      path: '/alerts'
+      fullPath: '/as/see/securityserv/alerts'
+      preLoaderRoute: typeof AsSeeSecurityservAlertsRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/audit': {
+      id: '/as/see/securityserv/audit'
+      path: '/audit'
+      fullPath: '/as/see/securityserv/audit'
+      preLoaderRoute: typeof AsSeeSecurityservAuditRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/auth': {
+      id: '/as/see/securityserv/auth'
+      path: '/auth'
+      fullPath: '/as/see/securityserv/auth'
+      preLoaderRoute: typeof AsSeeSecurityservAuthRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/commerce': {
+      id: '/as/see/securityserv/commerce'
+      path: '/commerce'
+      fullPath: '/as/see/securityserv/commerce'
+      preLoaderRoute: typeof AsSeeSecurityservCommerceRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/database': {
+      id: '/as/see/securityserv/database'
+      path: '/database'
+      fullPath: '/as/see/securityserv/database'
+      preLoaderRoute: typeof AsSeeSecurityservDatabaseRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/events': {
+      id: '/as/see/securityserv/events'
+      path: '/events'
+      fullPath: '/as/see/securityserv/events'
+      preLoaderRoute: typeof AsSeeSecurityservEventsRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/infra': {
+      id: '/as/see/securityserv/infra'
+      path: '/infra'
+      fullPath: '/as/see/securityserv/infra'
+      preLoaderRoute: typeof AsSeeSecurityservInfraRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/owasp': {
+      id: '/as/see/securityserv/owasp'
+      path: '/owasp'
+      fullPath: '/as/see/securityserv/owasp'
+      preLoaderRoute: typeof AsSeeSecurityservOwaspRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/ratelimit': {
+      id: '/as/see/securityserv/ratelimit'
+      path: '/ratelimit'
+      fullPath: '/as/see/securityserv/ratelimit'
+      preLoaderRoute: typeof AsSeeSecurityservRatelimitRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/rules': {
+      id: '/as/see/securityserv/rules'
+      path: '/rules'
+      fullPath: '/as/see/securityserv/rules'
+      preLoaderRoute: typeof AsSeeSecurityservRulesRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/studio': {
+      id: '/as/see/securityserv/studio'
+      path: '/studio'
+      fullPath: '/as/see/securityserv/studio'
+      preLoaderRoute: typeof AsSeeSecurityservStudioRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/teras': {
+      id: '/as/see/securityserv/teras'
+      path: '/teras'
+      fullPath: '/as/see/securityserv/teras'
+      preLoaderRoute: typeof AsSeeSecurityservTerasRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
     }
     '/see/_dashboard/studio/': {
       id: '/see/_dashboard/studio/'
@@ -3514,6 +3801,46 @@ const SeeDashboardRouteRouteChildren: SeeDashboardRouteRouteChildren = {
 const SeeDashboardRouteRouteWithChildren =
   SeeDashboardRouteRoute._addFileChildren(SeeDashboardRouteRouteChildren)
 
+interface AsSeeSecurityservRouteRouteChildren {
+  AsSeeSecurityservAccessRoute: typeof AsSeeSecurityservAccessRoute
+  AsSeeSecurityservAlertsRoute: typeof AsSeeSecurityservAlertsRoute
+  AsSeeSecurityservAuditRoute: typeof AsSeeSecurityservAuditRoute
+  AsSeeSecurityservAuthRoute: typeof AsSeeSecurityservAuthRoute
+  AsSeeSecurityservCommerceRoute: typeof AsSeeSecurityservCommerceRoute
+  AsSeeSecurityservDatabaseRoute: typeof AsSeeSecurityservDatabaseRoute
+  AsSeeSecurityservEventsRoute: typeof AsSeeSecurityservEventsRoute
+  AsSeeSecurityservInfraRoute: typeof AsSeeSecurityservInfraRoute
+  AsSeeSecurityservOwaspRoute: typeof AsSeeSecurityservOwaspRoute
+  AsSeeSecurityservRatelimitRoute: typeof AsSeeSecurityservRatelimitRoute
+  AsSeeSecurityservRulesRoute: typeof AsSeeSecurityservRulesRoute
+  AsSeeSecurityservStudioRoute: typeof AsSeeSecurityservStudioRoute
+  AsSeeSecurityservTerasRoute: typeof AsSeeSecurityservTerasRoute
+  AsSeeSecurityservIndexRoute: typeof AsSeeSecurityservIndexRoute
+}
+
+const AsSeeSecurityservRouteRouteChildren: AsSeeSecurityservRouteRouteChildren =
+  {
+    AsSeeSecurityservAccessRoute: AsSeeSecurityservAccessRoute,
+    AsSeeSecurityservAlertsRoute: AsSeeSecurityservAlertsRoute,
+    AsSeeSecurityservAuditRoute: AsSeeSecurityservAuditRoute,
+    AsSeeSecurityservAuthRoute: AsSeeSecurityservAuthRoute,
+    AsSeeSecurityservCommerceRoute: AsSeeSecurityservCommerceRoute,
+    AsSeeSecurityservDatabaseRoute: AsSeeSecurityservDatabaseRoute,
+    AsSeeSecurityservEventsRoute: AsSeeSecurityservEventsRoute,
+    AsSeeSecurityservInfraRoute: AsSeeSecurityservInfraRoute,
+    AsSeeSecurityservOwaspRoute: AsSeeSecurityservOwaspRoute,
+    AsSeeSecurityservRatelimitRoute: AsSeeSecurityservRatelimitRoute,
+    AsSeeSecurityservRulesRoute: AsSeeSecurityservRulesRoute,
+    AsSeeSecurityservStudioRoute: AsSeeSecurityservStudioRoute,
+    AsSeeSecurityservTerasRoute: AsSeeSecurityservTerasRoute,
+    AsSeeSecurityservIndexRoute: AsSeeSecurityservIndexRoute,
+  }
+
+const AsSeeSecurityservRouteRouteWithChildren =
+  AsSeeSecurityservRouteRoute._addFileChildren(
+    AsSeeSecurityservRouteRouteChildren,
+  )
+
 interface SeeAsSocialadminRouteRouteChildren {
   SeeAsSocialadminCommerceRoute: typeof SeeAsSocialadminCommerceRoute
   SeeAsSocialadminKontenRoute: typeof SeeAsSocialadminKontenRoute
@@ -3567,6 +3894,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArtikelIndexRoute: ArtikelIndexRoute,
   LayananIndexRoute: LayananIndexRoute,
   ProdukIndexRoute: ProdukIndexRoute,
+  AsSeeSecurityservRouteRoute: AsSeeSecurityservRouteRouteWithChildren,
   SeeAsSocialadminRouteRoute: SeeAsSocialadminRouteRouteWithChildren,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,

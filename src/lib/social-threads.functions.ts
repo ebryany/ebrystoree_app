@@ -824,9 +824,38 @@ async function triggerAutoDmIfMatched(params: {
       return null;
     }
 
-    // Resolve creator's active store (required to route seller chat cleanly)
-    let storeId: string | null = parentPost.attached_store_id ?? null;
+    // SEC-01: Resolve strictly to a store OWNED by parentPost.author_id (block cross-store impersonation)
+    let storeId: string | null = null;
     let storeName = "Tim Ebrystore";
+    if (parentPost.attached_store_id) {
+      const { data: st } = await supabaseAdmin
+        .from("stores")
+        .select("id, name, owner_id, is_platform, status")
+        .eq("id", parentPost.attached_store_id)
+        .maybeSingle();
+      if (st) {
+        if (st.owner_id !== parentPost.author_id) {
+          const { recordSecurityEvent } = await import("./security-event.server");
+          await recordSecurityEvent({
+            eventType: "teras_cross_store_autodm_blocked",
+            severity: "HIGH",
+            category: "security_violation",
+            actorUserId: parentPost.author_id,
+            endpoint: "serverFn:social:auto_dm",
+            actionName: "social.auto_dm",
+            statusCode: 403,
+            reasonCode: "CROSS_STORE_IMPERSONATION",
+            sourceSystem: "server_fn",
+            metadata: { postId: parentPost.id, attachedStoreId: st.id },
+          });
+          return null;
+        }
+        if (st.status === "active") {
+          storeName = st.name;
+          storeId = st.is_platform ? null : st.id;
+        }
+      }
+    }
     if (!storeId) {
       const { data: creatorStore } = await supabaseAdmin
         .from("stores")
@@ -837,16 +866,6 @@ async function triggerAutoDmIfMatched(params: {
       if (creatorStore) {
         storeId = creatorStore.is_platform ? null : creatorStore.id;
         storeName = creatorStore.name;
-      }
-    } else {
-      const { data: st } = await supabaseAdmin
-        .from("stores")
-        .select("id, name, is_platform")
-        .eq("id", storeId)
-        .maybeSingle();
-      if (st) {
-        storeName = st.name;
-        if (st.is_platform) storeId = null;
       }
     }
 
@@ -1191,7 +1210,8 @@ export const listThreadsFeed = createServerFn({ method: "GET" })
         tag: z.string().trim().max(40).optional(),
         q: z.string().trim().max(80).optional(),
         authorId: z.string().uuid().optional(),
-        cursorCreatedAt: z.string().optional(),
+        // SEC-02: Validasi ketat ISO datetime agar tidak ada PostgREST filter injection di .or()
+        cursorCreatedAt: z.string().datetime({ offset: true }).optional(),
         cursorId: z.string().uuid().optional(),
       })
       .parse(data ?? {}),
@@ -1840,22 +1860,62 @@ export const createThreadChain = createServerFn({ method: "POST" })
       if (seg.attachedProductId) {
         const { data: prod } = await supabaseAdmin
           .from("digital_products")
-          .select("id, store_id")
+          .select("id, store_id, stores(owner_id)")
           .eq("id", seg.attachedProductId)
           .eq("status", "published")
           .is("deleted_at", null)
           .maybeSingle();
         if (!prod) return { ok: false as const, error: "Produk yang dilampirkan tidak aktif." };
+        const prodStoreOwner = (prod.stores as { owner_id?: string } | null)?.owner_id ?? null;
+        if (idx === 0 && seg.autoDmKeyword && prod.store_id && prodStoreOwner !== userId) {
+          const { recordSecurityEvent } = await import("./security-event.server");
+          await recordSecurityEvent({
+            eventType: "teras_cross_store_autodm_blocked",
+            severity: "HIGH",
+            category: "security_violation",
+            actorUserId: userId,
+            endpoint: "serverFn:social:create_thread",
+            actionName: "social.post.create",
+            statusCode: 403,
+            reasonCode: "CROSS_STORE_AUTODM_ATTACH",
+            sourceSystem: "server_fn",
+            metadata: { attachedProductId: prod.id, targetStoreId: prod.store_id },
+          });
+          return {
+            ok: false as const,
+            error: "Auto-DM hanya dapat ditautkan ke produk milik toko Anda sendiri.",
+          };
+        }
         validProductId = prod.id;
         validStoreId = prod.store_id ?? null;
       } else if (seg.attachedServiceId) {
         const { data: svc } = await supabaseAdmin
           .from("marketplace_services")
-          .select("id, store_id")
+          .select("id, store_id, stores(owner_id)")
           .eq("id", seg.attachedServiceId)
           .eq("status", "approved")
           .maybeSingle();
         if (!svc) return { ok: false as const, error: "Jasa yang dilampirkan belum tayang." };
+        const svcStoreOwner = (svc.stores as { owner_id?: string } | null)?.owner_id ?? null;
+        if (idx === 0 && seg.autoDmKeyword && svc.store_id && svcStoreOwner !== userId) {
+          const { recordSecurityEvent } = await import("./security-event.server");
+          await recordSecurityEvent({
+            eventType: "teras_cross_store_autodm_blocked",
+            severity: "HIGH",
+            category: "security_violation",
+            actorUserId: userId,
+            endpoint: "serverFn:social:create_thread",
+            actionName: "social.post.create",
+            statusCode: 403,
+            reasonCode: "CROSS_STORE_AUTODM_ATTACH",
+            sourceSystem: "server_fn",
+            metadata: { attachedServiceId: svc.id, targetStoreId: svc.store_id },
+          });
+          return {
+            ok: false as const,
+            error: "Auto-DM hanya dapat ditautkan ke jasa milik toko Anda sendiri.",
+          };
+        }
         validServiceId = svc.id;
         validStoreId = svc.store_id ?? null;
       }
@@ -2049,6 +2109,12 @@ export const uploadThreadImage = createServerFn({ method: "POST" })
     const { userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.upload");
     if (limited) return { ok: false as const, error: limited.error };
+
+    // SEC-07: Terapkan write guard sosial pada unggah gambar Teras
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "post" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
 
     const { persistCatalogImage } = await import("./banner-upload.server");
     const result = await persistCatalogImage(data.base64, `social/${userId}`);
