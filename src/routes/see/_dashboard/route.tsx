@@ -10,7 +10,9 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  Moon,
   Search,
+  Sun,
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,32 +30,25 @@ import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
+import { ALL_PROMO_NAV_ITEMS, PROMO_STUDIO_NAV_GROUPS } from "@/lib/promo-nav";
+import { getPromoStudioSummary } from "@/lib/promo-studio.functions";
 import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 /**
- * Shell dashboard Pertumbuhan (marketing, konten, SEO).
- *
- * Layout mengikuti dashboard admin supaya terasa satu keluarga: sidebar kiri
- * tetap (w-64, mulai di bawah header), header 16, konten `max-w-[1440px]`
- * dengan `lg:pl-64`. Yang berbeda hanya isi menunya.
- *
- * Guard berlapis:
- * - Sesi diperiksa di sini; belum masuk diarahkan ke `/see/masuk`.
- * - Izin `admin.dashboard.view` diperiksa lewat `getMyAccess`, lalu diteruskan
- *   ke halaman anak lewat `AccessProvider` supaya `useCan` bekerja.
- * - Server function tetap memeriksa ulang; UI bukan satu-satunya penjaga.
+ * Shell terpadu Dashboard Pertumbuhan + Studio Promosi (`/see/*`).
+ * Guard berlapis: sesi + cookie portal HMAC `seePortalVerified` + izin RBAC.
  */
 
 export const Route = createFileRoute("/see/_dashboard")({
   head: () => ({
     meta: [
-      { title: "Dashboard Pertumbuhan — Ebrystore" },
+      { title: "Dashboard Pertumbuhan & Studio Promosi | Ebrystore" },
       {
         name: "description",
-        content: "Trafik, konten, SEO, dan kampanye Ebrystore dalam satu dashboard.",
+        content: "Trafik, konten, SEO, kampanye, dan Studio Promosi Ebrystore dalam satu dashboard.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -61,7 +56,7 @@ export const Route = createFileRoute("/see/_dashboard")({
   component: GrowthLayout,
 });
 
-const NAV: Array<{
+const GROWTH_NAV: Array<{
   to: string;
   label: string;
   description: string;
@@ -106,6 +101,7 @@ function GrowthLayout() {
   const queryClient = useQueryClient();
   const { session, loading: sessionLoading } = useSession();
   const fetchAccess = useServerFn(getMyAccess);
+  const fetchPromoSummary = useServerFn(getPromoStudioSummary);
   const signOutPortal = useServerFn(adminPortalSignOut);
   const reportDenied = useServerFn(reportUnauthorizedRouteAccess);
   const pathname = useRouterState({
@@ -113,7 +109,23 @@ function GrowthLayout() {
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [isDark, setIsDark] = useState(false);
   const reportedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setIsDark(document.documentElement.classList.contains("dark"));
+  }, []);
+
+  function toggleTheme() {
+    const next = !isDark;
+    document.documentElement.classList.toggle("dark", next);
+    setIsDark(next);
+    try {
+      window.localStorage.setItem("ebrystore.theme", next ? "dark" : "light");
+    } catch {
+      // ignore storage restrictions
+    }
+  }
 
   const access = useQuery({
     queryKey: ["my-access"],
@@ -122,16 +134,28 @@ function GrowthLayout() {
     staleTime: 60_000,
   });
 
-  // Belum masuk: arahkan ke pintu masuk khusus dashboard ini, bukan `/auth`.
   useEffect(() => {
     if (!sessionLoading && !session) navigate({ to: "/see/masuk", replace: true });
   }, [sessionLoading, session, navigate]);
 
   const data = access.data;
+  const canViewPromo =
+    !!data &&
+    Boolean(data.seePortalVerified) &&
+    (data.isSuperAdmin || data.permissions.includes("promo.view"));
   const canEnter =
     !!data &&
     Boolean(data.seePortalVerified) &&
-    (data.isSuperAdmin || data.permissions.includes("admin.dashboard.view"));
+    (data.isSuperAdmin ||
+      data.permissions.includes("admin.dashboard.view") ||
+      data.permissions.includes("promo.view"));
+
+  const promoBadgeQ = useQuery({
+    queryKey: ["promo-studio-summary"],
+    queryFn: () => fetchPromoSummary({}),
+    enabled: canViewPromo,
+    staleTime: 60_000,
+  });
 
   useEffect(() => {
     if (sessionLoading || !session || access.isPending || access.error || !data || canEnter) return;
@@ -169,7 +193,7 @@ function GrowthLayout() {
   if (sessionLoading || !session || access.isPending) {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-4 py-10">
-        <AdminLoading label="Memeriksa izin akses…" />
+        <AdminLoading label="Memeriksa izin akses..." />
       </div>
     );
   }
@@ -191,20 +215,29 @@ function GrowthLayout() {
     return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
   }
 
-  const active =
-    NAV.find((item) =>
-      item.exact
-        ? pathname === item.to
-        : pathname === item.to || pathname.startsWith(`${item.to}/`),
-    ) ?? NAV[0];
+  const isStudioRoute = pathname === "/see/studio" || pathname.startsWith("/see/studio/");
+  const activePromo = ALL_PROMO_NAV_ITEMS.find((item) =>
+    item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`),
+  );
+  const activeGrowth = GROWTH_NAV.find((item) =>
+    item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`),
+  );
+  const active = isStudioRoute
+    ? (activePromo ?? ALL_PROMO_NAV_ITEMS[0])
+    : (activeGrowth ?? GROWTH_NAV[0]);
+
+  const promoCounts =
+    promoBadgeQ.data && !promoBadgeQ.data.forbidden ? promoBadgeQ.data.counts : null;
 
   const navList = (onNavigate?: () => void) => (
-    <nav aria-label="Navigasi dashboard pertumbuhan" className="space-y-6 px-3 py-5">
+    <nav aria-label="Navigasi dashboard pertumbuhan dan studio promosi" className="space-y-5 px-3 py-4">
       <div>
-        <p className="break-words px-3 text-xs font-semibold text-muted-foreground">Pertumbuhan</p>
-        <ul className="mt-2 space-y-1">
-          {NAV.map((item) => {
-            const isActive = item.to === active.to;
+        <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Pertumbuhan
+        </p>
+        <ul className="mt-1.5 space-y-0.5">
+          {GROWTH_NAV.map((item) => {
+            const isActive = !isStudioRoute && item.to === active.to;
             const Icon = item.icon;
             return (
               <li key={item.to}>
@@ -215,20 +248,98 @@ function GrowthLayout() {
                   aria-current={isActive ? "page" : undefined}
                   onClick={onNavigate}
                   className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
                       ? "bg-surface-selected font-semibold text-primary"
-                      : "font-medium text-foreground hover:bg-muted",
+                      : "font-medium text-foreground/85 hover:bg-muted hover:text-foreground",
                   )}
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 break-words">{item.label}</span>
+                  <span className="min-w-0 truncate">{item.label}</span>
                 </Link>
               </li>
             );
           })}
         </ul>
       </div>
+
+      {canViewPromo ? (
+        <div className="space-y-4 border-t border-border/80 pt-4">
+          <div className="flex items-center justify-between px-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+              Studio Promosi
+            </p>
+            <span className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+              OWASP
+            </span>
+          </div>
+
+          {PROMO_STUDIO_NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              <p className="px-2.5 text-[11px] font-medium text-muted-foreground">{group.label}</p>
+              <ul className="mt-1 space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    item.to === "/see/kampanye"
+                      ? pathname === "/see/kampanye"
+                      : item.exact
+                        ? pathname === item.to
+                        : pathname === item.to || pathname.startsWith(`${item.to}/`);
+                  const badgeVal =
+                    item.badgeKey && promoCounts ? promoCounts[item.badgeKey] : 0;
+
+                  if (!item.available) {
+                    return (
+                      <li key={item.to}>
+                        <span
+                          aria-disabled="true"
+                          title={`Dijadwalkan pada fase ${item.phase ?? "berikutnya"}`}
+                          className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground/70"
+                        >
+                          <Icon className="size-4 shrink-0 opacity-65" aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                          {item.phase ? (
+                            <span className="shrink-0 rounded border border-border/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              {item.phase}
+                            </span>
+                          ) : null}
+                        </span>
+                      </li>
+                    );
+                  }
+
+                  return (
+                    <li key={item.to}>
+                      <Link
+                        to={item.to}
+                        activeOptions={{ exact: Boolean(item.exact) }}
+                        activeProps={{}}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={onNavigate}
+                        className={cn(
+                          "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isActive
+                            ? "bg-surface-selected font-semibold text-primary"
+                            : "font-medium text-foreground/85 hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {badgeVal > 0 ? (
+                          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-warning px-1.5 text-[10.5px] font-bold tabular-nums text-warning-foreground">
+                            {badgeVal > 99 ? "99+" : badgeVal}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </nav>
   );
 
@@ -250,7 +361,7 @@ function GrowthLayout() {
                     variant="ghost"
                     size="icon"
                     className="min-h-11 min-w-11 shrink-0 lg:hidden"
-                    aria-label="Buka menu pertumbuhan"
+                    aria-label="Buka menu pertumbuhan dan studio promosi"
                   >
                     <Menu className="size-5" aria-hidden="true" />
                   </Button>
@@ -261,31 +372,50 @@ function GrowthLayout() {
                 >
                   <SheetHeader className="shrink-0 border-b border-border px-4 py-5 pr-16 text-left">
                     <SheetTitle className="break-words font-display text-base">
-                      Ebrystore Pertumbuhan
+                      Ebrystore Studio &amp; Pertumbuhan
                     </SheetTitle>
                     <SheetDescription className="break-words">
-                      Marketing, konten, dan SEO.
+                      Marketing, konten, SEO, dan Studio Promosi.
                     </SheetDescription>
                   </SheetHeader>
-                  <div className="min-h-0 flex-1 overflow-hidden">
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     {navList(() => setMobileOpen(false))}
                   </div>
                 </SheetContent>
               </Sheet>
               <Link
-                to="/see"
+                to={isStudioRoute ? "/see/studio" : "/see"}
                 activeOptions={{ exact: true }}
-                className="flex min-h-11 min-w-0 items-center rounded-md font-display text-base font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:w-[208px]"
+                className="flex min-h-11 min-w-0 items-center rounded-md font-display text-base font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:w-[224px]"
               >
-                <span className="break-words">
-                  Ebrystore <span className="font-medium text-muted-foreground">Pertumbuhan</span>
+                <span className="truncate">
+                  Ebrystore{" "}
+                  <span className="font-medium text-muted-foreground">
+                    {isStudioRoute ? "Studio" : "Pertumbuhan"}
+                  </span>
                 </span>
               </Link>
               <p className="hidden text-sm text-muted-foreground lg:block">
-                Marketing, konten, dan SEO
+                {isStudioRoute
+                  ? "Studio Promosi konten, aset, dan distribusi"
+                  : "Marketing, konten, dan SEO"}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11"
+                onClick={toggleTheme}
+                aria-label={isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
+              >
+                {isDark ? (
+                  <Sun className="size-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="size-4" aria-hidden="true" />
+                )}
+              </Button>
               <Button asChild variant="ghost" className="hidden min-h-11 md:inline-flex">
                 <Link to="/">
                   <ExternalLink className="size-4" aria-hidden="true" />
@@ -299,13 +429,13 @@ function GrowthLayout() {
                 onClick={() => void handleSignOut()}
               >
                 <LogOut className="size-4" aria-hidden="true" />
-                {signingOut ? "Sedang keluar…" : "Keluar"}
+                {signingOut ? "Sedang keluar..." : "Keluar"}
               </Button>
             </div>
           </div>
         </header>
         <aside
-          aria-label="Menu pertumbuhan desktop"
+          aria-label="Menu pertumbuhan dan studio promosi desktop"
           className="fixed bottom-0 left-0 top-16 hidden w-64 border-r border-border bg-card lg:block"
         >
           <div className="h-full overflow-y-auto overscroll-contain">{navList()}</div>
@@ -322,14 +452,18 @@ function GrowthLayout() {
                   aria-label="Breadcrumb"
                   className="flex items-center gap-1 text-xs text-muted-foreground"
                 >
-                  <Link to="/see" className="hover:text-foreground">
-                    Pertumbuhan
+                  <Link to={isStudioRoute ? "/see/studio" : "/see"} className="hover:text-foreground">
+                    {isStudioRoute ? "Studio Promosi" : "Pertumbuhan"}
                   </Link>
                   <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate text-foreground">{active.label}</span>
                 </nav>
-                <h1 className="mt-1 truncate text-xl font-bold sm:text-2xl">{active.label}</h1>
-                <p className="mt-1 text-sm text-muted-foreground">{active.description}</p>
+                <h1 className="mt-1 font-display text-xl font-bold tracking-tight sm:text-2xl [text-wrap:balance]">
+                  {active.label}
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">
+                  {active.description}
+                </p>
               </div>
             </header>
 

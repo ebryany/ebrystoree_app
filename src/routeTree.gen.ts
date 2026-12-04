@@ -135,6 +135,13 @@ import { Route as ApiPublicServiceMediaSplatRouteImport } from './routes/api/pub
 import { Route as ApiPublicSocialReelSplatRouteImport } from './routes/api/public/social-reel.$'
 import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$'
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
+import { Route as SeeDashboardStudioIndexRouteImport } from './routes/see/_dashboard/studio.index'
+import { Route as SeeDashboardStudioAsetRouteImport } from './routes/see/_dashboard/studio.aset'
+import { Route as SeeDashboardStudioBrandRouteImport } from './routes/see/_dashboard/studio.brand'
+import { Route as SeeDashboardStudioIdeRouteImport } from './routes/see/_dashboard/studio.ide'
+import { Route as SeeDashboardStudioStatusRouteImport } from './routes/see/_dashboard/studio.status'
+import { Route as SeeDashboardStudioStokRouteImport } from './routes/see/_dashboard/studio.stok'
+import { Route as SeeDashboardStudioTrenRouteImport } from './routes/see/_dashboard/studio.tren'
 import { Route as SeeAsSocialadminIndexRouteImport } from './routes/see/as/socialadmin/index'
 import { Route as SeeAsSocialadminCommerceRouteImport } from './routes/see/as/socialadmin/commerce'
 import { Route as SeeAsSocialadminKontenRouteImport } from './routes/see/as/socialadmin/konten'
@@ -854,6 +861,42 @@ const AsFebAuthAdminRoute = AsFebAuthAdminRouteImport.update({
   path: '/as/feb/auth/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SeeDashboardStudioIndexRoute = SeeDashboardStudioIndexRouteImport.update({
+  id: '/studio/',
+  path: '/studio/',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioAsetRoute = SeeDashboardStudioAsetRouteImport.update({
+  id: '/studio/aset',
+  path: '/studio/aset',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioBrandRoute = SeeDashboardStudioBrandRouteImport.update({
+  id: '/studio/brand',
+  path: '/studio/brand',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioIdeRoute = SeeDashboardStudioIdeRouteImport.update({
+  id: '/studio/ide',
+  path: '/studio/ide',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioStatusRoute =
+  SeeDashboardStudioStatusRouteImport.update({
+    id: '/studio/status',
+    path: '/studio/status',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
+const SeeDashboardStudioStokRoute = SeeDashboardStudioStokRouteImport.update({
+  id: '/studio/stok',
+  path: '/studio/stok',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
+const SeeDashboardStudioTrenRoute = SeeDashboardStudioTrenRouteImport.update({
+  id: '/studio/tren',
+  path: '/studio/tren',
+  getParentRoute: () => SeeDashboardRouteRoute,
+} as any)
 const SeeAsSocialadminIndexRoute = SeeAsSocialadminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1036,6 +1079,12 @@ export interface FileRoutesByFullPath {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
+  '/see/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/studio/ide': typeof SeeDashboardStudioIdeRoute
+  '/see/studio/status': typeof SeeDashboardStudioStatusRoute
+  '/see/studio/stok': typeof SeeDashboardStudioStokRoute
+  '/see/studio/tren': typeof SeeDashboardStudioTrenRoute
   '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
   '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
   '/see/as/socialadmin/kreator': typeof SeeAsSocialadminKreatorRoute
@@ -1056,6 +1105,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/po/': typeof AuthenticatedDashboardPoIndexRoute
   '/seller/chat/': typeof AuthenticatedSellerChatIndexRoute
   '/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
+  '/see/studio/': typeof SeeDashboardStudioIndexRoute
   '/see/as/socialadmin/': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
@@ -1167,6 +1217,12 @@ export interface FileRoutesByTo {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
+  '/see/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/studio/ide': typeof SeeDashboardStudioIdeRoute
+  '/see/studio/status': typeof SeeDashboardStudioStatusRoute
+  '/see/studio/stok': typeof SeeDashboardStudioStokRoute
+  '/see/studio/tren': typeof SeeDashboardStudioTrenRoute
   '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
   '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
   '/see/as/socialadmin/kreator': typeof SeeAsSocialadminKreatorRoute
@@ -1187,6 +1243,7 @@ export interface FileRoutesByTo {
   '/dashboard/po': typeof AuthenticatedDashboardPoIndexRoute
   '/seller/chat': typeof AuthenticatedSellerChatIndexRoute
   '/seller/produk': typeof AuthenticatedSellerProdukIndexRoute
+  '/see/studio': typeof SeeDashboardStudioIndexRoute
   '/see/as/socialadmin': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
@@ -1308,6 +1365,12 @@ export interface FileRoutesById {
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
+  '/see/_dashboard/studio/aset': typeof SeeDashboardStudioAsetRoute
+  '/see/_dashboard/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/_dashboard/studio/ide': typeof SeeDashboardStudioIdeRoute
+  '/see/_dashboard/studio/status': typeof SeeDashboardStudioStatusRoute
+  '/see/_dashboard/studio/stok': typeof SeeDashboardStudioStokRoute
+  '/see/_dashboard/studio/tren': typeof SeeDashboardStudioTrenRoute
   '/see/as/socialadmin/commerce': typeof SeeAsSocialadminCommerceRoute
   '/see/as/socialadmin/konten': typeof SeeAsSocialadminKontenRoute
   '/see/as/socialadmin/kreator': typeof SeeAsSocialadminKreatorRoute
@@ -1328,6 +1391,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/po/': typeof AuthenticatedDashboardPoIndexRoute
   '/_authenticated/seller/chat/': typeof AuthenticatedSellerChatIndexRoute
   '/_authenticated/seller/produk/': typeof AuthenticatedSellerProdukIndexRoute
+  '/see/_dashboard/studio/': typeof SeeDashboardStudioIndexRoute
   '/see/as/socialadmin/': typeof SeeAsSocialadminIndexRoute
   '/api/public/integrations/jiofarm/demand': typeof ApiPublicIntegrationsJiofarmDemandRoute
   '/api/public/integrations/jiofarm/links': typeof ApiPublicIntegrationsJiofarmLinksRoute
@@ -1449,6 +1513,12 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/studio/aset'
+    | '/see/studio/brand'
+    | '/see/studio/ide'
+    | '/see/studio/status'
+    | '/see/studio/stok'
+    | '/see/studio/tren'
     | '/see/as/socialadmin/commerce'
     | '/see/as/socialadmin/konten'
     | '/see/as/socialadmin/kreator'
@@ -1469,6 +1539,7 @@ export interface FileRouteTypes {
     | '/dashboard/po/'
     | '/seller/chat/'
     | '/seller/produk/'
+    | '/see/studio/'
     | '/see/as/socialadmin/'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
@@ -1580,6 +1651,12 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/studio/aset'
+    | '/see/studio/brand'
+    | '/see/studio/ide'
+    | '/see/studio/status'
+    | '/see/studio/stok'
+    | '/see/studio/tren'
     | '/see/as/socialadmin/commerce'
     | '/see/as/socialadmin/konten'
     | '/see/as/socialadmin/kreator'
@@ -1600,6 +1677,7 @@ export interface FileRouteTypes {
     | '/dashboard/po'
     | '/seller/chat'
     | '/seller/produk'
+    | '/see/studio'
     | '/see/as/socialadmin'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
@@ -1720,6 +1798,12 @@ export interface FileRouteTypes {
     | '/api/public/social-reel/$'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
+    | '/see/_dashboard/studio/aset'
+    | '/see/_dashboard/studio/brand'
+    | '/see/_dashboard/studio/ide'
+    | '/see/_dashboard/studio/status'
+    | '/see/_dashboard/studio/stok'
+    | '/see/_dashboard/studio/tren'
     | '/see/as/socialadmin/commerce'
     | '/see/as/socialadmin/konten'
     | '/see/as/socialadmin/kreator'
@@ -1740,6 +1824,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/po/'
     | '/_authenticated/seller/chat/'
     | '/_authenticated/seller/produk/'
+    | '/see/_dashboard/studio/'
     | '/see/as/socialadmin/'
     | '/api/public/integrations/jiofarm/demand'
     | '/api/public/integrations/jiofarm/links'
@@ -2683,6 +2768,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AsFebAuthAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/see/_dashboard/studio/': {
+      id: '/see/_dashboard/studio/'
+      path: '/studio'
+      fullPath: '/see/studio/'
+      preLoaderRoute: typeof SeeDashboardStudioIndexRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/aset': {
+      id: '/see/_dashboard/studio/aset'
+      path: '/studio/aset'
+      fullPath: '/see/studio/aset'
+      preLoaderRoute: typeof SeeDashboardStudioAsetRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/brand': {
+      id: '/see/_dashboard/studio/brand'
+      path: '/studio/brand'
+      fullPath: '/see/studio/brand'
+      preLoaderRoute: typeof SeeDashboardStudioBrandRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/ide': {
+      id: '/see/_dashboard/studio/ide'
+      path: '/studio/ide'
+      fullPath: '/see/studio/ide'
+      preLoaderRoute: typeof SeeDashboardStudioIdeRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/status': {
+      id: '/see/_dashboard/studio/status'
+      path: '/studio/status'
+      fullPath: '/see/studio/status'
+      preLoaderRoute: typeof SeeDashboardStudioStatusRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/stok': {
+      id: '/see/_dashboard/studio/stok'
+      path: '/studio/stok'
+      fullPath: '/see/studio/stok'
+      preLoaderRoute: typeof SeeDashboardStudioStokRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/tren': {
+      id: '/see/_dashboard/studio/tren'
+      path: '/studio/tren'
+      fullPath: '/see/studio/tren'
+      preLoaderRoute: typeof SeeDashboardStudioTrenRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
     '/see/as/socialadmin/': {
       id: '/see/as/socialadmin/'
       path: '/'
@@ -3028,6 +3162,13 @@ interface SeeDashboardRouteRouteChildren {
   SeeDashboardMarketingRoute: typeof SeeDashboardMarketingRoute
   SeeDashboardSeoRoute: typeof SeeDashboardSeoRoute
   SeeDashboardIndexRoute: typeof SeeDashboardIndexRoute
+  SeeDashboardStudioAsetRoute: typeof SeeDashboardStudioAsetRoute
+  SeeDashboardStudioBrandRoute: typeof SeeDashboardStudioBrandRoute
+  SeeDashboardStudioIdeRoute: typeof SeeDashboardStudioIdeRoute
+  SeeDashboardStudioStatusRoute: typeof SeeDashboardStudioStatusRoute
+  SeeDashboardStudioStokRoute: typeof SeeDashboardStudioStokRoute
+  SeeDashboardStudioTrenRoute: typeof SeeDashboardStudioTrenRoute
+  SeeDashboardStudioIndexRoute: typeof SeeDashboardStudioIndexRoute
 }
 
 const SeeDashboardRouteRouteChildren: SeeDashboardRouteRouteChildren = {
@@ -3036,6 +3177,13 @@ const SeeDashboardRouteRouteChildren: SeeDashboardRouteRouteChildren = {
   SeeDashboardMarketingRoute: SeeDashboardMarketingRoute,
   SeeDashboardSeoRoute: SeeDashboardSeoRoute,
   SeeDashboardIndexRoute: SeeDashboardIndexRoute,
+  SeeDashboardStudioAsetRoute: SeeDashboardStudioAsetRoute,
+  SeeDashboardStudioBrandRoute: SeeDashboardStudioBrandRoute,
+  SeeDashboardStudioIdeRoute: SeeDashboardStudioIdeRoute,
+  SeeDashboardStudioStatusRoute: SeeDashboardStudioStatusRoute,
+  SeeDashboardStudioStokRoute: SeeDashboardStudioStokRoute,
+  SeeDashboardStudioTrenRoute: SeeDashboardStudioTrenRoute,
+  SeeDashboardStudioIndexRoute: SeeDashboardStudioIndexRoute,
 }
 
 const SeeDashboardRouteRouteWithChildren =

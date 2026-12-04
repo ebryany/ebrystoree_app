@@ -90,7 +90,7 @@ export async function assertPermission(
 ): Promise<Access> {
   const access = await loadAccess(context);
   const endpoint = meta?.endpoint ?? `serverFn:${permission}`;
-  const isSeeEndpoint = /^serverFn:(growth|growth-actions|seo-audit|campaigns|see):/.test(endpoint);
+  const isSeeEndpoint = /^serverFn:(growth|growth-actions|seo-audit|campaigns|see|promo):/.test(endpoint);
   const portalState = readAdminPortalState(context.userId);
   const portalAllowed = isSeeEndpoint ? portalState.seeVerified : portalState.adminVerified;
 

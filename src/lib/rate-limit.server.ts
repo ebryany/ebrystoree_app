@@ -45,6 +45,12 @@ const DEFAULT_POLICIES = {
   "sennpayy.test": { limit: 10, windowSeconds: 300 },
   "seo.audit": { limit: 3, windowSeconds: 300 },
   "security.route_report": { limit: 20, windowSeconds: 60 },
+  "promo.ai.generate": { limit: 30, windowSeconds: 3600 },
+  "promo.video.render": { limit: 15, windowSeconds: 3600 },
+  "promo.publish": { limit: 20, windowSeconds: 3600 },
+  "promo.oauth.connect": { limit: 10, windowSeconds: 3600 },
+  "promo.stock.import": { limit: 30, windowSeconds: 3600 },
+  "promo.comment.reply": { limit: 40, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitBucket = keyof typeof DEFAULT_POLICIES;
@@ -67,6 +73,12 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "admin.login.ip",
   "admin.login.account",
   "mcp.upload",
+  "promo.ai.generate",
+  "promo.video.render",
+  "promo.publish",
+  "promo.oauth.connect",
+  "promo.stock.import",
+  "promo.comment.reply",
 ]);
 
 export type RateLimitResult = {
