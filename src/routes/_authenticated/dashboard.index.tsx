@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/")({
       {
         name: "description",
         content:
-          "Teras komunitas Ebrystore: diskusi, ulasan produk digital, jasa seller, klip, dan chat langsung dalam satu tempat.",
+          "Teras komunitas Ebrystore: diskusi, ulasan produk digital, jasa seller, Reels, dan chat langsung dalam satu tempat.",
       },
       { property: "og:title", content: "Teras Komunitas | Ebrystore" },
       {

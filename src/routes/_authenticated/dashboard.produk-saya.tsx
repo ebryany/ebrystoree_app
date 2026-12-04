@@ -1,17 +1,44 @@
-import { useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import {
+  ArrowUpRight,
+  CalendarClock,
+  Download,
+  FileArchive,
+  KeyRound,
+  Loader2,
+  ReceiptText,
+  Search,
+  ShieldOff,
+  TimerOff,
+  X,
+} from "lucide-react";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { InlineEmpty } from "@/components/ebry/cards";
-import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
-import { Button } from "@/components/ui/button";
 import { StockCodeAccess } from "@/components/ebry/stock-code-access";
+import { Button } from "@/components/ui/button";
+import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { downloadEntitlement, listMyEntitlements } from "@/lib/orders.functions";
 import { cn, optimizedMediaUrl } from "@/lib/utils";
-import { CalendarClock, Download, FileArchive, Loader2, ShieldOff, TimerOff } from "lucide-react";
+
+type LibraryFilterKey = "all" | "active" | "file" | "code" | "inactive";
+
+type EnrichedEntitlement = {
+  raw: any;
+  remaining: number;
+  expired: boolean;
+  revoked: boolean;
+  usedPct: number;
+  left: number | null;
+  product: any;
+  isCode: boolean;
+  quotaExhausted: boolean;
+  locked: boolean;
+};
 
 function daysLeft(iso: string | null): number | null {
   if (!iso) return null;
@@ -41,6 +68,9 @@ function ProdukSaya() {
   const fetchItems = useServerFn(listMyEntitlements);
   const download = useServerFn(downloadEntitlement);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<LibraryFilterKey>("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const { data, isPending, error } = useQuery({
     queryKey: ["my-entitlements"],
@@ -68,26 +98,150 @@ function ProdukSaya() {
     }
   }
 
-  const items = data?.items ?? [];
+  const rawItems = data?.items ?? [];
+
+  const enriched = useMemo<EnrichedEntitlement[]>(() => {
+    const now = Date.now();
+    return (rawItems as any[]).map((e: any) => {
+      const remaining = Number(e.download_limit) - Number(e.download_count);
+      const expired = e.valid_until ? new Date(e.valid_until).getTime() < now : false;
+      const revoked = Boolean(e.revoked_at);
+      const limit = Math.max(1, Number(e.download_limit));
+      const usedPct = Math.min(100, Math.round((Number(e.download_count) / limit) * 100));
+      const left = daysLeft(e.valid_until);
+      const product = e.digital_products ?? {};
+      const isCode = product.delivery_mode === "code";
+      const quotaExhausted = !isCode && remaining <= 0;
+      const locked = revoked || expired || quotaExhausted;
+      return {
+        raw: e,
+        remaining,
+        expired,
+        revoked,
+        usedPct,
+        left,
+        product,
+        isCode,
+        quotaExhausted,
+        locked,
+      };
+    });
+  }, [rawItems]);
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let file = 0;
+    let code = 0;
+    let inactive = 0;
+    for (const item of enriched) {
+      if (item.locked) inactive += 1;
+      else active += 1;
+      if (item.isCode) code += 1;
+      else file += 1;
+    }
+    return { all: enriched.length, active, file, code, inactive };
+  }, [enriched]);
+
+  const filterTabs = useMemo(() => {
+    const base: Array<{ key: LibraryFilterKey; label: string; count: number }> = [
+      { key: "all", label: "Semua", count: counts.all },
+      { key: "active", label: "Aktif", count: counts.active },
+      { key: "file", label: "Berkas", count: counts.file },
+      { key: "code", label: "Kode & Akun", count: counts.code },
+    ];
+    if (counts.inactive > 0) {
+      base.push({ key: "inactive", label: "Tidak aktif", count: counts.inactive });
+    }
+    return base;
+  }, [counts]);
+
+  const normalizedQuery = searchTerm.trim().toLowerCase();
+
+  const filteredItems = useMemo(() => {
+    return enriched.filter((item) => {
+      if (filter === "active" && item.locked) return false;
+      if (filter === "inactive" && !item.locked) return false;
+      if (filter === "file" && item.isCode) return false;
+      if (filter === "code" && !item.isCode) return false;
+      if (normalizedQuery) {
+        const name = String(item.product.name ?? "").toLowerCase();
+        if (!name.includes(normalizedQuery)) return false;
+      }
+      return true;
+    });
+  }, [enriched, filter, normalizedQuery]);
+
+  function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % filterTabs.length;
+    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + filterTabs.length) % filterTabs.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = filterTabs.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const btn = tabRefs.current[nextIdx];
+    btn?.focus();
+    btn?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/80 pb-5">
+    <section className="space-y-5">
+      {/* Header halaman operasional bersih */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
+          <h1 className="font-display text-xl font-bold tracking-[-0.025em] text-foreground sm:text-2xl [text-wrap:balance]">
             Produk saya
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground [text-wrap:pretty]">
             Pustaka berkas digital, akun, dan kode pembelian Anda. Periksa akses sebelum
             mengonfirmasi penerimaan pesanan.
           </p>
         </div>
-        {!isPending && items.length > 0 ? (
-          <p className="text-xs font-medium tabular-nums text-muted-foreground sm:text-sm">
-            {items.length} aset tersimpan
-          </p>
-        ) : null}
+
+        <div className="flex shrink-0 items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="min-h-11 rounded-xl sm:min-h-10">
+            <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
+              <ReceiptText className="size-4" aria-hidden="true" />
+              <span>Pesanan saya</span>
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="hidden min-h-10 rounded-xl sm:inline-flex"
+          >
+            <Link to="/produk">
+              <span>Katalog</span>
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
       </header>
+
+      {/* Ringkasan Pustaka 3-segmen hairline untuk mode Desktop (md+) */}
+      {!isPending && !error && !data?.error && enriched.length > 0 ? (
+        <div className="hidden overflow-hidden rounded-2xl border border-border/65 bg-card md:grid md:grid-cols-3 md:divide-x md:divide-border/60">
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-muted-foreground">Total aset tersimpan</p>
+            <p className="mt-1 font-display text-xl font-bold tabular-nums text-foreground">
+              {counts.all}
+            </p>
+          </div>
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-muted-foreground">Siap diakses</p>
+            <p className="mt-1 font-display text-xl font-bold tabular-nums text-primary">
+              {counts.active}
+            </p>
+          </div>
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-muted-foreground">Komposisi pustaka</p>
+            <p className="mt-1 font-display text-sm font-semibold tabular-nums text-foreground">
+              {counts.file} berkas · {counts.code} kode &amp; akun
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {isPending ? (
         <AdminLoading label="Memuat pustaka..." />
@@ -95,8 +249,8 @@ function ProdukSaya() {
         <AdminError />
       ) : data.error ? (
         <AdminError message={data.error} />
-      ) : items.length === 0 ? (
-        <div className="border-b border-border/80 py-6">
+      ) : enriched.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-10">
           <InlineEmpty
             icon={FileArchive}
             text="Belum ada produk digital yang bisa diunduh."
@@ -105,153 +259,302 @@ function ProdukSaya() {
           />
         </div>
       ) : (
-        <ul className="divide-y divide-border/80 border-b border-border/80">
-          {items.map((e: any, index: number) => {
-            const remaining = Number(e.download_limit) - Number(e.download_count);
-            const expired = e.valid_until ? new Date(e.valid_until) < new Date() : false;
-            const revoked = Boolean(e.revoked_at);
-            const limit = Math.max(1, Number(e.download_limit));
-            const usedPct = Math.min(100, Math.round((Number(e.download_count) / limit) * 100));
-            const left = daysLeft(e.valid_until);
-            const product = e.digital_products ?? {};
-            const isCode = product.delivery_mode === "code";
-            const quotaExhausted = !isCode && remaining <= 0;
-            const locked = revoked || expired || quotaExhausted;
-            return (
-              <li key={e.id} className={cn("py-6 first:pt-0", index >= 4 && "cv-card")}>
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 flex-1 items-start gap-4">
-                    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/80 bg-surface text-muted-foreground sm:size-16">
-                      {product.thumbnail_url ? (
-                        <img
-                          src={optimizedMediaUrl(product.thumbnail_url, 128)}
-                          alt=""
-                          width={64}
-                          height={64}
-                          loading="lazy"
-                          decoding="async"
-                          aria-hidden="true"
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <FileArchive className="size-6" aria-hidden="true" />
-                      )}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-base font-semibold leading-snug text-foreground">
-                          {product.name ?? "Produk"}
-                        </h2>
-                        <span
-                          className={cn(
-                            "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold",
-                            revoked
-                              ? "bg-destructive/10 text-destructive"
-                              : expired || quotaExhausted
-                                ? "bg-muted text-muted-foreground"
-                                : "bg-primary/10 text-primary",
-                          )}
-                        >
-                          {revoked ? (
-                            <>
-                              <ShieldOff className="size-3" aria-hidden="true" /> Dicabut
-                            </>
-                          ) : expired ? (
-                            <>
-                              <TimerOff className="size-3" aria-hidden="true" /> Kedaluwarsa
-                            </>
-                          ) : quotaExhausted ? (
-                            "Kuota habis"
-                          ) : (
-                            "Aktif"
-                          )}
-                        </span>
-                      </div>
-
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <CalendarClock className="size-3.5" aria-hidden="true" />
-                        {e.valid_until
-                          ? `Berlaku s/d ${new Date(e.valid_until).toLocaleDateString("id-ID", { dateStyle: "medium" })}`
-                          : "Tanpa batas waktu"}
-                        {left !== null && left > 0 && left <= 30 ? ` · ${left} hari lagi` : ""}
-                      </p>
-
-                      {!isCode ? (
-                        <div className="mt-3.5 max-w-md">
-                          <div className="flex items-baseline justify-between text-xs">
-                            <span className="font-medium text-foreground">
-                              Sisa {Math.max(0, remaining)} dari {e.download_limit} unduhan
-                            </span>
-                            <span className="tabular-nums text-muted-foreground">{usedPct}%</span>
-                          </div>
-                          <div
-                            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                            role="progressbar"
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={usedPct}
-                            aria-label="Kuota unduhan terpakai"
-                          >
-                            <div
-                              className={cn(
-                                "h-full rounded-full transition-all duration-500",
-                                remaining <= 0
-                                  ? "bg-destructive"
-                                  : remaining <= 1
-                                    ? "bg-warning"
-                                    : "bg-primary",
-                              )}
-                              style={{ width: `${usedPct}%` }}
-                            />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-3.5 max-w-lg">
-                          <StockCodeAccess entitlementId={e.id} locked={locked} />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-                    {!isCode ? (
-                      <Button
-                        className="min-h-11 gap-2 font-semibold"
-                        disabled={busyId === e.id || locked}
-                        onClick={() => handleDownload(e.id)}
-                      >
-                        {busyId === e.id ? (
-                          <>
-                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />{" "}
-                            Menyiapkan...
-                          </>
-                        ) : (
-                          <>
-                            <Download className="size-4" aria-hidden="true" /> Unduh
-                          </>
+        <div className="space-y-4">
+          {/* Unified Control Bar: sejajar 1 baris di Desktop (lg+), stack rapi di Mobile */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:border-border/75">
+            <div
+              role="tablist"
+              aria-label="Filter pustaka produk saya"
+              className="flex min-w-0 flex-nowrap items-stretch gap-1 overflow-x-auto border-b border-border/75 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:border-b-0"
+            >
+              {filterTabs.map((tab, idx) => {
+                const selected = filter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    ref={(el) => {
+                      tabRefs.current[idx] = el;
+                    }}
+                    id={`library-tab-${tab.key}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => setFilter(tab.key)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    className={cn(
+                      "teras-tab-btn inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      selected ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.count > 0 ? (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                          selected
+                            ? "bg-foreground/10 text-foreground"
+                            : "bg-muted text-muted-foreground",
                         )}
-                      </Button>
+                      >
+                        {tab.count}
+                      </span>
                     ) : null}
-                    <Button asChild variant="outline" size="sm" className="min-h-11">
-                      <Link to="/dashboard/pesanan/$id" params={{ id: e.order_id }}>
-                        Pesanan
-                      </Link>
-                    </Button>
-                    {product.slug ? (
-                      <Button asChild variant="ghost" size="sm" className="min-h-11 shrink-0">
-                        <Link to="/produk/$slug" params={{ slug: product.slug }}>
-                          Detail
-                        </Link>
-                      </Button>
-                    ) : null}
-                  </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative shrink-0 lg:w-72 lg:pb-2">
+              <label htmlFor="my-products-search" className="sr-only">
+                Cari nama produk di pustaka Anda
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground lg:top-[calc(50%-4px)]"
+                aria-hidden="true"
+              />
+              <input
+                id="my-products-search"
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Cari produk di pustaka..."
+                autoComplete="off"
+                className="min-h-11 w-full rounded-xl border border-input bg-card pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm lg:min-h-9 [&::-webkit-search-cancel-button]:appearance-none"
+              />
+              {searchTerm ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:top-[calc(50%-4px)]"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Panel Daftar Aset */}
+          <div role="tabpanel" aria-labelledby={`library-tab-${filter}`}>
+            {filteredItems.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
+                <p className="text-sm font-semibold text-foreground">
+                  Tidak ada produk yang cocok
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Coba ubah filter atau kata kunci pencarian pustaka Anda.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-4 min-h-10 rounded-xl"
+                  onClick={() => {
+                    setFilter("all");
+                    setSearchTerm("");
+                  }}
+                >
+                  Tampilkan semua aset
+                </Button>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-border/65 bg-card">
+                {/* Header Kolom Desktop (lg+) */}
+                <div
+                  aria-hidden="true"
+                  className="hidden border-b border-border/60 bg-surface/55 px-5 py-2.5 text-[11.5px] font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(230px,1fr)_minmax(220px,auto)] lg:items-center lg:gap-5"
+                >
+                  <span>Produk &amp; masa berlaku</span>
+                  <span>Akses &amp; kuota</span>
+                  <span className="text-right">Tindakan</span>
                 </div>
-              </li>
-            );
-          })}
-        </ul>
+
+                <ul className="divide-y divide-border/60">
+                  {filteredItems.map((item, index) => {
+                    const {
+                      raw: e,
+                      remaining,
+                      expired,
+                      revoked,
+                      usedPct,
+                      left,
+                      product,
+                      isCode,
+                      quotaExhausted,
+                      locked,
+                    } = item;
+
+                    return (
+                      <li
+                        key={e.id}
+                        className={cn(
+                          "@container/entitlement px-4 py-4 transition-colors hover:bg-surface/40 sm:px-5 lg:py-4",
+                          index >= 4 && "cv-card",
+                        )}
+                      >
+                        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(230px,1fr)_minmax(220px,auto)] lg:items-center lg:gap-5">
+                          {/* Kolom 1: Thumbnail + Identitas + Status */}
+                          <div className="flex min-w-0 items-start gap-3.5">
+                            <span className="grid size-13 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/70 bg-surface text-muted-foreground sm:size-14">
+                              {product.thumbnail_url ? (
+                                <img
+                                  src={optimizedMediaUrl(product.thumbnail_url, 128)}
+                                  alt=""
+                                  width={56}
+                                  height={56}
+                                  loading="lazy"
+                                  decoding="async"
+                                  aria-hidden="true"
+                                  className="size-full object-cover"
+                                />
+                              ) : isCode ? (
+                                <KeyRound className="size-5" aria-hidden="true" />
+                              ) : (
+                                <FileArchive className="size-5" aria-hidden="true" />
+                              )}
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="font-display text-[15px] font-semibold leading-snug text-foreground">
+                                  {product.name ?? "Produk"}
+                                </h2>
+                                <span
+                                  className={cn(
+                                    "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                                    revoked
+                                      ? "bg-destructive/10 text-destructive"
+                                      : expired || quotaExhausted
+                                        ? "bg-muted text-muted-foreground"
+                                        : "bg-primary/10 text-primary",
+                                  )}
+                                >
+                                  {revoked ? (
+                                    <>
+                                      <ShieldOff className="size-3" aria-hidden="true" /> Dicabut
+                                    </>
+                                  ) : expired ? (
+                                    <>
+                                      <TimerOff className="size-3" aria-hidden="true" /> Kedaluwarsa
+                                    </>
+                                  ) : quotaExhausted ? (
+                                    "Kuota habis"
+                                  ) : (
+                                    "Aktif"
+                                  )}
+                                </span>
+                              </div>
+
+                              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                                <span>{isCode ? "Kode / Akun" : "Berkas unduhan"}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+                                  {e.valid_until
+                                    ? `Berlaku s/d ${new Date(e.valid_until).toLocaleDateString("id-ID", { dateStyle: "medium" })}`
+                                    : "Tanpa batas waktu"}
+                                  {left !== null && left > 0 && left <= 30
+                                    ? ` · ${left} hari lagi`
+                                    : ""}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Kolom 2: Kuota unduhan atau Akses Kode/Akun */}
+                          <div className="min-w-0">
+                            {!isCode ? (
+                              <div className="max-w-sm lg:max-w-none">
+                                <div className="flex items-baseline justify-between gap-2 text-xs">
+                                  <span className="font-medium text-foreground tabular-nums">
+                                    Sisa {Math.max(0, remaining)} dari {e.download_limit} unduhan
+                                  </span>
+                                  <span className="tabular-nums text-muted-foreground">
+                                    {usedPct}%
+                                  </span>
+                                </div>
+                                <div
+                                  className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                                  role="progressbar"
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                  aria-valuenow={usedPct}
+                                  aria-label="Kuota unduhan terpakai"
+                                >
+                                  <div
+                                    className={cn(
+                                      "h-full rounded-full transition-all duration-500 motion-reduce:transition-none",
+                                      remaining <= 0
+                                        ? "bg-destructive"
+                                        : remaining <= 1
+                                          ? "bg-warning"
+                                          : "bg-primary",
+                                    )}
+                                    style={{ width: `${usedPct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ) : (
+                              <StockCodeAccess entitlementId={e.id} locked={locked} />
+                            )}
+                          </div>
+
+                          {/* Kolom 3: Tindakan sejajar kanan di Desktop */}
+                          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border/50 pt-3 lg:justify-end lg:border-t-0 lg:pt-0">
+                            {!isCode ? (
+                              <Button
+                                size="sm"
+                                className="min-h-11 gap-1.5 rounded-xl font-semibold lg:min-h-9"
+                                disabled={busyId === e.id || locked}
+                                onClick={() => handleDownload(e.id)}
+                              >
+                                {busyId === e.id ? (
+                                  <>
+                                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                                    <span>Menyiapkan...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Download className="size-4" aria-hidden="true" />
+                                    <span>Unduh</span>
+                                  </>
+                                )}
+                              </Button>
+                            ) : null}
+                            <Button
+                              asChild
+                              variant="outline"
+                              size="sm"
+                              className="min-h-11 rounded-xl lg:min-h-9"
+                            >
+                              <Link to="/dashboard/pesanan/$id" params={{ id: e.order_id }}>
+                                Pesanan
+                              </Link>
+                            </Button>
+                            {product.slug ? (
+                              <Button
+                                asChild
+                                variant="ghost"
+                                size="sm"
+                                className="min-h-11 shrink-0 rounded-xl lg:min-h-9"
+                              >
+                                <Link to="/produk/$slug" params={{ slug: product.slug }}>
+                                  Detail
+                                </Link>
+                              </Button>
+                            ) : null}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

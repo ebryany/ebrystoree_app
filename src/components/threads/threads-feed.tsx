@@ -62,7 +62,7 @@ import { ThreadsRightRail } from "./threads-right-rail";
 const PRIMARY_TABS: Array<{ id: ThreadFeedTab; label: string }> = [
   { id: "for_you", label: "Untuk Anda" },
   { id: "following", label: "Mengikuti" },
-  { id: "reels", label: "Klip" },
+  { id: "reels", label: "Reels" },
   { id: "commerce", label: "Etalase" },
 ];
 
@@ -653,13 +653,13 @@ export function ThreadsFeedView() {
   }, [bootstrapQ.data?.me, user]);
 
   return (
-    <div className="flex w-full items-start justify-center gap-7 lg:justify-start">
+    <div className="flex w-full items-start justify-center gap-7 lg:justify-start lg:gap-8">
       {/* Kolom Editorial Utama Teras: rata kiri sejajar dengan seluruh section /dashboard/* */}
-      <div className="w-full min-w-0 flex-1 max-w-[680px]">
+      <div className="w-full min-w-0 flex-1 max-w-[660px]">
         <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
           {/* State-aware sticky header editorial: tab monokrom flush ala Threads */}
           <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-[24px]">
-            <header className="teras-sticky-surface flex h-11 items-stretch justify-between gap-1 px-1 sm:h-12 sm:rounded-t-[24px] sm:px-3">
+            <header className="teras-sticky-surface flex h-11 items-stretch justify-between gap-1 px-1 sm:h-[52px] sm:rounded-t-[24px] sm:px-4">
               <nav
                 role="tablist"
                 aria-label="Kategori linimasa Teras"
@@ -726,10 +726,10 @@ export function ThreadsFeedView() {
                   aria-label="Cari kiriman di Teras"
                   aria-expanded={searchOpen}
                   className={cn(
-                    "ios-press grid size-9 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "ios-press grid size-9 place-items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     searchOpen
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-surface/80 hover:text-foreground",
+                      ? "bg-foreground/[0.08] text-foreground dark:bg-white/[0.12]"
+                      : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground dark:hover:bg-white/[0.06]",
                   )}
                 >
                   <Search className="size-4" aria-hidden="true" />
@@ -742,7 +742,7 @@ export function ThreadsFeedView() {
                     void bootstrapQ.refetch();
                   }}
                   aria-label="Segarkan linimasa Teras"
-                  className="ios-press grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.06]"
                 >
                   <RefreshCw
                     className={cn("size-4", feedQ.isFetching && "animate-spin")}
@@ -919,7 +919,7 @@ export function ThreadsFeedView() {
                 {isFetchingNextPage ? (
                   <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    Memuat Klip lainnya...
+                    Memuat Reels lainnya...
                   </span>
                 ) : null}
               </div>
@@ -947,7 +947,7 @@ export function ThreadsFeedView() {
                   ? "Coba kata kunci lain atau bersihkan filter pencarian."
                   : tab === "following"
                     ? "Ikuti kreator dan toko pilihan agar pembaruan mereka tampil di sini."
-                    : "Bagikan catatan, ulasan produk digital, demo Klip, atau polling komunitas."}
+                    : "Bagikan catatan, ulasan produk digital, video Reels, atau polling komunitas."}
               </p>
               {normalizedSearch ? (
                 <button
@@ -1058,14 +1058,14 @@ export function ThreadsFeedView() {
         }}
       />
 
-      {/* Klip Comments Modal */}
+      {/* Reels Comments Modal */}
       <Dialog
         open={Boolean(reelCommentsPost)}
         onOpenChange={(v) => !v && setReelCommentsPost(null)}
       >
         <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto rounded-2xl p-0">
           <DialogHeader className="border-b border-border px-5 py-3.5">
-            <DialogTitle className="font-display text-base">Balasan & Diskusi Klip</DialogTitle>
+            <DialogTitle className="font-display text-base">Balasan &amp; Diskusi Reels</DialogTitle>
             <DialogDescription className="text-xs">
               Tulis balasan langsung atau ketik kata kunci Auto-DM jika tersedia.
             </DialogDescription>

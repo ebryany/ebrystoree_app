@@ -154,7 +154,7 @@ function summarizeHeader(counts: BuyerOrderCounts | undefined): string {
 function OrderSkeleton() {
   return (
     <div
-      className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+      className="divide-y divide-border/65 overflow-hidden rounded-2xl border border-border/65 bg-card"
       aria-busy="true"
       aria-label="Memuat daftar pesanan"
     >
@@ -164,7 +164,7 @@ function OrderSkeleton() {
           className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
         >
           <div className="flex min-w-0 flex-1 items-start gap-3.5">
-            <Skeleton className="size-12 shrink-0 rounded-lg motion-reduce:animate-none sm:size-14" />
+            <Skeleton className="size-12 shrink-0 rounded-xl motion-reduce:animate-none sm:size-14" />
             <div className="min-w-0 flex-1 space-y-2">
               <Skeleton className="h-4 w-3/4 max-w-xs motion-reduce:animate-none" />
               <Skeleton className="h-3 w-52 max-w-full motion-reduce:animate-none" />
@@ -193,7 +193,7 @@ function OrderErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start justify-between gap-4 rounded-xl border border-destructive/35 bg-destructive/5 p-5 sm:flex-row sm:items-center"
+      className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-destructive/35 bg-destructive/5 p-5 sm:flex-row sm:items-center"
     >
       <div className="flex items-start gap-3">
         <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
@@ -206,7 +206,7 @@ function OrderErrorState({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 shrink-0 rounded-control"
+        className="min-h-11 shrink-0 rounded-xl"
         disabled={retrying}
         onClick={onRetry}
       >
@@ -233,7 +233,7 @@ function EmptyState({
 }) {
   if (query) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+      <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
         <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface text-muted-foreground">
           <Search className="size-5" aria-hidden="true" />
         </span>
@@ -248,7 +248,7 @@ function EmptyState({
           <Button
             type="button"
             size="sm"
-            className="min-h-11 rounded-control"
+            className="min-h-11 rounded-xl"
             onClick={onResetSearch}
           >
             Hapus pencarian
@@ -258,7 +258,7 @@ function EmptyState({
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11 rounded-control"
+              className="min-h-11 rounded-xl"
               onClick={onShowAll}
             >
               Lihat semua pesanan
@@ -273,7 +273,7 @@ function EmptyState({
   const isFiltered = filter !== "all";
 
   return (
-    <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+    <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
       <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface text-muted-foreground">
         <Receipt className="size-5" aria-hidden="true" />
       </span>
@@ -289,18 +289,18 @@ function EmptyState({
             type="button"
             size="sm"
             variant="outline"
-            className="min-h-11 rounded-control"
+            className="min-h-11 rounded-xl"
             onClick={onShowAll}
           >
             Lihat semua pesanan
           </Button>
         ) : (
           <>
-            <Button asChild size="sm" className="min-h-11 rounded-control">
+            <Button asChild size="sm" className="min-h-11 rounded-xl">
               <Link to="/produk">Jelajahi produk digital</Link>
             </Button>
-            <Button asChild size="sm" variant="outline" className="min-h-11 rounded-control">
-              <Link to="/layanan">Lihat layanan & jasa</Link>
+            <Button asChild size="sm" variant="outline" className="min-h-11 rounded-xl">
+              <Link to="/layanan">Lihat layanan &amp; jasa</Link>
             </Button>
           </>
         )}
@@ -342,10 +342,11 @@ function OrderRow({ order, index }: { order: BuyerOrderListItem; index: number }
       <Link
         to="/dashboard/pesanan/$id"
         params={{ id: order.id }}
-        className="group block px-4 py-4 transition-colors hover:bg-surface/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+        className="group block px-4 py-4 transition-colors hover:bg-surface/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
       >
-        <article className="flex flex-col gap-3 @[36rem]/order:flex-row @[36rem]/order:items-stretch @[36rem]/order:justify-between @[36rem]/order:gap-5">
-          <div className="flex min-w-0 flex-1 items-start gap-3.5">
+        <article className="flex flex-col gap-3 @[48rem]/order:grid @[48rem]/order:grid-cols-[minmax(0,1.55fr)_minmax(190px,0.85fr)_minmax(190px,auto)] @[48rem]/order:items-center @[48rem]/order:gap-5">
+          {/* Kolom 1: Thumbnail + Judul + Metadata pesanan */}
+          <div className="flex min-w-0 items-start gap-3.5">
             {order.preview_image ? (
               <img
                 src={optimizedMediaUrl(order.preview_image, 128)}
@@ -354,11 +355,11 @@ function OrderRow({ order, index }: { order: BuyerOrderListItem; index: number }
                 height={56}
                 loading={index < 4 ? "eager" : "lazy"}
                 decoding="async"
-                className="size-12 shrink-0 rounded-lg border border-border/70 bg-surface object-cover sm:size-14"
+                className="size-12 shrink-0 rounded-xl border border-border/70 bg-surface object-cover sm:size-13"
               />
             ) : (
               <span
-                className="grid size-12 shrink-0 place-items-center rounded-lg border border-border/70 bg-surface text-muted-foreground sm:size-14"
+                className="grid size-12 shrink-0 place-items-center rounded-xl border border-border/70 bg-surface text-muted-foreground sm:size-13"
                 aria-hidden="true"
               >
                 <TypeIcon className="size-5" />
@@ -374,7 +375,7 @@ function OrderRow({ order, index }: { order: BuyerOrderListItem; index: number }
                   </span>
                 ) : null}
                 {extraCount > 0 ? (
-                  <span className="ml-1.5 inline-block rounded bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">
+                  <span className="ml-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">
                     +{extraCount} item
                   </span>
                 ) : null}
@@ -383,7 +384,7 @@ function OrderRow({ order, index }: { order: BuyerOrderListItem; index: number }
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                 {storeName ? (
                   <>
-                    <span className="font-medium text-foreground/80">{storeName}</span>
+                    <span className="font-medium text-foreground/85">{storeName}</span>
                     <span aria-hidden="true">·</span>
                   </>
                 ) : null}
@@ -393,36 +394,40 @@ function OrderRow({ order, index }: { order: BuyerOrderListItem; index: number }
                 <span aria-hidden="true">·</span>
                 <time dateTime={order.created_at}>{formatOrderDate(order.created_at)}</time>
               </p>
-
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <StatusPill value={order.status} />
-                {needsPayment && latestPayment?.status === "rejected" ? (
-                  <span className="inline-flex items-center rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
-                    Bukti ditolak
-                  </span>
-                ) : null}
-                {deadlineLabel ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                    <Clock className="size-3.5 shrink-0" aria-hidden="true" />
-                    Batas bayar {deadlineLabel}
-                  </span>
-                ) : methodLabel ? (
-                  <span className="text-xs text-muted-foreground">{methodLabel}</span>
-                ) : null}
-                {hasPartialCredit ? (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    Saldo terpakai {formatRupiah(order.credit_used)}
-                  </span>
-                ) : null}
-              </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-2.5 @[36rem]/order:shrink-0 @[36rem]/order:flex-col @[36rem]/order:items-end @[36rem]/order:justify-between @[36rem]/order:border-t-0 @[36rem]/order:pt-0 @[36rem]/order:text-right">
+          {/* Kolom 2: Status + Tenggat / Metode */}
+          <div className="flex flex-wrap items-center gap-2 pl-[62px] sm:pl-[66px] @[48rem]/order:flex-col @[48rem]/order:items-start @[48rem]/order:gap-1.5 @[48rem]/order:pl-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusPill value={order.status} />
+              {needsPayment && latestPayment?.status === "rejected" ? (
+                <span className="inline-flex items-center rounded-md border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                  Bukti ditolak
+                </span>
+              ) : null}
+            </div>
+            {deadlineLabel ? (
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Batas bayar {deadlineLabel}</span>
+              </span>
+            ) : methodLabel ? (
+              <span className="text-xs text-muted-foreground">{methodLabel}</span>
+            ) : null}
+            {hasPartialCredit ? (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                Saldo terpakai {formatRupiah(order.credit_used)}
+              </span>
+            ) : null}
+          </div>
+
+          {/* Kolom 3: Nominal & Tindakan */}
+          <div className="flex items-center justify-between gap-3 border-t border-border/55 pt-3 @[48rem]/order:flex-col @[48rem]/order:items-end @[48rem]/order:justify-center @[48rem]/order:gap-1.5 @[48rem]/order:border-t-0 @[48rem]/order:pt-0 @[48rem]/order:text-right">
             <div>
               <p
                 className={cn(
-                  "text-[15px] font-bold tabular-nums",
+                  "font-display text-[15px] font-bold tabular-nums",
                   needsPayment ? "text-price" : "text-foreground",
                 )}
               >
@@ -436,7 +441,7 @@ function OrderRow({ order, index }: { order: BuyerOrderListItem; index: number }
             </div>
 
             {actionRequired && action ? (
-              <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors group-hover:bg-primary/90">
+              <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity group-hover:opacity-92">
                 {action}
                 <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
               </span>
@@ -564,10 +569,10 @@ function PesananSaya() {
   const endRow = Math.min(total, (page - 1) * pageSize + items.length);
 
   return (
-    <section className="space-y-4 sm:space-y-5">
+    <section className="space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl [text-wrap:balance]">
+          <h1 className="font-display text-xl font-bold tracking-[-0.025em] text-foreground sm:text-2xl [text-wrap:balance]">
             Pesanan saya
           </h1>
           <p className="mt-1 text-sm text-muted-foreground tabular-nums [text-wrap:pretty]">
@@ -576,7 +581,7 @@ function PesananSaya() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="min-h-11 rounded-control">
+          <Button asChild variant="outline" size="sm" className="min-h-11 rounded-xl sm:min-h-10">
             <Link to="/dashboard/produk-saya">
               <Package className="size-4" aria-hidden="true" />
               Produk saya
@@ -586,7 +591,7 @@ function PesananSaya() {
             type="button"
             variant="outline"
             size="icon"
-            className="min-h-11 min-w-11 rounded-control"
+            className="min-h-11 min-w-11 rounded-xl sm:min-h-10 sm:min-w-10"
             aria-label="Muat ulang daftar pesanan"
             disabled={isFetching}
             onClick={() => void refetch()}
@@ -602,88 +607,141 @@ function PesananSaya() {
         </div>
       </header>
 
-      <div className="space-y-3">
-        <div
-          role="tablist"
-          aria-label="Filter status pesanan"
-          className="flex flex-nowrap items-stretch gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {FILTER_TABS.map((tab, idx) => {
-            const selected = tab.key === filter;
-            const tabCount = counts?.[tab.key];
-            const isRovingStop = activeTabIndex >= 0 ? selected : idx === 0;
-            const isUnpaidHighlight =
-              tab.key === "unpaid" && typeof tabCount === "number" && tabCount > 0;
-
+      {/* Ringkasan Operasional Desktop 4-segmen klik-langsung (md+) */}
+      {counts && counts.all > 0 ? (
+        <div className="hidden overflow-hidden rounded-2xl border border-border/65 bg-card md:grid md:grid-cols-4 md:divide-x md:divide-border/60">
+          {(
+            [
+              {
+                key: "unpaid",
+                label: "Menunggu bayar",
+                value: counts.unpaid,
+                accent: counts.unpaid > 0,
+              },
+              { key: "active", label: "Sedang diproses", value: counts.active, accent: false },
+              { key: "completed", label: "Selesai", value: counts.completed, accent: false },
+              { key: "all", label: "Total pesanan", value: counts.all, accent: false },
+            ] as const
+          ).map((stat) => {
+            const isActiveStat = filter === stat.key;
             return (
               <button
-                key={tab.key}
-                ref={(el) => {
-                  tabRefs.current[idx] = el;
-                }}
-                id={`orders-tab-${tab.key}`}
+                key={stat.key}
                 type="button"
-                role="tab"
-                aria-selected={selected}
-                tabIndex={isRovingStop ? 0 : -1}
-                onClick={() => selectFilter(tab.key)}
-                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                onClick={() => selectFilter(stat.key)}
                 className={cn(
-                  "teras-tab-btn inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  selected ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  "flex flex-col items-start px-5 py-3.5 text-left transition-colors hover:bg-surface/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  isActiveStat && "bg-surface/65",
                 )}
               >
-                <span>{tab.label}</span>
-                {typeof tabCount === "number" && tabCount > 0 ? (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
-                      isUnpaidHighlight
-                        ? "bg-warning text-warning-foreground"
-                        : selected
-                          ? "bg-primary/12 text-primary"
-                          : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {tabCount}
-                  </span>
-                ) : null}
+                <span className="text-xs font-medium text-muted-foreground">{stat.label}</span>
+                <span
+                  className={cn(
+                    "mt-1 font-display text-xl font-bold tabular-nums",
+                    stat.accent
+                      ? "text-warning-foreground dark:text-warning"
+                      : "text-foreground",
+                  )}
+                >
+                  {stat.value}
+                </span>
               </button>
             );
           })}
         </div>
+      ) : null}
 
-        <form role="search" onSubmit={handleSearchSubmit} className="relative">
-          <label htmlFor="buyer-orders-search" className="sr-only">
-            Cari pesanan berdasarkan nomor pesanan, produk, atau toko
-          </label>
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <input
-            id="buyer-orders-search"
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Cari nomor pesanan, nama produk, atau toko..."
-            autoComplete="off"
-            className="min-h-11 w-full rounded-control border border-input bg-card pl-10 pr-12 text-base text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
-          />
-          {searchInput ? (
-            <button
-              type="button"
-              onClick={clearSearch}
-              aria-label="Hapus pencarian"
-              className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          ) : null}
-        </form>
+      {/* Unified Desktop Control Bar: tab status sejajar input search di lg+ */}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:border-border/75">
+          <div
+            role="tablist"
+            aria-label="Filter status pesanan"
+            className="flex min-w-0 flex-nowrap items-stretch gap-1 overflow-x-auto border-b border-border/75 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:border-b-0"
+          >
+            {FILTER_TABS.map((tab, idx) => {
+              const selected = tab.key === filter;
+              const tabCount = counts?.[tab.key];
+              const isRovingStop = activeTabIndex >= 0 ? selected : idx === 0;
+              const isUnpaidHighlight =
+                tab.key === "unpaid" && typeof tabCount === "number" && tabCount > 0;
+
+              return (
+                <button
+                  key={tab.key}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`orders-tab-${tab.key}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={isRovingStop ? 0 : -1}
+                  onClick={() => selectFilter(tab.key)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={cn(
+                    "teras-tab-btn inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    selected
+                      ? "font-semibold text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {typeof tabCount === "number" && tabCount > 0 ? (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                        isUnpaidHighlight
+                          ? "bg-warning text-warning-foreground"
+                          : selected
+                            ? "bg-foreground/10 text-foreground"
+                            : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {tabCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <form
+            role="search"
+            onSubmit={handleSearchSubmit}
+            className="relative shrink-0 lg:w-80 lg:pb-2"
+          >
+            <label htmlFor="buyer-orders-search" className="sr-only">
+              Cari pesanan berdasarkan nomor pesanan, produk, atau toko
+            </label>
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground lg:top-[calc(50%-4px)]"
+              aria-hidden="true"
+            />
+            <input
+              id="buyer-orders-search"
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Cari nomor, produk, atau toko..."
+              autoComplete="off"
+              className="min-h-11 w-full rounded-xl border border-input bg-card pl-10 pr-12 text-base text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm lg:min-h-9 [&::-webkit-search-cancel-button]:appearance-none"
+            />
+            {searchInput ? (
+              <button
+                type="button"
+                onClick={clearSearch}
+                aria-label="Hapus pencarian"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:top-[calc(50%-4px)] lg:size-9"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            ) : null}
+          </form>
+        </div>
 
         {legacyTypeLabel ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-1.5 text-xs text-muted-foreground">
             <span>
               Filter jenis aktif:{" "}
               <strong className="font-semibold text-foreground">{legacyTypeLabel}</strong>
@@ -753,16 +811,28 @@ function PesananSaya() {
               </div>
             ) : null}
 
-            <ul
-              className={cn(
-                "divide-y divide-border overflow-hidden rounded-xl border border-border bg-card transition-opacity",
-                isPlaceholderData && "opacity-60",
-              )}
-            >
-              {items.map((order, index) => (
-                <OrderRow key={order.id} order={order} index={index} />
-              ))}
-            </ul>
+            <div className="overflow-hidden rounded-2xl border border-border/65 bg-card">
+              {/* Header Kolom Desktop (lg+) */}
+              <div
+                aria-hidden="true"
+                className="hidden border-b border-border/60 bg-surface/55 px-5 py-2.5 text-[11.5px] font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(190px,0.85fr)_minmax(190px,auto)] lg:items-center lg:gap-5"
+              >
+                <span>Pesanan &amp; item</span>
+                <span>Status &amp; tenggat</span>
+                <span className="text-right">Total &amp; tindakan</span>
+              </div>
+
+              <ul
+                className={cn(
+                  "divide-y divide-border/60 transition-opacity",
+                  isPlaceholderData && "opacity-60",
+                )}
+              >
+                {items.map((order, index) => (
+                  <OrderRow key={order.id} order={order} index={index} />
+                ))}
+              </ul>
+            </div>
 
             {total > pageSize ? (
               <Pager page={page} pageSize={pageSize} total={total} onChange={setPage} />

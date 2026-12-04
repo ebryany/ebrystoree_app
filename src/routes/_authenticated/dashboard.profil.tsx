@@ -56,8 +56,8 @@ function MyThreadsProfilePage() {
 
   if (bootstrapQ.isPending || (Boolean(handle) && profileQ.isPending)) {
     return (
-      <div className="flex w-full items-start justify-center gap-7 lg:justify-start">
-        <div className="flex min-h-[24rem] w-full max-w-[680px] flex-1 items-center justify-center rounded-[28px] border border-border/80 bg-card text-xs text-muted-foreground">
+      <div className="flex w-full items-start justify-center gap-7 lg:justify-start lg:gap-8">
+        <div className="threads-stage-column flex min-h-[24rem] w-full max-w-[660px] flex-1 items-center justify-center text-xs text-muted-foreground sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
           <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
           Memuat profil Teras...
         </div>
@@ -68,12 +68,12 @@ function MyThreadsProfilePage() {
   const creator = profileQ.data?.creator ?? bootstrapQ.data?.me ?? null;
   if (!creator) {
     return (
-      <div className="max-w-[680px] space-y-3 rounded-[28px] border border-border/80 bg-card p-10 text-center">
-        <TerasMark className="mx-auto size-6 text-primary" />
+      <div className="threads-stage-column max-w-[660px] space-y-3 p-10 text-center sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
+        <TerasMark className="mx-auto size-6 text-foreground" />
         <p className="text-sm font-semibold text-foreground">Profil belum tersedia</p>
         <Link
           to="/dashboard"
-          className="ios-press inline-flex min-h-10 items-center rounded-full bg-primary px-5 text-xs font-semibold text-primary-foreground"
+          className="ios-press inline-flex min-h-11 items-center rounded-xl bg-foreground px-5 text-xs font-semibold text-background"
         >
           Kembali ke Beranda
         </Link>
@@ -92,7 +92,7 @@ function MyThreadsProfilePage() {
   };
 
   return (
-    <div className="flex w-full items-start justify-center gap-7 lg:justify-start">
+    <div className="flex w-full items-start justify-center gap-7 lg:justify-start lg:gap-8">
       <ThreadsProfileView
         creator={resolvedCreator}
         threads={profileQ.data?.threads ?? []}

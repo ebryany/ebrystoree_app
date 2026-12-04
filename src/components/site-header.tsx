@@ -1002,7 +1002,7 @@ export function SiteHeader({
                 className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <TerasMark className="size-4 shrink-0 text-primary" />
-                <span className="truncate">Teras &amp; Klip</span>
+                <span className="truncate">Teras &amp; Reels</span>
               </Link>
               {navItems
                 .filter(({ url }) => url !== "/dashboard")

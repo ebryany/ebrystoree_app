@@ -20,7 +20,7 @@ export const Route = createFileRoute("/u/$handle")({
       : `@${params.handle} | Ebrystore`;
     const desc =
       creator?.bio ||
-      `Profil kreator, kiriman Teras, video Klip, dan produk digital milik @${params.handle} di Ebrystore.`;
+      `Profil kreator, kiriman Teras, video Reels, dan produk digital milik @${params.handle} di Ebrystore.`;
     return {
       meta: [
         { title },

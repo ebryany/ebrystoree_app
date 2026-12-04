@@ -170,7 +170,7 @@ function renderShareCardToCanvas(
   // Post body text
   const bodyText =
     post.body.trim() ||
-    (post.postKind === "reel" ? "Tonton Klip produk digital terbaru di Ebrystore." : "Lihat kiriman terbaru di Teras Ebrystore.");
+    (post.postKind === "reel" ? "Tonton Reels produk digital terbaru di Ebrystore." : "Lihat kiriman terbaru di Teras Ebrystore.");
   ctx.fillStyle = "#102026";
   ctx.font = "500 36px system-ui, -apple-system, sans-serif";
   const lines = wrapCanvasText(ctx, bodyText, contentW, 8);

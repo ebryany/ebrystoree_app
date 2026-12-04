@@ -79,20 +79,24 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(rootSrc).toContain("ebry-notif-live-global");
   });
 
-  it("completes Teras & Klip rebrand without trademarked Threads/Reels UI labels", () => {
+  it("uses clean Teras & Reels UI labels consistently across feed, reels, profile, and composer", () => {
     expect(siteHeaderSrc).toContain("TerasMark");
     expect(siteHeaderSrc).not.toContain("> Threads");
     expect(dashboardLayoutSrc).toContain('label: "Teras"');
     expect(dashboardIndexSrc).toContain("Teras Komunitas | Ebrystore");
     expect(navRailSrc).toContain("TerasMark");
     expect(navRailSrc).toContain("Beranda Teras");
-    expect(feedSrc).toContain('label: "Klip"');
+    expect(feedSrc).toContain('label: "Reels"');
+    expect(feedSrc).not.toContain('label: "Klip"');
     expect(feedSrc).toContain('label: "Etalase"');
     expect(feedSrc).not.toContain(">Threads<");
-    expect(reelsSrc).toContain("Belum ada Video Klip");
-    expect(reelsSrc).not.toContain("Belum ada Video Reels");
-    expect(profileViewSrc).toContain('label: "Klip"');
-    expect(profileViewSrc).not.toContain('label: "Reels"');
+    expect(reelsSrc).toContain("Belum ada Video Reels");
+    expect(reelsSrc).not.toContain("Belum ada Video Klip");
+    expect(reelsSrc).not.toContain("<Zap");
+    expect(reelsSrc).not.toContain("emerald-");
+    expect(profileViewSrc).toContain('label: "Reels"');
+    expect(profileViewSrc).not.toContain('label: "Klip"');
+    expect(composerSrc).toContain('"Reels baru"');
     expect(publicThreadSrc).toContain("Kembali ke Teras");
     expect(publicProfileSrc).toContain("Kembali ke Teras");
   });
@@ -166,9 +170,13 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     // No generic Zap/lightning icon or hardcoded off-palette emerald pills on post cards
     expect(cardSrc).not.toContain("<Zap");
     expect(cardSrc).not.toContain("emerald-");
-    // No dark fintech box or fake 3rd-column Chat tile in right rail; consistent ink-teal primary
+    // No dark fintech box or nested card-in-card in right rail; clean monochrome social follow & dark-safe profile
     expect(rightRailSrc).not.toContain("bg-foreground p-3.5 text-background");
     expect(rightRailSrc).not.toContain("rounded-[26px]");
+    expect(rightRailSrc).not.toContain("bg-surface/85 p-3.5");
+    expect(profileViewSrc).not.toContain("bg-sky-50/85");
+    expect(profileViewSrc).not.toContain("ebry-saas-hero-wash");
+    expect(profileViewSrc).toContain('layoutId="teras-profile-active-tab-line"');
     expect(activeStripSrc).toContain("xl:hidden");
     expect(activeStripSrc).not.toContain("ring-2 ring-primary/45");
   });
@@ -213,7 +221,11 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(mobileDockSrc).toContain("h-10 w-12 place-items-center rounded-xl");
   });
 
-  it("keeps every new and updated Teras/Chat/Quick-Checkout UI file free of em dashes", () => {
+  it("keeps every new and updated Teras/Chat/Quick-Checkout/Library UI file free of em dashes", () => {
+    const myProductsSrc = readFileSync("src/routes/_authenticated/dashboard.produk-saya.tsx", "utf8");
+    const myProfileRouteSrc = readFileSync("src/routes/_authenticated/dashboard.profil.tsx", "utf8");
+    expect(myProductsSrc).toContain('role="tablist"');
+    expect(myProductsSrc).toContain("Produk &amp; masa berlaku");
     for (const src of [
       utilityStripSrc,
       etalaseShelfSrc,
@@ -231,6 +243,9 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       cardSrc,
       commerceCardSrc,
       reelsSrc,
+      profileViewSrc,
+      myProfileRouteSrc,
+      myProductsSrc,
       notifPageSrc,
     ]) {
       expect(src).not.toContain("\u2014");

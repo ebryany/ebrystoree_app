@@ -155,21 +155,21 @@ export function InlineThreadPrompt({
         >
           <span className="truncate">Apa yang baru?</span>
         </button>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={onOpenReel}
-            aria-label="Buat Video Klip"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/65 bg-transparent px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            aria-label="Buat Video Reels"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
             <Film className="size-3.5" aria-hidden="true" />
-            <span>Klip</span>
+            <span>Reels</span>
           </button>
           <button
             type="button"
             onClick={onOpenWithCommerce}
             aria-label="Posting dengan produk atau jasa"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/65 bg-transparent px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
           >
             <ShoppingBag className="size-3.5" aria-hidden="true" />
             <span>Produk</span>
@@ -177,7 +177,7 @@ export function InlineThreadPrompt({
           <button
             type="button"
             onClick={onOpenCompose}
-            className="ios-press inline-flex h-9 shrink-0 items-center rounded-full border border-border/75 bg-transparent px-4 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press ml-1 inline-flex h-9 shrink-0 items-center rounded-xl bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Posting
           </button>
@@ -349,12 +349,12 @@ export function ThreadComposerModal({
   async function handleReelVideoSelect(file: File | undefined) {
     if (!file) return;
     if (file.size > REEL_MAX_BYTES) {
-      toast.error("Ukuran video Klip maksimal 30 MB.");
+      toast.error("Ukuran video Reels maksimal 30 MB.");
       return;
     }
     const mime = (file.type || "").split(";")[0]?.trim().toLowerCase();
     if (mime !== "video/mp4" && mime !== "video/webm") {
-      toast.error("Format video Klip harus MP4 atau WebM.");
+      toast.error("Format video Reels harus MP4 atau WebM.");
       return;
     }
 
@@ -378,7 +378,7 @@ export function ThreadComposerModal({
       setVideoUrl(prep.publicUrl);
       setVideoDurationSec(durationSec);
       setPostKind("reel");
-      toast.success("Video Klip siap diterbitkan.");
+      toast.success("Video Reels siap diterbitkan.");
     } catch {
       toast.error("Terjadi kendala saat mengunggah video.");
     } finally {
@@ -444,7 +444,7 @@ export function ThreadComposerModal({
           replyTo
             ? "Balasan diterbitkan."
             : postKind === "reel"
-              ? "Video Klip diterbitkan."
+              ? "Video Reels diterbitkan."
               : segments.length > 1
                 ? `${segments.length} kiriman berantai diterbitkan.`
                 : "Kiriman diterbitkan di Teras.",
@@ -474,7 +474,7 @@ export function ThreadComposerModal({
     : quotePost
       ? "Kutip utas"
       : postKind === "reel"
-        ? "Klip baru"
+        ? "Reels baru"
         : "Utas baru";
 
   return (
@@ -520,13 +520,13 @@ export function ThreadComposerModal({
                     )}
                   >
                     <Film className="size-3.5" aria-hidden="true" />
-                    <span>{postKind === "reel" ? "Utas" : "Klip"}</span>
+                    <span>{postKind === "reel" ? "Utas" : "Reels"}</span>
                   </button>
                 ) : null}
               </div>
             </div>
             <DialogDescription className="sr-only">
-              Tulis kiriman atau unggah video Klip, tambahkan polling, balasan otomatis Chat, tautan
+              Tulis kiriman atau unggah video Reels, tambahkan polling, balasan otomatis Chat, tautan
               bonus gratis, atau lampirkan produk digital dan jasa Ebrystore.
             </DialogDescription>
           </DialogHeader>
@@ -658,7 +658,7 @@ export function ThreadComposerModal({
                               ? `Ketik "${replyTo.autoDm.keyword}" atau balas @${replyTo.author.handle}...`
                               : `Balas @${replyTo.author.handle}...`
                             : postKind === "reel"
-                              ? "Tulis keterangan Klip..."
+                              ? "Tulis keterangan Reels..."
                               : idx === 0
                                 ? "Apa yang baru?"
                                 : "Tulis lanjutan..."
@@ -667,7 +667,7 @@ export function ThreadComposerModal({
                         className="threads-textarea mt-0.5 resize-none bg-transparent text-[15px] leading-[1.45] text-foreground outline-none placeholder:text-muted-foreground/70"
                       />
 
-                      {/* Klip Video Uploader / Preview */}
+                      {/* Reels Video Uploader / Preview */}
                       {idx === 0 && postKind === "reel" ? (
                         <div className="mt-2">
                           {videoUrl ? (
@@ -685,7 +685,7 @@ export function ThreadComposerModal({
                                   setVideoUrl(null);
                                   setVideoDurationSec(null);
                                 }}
-                                aria-label="Hapus video Klip"
+                                aria-label="Hapus video Reels"
                                 className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/75 text-white hover:bg-black"
                               >
                                 <X className="size-4" aria-hidden="true" />
@@ -705,7 +705,7 @@ export function ThreadComposerModal({
                                     aria-hidden="true"
                                   />
                                   <span className="text-xs font-semibold text-foreground">
-                                    Mengunggah video Klip...
+                                    Mengunggah video Reels...
                                   </span>
                                 </>
                               ) : (

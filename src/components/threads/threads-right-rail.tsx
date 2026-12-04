@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  ArrowUpRight,
   BadgeCheck,
   Check,
   ChevronRight,
@@ -21,13 +22,14 @@ import { useSession } from "@/hooks/use-session";
 import { formatRupiah } from "@/lib/format";
 import { getCustomerSummary, getMyCredit } from "@/lib/orders.functions";
 import type { SocialAuthor, SuggestedCreator, TrendingHashtag } from "@/lib/social-threads.shared";
+import { cn } from "@/lib/utils";
 import { AuthorAvatar } from "./thread-card";
 import { SocialVerificationBadge } from "./social-verification-badge";
 
 /**
- * Panel kanan editorial untuk Teras (`xl+`):
- * - Satu kolom tenang ber-border tipis (tanpa blok hitam fintech atau triple-card melayang).
- * - Menampilkan saldo nyata, 2 baris aktivitas akun, daftar kreator disarankan, dan topik aktif.
+ * Panel kanan editorial untuk Teras Desktop (`xl+`):
+ * - Tanpa card-in-card: pembatas hairline bersih di atas kanvas monokrom.
+ * - Satu aksen finansial utama (`Top up` Ink-Teal), kontrol sosial monokrom tajam (`Ikuti`).
  */
 export function ThreadsRightRail({
   me,
@@ -86,13 +88,16 @@ export function ThreadsRightRail({
   return (
     <aside
       aria-label="Ringkasan akun, saldo, dan komunitas"
-      className="sticky top-[80px] hidden w-[310px] shrink-0 space-y-4 pb-6 xl:block"
+      className="sticky top-[80px] hidden w-[320px] shrink-0 space-y-4 pb-8 xl:block"
     >
-      {/* 1. Panel Akun & Saldo bergaya iOS Grouped Inset */}
-      <section className="rounded-2xl border border-border/80 bg-card p-4">
+      {/* 1. Panel Akun & Saldo Ebrystore: satu bidang hairline tanpa nested box */}
+      <section className="overflow-hidden rounded-2xl border border-border/60 bg-white dark:bg-[#0a0a0a]">
         {me ? (
-          <div className="mb-3.5 flex items-center gap-2.5">
-            <Link to="/dashboard/profil" className="shrink-0">
+          <div className="flex items-center gap-3 px-4 py-3.5">
+            <Link
+              to="/dashboard/profil"
+              className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <AuthorAvatar
                 authorId={me.id}
                 displayName={me.displayName}
@@ -103,7 +108,7 @@ export function ThreadsRightRail({
             <div className="min-w-0 flex-1">
               <Link
                 to="/dashboard/profil"
-                className="flex items-center gap-1 text-sm font-semibold leading-snug text-foreground hover:underline"
+                className="flex items-center gap-1 text-[14px] font-semibold leading-snug tracking-[-0.01em] text-foreground hover:underline"
               >
                 <span className="truncate">{me.displayName}</span>
                 <SocialVerificationBadge
@@ -122,7 +127,7 @@ export function ThreadsRightRail({
               onClick={handleCopyBio}
               title={`Salin tautan /u/${me.handle}`}
               aria-label={`Salin tautan profil /u/${me.handle}`}
-              className="ios-press grid size-9 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press grid size-8 shrink-0 place-items-center rounded-lg border border-border/65 text-muted-foreground transition-colors hover:bg-foreground/[0.045] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {copiedBio ? (
                 <Check className="size-3.5 text-primary" aria-hidden="true" />
@@ -133,15 +138,15 @@ export function ThreadsRightRail({
           </div>
         ) : null}
 
-        {/* Saldo dalam surface terang konsisten dengan palet Ebrystore */}
-        <div className="rounded-xl bg-surface/85 p-3.5">
-          <div className="flex items-center justify-between gap-2">
+        {/* Saldo Ebrystore: hierarki nominal tegas + satu tombol Top up Ink-Teal */}
+        <div className="border-t border-border/50 px-4 py-3.5">
+          <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
                 <Wallet className="size-3.5 text-primary" aria-hidden="true" />
                 <span>Saldo Ebrystore</span>
               </p>
-              <p className="mt-1 truncate font-display text-lg font-semibold tracking-tight tabular-nums text-foreground">
+              <p className="mt-1 truncate font-display text-[22px] font-bold leading-none tracking-[-0.025em] tabular-nums text-foreground">
                 {formatRupiah(balance)}
               </p>
             </div>
@@ -149,163 +154,217 @@ export function ThreadsRightRail({
               type="button"
               onClick={() => setShowTopup((v) => !v)}
               aria-expanded={showTopup}
-              className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              <span>Top up</span>
+              <span>{showTopup ? "Tutup" : "Top up"}</span>
             </button>
           </div>
+
+          {showTopup ? (
+            <div className="mt-3.5 border-t border-border/55 pt-3.5">
+              <TopupPanel
+                onPaid={() => {
+                  void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
+                  setShowTopup(false);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
 
-        {showTopup ? (
-          <div className="mt-3 rounded-xl border border-border/80 bg-background p-3">
-            <TopupPanel
-              onPaid={() => {
-                void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
-                setShowTopup(false);
-              }}
-            />
-          </div>
-        ) : null}
-
-        {/* Daftar iOS Settings-style 2 metrik nyata + akses toko */}
-        <ul role="list" className="mt-3 divide-y divide-border/70 text-xs">
-          <li>
-            <Link
-              to="/dashboard/pesanan"
-              search={{ filter: awaiting > 0 ? "unpaid" : "all" }}
-              className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-1 text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="inline-flex items-center gap-2 text-muted-foreground">
-                <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{awaiting > 0 ? "Menunggu pembayaran" : "Pesanan berjalan"}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-foreground">
-                <span>{awaiting > 0 ? awaiting : activeOrders}</span>
-                <ChevronRight className="size-3.5 text-muted-foreground/70" aria-hidden="true" />
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link
-              to="/dashboard/produk-saya"
-              className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-1 text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="inline-flex items-center gap-2 text-muted-foreground">
-                <Package className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Produk siap unduh</span>
-              </span>
-              <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-foreground">
-                <span>{entitlements}</span>
-                <ChevronRight className="size-3.5 text-muted-foreground/70" aria-hidden="true" />
-              </span>
-            </Link>
-          </li>
-          {me ? (
-            <li>
-              <Link
-                to="/seller"
-                className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-1 font-semibold text-primary transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        {/* Dua metrik akun sejajar dengan hairline vertikal */}
+        <div className="grid grid-cols-2 divide-x divide-border/50 border-t border-border/50">
+          <Link
+            to="/dashboard/pesanan"
+            search={{ filter: awaiting > 0 ? "unpaid" : "all" }}
+            className="group flex flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:bg-white/[0.03]"
+          >
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{awaiting > 0 ? "Menunggu bayar" : "Pesanan aktif"}</span>
+            </span>
+            <span className="flex items-center justify-between pt-0.5">
+              <span
+                className={cn(
+                  "font-display text-[17px] font-bold tabular-nums",
+                  awaiting > 0 ? "text-warning-foreground dark:text-warning" : "text-foreground",
+                )}
               >
-                <span className="inline-flex items-center gap-2">
-                  <Store className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{me.verifiedStore ? "Kelola toko saya" : "Buka toko seller"}</span>
-                </span>
-                <ChevronRight className="size-3.5 opacity-70" aria-hidden="true" />
-              </Link>
-            </li>
-          ) : null}
-        </ul>
+                {awaiting > 0 ? awaiting : activeOrders}
+              </span>
+              <ChevronRight
+                className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </span>
+          </Link>
+
+          <Link
+            to="/dashboard/produk-saya"
+            className="group flex flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:bg-white/[0.03]"
+          >
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <Package className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Produk siap</span>
+            </span>
+            <span className="flex items-center justify-between pt-0.5">
+              <span className="font-display text-[17px] font-bold tabular-nums text-foreground">
+                {entitlements}
+              </span>
+              <ChevronRight
+                className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </span>
+          </Link>
+        </div>
+
+        {/* Tautan operasional seller bersih */}
+        {me ? (
+          <Link
+            to="/seller"
+            className="group flex min-h-11 items-center justify-between gap-2 border-t border-border/50 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:bg-white/[0.03]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Store className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <span>{me.verifiedStore ? "Kelola toko saya" : "Buka toko seller"}</span>
+            </span>
+            <ArrowUpRight
+              className="size-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </Link>
+        ) : null}
       </section>
 
-      {/* 2. Panel Kreator & Toko Disarankan */}
+      {/* 2. Panel Kreator & Toko: daftar editorial bersih dengan tombol Ikuti monokrom */}
       {suggestedCreators.length > 0 ? (
-        <section className="rounded-2xl border border-border/80 bg-card p-4">
-          <h2 className="font-display text-xs font-semibold tracking-tight text-foreground">
-            Kreator &amp; toko
-          </h2>
-          <ul className="mt-3 space-y-3">
-            {suggestedCreators.map((creator) => (
-              <li key={creator.id} className="flex items-center gap-2.5">
-                <Link to="/u/$handle" params={{ handle: creator.handle }} className="shrink-0">
-                  <AuthorAvatar
-                    authorId={creator.id}
-                    displayName={creator.displayName}
-                    avatarUrl={creator.avatarUrl}
-                    size="sm"
-                  />
-                </Link>
-                <div className="min-w-0 flex-1">
+        <section className="overflow-hidden rounded-2xl border border-border/60 bg-white dark:bg-[#0a0a0a]">
+          <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
+            <h2 className="font-display text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+              Kreator &amp; toko
+            </h2>
+            <span className="text-[11px] font-medium text-muted-foreground">Saran untuk Anda</span>
+          </div>
+          <ul className="divide-y divide-border/45">
+            {suggestedCreators.map((creator) => {
+              const subtitle = creator.verifiedStore?.name ?? creator.displayName;
+              const isStore = Boolean(creator.verifiedStore);
+              return (
+                <li
+                  key={creator.id}
+                  className="flex items-center gap-2.5 px-4 py-3 transition-colors hover:bg-foreground/[0.025] dark:hover:bg-white/[0.025]"
+                >
                   <Link
                     to="/u/$handle"
                     params={{ handle: creator.handle }}
-                    className="flex items-center gap-1 hover:underline"
+                    className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="truncate text-[13px] font-semibold text-foreground">
-                      {creator.handle}
-                    </span>
-                    <SocialVerificationBadge
-                      tier={creator.verificationTier}
-                      label={creator.verificationLabel}
-                      size="xs"
+                    <AuthorAvatar
+                      authorId={creator.id}
+                      displayName={creator.displayName}
+                      avatarUrl={creator.avatarUrl}
+                      size="md"
                     />
-                    {creator.verifiedStore &&
-                    (!creator.verificationTier || creator.verificationTier === "none") ? (
-                      <BadgeCheck
-                        className="size-3.5 shrink-0 text-primary"
-                        aria-label="Toko terverifikasi"
-                      />
-                    ) : null}
                   </Link>
-                  <p className="truncate text-[11.5px] text-muted-foreground">
-                    {creator.verifiedStore?.name ?? creator.displayName}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onFollowCreator(creator.id)}
-                  className={
-                    creator.isFollowedByMe
-                      ? "ios-press min-h-8 shrink-0 rounded-full border border-border/85 bg-surface px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      : "ios-press min-h-8 shrink-0 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  }
-                >
-                  {creator.isFollowedByMe ? "Mengikuti" : "Ikuti"}
-                </button>
-              </li>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to="/u/$handle"
+                      params={{ handle: creator.handle }}
+                      className="flex items-center gap-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                    >
+                      <span className="truncate text-[13.5px] font-semibold leading-tight text-foreground">
+                        {creator.handle}
+                      </span>
+                      <SocialVerificationBadge
+                        tier={creator.verificationTier}
+                        label={creator.verificationLabel}
+                        size="xs"
+                      />
+                      {isStore &&
+                      (!creator.verificationTier || creator.verificationTier === "none") ? (
+                        <BadgeCheck
+                          className="size-3.5 shrink-0 text-primary"
+                          aria-label="Toko terverifikasi"
+                        />
+                      ) : null}
+                    </Link>
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-muted-foreground">
+                      {isStore ? (
+                        <Store className="size-3 shrink-0 text-muted-foreground/80" aria-hidden="true" />
+                      ) : null}
+                      <span className="truncate">{subtitle}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onFollowCreator(creator.id)}
+                    aria-pressed={creator.isFollowedByMe}
+                    className={cn(
+                      "ios-press h-8 shrink-0 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      creator.isFollowedByMe
+                        ? "border border-border/80 bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                        : "bg-foreground text-background hover:opacity-90",
+                    )}
+                  >
+                    {creator.isFollowedByMe ? "Mengikuti" : "Ikuti"}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}
 
-      {/* 3. Panel Topik Aktif */}
+      {/* 3. Panel Topik Aktif: daftar editorial bersih, bukan tag-cloud pil */}
       {trendingTags.length > 0 ? (
-        <section className="rounded-2xl border border-border/80 bg-card p-4">
-          <h2 className="font-display text-xs font-semibold tracking-tight text-foreground">
-            Topik aktif
-          </h2>
-          <div className="mt-3 flex flex-wrap gap-1.5">
+        <section className="overflow-hidden rounded-2xl border border-border/60 bg-white dark:bg-[#0a0a0a]">
+          <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
+            <h2 className="font-display text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+              Topik aktif
+            </h2>
+            {activeTag ? (
+              <button
+                type="button"
+                onClick={() => onSelectTag(null)}
+                className="text-[11px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+              >
+                Reset
+              </button>
+            ) : null}
+          </div>
+          <ul className="divide-y divide-border/40">
             {trendingTags.map((item) => {
               const active = activeTag === item.tag;
               return (
-                <button
-                  key={item.tag}
-                  type="button"
-                  onClick={() => onSelectTag(active ? null : item.tag)}
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? "ios-press inline-flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      : "ios-press inline-flex min-h-8 items-center gap-1 rounded-full bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  }
-                >
-                  <Hash className="size-3 opacity-70" aria-hidden="true" />
-                  <span>{item.tag}</span>
-                  <span className="tabular-nums opacity-70">{item.count}</span>
-                </button>
+                <li key={item.tag}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTag(active ? null : item.tag)}
+                    aria-pressed={active}
+                    className={cn(
+                      "flex min-h-10 w-full items-center justify-between gap-2 px-4 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      active
+                        ? "bg-foreground/[0.06] font-semibold text-foreground dark:bg-white/[0.08]"
+                        : "text-foreground/90 hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]",
+                    )}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Hash
+                        className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground/75")}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{item.tag}</span>
+                    </span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      {item.count} kiriman
+                    </span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </section>
       ) : null}
     </aside>

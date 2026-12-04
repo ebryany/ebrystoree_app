@@ -87,10 +87,10 @@ export function ThreadsDesktopRail({
 
   const navItemClass = (active: boolean) =>
     cn(
-      "ios-press group relative flex min-h-11 items-center justify-center gap-3 rounded-2xl px-3 text-[14.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3.5",
+      "ios-press group relative flex min-h-11 items-center justify-center gap-3 rounded-xl px-3 text-[14.5px] tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3.5",
       active
         ? "font-semibold text-foreground"
-        : "font-medium text-muted-foreground hover:bg-card/80 hover:text-foreground dark:hover:bg-surface/70",
+        : "font-medium text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground dark:hover:bg-white/[0.06]",
     );
 
   const activeHalo = (
@@ -98,16 +98,16 @@ export function ThreadsDesktopRail({
       layoutId="teras-desktop-nav-pill"
       transition={pillTransition}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 rounded-2xl border border-border/80 bg-card shadow-[0_2px_8px_-3px_oklch(0.18_0.03_205/12%)] dark:bg-surface-selected"
+      className="pointer-events-none absolute inset-0 rounded-xl bg-foreground/[0.06] dark:bg-white/[0.08]"
     />
   );
 
   return (
     <aside
       aria-label="Navigasi utama akun"
-      className="sticky top-[80px] hidden h-[calc(100dvh-5rem)] w-[66px] shrink-0 flex-col pb-4 lg:flex xl:w-[228px]"
+      className="sticky top-[80px] hidden h-[calc(100dvh-5.5rem)] w-[66px] shrink-0 flex-col pb-4 lg:flex xl:w-[224px]"
     >
-      <nav aria-label="Menu utama" className="flex flex-col gap-1">
+      <nav aria-label="Menu utama" className="flex flex-col gap-0.5">
         <Link
           to="/dashboard"
           title="Beranda Teras"
@@ -119,7 +119,7 @@ export function ThreadsDesktopRail({
           <TerasMark
             className={cn(
               "relative z-10 size-[21px] shrink-0 transition-colors",
-              isHome ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
+              isHome ? "text-foreground" : "text-muted-foreground group-hover:text-foreground",
             )}
           />
           <span className="relative z-10 hidden truncate xl:inline">Beranda Teras</span>
@@ -135,8 +135,8 @@ export function ThreadsDesktopRail({
           {isChat ? activeHalo : null}
           <span className="relative z-10 shrink-0">
             <MessagesSquare
-              className={cn("size-[21px]", isChat && "text-primary")}
-              strokeWidth={isChat ? 2.25 : 1.8}
+              className={cn("size-[21px]", isChat && "text-foreground")}
+              strokeWidth={isChat ? 2.2 : 1.75}
               aria-hidden="true"
             />
             {unreadChats > 0 ? (
@@ -163,8 +163,8 @@ export function ThreadsDesktopRail({
         >
           {isOrders ? activeHalo : null}
           <ReceiptText
-            className={cn("relative z-10 size-[21px] shrink-0", isOrders && "text-primary")}
-            strokeWidth={isOrders ? 2.25 : 1.8}
+            className={cn("relative z-10 size-[21px] shrink-0", isOrders && "text-foreground")}
+            strokeWidth={isOrders ? 2.2 : 1.75}
             aria-hidden="true"
           />
           <span className="relative z-10 hidden truncate xl:inline">Pesanan</span>
@@ -179,8 +179,8 @@ export function ThreadsDesktopRail({
         >
           {isProducts ? activeHalo : null}
           <Package
-            className={cn("relative z-10 size-[21px] shrink-0", isProducts && "text-primary")}
-            strokeWidth={isProducts ? 2.25 : 1.8}
+            className={cn("relative z-10 size-[21px] shrink-0", isProducts && "text-foreground")}
+            strokeWidth={isProducts ? 2.2 : 1.75}
             aria-hidden="true"
           />
           <span className="relative z-10 hidden truncate xl:inline">Produk saya</span>
@@ -196,8 +196,8 @@ export function ThreadsDesktopRail({
           {isNotif ? activeHalo : null}
           <span className="relative z-10 shrink-0">
             <Bell
-              className={cn("size-[21px]", isNotif && "text-primary")}
-              strokeWidth={isNotif ? 2.25 : 1.8}
+              className={cn("size-[21px]", isNotif && "text-foreground")}
+              strokeWidth={isNotif ? 2.2 : 1.75}
               aria-hidden="true"
             />
             {unread > 0 ? (
@@ -223,22 +223,22 @@ export function ThreadsDesktopRail({
         >
           {isProfile ? activeHalo : null}
           <UserRound
-            className={cn("relative z-10 size-[21px] shrink-0", isProfile && "text-primary")}
-            strokeWidth={isProfile ? 2.25 : 1.8}
+            className={cn("relative z-10 size-[21px] shrink-0", isProfile && "text-foreground")}
+            strokeWidth={isProfile ? 2.2 : 1.75}
             aria-hidden="true"
           />
           <span className="relative z-10 hidden truncate xl:inline">Profil</span>
         </Link>
       </nav>
 
-      {/* Tombol utama gaya sosial iOS/X: kapsul taktil tunggal tanpa FAB ganda */}
-      <div className="mt-5">
+      {/* Tombol komposer monokrom tegas tanpa drop-shadow dekoratif */}
+      <div className="mt-4">
         <button
           type="button"
           onClick={handleComposeClick}
-          title="Buat Kiriman atau Klip Baru"
-          aria-label="Buat Kiriman atau Klip Baru"
-          className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-[0_6px_18px_-8px_oklch(0.32_0.06_205/50%)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-4"
+          title="Buat Kiriman atau Reels Baru"
+          aria-label="Buat Kiriman atau Reels Baru"
+          className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-3 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-4"
         >
           <PenSquare className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden xl:inline">Tulis kiriman</span>
@@ -246,14 +246,14 @@ export function ThreadsDesktopRail({
       </div>
 
       {/* Menu toko & lainnya di bagian bawah */}
-      <div className="mt-auto flex flex-col gap-1 border-t border-border/75 pt-3">
+      <div className="mt-auto flex flex-col gap-0.5 border-t border-border/55 pt-3">
         <Link
           to="/seller"
           title={storeActive ? "Dashboard Toko" : "Buka Toko"}
           aria-label={storeActive ? "Dashboard Toko" : "Buka Toko"}
-          className="ios-press flex min-h-11 items-center justify-center gap-3 rounded-2xl px-3 text-sm font-medium text-foreground transition-colors hover:bg-card/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-surface/70 xl:justify-start xl:px-3.5"
+          className="ios-press flex min-h-11 items-center justify-center gap-3 rounded-xl px-3 text-sm font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.045] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.06] xl:justify-start xl:px-3.5"
         >
-          <Store className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden="true" />
+          <Store className="size-5 shrink-0 text-primary" strokeWidth={1.85} aria-hidden="true" />
           <span className="hidden truncate xl:inline">
             {storeActive ? "Dashboard toko" : "Buka toko"}
           </span>
@@ -447,7 +447,7 @@ export function ThreadsMobileDock({
           <button
             type="button"
             onClick={handleComposeClick}
-            aria-label="Buat kiriman atau Klip baru"
+            aria-label="Buat kiriman atau Reels baru"
             className="ios-press grid h-10 w-12 place-items-center rounded-xl bg-foreground/[0.07] text-foreground/80 transition-colors hover:bg-foreground/[0.12] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.1]"
           >
             <Plus className="size-[22px]" strokeWidth={2.25} aria-hidden="true" />

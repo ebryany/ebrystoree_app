@@ -12,10 +12,9 @@ import {
   Plus,
   Repeat2,
   Send,
-  ShoppingBag,
+  Store,
   Volume2,
   VolumeX,
-  Zap,
 } from "lucide-react";
 
 import { formatRupiah } from "@/lib/format";
@@ -31,9 +30,9 @@ import { ThreadCommerceCard } from "./thread-commerce-card";
 import { SocialVerificationBadge } from "./social-verification-badge";
 
 /**
- * Single vertical 9:16 Reel card with viewport-driven playback (`IntersectionObserver`),
+ * Single vertical 9:16 Reels item with viewport-driven playback (`IntersectionObserver`),
  * off-screen pause (`visibilitychange`), muted autoplay with 1-tap unmute,
- * floating right-side Reels action stack, and shoppable Ebrystore product overlay.
+ * external desktop action rail (`sm+`) / clean overlay rail (`< sm`), and shoppable product overlay.
  */
 function ReelPlayerCard({
   post,
@@ -60,7 +59,6 @@ function ReelPlayerCard({
 
   const recordViewFn = useServerFn(recordReelView);
 
-  // Sync mute state
   useEffect(() => {
     if (videoRef.current) videoRef.current.muted = muted;
   }, [muted]);
@@ -98,7 +96,11 @@ function ReelPlayerCard({
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.65 && document.visibilityState === "visible") {
+        if (
+          entry.isIntersecting &&
+          entry.intersectionRatio >= 0.65 &&
+          document.visibilityState === "visible"
+        ) {
           playSafe();
         } else {
           pauseSafe();
@@ -139,70 +141,230 @@ function ReelPlayerCard({
   return (
     <article
       ref={containerRef}
-      aria-label={`Klip dari @${post.author.handle}`}
-      className="reels-card relative mx-auto flex h-[78dvh] max-h-[760px] min-h-[520px] w-full max-w-[440px] snap-start flex-col overflow-hidden rounded-2xl border border-border/80 bg-black shadow-[var(--elev-2)]"
+      aria-label={`Reels dari @${post.author.handle}`}
+      className="reels-card mx-auto flex w-full max-w-[468px] snap-start items-end justify-center gap-3.5"
     >
-      {/* Video layer */}
-      <video
-        ref={videoRef}
-        src={post.videoUrl ?? undefined}
-        poster={post.videoPosterUrl ?? undefined}
-        playsInline
-        loop
-        muted={muted}
-        preload="metadata"
-        onClick={togglePlayTap}
-        onTimeUpdate={(e) => {
-          const v = e.currentTarget;
-          if (v.duration > 0) setProgress((v.currentTime / v.duration) * 100);
-        }}
-        className="size-full cursor-pointer object-cover"
-      />
-
-      {/* Top gradient & sound / duration controls */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 via-black/25 to-transparent p-3.5">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
-          <Film className="size-3.5 text-emerald-400" aria-hidden="true" />
-          <span>Klip</span>
-          {post.videoDurationSec ? (
-            <span className="tabular-nums opacity-80">
-              · {formatVideoDuration(post.videoDurationSec)}
-            </span>
-          ) : null}
-        </span>
-
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleMute();
+      {/* Frame video 9:16 murni tanpa chrome berlebih */}
+      <div className="relative flex h-[76dvh] max-h-[720px] min-h-[490px] w-full max-w-[392px] flex-col overflow-hidden bg-zinc-950 sm:aspect-[9/16] sm:h-[74dvh] sm:rounded-2xl sm:border sm:border-border/50">
+        <video
+          ref={videoRef}
+          src={post.videoUrl ?? undefined}
+          poster={post.videoPosterUrl ?? undefined}
+          playsInline
+          loop
+          muted={muted}
+          preload="metadata"
+          onClick={togglePlayTap}
+          onTimeUpdate={(e) => {
+            const v = e.currentTarget;
+            if (v.duration > 0) setProgress((v.currentTime / v.duration) * 100);
           }}
-          aria-label={muted ? "Aktifkan suara Klip" : "Bisukan suara Klip"}
-          className="pointer-events-auto grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          {muted ? <VolumeX className="size-4" aria-hidden="true" /> : <Volume2 className="size-4" aria-hidden="true" />}
-        </button>
+          className="size-full cursor-pointer object-cover"
+        />
+
+        {/* Top scrim ringan + durasi & mute */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/55 via-black/20 to-transparent px-3.5 pb-6 pt-3">
+          {post.videoDurationSec ? (
+            <span className="inline-flex items-center rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-medium tabular-nums text-white/95">
+              {formatVideoDuration(post.videoDurationSec)}
+            </span>
+          ) : (
+            <span />
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleMute();
+            }}
+            aria-label={muted ? "Aktifkan suara Reels" : "Bisukan suara Reels"}
+            className="pointer-events-auto grid size-10 place-items-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            {muted ? (
+              <VolumeX className="size-4" aria-hidden="true" />
+            ) : (
+              <Volume2 className="size-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
+        {/* Center play button saat jeda */}
+        {!playing ? (
+          <button
+            type="button"
+            onClick={togglePlayTap}
+            aria-label="Putar video Reels"
+            className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Play className="ml-0.5 size-6 fill-current" aria-hidden="true" />
+          </button>
+        ) : (
+          <span className="sr-only" aria-live="polite">
+            Video diputar
+          </span>
+        )}
+
+        {/* Mobile-only right-side action rail (< sm): ikon putih bersih tanpa bola gelap berat */}
+        <div className="absolute bottom-20 right-2.5 z-10 flex flex-col items-center gap-3 sm:hidden">
+          <AuthorAvatar
+            authorId={post.author.id}
+            displayName={post.author.displayName}
+            avatarUrl={post.author.avatarUrl}
+            size="md"
+            showFollowBadge={!post.author.isSelf && !post.author.isFollowedByMe}
+            onFollowClick={() => actions.onFollow(post.author.id)}
+          />
+
+          <button
+            type="button"
+            onClick={() => actions.onLike(post)}
+            aria-label={post.viewerLiked ? "Batal suka" : "Sukai Reels"}
+            aria-pressed={post.viewerLiked}
+            className="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg text-white drop-shadow-[0_1px_3px_rgb(0_0_0/75%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Heart
+              className={cn("size-6", post.viewerLiked && "fill-rose-500 text-rose-500")}
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
+            <span className="text-[11px] font-semibold tabular-nums">
+              {formatCompactCount(post.likesCount) || "Suka"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenReplies(post)}
+            aria-label="Buka balasan Reels"
+            className="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg text-white drop-shadow-[0_1px_3px_rgb(0_0_0/75%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <MessageCircle className="size-6" strokeWidth={1.9} aria-hidden="true" />
+            <span className="text-[11px] font-semibold tabular-nums">
+              {formatCompactCount(post.repliesCount) || "Balas"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => actions.onRepost(post)}
+            aria-label="Posting ulang Reels"
+            className={cn(
+              "flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-lg text-white drop-shadow-[0_1px_3px_rgb(0_0_0/75%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+              post.viewerReposted && "text-primary",
+            )}
+          >
+            <Repeat2 className="size-6" strokeWidth={1.9} aria-hidden="true" />
+            <span className="text-[11px] font-semibold tabular-nums">
+              {formatCompactCount(post.repostsCount + post.quotesCount) || "Ulang"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => actions.onBookmark(post)}
+            aria-label={post.viewerBookmarked ? "Hapus simpanan" : "Simpan Reels"}
+            className="grid size-11 place-items-center rounded-lg text-white drop-shadow-[0_1px_3px_rgb(0_0_0/75%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Bookmark
+              className={cn("size-[22px]", post.viewerBookmarked && "fill-current")}
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenShare(post)}
+            aria-label="Bagikan Reels"
+            className="grid size-11 place-items-center rounded-lg text-white drop-shadow-[0_1px_3px_rgb(0_0_0/75%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Send className="size-5" strokeWidth={1.9} aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Bottom metadata scrim sinematik */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pb-4 pt-16 pr-16 text-white sm:pr-4">
+          <div className="pointer-events-auto space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to="/u/$handle"
+                params={{ handle: post.author.handle }}
+                className="text-[14px] font-semibold tracking-[-0.01em] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-xs"
+              >
+                @{post.author.handle}
+              </Link>
+              <SocialVerificationBadge
+                tier={post.author.verificationTier}
+                label={post.author.verificationLabel}
+                size="xs"
+                inverted
+              />
+              {post.author.verifiedStore ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-medium text-white/95">
+                  {post.author.verificationTier && post.author.verificationTier !== "none" ? (
+                    <Store className="size-3" aria-hidden="true" />
+                  ) : (
+                    <BadgeCheck className="size-3" aria-hidden="true" />
+                  )}
+                  <span>{post.author.verifiedStore.name}</span>
+                </span>
+              ) : null}
+              {post.viewsCount > 0 ? (
+                <span className="text-[11px] tabular-nums text-white/80">
+                  · {formatCompactCount(post.viewsCount)} tayangan
+                </span>
+              ) : null}
+            </div>
+
+            {post.body ? (
+              <p className="line-clamp-3 text-[13px] leading-[1.45] text-white/95 [text-wrap:pretty]">
+                {post.body}
+              </p>
+            ) : null}
+
+            {post.autoDm ? (
+              <button
+                type="button"
+                onClick={() => onOpenReplies(post)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-[11.5px] font-semibold text-zinc-950 transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <MessageCircle className="size-3.5" aria-hidden="true" />
+                <span>Balas &ldquo;{post.autoDm.keyword}&rdquo; untuk Auto-DM</span>
+              </button>
+            ) : null}
+
+            {post.attachedCommerce ? (
+              <div className="pt-1 text-foreground">
+                <ThreadCommerceCard item={post.attachedCommerce} compact />
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Progress bar 2px monokrom halus */}
+        <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-white/20">
+          <div
+            className="h-full bg-white/95 transition-[width] duration-150 motion-reduce:transition-none"
+            style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+          />
+        </div>
+
+        {playing ? (
+          <button
+            type="button"
+            onClick={togglePlayTap}
+            aria-label="Jeda video Reels"
+            className="sr-only"
+          >
+            <Pause className="size-4" />
+          </button>
+        ) : null}
       </div>
 
-      {/* Center play/pause indicator when paused */}
-      {!playing ? (
-        <button
-          type="button"
-          onClick={togglePlayTap}
-          aria-label="Putar video Klip"
-          className="absolute left-1/2 top-1/2 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-transform hover:scale-105"
-        >
-          <Play className="ml-1 size-7 fill-current" aria-hidden="true" />
-        </button>
-      ) : (
-        <span className="sr-only" aria-live="polite">
-          Video diputar
-        </span>
-      )}
-
-      {/* Right-side vertical Klip action bar */}
-      <div className="absolute bottom-24 right-2.5 z-10 flex flex-col items-center gap-3">
-        <div className="relative">
+      {/* Desktop-only external vertical action rail (sm+) ala Instagram Web Reels / Shorts */}
+      <div className="hidden shrink-0 flex-col items-center gap-3 pb-2 sm:flex">
+        <div className="mb-1">
           <AuthorAvatar
             authorId={post.author.id}
             displayName={post.author.displayName}
@@ -216,19 +378,23 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => actions.onLike(post)}
-          aria-label={post.viewerLiked ? "Batal suka" : "Sukai Klip"}
+          aria-label={post.viewerLiked ? "Batal suka" : "Sukai Reels"}
           aria-pressed={post.viewerLiked}
-          className="flex flex-col items-center gap-0.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
+          className="ios-press group flex flex-col items-center gap-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
         >
           <span
             className={cn(
-              "grid size-11 place-items-center rounded-full bg-black/45 backdrop-blur-xs transition-transform active:scale-90",
-              post.viewerLiked && "text-rose-400",
+              "grid size-11 place-items-center rounded-full border border-border/65 bg-card transition-colors group-hover:bg-foreground/[0.06] dark:group-hover:bg-white/[0.08]",
+              post.viewerLiked && "border-rose-500/35 bg-rose-500/10 text-rose-500",
             )}
           >
-            <Heart className={cn("size-5", post.viewerLiked && "fill-current")} aria-hidden="true" />
+            <Heart
+              className={cn("size-[21px]", post.viewerLiked && "fill-current")}
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
           </span>
-          <span className="text-[11px] font-semibold tabular-nums drop-shadow">
+          <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
             {formatCompactCount(post.likesCount) || "Suka"}
           </span>
         </button>
@@ -236,13 +402,13 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => onOpenReplies(post)}
-          aria-label="Buka balasan Klip"
-          className="flex flex-col items-center gap-0.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
+          aria-label="Buka balasan Reels"
+          className="ios-press group flex flex-col items-center gap-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
         >
-          <span className="grid size-11 place-items-center rounded-full bg-black/45 backdrop-blur-xs transition-transform active:scale-90">
-            <MessageCircle className="size-5" aria-hidden="true" />
+          <span className="grid size-11 place-items-center rounded-full border border-border/65 bg-card transition-colors group-hover:bg-foreground/[0.06] dark:group-hover:bg-white/[0.08]">
+            <MessageCircle className="size-[21px]" strokeWidth={1.9} aria-hidden="true" />
           </span>
-          <span className="text-[11px] font-semibold tabular-nums drop-shadow">
+          <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
             {formatCompactCount(post.repliesCount) || "Balas"}
           </span>
         </button>
@@ -250,116 +416,53 @@ function ReelPlayerCard({
         <button
           type="button"
           onClick={() => actions.onRepost(post)}
-          aria-label="Posting ulang Klip"
+          aria-label="Posting ulang Reels"
           className={cn(
-            "flex flex-col items-center gap-0.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg",
-            post.viewerReposted && "text-emerald-300",
+            "ios-press group flex flex-col items-center gap-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl",
+            post.viewerReposted && "text-primary",
           )}
         >
-          <span className="grid size-11 place-items-center rounded-full bg-black/45 backdrop-blur-xs transition-transform active:scale-90">
-            <Repeat2 className="size-5" aria-hidden="true" />
+          <span
+            className={cn(
+              "grid size-11 place-items-center rounded-full border border-border/65 bg-card transition-colors group-hover:bg-foreground/[0.06] dark:group-hover:bg-white/[0.08]",
+              post.viewerReposted && "border-primary/35 bg-primary/10 text-primary",
+            )}
+          >
+            <Repeat2 className="size-[21px]" strokeWidth={1.9} aria-hidden="true" />
           </span>
-          <span className="text-[11px] font-semibold tabular-nums drop-shadow">
-            {formatCompactCount(post.repostsCount + post.quotesCount) || "Repost"}
+          <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+            {formatCompactCount(post.repostsCount + post.quotesCount) || "Ulang"}
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => actions.onBookmark(post)}
-          aria-label={post.viewerBookmarked ? "Hapus simpanan" : "Simpan Klip"}
-          className="grid size-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-transform active:scale-90"
+          aria-label={post.viewerBookmarked ? "Hapus simpanan" : "Simpan Reels"}
+          className="ios-press grid size-11 place-items-center rounded-full border border-border/65 bg-card text-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.08]"
         >
-          <Bookmark className={cn("size-5", post.viewerBookmarked && "fill-current")} aria-hidden="true" />
+          <Bookmark
+            className={cn("size-[19px]", post.viewerBookmarked && "fill-current")}
+            strokeWidth={1.9}
+            aria-hidden="true"
+          />
         </button>
 
         <button
           type="button"
           onClick={() => onOpenShare(post)}
-          aria-label="Bagikan Klip"
-          className="grid size-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-transform active:scale-90"
+          aria-label="Bagikan Reels"
+          className="ios-press grid size-11 place-items-center rounded-full border border-border/65 bg-card text-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.08]"
         >
-          <Send className="size-4" aria-hidden="true" />
+          <Send className="size-[18px]" strokeWidth={1.9} aria-hidden="true" />
         </button>
       </div>
-
-      {/* Bottom-left metadata + Auto-DM pill + Shoppable Product overlay */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pb-4 pt-14 pr-16 text-white">
-        <div className="pointer-events-auto space-y-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Link
-              to="/u/$handle"
-              params={{ handle: post.author.handle }}
-              className="text-sm font-bold hover:underline"
-            >
-              @{post.author.handle}
-            </Link>
-            <SocialVerificationBadge
-              tier={post.author.verificationTier}
-              label={post.author.verificationLabel}
-              size="xs"
-              inverted
-            />
-            {post.author.verifiedStore ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
-                <BadgeCheck className="size-3" aria-hidden="true" />
-                {post.author.verifiedStore.name}
-              </span>
-            ) : null}
-            {post.viewsCount > 0 ? (
-              <span className="text-[11px] tabular-nums text-white/75">
-                · {formatCompactCount(post.viewsCount)} ditonton
-              </span>
-            ) : null}
-          </div>
-
-          {post.body ? (
-            <p className="line-clamp-3 text-xs leading-relaxed text-white/95">{post.body}</p>
-          ) : null}
-
-          {post.autoDm ? (
-            <button
-              type="button"
-              onClick={() => onOpenReplies(post)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-3 py-1 text-[11px] font-bold text-slate-950 transition-opacity hover:opacity-95"
-            >
-              <Zap className="size-3.5" aria-hidden="true" />
-              <span>Balas "{post.autoDm.keyword}" untuk Auto-DM Chat</span>
-            </button>
-          ) : null}
-
-          {post.attachedCommerce ? (
-            <div className="pt-1 text-foreground">
-              <ThreadCommerceCard item={post.attachedCommerce} compact />
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Thin bottom progress bar */}
-      <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
-        <div
-          className="h-full bg-emerald-400 transition-[width] duration-150"
-          style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-        />
-      </div>
-
-      {playing ? (
-        <button
-          type="button"
-          onClick={togglePlayTap}
-          aria-label="Jeda video Klip"
-          className="sr-only"
-        >
-          <Pause className="size-4" />
-        </button>
-      ) : null}
     </article>
   );
 }
 
 /**
- * Vertical Snap-Scroll Klip feed rendered inside the `Klip` tab of Teras Ebrystore.
+ * Vertical Snap-Scroll Reels feed rendered inside the `Reels` tab of Teras Ebrystore.
  */
 export function ThreadsReelsFeed({
   items,
@@ -378,47 +481,47 @@ export function ThreadsReelsFeed({
 
   if (items.length === 0) {
     return (
-      <div className="space-y-3 px-6 py-12 text-center">
-        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-surface-selected text-primary">
-          <Film className="size-6" aria-hidden="true" />
+      <div className="px-6 py-16 text-center">
+        <span className="mx-auto grid size-12 place-items-center rounded-full border border-border/70 bg-foreground/[0.03] text-foreground dark:bg-white/[0.05]">
+          <Film className="size-5" strokeWidth={1.8} aria-hidden="true" />
         </span>
-        <h2 className="font-display text-sm font-bold text-foreground">
-          Belum ada Video Klip
+        <h2 className="mt-4 font-display text-[15px] font-semibold tracking-tight text-foreground">
+          Belum ada Video Reels
         </h2>
-        <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted-foreground">
-          Unggah video demo singkat produk digital, preview template, atau proses pengerjaan jasa
-          (MP4/WebM maks 30 MB) lengkap dengan tombol Beli & Chat langsung.
+        <p className="mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-muted-foreground [text-wrap:pretty]">
+          Unggah video vertikal singkat (MP4/WebM maks 30 MB) untuk demo produk digital atau karya
+          terbaru Anda.
         </p>
         <button
           type="button"
           onClick={onCreateReel}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-xs font-bold text-primary-foreground hover:opacity-95"
+          className="ios-press mt-5 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="size-4" aria-hidden="true" />
-          <span>Unggah Klip Pertama</span>
+          <span>Unggah Reels pertama</span>
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5 px-3 py-4 sm:px-5">
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-surface/60 px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-          <ShoppingBag className="size-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className="truncate">Demo produk digital & jasa dalam format video vertikal.</span>
-        </div>
+    <div>
+      {/* Bar kontrol minimalis tanpa banner kotak */}
+      <div className="flex items-center justify-between gap-3 border-b border-border/50 px-4 py-2.5 sm:px-5">
+        <p className="text-xs font-medium text-muted-foreground tabular-nums">
+          <span className="font-semibold text-foreground">Reels</span> · {items.length} video
+        </p>
         <button
           type="button"
           onClick={onCreateReel}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:opacity-95"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-foreground px-3.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="size-3.5" aria-hidden="true" />
-          <span>Buat Klip</span>
+          <span>Buat Reels</span>
         </button>
       </div>
 
-      <div className="space-y-5 snap-y snap-mandatory">
+      <div className="space-y-6 py-4 snap-y snap-proximity sm:px-5 sm:py-5">
         {items.map((post) => (
           <ReelPlayerCard
             key={post.id}
@@ -435,13 +538,13 @@ export function ThreadsReelsFeed({
   );
 }
 
-/** Compact inline Klip player when a video post appears inside the main Teras feed. */
+/** Compact inline Reels player when a video post appears inside the main Teras feed. */
 export function InlineReelPreview({ post }: { post: ThreadPostItem }) {
   const [muted, setMuted] = useState(true);
   if (!post.videoUrl) return null;
 
   return (
-    <div className="relative mt-2.5 max-w-[340px] overflow-hidden rounded-2xl border border-border/80 bg-black">
+    <div className="relative mt-2.5 max-w-[340px] overflow-hidden rounded-2xl border border-border/65 bg-zinc-950">
       <video
         src={post.videoUrl}
         poster={post.videoPosterUrl ?? undefined}
@@ -451,23 +554,29 @@ export function InlineReelPreview({ post }: { post: ThreadPostItem }) {
         preload="metadata"
         className="max-h-[460px] w-full object-cover"
       />
-      <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
-        <Film className="size-3 text-emerald-400" aria-hidden="true" />
-        <span>Klip</span>
+      <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">
+        <Film className="size-3" aria-hidden="true" />
+        <span>Reels</span>
         {post.videoDurationSec ? (
-          <span className="tabular-nums opacity-85">· {formatVideoDuration(post.videoDurationSec)}</span>
+          <span className="tabular-nums opacity-85">
+            · {formatVideoDuration(post.videoDurationSec)}
+          </span>
         ) : null}
       </div>
       <button
         type="button"
         onClick={() => setMuted((m) => !m)}
         aria-label={muted ? "Aktifkan suara" : "Bisukan suara"}
-        className="absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
+        className="absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
-        {muted ? <VolumeX className="size-3.5" aria-hidden="true" /> : <Volume2 className="size-3.5" aria-hidden="true" />}
+        {muted ? (
+          <VolumeX className="size-3.5" aria-hidden="true" />
+        ) : (
+          <Volume2 className="size-3.5" aria-hidden="true" />
+        )}
       </button>
       {post.attachedCommerce ? (
-        <div className="pointer-events-none absolute bottom-12 left-2.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
+        <div className="pointer-events-none absolute bottom-12 left-2.5 rounded-md bg-black/70 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white">
           {formatRupiah(
             post.attachedCommerce.kind === "product"
               ? (post.attachedCommerce.discountPrice ?? post.attachedCommerce.price)
