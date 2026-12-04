@@ -192,8 +192,13 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     // Feed starts cleanly below tabs without top wallet strip; in-feed suggestions include follow action
     expect(feedSrc).not.toContain("<TerasUtilityStrip />");
     expect(feedSrc).toContain("onFollow={(uid) => void handleFollow(uid)}");
-    // No duplicate inline composer on mobile (< md)
+    // No duplicate inline composer on mobile (< md) and clean Meta Threads monochrome composer modal
     expect(composerSrc).toContain("hidden border-b border-border/65 px-5 py-3 md:block");
+    expect(composerSrc).toContain("Utas baru");
+    expect(composerSrc).toContain("Apa yang baru?");
+    expect(composerSrc).not.toContain("<Zap");
+    expect(composerSrc).not.toContain("emerald-");
+    expect(composerSrc).not.toContain("ManyChat");
     // In-feed "Saran untuk diikuti" horizontal cards instead of fake Stories bar at top of feed
     expect(activeStripSrc).toContain("Saran untuk diikuti");
     expect(activeStripSrc).toContain("teras-avatar-rail");
@@ -215,6 +220,7 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       activeStripSrc,
       socialDrawerSrc,
       brandSrc,
+      composerSrc,
       quickCheckoutSrc,
       omniSearchSrc,
       chatContextSrc,

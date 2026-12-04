@@ -2,6 +2,12 @@
 
 ## Belum dirilis
 
+### Redesain Modal Komposer Postingan Teras (Monokrom Ala Meta Threads, Toolbar 1 Baris)
+
+- **Komposer kiriman & Klip ([thread-composer.tsx](src/components/threads/thread-composer.tsx))**: merombak `ThreadComposerModal` dari modal krem ber-toolbar 2 baris menjadi lembar monokrom bersih (`#ffffff` terang / `#0a0a0a` gelap) yang tampil sebagai *bottom sheet* penuh di mobile (`h-[88dvh] rounded-t-[24px]`) dan dialog terpusat `560px` di desktop. Mengganti header menjadi 3 kolom simetris (`Batal | Utas baru | Klip`), meringkas placeholder menjadi `"Apa yang baru?"` (termasuk pada `InlineThreadPrompt` desktop), merampingkan 5 tombol menjadi 1 baris ikon monokrom (`Foto`, `Produk/Jasa`, `Polling`, `Balasan otomatis Chat`, `Bonus gratis`), menghapus ikon `<Zap />`, warna `emerald-`, serta label `"ManyChat Bawaan"`, menyederhanakan baris `"Tambahkan ke utas"`, dan mempertegas tombol `Posting` monokrom (`bg-foreground text-background`).
+- **Verifikasi lokal (4 Des 2026)**: menambahkan guard anti-slop komposer di [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts); ESLint `0` error & `0` warning, `tsc --noEmit` `0` error, Vitest `4/4` suite (`40/40` tes) lulus penuh, nol em dash pada diff, build produksi Nitro (`NITRO_PRESET=node-server npm run build`) lulus (`styles-DKYNS1gv.css`), serta inspeksi visual Playwright Chromium pada `390px` mode terang dan gelap.
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261204-06`).
+
 ### Logo Wordmark Teras, Hamburger Menu 2-Garis & Laci Sosial Geser Kiri, serta Perbaikan Atas Feed
 
 - **Monogram & Wordmark Teras ([teras-brand.tsx](src/components/threads/teras-brand.tsx), [site-header.tsx](src/components/site-header.tsx))**: merancang ulang `TerasMark` menjadi monogram geometris huruf `T` beratap lengkung teras 1 warna monokrom (menggantikan 3 garis lama yang menyerupai ikon filter), menambahkan lockup `TerasWordmark` (`[TerasMark] Teras`, font `Sora` bold ketat) di tengah top bar mobile Teras, dan memakai ikon menu 2-garis asimetris `SocialMenuIcon` ala Meta Threads di sisi kiri.

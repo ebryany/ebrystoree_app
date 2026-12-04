@@ -4,16 +4,17 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   AtSign,
   BarChart3,
+  Check,
   Film,
   Gift,
   Globe,
   ImagePlus,
   Loader2,
+  MessagesSquare,
   Plus,
   ShoppingBag,
   Users,
   X,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -110,20 +111,20 @@ const POLICY_OPTIONS: Array<{
   shortLabel: string;
   icon: typeof Globe;
 }> = [
-    { value: "everyone", label: "Siapa saja bisa membalas", shortLabel: "Semua orang", icon: Globe },
-    {
-      value: "followers",
-      label: "Hanya pengikut Anda yang bisa membalas",
-      shortLabel: "Pengikut",
-      icon: Users,
-    },
-    {
-      value: "mentioned",
-      label: "Hanya akun yang disebut (@) yang bisa membalas",
-      shortLabel: "Yang disebut",
-      icon: AtSign,
-    },
-  ];
+  { value: "everyone", label: "Siapa saja bisa membalas", shortLabel: "Semua orang", icon: Globe },
+  {
+    value: "followers",
+    label: "Hanya pengikut Anda yang bisa membalas",
+    shortLabel: "Pengikut",
+    icon: Users,
+  },
+  {
+    value: "mentioned",
+    label: "Hanya akun yang disebut (@) yang bisa membalas",
+    shortLabel: "Yang disebut",
+    icon: AtSign,
+  },
+];
 
 /**
  * Iconic top-of-feed Threads inline prompt ("Apa yang baru?") + 1-tap Reel & Produk shortcuts.
@@ -150,33 +151,33 @@ export function InlineThreadPrompt({
         <button
           type="button"
           onClick={onOpenCompose}
-          className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-1 text-left text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[14.5px]"
+          className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-1 text-left text-[14.5px] text-muted-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="truncate">Bagikan pembaruan, karya, atau ulasan...</span>
+          <span className="truncate">Apa yang baru?</span>
         </button>
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenReel}
             aria-label="Buat Video Klip"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/65 bg-transparent px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
-            <Film className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <Film className="size-3.5" aria-hidden="true" />
             <span>Klip</span>
           </button>
           <button
             type="button"
             onClick={onOpenWithCommerce}
             aria-label="Posting dengan produk atau jasa"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full border border-border/65 bg-transparent px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
           >
-            <ShoppingBag className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <ShoppingBag className="size-3.5" aria-hidden="true" />
             <span>Produk</span>
           </button>
           <button
             type="button"
             onClick={onOpenCompose}
-            className="ios-press min-h-10 shrink-0 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+            className="ios-press inline-flex h-9 shrink-0 items-center rounded-full border border-border/75 bg-transparent px-4 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Posting
           </button>
@@ -191,7 +192,7 @@ export function InlineThreadPrompt({
  * - Mode Utas (chain up to 5) or Mode Video Reel (direct signed upload MP4/WebM <= 30 MB)
  * - Attach Produk Digital / Jasa Seller
  * - Interactive Poll (2-4 options)
- * - Auto-DM Kata Kunci (ManyChat native -> sends product card & message into Chat!)
+ * - Auto-DM Kata Kunci (otomatis mengirim kartu produk & pesan ke Chat)
  * - Freebie Lead-Magnet Lock (follow creator to unlock free resource link!)
  */
 export function ThreadComposerModal({
@@ -471,54 +472,62 @@ export function ThreadComposerModal({
   const modalTitle = replyTo
     ? `Balas @${replyTo.author.handle}`
     : quotePost
-      ? "Kutip Kiriman"
+      ? "Kutip utas"
       : postKind === "reel"
-        ? "Video Klip Baru"
-        : "Kiriman Teras Baru";
+        ? "Klip baru"
+        : "Utas baru";
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="flex max-h-[92dvh] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl p-0">
-          <DialogHeader className="shrink-0 border-b border-border px-5 py-3">
-            <div className="flex items-center justify-between gap-2 pr-6">
-              <DialogTitle className="font-display text-base font-bold">{modalTitle}</DialogTitle>
-              {!replyTo && !quotePost ? (
-                <div className="inline-flex rounded-full border border-border bg-surface p-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setPostKind("thread")}
-                    className={cn(
-                      "rounded-full px-3 py-1 font-semibold transition-colors",
-                      postKind === "thread"
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Kiriman
-                  </button>
+        <DialogContent className="bottom-0 left-0 right-0 top-auto flex h-[88dvh] max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[24px] rounded-b-none border-x-0 border-b-0 border-t border-border/55 bg-white p-0 text-foreground shadow-2xl dark:bg-[#0a0a0a] [&>button]:hidden sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:h-auto sm:max-h-[86dvh] sm:max-w-[560px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[24px] sm:border sm:border-border/55">
+          {/* Mobile sheet grabber */}
+          <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
+            <span className="h-1 w-9 rounded-full bg-foreground/15" />
+          </div>
+
+          <DialogHeader className="shrink-0 space-y-0 border-b border-border/45 px-3.5 py-2.5 sm:px-5 sm:py-3">
+            <div className="grid grid-cols-[76px_minmax(0,1fr)_76px] items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="ios-press inline-flex min-h-9 w-fit items-center rounded-lg px-1 text-[15px] font-normal text-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Batal
+              </button>
+
+              <DialogTitle className="truncate text-center font-display text-[15.5px] font-bold tracking-[-0.015em] text-foreground">
+                {modalTitle}
+              </DialogTitle>
+
+              <div className="flex justify-end">
+                {!replyTo && !quotePost ? (
                   <button
                     type="button"
                     onClick={() => {
-                      setPostKind("reel");
-                      setSegments((prev) => [prev[0]]);
+                      if (postKind === "thread") {
+                        setPostKind("reel");
+                        setSegments((prev) => [prev[0]]);
+                      } else {
+                        setPostKind("thread");
+                      }
                     }}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold transition-colors",
+                      "ios-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       postKind === "reel"
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground",
+                        ? "bg-foreground text-background"
+                        : "bg-foreground/[0.06] text-foreground/85 hover:bg-foreground/[0.11] hover:text-foreground dark:bg-white/[0.09]",
                     )}
                   >
-                    <Film className="size-3" aria-hidden="true" />
-                    <span>Klip</span>
+                    <Film className="size-3.5" aria-hidden="true" />
+                    <span>{postKind === "reel" ? "Utas" : "Klip"}</span>
                   </button>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
             </div>
             <DialogDescription className="sr-only">
-              Tulis kiriman atau unggah video Klip, tambahkan polling, auto-DM kata kunci, file
-              gratis, atau tautkan produk digital dan jasa Ebrystore.
+              Tulis kiriman atau unggah video Klip, tambahkan polling, balasan otomatis Chat, tautan
+              bonus gratis, atau lampirkan produk digital dan jasa Ebrystore.
             </DialogDescription>
           </DialogHeader>
 
@@ -545,10 +554,10 @@ export function ThreadComposerModal({
           />
 
           <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 space-y-1 overflow-y-auto overscroll-contain px-5 py-4">
+            <div className="flex-1 space-y-1 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-5 sm:py-4">
               {/* Parent preview when replying */}
               {replyTo ? (
-                <div className="grid grid-cols-[42px_minmax(0,1fr)] gap-3 pb-3">
+                <div className="grid grid-cols-[36px_minmax(0,1fr)] gap-2.5 pb-2.5 sm:grid-cols-[40px_minmax(0,1fr)] sm:gap-3">
                   <div className="flex flex-col items-center">
                     <AuthorAvatar
                       displayName={replyTo.author.displayName}
@@ -556,13 +565,15 @@ export function ThreadComposerModal({
                       size="md"
                     />
                     <span
-                      className="mt-2 min-h-6 w-[2px] flex-1 rounded-full bg-border"
+                      className="mt-1.5 min-h-5 w-[1.5px] flex-1 rounded-full bg-border/65"
                       aria-hidden="true"
                     />
                   </div>
-                  <div className="min-w-0 pb-2">
-                    <p className="text-sm font-bold text-foreground">{replyTo.author.handle}</p>
-                    <p className="mt-0.5 whitespace-pre-line break-words text-sm text-foreground/90">
+                  <div className="min-w-0 pb-1.5">
+                    <p className="text-[14.5px] font-semibold text-foreground">
+                      {replyTo.author.handle}
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-line break-words text-[14.5px] leading-[1.42] text-foreground/85">
                       {replyTo.body}
                     </p>
                   </div>
@@ -577,7 +588,10 @@ export function ThreadComposerModal({
                 const remaining = THREAD_MAX_CHARS - seg.body.length;
 
                 return (
-                  <div key={seg.key} className="grid grid-cols-[42px_minmax(0,1fr)] gap-3">
+                  <div
+                    key={seg.key}
+                    className="grid grid-cols-[36px_minmax(0,1fr)] gap-2.5 sm:grid-cols-[40px_minmax(0,1fr)] sm:gap-3"
+                  >
                     <div className="flex flex-col items-center">
                       <AuthorAvatar
                         displayName={me?.displayName ?? "Anda"}
@@ -586,25 +600,25 @@ export function ThreadComposerModal({
                       />
                       {showRail ? (
                         <span
-                          className="mt-2 min-h-6 w-[2px] flex-1 rounded-full bg-border"
+                          className="mt-1.5 min-h-5 w-[1.5px] flex-1 rounded-full bg-border/65"
                           aria-hidden="true"
                         />
                       ) : null}
                     </div>
 
-                    <div className="min-w-0 pb-4">
+                    <div className="min-w-0 pb-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-bold text-foreground">
+                        <span className="truncate text-[14.5px] font-semibold leading-snug tracking-[-0.012em] text-foreground">
                           {me?.handle ?? "anda"}
                         </span>
                         <div className="flex items-center gap-2">
                           {seg.body.length > 0 ? (
                             <span
                               className={cn(
-                                "font-mono text-[11px] tabular-nums",
+                                "font-mono text-[11.5px] tabular-nums",
                                 remaining < 40
                                   ? "font-semibold text-destructive"
-                                  : "text-muted-foreground",
+                                  : "text-muted-foreground/75",
                               )}
                             >
                               {remaining}
@@ -617,7 +631,7 @@ export function ThreadComposerModal({
                                 setSegments((prev) => prev.filter((item) => item.key !== seg.key))
                               }
                               aria-label={`Hapus segmen utas ${idx + 1}`}
-                              className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-surface hover:text-foreground"
+                              className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
                             >
                               <X className="size-3.5" aria-hidden="true" />
                             </button>
@@ -641,23 +655,23 @@ export function ThreadComposerModal({
                         placeholder={
                           replyTo
                             ? replyTo.autoDm
-                              ? `Ketik "${replyTo.autoDm.keyword}" untuk Auto-DM atau balas @${replyTo.author.handle}...`
+                              ? `Ketik "${replyTo.autoDm.keyword}" atau balas @${replyTo.author.handle}...`
                               : `Balas @${replyTo.author.handle}...`
                             : postKind === "reel"
-                              ? "Tulis caption Klip, jelaskan demo produk digital Anda, pakai #hashtag..."
+                              ? "Tulis keterangan Klip..."
                               : idx === 0
-                                ? "Ada kabar, review produk, atau karya baru hari ini? Pakai #hashtag..."
-                                : "Lanjutkan kiriman ini..."
+                                ? "Apa yang baru?"
+                                : "Tulis lanjutan..."
                         }
                         aria-label={`Isi kiriman ${idx + 1}`}
-                        className="threads-textarea mt-1 resize-none bg-transparent text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+                        className="threads-textarea mt-0.5 resize-none bg-transparent text-[15px] leading-[1.45] text-foreground outline-none placeholder:text-muted-foreground/70"
                       />
 
                       {/* Klip Video Uploader / Preview */}
                       {idx === 0 && postKind === "reel" ? (
-                        <div className="mt-2.5">
+                        <div className="mt-2">
                           {videoUrl ? (
-                            <div className="relative max-w-[260px] overflow-hidden rounded-2xl border border-border bg-black">
+                            <div className="relative max-w-[260px] overflow-hidden rounded-2xl border border-border/60 bg-black">
                               <video
                                 src={videoUrl}
                                 controls
@@ -682,12 +696,12 @@ export function ThreadComposerModal({
                               type="button"
                               disabled={uploadingVideo}
                               onClick={() => videoInputRef.current?.click()}
-                              className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-surface/60 px-4 py-7 text-center transition-colors hover:border-primary/60 hover:bg-surface disabled:opacity-60"
+                              className="flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border/80 bg-zinc-50/75 px-4 py-6 text-center transition-colors hover:border-foreground/35 hover:bg-zinc-100/70 disabled:opacity-60 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
                             >
                               {uploadingVideo ? (
                                 <>
                                   <Loader2
-                                    className="size-6 animate-spin text-primary"
+                                    className="size-5 animate-spin text-foreground"
                                     aria-hidden="true"
                                   />
                                   <span className="text-xs font-semibold text-foreground">
@@ -696,12 +710,12 @@ export function ThreadComposerModal({
                                 </>
                               ) : (
                                 <>
-                                  <Film className="size-6 text-accent" aria-hidden="true" />
-                                  <span className="text-xs font-semibold text-foreground">
-                                    Pilih video pendek (MP4 / WebM, maks 30 MB)
+                                  <Film className="size-5 text-foreground/75" aria-hidden="true" />
+                                  <span className="text-[13px] font-semibold text-foreground">
+                                    Pilih video pendek (MP4 / WebM)
                                   </span>
-                                  <span className="text-[11px] text-muted-foreground">
-                                    Rasio vertikal 9:16 paling ideal untuk demo produk digital
+                                  <span className="text-[11.5px] text-muted-foreground">
+                                    Maksimal 30 MB · ideal vertikal 9:16
                                   </span>
                                 </>
                               )}
@@ -712,11 +726,11 @@ export function ThreadComposerModal({
 
                       {/* Image previews */}
                       {postKind === "thread" && seg.media.length > 0 ? (
-                        <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                        <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                           {seg.media.map((m, mIdx) => (
                             <div
                               key={`${m.url}-${mIdx}`}
-                              className="relative size-28 shrink-0 overflow-hidden rounded-xl border border-border bg-surface"
+                              className="relative size-28 shrink-0 overflow-hidden rounded-xl border border-border/55 bg-zinc-100 dark:bg-zinc-900"
                             >
                               <img
                                 src={optimizedMediaUrl(m.url, 360)}
@@ -730,15 +744,15 @@ export function ThreadComposerModal({
                                     prev.map((item) =>
                                       item.key === seg.key
                                         ? {
-                                          ...item,
-                                          media: item.media.filter((_, i) => i !== mIdx),
-                                        }
+                                            ...item,
+                                            media: item.media.filter((_, i) => i !== mIdx),
+                                          }
                                         : item,
                                     ),
                                   )
                                 }
                                 aria-label="Hapus gambar"
-                                className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/70 text-white hover:bg-black"
+                                className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-black/70 text-white hover:bg-black"
                               >
                                 <X className="size-3.5" aria-hidden="true" />
                               </button>
@@ -764,18 +778,21 @@ export function ThreadComposerModal({
                         </div>
                       ) : null}
 
-                      {/* Interactive Poll Builder (first segment only) */}
+                      {/* Interactive Poll Builder (monochrome editorial panel) */}
                       {idx === 0 && pollOpen ? (
-                        <div className="mt-2.5 space-y-2 rounded-2xl border border-border bg-surface/60 p-3">
+                        <div className="mt-2.5 space-y-2 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
                           <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                              <BarChart3 className="size-3.5 text-accent" aria-hidden="true" />
-                              Polling (24 jam)
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <BarChart3
+                                className="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              Polling 24 jam
                             </span>
                             <button
                               type="button"
                               onClick={() => setPollOpen(false)}
-                              className="text-xs text-muted-foreground hover:text-foreground"
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
                             >
                               Hapus
                             </button>
@@ -793,7 +810,7 @@ export function ThreadComposerModal({
                                   );
                                 }}
                                 placeholder={`Pilihan ${oIdx + 1}`}
-                                className="h-9 flex-1 rounded-xl border border-border bg-background px-3 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="h-9 flex-1 rounded-xl border border-border/70 bg-white px-3 text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
                               />
                               {pollOptions.length > 2 ? (
                                 <button
@@ -802,7 +819,7 @@ export function ThreadComposerModal({
                                     setPollOptions((prev) => prev.filter((_, i) => i !== oIdx))
                                   }
                                   aria-label={`Hapus pilihan ${oIdx + 1}`}
-                                  className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                                  className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06]"
                                 >
                                   <X className="size-3.5" />
                                 </button>
@@ -813,7 +830,7 @@ export function ThreadComposerModal({
                             <button
                               type="button"
                               onClick={() => setPollOptions((prev) => [...prev, ""])}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-foreground/80 hover:text-foreground"
                             >
                               <Plus className="size-3.5" aria-hidden="true" />
                               Tambah pilihan
@@ -822,18 +839,21 @@ export function ThreadComposerModal({
                         </div>
                       ) : null}
 
-                      {/* Auto-DM Keyword Trigger Builder (first segment, root posts only) */}
+                      {/* Auto-DM Keyword Trigger Builder (clean monochrome panel, zero emerald/Zap) */}
                       {idx === 0 && !replyTo && autoDmOpen ? (
-                        <div className="mt-2.5 space-y-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/8 p-3">
+                        <div className="mt-2.5 space-y-2 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
                           <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                              <Zap className="size-3.5" aria-hidden="true" />
-                              Auto-DM Kata Kunci (ManyChat Bawaan)
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <MessagesSquare
+                                className="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              Balasan otomatis Chat
                             </span>
                             <button
                               type="button"
                               onClick={() => setAutoDmOpen(false)}
-                              className="text-xs text-muted-foreground hover:text-foreground"
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
                             >
                               Hapus
                             </button>
@@ -844,31 +864,31 @@ export function ThreadComposerModal({
                             value={autoDmKeyword}
                             onChange={(e) => setAutoDmKeyword(e.target.value)}
                             placeholder="Kata kunci pemicu, mis. MAU atau TEMPLATE"
-                            className="h-9 w-full rounded-xl border border-border bg-background px-3 font-mono text-xs uppercase text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 font-mono text-xs uppercase text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
                           />
                           <textarea
                             rows={2}
                             maxLength={500}
                             value={autoDmMessage}
                             onChange={(e) => setAutoDmMessage(e.target.value)}
-                            placeholder="Pesan balasan yang otomatis dikirim ke Chat (+ kartu produk jika ditautkan)..."
-                            className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            placeholder="Pesan otomatis ke Chat saat ada yang membalas kata kunci..."
+                            className="w-full resize-none rounded-xl border border-border/70 bg-white px-3 py-2 text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
                           />
                         </div>
                       ) : null}
 
-                      {/* Freebie Lead Magnet Lock Builder */}
+                      {/* Freebie Lead Magnet Lock Builder (clean monochrome panel) */}
                       {idx === 0 && !replyTo && freebieOpen ? (
-                        <div className="mt-2.5 space-y-2 rounded-2xl border border-accent/35 bg-accent/8 p-3">
+                        <div className="mt-2.5 space-y-2 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
                           <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-accent">
-                              <Gift className="size-3.5" aria-hidden="true" />
-                              Bonus Gratis (Buka setelah Ikuti)
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <Gift className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                              Tautan bonus gratis (khusus pengikut)
                             </span>
                             <button
                               type="button"
                               onClick={() => setFreebieOpen(false)}
-                              className="text-xs text-muted-foreground hover:text-foreground"
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
                             >
                               Hapus
                             </button>
@@ -878,8 +898,8 @@ export function ThreadComposerModal({
                             maxLength={120}
                             value={freebieTitle}
                             onChange={(e) => setFreebieTitle(e.target.value)}
-                            placeholder="Judul bonus, mis. Template Notion Keuangan (Gratis)"
-                            className="h-9 w-full rounded-xl border border-border bg-background px-3 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            placeholder="Judul bonus, mis. Template Notion Keuangan"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
                           />
                           <input
                             type="url"
@@ -887,21 +907,21 @@ export function ThreadComposerModal({
                             value={freebieUrl}
                             onChange={(e) => setFreebieUrl(e.target.value)}
                             placeholder="https://... (tautan file atau halaman bonus)"
-                            className="h-9 w-full rounded-xl border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 font-mono text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
                           />
                         </div>
                       ) : null}
 
                       {/* Quote card preview */}
                       {idx === 0 && quotePost ? (
-                        <div className="mt-2.5 rounded-2xl border border-border/90 bg-surface/60 p-3">
+                        <div className="mt-2.5 rounded-2xl border border-border/60 bg-zinc-50/75 p-3 dark:bg-white/[0.03]">
                           <div className="flex items-center gap-2">
                             <AuthorAvatar
                               displayName={quotePost.author.displayName}
                               avatarUrl={quotePost.author.avatarUrl}
                               size="sm"
                             />
-                            <span className="text-xs font-bold text-foreground">
+                            <span className="text-xs font-semibold text-foreground">
                               {quotePost.author.handle}
                             </span>
                           </div>
@@ -913,8 +933,8 @@ export function ThreadComposerModal({
                         </div>
                       ) : null}
 
-                      {/* Attachment & Interactive Creator Toolbar */}
-                      <div className="mt-2 flex flex-wrap items-center gap-1">
+                      {/* Single-row crisp monochrome icon toolbar ala Meta Threads */}
+                      <div className="-ml-1.5 mt-1.5 flex items-center gap-0.5">
                         {postKind === "thread" ? (
                           <button
                             type="button"
@@ -925,15 +945,24 @@ export function ThreadComposerModal({
                               activeUploadKeyRef.current = seg.key;
                               fileInputRef.current?.click();
                             }}
-                            aria-label="Tambah gambar"
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-45"
+                            aria-label="Tambah foto"
+                            title="Foto"
+                            className={cn(
+                              "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35",
+                              seg.media.length > 0
+                                ? "bg-foreground/[0.08] text-foreground"
+                                : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                            )}
                           >
                             {uploadingSegKey === seg.key ? (
-                              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                              <Loader2 className="size-[19px] animate-spin" aria-hidden="true" />
                             ) : (
-                              <ImagePlus className="size-4" aria-hidden="true" />
+                              <ImagePlus
+                                className="size-[19px]"
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                              />
                             )}
-                            <span>Foto</span>
                           </button>
                         ) : null}
 
@@ -941,10 +970,19 @@ export function ThreadComposerModal({
                           type="button"
                           onClick={() => setCommercePickerKey(seg.key)}
                           aria-label="Tautkan produk atau jasa Ebrystore"
-                          className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+                          title="Produk atau jasa"
+                          className={cn(
+                            "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            seg.commerce
+                              ? "bg-foreground/[0.08] text-foreground"
+                              : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                          )}
                         >
-                          <ShoppingBag className="size-4 text-accent" aria-hidden="true" />
-                          <span>Produk</span>
+                          <ShoppingBag
+                            className="size-[19px]"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
                         </button>
 
                         {idx === 0 && !replyTo ? (
@@ -952,43 +990,57 @@ export function ThreadComposerModal({
                             <button
                               type="button"
                               onClick={() => setPollOpen((v) => !v)}
+                              aria-label="Buat polling"
+                              aria-pressed={pollOpen}
+                              title="Polling"
                               className={cn(
-                                "inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors",
+                                "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 pollOpen
-                                  ? "bg-surface-selected text-foreground"
-                                  : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                                  ? "bg-foreground/[0.08] text-foreground"
+                                  : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
                               )}
                             >
-                              <BarChart3 className="size-4" aria-hidden="true" />
-                              <span>Polling</span>
+                              <BarChart3
+                                className="size-[19px]"
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                              />
                             </button>
 
                             <button
                               type="button"
                               onClick={() => setAutoDmOpen((v) => !v)}
+                              aria-label="Balasan otomatis Chat"
+                              aria-pressed={autoDmOpen}
+                              title="Balasan otomatis Chat"
                               className={cn(
-                                "inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors",
+                                "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 autoDmOpen
-                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                  : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                                  ? "bg-foreground/[0.08] text-foreground"
+                                  : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
                               )}
                             >
-                              <Zap className="size-4" aria-hidden="true" />
-                              <span>Auto-DM</span>
+                              <MessagesSquare
+                                className="size-[19px]"
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                              />
                             </button>
 
                             <button
                               type="button"
                               onClick={() => setFreebieOpen((v) => !v)}
+                              aria-label="Tambah tautan bonus gratis"
+                              aria-pressed={freebieOpen}
+                              title="Bonus gratis"
                               className={cn(
-                                "inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors",
+                                "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 freebieOpen
-                                  ? "bg-accent/15 text-accent"
-                                  : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                                  ? "bg-foreground/[0.08] text-foreground"
+                                  : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
                               )}
                             >
-                              <Gift className="size-4" aria-hidden="true" />
-                              <span>Bonus</span>
+                              <Gift className="size-[19px]" strokeWidth={1.8} aria-hidden="true" />
                             </button>
                           </>
                         ) : null}
@@ -1000,8 +1052,8 @@ export function ThreadComposerModal({
 
               {/* Multi-post thread chain trigger */}
               {postKind === "thread" && segments.length < THREAD_MAX_CHAIN ? (
-                <div className="grid grid-cols-[42px_minmax(0,1fr)] items-center gap-3">
-                  <div className="flex justify-center opacity-55">
+                <div className="grid grid-cols-[36px_minmax(0,1fr)] items-center gap-2.5 sm:grid-cols-[40px_minmax(0,1fr)] sm:gap-3">
+                  <div className="flex justify-center opacity-45">
                     <AuthorAvatar
                       displayName={me?.displayName ?? "Anda"}
                       avatarUrl={me?.avatarUrl ?? null}
@@ -1016,26 +1068,26 @@ export function ThreadComposerModal({
                       !segments[segments.length - 1].commerce
                     }
                     onClick={() => setSegments((prev) => [...prev, createEmptySegment()])}
-                    className="inline-flex min-h-9 w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                    className="inline-flex min-h-8 w-fit items-center text-[13.5px] font-normal text-muted-foreground/85 transition-colors hover:text-foreground disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
                   >
-                    <Plus className="size-3.5" aria-hidden="true" />
                     <span>
-                      Tambahkan ke utas ({segments.length}/{THREAD_MAX_CHAIN})
+                      {segments.length > 1
+                        ? `Tambahkan ke utas (${segments.length}/${THREAD_MAX_CHAIN})`
+                        : "Tambahkan ke utas"}
                     </span>
                   </button>
                 </div>
               ) : null}
             </div>
 
-            {/* Sticky footer */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-card px-5 py-3">
+            {/* Sticky footer ala Meta Threads */}
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border/45 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] dark:bg-[#0a0a0a] sm:px-5">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-9 items-center rounded-lg px-1 text-[13px] font-normal text-muted-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <activePolicy.icon className="size-3.5" aria-hidden="true" />
                     <span>{activePolicy.shortLabel} bisa membalas</span>
                   </button>
                 </DropdownMenuTrigger>
@@ -1043,11 +1095,16 @@ export function ThreadComposerModal({
                   {POLICY_OPTIONS.map((opt) => (
                     <DropdownMenuItem
                       key={opt.value}
-                      className="min-h-10 gap-2.5 rounded-xl text-xs"
+                      className="min-h-10 justify-between gap-2.5 rounded-xl text-xs"
                       onSelect={() => setReplyPolicy(opt.value)}
                     >
-                      <opt.icon className="size-4 shrink-0" />
-                      <span>{opt.label}</span>
+                      <span className="inline-flex items-center gap-2.5">
+                        <opt.icon className="size-4 shrink-0 text-muted-foreground" />
+                        <span>{opt.label}</span>
+                      </span>
+                      {replyPolicy === opt.value ? (
+                        <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" />
+                      ) : null}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -1056,10 +1113,12 @@ export function ThreadComposerModal({
               <button
                 type="submit"
                 disabled={!canPublish}
-                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {submitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                <span>{postKind === "reel" ? "Terbitkan Klip" : "Posting"}</span>
+                {submitting ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : null}
+                <span>{postKind === "reel" ? "Terbitkan" : "Posting"}</span>
               </button>
             </div>
           </form>
