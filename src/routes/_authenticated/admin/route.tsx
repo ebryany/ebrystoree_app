@@ -206,7 +206,6 @@ function AdminLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [deniedRefId, setDeniedRefId] = useState<string | null>(null);
   const reportedRef = useRef<string | null>(null);
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["my-access"],
@@ -224,11 +223,7 @@ function AdminLayout() {
     if (isPending || error || !data || canEnter) return;
     if (reportedRef.current === pathname) return;
     reportedRef.current = pathname;
-    void reportDenied({ data: { area: "admin", route: pathname } })
-      .then((res) => {
-        if (res?.requestId) setDeniedRefId(res.requestId);
-      })
-      .catch(() => { });
+    void reportDenied({ data: { area: "admin", route: pathname } }).catch(() => {});
   }, [isPending, error, data, canEnter, pathname, reportDenied]);
 
   async function handleSignOut() {
@@ -256,23 +251,21 @@ function AdminLayout() {
     );
   }
 
-  if (error || !canEnter) {
+  if (error) {
     return (
       <SecurityErrorView
-        variant="card"
-        status={error ? 500 : 403}
-        title={error ? "Gagal memeriksa akses" : "Akses ke area admin dibatasi"}
-        description={
-          error
-            ? "Izin akses belum dapat dimuat. Silakan coba beberapa saat lagi atau kembali ke akun Anda."
-            : "Halaman administrasi hanya tersedia bagi akun dengan hak akses yang sesuai."
-        }
-        requestId={deniedRefId}
-        onRetry={error ? () => void refetch() : null}
+        status={500}
+        title="Gagal memeriksa akses."
+        description="Izin akses belum dapat dimuat saat ini. Muat ulang halaman atau kembali ke akun Anda."
+        onRetry={() => void refetch()}
         backTo="/dashboard"
         backLabel="Kembali ke akun saya"
       />
     );
+  }
+
+  if (!canEnter) {
+    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
   }
 
   const roleLabel = data.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ") || "Tanpa peran";

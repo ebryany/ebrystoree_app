@@ -341,7 +341,7 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
           className={cn(isAdmin && "rounded-xl py-8")}
           icon={Lock}
           title="Akses pengerjaan dibutuhkan"
-          description="Akun Anda belum memiliki izin orders.fulfill. Hubungi super admin untuk mendapatkan peran operator."
+          description="Akun Anda belum memiliki akses pengerjaan. Hubungi administrator untuk penugasan peran operator."
         />
       ) : !items.length ? (
         <EmptyState

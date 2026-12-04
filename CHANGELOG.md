@@ -2,6 +2,13 @@
 
 ## Belum dirilis
 
+### Halaman Penolakan Akses Dashboard Memakai Halaman 404 Ilustrasi (Tanpa Kartu 403)
+
+- **Komponen error ([security-error-page.tsx](src/components/security-error-page.tsx), [error-page.ts](src/lib/error-page.ts))**: menghapus kartu `403 · Ebrystore Security` (ikon pastel, kotak `Waktu Kejadian`) dan menyatukan seluruh status (`401`, `403`, `404`, `429`, `500`) ke desain ilustrasi dua kolom (kotak susu hilang, angka besar, tautan `Kembali ke beranda`). Status `403` ditampilkan ke publik sebagai `404` agar keberadaan rute admin tidak terbuka.
+- **Guard rute ([route.tsx](src/routes/_authenticated/route.tsx), [admin/route.tsx](src/routes/_authenticated/admin/route.tsx), [see/_dashboard/route.tsx](src/routes/see/_dashboard/route.tsx), [socialadmin/route.tsx](src/routes/see/as/socialadmin/route.tsx), [operator.tsx](src/routes/_authenticated/operator.tsx))**: tamu atau akun tanpa izin yang membuka `/admin/*`, `/see/*`, `/see/as/socialadmin/*`, atau `/operator/*` melihat halaman 404 penuh, sementara pencatatan `reportUnauthorizedRouteAccess` ke `security_events` tetap berjalan. Menambahkan guard izin pada `/operator/*` dan menghapus nama izin mentah `orders.fulfill` dari teks UI ([workspace.tsx](src/components/fulfillment/workspace.tsx)). Memperbaiki pembacaan rute dengan `resolvedLocation` agar tombol `Kembali ke beranda` mendarat di `/` dan tidak terbajak ke `/auth`.
+- **Verifikasi lokal (4 Des 2026)**: memperluas [api-security-monitoring.test.ts](src/lib/__tests__/api-security-monitoring.test.ts) dan [route-fallback.test.tsx](src/components/route-fallback.test.tsx); ESLint `0` error, `tsc --noEmit` `0` error, Vitest `3/3` suite (`59/59` tes) lulus, `git diff --check` bersih, nol em dash, build Nitro lulus, serta klik-through Playwright pada `1440x900` dan `390x844` (`0` console/page error, `0` overflow, tamu ke `/dashboard` tetap diarahkan ke `/auth`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261204-02`).
+
 ### Penyelarasan UI/UX Portal Login Admin (`/as/feb/auth/admin`) dengan Halaman Login Utama (`/auth`)
 
 - **Panggung WebGL 3D & Komponen Autentikasi ([ebry-auth-3d.tsx](src/components/auth/ebry-auth-3d.tsx), [as.feb.auth.admin.tsx](src/routes/as.feb.auth.admin.tsx), [auth-page.test.tsx](src/components/auth/auth-page.test.tsx))**:

@@ -30,7 +30,9 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthenticatedLayout() {
   const { session, loading } = useSession();
   const navigate = useNavigate();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathname = useRouterState({
+    select: (s) => (s.resolvedLocation ?? s.location).pathname,
+  });
   const adminArea = isAdminPath(pathname);
 
   useEffect(() => {
@@ -47,16 +49,7 @@ function AuthenticatedLayout() {
 
   if (!session) {
     if (adminArea) {
-      return (
-        <SecurityErrorView
-          variant="card"
-          status={403}
-          title="Akses ke area admin dibatasi"
-          description="Halaman administrasi hanya tersedia bagi akun yang terautentikasi melalui portal khusus admin."
-          backTo="/"
-          backLabel="Kembali ke beranda"
-        />
-      );
+      return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
     }
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">

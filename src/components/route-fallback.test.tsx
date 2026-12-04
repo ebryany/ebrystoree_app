@@ -296,12 +296,14 @@ describe("router dan fallback", () => {
   it("server HTML tetap standalone dan accessible", () => {
     const html = renderErrorPage();
     expect(html).toContain('<html lang="id">');
-    expect(html).toContain('<main class="card">');
+    expect(html).toContain("<main>");
+    expect(html).toContain('viewBox="0 0 320 250"');
     expect(html).toContain('name="robots" content="noindex"');
     expect(html).toContain("min-height: 44px");
     expect(html).toContain(":focus-visible");
     expect(html).toContain('onclick="location.reload()"');
     expect(html).toContain('href="/"');
+    expect(html).not.toContain('class="badge"');
     expect(html).not.toMatch(/<script|react|supabase|This page didn't load/);
   });
 });

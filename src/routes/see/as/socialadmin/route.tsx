@@ -192,7 +192,6 @@ function SocialAdminLayout() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [deniedRefId, setDeniedRefId] = useState<string | null>(null);
   const reportedRef = useRef<string | null>(null);
   const badgeMarkedRef = useRef(false);
 
@@ -227,11 +226,7 @@ function SocialAdminLayout() {
     }
     if (reportedRef.current === pathname) return;
     reportedRef.current = pathname;
-    void reportDenied({ data: { area: "social_admin", route: pathname } })
-      .then((res) => {
-        if (res?.requestId) setDeniedRefId(res.requestId);
-      })
-      .catch(() => {});
+    void reportDenied({ data: { area: "social_admin", route: pathname } }).catch(() => {});
   }, [
     sessionLoading,
     session,
@@ -274,27 +269,21 @@ function SocialAdminLayout() {
     );
   }
 
-  if (!session || accessQuery.error || !access || !canEnter) {
+  if (accessQuery.error) {
     return (
       <SecurityErrorView
-        variant="card"
-        status={accessQuery.error ? 500 : 403}
-        title={
-          accessQuery.error
-            ? "Gagal memeriksa otorisasi"
-            : "Akses dibatasi khusus Super Administrator"
-        }
-        description={
-          accessQuery.error
-            ? "Status izin belum dapat dimuat saat ini. Coba lagi beberapa saat."
-            : "Dashboard Social Media Command Center hanya dapat diakses oleh akun Super Administrator dengan sesi portal admin terverifikasi."
-        }
-        requestId={deniedRefId}
-        onRetry={accessQuery.error ? () => void accessQuery.refetch() : null}
+        status={500}
+        title="Gagal memeriksa otorisasi."
+        description="Status izin belum dapat dimuat saat ini. Coba lagi beberapa saat."
+        onRetry={() => void accessQuery.refetch()}
         backTo="/dashboard"
         backLabel="Kembali ke beranda"
       />
     );
+  }
+
+  if (!session || !access || !canEnter) {
+    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
   }
 
   const overviewData =

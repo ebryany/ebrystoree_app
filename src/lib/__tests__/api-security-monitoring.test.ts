@@ -82,16 +82,37 @@ describe("Branded Security Error Pages & Zero Leakage", () => {
       .split("export function ForbiddenState")[1]
       .split("export function AdminLoading")[0];
     expect(forbiddenBlock).not.toContain("{permission}");
-    expect(forbiddenBlock).not.toContain('permission ?');
+    expect(forbiddenBlock).not.toContain("permission ?");
 
     const adminRouteSrc = readFileSync("src/routes/_authenticated/admin/route.tsx", "utf8");
     expect(adminRouteSrc).not.toContain("<code>admin.dashboard.view</code>");
     expect(adminRouteSrc).toContain("SecurityErrorView");
+    expect(adminRouteSrc).toContain("status={404}");
     expect(adminRouteSrc).toContain("reportUnauthorizedRouteAccess");
+
+    const authLayoutSrc = readFileSync("src/routes/_authenticated/route.tsx", "utf8");
+    expect(authLayoutSrc).toContain("SecurityErrorView");
+    expect(authLayoutSrc).toContain("status={404}");
+    expect(authLayoutSrc).not.toContain("Akses ke area admin dibatasi");
 
     const seeRouteSrc = readFileSync("src/routes/see/_dashboard/route.tsx", "utf8");
     expect(seeRouteSrc).toContain("SecurityErrorView");
+    expect(seeRouteSrc).toContain("status={404}");
     expect(seeRouteSrc).toContain("reportUnauthorizedRouteAccess");
+
+    const socialAdminSrc = readFileSync("src/routes/see/as/socialadmin/route.tsx", "utf8");
+    expect(socialAdminSrc).toContain("SecurityErrorView");
+    expect(socialAdminSrc).toContain("status={404}");
+    expect(socialAdminSrc).toContain("reportUnauthorizedRouteAccess");
+
+    const operatorSrc = readFileSync("src/routes/_authenticated/operator.tsx", "utf8");
+    expect(operatorSrc).toContain("SecurityErrorView");
+    expect(operatorSrc).toContain("status={404}");
+    expect(operatorSrc).toContain("reportUnauthorizedRouteAccess");
+
+    const errorPageSrc = readFileSync("src/components/security-error-page.tsx", "utf8");
+    expect(errorPageSrc).not.toContain("Waktu Kejadian");
+    expect(errorPageSrc).not.toContain("Ebrystore Security");
   });
 });
 
@@ -191,7 +212,7 @@ describe("Database Security Monitoring & Privilege Escalation Migration Contract
 describe("Server Functions & Webhooks Access Governance Hardening", () => {
   it("enforces permission checks + rate limits across email-admin, growth, seo, inquiries, po, and MCP", () => {
     const emailAdmin = readFileSync("src/lib/email-admin.functions.ts", "utf8");
-    expect(emailAdmin).toContain('assertPermission(ctx, permission, { endpoint:');
+    expect(emailAdmin).toContain("assertPermission(ctx, permission, { endpoint:");
     expect(emailAdmin).toContain('canEmail(ctx, "settings.manage")');
     expect(emailAdmin).toContain('enforceRateLimit(ctx.userId, "email.test")');
 

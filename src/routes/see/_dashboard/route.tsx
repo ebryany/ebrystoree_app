@@ -108,10 +108,11 @@ function GrowthLayout() {
   const fetchAccess = useServerFn(getMyAccess);
   const signOutPortal = useServerFn(adminPortalSignOut);
   const reportDenied = useServerFn(reportUnauthorizedRouteAccess);
-  const pathname = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, "") || "/see" });
+  const pathname = useRouterState({
+    select: (s) => s.location.pathname.replace(/\/$/, "") || "/see",
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [deniedRefId, setDeniedRefId] = useState<string | null>(null);
   const reportedRef = useRef<string | null>(null);
 
   const access = useQuery({
@@ -136,12 +137,17 @@ function GrowthLayout() {
     if (sessionLoading || !session || access.isPending || access.error || !data || canEnter) return;
     if (reportedRef.current === pathname) return;
     reportedRef.current = pathname;
-    void reportDenied({ data: { area: "see", route: pathname } })
-      .then((res) => {
-        if (res?.requestId) setDeniedRefId(res.requestId);
-      })
-      .catch(() => {});
-  }, [sessionLoading, session, access.isPending, access.error, data, canEnter, pathname, reportDenied]);
+    void reportDenied({ data: { area: "see", route: pathname } }).catch(() => {});
+  }, [
+    sessionLoading,
+    session,
+    access.isPending,
+    access.error,
+    data,
+    canEnter,
+    pathname,
+    reportDenied,
+  ]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -168,23 +174,21 @@ function GrowthLayout() {
     );
   }
 
-  if (access.error || !data || !canEnter) {
+  if (access.error) {
     return (
       <SecurityErrorView
-        variant="card"
-        status={access.error ? 500 : 403}
-        title={access.error ? "Gagal memeriksa akses" : "Akses ke dashboard pertumbuhan dibatasi"}
-        description={
-          access.error
-            ? "Izin akses belum dapat dimuat. Coba lagi atau kembali ke website."
-            : "Dashboard Pertumbuhan hanya tersedia bagi anggota tim yang memiliki hak akses."
-        }
-        requestId={deniedRefId}
-        onRetry={access.error ? () => void access.refetch() : null}
+        status={500}
+        title="Gagal memeriksa akses."
+        description="Izin akses belum dapat dimuat. Coba lagi atau kembali ke beranda."
+        onRetry={() => void access.refetch()}
         backTo="/"
-        backLabel="Kembali ke website"
+        backLabel="Kembali ke beranda"
       />
     );
+  }
+
+  if (!data || !canEnter) {
+    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
   }
 
   const active =
