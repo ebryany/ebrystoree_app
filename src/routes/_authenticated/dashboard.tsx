@@ -11,6 +11,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { ThreadsDesktopRail, ThreadsMobileDock } from "@/components/threads/threads-nav-rail";
 import { ThreadsOnlineProvider } from "@/components/threads/threads-online";
 import { useSession } from "@/hooks/use-session";
+import { notificationDomain } from "@/components/ebry/notification-meta";
 import { listInquiryUnreadCounts } from "@/lib/inquiries.functions";
 import { getCustomerSummary, listMyNotifications } from "@/lib/orders.functions";
 
@@ -52,7 +53,14 @@ function DashboardLayout() {
     enabled: Boolean(user),
     staleTime: 60_000,
   });
-  const unread = (((data as any)?.items ?? []) as any[]).filter((n) => !n.read_at).length;
+  const notifItems = (((data as { items?: Array<{ read_at?: string | null; type?: string | null; related_type?: string | null }> } | undefined)?.items ?? []));
+  const unreadOrders = notifItems.filter(
+    (n) => !n.read_at && notificationDomain(n.type, n.related_type) === "pesanan",
+  ).length;
+  const unreadSocial = notifItems.filter(
+    (n) => !n.read_at && notificationDomain(n.type, n.related_type) === "sosial",
+  ).length;
+  const unread = unreadOrders + unreadSocial;
   const unreadChats = (chatUnreadData?.items ?? []).reduce(
     (sum, item) => sum + (Number(item.unread) > 0 ? 1 : 0),
     0,
@@ -107,7 +115,12 @@ function DashboardLayout() {
 
       {/* Unified Desktop Sidebar Rail dengan rangka terkunci 100% identik di semua rute /dashboard/* */}
       <div className="mx-auto flex w-full max-w-[1340px] flex-1 items-start pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-8 lg:px-7 lg:pt-5">
-        <ThreadsDesktopRail unread={unread} unreadChats={unreadChats} />
+        <ThreadsDesktopRail
+          unread={unread}
+          unreadOrders={unreadOrders}
+          unreadSocial={unreadSocial}
+          unreadChats={unreadChats}
+        />
         <main className="min-w-0 flex-1">
           <div
             className={

@@ -2,6 +2,22 @@
 
 ## Belum dirilis
 
+### Pemisahan Notifikasi Pesanan Marketplace (Standar Struk Tiket) dan Aktivitas Sosial Media Teras
+
+- **Pemisahan Domain & Server Function Terstruktur ([notification-meta.tsx](src/components/ebry/notification-meta.tsx), [notifications.functions.ts](src/lib/notifications.functions.ts), [social-threads.functions.ts](src/lib/social-threads.functions.ts))**:
+  - Memisahkan secara tegas domain `pesanan` (pesanan, pembayaran, saldo, refund, payout, toko) dari domain `sosial` (`social.like`, `social.reply`, `social.quote`, `social.repost`, `social.mention`, `social.follow`, `social_post`, `social_profile`).
+  - Menambahkan server function ber-RLS ketat `listMyEnrichedNotifications` (memuat snapshot pesanan/pembayaran milik `ctx.userId`, mutasi saldo, serta profil aktor, thumbnail utas, dan status ikuti secara batch tanpa celah IDOR) dan `markNotificationDomainRead` (menandai dibaca per domain sehingga membaca interaksi Teras tidak menghapus badge notifikasi pesanan).
+  - Melengkapi emisi notifikasi sosial nyata di backend pada `toggleThreadLike`, `toggleThreadRepost`, `toggleUserFollow`, serta `createThreadChain` (`social.reply`, `social.quote`, dan `@mention` maks 5 akun per utas) dengan `metadata` aktor/utas dan `dedupe_key` anti-duplikasi.
+- **Standar Struk Tiket Marketplace & Feed Aktivitas Sosial Native ([order-receipt-notification-card.tsx](src/components/ebry/order-receipt-notification-card.tsx), [social-activity-feed.tsx](src/components/ebry/social-activity-feed.tsx), [dashboard.notifikasi.tsx](src/routes/_authenticated/dashboard.notifikasi.tsx))**:
+  - Merombak tampilan detail notifikasi pesanan menjadi kartu struk tiket marketplace modern: bilah progres 4 segmen, lencana status terverifikasi, bidang Nomor Pesanan dengan tombol salin aksesibel (`modern-web-guidance: copy-button`), garis perforasi dengan takik samping, rincian Detail Pembayaran & Detail Produk (`tabular-nums`), tombol `Lacak pesanan` + `Unduh Struk PDF` (cetak terisolasi dengan HTML escaping), dan tepi bawah bergerigi halus (desktop split-view + mobile bottom `Sheet`).
+  - Mengganti notifikasi sosial media teks polos menjadi feed native `Aktivitas Teras` dengan sub-tab 1 baris (`Semua`, `Balasan`, `Suka`, `Pengikut`, `Repost & Sebutan`, `modern-web-guidance: tabs`), avatar kreator bulat + lencana aksi mini (Heart/MessageCircle/UserPlus/Repeat2/AtSign), `SocialVerificationBadge`, kutipan balasan, thumbnail media, dan tombol `Ikuti balik` / `Mengikuti` yang aktif langsung ke `toggleUserFollow`.
+- **Integrasi Lonceng Header, Realtime Toast, & Navigasi Rail Terpisah ([notification-bell.tsx](src/components/ebry/notification-bell.tsx), [notification-toast.tsx](src/components/ebry/notification-toast.tsx), [dashboard.tsx](src/routes/_authenticated/dashboard.tsx), [threads-nav-rail.tsx](src/components/threads/threads-nav-rail.tsx))**:
+  - Menambahkan tab `Pesanan` dan `Teras` beserta badge unread masing-masing di popover `NotificationBell`, membedakan visual toast realtime `Pesanan` vs `Teras`, dan memisahkan menu sidebar kiri desktop menjadi **Notif Pesanan** (`?tab=pesanan`) dan **Aktivitas Teras** (`?tab=sosial`).
+- **Verifikasi lokal (5 Des 2026)**:
+  - Vitest: [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts) (`9/9` lulus) dan [use-realtime-refresh.test.ts](src/hooks/use-realtime-refresh.test.ts) (`9/9` lulus).
+  - ESLint `--quiet` (`0` error di seluruh 11 berkas), `tsc --noEmit` (`0` error, `TSC_EXIT=0`), dan build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `.output/nitro.json` terbentuk).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-13`, tanpa migrasi SQL baru).
+
 ### Integrasi WhatsApp Gateway Self-Hosted (`rmyndharis/OpenWA`) untuk Pengiriman Produk & Dashboard Admin
 
 - **Skema Privat, Log Idempoten, & Preferensi Profil ([20261205120000_openwa_whatsapp_gateway.sql](supabase/migrations/20261205120000_openwa_whatsapp_gateway.sql))**:

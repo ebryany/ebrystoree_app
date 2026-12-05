@@ -39,14 +39,19 @@ import { TerasMark } from "./teras-brand";
  */
 export function ThreadsDesktopRail({
   unread = 0,
+  unreadOrders,
+  unreadSocial = 0,
   unreadChats = 0,
 }: {
   unread?: number;
+  unreadOrders?: number;
+  unreadSocial?: number;
   unreadChats?: number;
 }) {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const fetchStore = useServerFn(getMyStore);
   const { data: storeData } = useQuery({
     queryKey: ["my-store"],
@@ -63,11 +68,15 @@ export function ThreadsDesktopRail({
   const isOrders = pathname.startsWith("/dashboard/pesanan");
   const isProducts = pathname.startsWith("/dashboard/produk-saya");
   const isNotif = pathname.startsWith("/dashboard/notifikasi");
+  const isSocialNotif = isNotif && new URLSearchParams(searchStr).get("tab") === "sosial";
+  const isOrderNotif = isNotif && !isSocialNotif;
   const isProfile = pathname.startsWith("/dashboard/profil");
   const isMoreActive =
     pathname.startsWith("/dashboard/disukai") ||
     pathname.startsWith("/dashboard/po") ||
     pathname.startsWith("/dashboard/pengaturan");
+
+  const orderNotifCount = unreadOrders ?? unread;
 
   const pillTransition = reduced
     ? { duration: 0 }
@@ -188,28 +197,70 @@ export function ThreadsDesktopRail({
 
         <Link
           to="/dashboard/notifikasi"
-          title="Notifikasi"
-          aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : "Notifikasi"}
-          aria-current={isNotif ? "page" : undefined}
-          className={navItemClass(isNotif)}
+          search={{ tab: "pesanan" }}
+          title="Notifikasi Pesanan"
+          aria-label={
+            orderNotifCount > 0
+              ? `Notifikasi Pesanan, ${orderNotifCount} belum dibaca`
+              : "Notifikasi Pesanan"
+          }
+          aria-current={isOrderNotif ? "page" : undefined}
+          className={navItemClass(isOrderNotif)}
         >
-          {isNotif ? activeHalo : null}
+          {isOrderNotif ? activeHalo : null}
           <span className="relative z-10 shrink-0">
             <Bell
-              className={cn("size-[21px]", isNotif && "text-foreground")}
-              strokeWidth={isNotif ? 2.2 : 1.75}
+              className={cn("size-[21px]", isOrderNotif && "text-foreground")}
+              strokeWidth={isOrderNotif ? 2.2 : 1.75}
               aria-hidden="true"
             />
-            {unread > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold tabular-nums text-destructive-foreground xl:hidden">
-                {unread > 9 ? "9+" : unread}
+            {orderNotifCount > 0 ? (
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-emerald-600 px-1 text-[9.5px] font-bold tabular-nums text-white xl:hidden">
+                {orderNotifCount > 9 ? "9+" : orderNotifCount}
               </span>
             ) : null}
           </span>
-          <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">Notifikasi</span>
-          {unread > 0 ? (
-            <span className="relative z-10 hidden h-5 min-w-5 place-items-center rounded-full bg-destructive px-1.5 text-[11px] font-bold tabular-nums text-destructive-foreground xl:grid">
-              {unread > 9 ? "9+" : unread}
+          <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">
+            Notif Pesanan
+          </span>
+          {orderNotifCount > 0 ? (
+            <span className="relative z-10 hidden h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold tabular-nums text-white xl:grid">
+              {orderNotifCount > 9 ? "9+" : orderNotifCount}
+            </span>
+          ) : null}
+        </Link>
+
+        <Link
+          to="/dashboard/notifikasi"
+          search={{ tab: "sosial" }}
+          title="Aktivitas Teras"
+          aria-label={
+            unreadSocial > 0
+              ? `Aktivitas Teras, ${unreadSocial} belum dibaca`
+              : "Aktivitas Teras"
+          }
+          aria-current={isSocialNotif ? "page" : undefined}
+          className={navItemClass(isSocialNotif)}
+        >
+          {isSocialNotif ? activeHalo : null}
+          <span className="relative z-10 shrink-0">
+            <Heart
+              className={cn("size-[21px]", isSocialNotif && "text-foreground")}
+              strokeWidth={isSocialNotif ? 2.2 : 1.75}
+              aria-hidden="true"
+            />
+            {unreadSocial > 0 ? (
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9.5px] font-bold tabular-nums text-white xl:hidden">
+                {unreadSocial > 9 ? "9+" : unreadSocial}
+              </span>
+            ) : null}
+          </span>
+          <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">
+            Aktivitas Teras
+          </span>
+          {unreadSocial > 0 ? (
+            <span className="relative z-10 hidden h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1.5 text-[11px] font-bold tabular-nums text-white xl:grid">
+              {unreadSocial > 9 ? "9+" : unreadSocial}
             </span>
           ) : null}
         </Link>

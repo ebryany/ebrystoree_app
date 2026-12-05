@@ -2240,16 +2240,73 @@ export const createThreadChain = createServerFn({ method: "POST" })
     if (notifyAuthorId && createdRows[0]) {
       try {
         const actorName = ensured.profile?.display_name || `@${ensured.profile?.handle || "pengguna"}`;
+        const actionKind = data.parentId ? "reply" : "quote";
+        const bodyText = String(data.segments[0]?.body || "").trim();
         await supabaseAdmin.from("notifications").insert({
           recipient_id: notifyAuthorId,
-          type: "social_thread",
+          type: data.parentId ? "social.reply" : "social.quote",
           title: data.parentId ? `${actorName} membalas utas Anda` : `${actorName} mengutip utas Anda`,
-          message: String(data.segments[0]?.body || "Lihat kiriman terbaru di Teras Ebrystore.").slice(0, 140),
+          message: (bodyText || "Lihat kiriman terbaru di Teras Ebrystore.").slice(0, 140),
           related_type: "social_post",
           related_id: createdRows[0].id,
+          metadata: {
+            actor_id: userId,
+            actor_handle: ensured.profile?.handle ?? null,
+            actor_name: actorName,
+            actor_avatar: ensured.profile?.avatar_url ?? null,
+            actor_verified_tier: ensured.profile?.verification_tier ?? null,
+            post_id: createdRows[0].id,
+            post_excerpt: bodyText.slice(0, 140) || null,
+            action: actionKind,
+          },
         });
       } catch {
         /* notifikasi opsional */
+      }
+    }
+
+    // Kirim notifikasi @mention (maksimal 5 akun unik per kiriman, abaikan diri sendiri & penulis parent)
+    if (createdRows[0] && data.segments[0]?.body) {
+      try {
+        const rawHandles = Array.from(
+          new Set(
+            (String(data.segments[0].body).match(/@([a-zA-Z0-9_]{3,30})/g) ?? [])
+              .map((h) => h.slice(1).toLowerCase())
+              .filter((h) => h !== (ensured.profile?.handle ?? "").toLowerCase()),
+          ),
+        ).slice(0, 5);
+        if (rawHandles.length > 0) {
+          const { data: mentionedProfiles } = await supabaseAdmin
+            .from("social_profiles")
+            .select("user_id, handle")
+            .in("handle", rawHandles);
+          const actorName = ensured.profile?.display_name || `@${ensured.profile?.handle || "pengguna"}`;
+          const excerpt = String(data.segments[0].body).trim().slice(0, 140);
+          for (const mp of (mentionedProfiles ?? []) as Array<{ user_id: string; handle: string }>) {
+            if (!mp.user_id || mp.user_id === userId || mp.user_id === notifyAuthorId) continue;
+            await supabaseAdmin.from("notifications").insert({
+              recipient_id: mp.user_id,
+              type: "social.mention",
+              title: `${actorName} menyebut Anda di Teras`,
+              message: excerpt,
+              related_type: "social_post",
+              related_id: createdRows[0].id,
+              dedupe_key: `social.mention:${createdRows[0].id}:${mp.user_id}`,
+              metadata: {
+                actor_id: userId,
+                actor_handle: ensured.profile?.handle ?? null,
+                actor_name: actorName,
+                actor_avatar: ensured.profile?.avatar_url ?? null,
+                actor_verified_tier: ensured.profile?.verification_tier ?? null,
+                post_id: createdRows[0].id,
+                post_excerpt: excerpt,
+                action: "mention",
+              },
+            });
+          }
+        }
+      } catch {
+        /* notifikasi mention opsional */
       }
     }
 
@@ -2415,9 +2472,62 @@ export const toggleThreadLike = createServerFn({ method: "POST" })
       _post_id: data.postId,
     });
     if (error) return { ok: false as const, error: "Gagal memperbarui suka." };
+    const liked = Boolean(res?.liked);
+    if (liked) {
+      try {
+        const [{ data: post }, { data: actorProf }] = await Promise.all([
+          supabaseAdmin
+            .from("social_posts")
+            .select("id, author_id, body")
+            .eq("id", data.postId)
+            .is("deleted_at", null)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("social_profiles")
+            .select("handle, display_name, avatar_url, verification_tier")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        ]);
+        if (post && post.author_id && post.author_id !== userId) {
+          const dedupeKey = `social.like:${data.postId}:${userId}`;
+          const { data: existing } = await supabaseAdmin
+            .from("notifications")
+            .select("id")
+            .eq("recipient_id", post.author_id)
+            .eq("dedupe_key", dedupeKey)
+            .maybeSingle();
+          if (!existing) {
+            const actorName =
+              actorProf?.display_name || (actorProf?.handle ? `@${actorProf.handle}` : "Pengguna Teras");
+            const excerpt = String(post.body ?? "").trim().slice(0, 120);
+            await supabaseAdmin.from("notifications").insert({
+              recipient_id: post.author_id,
+              type: "social.like",
+              title: `${actorName} menyukai utas Anda`,
+              message: excerpt || "Kiriman Anda mendapat tanda suka baru di Teras.",
+              related_type: "social_post",
+              related_id: data.postId,
+              dedupe_key: dedupeKey,
+              metadata: {
+                actor_id: userId,
+                actor_handle: actorProf?.handle ?? null,
+                actor_name: actorName,
+                actor_avatar: actorProf?.avatar_url ?? null,
+                actor_verified_tier: actorProf?.verification_tier ?? null,
+                post_id: data.postId,
+                post_excerpt: excerpt || null,
+                action: "like",
+              },
+            });
+          }
+        }
+      } catch {
+        /* notifikasi opsional */
+      }
+    }
     return {
       ok: true as const,
-      liked: Boolean(res?.liked),
+      liked,
       likesCount: Number(res?.likes_count ?? 0),
     };
   });
@@ -2437,9 +2547,62 @@ export const toggleThreadRepost = createServerFn({ method: "POST" })
       _post_id: data.postId,
     });
     if (error) return { ok: false as const, error: "Gagal memposting ulang utas." };
+    const reposted = Boolean(res?.reposted);
+    if (reposted) {
+      try {
+        const [{ data: post }, { data: actorProf }] = await Promise.all([
+          supabaseAdmin
+            .from("social_posts")
+            .select("id, author_id, body")
+            .eq("id", data.postId)
+            .is("deleted_at", null)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("social_profiles")
+            .select("handle, display_name, avatar_url, verification_tier")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        ]);
+        if (post && post.author_id && post.author_id !== userId) {
+          const dedupeKey = `social.repost:${data.postId}:${userId}`;
+          const { data: existing } = await supabaseAdmin
+            .from("notifications")
+            .select("id")
+            .eq("recipient_id", post.author_id)
+            .eq("dedupe_key", dedupeKey)
+            .maybeSingle();
+          if (!existing) {
+            const actorName =
+              actorProf?.display_name || (actorProf?.handle ? `@${actorProf.handle}` : "Pengguna Teras");
+            const excerpt = String(post.body ?? "").trim().slice(0, 120);
+            await supabaseAdmin.from("notifications").insert({
+              recipient_id: post.author_id,
+              type: "social.repost",
+              title: `${actorName} memposting ulang utas Anda`,
+              message: excerpt || "Kiriman Anda dibagikan ulang di Teras.",
+              related_type: "social_post",
+              related_id: data.postId,
+              dedupe_key: dedupeKey,
+              metadata: {
+                actor_id: userId,
+                actor_handle: actorProf?.handle ?? null,
+                actor_name: actorName,
+                actor_avatar: actorProf?.avatar_url ?? null,
+                actor_verified_tier: actorProf?.verification_tier ?? null,
+                post_id: data.postId,
+                post_excerpt: excerpt || null,
+                action: "repost",
+              },
+            });
+          }
+        }
+      } catch {
+        /* notifikasi opsional */
+      }
+    }
     return {
       ok: true as const,
-      reposted: Boolean(res?.reposted),
+      reposted,
       repostsCount: Number(res?.reposts_count ?? 0),
     };
   });
@@ -2482,9 +2645,53 @@ export const toggleUserFollow = createServerFn({ method: "POST" })
       _target_user_id: data.targetUserId,
     });
     if (error) return { ok: false as const, error: "Gagal memperbarui status ikuti." };
+    const following = Boolean(res?.following);
+    if (following && data.targetUserId !== userId) {
+      try {
+        const dedupeKey = `social.follow:${data.targetUserId}:${userId}`;
+        const [{ data: existing }, { data: actorProf }] = await Promise.all([
+          supabaseAdmin
+            .from("notifications")
+            .select("id")
+            .eq("recipient_id", data.targetUserId)
+            .eq("dedupe_key", dedupeKey)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("social_profiles")
+            .select("handle, display_name, avatar_url, verification_tier")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        ]);
+        if (!existing) {
+          const actorName =
+            actorProf?.display_name || (actorProf?.handle ? `@${actorProf.handle}` : "Pengguna Teras");
+          await supabaseAdmin.from("notifications").insert({
+            recipient_id: data.targetUserId,
+            type: "social.follow",
+            title: `${actorName} mulai mengikuti Anda`,
+            message: actorProf?.handle
+              ? `@${actorProf.handle} kini mengikuti pembaruan Anda di Teras.`
+              : "Pengguna baru mengikuti profil Teras Anda.",
+            related_type: "social_profile",
+            related_id: userId,
+            dedupe_key: dedupeKey,
+            metadata: {
+              actor_id: userId,
+              actor_handle: actorProf?.handle ?? null,
+              actor_name: actorName,
+              actor_avatar: actorProf?.avatar_url ?? null,
+              actor_verified_tier: actorProf?.verification_tier ?? null,
+              action: "follow",
+            },
+          });
+        }
+      } catch {
+        /* notifikasi opsional */
+      }
+    }
     return {
       ok: true as const,
-      following: Boolean(res?.following),
+      following,
       followersCount: Number(res?.followers_count ?? 0),
     };
   });

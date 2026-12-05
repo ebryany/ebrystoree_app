@@ -1,48 +1,71 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowUpRight,
-  Bell,
-  Check,
   CheckCheck,
   ChevronRight,
+  Heart,
+  PackageCheck,
+  ReceiptText,
   Volume2,
   VolumeX,
 } from "lucide-react";
 
 import { AdminError } from "@/components/admin/admin-ui";
-import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
-import { useNotificationSound } from "@/hooks/use-notification-sound";
-import { getMyRoles } from "@/lib/admin.functions";
-import {
-  listMyNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-} from "@/lib/orders.functions";
+import { OrderReceiptNotificationCard } from "@/components/ebry/order-receipt-notification-card";
+import { SocialActivityFeed } from "@/components/ebry/social-activity-feed";
 import {
   dayGroupLabel,
   isPayoutStaff,
-  notificationHref,
-  notificationSegment,
+  notificationCategory,
+  notificationDomain,
   notificationTone,
-  relativeTime,
-  type NotificationSegment,
+  type NotificationDomain,
+  type OrderNotificationFilter,
 } from "@/components/ebry/notification-meta";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { useNotificationSound } from "@/hooks/use-notification-sound";
+import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
+import { useSession } from "@/hooks/use-session";
+import { getMyRoles } from "@/lib/admin.functions";
+import { formatRupiah } from "@/lib/format";
+import {
+  listMyEnrichedNotifications,
+  markNotificationDomainRead,
+  type EnrichedNotificationDTO,
+} from "@/lib/notifications.functions";
+import { markNotificationRead } from "@/lib/orders.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/notifikasi")({
+  validateSearch: (search: Record<string, unknown>): { tab?: NotificationDomain } => ({
+    tab:
+      search.tab === "sosial"
+        ? "sosial"
+        : search.tab === "pesanan"
+          ? "pesanan"
+          : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Notifikasi | Ebrystore" },
       {
         name: "description",
         content:
-          "Pemberitahuan pesanan, pembayaran, saldo, dan komunitas Teras akun Ebrystore Anda.",
+          "Pusat notifikasi terpisah antara struk pesanan marketplace dan aktivitas sosial media Teras Ebrystore.",
       },
       { property: "og:title", content: "Notifikasi | Ebrystore" },
-      { property: "og:description", content: "Riwayat pemberitahuan akun Anda." },
+      {
+        property: "og:description",
+        content: "Struk pesanan marketplace dan aktivitas sosial Teras akun Anda.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -51,42 +74,13 @@ export const Route = createFileRoute("/_authenticated/dashboard/notifikasi")({
   component: Notifikasi,
 });
 
-type Item = {
-  id: string;
-  type: string;
-  title: string;
-  message: string;
-  related_type: string | null;
-  related_id: string | null;
-  read_at: string | null;
-  created_at: string;
-};
-
-/** Label aksi kontekstual pada panel detail notifikasi. */
-function detailActionLabel(item: Item, staff: boolean): string {
-  switch (item.related_type) {
-    case "order":
-      return "Buka pesanan";
-    case "social_post":
-      return "Buka utas Teras";
-    case "product_inquiry":
-      return "Buka percakapan";
-    case "credit_ledger":
-      return "Lihat saldo Ebrystore";
-    case "payout":
-      return staff ? "Tinjau penarikan" : "Buka keuangan toko";
-    case "payment":
-      return "Tinjau pembayaran";
-    case "refund":
-      return "Tinjau refund";
-    case "store":
-      return staff ? "Tinjau toko seller" : "Buka dashboard toko";
-    case "product":
-      return "Lihat produk";
-    default:
-      return "Buka halaman terkait";
-  }
-}
+const ORDER_FILTERS: Array<{ key: OrderNotificationFilter; label: string }> = [
+  { key: "all", label: "Semua" },
+  { key: "pesanan", label: "Pesanan" },
+  { key: "pembayaran", label: "Pembayaran" },
+  { key: "saldo", label: "Saldo" },
+  { key: "toko", label: "Toko" },
+];
 
 /** Sorot nominal rupiah secara bersih dengan angka tabular. */
 function renderHighlightMessage(message: string) {
@@ -102,7 +96,7 @@ function renderHighlightMessage(message: string) {
   );
 }
 
-/** Cap waktu ringkas bergaya Apple Mail (Baru, 12m, 3j, 2h, atau tanggal). */
+/** Cap waktu ringkas (Baru, 12m, 3j, 2h, atau tanggal). */
 function compactTime(iso: string): string {
   const diff = Math.max(0, Date.now() - new Date(iso).getTime());
   const mins = Math.floor(diff / 60_000);
@@ -115,134 +109,238 @@ function compactTime(iso: string): string {
   return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
 }
 
+function orderFilterMatches(item: EnrichedNotificationDTO, filter: OrderNotificationFilter): boolean {
+  if (filter === "all") return true;
+  const cat = notificationCategory(item.type);
+  if (filter === "toko") return cat === "toko" || cat === "chat";
+  return cat === filter;
+}
+
+function orderStatusPill(status: string): { label: string; toneClass: string } {
+  const s = status.toLowerCase();
+  if (s === "completed") {
+    return {
+      label: "Selesai",
+      toneClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+    };
+  }
+  if (s === "paid") {
+    return {
+      label: "Berhasil",
+      toneClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+    };
+  }
+  if (s === "in_progress" || s === "academic_review" || s === "waiting_assignment") {
+    return {
+      label: "Diproses",
+      toneClass: "bg-primary/12 text-primary",
+    };
+  }
+  if (s === "pending_payment" || s === "awaiting_verification") {
+    return {
+      label: "Menunggu",
+      toneClass: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+    };
+  }
+  if (s === "refund_requested" || s === "refund_processing" || s === "refunded") {
+    return {
+      label: s === "refunded" ? "Direfund" : "Refund",
+      toneClass: "bg-destructive/12 text-destructive",
+    };
+  }
+  if (s === "cancelled" || s === "expired") {
+    return {
+      label: s === "expired" ? "Kedaluwarsa" : "Batal",
+      toneClass: "bg-destructive/12 text-destructive",
+    };
+  }
+  return {
+    label: "Aktif",
+    toneClass: "bg-muted text-muted-foreground",
+  };
+}
+
 function Notifikasi() {
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const search = Route.useSearch();
+  const activeDomain: NotificationDomain = search.tab === "sosial" ? "sosial" : "pesanan";
+
   const queryClient = useQueryClient();
-  const fetchItems = useServerFn(listMyNotifications);
+  const fetchItems = useServerFn(listMyEnrichedNotifications);
   const markRead = useServerFn(markNotificationRead);
-  const markAll = useServerFn(markAllNotificationsRead);
+  const markDomainRead = useServerFn(markNotificationDomainRead);
   const fetchRoles = useServerFn(getMyRoles);
   const sound = useNotificationSound();
 
-  const [segment, setSegment] = useState<NotificationSegment>("all");
+  const [orderFilter, setOrderFilter] = useState<OrderNotificationFilter>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const { data, isPending, error } = useQuery({
-    queryKey: ["my-notifications"],
+    queryKey: ["my-notifications-enriched"],
     queryFn: () => fetchItems({}),
+    enabled: Boolean(user),
   });
   const { data: rolesData } = useQuery({
     queryKey: ["my-roles"],
     queryFn: () => fetchRoles({}),
     staleTime: 5 * 60_000,
+    enabled: Boolean(user),
   });
   const staff = isPayoutStaff((rolesData as { roles?: string[] } | undefined)?.roles);
 
   useRealtimeRefresh({
     channel: "my-notifications-page",
     tables: ["notifications"],
-    keys: [["my-notifications"], ["customer-summary"]],
+    filter: user ? `recipient_id=eq.${user.id}` : undefined,
+    keys: [["my-notifications-enriched"], ["my-notifications"], ["customer-summary"]],
+    enabled: Boolean(user),
   });
 
-  const items = useMemo(
-    () => ((data as { items?: Item[] } | undefined)?.items ?? []) as Item[],
-    [data],
+  const allItems = useMemo(() => data?.items ?? [], [data]);
+
+  const orderItems = useMemo(
+    () => allItems.filter((item) => item.domain === "pesanan"),
+    [allItems],
   );
-  const unread = items.filter((n) => !n.read_at).length;
+  const socialItems = useMemo(
+    () => allItems.filter((item) => item.domain === "sosial"),
+    [allItems],
+  );
 
-  const segmentCounts = useMemo(() => {
-    let transaksiUnread = 0;
-    let komunitasUnread = 0;
-    for (const n of items) {
-      if (n.read_at) continue;
-      if (notificationSegment(n.type) === "transaksi") transaksiUnread += 1;
-      else komunitasUnread += 1;
-    }
-    return {
-      all: unread,
-      transaksi: transaksiUnread,
-      komunitas: komunitasUnread,
-    };
-  }, [items, unread]);
+  const unreadOrders = useMemo(
+    () => orderItems.filter((item) => !item.read_at).length,
+    [orderItems],
+  );
+  const unreadSocial = useMemo(
+    () => socialItems.filter((item) => !item.read_at).length,
+    [socialItems],
+  );
 
-  const visibleItems = useMemo(
+  const visibleOrderItems = useMemo(
     () =>
-      items.filter(
-        (n) =>
-          (segment === "all" || notificationSegment(n.type) === segment) &&
-          (!unreadOnly || !n.read_at),
+      orderItems.filter(
+        (item) => orderFilterMatches(item, orderFilter) && (!unreadOnly || !item.read_at),
       ),
-    [items, segment, unreadOnly],
+    [orderItems, orderFilter, unreadOnly],
   );
 
-  const groups = useMemo(() => {
-    const map = new Map<string, Item[]>();
-    for (const n of visibleItems) {
-      const key = dayGroupLabel(n.created_at);
-      map.set(key, [...(map.get(key) ?? []), n]);
+  const orderGroups = useMemo(() => {
+    const map = new Map<string, EnrichedNotificationDTO[]>();
+    for (const item of visibleOrderItems) {
+      const label = dayGroupLabel(item.created_at);
+      map.set(label, [...(map.get(label) ?? []), item]);
     }
     return [...map.entries()];
-  }, [visibleItems]);
+  }, [visibleOrderItems]);
 
-  const activeItem = useMemo(() => {
-    if (visibleItems.length === 0) return null;
-    if (selectedId) {
-      const found = visibleItems.find((n) => n.id === selectedId);
+  const activeOrderItem = useMemo(() => {
+    if (visibleOrderItems.length === 0) return null;
+    if (selectedOrderId) {
+      const found = visibleOrderItems.find((n) => n.id === selectedOrderId);
       if (found) return found;
     }
-    return visibleItems[0];
-  }, [visibleItems, selectedId]);
+    return visibleOrderItems[0];
+  }, [visibleOrderItems, selectedOrderId]);
 
   useEffect(() => {
-    if (activeItem && activeItem.id !== selectedId) {
-      setSelectedId(activeItem.id);
+    if (activeOrderItem && activeOrderItem.id !== selectedOrderId) {
+      setSelectedOrderId(activeOrderItem.id);
     }
-  }, [activeItem, selectedId]);
+  }, [activeOrderItem, selectedOrderId]);
 
-  async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
-    await queryClient.invalidateQueries({ queryKey: ["customer-summary"] });
+  function setActiveDomain(next: NotificationDomain) {
+    if (next === activeDomain) return;
+    setMobileSheetOpen(false);
+    void navigate({
+      to: "/dashboard/notifikasi",
+      search: { tab: next },
+      replace: true,
+    });
+  }
+
+  async function refreshQueries() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["my-notifications-enriched"] }),
+      queryClient.invalidateQueries({ queryKey: ["my-notifications"] }),
+      queryClient.invalidateQueries({ queryKey: ["customer-summary"] }),
+    ]);
   }
 
   async function handleRead(id: string) {
     const now = new Date().toISOString();
-    queryClient.setQueryData(["my-notifications"], (prev: { items?: Item[] } | undefined) =>
-      prev?.items
-        ? {
-            ...prev,
-            items: prev.items.map((n: Item) =>
-              n.id === id ? { ...n, read_at: n.read_at ?? now } : n,
-            ),
-          }
-        : prev,
+    queryClient.setQueryData(
+      ["my-notifications-enriched"],
+      (prev: { items: EnrichedNotificationDTO[]; error: string | null } | undefined) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((n) => (n.id === id ? { ...n, read_at: n.read_at ?? now } : n)),
+            }
+          : prev,
+    );
+    queryClient.setQueryData(
+      ["my-notifications"],
+      (prev: { items?: Array<{ id: string; read_at: string | null }> } | undefined) =>
+        prev?.items
+          ? {
+              ...prev,
+              items: prev.items.map((n) => (n.id === id ? { ...n, read_at: n.read_at ?? now } : n)),
+            }
+          : prev,
     );
     await markRead({ data: { id } });
-    await refresh();
+    await refreshQueries();
   }
 
-  async function handleReadAll() {
+  async function handleReadDomain(domain: NotificationDomain) {
     const now = new Date().toISOString();
-    queryClient.setQueryData(["my-notifications"], (prev: { items?: Item[] } | undefined) =>
-      prev?.items
-        ? {
-            ...prev,
-            items: prev.items.map((n: Item) => ({ ...n, read_at: n.read_at ?? now })),
-          }
-        : prev,
+    queryClient.setQueryData(
+      ["my-notifications-enriched"],
+      (prev: { items: EnrichedNotificationDTO[]; error: string | null } | undefined) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((n) =>
+                n.domain === domain ? { ...n, read_at: n.read_at ?? now } : n,
+              ),
+            }
+          : prev,
     );
-    await markAll({});
-    await refresh();
+    queryClient.setQueryData(
+      ["my-notifications"],
+      (
+        prev:
+          | {
+              items?: Array<{
+                id: string;
+                type?: string;
+                related_type?: string | null;
+                read_at: string | null;
+              }>;
+            }
+          | undefined,
+      ) =>
+        prev?.items
+          ? {
+              ...prev,
+              items: prev.items.map((n) =>
+                notificationDomain(n.type, n.related_type) === domain
+                  ? { ...n, read_at: n.read_at ?? now }
+                  : n,
+              ),
+            }
+          : prev,
+    );
+    await markDomainRead({ data: { domain } });
+    await refreshQueries();
   }
 
-  const segments = [
-    { key: "all" as const, label: "Semua", unread: segmentCounts.all },
-    { key: "transaksi" as const, label: "Transaksi & Produk", unread: segmentCounts.transaksi },
-    { key: "komunitas" as const, label: "Komunitas & Chat", unread: segmentCounts.komunitas },
-  ];
-
-  const handleSegmentKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const order: NotificationSegment[] = ["all", "transaksi", "komunitas"];
-    const cur = order.indexOf(segment);
+  function handleDomainKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const order: NotificationDomain[] = ["pesanan", "sosial"];
+    const cur = order.indexOf(activeDomain);
     if (cur < 0) return;
     let next = -1;
     if (e.key === "ArrowRight") next = (cur + 1) % order.length;
@@ -251,575 +349,639 @@ function Notifikasi() {
     else if (e.key === "End") next = order.length - 1;
     if (next < 0) return;
     e.preventDefault();
-    setSegment(order[next]);
-    const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    const target = buttons[next];
+    setActiveDomain(order[next]);
+    const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs[next]?.focus();
+  }
+
+  function handleOrderFilterKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const keys = ORDER_FILTERS.map((f) => f.key);
+    const cur = keys.indexOf(orderFilter);
+    if (cur < 0) return;
+    let next = -1;
+    if (e.key === "ArrowRight") next = (cur + 1) % keys.length;
+    else if (e.key === "ArrowLeft") next = (cur - 1 + keys.length) % keys.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = keys.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    setOrderFilter(keys[next]);
+    const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    const target = tabs[next];
     target?.focus();
     target?.scrollIntoView({
       block: "nearest",
       inline: "nearest",
       container: "nearest",
     } as ScrollIntoViewOptions);
-  };
+  }
 
-  const activeTone = activeItem ? notificationTone(activeItem.type) : null;
-  const ActiveIcon = activeTone?.icon ?? Bell;
-  const activeHref = activeItem ? notificationHref(activeItem, staff) : null;
+  const activeUnread = activeDomain === "pesanan" ? unreadOrders : unreadSocial;
 
   return (
-    <div className="min-w-0">
-      {/* Desktop (lg+): Apple Mail / macOS Split-View Notification Center */}
-      <div className="hidden overflow-hidden rounded-[22px] border border-border/80 bg-card lg:grid lg:min-h-[calc(100dvh-7.5rem)] lg:grid-cols-[minmax(360px,1.02fr)_minmax(340px,0.98fr)]">
-        {/* Panel kiri: stream kotak masuk */}
-        <section aria-label="Daftar notifikasi" className="flex min-w-0 flex-col">
-          <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/75 px-5">
-            <div className="flex min-w-0 items-baseline gap-2.5">
-              <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-foreground">
-                Notifikasi
-              </h1>
-              <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
-                {unread > 0 ? `${unread} baru` : `${items.length}`}
-              </span>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                aria-pressed={unreadOnly}
-                onClick={() => setUnreadOnly((v) => !v)}
-                className={cn(
-                  "ios-press inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  unreadOnly
-                    ? "bg-foreground text-background dark:bg-primary dark:text-primary-foreground"
-                    : "text-muted-foreground hover:bg-surface hover:text-foreground",
-                )}
-              >
-                <span
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    unreadOnly
-                      ? "bg-current"
-                      : unread > 0
-                        ? "bg-primary"
-                        : "bg-muted-foreground/40",
-                  )}
-                  aria-hidden="true"
-                />
-                <span>Belum dibaca</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={sound.toggle}
-                aria-label={
-                  sound.enabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"
-                }
-                title={sound.enabled ? "Suara aktif" : "Suara senyap"}
-                className="ios-press grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {sound.enabled ? (
-                  <Volume2 className="size-4" aria-hidden="true" />
-                ) : (
-                  <VolumeX className="size-4" aria-hidden="true" />
-                )}
-              </button>
-
-              {unread > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleReadAll}
-                  aria-label="Tandai semua notifikasi sudah dibaca"
-                  title="Tandai semua dibaca"
-                  className="ios-press grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <CheckCheck className="size-4" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-          </header>
-
-          {/* Segmen flush satu baris */}
-          <div
-            role="tablist"
-            aria-label="Segmen notifikasi"
-            onKeyDown={handleSegmentKeyDown}
-            className="flex shrink-0 items-stretch gap-1 border-b border-border/75 px-3"
-          >
-            {segments.map((tab) => {
-              const active = segment === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => setSegment(tab.key)}
-                  className={cn(
-                    "teras-tab-btn inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  {tab.unread > 0 ? (
-                    <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
-                      {tab.unread > 99 ? "99+" : tab.unread}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Daftar baris inset ala macOS Mail */}
-          <div className="flex-1 overflow-y-auto py-2">
-            {isPending ? (
-              <div aria-busy="true" className="space-y-1 px-3 py-1">
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className="space-y-2 rounded-xl px-3 py-3">
-                    <div className="flex justify-between gap-4">
-                      <span className="h-3.5 w-2/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                      <span className="h-3 w-8 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                    </div>
-                    <span className="block h-3 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                  </div>
-                ))}
-              </div>
-            ) : error || (data as { error?: string } | undefined)?.error ? (
-              <div className="p-4">
-                <AdminError
-                  message={(data as { error?: string } | undefined)?.error ?? undefined}
-                />
-              </div>
-            ) : groups.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center px-6 py-16 text-center">
-                <p className="text-sm font-semibold text-foreground">
-                  {unreadOnly ? "Semua sudah terbaca" : "Kotak notifikasi kosong"}
-                </p>
-                <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
-                  {unreadOnly
-                    ? "Tidak ada pemberitahuan yang belum dibaca pada segmen ini."
-                    : "Pembaruan pesanan, pembayaran, saldo, dan Teras akan tampil di sini."}
-                </p>
-                {unreadOnly ? (
-                  <button
-                    type="button"
-                    onClick={() => setUnreadOnly(false)}
-                    className="mt-3 text-xs font-semibold text-primary hover:underline"
-                  >
-                    Tampilkan semua notifikasi
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              groups.map(([label, list]) => (
-                <div key={label} className="mb-3 last:mb-0">
-                  <h2 className="px-5 pb-1 pt-2 text-[11px] font-medium text-muted-foreground/85">
-                    {label}
-                  </h2>
-                  <ul className="space-y-0.5 px-2">
-                    {list.map((n, index) => {
-                      const isUnread = !n.read_at;
-                      const isSelected = activeItem?.id === n.id;
-                      const tone = notificationTone(n.type);
-                      return (
-                        <li key={n.id} className={cn(index >= 8 && "cv-row")}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedId(n.id);
-                              if (isUnread) void handleRead(n.id);
-                            }}
-                            className={cn(
-                              "group flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              isSelected
-                                ? "bg-primary/[0.08] dark:bg-primary/[0.15]"
-                                : "hover:bg-surface/75",
-                            )}
-                          >
-                            <span
-                              className="mt-1.5 flex w-2 shrink-0 items-center justify-center"
-                              aria-hidden="true"
-                            >
-                              <span
-                                className={cn(
-                                  "size-2 rounded-full transition-opacity",
-                                  isUnread ? "bg-primary opacity-100" : "opacity-0",
-                                )}
-                              />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <p
-                                  className={cn(
-                                    "truncate text-[13.5px] leading-snug tracking-[-0.01em]",
-                                    isUnread
-                                      ? "font-semibold text-foreground"
-                                      : "font-medium text-foreground/80",
-                                  )}
-                                >
-                                  {isUnread ? (
-                                    <span className="sr-only">Belum dibaca: </span>
-                                  ) : null}
-                                  {n.title}
-                                </p>
-                                <time
-                                  dateTime={n.created_at}
-                                  className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
-                                >
-                                  {compactTime(n.created_at)}
-                                </time>
-                              </div>
-                              <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-[1.45] text-muted-foreground">
-                                {n.message}
-                              </p>
-                              <p className="mt-1 text-[11px] text-muted-foreground/70">
-                                {tone.label}
-                              </p>
-                            </div>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* Panel kanan: pembaca detail ala macOS Mail */}
-        <aside
-          aria-label="Detail notifikasi terpilih"
-          className="flex min-w-0 flex-col justify-between border-l border-border/75 bg-surface/30"
-        >
-          {activeItem && activeTone ? (
-            <>
-              <div className="space-y-6 p-7">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-[12px] border border-border/80 bg-card text-foreground shadow-[0_1px_2px_oklch(0.18_0.03_205/5%)]">
-                      <ActiveIcon className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-foreground">{activeTone.label}</p>
-                      <time
-                        dateTime={activeItem.created_at}
-                        className="mt-0.5 block text-xs tabular-nums text-muted-foreground"
-                      >
-                        {new Date(activeItem.created_at).toLocaleString("id-ID", {
-                          weekday: "short",
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </time>
-                    </div>
-                  </div>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {relativeTime(activeItem.created_at)}
-                  </span>
-                </div>
-
-                <div className="space-y-3 border-t border-border/70 pt-6">
-                  <h2 className="text-balance font-display text-[21px] font-semibold leading-snug tracking-[-0.025em] text-foreground">
-                    {activeItem.title}
-                  </h2>
-                  <p className="whitespace-pre-line text-pretty text-[14.5px] leading-[1.65] text-foreground/80">
-                    {renderHighlightMessage(activeItem.message)}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                  {activeHref ? (
-                    <Link
-                      to={activeHref.to as never}
-                      params={activeHref.params as never}
-                      onClick={() => {
-                        if (!activeItem.read_at) void handleRead(activeItem.id);
-                      }}
-                      className="ios-press inline-flex h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary dark:text-primary-foreground"
-                    >
-                      <span>{detailActionLabel(activeItem, staff)}</span>
-                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  ) : null}
-
-                  {!activeItem.read_at ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleRead(activeItem.id)}
-                      className="ios-press inline-flex h-10 items-center gap-1.5 rounded-full border border-border/80 bg-card px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Check className="size-3.5" aria-hidden="true" />
-                      <span>Tandai dibaca</span>
-                    </button>
-                  ) : (
-                    <span className="inline-flex h-10 items-center gap-1.5 px-1 text-xs text-muted-foreground">
-                      <Check className="size-3.5 text-muted-foreground/70" aria-hidden="true" />
-                      <span>Sudah dibaca</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-border/70 px-7 py-3.5 text-xs text-muted-foreground">
-                <span>
-                  Suara notifikasi:{" "}
-                  <strong className="font-medium text-foreground">
-                    {sound.enabled ? "Aktif" : "Senyap"}
-                  </strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={sound.toggle}
-                  className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {sound.enabled ? "Senyapkan" : "Aktifkan"}
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <Bell
-                className="size-6 text-muted-foreground/45"
-                strokeWidth={1.6}
-                aria-hidden="true"
-              />
-              <p className="mt-3 text-sm font-medium text-foreground">Pilih pemberitahuan</p>
-              <p className="mt-1 max-w-[240px] text-xs leading-relaxed text-muted-foreground">
-                Klik salah satu pemberitahuan di sebelah kiri untuk membaca isi lengkapnya.
-              </p>
-            </div>
-          )}
-        </aside>
-      </div>
-
-      {/* Mobile & Tablet (< lg): iOS 26 Stacked Notification Center */}
-      <div className="space-y-4 lg:hidden">
-        <header className="flex items-end justify-between gap-3">
+    <div className="min-w-0 space-y-4">
+      {/* Header Domain Switcher: Memisahkan Pesanan Marketplace vs Sosial Media Teras */}
+      <div className="overflow-hidden rounded-[22px] border border-border/80 bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
           <div className="min-w-0">
-            <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-foreground">
+            <h1 className="font-display text-[20px] font-bold tracking-[-0.025em] text-foreground sm:text-[22px]">
               Notifikasi
             </h1>
-            <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-              {unread > 0 ? `${unread} belum dibaca` : "Semua sudah terbaca"}
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Pesanan dan transaksi marketplace terpisah dari aktivitas sosial media Teras.
             </p>
           </div>
+
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={sound.toggle}
               aria-label={sound.enabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
-              className="ios-press grid size-11 place-items-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              title={sound.enabled ? "Suara aktif" : "Suara senyap"}
+              className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/80 bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {sound.enabled ? (
-                <Volume2 className="size-4 text-foreground" aria-hidden="true" />
+                <Volume2 className="size-3.5 text-foreground" aria-hidden="true" />
               ) : (
-                <VolumeX className="size-4" aria-hidden="true" />
+                <VolumeX className="size-3.5" aria-hidden="true" />
               )}
+              <span className="hidden sm:inline">{sound.enabled ? "Suara aktif" : "Senyap"}</span>
             </button>
-            {unread > 0 ? (
+
+            {activeUnread > 0 ? (
               <button
                 type="button"
-                onClick={handleReadAll}
-                className="ios-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary dark:text-primary-foreground"
+                onClick={() => void handleReadDomain(activeDomain)}
+                className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl bg-foreground px-3 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary dark:text-primary-foreground"
               >
                 <CheckCheck className="size-3.5" aria-hidden="true" />
-                <span>Baca semua</span>
+                <span>
+                  {activeDomain === "pesanan" ? "Baca semua pesanan" : "Baca semua Teras"}
+                </span>
               </button>
             ) : null}
           </div>
-        </header>
+        </div>
 
-        <div className="space-y-2.5">
-          <div
-            role="tablist"
-            aria-label="Segmen notifikasi mobile"
-            onKeyDown={handleSegmentKeyDown}
-            className="flex items-stretch border-b border-border/80"
+        {/* Tab Utama 2 Domain (modern-web-guidance: tabs dengan ::after border-block-end) */}
+        <div
+          role="tablist"
+          aria-label="Domain notifikasi"
+          onKeyDown={handleDomainKeyDown}
+          className="flex items-stretch border-t border-border/70 px-3 sm:px-5"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="notif-domain-tab-pesanan"
+            aria-controls="notif-domain-panel-pesanan"
+            aria-selected={activeDomain === "pesanan"}
+            tabIndex={activeDomain === "pesanan" ? 0 : -1}
+            onClick={() => setActiveDomain("pesanan")}
+            className={cn(
+              "ebry-saas-tab inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap px-3 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-none sm:justify-start sm:px-4",
+              activeDomain === "pesanan"
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
           >
-            {segments.map((tab) => {
-              const active = segment === tab.key;
-              return (
+            <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
+            <span>Pesanan &amp; Transaksi</span>
+            {unreadOrders > 0 ? (
+              <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-white">
+                {unreadOrders > 99 ? "99+" : unreadOrders}
+              </span>
+            ) : null}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="notif-domain-tab-sosial"
+            aria-controls="notif-domain-panel-sosial"
+            aria-selected={activeDomain === "sosial"}
+            tabIndex={activeDomain === "sosial" ? 0 : -1}
+            onClick={() => setActiveDomain("sosial")}
+            className={cn(
+              "ebry-saas-tab inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap px-3 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-none sm:justify-start sm:px-4",
+              activeDomain === "sosial"
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Heart className="size-4 shrink-0" aria-hidden="true" />
+            <span>Aktivitas Teras</span>
+            {unreadSocial > 0 ? (
+              <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-white">
+                {unreadSocial > 99 ? "99+" : unreadSocial}
+              </span>
+            ) : null}
+          </button>
+        </div>
+      </div>
+
+      {error || data?.error ? (
+        <AdminError message={data?.error ?? undefined} />
+      ) : activeDomain === "sosial" ? (
+        <div
+          id="notif-domain-panel-sosial"
+          role="tabpanel"
+          aria-labelledby="notif-domain-tab-sosial"
+        >
+          <SocialActivityFeed
+            items={socialItems}
+            isPending={isPending}
+            onMarkRead={(id) => void handleRead(id)}
+            onMarkAllSocialRead={() => void handleReadDomain("sosial")}
+          />
+        </div>
+      ) : (
+        <div
+          id="notif-domain-panel-pesanan"
+          role="tabpanel"
+          aria-labelledby="notif-domain-tab-pesanan"
+        >
+          {/* Desktop (lg+): Inbox Marketplace kiri + Struk Tiket Marketplace kanan */}
+          <div className="hidden overflow-hidden rounded-[22px] border border-border/80 bg-card lg:grid lg:min-h-[calc(100dvh-13.5rem)] lg:grid-cols-[minmax(350px,0.96fr)_minmax(390px,1.04fr)]">
+            <section aria-label="Daftar notifikasi pesanan dan transaksi" className="flex min-w-0 flex-col">
+              {/* Sub-filter transaksi */}
+              <div className="flex items-center justify-between gap-2 border-b border-border/75 px-3 py-2">
+                <div
+                  role="tablist"
+                  aria-label="Filter transaksi"
+                  onKeyDown={handleOrderFilterKeyDown}
+                  className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {ORDER_FILTERS.map((f) => {
+                    const active = orderFilter === f.key;
+                    return (
+                      <button
+                        key={f.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        tabIndex={active ? 0 : -1}
+                        onClick={() => setOrderFilter(f.key)}
+                        className={cn(
+                          "ebry-saas-tab inline-flex h-9 shrink-0 items-center whitespace-nowrap px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                          active
+                            ? "text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {f.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <button
-                  key={tab.key}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => setSegment(tab.key)}
+                  aria-pressed={unreadOnly}
+                  onClick={() => setUnreadOnly((v) => !v)}
                   className={cn(
-                    "teras-tab-btn inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    active ? "text-foreground" : "text-muted-foreground",
+                    "ios-press inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    unreadOnly
+                      ? "border-transparent bg-foreground text-background dark:bg-primary dark:text-primary-foreground"
+                      : "border-border/80 bg-background text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <span>{tab.label}</span>
-                  {tab.unread > 0 ? (
-                    <span className="text-[11px] font-medium tabular-nums text-primary">
-                      {tab.unread > 99 ? "99+" : tab.unread}
-                    </span>
-                  ) : null}
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      unreadOnly
+                        ? "bg-current"
+                        : unreadOrders > 0
+                          ? "bg-emerald-600"
+                          : "bg-muted-foreground/40",
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>Baru</span>
                 </button>
-              );
-            })}
+              </div>
+
+              <div className="flex-1 overflow-y-auto py-2">
+                {isPending ? (
+                  <div aria-busy="true" className="space-y-2 px-3 py-1">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <div key={i} className="space-y-2 rounded-xl border border-border/50 p-3">
+                        <div className="flex justify-between gap-4">
+                          <span className="h-3.5 w-2/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                          <span className="h-3 w-10 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                        </div>
+                        <span className="block h-3 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                      </div>
+                    ))}
+                  </div>
+                ) : orderGroups.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center px-6 py-16 text-center">
+                    <ReceiptText
+                      className="size-7 text-muted-foreground/50"
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                    />
+                    <p className="mt-3 text-sm font-semibold text-foreground">
+                      {unreadOnly ? "Semua notifikasi transaksi terbaca" : "Belum ada notifikasi pesanan"}
+                    </p>
+                    <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+                      {unreadOnly
+                        ? "Tidak ada pembaruan pesanan atau pembayaran yang belum dibaca."
+                        : "Konfirmasi pembayaran, struk transaksi, dan status pengiriman produk digital akan tampil di sini."}
+                    </p>
+                    {unreadOnly ? (
+                      <button
+                        type="button"
+                        onClick={() => setUnreadOnly(false)}
+                        className="mt-3 text-xs font-semibold text-primary hover:underline"
+                      >
+                        Tampilkan semua transaksi
+                      </button>
+                    ) : (
+                      <Link
+                        to="/dashboard/pesanan"
+                        search={{ filter: "all" }}
+                        className="ios-press mt-4 inline-flex min-h-9 items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background dark:bg-primary dark:text-primary-foreground"
+                      >
+                        Buka Pesanan Saya
+                      </Link>
+                    )}
+                  </div>
+                ) : (
+                  orderGroups.map(([label, list]) => (
+                    <div key={label} className="mb-3 last:mb-0">
+                      <h2 className="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                        {label}
+                      </h2>
+                      <ul className="space-y-1 px-2">
+                        {list.map((item, idx) => {
+                          const isUnread = !item.read_at;
+                          const isSelected = activeOrderItem?.id === item.id;
+                          const tone = notificationTone(item.type);
+                          const ToneIcon = tone.icon;
+                          const statusBadge = item.orderReceipt
+                            ? orderStatusPill(item.orderReceipt.status)
+                            : null;
+
+                          return (
+                            <li key={item.id} className={cn(idx >= 8 && "cv-row")}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedOrderId(item.id);
+                                  if (isUnread) void handleRead(item.id);
+                                }}
+                                className={cn(
+                                  "group flex w-full items-start gap-3 rounded-2xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  isSelected
+                                    ? "border-emerald-600/35 bg-emerald-500/[0.06] dark:border-emerald-500/35 dark:bg-emerald-500/[0.1]"
+                                    : "border-transparent hover:bg-surface/75",
+                                )}
+                              >
+                                <span
+                                  className={cn(
+                                    "mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl",
+                                    tone.wrap,
+                                  )}
+                                  aria-hidden="true"
+                                >
+                                  <ToneIcon className="size-4" strokeWidth={1.9} />
+                                </span>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex min-w-0 items-center gap-1.5">
+                                      {isUnread ? (
+                                        <span
+                                          className="size-1.5 shrink-0 rounded-full bg-emerald-600"
+                                          aria-label="Belum dibaca"
+                                        />
+                                      ) : null}
+                                      <span className="truncate text-[11px] font-semibold text-muted-foreground">
+                                        {item.orderReceipt?.orderNumber ?? tone.label}
+                                      </span>
+                                    </div>
+                                    <time
+                                      dateTime={item.created_at}
+                                      className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+                                    >
+                                      {compactTime(item.created_at)}
+                                    </time>
+                                  </div>
+
+                                  <p
+                                    className={cn(
+                                      "mt-0.5 line-clamp-1 text-[13.5px] leading-snug tracking-[-0.01em]",
+                                      isUnread
+                                        ? "font-semibold text-foreground"
+                                        : "font-medium text-foreground/85",
+                                    )}
+                                  >
+                                    {item.title}
+                                  </p>
+
+                                  <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
+                                    {renderHighlightMessage(item.message)}
+                                  </p>
+
+                                  {item.orderReceipt ? (
+                                    <div className="mt-2 flex items-center justify-between gap-2">
+                                      <span className="text-xs font-bold tabular-nums text-foreground">
+                                        {formatRupiah(item.orderReceipt.total)}
+                                      </span>
+                                      {statusBadge ? (
+                                        <span
+                                          className={cn(
+                                            "rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold",
+                                            statusBadge.toneClass,
+                                          )}
+                                        >
+                                          {statusBadge.label}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  ) : item.creditReceipt ? (
+                                    <div className="mt-2 flex items-center justify-between gap-2">
+                                      <span
+                                        className={cn(
+                                          "text-xs font-bold tabular-nums",
+                                          item.creditReceipt.amount >= 0
+                                            ? "text-emerald-700 dark:text-emerald-400"
+                                            : "text-foreground",
+                                        )}
+                                      >
+                                        {item.creditReceipt.amount >= 0 ? "+" : "-"}
+                                        {formatRupiah(Math.abs(item.creditReceipt.amount))}
+                                      </span>
+                                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                                        Saldo Ebrystore
+                                      </span>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
+            {/* Panel Kanan: Kanvas Struk Tiket Marketplace */}
+            <aside
+              aria-label="Detail struk pesanan terpilih"
+              className="flex min-w-0 items-start justify-center overflow-y-auto border-l border-border/75 bg-[#F4F6F9] p-6 dark:bg-[#080B0F]"
+            >
+              {activeOrderItem ? (
+                <OrderReceiptNotificationCard
+                  item={activeOrderItem}
+                  staff={staff}
+                  onMarkRead={(id) => void handleRead(id)}
+                />
+              ) : (
+                <div className="my-auto flex flex-col items-center px-6 py-16 text-center">
+                  <ReceiptText
+                    className="size-8 text-muted-foreground/45"
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
+                  <p className="mt-3 text-sm font-semibold text-foreground">
+                    Struk transaksi siap ditampilkan
+                  </p>
+                  <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+                    Pilih salah satu notifikasi transaksi di sebelah kiri untuk melihat nomor
+                    pesanan, status pembayaran, dan unduh struk PDF.
+                  </p>
+                </div>
+              )}
+            </aside>
           </div>
 
-          {unread > 0 || unreadOnly ? (
-            <div className="flex items-center justify-between">
+          {/* Mobile & Tablet (< lg): Daftar Kartu Pesanan + Bottom Sheet Struk Tiket */}
+          <div className="space-y-3 lg:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Filter transaksi mobile"
+                onKeyDown={handleOrderFilterKeyDown}
+                className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {ORDER_FILTERS.map((f) => {
+                  const active = orderFilter === f.key;
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      tabIndex={active ? 0 : -1}
+                      onClick={() => setOrderFilter(f.key)}
+                      className={cn(
+                        "ios-press inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        active
+                          ? "border-transparent bg-foreground text-background dark:bg-primary dark:text-primary-foreground"
+                          : "border-border/80 bg-card text-muted-foreground",
+                      )}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
                 aria-pressed={unreadOnly}
                 onClick={() => setUnreadOnly((v) => !v)}
                 className={cn(
-                  "ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   unreadOnly
-                    ? "border-transparent bg-foreground text-background dark:bg-primary dark:text-primary-foreground"
+                    ? "border-transparent bg-emerald-700 text-white"
                     : "border-border/80 bg-card text-muted-foreground",
                 )}
               >
-                <span
-                  className={cn("size-1.5 rounded-full", unreadOnly ? "bg-current" : "bg-primary")}
+                <span>Baru</span>
+              </button>
+            </div>
+
+            {isPending ? (
+              <div aria-busy="true" className="space-y-2.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="space-y-2 rounded-[20px] border border-border/75 bg-card p-4"
+                  >
+                    <span className="block h-3.5 w-2/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <span className="block h-3 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  </div>
+                ))}
+              </div>
+            ) : orderGroups.length === 0 ? (
+              <div className="rounded-[20px] border border-border/75 bg-card px-5 py-12 text-center">
+                <ReceiptText
+                  className="mx-auto size-7 text-muted-foreground/50"
+                  strokeWidth={1.6}
                   aria-hidden="true"
                 />
-                <span>Hanya belum dibaca</span>
-              </button>
-              <span className="text-[11.5px] tabular-nums text-muted-foreground">
-                {visibleItems.length} item
-              </span>
-            </div>
-          ) : null}
-        </div>
+                <p className="mt-3 text-sm font-semibold text-foreground">
+                  {unreadOnly ? "Semua sudah terbaca" : "Belum ada notifikasi pesanan"}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  {unreadOnly
+                    ? "Tidak ada transaksi yang belum dibaca pada filter ini."
+                    : "Struk pembayaran, progres pesanan, dan saldo akun akan muncul di sini."}
+                </p>
+                {unreadOnly ? (
+                  <button
+                    type="button"
+                    onClick={() => setUnreadOnly(false)}
+                    className="mt-3 min-h-10 text-xs font-semibold text-primary"
+                  >
+                    Lihat semua transaksi
+                  </button>
+                ) : (
+                  <Link
+                    to="/dashboard/pesanan"
+                    search={{ filter: "all" }}
+                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background dark:bg-primary dark:text-primary-foreground"
+                  >
+                    Buka Pesanan Saya
+                  </Link>
+                )}
+              </div>
+            ) : (
+              orderGroups.map(([label, list]) => (
+                <section key={label} aria-label={label} className="space-y-2">
+                  <h2 className="px-1 text-xs font-semibold text-muted-foreground">{label}</h2>
+                  <ul className="space-y-2">
+                    {list.map((item, idx) => {
+                      const isUnread = !item.read_at;
+                      const tone = notificationTone(item.type);
+                      const ToneIcon = tone.icon;
+                      const statusBadge = item.orderReceipt
+                        ? orderStatusPill(item.orderReceipt.status)
+                        : null;
 
-        <section aria-label="Daftar notifikasi mobile" className="space-y-5">
-          {isPending ? (
-            <div aria-busy="true" className="space-y-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="space-y-2 rounded-[20px] border border-border/75 bg-card p-4"
-                >
-                  <span className="block h-3.5 w-2/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                  <span className="block h-3 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                </div>
-              ))}
-            </div>
-          ) : error || (data as { error?: string } | undefined)?.error ? (
-            <AdminError message={(data as { error?: string } | undefined)?.error ?? undefined} />
-          ) : groups.length === 0 ? (
-            <div className="rounded-[20px] border border-border/75 bg-card px-5 py-10 text-center">
-              <p className="text-sm font-semibold text-foreground">
-                {unreadOnly ? "Semua sudah terbaca" : "Belum ada notifikasi"}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {unreadOnly
-                  ? "Tidak ada pemberitahuan baru pada segmen ini."
-                  : "Kabar pesanan, pembayaran, saldo, dan Teras akan muncul di sini."}
-              </p>
-              {unreadOnly ? (
-                <button
-                  type="button"
-                  onClick={() => setUnreadOnly(false)}
-                  className="mt-3 min-h-10 text-xs font-semibold text-primary"
-                >
-                  Lihat semua notifikasi
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            groups.map(([label, list]) => (
-              <div key={label} className="space-y-2">
-                <h2 className="px-1 text-xs font-medium text-muted-foreground">{label}</h2>
-                <ul className="space-y-2">
-                  {list.map((n, index) => {
-                    const isUnread = !n.read_at;
-                    const tone = notificationTone(n.type);
-                    const href = notificationHref(n, staff);
-                    const cardContent = (
-                      <div className="flex items-start gap-2.5">
-                        <span
-                          className="mt-1.5 flex w-2 shrink-0 items-center justify-center"
-                          aria-hidden="true"
-                        >
-                          <span
-                            className={cn(
-                              "size-2 rounded-full",
-                              isUnread ? "bg-primary" : "opacity-0",
-                            )}
-                          />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-[11px] font-medium text-muted-foreground">
-                              {tone.label}
-                            </span>
-                            <time
-                              dateTime={n.created_at}
-                              className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
-                            >
-                              {compactTime(n.created_at)}
-                            </time>
-                          </div>
-                          <p
-                            className={cn(
-                              "mt-0.5 text-[14px] leading-snug tracking-[-0.01em] text-foreground",
-                              isUnread ? "font-semibold" : "font-medium text-foreground/85",
-                            )}
-                          >
-                            {isUnread ? <span className="sr-only">Belum dibaca: </span> : null}
-                            {n.title}
-                          </p>
-                          <p className="mt-0.5 line-clamp-2 text-pretty text-[13px] leading-relaxed text-muted-foreground">
-                            {renderHighlightMessage(n.message)}
-                          </p>
-                        </div>
-                        {href ? (
-                          <ChevronRight
-                            className="mt-4 size-4 shrink-0 text-muted-foreground/45"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                      </div>
-                    );
-
-                    const cardClass = cn(
-                      "ios-press block w-full rounded-[20px] border px-3.5 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isUnread
-                        ? "border-border bg-card shadow-[0_1px_3px_oklch(0.18_0.03_205/5%)]"
-                        : "border-border/65 bg-card/80",
-                    );
-
-                    return (
-                      <li key={n.id} className={cn(index >= 6 && "cv-row")}>
-                        {href ? (
-                          <Link
-                            to={href.to as never}
-                            params={href.params as never}
-                            onClick={isUnread ? () => void handleRead(n.id) : undefined}
-                            className={cardClass}
-                          >
-                            {cardContent}
-                          </Link>
-                        ) : (
+                      return (
+                        <li key={item.id} className={cn(idx >= 6 && "cv-row")}>
                           <button
                             type="button"
-                            onClick={isUnread ? () => void handleRead(n.id) : undefined}
-                            className={cardClass}
+                            onClick={() => {
+                              setSelectedOrderId(item.id);
+                              setMobileSheetOpen(true);
+                              if (isUnread) void handleRead(item.id);
+                            }}
+                            className={cn(
+                              "ios-press flex w-full items-start gap-3 rounded-[20px] border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              isUnread
+                                ? "border-border bg-card shadow-[0_1px_3px_oklch(0.18_0.03_205/5%)]"
+                                : "border-border/65 bg-card/85",
+                            )}
                           >
-                            {cardContent}
+                            <span
+                              className={cn(
+                                "mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl",
+                                tone.wrap,
+                              )}
+                              aria-hidden="true"
+                            >
+                              <ToneIcon className="size-[18px]" strokeWidth={1.9} />
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                                  {isUnread ? (
+                                    <span
+                                      className="size-1.5 shrink-0 rounded-full bg-emerald-600"
+                                      aria-hidden="true"
+                                    />
+                                  ) : null}
+                                  <span className="truncate">
+                                    {item.orderReceipt?.orderNumber ?? tone.label}
+                                  </span>
+                                </span>
+                                <time
+                                  dateTime={item.created_at}
+                                  className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+                                >
+                                  {compactTime(item.created_at)}
+                                </time>
+                              </div>
+
+                              <p
+                                className={cn(
+                                  "mt-0.5 text-[14px] leading-snug tracking-[-0.01em] text-foreground",
+                                  isUnread ? "font-semibold" : "font-medium text-foreground/85",
+                                )}
+                              >
+                                {isUnread ? <span className="sr-only">Belum dibaca: </span> : null}
+                                {item.title}
+                              </p>
+
+                              <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">
+                                {renderHighlightMessage(item.message)}
+                              </p>
+
+                              {item.orderReceipt ? (
+                                <div className="mt-2 flex items-center gap-2">
+                                  <span className="text-xs font-bold tabular-nums text-foreground">
+                                    {formatRupiah(item.orderReceipt.total)}
+                                  </span>
+                                  {statusBadge ? (
+                                    <span
+                                      className={cn(
+                                        "rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold",
+                                        statusBadge.toneClass,
+                                      )}
+                                    >
+                                      {statusBadge.label}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                            </div>
+
+                            <ChevronRight
+                              className="mt-3 size-4 shrink-0 text-muted-foreground/45"
+                              aria-hidden="true"
+                            />
                           </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
-          )}
-        </section>
-      </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))
+            )}
+
+            {/* Mobile Bottom Sheet Struk Tiket Marketplace */}
+            <Sheet open={mobileSheetOpen && Boolean(activeOrderItem)} onOpenChange={setMobileSheetOpen}>
+              <SheetContent
+                side="bottom"
+                className="max-h-[92dvh] overflow-y-auto rounded-t-[26px] border-t border-border/80 bg-[#F4F6F9] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-10 dark:bg-[#080B0F]"
+              >
+                <SheetHeader className="sr-only">
+                  <SheetTitle>Detail Struk Transaksi</SheetTitle>
+                  <SheetDescription>
+                    Rincian pembayaran, nomor pesanan, dan tautan unduh struk PDF.
+                  </SheetDescription>
+                </SheetHeader>
+                {activeOrderItem ? (
+                  <OrderReceiptNotificationCard
+                    item={activeOrderItem}
+                    staff={staff}
+                    onMarkRead={(id) => void handleRead(id)}
+                  />
+                ) : null}
+              </SheetContent>
+            </Sheet>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

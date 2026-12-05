@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ChevronRight, X } from "lucide-react";
 
-import { notificationTone } from "@/components/ebry/notification-meta";
+import { notificationDomain, notificationTone } from "@/components/ebry/notification-meta";
 import { cn } from "@/lib/utils";
 
 export type PushNotificationInput = {
@@ -11,6 +11,7 @@ export type PushNotificationInput = {
   title: string;
   message?: string | null;
   type?: string | null;
+  relatedType?: string | null;
   /** Tautan opsional saat kartu ditekan. */
   href?: string;
   /** Label aksi opsional di bagian bawah kartu toast. */
@@ -69,20 +70,39 @@ function NotificationToastCard({
   title,
   message,
   type,
+  relatedType,
   href,
   actionLabel,
 }: Omit<PushNotificationInput, "id"> & { id: string | number }) {
   const tone = notificationTone(type);
+  const domain = notificationDomain(type, relatedType);
+  const isSocial = domain === "sosial";
   const Icon = tone.icon;
+
+  const topAccentClass = isSocial
+    ? "bg-rose-500/80"
+    : /reject|failed|gagal|cancel|refund/i.test(type ?? "")
+      ? "bg-destructive"
+      : /pending|waiting/i.test(type ?? "")
+        ? "bg-amber-500"
+        : "bg-emerald-600";
 
   const content = (
     <div className="flex items-start gap-3 px-3.5 py-3">
-      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[11px] border border-border/75 bg-card text-foreground shadow-[0_1px_2px_oklch(0.18_0.03_205/6%)]">
-        <Icon className="size-[17px]" strokeWidth={1.85} aria-hidden="true" />
+      <span
+        className={cn(
+          "mt-0.5 grid size-9 shrink-0 place-items-center shadow-[0_1px_2px_oklch(0.18_0.03_205/6%)]",
+          isSocial ? "rounded-full" : "rounded-[11px]",
+          tone.wrap,
+        )}
+      >
+        <Icon className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1 pr-6">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-          <span className="truncate text-foreground/75">{tone.label}</span>
+          <span className="truncate font-semibold text-foreground/80">
+            {isSocial ? `Teras · ${tone.label}` : `Pesanan · ${tone.label}`}
+          </span>
           <span aria-hidden="true">·</span>
           <span className="shrink-0 tabular-nums">{nowLabel()}</span>
         </div>
@@ -112,6 +132,7 @@ function NotificationToastCard({
         "animate-in slide-in-from-top-3 fade-in duration-300 motion-reduce:animate-none",
       )}
     >
+      <span className={cn("block h-[2.5px] w-full", topAccentClass)} aria-hidden="true" />
       <button
         type="button"
         aria-label="Tutup notifikasi"
@@ -120,7 +141,7 @@ function NotificationToastCard({
           event.stopPropagation();
           toast.dismiss(id);
         }}
-        className="ios-press absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="ios-press absolute right-2 top-2.5 z-10 grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="size-3.5" aria-hidden="true" />
       </button>
@@ -140,7 +161,7 @@ function NotificationToastCard({
   );
 }
 
-/** Tampilkan notifikasi gaya push mobile banking (kartu melayang di atas layar). */
+/** Tampilkan notifikasi realtime melayang terpisah antara transaksi marketplace dan aktivitas sosial Teras. */
 export function pushNotificationToast({ id: notificationId, ...input }: PushNotificationInput) {
   // Hindari menampilkan toast di latar belakang saat dialog modal terbuka agar tidak terlewat.
   if (

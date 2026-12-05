@@ -1,13 +1,18 @@
 import {
+  AtSign,
   Bell,
   BadgeCheck,
   CreditCard,
+  Heart,
   Megaphone,
+  MessageCircle,
   MessageSquare,
   PackageCheck,
+  Repeat2,
   RotateCcw,
   Store,
   TriangleAlert,
+  UserPlus,
   Wallet,
   Wrench,
 } from "lucide-react";
@@ -98,9 +103,49 @@ const PREFIX_TONE: Array<[RegExp, NotificationTone]> = [
     },
   ],
   [
+    /^social\.like/,
+    {
+      icon: Heart,
+      label: "Suka",
+      wrap: "bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20",
+    },
+  ],
+  [
+    /^social\.follow/,
+    {
+      icon: UserPlus,
+      label: "Pengikut baru",
+      wrap: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 ring-1 ring-inset ring-indigo-500/20",
+    },
+  ],
+  [
+    /^social\.repost/,
+    {
+      icon: Repeat2,
+      label: "Repost",
+      wrap: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20",
+    },
+  ],
+  [
+    /^social\.mention/,
+    {
+      icon: AtSign,
+      label: "Sebutan",
+      wrap: "bg-amber-500/12 text-amber-700 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20",
+    },
+  ],
+  [
+    /^(social\.reply|social\.quote|social_thread)/,
+    {
+      icon: MessageCircle,
+      label: "Balasan Teras",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
+  ],
+  [
     /^social/,
     {
-      icon: MessageSquare,
+      icon: MessageCircle,
       label: "Teras",
       wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
     },
@@ -174,7 +219,47 @@ export function notificationTone(type?: string | null): NotificationTone {
   };
 }
 
+export type NotificationDomain = "pesanan" | "sosial";
+
+export type SocialNotificationFilter = "all" | "reply" | "like" | "follow" | "repost_mention";
+
+export type OrderNotificationFilter = "all" | "pesanan" | "pembayaran" | "saldo" | "toko";
+
 export type NotificationSegment = "all" | "transaksi" | "komunitas";
+
+/**
+ * Pisahkan secara tegas antara domain notifikasi marketplace/pesanan (`pesanan`)
+ * dan domain notifikasi sosial media Teras (`sosial`).
+ */
+export function notificationDomain(
+  type?: string | null,
+  relatedType?: string | null,
+): NotificationDomain {
+  const t = (type ?? "").toLowerCase();
+  const r = (relatedType ?? "").toLowerCase();
+  if (
+    t.startsWith("social") ||
+    r === "social_post" ||
+    r === "social_profile" ||
+    r === "social_governance"
+  ) {
+    return "sosial";
+  }
+  return "pesanan";
+}
+
+export function socialNotificationKind(
+  type?: string | null,
+): Exclude<SocialNotificationFilter, "all"> | "other" {
+  const t = (type ?? "").toLowerCase();
+  if (t.startsWith("social.like")) return "like";
+  if (t.startsWith("social.follow")) return "follow";
+  if (t.startsWith("social.repost") || t.startsWith("social.mention")) return "repost_mention";
+  if (t.startsWith("social.reply") || t.startsWith("social.quote") || t === "social_thread") {
+    return "reply";
+  }
+  return "other";
+}
 
 export type NotificationCategory =
   "pesanan" | "pembayaran" | "saldo" | "komunitas" | "chat" | "toko" | "lainnya";
@@ -219,6 +304,7 @@ type NotificationLike = {
   title?: string | null;
   related_type?: string | null;
   related_id?: string | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 export type NotificationHref = { to: string; params?: Record<string, string> };
@@ -269,6 +355,11 @@ export function notificationHref(n: NotificationLike, staff: boolean): Notificat
         : { to: "/seller/chat/$id", params: { id } };
     case "social_post":
       return id ? { to: "/dashboard/thread/$id", params: { id } } : { to: "/dashboard" };
+    case "social_profile": {
+      const handle =
+        typeof n.metadata?.actor_handle === "string" ? n.metadata.actor_handle.trim() : "";
+      return handle ? { to: "/u/$handle", params: { handle } } : { to: "/dashboard/profil" };
+    }
     case "order":
       if (SELLER_SERVICE_TYPES.has(type) || (type === "order.paid" && /jasa diterima/i.test(title)))
         return { to: "/seller/jasa-pesanan" };
@@ -295,7 +386,7 @@ const PAYOUT_STAFF_ROLES = new Set(["finance", "admin", "super_admin"]);
 /** Apakah penerima notifikasi termasuk pengelola payout (finance/admin)?
  *  Dipakai untuk menentukan tujuan tautan notifikasi payout: staff ke antrean
  *  finance, seller ke halaman keuangan miliknya. Tautan tidak memberi akses
- *  baru — permission & RLS tetap berlaku di halaman tujuan. */
+ *  baru; permission & RLS tetap berlaku di halaman tujuan. */
 export function isPayoutStaff(roles?: string[] | null): boolean {
   return (roles ?? []).some((role) => PAYOUT_STAFF_ROLES.has(role));
 }
