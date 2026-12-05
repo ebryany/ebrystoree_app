@@ -154,7 +154,15 @@ export const reportUnauthorizedRouteAccess = createServerFn({ method: "POST" })
   .validator((data: unknown) =>
     z
       .object({
-        area: z.enum(["admin", "see", "social_admin", "security_soc", "operator", "seller"]),
+        area: z.enum([
+          "admin",
+          "see",
+          "social_admin",
+          "security_soc",
+          "scale_portal",
+          "operator",
+          "seller",
+        ]),
         route: z.string().trim().min(1).max(240),
       })
       .parse(data),

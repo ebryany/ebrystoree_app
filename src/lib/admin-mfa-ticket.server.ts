@@ -105,7 +105,8 @@ export function readMfaChallengeTicket(
       (parsed.portalScope !== "admin" && parsed.portalScope !== "see") ||
       (parsed.targetPortal !== "admin" &&
         parsed.targetPortal !== "studio" &&
-        parsed.targetPortal !== "security") ||
+        parsed.targetPortal !== "security" &&
+        parsed.targetPortal !== "scale") ||
       typeof parsed.uaHash !== "string" ||
       typeof parsed.exp !== "number" ||
       typeof parsed.nonce !== "string"

@@ -336,6 +336,16 @@ function SecuritySocLayout() {
                 type="button"
                 variant="ghost"
                 className="hidden min-h-11 xl:inline-flex"
+                disabled={switchingTo === "scale"}
+                onClick={() => void switchPortal("scale", "/as/scale")}
+              >
+                <ExternalLink className="size-4" aria-hidden="true" />
+                Scale Produk
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="hidden min-h-11 xl:inline-flex"
                 disabled={switchingTo === "studio"}
                 onClick={() => void switchPortal("studio", "/see/studio")}
               >

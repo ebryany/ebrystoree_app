@@ -31,6 +31,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ArtikelIndexRouteImport } from './routes/artikel.index'
 import { Route as ArtikelSlugRouteImport } from './routes/artikel.$slug'
 import { Route as AsPortalHandoffRouteImport } from './routes/as.portal-handoff'
+import { Route as AsScaleRouteRouteImport } from './routes/as/scale/route'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as JasaIdRouteImport } from './routes/jasa.$id'
 import { Route as LayananIndexRouteImport } from './routes/layanan.index'
@@ -75,6 +76,11 @@ import { Route as AuthenticatedSellerPengaturanRouteImport } from './routes/_aut
 import { Route as AuthenticatedSellerPerformaRouteImport } from './routes/_authenticated/seller.performa'
 import { Route as AuthenticatedSellerPesananRouteImport } from './routes/_authenticated/seller.pesanan'
 import { Route as AuthenticatedSellerProdukRouteImport } from './routes/_authenticated/seller.produk'
+import { Route as AsScaleIndexRouteImport } from './routes/as/scale/index'
+import { Route as AsScaleKatalogRouteImport } from './routes/as/scale/katalog'
+import { Route as AsScaleLabaRugiRouteImport } from './routes/as/scale/laba-rugi'
+import { Route as AsScaleSimulatorRouteImport } from './routes/as/scale/simulator'
+import { Route as AsScaleTarifRouteImport } from './routes/as/scale/tarif'
 import { Route as AsSeeSecurityservRouteRouteImport } from './routes/as/see/securityserv/route'
 import { Route as SeeDashboardIndexRouteImport } from './routes/see/_dashboard/index'
 import { Route as SeeDashboardKampanyeRouteImport } from './routes/see/_dashboard/kampanye'
@@ -297,6 +303,11 @@ const ArtikelSlugRoute = ArtikelSlugRouteImport.update({
 const AsPortalHandoffRoute = AsPortalHandoffRouteImport.update({
   id: '/as/portal-handoff',
   path: '/as/portal-handoff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AsScaleRouteRoute = AsScaleRouteRouteImport.update({
+  id: '/as/scale',
+  path: '/as/scale',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -544,6 +555,31 @@ const AuthenticatedSellerProdukRoute =
     path: '/produk',
     getParentRoute: () => AuthenticatedSellerRoute,
   } as any)
+const AsScaleIndexRoute = AsScaleIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleKatalogRoute = AsScaleKatalogRouteImport.update({
+  id: '/katalog',
+  path: '/katalog',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleLabaRugiRoute = AsScaleLabaRugiRouteImport.update({
+  id: '/laba-rugi',
+  path: '/laba-rugi',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleSimulatorRoute = AsScaleSimulatorRouteImport.update({
+  id: '/simulator',
+  path: '/simulator',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleTarifRoute = AsScaleTarifRouteImport.update({
+  id: '/tarif',
+  path: '/tarif',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
 const AsSeeSecurityservRouteRoute = AsSeeSecurityservRouteRouteImport.update({
   id: '/as/see/securityserv',
   path: '/as/see/securityserv',
@@ -1184,6 +1220,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/as/scale': typeof AsScaleRouteRouteWithChildren
   '/see': typeof SeeDashboardRouteRouteWithChildren
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -1237,6 +1274,10 @@ export interface FileRoutesByFullPath {
   '/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
+  '/as/scale/katalog': typeof AsScaleKatalogRoute
+  '/as/scale/laba-rugi': typeof AsScaleLabaRugiRoute
+  '/as/scale/simulator': typeof AsScaleSimulatorRoute
+  '/as/scale/tarif': typeof AsScaleTarifRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1245,6 +1286,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/operator/': typeof AuthenticatedOperatorIndexRoute
   '/seller/': typeof AuthenticatedSellerIndexRoute
+  '/as/scale/': typeof AsScaleIndexRoute
   '/see/': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -1406,6 +1448,10 @@ export interface FileRoutesByTo {
   '/seller/pengaturan': typeof AuthenticatedSellerPengaturanRoute
   '/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
+  '/as/scale/katalog': typeof AsScaleKatalogRoute
+  '/as/scale/laba-rugi': typeof AsScaleLabaRugiRoute
+  '/as/scale/simulator': typeof AsScaleSimulatorRoute
+  '/as/scale/tarif': typeof AsScaleTarifRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1414,6 +1460,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/operator': typeof AuthenticatedOperatorIndexRoute
   '/seller': typeof AuthenticatedSellerIndexRoute
+  '/as/scale': typeof AsScaleIndexRoute
   '/see': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -1533,6 +1580,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/as/scale': typeof AsScaleRouteRouteWithChildren
   '/see/_dashboard': typeof SeeDashboardRouteRouteWithChildren
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -1586,6 +1634,10 @@ export interface FileRoutesById {
   '/_authenticated/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/_authenticated/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/_authenticated/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
+  '/as/scale/katalog': typeof AsScaleKatalogRoute
+  '/as/scale/laba-rugi': typeof AsScaleLabaRugiRoute
+  '/as/scale/simulator': typeof AsScaleSimulatorRoute
+  '/as/scale/tarif': typeof AsScaleTarifRoute
   '/see/_dashboard/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/_dashboard/konten': typeof SeeDashboardKontenRoute
   '/see/_dashboard/marketing': typeof SeeDashboardMarketingRoute
@@ -1594,6 +1646,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/operator/': typeof AuthenticatedOperatorIndexRoute
   '/_authenticated/seller/': typeof AuthenticatedSellerIndexRoute
+  '/as/scale/': typeof AsScaleIndexRoute
   '/see/_dashboard/': typeof SeeDashboardIndexRoute
   '/_authenticated/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/_authenticated/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -1713,6 +1766,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/syarat-ketentuan'
     | '/admin'
+    | '/as/scale'
     | '/see'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -1766,6 +1820,10 @@ export interface FileRouteTypes {
     | '/seller/performa'
     | '/seller/pesanan'
     | '/seller/produk'
+    | '/as/scale/katalog'
+    | '/as/scale/laba-rugi'
+    | '/as/scale/simulator'
+    | '/as/scale/tarif'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -1774,6 +1832,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/operator/'
     | '/seller/'
+    | '/as/scale/'
     | '/see/'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -1935,6 +1994,10 @@ export interface FileRouteTypes {
     | '/seller/pengaturan'
     | '/seller/performa'
     | '/seller/pesanan'
+    | '/as/scale/katalog'
+    | '/as/scale/laba-rugi'
+    | '/as/scale/simulator'
+    | '/as/scale/tarif'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -1943,6 +2006,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/operator'
     | '/seller'
+    | '/as/scale'
     | '/see'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -2061,6 +2125,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/syarat-ketentuan'
     | '/_authenticated/admin'
+    | '/as/scale'
     | '/see/_dashboard'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -2114,6 +2179,10 @@ export interface FileRouteTypes {
     | '/_authenticated/seller/performa'
     | '/_authenticated/seller/pesanan'
     | '/_authenticated/seller/produk'
+    | '/as/scale/katalog'
+    | '/as/scale/laba-rugi'
+    | '/as/scale/simulator'
+    | '/as/scale/tarif'
     | '/see/_dashboard/kampanye'
     | '/see/_dashboard/konten'
     | '/see/_dashboard/marketing'
@@ -2122,6 +2191,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/'
     | '/_authenticated/operator/'
     | '/_authenticated/seller/'
+    | '/as/scale/'
     | '/see/_dashboard/'
     | '/_authenticated/admin/chat/$id'
     | '/_authenticated/admin/orders/$id'
@@ -2240,6 +2310,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SyaratKetentuanRoute: typeof SyaratKetentuanRoute
+  AsScaleRouteRoute: typeof AsScaleRouteRouteWithChildren
   SeeDashboardRouteRoute: typeof SeeDashboardRouteRouteWithChildren
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -2437,6 +2508,13 @@ declare module '@tanstack/react-router' {
       path: '/as/portal-handoff'
       fullPath: '/as/portal-handoff'
       preLoaderRoute: typeof AsPortalHandoffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/as/scale': {
+      id: '/as/scale'
+      path: '/as/scale'
+      fullPath: '/as/scale'
+      preLoaderRoute: typeof AsScaleRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -2746,6 +2824,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/seller/produk'
       preLoaderRoute: typeof AuthenticatedSellerProdukRouteImport
       parentRoute: typeof AuthenticatedSellerRoute
+    }
+    '/as/scale/': {
+      id: '/as/scale/'
+      path: '/'
+      fullPath: '/as/scale/'
+      preLoaderRoute: typeof AsScaleIndexRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/katalog': {
+      id: '/as/scale/katalog'
+      path: '/katalog'
+      fullPath: '/as/scale/katalog'
+      preLoaderRoute: typeof AsScaleKatalogRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/laba-rugi': {
+      id: '/as/scale/laba-rugi'
+      path: '/laba-rugi'
+      fullPath: '/as/scale/laba-rugi'
+      preLoaderRoute: typeof AsScaleLabaRugiRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/simulator': {
+      id: '/as/scale/simulator'
+      path: '/simulator'
+      fullPath: '/as/scale/simulator'
+      preLoaderRoute: typeof AsScaleSimulatorRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/tarif': {
+      id: '/as/scale/tarif'
+      path: '/tarif'
+      fullPath: '/as/scale/tarif'
+      preLoaderRoute: typeof AsScaleTarifRouteImport
+      parentRoute: typeof AsScaleRouteRoute
     }
     '/as/see/securityserv': {
       id: '/as/see/securityserv'
@@ -3779,6 +3892,26 @@ const AuthRouteChildren: AuthRouteChildren = {
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
+interface AsScaleRouteRouteChildren {
+  AsScaleKatalogRoute: typeof AsScaleKatalogRoute
+  AsScaleLabaRugiRoute: typeof AsScaleLabaRugiRoute
+  AsScaleSimulatorRoute: typeof AsScaleSimulatorRoute
+  AsScaleTarifRoute: typeof AsScaleTarifRoute
+  AsScaleIndexRoute: typeof AsScaleIndexRoute
+}
+
+const AsScaleRouteRouteChildren: AsScaleRouteRouteChildren = {
+  AsScaleKatalogRoute: AsScaleKatalogRoute,
+  AsScaleLabaRugiRoute: AsScaleLabaRugiRoute,
+  AsScaleSimulatorRoute: AsScaleSimulatorRoute,
+  AsScaleTarifRoute: AsScaleTarifRoute,
+  AsScaleIndexRoute: AsScaleIndexRoute,
+}
+
+const AsScaleRouteRouteWithChildren = AsScaleRouteRoute._addFileChildren(
+  AsScaleRouteRouteChildren,
+)
+
 interface SeeDashboardRouteRouteChildren {
   SeeDashboardKampanyeRoute: typeof SeeDashboardKampanyeRoute
   SeeDashboardKontenRoute: typeof SeeDashboardKontenRoute
@@ -3918,6 +4051,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SyaratKetentuanRoute: SyaratKetentuanRoute,
+  AsScaleRouteRoute: AsScaleRouteRouteWithChildren,
   SeeDashboardRouteRoute: SeeDashboardRouteRouteWithChildren,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:

@@ -86,7 +86,7 @@ async function evaluatePortalMfaChallenge(params: {
   accessToken: string;
   refreshToken: string;
   portalScope: "admin" | "see";
-  targetPortal: "admin" | "studio" | "security";
+  targetPortal: "admin" | "studio" | "security" | "scale";
   endpoint: string;
   actorEmail: string;
 }): Promise<
@@ -199,7 +199,7 @@ async function evaluatePortalMfaChallenge(params: {
 async function maybeMintCrossHostHandoff(params: {
   userId: string;
   portalScope: "admin" | "see";
-  targetPortal: "admin" | "studio" | "security";
+  targetPortal: "admin" | "studio" | "security" | "scale";
   targetPath?: string;
   accessToken: string;
   refreshToken: string;
@@ -316,7 +316,7 @@ const adminLoginSchema = z.object({
   /** Honeypot anti-bot: wajib kosong untuk pengguna manusia. */
   website: z.string().max(200).optional(),
   turnstileToken: z.string().max(2048).optional(),
-  targetPortal: z.enum(["admin", "security"]).optional(),
+  targetPortal: z.enum(["admin", "security", "scale"]).optional(),
 });
 
 export const adminPortalSignIn = createServerFn({ method: "POST" })
@@ -431,10 +431,13 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
 
     const { host } = await getRequestHostAndUa();
     const { portalKindFromHost } = await import("./portal-domains");
-    const resolvedTarget: "admin" | "security" =
-      data.targetPortal === "security" || portalKindFromHost(host) === "security"
-        ? "security"
-        : "admin";
+    const hostKind = portalKindFromHost(host);
+    const resolvedTarget: "admin" | "security" | "scale" =
+      data.targetPortal === "scale" || hostKind === "scale"
+        ? "scale"
+        : data.targetPortal === "security" || hostKind === "security"
+          ? "security"
+          : "admin";
 
     // Periksa apakah akun admin mengaktifkan Supabase MFA (TOTP 2FA) — wajib fail-closed!
     const mfaOutcome = await evaluatePortalMfaChallenge({
@@ -496,7 +499,7 @@ const adminMfaSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9]{6}$/, "Kode verifikasi harus 6 digit angka."),
-  targetPortal: z.enum(["admin", "studio", "security"]).optional(),
+  targetPortal: z.enum(["admin", "studio", "security", "scale"]).optional(),
 });
 
 export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
@@ -598,14 +601,19 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
     );
 
     const { portalKindFromHost } = await import("./portal-domains");
-    const resolvedTarget: "admin" | "studio" | "security" =
+    const hostKind = portalKindFromHost(host);
+    const resolvedTarget: "admin" | "studio" | "security" | "scale" =
       ticket.portalScope === "see"
         ? "studio"
-        : data.targetPortal === "security" ||
-            ticket.targetPortal === "security" ||
-            portalKindFromHost(host) === "security"
-          ? "security"
-          : "admin";
+        : data.targetPortal === "scale" ||
+            ticket.targetPortal === "scale" ||
+            hostKind === "scale"
+          ? "scale"
+          : data.targetPortal === "security" ||
+              ticket.targetPortal === "security" ||
+              hostKind === "security"
+            ? "security"
+            : "admin";
     const handoffUrl = await maybeMintCrossHostHandoff({
       userId,
       portalScope: ticket.portalScope,
@@ -1112,7 +1120,7 @@ export const changeMyPassword = createServerFn({ method: "POST" })
 /* --------------------- Cross-Portal Zero-Leak Handoff --------------------- */
 
 const crossPortalHandoffSchema = z.object({
-  targetPortal: z.enum(["admin", "studio", "security"]),
+  targetPortal: z.enum(["admin", "studio", "security", "scale"]),
   targetPath: z.string().max(240).optional(),
   refreshToken: z.string().min(5).max(4096),
 });
@@ -1151,6 +1159,22 @@ export const createCrossPortalHandoff = createServerFn({ method: "POST" })
           access.permissions.includes("audit_logs.view"));
       if (!canSoc) {
         return { ok: false as const, error: "Sesi ini tidak memiliki izin membuka Security SOC." };
+      }
+    }
+
+    if (data.targetPortal === "scale") {
+      const canScale =
+        portalState.adminVerified &&
+        (access.isSuperAdmin ||
+          access.permissions.includes("scale.view") ||
+          access.permissions.includes("scale.manage") ||
+          access.permissions.includes("reports.view") ||
+          access.permissions.includes("settings.manage"));
+      if (!canScale) {
+        return {
+          ok: false as const,
+          error: "Sesi ini tidak memiliki izin membuka Portal Scale Produk.",
+        };
       }
     }
 

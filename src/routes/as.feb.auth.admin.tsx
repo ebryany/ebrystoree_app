@@ -40,8 +40,8 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/as/feb/auth/admin")({
-  validateSearch: (s: Record<string, unknown>): { portal?: "admin" | "security" } => ({
-    portal: s["portal"] === "security" ? "security" : undefined,
+  validateSearch: (s: Record<string, unknown>): { portal?: "admin" | "security" | "scale" } => ({
+    portal: s["portal"] === "security" ? "security" : s["portal"] === "scale" ? "scale" : undefined,
   }),
   head: () => ({
     meta: [
@@ -74,11 +74,14 @@ function AdminPortalLoginPage() {
   const mintHandoff = useServerFn(createCrossPortalHandoff);
   const search = Route.useSearch();
 
-  const resolvedTargetPortal: "admin" | "security" =
-    search.portal === "security" ||
-    (typeof window !== "undefined" && portalKindFromHost(window.location.hostname) === "security")
-      ? "security"
-      : "admin";
+  const hostKind =
+    typeof window !== "undefined" ? portalKindFromHost(window.location.hostname) : null;
+  const resolvedTargetPortal: "admin" | "security" | "scale" =
+    search.portal === "scale" || hostKind === "scale"
+      ? "scale"
+      : search.portal === "security" || hostKind === "security"
+        ? "security"
+        : "admin";
 
   const { data: config } = useQuery({
     queryKey: ["admin-portal-config"],
@@ -229,7 +232,7 @@ function AdminPortalLoginPage() {
     accessToken: string,
     refreshToken: string,
     handoffUrl?: string | null,
-    targetPortal: "admin" | "studio" | "security" = resolvedTargetPortal,
+    targetPortal: "admin" | "studio" | "security" | "scale" = resolvedTargetPortal,
   ) {
     if (handoffUrl && isTrustedPortalHandoffUrl(handoffUrl)) {
       toast.success("Autentikasi admin berhasil. Mengarahkan ke subdomain portal...");

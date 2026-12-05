@@ -1,15 +1,16 @@
 /**
- * Pemetaan subdomain terisolasi untuk 3 portal internal Ebrystore.
+ * Pemetaan subdomain terisolasi untuk 4 portal internal Ebrystore.
  *
  * - `app.ebrystore.my.id`                -> Toko publik, pembeli, seller, Teras, checkout, webhooks
  * - `dash-sysadmin.ebrystore.my.id`      -> Dashboard Admin (`/admin/*`) & Social Admin (`/see/as/socialadmin/*`)
  * - `studio-sys.ebrystore.my.id`         -> Dashboard Studio Promosi & Pertumbuhan (`/see/studio/*`, `/see/*`)
  * - `syssecurity-system.ebrystore.my.id` -> Dashboard Security SOC (`/as/see/securityserv/*`)
+ * - `scaleproduk.ebrystore.my.id`        -> Portal Scale Produk, Tarif & Laba Rugi (`/as/scale/*`)
  *
  * Domain root `ebrystore.my.id` tidak disentuh oleh router subdomain ini.
  */
 
-export type PortalKind = "app" | "admin" | "studio" | "security";
+export type PortalKind = "app" | "admin" | "studio" | "security" | "scale";
 export type InternalPortalKind = Exclude<PortalKind, "app">;
 
 export const PORTAL_HOSTS: Record<PortalKind, string> = {
@@ -17,6 +18,7 @@ export const PORTAL_HOSTS: Record<PortalKind, string> = {
   admin: "dash-sysadmin.ebrystore.my.id",
   studio: "studio-sys.ebrystore.my.id",
   security: "syssecurity-system.ebrystore.my.id",
+  scale: "scaleproduk.ebrystore.my.id",
 };
 
 export function normalizeHostname(raw: string | null | undefined): string {
@@ -30,6 +32,7 @@ export function portalKindFromHost(rawHost: string | null | undefined): PortalKi
   if (host === PORTAL_HOSTS.admin) return "admin";
   if (host === PORTAL_HOSTS.studio) return "studio";
   if (host === PORTAL_HOSTS.security) return "security";
+  if (host === PORTAL_HOSTS.scale) return "scale";
   return null;
 }
 
@@ -39,13 +42,14 @@ export function isProductionPortalHost(rawHost: string | null | undefined): bool
 
 export function isIsolatedPortalHost(rawHost: string | null | undefined): boolean {
   const kind = portalKindFromHost(rawHost);
-  return kind === "admin" || kind === "studio" || kind === "security";
+  return kind === "admin" || kind === "studio" || kind === "security" || kind === "scale";
 }
 
 export function defaultPathForPortal(portal: PortalKind): string {
   if (portal === "admin") return "/admin";
   if (portal === "studio") return "/see/studio";
   if (portal === "security") return "/as/see/securityserv";
+  if (portal === "scale") return "/as/scale";
   return "/";
 }
 
@@ -82,6 +86,11 @@ export function isSecurityPortalPath(pathname: string): boolean {
   return lower === "/as/see/securityserv" || lower.startsWith("/as/see/securityserv/");
 }
 
+export function isScalePortalPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return lower === "/as/scale" || lower.startsWith("/as/scale/");
+}
+
 export function isStudioPortalPath(pathname: string): boolean {
   const lower = pathname.toLowerCase();
   if (lower === "/see/masuk" || lower.startsWith("/see/masuk/")) return false;
@@ -113,6 +122,7 @@ export function safeTargetPathForPortal(
     if (portal === "admin" && isAdminPortalPath(pathOnly)) return full;
     if (portal === "studio" && isStudioPortalPath(pathOnly)) return full;
     if (portal === "security" && isSecurityPortalPath(pathOnly)) return full;
+    if (portal === "scale" && isScalePortalPath(pathOnly)) return full;
     return fallback;
   } catch {
     return fallback;
@@ -135,6 +145,7 @@ export function isTrustedPortalHandoffUrl(rawUrl: string | null | undefined): bo
       `https://${PORTAL_HOSTS.admin}`,
       `https://${PORTAL_HOSTS.studio}`,
       `https://${PORTAL_HOSTS.security}`,
+      `https://${PORTAL_HOSTS.scale}`,
     ];
     const GlobalOrigin = (globalThis as unknown as {
       Origin?: { from: (v: unknown) => { isSameOrigin: (other: unknown) => boolean } };
@@ -186,6 +197,7 @@ export function computePortalHostRedirect(
   if (currentKind === "app") {
     if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
     if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
+    if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
     if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
     return null;
   }
@@ -198,6 +210,7 @@ export function computePortalHostRedirect(
   if (currentKind === "admin") {
     if (isAdminPortalPath(pathname)) return null;
     if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
+    if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
     if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
     return `https://${PORTAL_HOSTS.app}${suffix}`;
   }
@@ -206,12 +219,22 @@ export function computePortalHostRedirect(
     if (isStudioPortalPath(pathname)) return null;
     if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
     if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
+    if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
+    return `https://${PORTAL_HOSTS.app}${suffix}`;
+  }
+
+  if (currentKind === "scale") {
+    if (isScalePortalPath(pathname)) return null;
+    if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
+    if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
+    if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
     return `https://${PORTAL_HOSTS.app}${suffix}`;
   }
 
   // currentKind === "security"
   if (isSecurityPortalPath(pathname)) return null;
   if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
+  if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
   if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
   return `https://${PORTAL_HOSTS.app}${suffix}`;
 }

@@ -627,6 +627,20 @@ function AdminLayout() {
                       Studio Promosi (studio-sys)
                     </DropdownMenuItem>
                     {data.isSuperAdmin ||
+                    data.permissions.includes("scale.view") ||
+                    data.permissions.includes("scale.manage") ||
+                    data.permissions.includes("reports.view") ||
+                    data.permissions.includes("settings.manage") ? (
+                      <DropdownMenuItem
+                        className="min-h-10"
+                        disabled={switchingTo === "scale"}
+                        onSelect={() => void switchPortal("scale", "/as/scale")}
+                      >
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                        Scale Produk (scaleproduk)
+                      </DropdownMenuItem>
+                    ) : null}
+                    {data.isSuperAdmin ||
                     data.permissions.includes("security.events.read") ||
                     data.permissions.includes("security.events.view") ||
                     data.permissions.includes("audit_logs.view") ? (
