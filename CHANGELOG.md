@@ -2,6 +2,24 @@
 
 ## Belum dirilis
 
+### Revisi UI/UX Checkout & Posisi QRIS (`/dashboard/pesanan/$id`)
+
+- **Tata letak Split Checkout Opsi A & fokus QRIS above-the-fold ([dashboard.pesanan.$id.tsx](src/routes/_authenticated/dashboard.pesanan.$id.tsx))**:
+  - Memisahkan mode checkout aktif (`canPay === true`) dari mode pelacakan pasca-bayar agar pembeli langsung melihat QRIS tanpa scroll panjang:
+    - **Desktop (`lg+`)**: grid 2 kolom (`lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]`), dengan Ringkasan Pesanan + Saldo + Pemilihan Metode di kolom kiri dan Kartu QRIS/Transfer Manual **sticky di kolom kanan** (`lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1`), tanpa `order-*` atau `flex-col-reverse` sehingga urutan Tab keyboard tetap identik dengan alur DOM.
+    - **Mobile (`390px`)**: bar Ringkasan Pesanan ringkas 1 baris (`Lihat rincian` / `Tutup rincian` dengan `aria-expanded` dan `aria-controls="checkout-summary-body"`) di bagian atas, diikuti langsung Kartu QRIS secara utuh di atas layar (*above the fold*).
+  - Memindahkan `LiveOrderTimeline` ke bawah grid checkout di dalam panel lipat `<details>` (*Riwayat & status pesanan*) selama menunggu pembayaran (`canPay === true`), dan otomatis mengembalikannya ke posisi penuh paling atas setelah pembayaran masuk.
+  - Memadatkan kartu `Saldo Ebrystore Rp0` menjadi 1 baris ringkas di bawah QRIS (mobile) / kiri bawah (desktop), sambil tetap menjaga kartu Saldo aktif (`balance > 0`) tetap menonjol sebelum QRIS.
+- **Peningkatan komponen QRIS, Simpan PNG untuk Scan dari Galeri, & Hardening URL ([qris-payment.tsx](src/components/ebry/qris-payment.tsx))**:
+  - Membungkus komponen dengan `@container` agar responsif di halaman detail pesanan maupun `QuickCheckoutSheet`.
+  - Menambahkan header QRIS universal (tanda `QRIS`, nama jalur provider, dan pil hitung mundur), bingkai QR `aspect-square` putih solid + skeleton pemuatan (`CLS = 0`), tombol **Simpan QRIS** (`buildBrandedQrPng` mengekspor PNG 760x940 berzona putih dengan nomor pesanan dan nominal untuk skenario 1 HP *Scan dari Galeri*), panduan lipat *Cara bayar (Scan HP / Galeri)*, seluruh tombol bertarget sentuh `min-h-11` (`44px`), dan pengumuman status salin aksesibel (`sr-only role="status"`) tanpa menonaktifkan tombol salin.
+  - Memvalidasi URL gambar QR eksternal (`safeExternalHref(qris?.qrImageUrl)`) sebelum dipasang ke `<img src>` atau fallback unduhan, serta menyaring pesan galat ke UI memakai `toSafeUiErrorMessage`.
+- **Verifikasi lokal (5 Des 2026)**:
+  - Menambahkan tes kontrak tata letak & keamanan [checkout-qris-ux.test.ts](src/lib/__tests__/checkout-qris-ux.test.ts) (`5/5` lulus); seluruh 7 suite regresi terkait (`checkout-qris-ux`, `digital-receipt`, `shopeepay`, `marketplace-service-checkout`, `marketplace-service-realtime-timeline`, `teras-superapp-ux`, `sennpayy`) lulus (`86/86` tes, `VITEST_EXIT:0`), plus tes `remounts QrisPayment` pada `business-logic-integrity.test.ts` (`1/1` lulus).
+  - Kontras WCAG AA warna teks PNG canvas (`contrast-check.py`): `#18363b/#ffffff` (`12.89:1`), `#112428/#ffffff` (`16.07:1`), `#526569/#ffffff` (`6.13:1`), seluruhnya PASS.
+  - ESLint `--quiet` pada 3 berkas diubah/baru: `0` error (`ESLINT_EXIT:0`); `npm run typecheck`: `0` error (`TYPECHECK_EXIT:0`); build produksi Nitro (`NITRO_PRESET=node-server`): lulus (`BUILD_EXIT:0`, `.output/nitro.json` terbentuk).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-08`).
+
 ### Hardening Transaksi Marketplace, Eskrow, Ledger, Refund, & Payout (Batch 1, 2, dan 3)
 
 - **Batch 1 - Perbaikan Kritis Operasional & Integritas Pembayaran ([marketplace-service.ts](src/lib/marketplace-service.ts), [marketplace-service.functions.ts](src/lib/marketplace-service.functions.ts), [po.functions.ts](src/lib/po.functions.ts), [po-thread.tsx](src/components/po/po-thread.tsx), [digital-receipt.tsx](src/components/ebry/digital-receipt.tsx), [admin.functions.ts](src/lib/admin.functions.ts), [payment-reconciliation.server.ts](src/lib/payment-reconciliation.server.ts), [sumopod.server.ts](src/lib/sumopod.server.ts), [shopeepay.server.ts](src/lib/shopeepay.server.ts), [sennpayy.server.ts](src/lib/sennpayy.server.ts), [webhook.sumopod.ts](src/routes/api/public/payments/webhook.sumopod.ts), [webhook.shopeepay.ts](src/routes/api/public/payments/webhook.shopeepay.ts), [webhook.sennpayy.ts](src/routes/api/public/payments/webhook.sennpayy.ts), [orders.functions.ts](src/lib/orders.functions.ts), [payments.functions.ts](src/lib/payments.functions.ts), [admin-transaction.functions.ts](src/lib/admin-transaction.functions.ts), [mobile-commerce.server.ts](src/lib/mobile-commerce.server.ts), [mobile-slice3.server.ts](src/lib/mobile-slice3.server.ts), [shopeepay-reconcile.ts](src/routes/api/public/jobs/shopeepay-reconcile.ts), [sennpayy-reconcile.ts](src/routes/api/public/jobs/sennpayy-reconcile.ts))**:
