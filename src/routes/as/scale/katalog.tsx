@@ -12,7 +12,9 @@ import {
   ScaleTableRegion,
 } from "@/components/scale/scale-ui";
 import { Input } from "@/components/ui/input";
+import { formatRupiah } from "@/lib/format";
 import { SCALE_ROADMAP_200 } from "@/lib/scale-economics";
+import { getScaleFraudAndForecast } from "@/lib/scale-domains.functions";
 import { listScaleAuditLogs } from "@/lib/scale-economics.functions";
 
 export const Route = createFileRoute("/as/scale/katalog")({
@@ -22,12 +24,45 @@ export const Route = createFileRoute("/as/scale/katalog")({
 function ScaleKatalogPage() {
   const [filter, setFilter] = useState<"all" | "live" | "p1" | "p2">("all");
   const [search, setSearch] = useState("");
+  const [forecastMonths, setForecastMonths] = useState<"3" | "6" | "12">("6");
   const fetchAudit = useServerFn(listScaleAuditLogs);
+  const fetchForecast = useServerFn(getScaleFraudAndForecast);
 
   const auditQ = useQuery({
     queryKey: ["scale-audit-logs"],
     queryFn: () => fetchAudit({ data: { limit: 25 } }),
     staleTime: 30_000,
+  });
+  const forecastQ = useQuery({
+    queryKey: ["scale-fraud", "30"],
+    queryFn: () => fetchForecast({ data: { days: 30 } }),
+    staleTime: 60_000,
+  });
+
+  const baseMonthlyGmv =
+    forecastQ.data?.ok && forecastQ.data.mom.currentGmv > 0
+      ? forecastQ.data.mom.currentGmv
+      : 18_000_000;
+  const baseMonthlyRev =
+    forecastQ.data?.ok && forecastQ.data.mom.currentPlatformRev > 0
+      ? forecastQ.data.mom.currentPlatformRev
+      : Math.round(baseMonthlyGmv * 0.07);
+  const horizon = Number(forecastMonths);
+  const forecastScenarios = [
+    { label: "Konservatif (+5%/bln)", mult: 1.05, tone: "neutral" as const },
+    { label: "Realistis (+15%/bln)", mult: 1.15, tone: "ok" as const },
+    { label: "Optimis (+30%/bln)", mult: 1.3, tone: "ok" as const },
+  ].map((s) => {
+    let cumGmv = 0;
+    let cumRev = 0;
+    for (let m = 0; m < horizon; m += 1) {
+      const f = Math.pow(s.mult, m);
+      cumGmv += Math.round(baseMonthlyGmv * f);
+      cumRev += Math.round(baseMonthlyRev * f);
+    }
+    const pphFinalUmkm = Math.round(cumRev * 0.005);
+    const estPpnIfPkp = Math.round(cumRev * 0.11);
+    return { ...s, cumGmv, cumRev, pphFinalUmkm, estPpnIfPkp };
   });
 
   const totals = useMemo(() => {
@@ -90,6 +125,62 @@ function ScaleKatalogPage() {
           ]}
         />
       </div>
+
+      {/* Forecasting 3-12 Bulan & Estimasi Pajak (F-185, F-187, F-190) */}
+      <ScaleCard contain className="space-y-4">
+        <ScaleSectionHeader
+          eyebrow="F-185, F-187 & F-190 · Forecasting & Estimasi Pajak"
+          title={`Proyeksi ${horizon} Bulan ke Depan & Cadangan Pajak`}
+          description={`Berbasis omzet 30 hari terakhir (${formatRupiah(baseMonthlyGmv)}) dan pendapatan platform (${formatRupiah(baseMonthlyRev)}/bln). Estimasi PPh Final UMKM 0,5% dan kesiapan PPN 11% bila PKP.`}
+          action={
+            <ScaleSegmentedControl
+              label="Horizon proyeksi"
+              value={forecastMonths}
+              onChange={setForecastMonths}
+              options={[
+                { value: "3", label: "3 Bulan" },
+                { value: "6", label: "6 Bulan" },
+                { value: "12", label: "12 Bulan" },
+              ]}
+            />
+          }
+        />
+        <div className="grid gap-4 md:grid-cols-3">
+          {forecastScenarios.map((sc) => (
+            <div
+              key={sc.label}
+              className="space-y-2.5 rounded-2xl border border-border/60 bg-surface/60 p-4 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">{sc.label}</span>
+                <ScaleStatusPill tone={sc.tone}>{horizon} bln</ScaleStatusPill>
+              </div>
+              <dl className="divide-y divide-border/55">
+                <div className="flex justify-between py-1.5">
+                  <dt className="text-muted-foreground">Proyeksi GMV</dt>
+                  <dd className="font-semibold tabular-nums">{formatRupiah(sc.cumGmv)}</dd>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <dt className="text-muted-foreground">Pendapatan Platform</dt>
+                  <dd className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                    {formatRupiah(sc.cumRev)}
+                  </dd>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <dt className="text-muted-foreground">Est. PPh Final UMKM (0,5%)</dt>
+                  <dd className="tabular-nums">{formatRupiah(sc.pphFinalUmkm)}</dd>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <dt className="text-muted-foreground">Simulasi PPN (11% jika PKP)</dt>
+                  <dd className="tabular-nums text-muted-foreground">
+                    {formatRupiah(sc.estPpnIfPkp)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ))}
+        </div>
+      </ScaleCard>
 
       {/* Pencarian Domain */}
       <div className="relative max-w-md">

@@ -2,6 +2,24 @@
 
 ## Belum dirilis
 
+### Upgrade Sidebar Apple-Style & Kelengkapan 10 Domain Penuh (11 Halaman) pada `scaleproduk.ebrystore.my.id`
+
+- **Apple macOS-Style Collapsible Sidebar & Quick Jump (`Ctrl+K`) ([scale-nav.ts](src/lib/scale-nav.ts), [route.tsx](src/routes/as/scale/route.tsx))**:
+  - Mengganti navigasi top bar horizontal dengan sidebar kiri desktop translucent (`w-[264px]` / ciut `w-[72px]` via pintasan `[`), pencarian modul instan, dialog quick-jump `Ctrl+K`, breadcrumb domain aktif, dan drawer mobile terkelompok dalam 5 grup bisnis (11 halaman mencakup seluruh 10 domain).
+- **Backend Analitik Live 10 Domain ([scale-domains.functions.ts](src/lib/scale-domains.functions.ts))**:
+  - Menambahkan 4 server function fail-closed (`adminPortalVerified` + RBAC + Zod `.strict()`): `getScaleGatewayAndBacktest`, `getScaleEscrowAndTreasury`, `getScaleGrowthAndSellers`, dan `getScaleFraudAndForecast` yang membaca data produksi nyata (`orders`, `payments`, `credit_topups`, `credit_ledger`, `seller_ledger`, `digital_order_receipts`, `marketplace_service_orders`, `withdrawals`, `digital_products`, `refunds`, `admin_tasks`, `platform_revenue_ledger`).
+- **6 Halaman Domain Baru + Perluasan 3 Halaman Eksisting ([gateway.tsx](src/routes/as/scale/gateway.tsx), [escrow.tsx](src/routes/as/scale/escrow.tsx), [promo.tsx](src/routes/as/scale/promo.tsx), [analitik.tsx](src/routes/as/scale/analitik.tsx), [seller-ops.tsx](src/routes/as/scale/seller-ops.tsx), [fraud.tsx](src/routes/as/scale/fraud.tsx), [simulator.tsx](src/routes/as/scale/simulator.tsx), [laba-rugi.tsx](src/routes/as/scale/laba-rugi.tsx), [katalog.tsx](src/routes/as/scale/katalog.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - `Gateway & Disbursement`: success rate per provider, konversi QRIS, biaya top-up Saldo, profil berjenjang, dan antrean `late_payment_reconciliation`.
+  - `Escrow & Treasury`: dana tertahan, aging report (`0-3`, `4-7`, `8-14`, `>14` hari), tracker saldo negatif seller, SLA payout, dan simulasi stres likuiditas (`25% - 100%` penarikan serentak).
+  - `Promo & Subsidi`: guardrail subsidi voucher (100% Platform / Patungan 50-50 / 100% Seller), plafon risiko anggaran, serta perbandingan GMV organik vs berpromo.
+  - `Retensi & Unit Economics`: funnel konversi nyata, Paying User Rate, Repeat Buyer 90 hari, Checkout Abandonment, kalkulator LTV vs CAC, dan Pareto top 10 produk.
+  - `Seller & Infrastruktur`: scorecard kesehatan & risiko refund per toko, peringatan stok produk digital menipis (`<= 3`), alasan batal/refund terbanyak, dan kalkulator *cost-to-serve* per 1.000 MAU.
+  - `Fraud & Integritas`: audit ledger otomatis (`credit_ledger` minus, double-paid order, selisih nominal underpay/overpay), kecepatan payout 7 hari, dan tautan SSO 1-klik ke Security SOC.
+  - Perluasan `Simulator` (backtesting 30 hari order nyata), `Laba Rugi` (perbandingan MoM, *fixed cost per order*, ekspor CSV), dan `Katalog` (forecasting 3/6/12 bulan + simulasi pajak PPh Final UMKM 0,5% & PPN 11%).
+- **Verifikasi lokal (5 Des 2026)**:
+  - ESLint `--quiet` (`0` error di seluruh 13 berkas), Vitest (`5/5` suite, `70/70` tes termasuk [scale-produk-portal.test.ts](src/lib/__tests__/scale-produk-portal.test.ts), `VITEST_EXIT:0`), `npm run typecheck` (`0` error, `TYPECHECK_EXIT:0`), build produksi Nitro (`BUILD_EXIT:0`, `styles-YDVSvkn2.css`, `.output/nitro.json` terbentuk), dan higiene diff (`0` secret, `0` em dash).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-11`, tanpa migrasi SQL tambahan).
+
 ### Portal Khusus Ke-4 `scaleproduk.ebrystore.my.id` (Scale Produk, Tarif Anti-Boncos, & Laba Rugi)
 
 - **Isolasi Subdomain, Autentikasi MFA, & Zero-Leak SSO Handoff ([portal-domains.ts](src/lib/portal-domains.ts), [server.ts](src/server.ts), [admin-mfa-ticket.server.ts](src/lib/admin-mfa-ticket.server.ts), [admin-auth.functions.ts](src/lib/admin-auth.functions.ts), [as.feb.auth.admin.tsx](src/routes/as.feb.auth.admin.tsx), [security.functions.ts](src/lib/security.functions.ts), [admin/route.tsx](src/routes/_authenticated/admin/route.tsx), [securityserv/route.tsx](src/routes/as/see/securityserv/route.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:

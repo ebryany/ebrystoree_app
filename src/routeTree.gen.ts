@@ -77,8 +77,14 @@ import { Route as AuthenticatedSellerPerformaRouteImport } from './routes/_authe
 import { Route as AuthenticatedSellerPesananRouteImport } from './routes/_authenticated/seller.pesanan'
 import { Route as AuthenticatedSellerProdukRouteImport } from './routes/_authenticated/seller.produk'
 import { Route as AsScaleIndexRouteImport } from './routes/as/scale/index'
+import { Route as AsScaleAnalitikRouteImport } from './routes/as/scale/analitik'
+import { Route as AsScaleEscrowRouteImport } from './routes/as/scale/escrow'
+import { Route as AsScaleFraudRouteImport } from './routes/as/scale/fraud'
+import { Route as AsScaleGatewayRouteImport } from './routes/as/scale/gateway'
 import { Route as AsScaleKatalogRouteImport } from './routes/as/scale/katalog'
 import { Route as AsScaleLabaRugiRouteImport } from './routes/as/scale/laba-rugi'
+import { Route as AsScalePromoRouteImport } from './routes/as/scale/promo'
+import { Route as AsScaleSellerOpsRouteImport } from './routes/as/scale/seller-ops'
 import { Route as AsScaleSimulatorRouteImport } from './routes/as/scale/simulator'
 import { Route as AsScaleTarifRouteImport } from './routes/as/scale/tarif'
 import { Route as AsSeeSecurityservRouteRouteImport } from './routes/as/see/securityserv/route'
@@ -560,6 +566,26 @@ const AsScaleIndexRoute = AsScaleIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AsScaleRouteRoute,
 } as any)
+const AsScaleAnalitikRoute = AsScaleAnalitikRouteImport.update({
+  id: '/analitik',
+  path: '/analitik',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleEscrowRoute = AsScaleEscrowRouteImport.update({
+  id: '/escrow',
+  path: '/escrow',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleFraudRoute = AsScaleFraudRouteImport.update({
+  id: '/fraud',
+  path: '/fraud',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleGatewayRoute = AsScaleGatewayRouteImport.update({
+  id: '/gateway',
+  path: '/gateway',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
 const AsScaleKatalogRoute = AsScaleKatalogRouteImport.update({
   id: '/katalog',
   path: '/katalog',
@@ -568,6 +594,16 @@ const AsScaleKatalogRoute = AsScaleKatalogRouteImport.update({
 const AsScaleLabaRugiRoute = AsScaleLabaRugiRouteImport.update({
   id: '/laba-rugi',
   path: '/laba-rugi',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScalePromoRoute = AsScalePromoRouteImport.update({
+  id: '/promo',
+  path: '/promo',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
+const AsScaleSellerOpsRoute = AsScaleSellerOpsRouteImport.update({
+  id: '/seller-ops',
+  path: '/seller-ops',
   getParentRoute: () => AsScaleRouteRoute,
 } as any)
 const AsScaleSimulatorRoute = AsScaleSimulatorRouteImport.update({
@@ -1274,8 +1310,14 @@ export interface FileRoutesByFullPath {
   '/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
+  '/as/scale/analitik': typeof AsScaleAnalitikRoute
+  '/as/scale/escrow': typeof AsScaleEscrowRoute
+  '/as/scale/fraud': typeof AsScaleFraudRoute
+  '/as/scale/gateway': typeof AsScaleGatewayRoute
   '/as/scale/katalog': typeof AsScaleKatalogRoute
   '/as/scale/laba-rugi': typeof AsScaleLabaRugiRoute
+  '/as/scale/promo': typeof AsScalePromoRoute
+  '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
@@ -1448,8 +1490,14 @@ export interface FileRoutesByTo {
   '/seller/pengaturan': typeof AuthenticatedSellerPengaturanRoute
   '/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
+  '/as/scale/analitik': typeof AsScaleAnalitikRoute
+  '/as/scale/escrow': typeof AsScaleEscrowRoute
+  '/as/scale/fraud': typeof AsScaleFraudRoute
+  '/as/scale/gateway': typeof AsScaleGatewayRoute
   '/as/scale/katalog': typeof AsScaleKatalogRoute
   '/as/scale/laba-rugi': typeof AsScaleLabaRugiRoute
+  '/as/scale/promo': typeof AsScalePromoRoute
+  '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
@@ -1634,8 +1682,14 @@ export interface FileRoutesById {
   '/_authenticated/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/_authenticated/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/_authenticated/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
+  '/as/scale/analitik': typeof AsScaleAnalitikRoute
+  '/as/scale/escrow': typeof AsScaleEscrowRoute
+  '/as/scale/fraud': typeof AsScaleFraudRoute
+  '/as/scale/gateway': typeof AsScaleGatewayRoute
   '/as/scale/katalog': typeof AsScaleKatalogRoute
   '/as/scale/laba-rugi': typeof AsScaleLabaRugiRoute
+  '/as/scale/promo': typeof AsScalePromoRoute
+  '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
   '/see/_dashboard/kampanye': typeof SeeDashboardKampanyeRoute
@@ -1820,8 +1874,14 @@ export interface FileRouteTypes {
     | '/seller/performa'
     | '/seller/pesanan'
     | '/seller/produk'
+    | '/as/scale/analitik'
+    | '/as/scale/escrow'
+    | '/as/scale/fraud'
+    | '/as/scale/gateway'
     | '/as/scale/katalog'
     | '/as/scale/laba-rugi'
+    | '/as/scale/promo'
+    | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
     | '/see/kampanye'
@@ -1994,8 +2054,14 @@ export interface FileRouteTypes {
     | '/seller/pengaturan'
     | '/seller/performa'
     | '/seller/pesanan'
+    | '/as/scale/analitik'
+    | '/as/scale/escrow'
+    | '/as/scale/fraud'
+    | '/as/scale/gateway'
     | '/as/scale/katalog'
     | '/as/scale/laba-rugi'
+    | '/as/scale/promo'
+    | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
     | '/see/kampanye'
@@ -2179,8 +2245,14 @@ export interface FileRouteTypes {
     | '/_authenticated/seller/performa'
     | '/_authenticated/seller/pesanan'
     | '/_authenticated/seller/produk'
+    | '/as/scale/analitik'
+    | '/as/scale/escrow'
+    | '/as/scale/fraud'
+    | '/as/scale/gateway'
     | '/as/scale/katalog'
     | '/as/scale/laba-rugi'
+    | '/as/scale/promo'
+    | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
     | '/see/_dashboard/kampanye'
@@ -2832,6 +2904,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AsScaleIndexRouteImport
       parentRoute: typeof AsScaleRouteRoute
     }
+    '/as/scale/analitik': {
+      id: '/as/scale/analitik'
+      path: '/analitik'
+      fullPath: '/as/scale/analitik'
+      preLoaderRoute: typeof AsScaleAnalitikRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/escrow': {
+      id: '/as/scale/escrow'
+      path: '/escrow'
+      fullPath: '/as/scale/escrow'
+      preLoaderRoute: typeof AsScaleEscrowRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/fraud': {
+      id: '/as/scale/fraud'
+      path: '/fraud'
+      fullPath: '/as/scale/fraud'
+      preLoaderRoute: typeof AsScaleFraudRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/gateway': {
+      id: '/as/scale/gateway'
+      path: '/gateway'
+      fullPath: '/as/scale/gateway'
+      preLoaderRoute: typeof AsScaleGatewayRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
     '/as/scale/katalog': {
       id: '/as/scale/katalog'
       path: '/katalog'
@@ -2844,6 +2944,20 @@ declare module '@tanstack/react-router' {
       path: '/laba-rugi'
       fullPath: '/as/scale/laba-rugi'
       preLoaderRoute: typeof AsScaleLabaRugiRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/promo': {
+      id: '/as/scale/promo'
+      path: '/promo'
+      fullPath: '/as/scale/promo'
+      preLoaderRoute: typeof AsScalePromoRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
+    '/as/scale/seller-ops': {
+      id: '/as/scale/seller-ops'
+      path: '/seller-ops'
+      fullPath: '/as/scale/seller-ops'
+      preLoaderRoute: typeof AsScaleSellerOpsRouteImport
       parentRoute: typeof AsScaleRouteRoute
     }
     '/as/scale/simulator': {
@@ -3893,16 +4007,28 @@ const AuthRouteChildren: AuthRouteChildren = {
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 interface AsScaleRouteRouteChildren {
+  AsScaleAnalitikRoute: typeof AsScaleAnalitikRoute
+  AsScaleEscrowRoute: typeof AsScaleEscrowRoute
+  AsScaleFraudRoute: typeof AsScaleFraudRoute
+  AsScaleGatewayRoute: typeof AsScaleGatewayRoute
   AsScaleKatalogRoute: typeof AsScaleKatalogRoute
   AsScaleLabaRugiRoute: typeof AsScaleLabaRugiRoute
+  AsScalePromoRoute: typeof AsScalePromoRoute
+  AsScaleSellerOpsRoute: typeof AsScaleSellerOpsRoute
   AsScaleSimulatorRoute: typeof AsScaleSimulatorRoute
   AsScaleTarifRoute: typeof AsScaleTarifRoute
   AsScaleIndexRoute: typeof AsScaleIndexRoute
 }
 
 const AsScaleRouteRouteChildren: AsScaleRouteRouteChildren = {
+  AsScaleAnalitikRoute: AsScaleAnalitikRoute,
+  AsScaleEscrowRoute: AsScaleEscrowRoute,
+  AsScaleFraudRoute: AsScaleFraudRoute,
+  AsScaleGatewayRoute: AsScaleGatewayRoute,
   AsScaleKatalogRoute: AsScaleKatalogRoute,
   AsScaleLabaRugiRoute: AsScaleLabaRugiRoute,
+  AsScalePromoRoute: AsScalePromoRoute,
+  AsScaleSellerOpsRoute: AsScaleSellerOpsRoute,
   AsScaleSimulatorRoute: AsScaleSimulatorRoute,
   AsScaleTarifRoute: AsScaleTarifRoute,
   AsScaleIndexRoute: AsScaleIndexRoute,

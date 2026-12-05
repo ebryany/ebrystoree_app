@@ -28,6 +28,7 @@ import {
   type GatewayProviderKey,
   type SimulationOrderKind,
 } from "@/lib/scale-economics";
+import { getScaleGatewayAndBacktest } from "@/lib/scale-domains.functions";
 import { getScalePulseOverview } from "@/lib/scale-economics.functions";
 import { cn } from "@/lib/utils";
 
@@ -42,9 +43,15 @@ function parseIntSafe(raw: string, fallback = 0): number {
 
 function ScaleSimulatorPage() {
   const fetchOverview = useServerFn(getScalePulseOverview);
+  const fetchBacktest = useServerFn(getScaleGatewayAndBacktest);
   const overviewQ = useQuery({
     queryKey: ["scale-overview", "30", "simulator"],
     queryFn: () => fetchOverview({ data: { days: 30 } }),
+    staleTime: 60_000,
+  });
+  const backtestQ = useQuery({
+    queryKey: ["scale-gateway", "30"],
+    queryFn: () => fetchBacktest({ data: { days: 30 } }),
     staleTime: 60_000,
   });
 
@@ -379,6 +386,37 @@ function ScaleSimulatorPage() {
           </dl>
         </ScaleCard>
       </div>
+
+      {/* Backtesting 30 Hari Data Transaksi Nyata (F-050 & F-057) */}
+      {backtestQ.data?.ok ? (
+        <ScaleCard contain className="space-y-4">
+          <ScaleSectionHeader
+            eyebrow="F-050 & F-057 · Backtesting Data Historis 30 Hari"
+            title={`Simulasi pada ${backtestQ.data.backtest.orderCount} Order Lunas Nyata`}
+            description={`Membandingkan laba transaksi nyata 30 hari terakhir jika dijalankan memakai Tarif Live vs Preset Anti-Boncos. Terdeteksi ${backtestQ.data.backtest.microOrderCount} order mikro (< Rp15.000).`}
+          />
+          <div className="grid gap-4 md:grid-cols-3">
+            <ScaleMetricTile
+              label="Realisasi Aktual (30h)"
+              value={formatRupiah(backtestQ.data.backtest.actualNet)}
+              subtext="Admin fee aktual dikurangi estimasi biaya gateway"
+              tone={backtestQ.data.backtest.actualNet >= 0 ? "neutral" : "danger"}
+            />
+            <ScaleMetricTile
+              label="Jika Pakai Tarif Live Saat Ini"
+              value={formatRupiah(backtestQ.data.backtest.liveNet)}
+              subtext="Menggunakan kebijakan yang sedang aktif di Pengaturan Tarif"
+              tone={backtestQ.data.backtest.liveNet >= 0 ? "positive" : "danger"}
+            />
+            <ScaleMetricTile
+              label="Jika Pakai Preset Anti-Boncos"
+              value={formatRupiah(backtestQ.data.backtest.recommendedNet)}
+              subtext={`Selisih vs aktual: ${backtestQ.data.backtest.deltaRecommendedVsActual >= 0 ? "+" : ""}${formatRupiah(backtestQ.data.backtest.deltaRecommendedVsActual)}`}
+              tone="positive"
+            />
+          </div>
+        </ScaleCard>
+      ) : null}
 
       {/* Matriks Lengkap 8 Titik Harga */}
       <ScaleCard contain className="space-y-4">

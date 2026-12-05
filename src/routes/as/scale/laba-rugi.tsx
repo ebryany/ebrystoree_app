@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Trash2 } from "lucide-react";
+import { Download, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
@@ -24,6 +24,7 @@ import {
   currentYearMonth,
   type OpexCategoryKey,
 } from "@/lib/scale-economics";
+import { getScaleFraudAndForecast } from "@/lib/scale-domains.functions";
 import {
   deleteOperatingExpense,
   getScalePulseOverview,
@@ -46,6 +47,7 @@ function ScaleLabaRugiPage() {
   const [isRecurring, setIsRecurring] = useState(true);
 
   const fetchOverview = useServerFn(getScalePulseOverview);
+  const fetchMom = useServerFn(getScaleFraudAndForecast);
   const saveOpex = useServerFn(upsertOperatingExpense);
   const removeOpex = useServerFn(deleteOperatingExpense);
 
@@ -53,6 +55,11 @@ function ScaleLabaRugiPage() {
     queryKey: ["scale-overview", days, periodMonth],
     queryFn: () => fetchOverview({ data: { days: Number(days), periodMonth } }),
     staleTime: 20_000,
+  });
+  const momQ = useQuery({
+    queryKey: ["scale-fraud", days],
+    queryFn: () => fetchMom({ data: { days: Number(days) } }),
+    staleTime: 30_000,
   });
 
   const addMut = useMutation({
@@ -155,6 +162,26 @@ function ScaleLabaRugiPage() {
     },
   ];
 
+  const fixedCostPerOrder =
+    metrics.paidOrders > 0 ? Math.round(metrics.totalOpexIdr / metrics.paidOrders) : 0;
+
+  function handleExportCsv() {
+    const csvLines = [
+      ["Komponen", "Nominal_IDR"].join(","),
+      ...waterfallRows.map((r) => `"${r.label.replace(/"/g, '""')}",${r.value}`),
+    ];
+    const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Ebrystore-PnL-${periodMonth}-${days}d.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Laporan P&L CSV berhasil diunduh.");
+  }
+
   return (
     <div className="space-y-6 sm:space-y-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -189,26 +216,53 @@ function ScaleLabaRugiPage() {
               { value: "90", label: "90 Hari" },
             ]}
           />
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-10 rounded-full bg-card"
+            onClick={handleExportCsv}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Ekspor CSV
+          </Button>
         </div>
       </div>
 
-      {/* Ringkasan 3 Pilar Kas */}
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* Ringkasan 4 Pilar Kas + MoM & Fixed Cost per Order */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <ScaleMetricTile
           label="Kontribusi Margin Transaksi"
           value={formatRupiah(metrics.netTransactionContribution)}
-          subtext={`Bruto ${formatRupiah(metrics.platformGrossRevenue)} - gateway & bank ${formatRupiah(metrics.gatewayCostTotal + metrics.disbursementCostTotal)}`}
+          subtext={
+            momQ.data?.ok
+              ? `Pertumbuhan pendapatan vs periode lalu: ${momQ.data.mom.revGrowthPct >= 0 ? "+" : ""}${momQ.data.mom.revGrowthPct}%`
+              : `Bruto ${formatRupiah(metrics.platformGrossRevenue)}`
+          }
           tone={metrics.netTransactionContribution >= 0 ? "positive" : "danger"}
         />
         <ScaleMetricTile
           label={`Total OPEX (${periodMonth})`}
           value={formatRupiah(metrics.totalOpexIdr)}
-          subtext={`${res.opexItems.length} pos tercatat · cakupan ${metrics.breakEven.coveragePercent}%`}
+          subtext={`${res.opexItems.length} pos · fixed cost/order ${formatRupiah(fixedCostPerOrder)}`}
+        />
+        <ScaleMetricTile
+          label="Pertumbuhan GMV (MoM)"
+          value={
+            momQ.data?.ok
+              ? `${momQ.data.mom.gmvGrowthPct >= 0 ? "+" : ""}${momQ.data.mom.gmvGrowthPct}%`
+              : "-"
+          }
+          subtext={
+            momQ.data?.ok
+              ? `Periode lalu: ${formatRupiah(momQ.data.mom.previousGmv)}`
+              : "Memuat perbandingan periode..."
+          }
+          tone={momQ.data?.ok && momQ.data.mom.gmvGrowthPct >= 0 ? "positive" : "neutral"}
         />
         <ScaleMetricTile
           label="Dana Pihak Ketiga (Bukan Profit)"
           value={formatRupiah(metrics.totalThirdPartyLiability)}
-          subtext={`Pembeli ${formatRupiah(metrics.buyerCreditLiability)} + Seller ${formatRupiah(metrics.sellerBalanceLiability)}${metrics.negativeSellerCount > 0 ? ` · ${metrics.negativeSellerCount} toko saldo minus` : ""}`}
+          subtext={`Pembeli ${formatRupiah(metrics.buyerCreditLiability)} + Seller ${formatRupiah(metrics.sellerBalanceLiability)}${metrics.negativeSellerCount > 0 ? ` · ${metrics.negativeSellerCount} toko minus` : ""}`}
           tone={metrics.negativeSellerCount > 0 ? "warning" : "neutral"}
         />
       </div>
