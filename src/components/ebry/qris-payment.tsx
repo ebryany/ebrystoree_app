@@ -325,7 +325,7 @@ export function QrisPayment({
           <div className="h-6 w-28 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
         </div>
         <div className="flex flex-col items-center gap-4 pt-5">
-          <div className="aspect-square w-[min(100%,220px)] animate-pulse rounded-xl bg-muted/80 motion-reduce:animate-none" />
+          <div className="mx-auto aspect-square w-full max-w-[248px] animate-pulse rounded-xl bg-muted/80 motion-reduce:animate-none sm:max-w-[264px]" />
           <p className="text-sm text-muted-foreground">
             {isSennpayy ? "Menyiapkan kode QRIS SennPayy..." : "Menyiapkan kode QRIS..."}
           </p>
@@ -398,20 +398,20 @@ export function QrisPayment({
         <div className="flex flex-col items-center gap-4 p-4 sm:p-5">
           {/* Bingkai QR putih solid (aman untuk scan kamera pada mode terang & gelap) */}
           {!expired && displayQrSrc ? (
-            <div className="rounded-xl border border-border/90 bg-white p-3.5 shadow-[var(--elev-1)]">
+            <div className="mx-auto flex w-full max-w-[248px] items-center justify-center rounded-xl border border-border/90 bg-white p-3 shadow-[var(--elev-1)] sm:max-w-[264px]">
               <img
                 src={displayQrSrc}
                 alt="Kode QRIS pembayaran Ebrystore"
-                className="block aspect-square w-[min(100%,216px)] object-contain sm:w-[232px]"
-                width={232}
-                height={232}
+                className="block aspect-square h-auto w-full object-contain"
+                width={240}
+                height={240}
                 onError={() => {
                   if (!qrImage) setRemoteQrFailed(true);
                 }}
               />
             </div>
           ) : !expired && qris && !displayQrSrc ? (
-            <div className="flex aspect-square w-[min(100%,220px)] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/30 px-4 text-center text-xs text-muted-foreground">
+            <div className="mx-auto flex aspect-square w-full max-w-[248px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/30 px-4 text-center text-xs text-muted-foreground sm:max-w-[264px]">
               <span>
                 {isSennpayy && safePayUrl
                   ? "Selesaikan pembayaran melalui halaman checkout SennPayy."
@@ -436,7 +436,7 @@ export function QrisPayment({
               )}
             </div>
           ) : (
-            <div className="flex aspect-square w-[min(100%,220px)] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-destructive/40 bg-destructive/5 px-4 text-center text-xs text-muted-foreground">
+            <div className="mx-auto flex aspect-square w-full max-w-[248px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-destructive/40 bg-destructive/5 px-4 text-center text-xs text-muted-foreground sm:max-w-[264px]">
               <span className="font-medium text-foreground">Kode QRIS kedaluwarsa</span>
               <span>Buat kode baru untuk melanjutkan pembayaran pesanan ini.</span>
               <Button

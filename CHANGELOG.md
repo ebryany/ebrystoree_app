@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Perbaikan Simetri Bingkai Kode QRIS (`QrisPayment`)
+
+- **Perbaikan perataan tengah bingkai QR ([qris-payment.tsx](src/components/ebry/qris-payment.tsx), [checkout-qris-ux.test.ts](src/lib/__tests__/checkout-qris-ux.test.ts))**:
+  - Memindahkan batas lebar dari elemen `<img>` (`w-[min(100%,216px)]`) ke pembungkus bingkai putih (`mx-auto flex w-full max-w-[248px] items-center justify-center p-3 sm:max-w-[264px]`) dengan gambar `block aspect-square h-auto w-full object-contain` sehingga lebar intrinsik QR PNG `640px` tidak lagi menarik bingkai putih melebar ke kanan sementara gambar QR tertahan di sisi kiri.
+  - Menyamakan ukuran kotak skeleton pemuatan, fallback, dan state kedaluwarsa (`max-w-[248px] sm:max-w-[264px]`) agar tidak terjadi lonjakan tata letak.
+- **Verifikasi lokal (5 Des 2026)**:
+  - ESLint `--quiet` (`0` error), Vitest (`checkout-qris-ux`, `shopeepay`, `sennpayy`: `36/36` tes lulus), dan build produksi Nitro (`NITRO_PRESET=node-server`: `BUILD_EXIT:0`, `styles-BW3xLjvZ.css`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-09`).
+
 ### Revisi UI/UX Checkout & Posisi QRIS (`/dashboard/pesanan/$id`)
 
 - **Tata letak Split Checkout Opsi A & fokus QRIS above-the-fold ([dashboard.pesanan.$id.tsx](src/routes/_authenticated/dashboard.pesanan.$id.tsx))**:

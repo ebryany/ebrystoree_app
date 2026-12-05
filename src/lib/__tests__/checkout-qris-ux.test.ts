@@ -50,6 +50,9 @@ describe("Checkout QRIS UX & Responsive Layout Contract (Opsi A)", () => {
     expect(qrisCard).toContain("Simpan QRIS");
     expect(qrisCard).toContain("buildBrandedQrPng");
     expect(qrisCard).toContain("aspect-square");
+    expect(qrisCard).toContain("mx-auto flex w-full max-w-[248px] items-center justify-center");
+    expect(qrisCard).toContain("block aspect-square h-auto w-full object-contain");
+    expect(qrisCard).not.toContain("w-[min(100%,216px)]");
     expect(qrisCard).toContain("min-h-11");
     expect(qrisCard).toContain("Scan dari Galeri");
     expect(qrisCard).toContain('role="status"');
