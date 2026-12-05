@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkResellerPrice,
   computeAutoResellerPricing,
+  computeSellerAutoPrice,
   parseIdr,
   RESELLER_MAX_PRICE,
   sanitizeResellerName,
@@ -71,6 +72,49 @@ describe("reseller-pricing helpers", () => {
     expect(suggestResellerPrice(10000, 15000)).toBe(15000);
     expect(suggestResellerPrice(20000, 15000)).toBe(24000);
     expect(suggestResellerPrice(0, null)).toBe(0);
+  });
+
+  it("computes seller auto-add prices with percent/fixed markup, rounding, and minimum floor", () => {
+    expect(
+      computeSellerAutoPrice(20000, null, { mode: "percent", value: 20, roundTo: 500 }),
+    ).toEqual({
+      price: 24000,
+      profit: 4000,
+      marginPercent: 16.7,
+      flooredByMinimum: false,
+    });
+
+    expect(
+      computeSellerAutoPrice(20000, 26000, { mode: "percent", value: 10, roundTo: 500 }),
+    ).toEqual({
+      price: 26000,
+      profit: 6000,
+      marginPercent: 23.1,
+      flooredByMinimum: true,
+    });
+
+    expect(
+      computeSellerAutoPrice(15300, null, { mode: "fixed", value: 3000, roundTo: 1000 }),
+    ).toEqual({
+      price: 19000,
+      profit: 3700,
+      marginPercent: 19.5,
+      flooredByMinimum: false,
+    });
+
+    expect(
+      computeSellerAutoPrice(15300, null, { mode: "fixed", value: 3000, roundTo: 1 }),
+    ).toEqual({
+      price: 18300,
+      profit: 3000,
+      marginPercent: 16.4,
+      flooredByMinimum: false,
+    });
+
+    expect(
+      computeSellerAutoPrice(RESELLER_MAX_PRICE, null, { mode: "fixed", value: 50000, roundTo: 500 })
+        .price,
+    ).toBe(RESELLER_MAX_PRICE);
   });
 
   it("parses bigint string and numeric IDR values safely", () => {
@@ -393,6 +437,222 @@ describe("lhie-reseller server functions", () => {
     });
     expect(nonResellerRes).toEqual({ pricing: null });
   });
+
+  it("bulkCreateResellerProducts enforces strict input, reseller permission, and server-authoritative pricing", async () => {
+    const id1 = "20000000-0000-4000-8000-000000000001";
+    const id2 = "20000000-0000-4000-8000-000000000002";
+    const idOwned = "20000000-0000-4000-8000-000000000003";
+    const rpc = vi.fn(async (fn: string, params?: Record<string, unknown>) => {
+      if (fn === "seller_reseller_catalog") {
+        return {
+          data: {
+            enabled: true,
+            store_active: true,
+            supplier_ready: true,
+            items: [
+              {
+                id: id1,
+                name: "Paket AI Pro 1 Bulan",
+                short_description: "Aktivasi cepat",
+                description: "Deskripsi aman",
+                category_id: null,
+                category_name: "AI",
+                thumbnail_url: null,
+                reseller_cost_idr: "20000",
+                min_selling_price_idr: "25000",
+                available: true,
+                stock: 10,
+                my_product_id: null,
+                my_product_slug: null,
+                my_product_status: null,
+              },
+              {
+                id: id2,
+                name: "Paket Desain 1 Bulan",
+                short_description: null,
+                description: null,
+                category_id: null,
+                category_name: null,
+                thumbnail_url: null,
+                reseller_cost_idr: "10000",
+                min_selling_price_idr: null,
+                available: true,
+                stock: 5,
+                my_product_id: null,
+                my_product_slug: null,
+                my_product_status: null,
+              },
+              {
+                id: idOwned,
+                name: "Sudah Dimiliki",
+                short_description: null,
+                description: null,
+                category_id: null,
+                category_name: null,
+                thumbnail_url: null,
+                reseller_cost_idr: "12000",
+                min_selling_price_idr: null,
+                available: true,
+                stock: 3,
+                my_product_id: "30000000-0000-4000-8000-000000000099",
+                my_product_slug: "sudah-dimiliki",
+                my_product_status: "published",
+              },
+            ],
+          },
+          error: null,
+        };
+      }
+      if (fn === "seller_create_reseller_product") {
+        return {
+          data: {
+            product_id: "40000000-0000-4000-8000-000000000001",
+            slug: "ok",
+            status: "published",
+          },
+          error: null,
+        };
+      }
+      throw new Error(`Unexpected RPC ${fn}: ${JSON.stringify(params)}`);
+    });
+
+    mockServerFnRuntime(() => ({
+      userId: "10000000-0000-4000-8000-000000000009",
+      supabase: { rpc },
+    }));
+    vi.doMock("../rate-limit.server", () => ({
+      enforceRateLimit: vi.fn().mockResolvedValue(null),
+    }));
+
+    const { bulkCreateResellerProducts } = await import("../lhie-reseller.functions");
+
+    await expect(
+      bulkCreateResellerProducts({
+        data: {
+          catalogIds: [id1],
+          markupMode: "percent",
+          markupValue: 10,
+          roundTo: 500,
+          publish: true,
+          hackedPrice: 1,
+        } as never,
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      bulkCreateResellerProducts({
+        data: { catalogIds: [], markupMode: "percent", markupValue: 10, roundTo: 500, publish: true },
+      }),
+    ).rejects.toThrow();
+
+    const res = await bulkCreateResellerProducts({
+      data: {
+        catalogIds: [id1, id2, idOwned],
+        markupMode: "percent",
+        markupValue: 15,
+        roundTo: 500,
+        publish: true,
+      },
+    });
+    expect(res).toEqual({ ok: true, created: 2, skipped: 1, failed: 0, lastError: null });
+    expect(rpc).toHaveBeenCalledWith(
+      "seller_create_reseller_product",
+      expect.objectContaining({ _catalog_id: id1, _price: 25000, _publish: true }),
+    );
+    expect(rpc).toHaveBeenCalledWith(
+      "seller_create_reseller_product",
+      expect.objectContaining({ _catalog_id: id2, _price: 11500, _publish: true }),
+    );
+
+    rpc.mockResolvedValueOnce({
+      data: { enabled: false, store_active: true, supplier_ready: true, items: [] },
+      error: null,
+    });
+    const denied = await bulkCreateResellerProducts({
+      data: {
+        catalogIds: [id1],
+        markupMode: "fixed",
+        markupValue: 5000,
+        roundTo: 500,
+        publish: false,
+      },
+    });
+    expect(denied).toMatchObject({ ok: false });
+  });
+
+  it("listResellerAdminStores enforces fail-closed RBAC and returns non-platform stores", async () => {
+    mockServerFnRuntime(() => ({
+      userId: "10000000-0000-4000-8000-000000000010",
+      supabase: {},
+    }));
+    const assertPermission = vi.fn().mockResolvedValue(undefined);
+    const storesData = [
+      {
+        id: "50000000-0000-4000-8000-000000000001",
+        name: "Toko Mitra A",
+        slug: "toko-mitra-a",
+        status: "active",
+        reseller_enabled: true,
+        reseller_enabled_at: "2026-12-01T00:00:00Z",
+        is_platform_store: false,
+      },
+    ];
+    const productsData = [
+      { store_id: "50000000-0000-4000-8000-000000000001" },
+      { store_id: "50000000-0000-4000-8000-000000000001" },
+    ];
+    const from = vi.fn((table: string) => {
+      if (table === "stores") {
+        return {
+          select: () => ({
+            eq: () => ({
+              in: () => ({
+                order: () => ({
+                  order: () => ({
+                    limit: async () => ({ data: storesData, error: null }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          not: () => ({
+            is: async () => ({ data: productsData, error: null }),
+          }),
+        }),
+      };
+    });
+    vi.doMock("../authz.server", () => ({ assertPermission }));
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: { from },
+    }));
+
+    const { listResellerAdminStores } = await import("../lhie-reseller.functions");
+    const okRes = await listResellerAdminStores();
+    expect(okRes).toEqual({
+      ok: true,
+      stores: [
+        {
+          id: "50000000-0000-4000-8000-000000000001",
+          name: "Toko Mitra A",
+          slug: "toko-mitra-a",
+          status: "active",
+          reseller_enabled: true,
+          reseller_enabled_at: "2026-12-01T00:00:00Z",
+          reseller_products: 2,
+        },
+      ],
+    });
+    expect(assertPermission).toHaveBeenCalledWith(expect.anything(), "sellers.view");
+    expect(assertPermission).toHaveBeenCalledWith(expect.anything(), "settings.manage");
+
+    assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
+    const deniedRes = await listResellerAdminStores();
+    expect(deniedRes).toMatchObject({ ok: false, stores: [] });
+  });
 });
 
 describe("reseller migration SQL and white-label contracts", () => {
@@ -527,6 +787,7 @@ describe("reseller migration SQL and white-label contracts", () => {
       "src/lib/reseller-pricing.ts",
       "src/lib/lhie-reseller.functions.ts",
       "src/components/admin/lhie-reseller-panel.tsx",
+      "src/routes/_authenticated/admin/reseller.tsx",
       "src/routes/_authenticated/seller.produk.reseller.tsx",
     ]) {
       const content = readFileSync(file, "utf8");
@@ -594,5 +855,27 @@ describe("reseller migration SQL and white-label contracts", () => {
     expect(autoSyncSql).toContain("public.lhie_reseller_set_auto_sync");
     expect(autoSyncSql).toContain("FROM PUBLIC, anon, authenticated;");
     expect(autoSyncSql).toContain("'auto_sync'");
+  });
+
+  it("separates Admin Program Reseller (/admin/reseller) from Owner Supplier Lhie Store (/admin/settings/supplier)", () => {
+    const navSrc = readFileSync("src/lib/admin-nav.ts", "utf8");
+    expect(navSrc).toContain('to: "/admin/reseller"');
+    expect(navSrc).toContain('label: "Program Reseller"');
+    expect(navSrc).toContain('to: "/admin/settings/supplier"');
+
+    const resellerRouteSrc = readFileSync("src/routes/_authenticated/admin/reseller.tsx", "utf8");
+    expect(resellerRouteSrc).toContain('createFileRoute("/_authenticated/admin/reseller")');
+    expect(resellerRouteSrc).toContain("<LhieResellerPanel />");
+    expect(resellerRouteSrc).toContain('useCan("settings.manage")');
+    expect(resellerRouteSrc).toContain('useCan("payments.verify")');
+
+    const supplierRouteSrc = readFileSync(
+      "src/routes/_authenticated/admin/settings.supplier.tsx",
+      "utf8",
+    );
+    expect(supplierRouteSrc).not.toContain("LhieResellerPanel");
+    expect(supplierRouteSrc).not.toContain("alsoOpenReseller");
+    expect(supplierRouteSrc).not.toContain('id: "reseller"');
+    expect(supplierRouteSrc).toContain('to="/admin/reseller"');
   });
 });

@@ -328,6 +328,85 @@ export const saveResellerAutoSync = createServerFn({ method: "POST" })
     return { ok: true as const, result: parsed.data };
   });
 
+export type AdminResellerStoreRow = {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  reseller_enabled: boolean;
+  reseller_enabled_at: string | null;
+  reseller_products: number;
+};
+
+/**
+ * Daftar seluruh toko seller (non-platform) beserta status izin reseller & jumlah produk resellernya
+ * untuk halaman terpisah Admin Program Reseller.
+ */
+export const listResellerAdminStores = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = context as AuthzContext;
+    const { assertPermission } = await import("./authz.server");
+    try {
+      await assertPermission(ctx, "sellers.view");
+      await assertPermission(ctx, "settings.manage");
+    } catch {
+      return { ok: false as const, error: RESELLER_ERRORS.FORBIDDEN, stores: [] as AdminResellerStoreRow[] };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    const [storesRes, productsRes] = await Promise.all([
+      sb
+        .from("stores")
+        .select("id, name, slug, status, reseller_enabled, reseller_enabled_at, is_platform_store")
+        .eq("is_platform_store", false)
+        .in("status", ["active", "suspended"])
+        .order("reseller_enabled", { ascending: false })
+        .order("name", { ascending: true })
+        .limit(200),
+      sb
+        .from("digital_products")
+        .select("store_id")
+        .not("reseller_catalog_id", "is", null)
+        .is("deleted_at", null),
+    ]);
+
+    if (storesRes.error) {
+      return {
+        ok: false as const,
+        error: resellerError(storesRes.error, "Daftar toko seller tidak dapat dimuat."),
+        stores: [] as AdminResellerStoreRow[],
+      };
+    }
+
+    const countByStore = new Map<string, number>();
+    for (const row of (productsRes.data ?? []) as Array<{ store_id: string | null }>) {
+      if (row.store_id) {
+        countByStore.set(row.store_id, (countByStore.get(row.store_id) ?? 0) + 1);
+      }
+    }
+
+    const stores: AdminResellerStoreRow[] = ((storesRes.data ?? []) as Array<{
+      id: string;
+      name: string;
+      slug: string;
+      status: string;
+      reseller_enabled: boolean | null;
+      reseller_enabled_at: string | null;
+    }>).map((s) => ({
+      id: s.id,
+      name: s.name,
+      slug: s.slug,
+      status: s.status,
+      reseller_enabled: Boolean(s.reseller_enabled),
+      reseller_enabled_at: s.reseller_enabled_at ?? null,
+      reseller_products: countByStore.get(s.id) ?? 0,
+    }));
+
+    return { ok: true as const, stores };
+  });
+
 /* ============================== Seller ============================== */
 
 const sellerItemSchema = z.object({
@@ -425,6 +504,103 @@ export const createResellerProduct = createServerFn({ method: "POST" })
         error: "Produk dibuat, tetapi respons tidak valid. Muat ulang halaman.",
       };
     return { ok: true as const, ...parsed.data };
+  });
+
+/**
+ * Tambah banyak produk reseller sekaligus secara otomatis ke toko seller
+ * memakai strategi markup pilihan seller (persen atau nominal tetap).
+ * Seluruh modal & harga minimum dibaca ulang secara otoritatif di server dari katalog reseller.
+ */
+export const bulkCreateResellerProducts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        catalogIds: z.array(uuid).min(1, "Pilih minimal 1 produk.").max(25, "Maksimal 25 produk sekaligus."),
+        markupMode: z.enum(["percent", "fixed"]),
+        markupValue: z.number().min(0).max(1_000_000_000),
+        roundTo: z.union([z.literal(1), z.literal(100), z.literal(500), z.literal(1000)]).default(500),
+        publish: z.boolean().default(true),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    const limited = await enforceRateLimit(ctx.userId, "seller.product");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const { data: rawCatalog, error: catalogError } = await ctx.supabase.rpc("seller_reseller_catalog");
+    if (catalogError) {
+      return {
+        ok: false as const,
+        error: resellerError(catalogError, "Katalog reseller tidak dapat dimuat."),
+      };
+    }
+    const parsedCatalog = sellerCatalogSchema.safeParse(rawCatalog);
+    if (!parsedCatalog.success || !parsedCatalog.data.enabled) {
+      return { ok: false as const, error: RESELLER_ERRORS.RESELLER_NOT_ENABLED };
+    }
+
+    const { computeSellerAutoPrice, parseIdr } = await import("./reseller-pricing");
+    const byId = new Map(parsedCatalog.data.items.map((item) => [item.id, item]));
+    const uniqueIds = Array.from(new Set(data.catalogIds));
+
+    let created = 0;
+    let skipped = 0;
+    let failed = 0;
+    let lastError: string | null = null;
+
+    for (const catalogId of uniqueIds) {
+      const item = byId.get(catalogId);
+      if (!item || item.my_product_id) {
+        skipped += 1;
+        continue;
+      }
+      const cost = parseIdr(item.reseller_cost_idr) ?? 0;
+      const minimum = parseIdr(item.min_selling_price_idr);
+      if (cost <= 0) {
+        skipped += 1;
+        continue;
+      }
+
+      const computed = computeSellerAutoPrice(cost, minimum, {
+        mode: data.markupMode,
+        value: data.markupValue,
+        roundTo: data.roundTo,
+      });
+
+      const { error } = await ctx.supabase.rpc("seller_create_reseller_product", {
+        _catalog_id: item.id,
+        _name: item.name,
+        _price: computed.price,
+        _short_description: item.short_description || null,
+        _description: item.description || null,
+        _thumbnail_url: item.thumbnail_url || null,
+        _category_id: item.category_id ?? null,
+        _publish: data.publish,
+      });
+
+      if (error) {
+        const clean = (error.message ?? "").replace(/^.*?:\s*/, "").trim();
+        if (clean === "RESELLER_PRODUCT_EXISTS") {
+          skipped += 1;
+        } else {
+          failed += 1;
+          lastError = resellerError(error, "Sebagian produk gagal ditambahkan.");
+        }
+      } else {
+        created += 1;
+      }
+    }
+
+    return {
+      ok: true as const,
+      created,
+      skipped,
+      failed,
+      lastError,
+    };
   });
 
 const productInfoSchema = z.object({

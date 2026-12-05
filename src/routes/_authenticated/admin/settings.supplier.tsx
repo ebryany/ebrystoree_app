@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  PackagePlus,
   PauseCircle,
   PlayCircle,
   RefreshCw,
@@ -30,7 +31,6 @@ import {
   useCan,
 } from "@/components/admin/admin-ui";
 import { ImageUploader } from "@/components/admin/image-uploader";
-import { LhieResellerPanel } from "@/components/admin/lhie-reseller-panel";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,7 +62,6 @@ import {
   type LhieMappingItem,
 } from "@/lib/lhie-admin.functions";
 import { calculateMarginMetrics, type MarginMode, type RoundStep } from "@/lib/lhie-margin";
-import { computeAutoResellerPricing } from "@/lib/reseller-pricing";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/settings/supplier")({
@@ -70,13 +69,13 @@ export const Route = createFileRoute("/_authenticated/admin/settings/supplier")(
   component: SupplierSettings,
 });
 
-type MainTab = "catalog" | "queue" | "reseller" | "connection";
+type MainTab = "catalog" | "queue" | "connection";
 type CatalogFilter = "all" | "eligible" | "mapped" | "unmapped" | "unavailable";
+type QueueScope = "all" | "platform" | "reseller";
 
 const TABS: { id: MainTab; label: string }[] = [
   { id: "catalog", label: "Katalog & Kalkulator" },
   { id: "queue", label: "Antrean & Laba" },
-  { id: "reseller", label: "Katalog Reseller" },
   { id: "connection", label: "Koneksi & API Key" },
 ];
 
@@ -272,9 +271,6 @@ interface PublishDraft {
   maxCostOverride: string;
   publishNow: boolean;
   isUpdatingMapped: boolean;
-  alsoOpenReseller: boolean;
-  resellerCostOverride: string;
-  resellerMinPriceOverride: string;
 }
 
 function SupplierSettings() {
@@ -294,6 +290,7 @@ function SupplierSettings() {
   });
 
   const [activeTab, setActiveTab] = useState<MainTab>("catalog");
+  const [queueScope, setQueueScope] = useState<QueueScope>("all");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [notice, setNotice] = useState<{ text: string; failed?: boolean }>();
@@ -383,17 +380,10 @@ function SupplierSettings() {
           delete next[input.lhieProductId];
           return next;
         });
-        const suffix = res.resellerOpened
-          ? " serta dibuka di Katalog Reseller."
-          : res.resellerWarning
-            ? `. ${res.resellerWarning}`
-            : ".";
         setNotice({
-          text: `Produk "${input.name}" berhasil disimpan dan dihubungkan ke SKU Lhie #${input.lhieProductId}${suffix}`,
-          failed: Boolean(res.resellerWarning),
+          text: `Produk Platform Store "${input.name}" berhasil disimpan dan dihubungkan ke SKU Lhie #${input.lhieProductId}.`,
         });
         await dashboard.refetch();
-        await queryClient.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
       } else if (res.action === "set_auto_approve") {
         setAutoDraft(null);
         setAutoCapError(undefined);
@@ -788,10 +778,6 @@ function SupplierSettings() {
 
     const maxCostInit =
       item.mapped_max_cost_idr ?? String(preview.recommendedMaxCost || cost || 1000);
-    const autoReseller = computeAutoResellerPricing(parseIntSafe(maxCostInit, cost || 1000), {
-      bufferBps: 0,
-      markupBps: 1500,
-    });
 
     setPublishError(undefined);
     setUploadingThumb(false);
@@ -814,10 +800,6 @@ function SupplierSettings() {
       maxCostOverride: maxCostInit,
       publishNow: item.mapped_status ? item.mapped_status === "published" : true,
       isUpdatingMapped: Boolean(item.mapped_product_id),
-      alsoOpenReseller: false,
-      resellerCostOverride:
-        autoReseller.resellerCostIdr > 0 ? String(autoReseller.resellerCostIdr) : "",
-      resellerMinPriceOverride: "",
     });
   }
 
@@ -825,10 +807,6 @@ function SupplierSettings() {
     const cost = mapped.current_cost_idr
       ? parseIntSafe(mapped.current_cost_idr, parseIntSafe(mapped.max_cost_idr, 10000))
       : parseIntSafe(mapped.max_cost_idr, 10000);
-    const autoReseller = computeAutoResellerPricing(parseIntSafe(mapped.max_cost_idr, cost), {
-      bufferBps: 0,
-      markupBps: 1500,
-    });
     setPublishError(undefined);
     setUploadingThumb(false);
     setPublishDraft({
@@ -853,10 +831,6 @@ function SupplierSettings() {
       maxCostOverride: mapped.max_cost_idr,
       publishNow: (mapped.product_status ?? "published") === "published",
       isUpdatingMapped: true,
-      alsoOpenReseller: false,
-      resellerCostOverride:
-        autoReseller.resellerCostIdr > 0 ? String(autoReseller.resellerCostIdr) : "",
-      resellerMinPriceOverride: "",
     });
   }
 
@@ -913,25 +887,6 @@ function SupplierSettings() {
       return;
     }
 
-    let resellerCostIdr: number | undefined;
-    let resellerMinPriceIdr: number | null | undefined;
-    if (publishDraft.alsoOpenReseller) {
-      resellerCostIdr = parseIntSafe(publishDraft.resellerCostOverride, 0);
-      if (resellerCostIdr < maxCost) {
-        setPublishError("Modal reseller harus sama atau lebih besar dari batas modal supplier.");
-        return;
-      }
-      if (publishDraft.resellerMinPriceOverride.trim() !== "") {
-        resellerMinPriceIdr = parseIntSafe(publishDraft.resellerMinPriceOverride, 0);
-        if (resellerMinPriceIdr < resellerCostIdr) {
-          setPublishError("Harga jual minimum reseller tidak boleh di bawah modal reseller.");
-          return;
-        }
-      } else {
-        resellerMinPriceIdr = null;
-      }
-    }
-
     command.mutate({
       action: "publish_product",
       lhieProductId: publishDraft.lhieProductId,
@@ -945,9 +900,6 @@ function SupplierSettings() {
       publishNow: publishDraft.publishNow,
       shortDescription: publishDraft.shortDescription.trim() || undefined,
       thumbnailUrl: publishDraft.thumbnailUrl.trim(),
-      alsoOpenReseller: publishDraft.alsoOpenReseller,
-      resellerCostIdr,
-      resellerMinPriceIdr,
     });
   }
 
@@ -983,26 +935,34 @@ function SupplierSettings() {
     <div className="space-y-5">
       <AdminPageHeader
         crumb="Supplier Lhie Store"
-        title="Supplier Lhie Store"
-        description="Tarik katalog Lhie Store langsung ke dashboard, hitung margin serta laba bersih, dan terbitkan banyak produk kode otomatis."
+        title="Supplier Lhie Store (Platform Store)"
+        description="Khusus katalog & koneksi produk Platform Store milik owner: tarik katalog Lhie Store, hitung margin, dan terbitkan produk kode otomatis. Pengaturan katalog grosir dan mitra reseller dikelola terpisah di Program Reseller."
         actions={
-          <Button
-            type="button"
-            className="min-h-11 gap-2"
-            disabled={command.isPending}
-            onClick={handleFetchCatalogClick}
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                command.isPending && command.variables?.action === "fetch_catalog"
-                  ? "animate-spin"
-                  : "",
-              )}
-              aria-hidden="true"
-            />
-            <span>Ambil Produk Lhie</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" className="min-h-11 gap-2">
+              <Link to="/admin/reseller">
+                <PackagePlus className="size-4" aria-hidden="true" />
+                <span>Program Reseller</span>
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11 gap-2"
+              disabled={command.isPending}
+              onClick={handleFetchCatalogClick}
+            >
+              <RefreshCw
+                className={cn(
+                  "size-4",
+                  command.isPending && command.variables?.action === "fetch_catalog"
+                    ? "animate-spin"
+                    : "",
+                )}
+                aria-hidden="true"
+              />
+              <span>Ambil Produk Lhie</span>
+            </Button>
+          </div>
         }
       />
 
@@ -1185,7 +1145,7 @@ function SupplierSettings() {
       <div
         role="tablist"
         aria-label="Navigasi Pengaturan Supplier Lhie Store"
-        className="flex overflow-x-auto border-b border-border"
+        className="flex flex-nowrap overflow-x-auto border-b border-border"
       >
         {TABS.map((tab, idx) => {
           const selected = activeTab === tab.id;
@@ -1194,11 +1154,9 @@ function SupplierSettings() {
               ? catalog.length
               : tab.id === "queue"
                 ? state.jobs.length
-                : tab.id === "reseller"
-                  ? 0
-                  : !configured
-                    ? 1
-                    : 0;
+                : !configured
+                  ? 1
+                  : 0;
           return (
             <button
               key={tab.id}
@@ -1209,12 +1167,11 @@ function SupplierSettings() {
               role="tab"
               id={`supplier-tab-${tab.id}`}
               aria-selected={selected}
-              aria-controls={`supplier-panel-${tab.id}`}
               tabIndex={selected ? 0 : -1}
               onKeyDown={(event) => handleTabKeyDown(event, idx)}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selected
                   ? "border-primary font-semibold text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
@@ -2364,7 +2321,7 @@ function SupplierSettings() {
               <p className="text-xs text-muted-foreground">
                 {state.autoApprove
                   ? "Mode Full Otomatis aktif: pesanan lunas langsung dibeli dan dikirim ke pembeli tanpa konfirmasi admin. Pesanan tampil di sini hanya saat diproses, melebihi batas nominal, atau perlu pemeriksaan."
-                  : "Mode Persetujuan Manual aktif: cek nominal terbaru dari Lhie sebelum menyetujui debit saldo reseller."}
+                  : "Mode Persetujuan Manual aktif: cek nominal terbaru dari Lhie sebelum menyetujui debit saldo supplier."}
               </p>
             </div>
             <Button
@@ -2377,11 +2334,62 @@ function SupplierSettings() {
             </Button>
           </div>
 
-          {state.jobs.length === 0 ? (
-            <EmptyRow message="Tidak ada pesanan yang menunggu pembelian atau pemeriksaan Lhie." />
-          ) : (
+          {state.jobs.length > 0 && (
+            <div role="group" aria-label="Filter sumber antrean Lhie" className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { key: "all", label: "Semua antrean", count: state.jobs.length },
+                  {
+                    key: "platform",
+                    label: "Platform Store (Owner)",
+                    count: state.jobs.filter((j) => !j.reseller_cost_idr).length,
+                  },
+                  {
+                    key: "reseller",
+                    label: "Toko Reseller",
+                    count: state.jobs.filter((j) => Boolean(j.reseller_cost_idr)).length,
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={queueScope === opt.key}
+                  onClick={() => setQueueScope(opt.key)}
+                  className={cn(
+                    "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    queueScope === opt.key
+                      ? "border-transparent bg-foreground text-background"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {opt.label}
+                  <span className="tabular-nums opacity-75">{opt.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {(() => {
+            const visibleJobs = state.jobs.filter((job) => {
+              if (queueScope === "platform") return !job.reseller_cost_idr;
+              if (queueScope === "reseller") return Boolean(job.reseller_cost_idr);
+              return true;
+            });
+            if (visibleJobs.length === 0) {
+              return (
+                <EmptyRow
+                  message={
+                    state.jobs.length === 0
+                      ? "Tidak ada pesanan yang menunggu pembelian atau pemeriksaan Lhie."
+                      : "Tidak ada pesanan pada filter sumber ini."
+                  }
+                />
+              );
+            }
+            return (
             <div className="space-y-3">
-              {state.jobs.map((job) => {
+              {visibleJobs.map((job) => {
                 const resellerCost = job.reseller_cost_idr
                   ? parseIntSafe(job.reseller_cost_idr, 0)
                   : null;
@@ -2504,22 +2512,12 @@ function SupplierSettings() {
                 );
               })}
             </div>
-          )}
+            );
+          })()}
         </div>
       </section>
 
-      {/* TAB 3: KATALOG RESELLER */}
-      <section
-        id="supplier-panel-reseller"
-        role="tabpanel"
-        aria-labelledby="supplier-tab-reseller"
-        hidden={activeTab !== "reseller"}
-        className="space-y-5"
-      >
-        {activeTab === "reseller" ? <LhieResellerPanel /> : null}
-      </section>
-
-      {/* TAB 4: KONEKSI & API KEY */}
+      {/* TAB 3: KONEKSI & API KEY */}
       <section
         id="supplier-panel-connection"
         role="tabpanel"
@@ -3096,10 +3094,11 @@ function SupplierSettings() {
                 <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
                   <div>
                     <Label htmlFor="pub-status-switch" className="text-sm font-medium">
-                      Terbitkan ke etalase pembeli
+                      Terbitkan ke etalase Platform Store
                     </Label>
                     <p className="text-xs text-muted-foreground">
-                      Jika mati, produk disimpan sebagai draft terlebih dahulu.
+                      Jika mati, produk disimpan sebagai draft terlebih dahulu. Untuk membuka produk
+                      ke mitra reseller, atur melalui menu Program Reseller.
                     </p>
                   </div>
                   <Switch
@@ -3109,94 +3108,6 @@ function SupplierSettings() {
                       setPublishDraft((prev) => (prev ? { ...prev, publishNow: checked } : prev))
                     }
                   />
-                </div>
-
-                <div className="space-y-3 rounded-lg border border-border px-3 py-2.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <Label htmlFor="pub-reseller-switch" className="text-sm font-medium">
-                        Sekaligus buka di Katalog Reseller
-                      </Label>
-                      <p className="text-xs text-muted-foreground">
-                        Produk juga tersedia bagi toko seller reseller yang diizinkan admin.
-                      </p>
-                    </div>
-                    <Switch
-                      id="pub-reseller-switch"
-                      checked={publishDraft.alsoOpenReseller}
-                      onCheckedChange={(checked) =>
-                        setPublishDraft((prev) => {
-                          if (!prev) return prev;
-                          const curMax = parseIntSafe(prev.maxCostOverride, prev.costIdr);
-                          const curRes = parseIntSafe(prev.resellerCostOverride, 0);
-                          const suggested = computeAutoResellerPricing(curMax, {
-                            bufferBps: 0,
-                            markupBps: 1500,
-                          }).resellerCostIdr;
-                          return {
-                            ...prev,
-                            alsoOpenReseller: checked,
-                            resellerCostOverride:
-                              checked && curRes < curMax && suggested > 0
-                                ? String(suggested)
-                                : prev.resellerCostOverride,
-                          };
-                        })
-                      }
-                    />
-                  </div>
-
-                  {publishDraft.alsoOpenReseller ? (
-                    <div className="grid gap-3 border-t border-border/80 pt-3 sm:grid-cols-2">
-                      <div>
-                        <Label htmlFor="pub-reseller-cost" className="text-xs">
-                          Modal reseller (Rp)
-                        </Label>
-                        <Input
-                          id="pub-reseller-cost"
-                          inputMode="numeric"
-                          value={publishDraft.resellerCostOverride}
-                          onChange={(e) =>
-                            setPublishDraft((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    resellerCostOverride: e.target.value
-                                      .replace(/\D/g, "")
-                                      .slice(0, 10),
-                                  }
-                                : prev,
-                            )
-                          }
-                          className="mt-1 min-h-10 tabular-nums"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="pub-reseller-min" className="text-xs">
-                          Harga minimum reseller (Rp)
-                        </Label>
-                        <Input
-                          id="pub-reseller-min"
-                          inputMode="numeric"
-                          placeholder="Opsional"
-                          value={publishDraft.resellerMinPriceOverride}
-                          onChange={(e) =>
-                            setPublishDraft((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    resellerMinPriceOverride: e.target.value
-                                      .replace(/\D/g, "")
-                                      .slice(0, 10),
-                                  }
-                                : prev,
-                            )
-                          }
-                          className="mt-1 min-h-10 tabular-nums"
-                        />
-                      </div>
-                    </div>
-                  ) : null}
                 </div>
               </div>
 

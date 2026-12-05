@@ -17,6 +17,7 @@ import {
   MessageSquarePlus,
   MessagesSquare,
   Package,
+  PackagePlus,
   PackageSearch,
   Radio,
   Receipt,
@@ -209,6 +210,14 @@ export const adminNav: AdminNavGroup[] = [
         keywords: ["toko", "mitra", "pengajuan"],
       },
       {
+        to: "/admin/reseller",
+        label: "Program Reseller",
+        icon: PackagePlus,
+        permission: "settings.manage",
+        available: true,
+        keywords: ["reseller", "grosir", "mitra", "white-label", "auto-tambah", "katalog reseller"],
+      },
+      {
         to: "/admin/seller/produk",
         label: "Moderasi Produk",
         icon: PackageSearch,
@@ -315,7 +324,7 @@ export const adminNav: AdminNavGroup[] = [
         icon: Boxes,
         permission: "settings.manage",
         available: true,
-        keywords: ["lhie", "reseller", "margin", "auto-buy"],
+        keywords: ["lhie", "supplier", "platform store", "owner", "margin", "auto-buy"],
       },
       {
         to: "/admin/settings/whatsapp",

@@ -44,6 +44,52 @@ export function suggestResellerPrice(
   return Math.max(raw, minimumPrice ?? 0, resellerCost);
 }
 
+export type SellerMarkupMode = "percent" | "fixed";
+export type SellerRoundStep = 1 | 100 | 500 | 1000;
+
+/**
+ * Hitung harga jual otomatis seller dari modal reseller + aturan markup pilihan seller.
+ * Selalu mematuhi batas bawah: minimal >= modal reseller dan >= harga jual minimum admin.
+ */
+export function computeSellerAutoPrice(
+  resellerCost: number,
+  minimumPrice: number | null,
+  options: {
+    mode: SellerMarkupMode;
+    value: number;
+    roundTo?: SellerRoundStep;
+  },
+): { price: number; profit: number; marginPercent: number; flooredByMinimum: boolean } {
+  const safeCost = Number.isFinite(resellerCost) ? Math.max(0, Math.trunc(resellerCost)) : 0;
+  const safeMin =
+    minimumPrice !== null && Number.isFinite(minimumPrice)
+      ? Math.max(0, Math.trunc(minimumPrice))
+      : null;
+  const step = options.roundTo ?? 500;
+  const safeValue = Number.isFinite(options.value) ? Math.max(0, options.value) : 0;
+
+  let raw = safeCost;
+  if (options.mode === "percent") {
+    const pct = Math.min(500, safeValue);
+    raw = Math.ceil(safeCost * (1 + pct / 100));
+  } else {
+    raw = safeCost + Math.trunc(Math.min(RESELLER_MAX_PRICE, safeValue));
+  }
+
+  const rounded = step > 1 ? Math.ceil(raw / step) * step : raw;
+  const floor = Math.max(safeCost, safeMin ?? 0);
+  const clamped = Math.min(RESELLER_MAX_PRICE, Math.max(rounded, floor));
+  const profit = clamped - safeCost;
+  const marginPercent = clamped > 0 ? Math.round((profit / clamped) * 1000) / 10 || 0 : 0;
+
+  return {
+    price: clamped,
+    profit,
+    marginPercent,
+    flooredByMinimum: safeMin !== null && rounded < safeMin,
+  };
+}
+
 /** Mengurai string angka bigint dari RPC (mis. "15000") menjadi number aman untuk UI. */
 export function parseIdr(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;

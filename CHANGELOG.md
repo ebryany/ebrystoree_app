@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### Pemisahan Menu Admin Program Reseller vs Supplier Lhie Store (Platform Store Owner) & Upgrade Alur Reseller Seller
+
+- **Halaman & Menu Admin Terpisah untuk Program Reseller ([admin-nav.ts](src/lib/admin-nav.ts), [reseller.tsx](src/routes/_authenticated/admin/reseller.tsx), [lhie-reseller-panel.tsx](src/components/admin/lhie-reseller-panel.tsx), [lhie-reseller.functions.ts](src/lib/lhie-reseller.functions.ts), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Memisahkan manajemen grosir reseller ke menu baru **Program Reseller** (`/admin/reseller`) pada grup sidebar **Marketplace & Katalog**, terpisah dari **Supplier Lhie Store** (`/admin/settings/supplier`) di grup **Pengaturan**.
+  - Menata halaman `/admin/reseller` dengan 4 tab operasional terpisah (`Katalog & Harga`, `Auto-Tambah & Formula`, `Toko Reseller & Izin`, `Performa & Laba`), tombol sinkronisasi katalog supplier langsung, simulasi rantai harga interaktif (Modal Supplier -> Batas Modal -> Modal Reseller -> Min. Seller -> Harga Toko Seller), serta pengelolaan izin reseller per toko (`listResellerAdminStores` dengan proteksi fail-closed `sellers.view` + `settings.manage` dan dialog alasan wajib audit via `setStoreReseller`).
+- **Fokus Khusus Owner / Platform Store di Supplier Lhie Store ([settings.supplier.tsx](src/routes/_authenticated/admin/settings.supplier.tsx))**:
+  - Menghapus tab `Katalog Reseller` dan form campuran reseller dari modal terbit produk Platform Store, sehingga `/admin/settings/supplier` murni melayani katalog, kalkulator margin, antrean, dan API key produk Platform Store milik owner (dilengkapi tautan cepat ke `/admin/reseller` serta filter sumber antrean `Semua / Platform Store (Owner) / Toko Reseller`).
+- **Upgrade Halaman Reseller Seller: Tambah Otomatis (Massal) & Custom Produk Satuan ([seller.produk.reseller.tsx](src/routes/_authenticated/seller.produk.reseller.tsx), [reseller-pricing.ts](src/lib/reseller-pricing.ts), [lhie-reseller.functions.ts](src/lib/lhie-reseller.functions.ts))**:
+  - Menambahkan helper `computeSellerAutoPrice` dan server function `bulkCreateResellerProducts` (validasi Zod `.strict()`, rate-limit `seller.product`, maks 25 produk/batch, perhitungan harga otoritatif di server yang mematuhi batas bawah modal reseller & harga minimum admin tanpa membocorkan nama/SKU/harga supplier).
+  - Memisahkan `/seller/produk/reseller` menjadi dua tab jelas: **Tambah Otomatis (Massal)** (pilih banyak produk sekaligus, aturan markup `%` atau `Rp` tetap, pembulatan `Rp100`/`Rp500`/`Rp1.000`/`Rp1`, pratinjau harga jual & estimasi profit per baris, lalu tambah sekali klik) dan **Custom Produk Satuan** (custom nama, kategori, deskripsi, gambar, dan harga jual satuan), tetap menjaga isolasi white-label penuh dan akses Jalur 2 (`Beli langsung`).
+- **Verifikasi lokal (5 Des 2026)**:
+  - Vitest: `3/3` suite, `36/36` tes lulus ([reseller-auto-products.test.ts](src/lib/__tests__/reseller-auto-products.test.ts) `20/20`, [lhie-admin-credentials.test.ts](src/lib/__tests__/lhie-admin-credentials.test.ts) `12/12`, [lhie-margin.test.ts](src/lib/__tests__/lhie-margin.test.ts) `4/4`), termasuk uji kontrak `computeSellerAutoPrice`, `bulkCreateResellerProducts`, RBAC fail-closed `listResellerAdminStores`, pemisahan route Admin, isolasi white-label seller, dan guard bebas em dash.
+  - ESLint `--quiet` (`0` error di seluruh 8 berkas), `tsc --noEmit` (`0` error, `TSC=0`), dan build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `styles-C_TIOKrr.css`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-01`, tanpa migrasi SQL baru).
+
 ### Integrasi Payment Gateway QRIS DigitalPedia H2H (`https://pay.digitalpedia.id`)
 
 - **Adapter Server, Anti-SSRF, & Cooldown 30 Detik ([digitalpedia.server.ts](src/lib/digitalpedia.server.ts), [digitalpedia-reconcile.ts](src/routes/api/public/jobs/digitalpedia-reconcile.ts), [payment-reconciliation.server.ts](src/lib/payment-reconciliation.server.ts))**:
