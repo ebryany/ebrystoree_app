@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
+import { pushSocialToast } from "@/components/threads/social-toast";
 import { AuthorAvatar, ThreadCard, type ThreadCardActions } from "@/components/threads/thread-card";
 import { ThreadComposerModal } from "@/components/threads/thread-composer";
 import { ThreadImageLightbox } from "@/components/threads/thread-lightbox";
@@ -232,7 +233,13 @@ function ThreadDetailPage() {
       onRepost: (p) => {
         void repostFn({ data: { postId: p.targetPostId } }).then((res) => {
           if (!res.ok) toast.error(res.error);
-          else toast.success(res.reposted ? "Diposting ulang." : "Posting ulang dibatalkan.");
+          else {
+            pushSocialToast({
+              id: `repost:${p.targetPostId}`,
+              kind: res.reposted ? "repost" : "unrepost",
+              message: res.reposted ? "Diposting ulang" : "Posting ulang dibatalkan",
+            });
+          }
           invalidateAll();
         });
       },
@@ -244,14 +251,56 @@ function ThreadDetailPage() {
       onBookmark: (p) => {
         void bookmarkFn({ data: { postId: p.targetPostId } }).then((res) => {
           if (!res.ok) toast.error(res.error);
-          else toast.success(res.bookmarked ? "Utas disimpan." : "Dihapus dari tersimpan.");
+          else {
+            pushSocialToast({
+              id: `bookmark:${p.targetPostId}`,
+              kind: res.bookmarked ? "bookmark" : "unbookmark",
+              message: res.bookmarked ? "Utas disimpan" : "Dihapus dari tersimpan",
+            });
+          }
           invalidateAll();
         });
       },
       onFollow: (uid) => {
+        const cached = queryClient.getQueryData<{
+          post?: ThreadPostItem | null;
+          ancestors?: ThreadPostItem[];
+          replies?: ThreadPostItem[];
+        }>(detailKey);
+        const allPosts = [
+          ...(cached?.post ? [cached.post] : []),
+          ...(cached?.ancestors ?? []),
+          ...(cached?.replies ?? []),
+        ];
+        const actor = allPosts.find((item) => item.author.id === uid)?.author;
         void followFn({ data: { targetUserId: uid } }).then((res) => {
           if (!res.ok) toast.error(res.error);
-          else toast.success(res.following ? "Sekarang mengikuti." : "Berhenti mengikuti.");
+          else {
+            const who = actor?.handle ? `@${actor.handle}` : actor?.displayName;
+            pushSocialToast({
+              id: `follow:${uid}`,
+              kind: res.following ? "follow" : "unfollow",
+              message: res.following
+                ? who
+                  ? `Mengikuti ${who}`
+                  : "Mengikuti akun ini"
+                : who
+                  ? `Berhenti mengikuti ${who}`
+                  : "Berhenti mengikuti",
+              actorName: actor?.displayName,
+              actorHandle: actor?.handle,
+              actorAvatarUrl: actor?.avatarUrl,
+              action: {
+                label: "Urungkan",
+                onClick: () => {
+                  void followFn({ data: { targetUserId: uid } }).then(() => {
+                    invalidateAll();
+                    void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
+                  });
+                },
+              },
+            });
+          }
           invalidateAll();
           void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
         });
@@ -262,7 +311,7 @@ function ThreadDetailPage() {
             toast.error(res.error);
             return;
           }
-          toast.success("Utas dihapus.");
+          pushSocialToast({ id: `delete:${pid}`, kind: "delete", message: "Utas dihapus" });
           void queryClient.invalidateQueries({ queryKey: ["threads-feed"] });
           if (pid === id) {
             void navigate({ to: "/dashboard" });
@@ -274,7 +323,7 @@ function ThreadDetailPage() {
       onReport: (pid: string, reason: ThreadReportReason) => {
         void reportFn({ data: { postId: pid, reason, details: "" } }).then((res) => {
           if (!res.ok) toast.error(res.error);
-          else toast.success("Laporan diterima.");
+          else pushSocialToast({ id: `report:${pid}`, kind: "report", message: "Laporan diterima" });
         });
       },
       onOpenLightbox: (items, index) => setLightbox({ items, index }),
@@ -283,6 +332,7 @@ function ThreadDetailPage() {
     [
       bookmarkFn,
       deleteFn,
+      detailKey,
       followFn,
       id,
       invalidateAll,

@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TopupPanel } from "@/components/ebry/topup-panel";
+import { pushSocialToast } from "./social-toast";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -263,9 +264,22 @@ export function ThreadsProfileView({
       toast.error(res.error);
       return;
     }
-    toast.success(
-      res.following ? `Mengikuti @${creator.handle}` : `Berhenti mengikuti @${creator.handle}`,
-    );
+    pushSocialToast({
+      id: `follow:${creator.id}`,
+      kind: res.following ? "follow" : "unfollow",
+      message: res.following
+        ? `Mengikuti @${creator.handle}`
+        : `Berhenti mengikuti @${creator.handle}`,
+      actorName: creator.displayName,
+      actorHandle: creator.handle,
+      actorAvatarUrl: creator.avatarUrl,
+      action: {
+        label: "Urungkan",
+        onClick: () => {
+          void handleFollowToggle();
+        },
+      },
+    });
     onRefresh?.();
   }
 
@@ -275,7 +289,10 @@ export function ThreadsProfileView({
       return;
     }
     if (!creator.verifiedStore) {
-      toast.info("Kreator ini belum membuka toko di Ebrystore.");
+      pushSocialToast({
+        kind: "info",
+        message: "Kreator ini belum membuka toko di Ebrystore",
+      });
       return;
     }
     if (openingChat) return;
@@ -309,7 +326,11 @@ export function ThreadsProfileView({
     const url = `${window.location.origin}/u/${creator.handle}`;
     void navigator.clipboard?.writeText(url);
     setCopiedBio(true);
-    toast.success(`Link bio /u/${creator.handle} disalin.`);
+    pushSocialToast({
+      id: `copy-bio:${creator.handle}`,
+      kind: "copy",
+      message: `Tautan /u/${creator.handle} disalin`,
+    });
     window.setTimeout(() => setCopiedBio(false), 1800);
   }
 
@@ -333,7 +354,13 @@ export function ThreadsProfileView({
     onRepost: (p) => {
       if (!isAuthenticated) return;
       void repostFn({ data: { postId: p.targetPostId } }).then((res) => {
-        if (res.ok) toast.success(res.reposted ? "Diposting ulang." : "Posting ulang dibatalkan.");
+        if (res.ok) {
+          pushSocialToast({
+            id: `repost:${p.targetPostId}`,
+            kind: res.reposted ? "repost" : "unrepost",
+            message: res.reposted ? "Diposting ulang" : "Posting ulang dibatalkan",
+          });
+        }
         onRefresh?.();
       });
     },
@@ -346,25 +373,44 @@ export function ThreadsProfileView({
     onBookmark: (p) => {
       if (!isAuthenticated) return;
       void bookmarkFn({ data: { postId: p.targetPostId } }).then((res) => {
-        if (res.ok) toast.success(res.bookmarked ? "Utas disimpan." : "Dihapus dari tersimpan.");
+        if (res.ok) {
+          pushSocialToast({
+            id: `bookmark:${p.targetPostId}`,
+            kind: res.bookmarked ? "bookmark" : "unbookmark",
+            message: res.bookmarked ? "Utas disimpan" : "Dihapus dari tersimpan",
+          });
+        }
         void queryClient.invalidateQueries({ queryKey: ["threads-profile-bookmarks"] });
         onRefresh?.();
       });
     },
     onFollow: (uid) => {
       if (!isAuthenticated) return;
-      void followFn({ data: { targetUserId: uid } }).then(() => onRefresh?.());
+      void followFn({ data: { targetUserId: uid } }).then((res) => {
+        if (res.ok) {
+          pushSocialToast({
+            id: `follow:${uid}`,
+            kind: res.following ? "follow" : "unfollow",
+            message: res.following ? "Mengikuti akun ini" : "Berhenti mengikuti",
+          });
+        }
+        onRefresh?.();
+      });
     },
     onDelete: (pid) => {
       if (!isAuthenticated) return;
       void deleteFn({ data: { postId: pid } }).then((res) => {
-        if (res.ok) toast.success("Utas dihapus.");
+        if (res.ok) {
+          pushSocialToast({ id: `delete:${pid}`, kind: "delete", message: "Utas dihapus" });
+        }
         onRefresh?.();
       });
     },
     onReport: (pid: string, reason: ThreadReportReason) => {
       void reportFn({ data: { postId: pid, reason, details: "" } }).then((res) => {
-        if (res.ok) toast.success("Laporan diterima.");
+        if (res.ok) {
+          pushSocialToast({ id: `report:${pid}`, kind: "report", message: "Laporan diterima" });
+        }
       });
     },
     onOpenLightbox: (items, index) => setLightbox({ items, index }),

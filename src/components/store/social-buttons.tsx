@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { pushSocialToast } from "@/components/threads/social-toast";
 import { Check, Heart, Loader2, MessageCircle, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -89,9 +90,15 @@ export function FollowStoreButton({
         prev?.social ? { social: { ...prev.social, followers: r.followers } } : prev,
       );
       queryClient.invalidateQueries({ queryKey: ["my-follows-likes"] });
-      toast.success(
-        r.following ? "Kamu mengikuti toko ini. Produk barunya akan dikabarkan." : "Berhenti mengikuti toko.",
-      );
+      pushSocialToast({
+        id: `follow-store:${storeId}`,
+        kind: r.following ? "follow" : "unfollow",
+        message: r.following ? "Mengikuti toko ini" : "Berhenti mengikuti toko",
+        action: {
+          label: "Urungkan",
+          onClick: () => mutation.mutate(),
+        },
+      });
     },
     onError: () => toast.error("Gagal memperbarui. Coba lagi."),
   });

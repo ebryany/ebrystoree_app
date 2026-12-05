@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { SocialSnackbarHost } from "@/components/threads/social-toast";
 import { useInlineToastActive } from "@/components/ebry/inline-toasts";
 import { getPublicWebsiteSettings } from "@/lib/website-settings.functions";
 import { MaintenanceGate } from "@/components/maintenance-gate";
@@ -256,6 +257,8 @@ function RootComponent() {
         {/* Disembunyikan saat header dashboard terlihat: notifikasi tampil
             menempel di bawah header (components/ebry/inline-toasts.tsx). */}
         {inlineToasts ? null : <Toaster position="top-center" />}
+        {/* Host snackbar sosial media native Teras (bottom-center inverted monochrome pill). */}
+        <SocialSnackbarHost />
       </div>
     </QueryClientProvider>
   );

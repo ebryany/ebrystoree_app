@@ -56,6 +56,7 @@ import { ThreadCard, type ThreadCardActions } from "./thread-card";
 import { InlineThreadPrompt, ThreadComposerModal } from "./thread-composer";
 import { ThreadImageLightbox } from "./thread-lightbox";
 import { ThreadShareModal } from "./thread-share-card";
+import { pushSocialToast } from "./social-toast";
 import { ThreadsReelsFeed } from "./threads-reels";
 import { ThreadsRightRail } from "./threads-right-rail";
 
@@ -486,7 +487,11 @@ export function ThreadsFeedView() {
         void queryClient.invalidateQueries({ queryKey: feedQueryKey });
         return;
       }
-      toast.success(res.reposted ? "Diposting ulang ke linimasa." : "Posting ulang dibatalkan.");
+      pushSocialToast({
+        id: `repost:${targetId}`,
+        kind: res.reposted ? "repost" : "unrepost",
+        message: res.reposted ? "Diposting ulang ke linimasa" : "Posting ulang dibatalkan",
+      });
     },
     [feedQueryKey, patchFeedItems, queryClient, repostFn],
   );
@@ -506,13 +511,25 @@ export function ThreadsFeedView() {
         void queryClient.invalidateQueries({ queryKey: feedQueryKey });
         return;
       }
-      toast.success(res.bookmarked ? "Utas disimpan." : "Dihapus dari tersimpan.");
+      pushSocialToast({
+        id: `bookmark:${targetId}`,
+        kind: res.bookmarked ? "bookmark" : "unbookmark",
+        message: res.bookmarked ? "Utas disimpan" : "Dihapus dari tersimpan",
+      });
     },
     [bookmarkFn, feedQueryKey, patchFeedItems, queryClient, tab],
   );
 
   const handleFollow = useCallback(
     async (targetUserId: string) => {
+      const matchedPost = items.find((it) => it.author.id === targetUserId);
+      const matchedSuggestion = (bootstrapQ.data?.suggestedCreators ?? []).find(
+        (c) => c.id === targetUserId,
+      );
+      const actorHandle = matchedPost?.author.handle ?? matchedSuggestion?.handle ?? null;
+      const actorName = matchedPost?.author.displayName ?? matchedSuggestion?.displayName ?? null;
+      const actorAvatarUrl = matchedPost?.author.avatarUrl ?? matchedSuggestion?.avatarUrl ?? null;
+
       patchFeedItems((it) =>
         it.author.id === targetUserId
           ? { ...it, author: { ...it.author, isFollowedByMe: !it.author.isFollowedByMe } }
@@ -526,9 +543,36 @@ export function ThreadsFeedView() {
       }
       void queryClient.invalidateQueries({ queryKey: feedQueryKey });
       void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
-      toast.success(res.following ? "Sekarang mengikuti." : "Berhenti mengikuti.");
+      const who = actorHandle ? `@${actorHandle}` : actorName;
+      pushSocialToast({
+        id: `follow:${targetUserId}`,
+        kind: res.following ? "follow" : "unfollow",
+        message: res.following
+          ? who
+            ? `Mengikuti ${who}`
+            : "Mengikuti akun ini"
+          : who
+            ? `Berhenti mengikuti ${who}`
+            : "Berhenti mengikuti",
+        actorName,
+        actorHandle,
+        actorAvatarUrl,
+        action: {
+          label: "Urungkan",
+          onClick: () => {
+            void followFn({ data: { targetUserId } }).then((undoRes) => {
+              if (!undoRes.ok) {
+                toast.error(undoRes.error);
+                return;
+              }
+              void queryClient.invalidateQueries({ queryKey: feedQueryKey });
+              void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
+            });
+          },
+        },
+      });
     },
-    [feedQueryKey, followFn, patchFeedItems, queryClient],
+    [bootstrapQ.data?.suggestedCreators, feedQueryKey, followFn, items, patchFeedItems, queryClient],
   );
 
   const handleDelete = useCallback(
@@ -540,7 +584,11 @@ export function ThreadsFeedView() {
         void queryClient.invalidateQueries({ queryKey: feedQueryKey });
         return;
       }
-      toast.success("Utas dihapus.");
+      pushSocialToast({
+        id: `delete:${postId}`,
+        kind: "delete",
+        message: "Utas dihapus",
+      });
       void queryClient.invalidateQueries({ queryKey: ["threads-feed"] });
     },
     [deleteFn, feedQueryKey, patchFeedItems, queryClient],
@@ -553,7 +601,11 @@ export function ThreadsFeedView() {
         toast.error(res.error);
         return;
       }
-      toast.success("Laporan diterima tim moderasi.");
+      pushSocialToast({
+        id: `report:${postId}`,
+        kind: "report",
+        message: "Laporan diterima tim moderasi",
+      });
     },
     [reportFn],
   );

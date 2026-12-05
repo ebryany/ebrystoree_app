@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { pushSocialToast } from "@/components/threads/social-toast";
 import { SocialVerificationBadge } from "@/components/threads/social-verification-badge";
 import {
   dayGroupLabel,
@@ -150,6 +151,22 @@ export function SocialActivityFeed({
         return;
       }
       setFollowOverrides((prev) => ({ ...prev, [targetUserId]: res.following }));
+      const matched = items.find((i) => i.social?.actorId === targetUserId)?.social;
+      const who = matched?.handle ? `@${matched.handle}` : matched?.displayName;
+      pushSocialToast({
+        id: `follow:${targetUserId}`,
+        kind: res.following ? "follow" : "unfollow",
+        message: res.following
+          ? who
+            ? `Mengikuti ${who}`
+            : "Mengikuti akun ini"
+          : who
+            ? `Berhenti mengikuti ${who}`
+            : "Berhenti mengikuti",
+        actorName: matched?.displayName,
+        actorHandle: matched?.handle,
+        actorAvatarUrl: matched?.avatarUrl,
+      });
       void queryClient.invalidateQueries({ queryKey: ["my-notifications-enriched"] });
     },
     onError: (_err, targetUserId, ctx) => {

@@ -29,6 +29,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { pushSocialToast } from "./social-toast";
 
 import {
   AlertDialog,
@@ -616,17 +617,23 @@ export const ThreadCard = memo(function ThreadCard({
 
       if (res.autoDmTriggered) {
         const { inquiryId, keyword, storeName } = res.autoDmTriggered;
-        toast.success(`Auto-DM "${keyword}" terkirim dari ${storeName} ke Chat Anda!`, {
+        pushSocialToast({
+          id: `autodm:${inquiryId}`,
+          kind: "reply",
+          message: `Auto-DM "${keyword}" dari ${storeName} terkirim`,
+          duration: 6000,
           action: {
             label: "Buka Chat",
-            onClick: () => {
-              void navigate({ to: "/dashboard/chat/$id", params: { id: inquiryId } });
-            },
+            to: "/dashboard/chat/$id",
+            params: { id: inquiryId },
           },
-          duration: 8000,
         });
       } else {
-        toast.success("Balasan terkirim.");
+        pushSocialToast({
+          id: `reply:${post.targetPostId}`,
+          kind: "reply",
+          message: "Balasan terkirim",
+        });
       }
     } catch {
       toast.error("Gagal mengirim balasan.");
@@ -657,7 +664,11 @@ export const ThreadCard = memo(function ThreadCard({
     }
     const url = buildPublicThreadUrl(window.location.origin, post.targetPostId, viewer?.handle);
     void navigator.clipboard?.writeText(url);
-    toast.success("Tautan publik utas disalin.");
+    pushSocialToast({
+      id: `copy-thread:${post.targetPostId}`,
+      kind: "copy",
+      message: "Tautan utas disalin",
+    });
   }
 
   const showReplyRail =

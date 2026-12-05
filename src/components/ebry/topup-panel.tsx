@@ -15,6 +15,7 @@ import {
   listTopupMethods,
 } from "@/lib/topup-manual.functions";
 import { ManualTopupInstructions, type ManualTopup } from "@/components/ebry/topup-manual";
+import type { TopUpReceiptData } from "@/components/ebry/order-receipt-ticket";
 import type { CustomPaymentMethod } from "@/lib/payment-methods";
 
 /**
@@ -62,7 +63,11 @@ function useCountdown(target: string | null) {
   return left;
 }
 
-export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
+export function TopupPanel({
+  onPaid,
+}: {
+  onPaid: (receipt?: TopUpReceiptData) => void | Promise<void>;
+}) {
   const create = useServerFn(createCreditTopup);
   const check = useServerFn(checkCreditTopup);
   const amountInputId = useId();
@@ -147,16 +152,25 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
         return;
       }
       if (result.status === "paid") {
+        const receiptSnapshot: TopUpReceiptData | undefined =
+          topupNumber && qris
+            ? {
+                topupNumber,
+                amount: Number(qris.amount ?? 0),
+                provider: qris.provider ?? "sumopod",
+                paidAt: new Date().toISOString(),
+              }
+            : undefined;
         toast.success("Isi saldo berhasil. Saldo kamu sudah bertambah.");
         setQris(null);
         setTopupId(null);
         setTopupNumber(null);
-        await onPaid();
+        await onPaid(receiptSnapshot);
       } else if (manual) {
         toast.info("Pembayaran belum terdeteksi. Coba lagi beberapa saat setelah membayar.");
       }
     },
-    [check, onPaid, topupId],
+    [check, onPaid, qris, topupId, topupNumber],
   );
 
   useEffect(() => {

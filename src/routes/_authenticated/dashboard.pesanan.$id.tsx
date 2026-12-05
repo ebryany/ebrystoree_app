@@ -26,6 +26,7 @@ import { LiveOrderTimeline } from "@/components/ebry/live-timeline";
 import { QrisPayment, type QrisProvider } from "@/components/ebry/qris-payment";
 import { ManualPayment } from "@/components/ebry/manual-payment";
 import { DigitalReceiptPanel } from "@/components/ebry/digital-receipt";
+import { OrderReceiptTicket } from "@/components/ebry/order-receipt-ticket";
 import { MarketplaceServiceOrderDetail } from "@/components/ebry/marketplace-service-order";
 import { canSubmitManualProof } from "@/lib/manual-payment";
 import { StatusPill } from "@/components/ebry/status";
@@ -229,6 +230,9 @@ function DetailPesanan() {
         : `Saldo terpakai ${formatRupiah(result.credit_used)}. Sisa: ${formatRupiah(result.amount_due)}.`,
     );
     await refresh();
+    if (result.settled || Number(result.amount_due) === 0) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   async function handleSelectMethod(nextQris: boolean) {
@@ -728,7 +732,10 @@ function DetailPesanan() {
                   paymentId={payment.id}
                   provider={qrisProvider}
                   orderNumber={order.order_number}
-                  onPaid={refresh}
+                  onPaid={async () => {
+                    await refresh();
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                 />
               ) : null}
 
@@ -782,162 +789,175 @@ function DetailPesanan() {
           ) : null}
         </>
       ) : (
-        <>
-          {/* Mode Pelacakan Pasca-Bayar: Lini masa kembali dominan paling atas */}
-          {timelineElement}
+        /* Mode Pasca-Bayar: Struk Tiket Resmi langsung muncul (atas di mobile, sticky kanan di desktop) */
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(370px,0.88fr)] lg:items-start lg:gap-8">
+          {/* Struk Tiket Resmi Pesanan Marketplace */}
+          <aside
+            aria-label="Struk resmi pesanan"
+            className="order-1 min-w-0 rounded-[24px] border border-border/75 bg-[#F4F6F9] p-4 dark:bg-[#080B0F] sm:p-5 lg:sticky lg:top-20 lg:order-2"
+          >
+            <OrderReceiptTicket
+              orderNumber={order.order_number}
+              status={order.status}
+              createdAt={order.created_at}
+              paidAt={order.paid_at ?? payment?.paid_at ?? null}
+              subtotal={Number(order.subtotal ?? 0)}
+              adminFee={Number(order.admin_fee ?? 0)}
+              creditUsed={creditUsed}
+              amountDue={amountDue}
+              total={Number(order.total ?? 0)}
+              items={data.items.map((item: any) => ({
+                id: item.id,
+                name: item.name_snapshot,
+                quantity: Number(item.quantity ?? 1),
+                total: Number(item.total ?? 0),
+              }))}
+              paymentNumber={payment?.payment_number ?? null}
+              paymentMethod={payment?.method ?? null}
+              paymentProvider={payment?.provider ?? null}
+              paymentStatus={payment?.status ?? null}
+              primaryAction={
+                data.entitlements.length > 0
+                  ? { label: "Buka Produk Saya", to: "/dashboard/produk-saya" }
+                  : undefined
+              }
+            />
+          </aside>
 
-          <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-10">
-            <div className="min-w-0 space-y-8">
-              {payment?.provider === "manual" && payment.status === "waiting_verification" ? (
-                <section
-                  className="flex gap-3 rounded-2xl border border-info/30 bg-info/5 p-4 sm:p-5"
-                  role="status"
-                >
-                  <Clock className="mt-0.5 size-5 shrink-0 text-info" aria-hidden="true" />
-                  <div>
-                    <h2 className="font-semibold">Bukti sedang diperiksa</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Finance memeriksa transfer Anda. Pesanan belum lunas sampai pembayaran
-                      disetujui. Jangan transfer ulang saat pemeriksaan berlangsung; halaman ini
-                      diperbarui otomatis.
-                    </p>
-                  </div>
-                </section>
-              ) : null}
-
-              {order.order_type === "service" && (fulfillment as any)?.assignment ? (
-                <section className="border-t border-border/80 pt-6">
-                  <h2 className="font-display text-base font-semibold tracking-tight">
-                    Pengerjaan
-                  </h2>
-                  <div className="mt-3">
-                    <AssignmentSummary
-                      assignment={(fulfillment as any).assignment}
-                      operatorName={(fulfillment as any).operatorName}
-                    />
-                  </div>
-                  <div className="mt-4">
-                    <ProgressList items={(fulfillment as any).progress ?? []} />
-                  </div>
-                </section>
-              ) : null}
-
-              {order.order_type === "service" && ((fulfillment as any)?.results ?? []).length ? (
-                <section className="border-t border-border/80 pt-6">
-                  <h2 className="font-display text-base font-semibold tracking-tight">
-                    Hasil pekerjaan
-                  </h2>
-                  <div className="mt-3">
-                    <ResultList items={(fulfillment as any).results} />
-                  </div>
-
-                  {order.status === "waiting_customer_review" ? (
-                    <div className="mt-5 space-y-3 border-l-2 border-primary/40 pl-4">
-                      <p className="text-sm font-semibold">Tinjau hasil pekerjaan</p>
-                      <p className="text-xs text-muted-foreground">
-                        Setujui bila hasil sudah sesuai, atau minta revisi dengan alasan yang jelas.
-                        Jatah revisi gratis:{" "}
-                        {(fulfillment as any)?.serviceDetail?.revision_allowance ?? 0}.
-                      </p>
-                      <Textarea
-                        maxLength={1000}
-                        value={revisionReason}
-                        onChange={(e) => setRevisionReason(e.target.value)}
-                        placeholder="Alasan revisi (wajib bila meminta revisi)"
-                      />
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          className="min-h-11"
-                          disabled={busy}
-                          onClick={() => handleReview("approve")}
-                        >
-                          Setujui hasil
-                        </Button>
-                        <Button
-                          variant="outline"
-                          className="min-h-11"
-                          disabled={busy}
-                          onClick={() => handleReview("revision")}
-                        >
-                          Minta revisi
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {((fulfillment as any)?.revisions ?? []).length ? (
-                    <div className="mt-4">
-                      <h3 className="text-sm font-semibold">Riwayat revisi</h3>
-                      <div className="mt-2">
-                        <RevisionList items={(fulfillment as any).revisions} />
-                      </div>
-                    </div>
-                  ) : null}
-                </section>
-              ) : null}
-
-              {order.order_type === "digital_product" &&
-              ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
-                order.status,
-              ) ? (
-                <DigitalReceiptPanel orderId={order.id} onConfirmed={refresh}
-                  entitlementId={data.entitlements[0]?.id}
-                  productId={data.entitlements[0]?.product_id}
-                  productName={data.items[0]?.name_snapshot}
-                />
-              ) : null}
-
-              {showProgress && order.order_type === "marketplace_service" ? (
-                <MarketplaceServiceOrderDetail orderId={order.id} embedded />
-              ) : null}
-            </div>
-
-            <aside className="min-w-0 space-y-7 border-t border-border/80 pt-6 lg:sticky lg:top-20 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-              <section aria-labelledby="summary-title" className="min-w-0">
-                {renderSummaryBody(false)}
-                {invoiceListBlock}
-              </section>
-
-              {data.entitlements.length > 0 ? (
-                <section className="border-t border-border/80 pt-5">
-                  <h2 className="font-display text-sm font-semibold text-foreground">
-                    Akses produk
-                  </h2>
-                  <p className="mt-1.5 text-sm text-muted-foreground">
-                    Periksa ketersediaan berkas atau kode/link di pustaka Anda.
+          {/* Kolom Kiri (Desktop) / Bawah Struk (Mobile): Akses Produk, Progres Jasa, Timeline & Refund */}
+          <div className="order-2 min-w-0 space-y-6 lg:order-1">
+            {payment?.provider === "manual" && payment.status === "waiting_verification" ? (
+              <section
+                className="flex gap-3 rounded-2xl border border-info/30 bg-info/5 p-4 sm:p-5"
+                role="status"
+              >
+                <Clock className="mt-0.5 size-5 shrink-0 text-info" aria-hidden="true" />
+                <div>
+                  <h2 className="font-semibold">Bukti sedang diperiksa</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Finance memeriksa transfer Anda. Pesanan belum lunas sampai pembayaran
+                    disetujui. Jangan transfer ulang saat pemeriksaan berlangsung; halaman ini
+                    diperbarui otomatis.
                   </p>
-                  <Button asChild size="sm" className="mt-3 min-h-11">
-                    <Link to="/dashboard/produk-saya">Buka produk saya</Link>
-                  </Button>
-                </section>
-              ) : null}
+                </div>
+              </section>
+            ) : null}
 
-              {cancelOrRefundBlock}
+            {order.order_type === "digital_product" &&
+            ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
+              order.status,
+            ) ? (
+              <DigitalReceiptPanel
+                orderId={order.id}
+                onConfirmed={refresh}
+                entitlementId={data.entitlements[0]?.id}
+                productId={data.entitlements[0]?.product_id}
+                productName={data.items[0]?.name_snapshot}
+              />
+            ) : null}
 
-              {data.refunds.length > 0 ? (
-                <section className="border-t border-border/80 pt-5">
-                  <h2 className="font-display text-sm font-semibold text-foreground">Refund</h2>
-                  <ul className="mt-3 space-y-2.5">
-                    {data.refunds.map((r: any) => (
-                      <li
-                        key={r.refund_number}
-                        className="flex flex-wrap items-center justify-between gap-2"
+            {showProgress && order.order_type === "marketplace_service" ? (
+              <MarketplaceServiceOrderDetail orderId={order.id} embedded />
+            ) : null}
+
+            {order.order_type === "service" && (fulfillment as any)?.assignment ? (
+              <section className="rounded-2xl border border-border/80 bg-card p-5">
+                <h2 className="font-display text-base font-semibold tracking-tight">Pengerjaan</h2>
+                <div className="mt-3">
+                  <AssignmentSummary
+                    assignment={(fulfillment as any).assignment}
+                    operatorName={(fulfillment as any).operatorName}
+                  />
+                </div>
+                <div className="mt-4">
+                  <ProgressList items={(fulfillment as any).progress ?? []} />
+                </div>
+              </section>
+            ) : null}
+
+            {order.order_type === "service" && ((fulfillment as any)?.results ?? []).length ? (
+              <section className="rounded-2xl border border-border/80 bg-card p-5">
+                <h2 className="font-display text-base font-semibold tracking-tight">
+                  Hasil pekerjaan
+                </h2>
+                <div className="mt-3">
+                  <ResultList items={(fulfillment as any).results} />
+                </div>
+
+                {order.status === "waiting_customer_review" ? (
+                  <div className="mt-5 space-y-3 border-l-2 border-primary/40 pl-4">
+                    <p className="text-sm font-semibold">Tinjau hasil pekerjaan</p>
+                    <p className="text-xs text-muted-foreground">
+                      Setujui bila hasil sudah sesuai, atau minta revisi dengan alasan yang jelas.
+                      Jatah revisi gratis:{" "}
+                      {(fulfillment as any)?.serviceDetail?.revision_allowance ?? 0}.
+                    </p>
+                    <Textarea
+                      maxLength={1000}
+                      value={revisionReason}
+                      onChange={(e) => setRevisionReason(e.target.value)}
+                      placeholder="Alasan revisi (wajib bila meminta revisi)"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        className="min-h-11"
+                        disabled={busy}
+                        onClick={() => handleReview("approve")}
                       >
-                        <div className="min-w-0">
-                          <p className="truncate font-mono text-xs">{r.refund_number}</p>
-                          <p className="text-xs tabular-nums text-muted-foreground">
-                            {formatRupiah(Number(r.amount))}
-                          </p>
-                        </div>
-                        <StatusPill value={r.status} kind="raw" />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-            </aside>
+                        Setujui hasil
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="min-h-11"
+                        disabled={busy}
+                        onClick={() => handleReview("revision")}
+                      >
+                        Minta revisi
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {((fulfillment as any)?.revisions ?? []).length ? (
+                  <div className="mt-4">
+                    <h3 className="text-sm font-semibold">Riwayat revisi</h3>
+                    <div className="mt-2">
+                      <RevisionList items={(fulfillment as any).revisions} />
+                    </div>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {timelineElement}
+
+            {data.refunds.length > 0 ? (
+              <section className="rounded-2xl border border-border/80 bg-card p-5">
+                <h2 className="font-display text-sm font-semibold text-foreground">
+                  Riwayat Refund
+                </h2>
+                <ul className="mt-3 space-y-2.5">
+                  {data.refunds.map((r: any) => (
+                    <li
+                      key={r.refund_number}
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-xs">{r.refund_number}</p>
+                        <p className="text-xs tabular-nums text-muted-foreground">
+                          {formatRupiah(Number(r.amount))}
+                        </p>
+                      </div>
+                      <StatusPill value={r.status} kind="raw" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {cancelOrRefundBlock}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, ImagePlus } from "lucide-react";
-import { toast } from "sonner";
+import { pushSocialToast } from "./social-toast";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -182,8 +182,14 @@ function ProfileEditorForm({
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
       void router.invalidate();
-      toast.success("Profil Threads diperbarui.");
       onClose();
+      window.setTimeout(() => {
+        pushSocialToast({
+          id: "profile-updated",
+          kind: "info",
+          message: "Profil Teras diperbarui",
+        });
+      }, 60);
     } catch (cause) {
       setError(
         cause instanceof Error && cause.message === "Gambar gagal diunggah. Coba lagi."

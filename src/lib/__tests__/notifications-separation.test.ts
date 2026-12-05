@@ -116,8 +116,61 @@ describe("Kontrak aksesibilitas & keamanan notifikasi terpisah", () => {
   });
 
   it("bebas dari karakter em dash pada seluruh file antarmuka notifikasi baru", () => {
-    for (const src of [receiptSrc, socialFeedSrc, pageSrc, bellSrc, toastSrc, backendSrc]) {
+    const ticketSrc = readFileSync("src/components/ebry/order-receipt-ticket.tsx", "utf8");
+    const socialToastSrc = readFileSync("src/components/threads/social-toast.tsx", "utf8");
+    for (const src of [
+      receiptSrc,
+      ticketSrc,
+      socialToastSrc,
+      socialFeedSrc,
+      pageSrc,
+      bellSrc,
+      toastSrc,
+      backendSrc,
+    ]) {
       expect(src).not.toContain("\u2014");
     }
+  });
+
+  it("memasang SocialSnackbar native standar Threads/IG di Teras tanpa toast AI slop", () => {
+    const socialToastSrc = readFileSync("src/components/threads/social-toast.tsx", "utf8");
+    const rootSrc = readFileSync("src/routes/__root.tsx", "utf8");
+    const feedSrc = readFileSync("src/components/threads/threads-feed.tsx", "utf8");
+    const profileViewSrc = readFileSync("src/components/threads/threads-profile-view.tsx", "utf8");
+    const myProfileSrc = readFileSync("src/routes/_authenticated/dashboard.profil.tsx", "utf8");
+    const threadDetailSrc = readFileSync(
+      "src/routes/_authenticated/dashboard.thread.$id.tsx",
+      "utf8",
+    );
+
+    expect(socialToastSrc).toContain('el.setAttribute("popover", "manual")');
+    expect(socialToastSrc).toContain('role="region"');
+    expect(socialToastSrc).toContain("ariaNotify");
+    expect(socialToastSrc).toContain("onFocusCapture");
+    expect(socialToastSrc).not.toContain("CheckCircle2");
+    expect(rootSrc).toContain("<SocialSnackbarHost />");
+
+    for (const src of [feedSrc, profileViewSrc, myProfileSrc, threadDetailSrc]) {
+      expect(src).toContain("pushSocialToast");
+      expect(src).not.toContain('toast.success(res.following ? "Sekarang mengikuti."');
+    }
+  });
+
+  it("menampilkan Struk Tiket Resmi langsung di halaman detail pesanan, Quick Checkout, dan Saldo", () => {
+    const ticketSrc = readFileSync("src/components/ebry/order-receipt-ticket.tsx", "utf8");
+    const orderDetailSrc = readFileSync(
+      "src/routes/_authenticated/dashboard.pesanan.$id.tsx",
+      "utf8",
+    );
+    const quickCheckoutSrc = readFileSync("src/components/ebry/quick-checkout-sheet.tsx", "utf8");
+    const saldoSrc = readFileSync("src/routes/_authenticated/dashboard.saldo.tsx", "utf8");
+
+    expect(ticketSrc).toContain('role="status"');
+    expect(ticketSrc).toContain("aria-describedby={codeId}");
+    expect(ticketSrc).toContain("escapeHtml(");
+    expect(ticketSrc).toContain("noopener,noreferrer");
+    expect(orderDetailSrc).toContain("<OrderReceiptTicket");
+    expect(quickCheckoutSrc).toContain("<OrderReceiptTicket");
+    expect(saldoSrc).toContain("<TopUpReceiptTicket");
   });
 });

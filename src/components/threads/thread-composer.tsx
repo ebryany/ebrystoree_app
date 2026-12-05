@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { pushSocialToast } from "./social-toast";
 
 import {
   Dialog,
@@ -444,31 +445,48 @@ export function ThreadComposerModal({
         return;
       }
 
-      if (res.autoDmTriggered) {
-        const { inquiryId, keyword, storeName } = res.autoDmTriggered;
-        toast.success(`Auto-DM "${keyword}" dari ${storeName} terkirim ke Chat!`, {
-          action: {
-            label: "Buka Chat",
-            onClick: () => {
-              void navigate({ to: "/dashboard/chat/$id", params: { id: inquiryId } });
-            },
-          },
-          duration: 8000,
-        });
-      } else {
-        toast.success(
-          replyTo
-            ? "Balasan diterbitkan."
-            : postKind === "reel"
-              ? "Video Reels diterbitkan."
-              : segments.length > 1
-                ? `${segments.length} kiriman berantai diterbitkan.`
-                : "Kiriman diterbitkan di Teras.",
-        );
-      }
-
       onPublished(res.posts);
       onOpenChange(false);
+
+      // Tampilkan snackbar sosial setelah dialog komposer tertutup agar tidak tertahan modal-guard
+      window.setTimeout(() => {
+        if (res.autoDmTriggered) {
+          const { inquiryId, keyword, storeName } = res.autoDmTriggered;
+          pushSocialToast({
+            id: `autodm:${inquiryId}`,
+            kind: "reply",
+            message: `Auto-DM "${keyword}" dari ${storeName} terkirim`,
+            duration: 6000,
+            action: {
+              label: "Buka Chat",
+              to: "/dashboard/chat/$id",
+              params: { id: inquiryId },
+            },
+          });
+        } else {
+          const createdId = res.posts[0]?.id;
+          pushSocialToast({
+            id: createdId ? `published:${createdId}` : undefined,
+            kind: replyTo ? "reply" : "post",
+            message: replyTo
+              ? "Balasan diterbitkan"
+              : postKind === "reel"
+                ? "Video Reels diterbitkan"
+                : segments.length > 1
+                  ? `${segments.length} utas berantai diterbitkan`
+                  : "Kiriman diterbitkan",
+            ...(createdId && !replyTo
+              ? {
+                  action: {
+                    label: "Lihat",
+                    to: "/dashboard/thread/$id",
+                    params: { id: createdId },
+                  },
+                }
+              : {}),
+          });
+        }
+      }, 60);
     } catch {
       toast.error("Terjadi kendala saat menerbitkan kiriman.");
     } finally {

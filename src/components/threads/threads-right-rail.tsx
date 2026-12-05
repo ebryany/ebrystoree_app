@@ -15,7 +15,6 @@ import {
   Store,
   Wallet,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { TopupPanel } from "@/components/ebry/topup-panel";
 import { useSession } from "@/hooks/use-session";
@@ -24,6 +23,7 @@ import { getCustomerSummary, getMyCredit } from "@/lib/orders.functions";
 import type { SocialAuthor, SuggestedCreator, TrendingHashtag } from "@/lib/social-threads.shared";
 import { cn } from "@/lib/utils";
 import { AuthorAvatar } from "./thread-card";
+import { pushSocialToast } from "./social-toast";
 import { SocialVerificationBadge } from "./social-verification-badge";
 
 /**
@@ -81,7 +81,11 @@ export function ThreadsRightRail({
     const url = `${window.location.origin}/u/${me.handle}`;
     void navigator.clipboard?.writeText(url);
     setCopiedBio(true);
-    toast.success(`Link bio /u/${me.handle} disalin.`);
+    pushSocialToast({
+      id: `copy-bio:${me.handle}`,
+      kind: "copy",
+      message: `Tautan /u/${me.handle} disalin`,
+    });
     window.setTimeout(() => setCopiedBio(false), 1800);
   }
 

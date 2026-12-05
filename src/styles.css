@@ -1928,3 +1928,37 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* Native social snackbar Top Layer popover (modern-web-guidance: persistent-toast-notifications) */
+.social-snackbar-region[popover] {
+  margin: 0 auto;
+  overflow: visible;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease,
+    overlay 180ms,
+    display 180ms;
+  transition-behavior: allow-discrete;
+}
+
+.social-snackbar-region[popover]:is(:popover-open, .\:popover-open) {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .social-snackbar-region[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-snackbar-region[popover] {
+    transition: none;
+    transform: none;
+  }
+}

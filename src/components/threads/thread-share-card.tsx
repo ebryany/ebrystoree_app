@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, ExternalLink, Share2 } from "lucide-react";
-import { toast } from "sonner";
+import { pushSocialToast } from "./social-toast";
 
 import {
   Dialog,
@@ -303,16 +303,32 @@ export function ThreadShareModal({
 
   function handleDownloadPng() {
     if (!previewUrl) return;
+    const postId = post!.id;
     const a = document.createElement("a");
     a.href = previewUrl;
     a.download = `ebrystore-thread-${post!.author.handle}.png`;
     a.click();
-    toast.success("Kartu share PNG berhasil diunduh.");
+    onClose();
+    window.setTimeout(() => {
+      pushSocialToast({
+        id: `share-png:${postId}`,
+        kind: "info",
+        message: "Kartu share PNG diunduh",
+      });
+    }, 60);
   }
 
   function handleCopyPublicLink() {
+    const postId = post!.id;
     void navigator.clipboard?.writeText(shareUrl);
-    toast.success("Tautan publik disalin. Siapa saja bisa membukanya tanpa login.");
+    onClose();
+    window.setTimeout(() => {
+      pushSocialToast({
+        id: `share-link:${postId}`,
+        kind: "copy",
+        message: "Tautan publik disalin",
+      });
+    }, 60);
   }
 
   return (

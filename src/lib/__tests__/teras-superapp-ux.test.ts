@@ -45,7 +45,7 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(notificationSegment("order.paid")).toBe("transaksi");
     expect(notificationSegment("payment.verified")).toBe("transaksi");
     expect(notificationSegment("credit.topup")).toBe("transaksi");
-    expect(notificationTone("social_thread").label).toBe("Teras");
+    expect(notificationTone("social_thread").label).toBe("Balasan Teras");
     expect(
       notificationHref(
         {
@@ -59,9 +59,9 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       to: "/dashboard/thread/$id",
       params: { id: "11111111-2222-4333-8444-555555555555" },
     });
-    expect(notifPageSrc).toContain("Transaksi & Produk");
-    expect(notifPageSrc).toContain("Komunitas & Chat");
-    expect(notifPageSrc).toContain("teras-tab-btn");
+    expect(notifPageSrc).toContain("Pesanan &amp; Transaksi");
+    expect(notifPageSrc).toContain("Aktivitas Teras");
+    expect(notifPageSrc).toContain("ebry-saas-tab");
     expect(notifPageSrc).not.toContain("bg-gradient-to-br");
 
     const bellSrc = readFileSync("src/components/ebry/notification-bell.tsx", "utf8");

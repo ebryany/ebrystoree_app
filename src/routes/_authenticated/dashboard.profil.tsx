@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { pushSocialToast } from "@/components/threads/social-toast";
 import { TerasMark } from "@/components/threads/teras-brand";
 import { ThreadsProfileView } from "@/components/threads/threads-profile-view";
 import { ThreadsRightRail } from "@/components/threads/threads-right-rail";
@@ -44,12 +45,33 @@ function MyThreadsProfilePage() {
   });
 
   async function handleFollowCreator(targetUserId: string) {
+    const matched = (bootstrapQ.data?.suggestedCreators ?? []).find((c) => c.id === targetUserId);
     const res = await followFn({ data: { targetUserId } });
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
-    toast.success(res.following ? "Sekarang mengikuti." : "Berhenti mengikuti.");
+    const who = matched?.handle ? `@${matched.handle}` : matched?.displayName;
+    pushSocialToast({
+      id: `follow:${targetUserId}`,
+      kind: res.following ? "follow" : "unfollow",
+      message: res.following
+        ? who
+          ? `Mengikuti ${who}`
+          : "Mengikuti akun ini"
+        : who
+          ? `Berhenti mengikuti ${who}`
+          : "Berhenti mengikuti",
+      actorName: matched?.displayName,
+      actorHandle: matched?.handle,
+      actorAvatarUrl: matched?.avatarUrl,
+      action: {
+        label: "Urungkan",
+        onClick: () => {
+          void handleFollowCreator(targetUserId);
+        },
+      },
+    });
     void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
     void queryClient.invalidateQueries({ queryKey: ["my-threads-profile"] });
   }

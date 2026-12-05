@@ -5,7 +5,6 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
-  CheckCircle2,
   Loader2,
   MessageCircle,
   Minus,
@@ -20,6 +19,7 @@ import {
 import { toast } from "sonner";
 
 import { DigitalReceiptPanel } from "@/components/ebry/digital-receipt";
+import { OrderReceiptTicket } from "@/components/ebry/order-receipt-ticket";
 import { QrisPayment, type QrisProvider } from "@/components/ebry/qris-payment";
 import { TopupPanel } from "@/components/ebry/topup-panel";
 import { Button } from "@/components/ui/button";
@@ -565,17 +565,36 @@ function QuickCheckoutSheetBody({
             </div>
           </div>
         ) : isSettled && activeOrder ? (
-          /* Step C: Paid & Live Auto-Delivery inside the same sheet! */
-          <div className="space-y-3">
-            <div className="flex items-start gap-2.5 rounded-xl border border-success/40 bg-success/10 p-3 text-sm">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="font-semibold text-foreground">Pembayaran diterima</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Pesanan {activeOrder.order_number} lunas. Hasil produk tampil otomatis di bawah
-                  segera setelah siap.
-                </p>
-              </div>
+          /* Step C: Paid & Live Receipt Ticket + Auto-Delivery inside the same sheet! */
+          <div className="space-y-3.5">
+            <div className="rounded-2xl bg-[#F4F6F9] p-3 dark:bg-[#080B0F]">
+              <OrderReceiptTicket
+                compact
+                orderNumber={activeOrder.order_number}
+                status={activeOrder.status}
+                createdAt={activeOrder.created_at}
+                paidAt={activeOrder.paid_at ?? activePayment?.paid_at ?? null}
+                subtotal={Number(activeOrder.subtotal ?? 0)}
+                adminFee={Number(activeOrder.admin_fee ?? 0)}
+                creditUsed={Number(activeOrder.credit_used ?? 0)}
+                amountDue={Number(activeOrder.amount_due ?? 0)}
+                total={Number(activeOrder.total ?? 0)}
+                items={(orderData?.items ?? []).map((item: any) => ({
+                  id: item.id,
+                  name: item.name_snapshot,
+                  quantity: Number(item.quantity ?? 1),
+                  total: Number(item.total ?? 0),
+                }))}
+                paymentNumber={activePayment?.payment_number ?? null}
+                paymentMethod={activePayment?.method ?? null}
+                paymentProvider={activePayment?.provider ?? null}
+                paymentStatus={activePayment?.status ?? null}
+                primaryAction={{
+                  label: "Buka Produk Saya",
+                  to: "/dashboard/produk-saya",
+                  onClick: onRequestClose,
+                }}
+              />
             </div>
 
             <DigitalReceiptPanel
@@ -585,22 +604,16 @@ function QuickCheckoutSheetBody({
               onConfirmed={refreshAfterPayment}
             />
 
-            <div className="grid grid-cols-2 gap-2">
-              <Button asChild variant="outline" className="min-h-11">
-                <Link
-                  to="/dashboard/pesanan/$id"
-                  params={{ id: activeOrder.id }}
-                  onClick={onRequestClose}
-                >
-                  Detail pesanan
-                </Link>
-              </Button>
-              <Button asChild className="min-h-11">
-                <Link to="/dashboard/produk-saya" onClick={onRequestClose}>
-                  Produk saya
-                </Link>
-              </Button>
-            </div>
+            <Button asChild variant="outline" className="min-h-11 w-full">
+              <Link
+                to="/dashboard/pesanan/$id"
+                params={{ id: activeOrder.id }}
+                onClick={onRequestClose}
+              >
+                Buka halaman detail pesanan
+                <ArrowUpRight className="ml-1.5 size-4" aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
         ) : orderId ? (
           /* Step B: Order Created -> Pay remaining balance via Credit or QRIS in-sheet */
