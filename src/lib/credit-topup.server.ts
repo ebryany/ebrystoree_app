@@ -21,5 +21,11 @@ export async function settleCreditTopup(
     console.error("[topup] settle gagal:", error.message);
     return { ok: false as const, error: error.message };
   }
+  try {
+    const { dispatchEmails } = await import("./email-dispatch.server");
+    await dispatchEmails(5);
+  } catch (err) {
+    console.error("[topup] email dispatch error:", err instanceof Error ? err.message : String(err));
+  }
   return { ok: true as const, result: data };
 }

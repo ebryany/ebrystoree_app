@@ -5,11 +5,14 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   CheckCircle2,
+  Eye,
   Loader2,
   Mail,
+  Monitor,
   Save,
   Send,
   Server,
+  Smartphone,
   Trash2,
 } from "lucide-react";
 
@@ -20,49 +23,44 @@ import { Switch } from "@/components/ui/switch";
 import {
   clearSmtpConfig,
   getEmailStatus,
+  previewEmailTemplate,
   saveSmtpConfig,
   sendTestEmail,
 } from "@/lib/email-admin.functions";
-
-/**
- * Panel email di pengaturan admin: status, konfigurasi SMTP, dan uji kirim.
- *
- * Keputusan dan alasannya:
- * - Admin bisa mengganti provider SMTP sendiri (host, port, kredensial) tanpa
- *   menyentuh file server. Ini yang membuat sistem tidak terkunci pada satu
- *   provider.
- * - Password TIDAK pernah dikirim balik ke browser. Kolom password selalu
- *   kosong; mengosongkannya berarti mempertahankan yang tersimpan, supaya admin
- *   bisa mengubah host/port tanpa mengetik ulang rahasia.
- * - Konfigurasi dari database menimpa environment; menghapusnya mengembalikan
- *   ke environment, jadi tidak ada risiko email mati mendadak.
- * - Tombol uji memakai kerangka dan template asli supaya yang diuji sama dengan
- *   yang diterima pembeli.
- */
+import {
+  EMAIL_TEMPLATE_PREVIEW_OPTIONS,
+  type EmailPreviewTemplateKey,
+} from "@/lib/email-templates";
+import { cn } from "@/lib/utils";
 
 const PROVIDER_PRESET = [
-  { label: "SumoPod", host: "smtp.sumopod.com", port: 587, secure: false },
+  { label: "SumoPod SSL (465)", host: "smtp.sumopod.com", port: 465, secure: true },
+  { label: "SumoPod (587)", host: "smtp.sumopod.com", port: 587, secure: false },
   { label: "Gmail / Google Workspace", host: "smtp.gmail.com", port: 587, secure: false },
   { label: "Brevo", host: "smtp-relay.brevo.com", port: 587, secure: false },
-  { label: "Mailjet", host: "in-v3.mailjet.com", port: 587, secure: false },
   { label: "Resend", host: "smtp.resend.com", port: 465, secure: true },
 ];
 
 export function EmailHealthPanel() {
   const qc = useQueryClient();
   const fetchStatus = useServerFn(getEmailStatus);
+  const fetchPreview = useServerFn(previewEmailTemplate);
   const sendTest = useServerFn(sendTestEmail);
   const saveConfig = useServerFn(saveSmtpConfig);
   const clearConfig = useServerFn(clearSmtpConfig);
 
   const [testRecipient, setTestRecipient] = useState("");
+  const [selectedTemplate, setSelectedTemplate] = useState<EmailPreviewTemplateKey>("order-paid");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"html" | "text">("html");
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
   const [form, setForm] = useState({
-    host: "",
-    port: 587,
-    secure: false,
+    host: "smtp.sumopod.com",
+    port: 465,
+    secure: true,
     user: "",
     password: "",
-    from: "",
+    from: "noreply@email.ebrystore.my.id",
     replyTo: "",
   });
   const [formOpen, setFormOpen] = useState(false);
@@ -73,23 +71,35 @@ export function EmailHealthPanel() {
     staleTime: 15_000,
   });
 
-  // Isi form dari status server (tanpa password karena memang tidak pernah dikirim).
+  const previewQ = useQuery({
+    queryKey: ["email-template-preview", selectedTemplate],
+    queryFn: () => fetchPreview({ data: { template: selectedTemplate } }),
+    enabled: previewOpen,
+    staleTime: 60_000,
+  });
+
   const status = data as any;
   useEffect(() => {
     if (!status || status.forbidden) return;
     setForm((prev) => ({
       ...prev,
-      host: status.host ?? "",
-      port: status.port ?? 587,
-      secure: status.secure ?? false,
+      host: status.host ?? prev.host,
+      port: status.port ?? prev.port,
+      secure: typeof status.secure === "boolean" ? status.secure : prev.secure,
       user: status.user ?? "",
-      from: status.from ?? "",
+      from: status.from || prev.from,
       replyTo: status.replyTo ?? "",
     }));
   }, [status]);
 
   const testMutation = useMutation({
-    mutationFn: () => sendTest({ data: { recipient: testRecipient.trim() || undefined } }),
+    mutationFn: () =>
+      sendTest({
+        data: {
+          recipient: testRecipient.trim() || undefined,
+          template: selectedTemplate,
+        },
+      }),
     onSuccess: (res: any) => {
       if (!res?.ok) {
         toast.error(res?.error ?? "Email uji gagal dikirim.");
@@ -144,7 +154,7 @@ export function EmailHealthPanel() {
   if (isPending) {
     return (
       <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
-        Memeriksa status email…
+        Memeriksa status email...
       </div>
     );
   }
@@ -170,14 +180,14 @@ export function EmailHealthPanel() {
         </span>
         <div className="min-w-0 flex-1">
           <h3 id="email-health-heading" className="text-sm font-bold text-foreground">
-            Status pengiriman email
+            Status pengiriman email SMTP
           </h3>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
             {status.ready
-              ? `Aktif lewat ${status.host} port ${status.port}${
-                  status.source === "database" ? " (diatur dari halaman ini)" : " (dari server)"
-                }.`
-              : "SMTP belum dikonfigurasi. Isi konfigurasi di bawah untuk mengaktifkan email."}
+              ? `Aktif lewat ${status.host} port ${status.port} (${status.secure ? "SSL/TLS" : "STARTTLS/Polos"})${
+                  status.source === "database" ? " dari pengaturan admin" : " dari environment server"
+                }. Pengirim: ${status.from || "-"}.`
+              : "SMTP belum dikonfigurasi. Isi kredensial SumoPod SMTP di bawah untuk mengaktifkan email."}
           </p>
         </div>
       </div>
@@ -213,20 +223,54 @@ export function EmailHealthPanel() {
         </div>
       ) : null}
 
-      {/* Tombol uji */}
-      <div className="space-y-2 border-t border-border pt-4">
-        <Label htmlFor="email-test-recipient" className="text-xs font-semibold">
-          Kirim email uji
-        </Label>
-        <div className="flex flex-wrap gap-2">
+      {/* Pratinjau & Uji Template Email Modern */}
+      <div className="space-y-3 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Label htmlFor="email-template-select" className="text-xs font-semibold">
+              Template email modern (SaaS + Marketplace) &amp; uji kirim
+            </Label>
+            <p className="mt-0.5 text-[11.5px] text-muted-foreground">
+              Pilih jenis email transaksi untuk pratinjau langsung atau kirim uji ke kotak masuk Anda.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-9"
+            onClick={() => setPreviewOpen((v) => !v)}
+            aria-expanded={previewOpen}
+          >
+            <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
+            {previewOpen ? "Sembunyikan pratinjau" : "Lihat pratinjau"}
+          </Button>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <select
+            id="email-template-select"
+            value={selectedTemplate}
+            onChange={(e) => setSelectedTemplate(e.target.value as EmailPreviewTemplateKey)}
+            className="min-h-11 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {EMAIL_TEMPLATE_PREVIEW_OPTIONS.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                [{opt.category}] {opt.label}
+              </option>
+            ))}
+          </select>
+
           <Input
             id="email-test-recipient"
             type="email"
+            aria-label="Email tujuan uji"
             value={testRecipient}
             onChange={(e) => setTestRecipient(e.target.value)}
-            placeholder="Kosongkan untuk memakai email akun Anda"
-            className="min-h-11 min-w-0 flex-1 sm:max-w-xs"
+            placeholder="Email tujuan (kosong = akun Anda)"
+            className="min-h-11 min-w-0"
           />
+
           <Button
             type="button"
             className="min-h-11"
@@ -238,9 +282,105 @@ export function EmailHealthPanel() {
             ) : (
               <Send className="mr-1.5 size-4" aria-hidden="true" />
             )}
-            {testMutation.isPending ? "Mengirim…" : "Kirim email uji"}
+            {testMutation.isPending ? "Mengirim..." : "Kirim uji"}
           </Button>
         </div>
+
+        {previewOpen ? (
+          <div className="space-y-2.5 rounded-xl border border-border bg-surface/60 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 text-xs">
+                <span className="font-medium text-muted-foreground">Subjek: </span>
+                <span className="font-semibold text-foreground">
+                  {previewQ.data?.ok ? previewQ.data.subject : "Memuat..."}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode("html")}
+                  className={cn(
+                    "min-h-8 rounded-lg px-2.5 text-xs font-medium",
+                    previewMode === "html"
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  HTML
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode("text")}
+                  className={cn(
+                    "min-h-8 rounded-lg px-2.5 text-xs font-medium",
+                    previewMode === "text"
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  Teks
+                </button>
+                {previewMode === "html" ? (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Lebar desktop"
+                      onClick={() => setPreviewDevice("desktop")}
+                      className={cn(
+                        "grid size-8 place-items-center rounded-lg",
+                        previewDevice === "desktop"
+                          ? "bg-primary/12 text-primary"
+                          : "text-muted-foreground hover:bg-muted",
+                      )}
+                    >
+                      <Monitor className="size-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Lebar mobile"
+                      onClick={() => setPreviewDevice("mobile")}
+                      className={cn(
+                        "grid size-8 place-items-center rounded-lg",
+                        previewDevice === "mobile"
+                          ? "bg-primary/12 text-primary"
+                          : "text-muted-foreground hover:bg-muted",
+                      )}
+                    >
+                      <Smartphone className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </div>
+
+            {previewQ.isPending ? (
+              <div className="flex h-48 items-center justify-center text-xs text-muted-foreground">
+                <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+                Memuat pratinjau template...
+              </div>
+            ) : previewQ.data?.ok ? (
+              previewMode === "html" ? (
+                <div className="flex justify-center overflow-x-auto rounded-lg bg-[#E9EFEF] p-2 dark:bg-[#0B0F12]">
+                  <iframe
+                    title="Pratinjau template email Ebrystore"
+                    sandbox=""
+                    srcDoc={previewQ.data.html}
+                    className={cn(
+                      "h-[560px] w-full rounded-lg border border-border/70 bg-[#F3F6F6] transition-all",
+                      previewDevice === "mobile" ? "max-w-[375px]" : "max-w-[620px]",
+                    )}
+                  />
+                </div>
+              ) : (
+                <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3.5 font-mono text-xs leading-relaxed text-foreground">
+                  {previewQ.data.text}
+                </pre>
+              )
+            ) : (
+              <p className="text-xs text-destructive">Pratinjau gagal dimuat.</p>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {/* Konfigurasi SMTP */}
@@ -265,7 +405,6 @@ export function EmailHealthPanel() {
 
         {formOpen ? (
           <div id="smtp-form" className="mt-3 space-y-4">
-            {/* Preset provider supaya tidak perlu mengetik host manual. */}
             <div className="space-y-1.5">
               <Label className="text-xs">Provider umum</Label>
               <div className="flex flex-wrap gap-2">
@@ -288,7 +427,7 @@ export function EmailHealthPanel() {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Memilih provider hanya mengisi host dan port. Kredensial tetap milik akun Anda.
+                Memilih provider mengisi host, port, dan mode SSL secara otomatis. Kredensial tetap milik akun Anda.
               </p>
             </div>
 
@@ -299,7 +438,7 @@ export function EmailHealthPanel() {
                   id="smtp-host"
                   value={form.host}
                   onChange={(e) => setForm({ ...form, host: e.target.value })}
-                  placeholder="smtp.contoh.com"
+                  placeholder="smtp.sumopod.com"
                   className="min-h-11"
                 />
               </div>
@@ -322,9 +461,9 @@ export function EmailHealthPanel() {
                 aria-label="TLS langsung"
               />
               <span className="text-xs">
-                <span className="block font-medium text-foreground">TLS langsung (port 465)</span>
+                <span className="block font-medium text-foreground">SSL / TLS langsung (port 465)</span>
                 <span className="text-muted-foreground">
-                  Matikan untuk port 587. Sebagian provider menolak STARTTLS.
+                  Aktifkan untuk port 465 (SumoPod SSL). Matikan bila memakai port 587.
                 </span>
               </span>
             </label>
@@ -352,7 +491,7 @@ export function EmailHealthPanel() {
                 className="min-h-11"
               />
               <p className="text-xs text-muted-foreground">
-                Disimpan terenkripsi di database. Tidak pernah ditampilkan kembali setelah disimpan.
+                Disimpan terenkripsi AES-256-GCM di database. Tidak pernah ditampilkan kembali setelah disimpan.
               </p>
             </div>
 
@@ -364,7 +503,7 @@ export function EmailHealthPanel() {
                   type="email"
                   value={form.from}
                   onChange={(e) => setForm({ ...form, from: e.target.value })}
-                  placeholder="noreply@domain.com"
+                  placeholder="noreply@email.ebrystore.my.id"
                   className="min-h-11"
                 />
               </div>
@@ -393,7 +532,7 @@ export function EmailHealthPanel() {
                 ) : (
                   <Save className="mr-1.5 size-4" aria-hidden="true" />
                 )}
-                {saveMutation.isPending ? "Menyimpan…" : "Simpan konfigurasi"}
+                {saveMutation.isPending ? "Menyimpan..." : "Simpan konfigurasi"}
               </Button>
               <Button
                 type="button"

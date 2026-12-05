@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -15,6 +16,9 @@ import {
   emailServiceAccepted,
   emailReceiptAccepted,
   emailRefundCompleted,
+  emailTopupPaid,
+  emailSellerNewOrder,
+  renderEmailTemplatePreview,
   type OrderEmailData,
 } from "../email-templates";
 
@@ -49,6 +53,19 @@ function allTemplates() {
         RECIPIENT,
       ),
     ],
+    [
+      "topup-paid",
+      emailTopupPaid(
+        {
+          topupNumber: "TOP-20261005-000001",
+          topupId: "22222222-3333-4444-8555-666666666666",
+          amount: 50000,
+          provider: "sennpayy",
+        },
+        RECIPIENT,
+      ),
+    ],
+    ["seller-new-order", emailSellerNewOrder(ORDER, RECIPIENT)],
   ] as const;
 }
 
@@ -79,10 +96,12 @@ describe("EMAIL: aturan anti-slop", () => {
     }
   });
 
-  it("E-08: subjek memuat nomor pesanan atau nomor refund", () => {
+  it("E-08: subjek memuat nomor pesanan, refund, atau top-up", () => {
     for (const [name, content] of allTemplates()) {
       const hasIdentifier =
-        content.subject.includes(ORDER.orderNumber) || content.subject.includes("REF-");
+        content.subject.includes(ORDER.orderNumber) ||
+        content.subject.includes("REF-") ||
+        content.subject.includes("TOP-");
       expect(hasIdentifier, `${name}: ${content.subject}`).toBe(true);
     }
   });
@@ -235,5 +254,24 @@ describe("EMAIL: saklar admin (Pengaturan Website → Notifikasi)", () => {
     expect(shouldSend(false, false)).toBe(false);
     expect(shouldSend(true, false)).toBe(false);
     expect(shouldSend(true, true)).toBe(true);
+  });
+
+  it("dispatcher memakai emailReadyAsync, anti-backfill cutoff, dan allowRetryFailed saat retry", () => {
+    const dispatchSrc = readFileSync("src/lib/email-dispatch.server.ts", "utf8");
+    const adminSrc = readFileSync("src/lib/email-admin.functions.ts", "utf8");
+    const serverSrc = readFileSync("src/lib/email.server.ts", "utf8");
+
+    expect(dispatchSrc).toContain("emailReadyAsync");
+    expect(dispatchSrc).toContain("computeEmailCutoffIso");
+    expect(dispatchSrc).toContain("allowRetryFailed: true");
+    expect(dispatchSrc).toContain("emailTopupPaid");
+    expect(dispatchSrc).toContain("emailSellerNewOrder");
+    expect(adminSrc).toContain("emailReadyAsync");
+    expect(adminSrc).toContain("smtp_activated_at");
+    expect(serverSrc).toContain("allowRetryFailed");
+
+    const preview = renderEmailTemplatePreview("test-email");
+    expect(preview.html).toContain("Ebrystore");
+    expect(preview.html).not.toContain("—");
   });
 });

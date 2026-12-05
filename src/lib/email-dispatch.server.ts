@@ -1,14 +1,10 @@
 /**
  * Server-only: dispatcher email transaksional.
  *
- * Cara kerja: memindai event nyata di database yang belum pernah dikirim
- * emailnya, lalu mengirim. Idempotensi dijamin oleh `email_dispatch_log`
- * (UNIQUE recipient + event + entity), jadi memanggil fungsi ini berkali-kali
- * aman — pola yang sama dengan `dispatchServiceOrderAlerts` (Telegram).
- *
- * Dipanggil dari dua tempat:
- * 1. Setelah transaksi penting selesai (webhook pembayaran, penerimaan, refund).
- * 2. Cron sebagai jaring pengaman untuk yang gagal atau terlewat.
+ * Cara kerja: memindai event nyata dalam jendela aman (maksimal 24 jam terakhir dan
+ * tidak lebih lama dari `smtp_activated_at`) yang belum pernah dikirim emailnya, lalu
+ * mengirim lewat SMTP. Idempotensi dijamin oleh `email_dispatch_log`
+ * (UNIQUE recipient + event + entity), jadi memanggil fungsi ini berkali-kali aman.
  *
  * Kegagalan email tidak pernah menggagalkan transaksi: fungsi ini mengembalikan
  * ringkasan, bukan melempar.
@@ -24,11 +20,6 @@ function merge(target: DispatchSummary, result: { ok: boolean; skipped?: boolean
   else target.sent += 1;
 }
 
-/**
- * Bentuk baris order seperti yang dikembalikan query di bawah. `order_items`
- * selalu array karena relasi one-to-many, walau dalam praktiknya satu order
- * marketplace hanya punya satu item (invariant M-02).
- */
 type OrderRow = {
   id: string;
   order_number: string;
@@ -36,7 +27,11 @@ type OrderRow = {
   order_type: string;
   status: string;
   total: number;
-  order_items: Array<{ name_snapshot: string; store_name_snapshot: string | null }> | null;
+  order_items: Array<{
+    name_snapshot: string;
+    store_name_snapshot: string | null;
+    store_id?: string | null;
+  }> | null;
 };
 
 function orderData(order: OrderRow) {
@@ -51,43 +46,112 @@ function orderData(order: OrderRow) {
 }
 
 /**
- * Kirim email untuk semua event yang tertunda.
- *
- * `limit` membatasi jumlah pesanan yang dipindai per pemanggilan supaya cron
- * tidak menahan koneksi terlalu lama saat ada tumpukan.
+ * Hitung batas waktu pemindaian aman agar pengaktifan SMTP baru tidak mengirim email
+ * massal ke transaksi historis lama (maksimal 24 jam terakhir & >= smtp_activated_at).
+ */
+async function computeEmailCutoffIso(supabaseAdmin: any): Promise<string> {
+  const twentyFourHoursAgo = Date.now() - 24 * 60 * 60 * 1000;
+  let cutoffMs = twentyFourHoursAgo;
+
+  const envActivated = process.env["SMTP_ACTIVATED_AT"]?.trim();
+  if (envActivated) {
+    const parsed = Date.parse(envActivated);
+    if (Number.isFinite(parsed)) cutoffMs = Math.max(cutoffMs, parsed);
+  }
+
+  try {
+    const { data } = await supabaseAdmin
+      .from("system_settings")
+      .select("value")
+      .eq("key", "smtp_activated_at")
+      .maybeSingle();
+    if (typeof data?.value === "string") {
+      const parsed = Date.parse(data.value);
+      if (Number.isFinite(parsed)) cutoffMs = Math.max(cutoffMs, parsed);
+    }
+  } catch {
+    /* gunakan batas 24 jam bila gagal membaca setting */
+  }
+
+  return new Date(cutoffMs).toISOString();
+}
+
+/**
+ * Kirim email untuk semua event transaksional terbaru yang tertunda.
  */
 export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
-  const { emailReady } = await import("./email.server");
-  if (!emailReady()) return { ...EMPTY };
+  const { emailReadyAsync } = await import("./email.server");
+  if (!(await emailReadyAsync())) return { ...EMPTY };
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const total: DispatchSummary = { ...EMPTY };
+  const cutoffIso = await computeEmailCutoffIso(supabaseAdmin);
 
-  // --- 1. Pembayaran lunas ---
+  // --- 1. Pembayaran lunas (Pembeli + Pesanan Baru untuk Seller) ---
   {
     const { data: orders } = await supabaseAdmin
       .from("orders")
       .select(
-        "id, order_number, user_id, order_type, status, total, order_items(name_snapshot, store_name_snapshot)",
+        "id, order_number, user_id, order_type, status, total, order_items(name_snapshot, store_name_snapshot, store_id)",
       )
-      .in("status", ["paid", "completed", "refunded"])
+      .in("status", ["paid", "completed"])
       .not("paid_at", "is", null)
+      .gte("paid_at", cutoffIso)
       .order("paid_at", { ascending: false })
       .limit(limit);
 
+    const storeIds = Array.from(
+      new Set(
+        ((orders ?? []) as OrderRow[])
+          .map((o) => o.order_items?.[0]?.store_id)
+          .filter((sid): sid is string => typeof sid === "string" && sid.length > 0),
+      ),
+    );
+    const storeOwnerMap = new Map<string, string>();
+    if (storeIds.length > 0) {
+      const { data: stores } = await supabaseAdmin
+        .from("stores")
+        .select("id, owner_id")
+        .in("id", storeIds);
+      for (const s of (stores ?? []) as Array<{ id: string; owner_id: string | null }>) {
+        if (s.owner_id) storeOwnerMap.set(s.id, s.owner_id);
+      }
+    }
+
+    const { emailOrderPaid, emailSellerNewOrder } = await import("./email-templates");
+
     for (const order of (orders ?? []) as OrderRow[]) {
       const d = orderData(order);
-      const { emailOrderPaid } = await import("./email-templates");
-      const content = emailOrderPaid(d, order.user_id);
-      const result = await sendOne({
-        recipientId: order.user_id,
-        event: "order.paid",
-        entityType: "order",
-        entityId: order.id,
-        template: "order-paid",
-        content,
-      });
-      merge(total, result);
+      const buyerContent = emailOrderPaid(d, order.user_id);
+      merge(
+        total,
+        await sendOne({
+          recipientId: order.user_id,
+          event: "order.paid",
+          entityType: "order",
+          entityId: order.id,
+          template: "order-paid",
+          content: buyerContent,
+        }),
+      );
+
+      // Kabari pemilik toko bila pesanan berasal dari toko seller (dan bukan belanja sendiri)
+      const storeId = order.order_items?.[0]?.store_id;
+      const sellerOwnerId = storeId ? storeOwnerMap.get(storeId) : null;
+      if (sellerOwnerId && sellerOwnerId !== order.user_id) {
+        const sellerContent = emailSellerNewOrder(d, sellerOwnerId);
+        merge(
+          total,
+          await sendOne({
+            recipientId: sellerOwnerId,
+            event: "seller.new_order",
+            entityType: "order",
+            entityId: order.id,
+            template: "seller-new-order",
+            content: sellerContent,
+          }),
+        );
+      }
     }
   }
 
@@ -99,6 +163,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
         "order_id, status, orders!inner(id, order_number, user_id, status, total, order_items(name_snapshot, store_name_snapshot))",
       )
       .eq("status", "accepted")
+      .gte("accepted_at", cutoffIso)
       .order("accepted_at", { ascending: false })
       .limit(limit);
 
@@ -108,15 +173,17 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       const d = orderData(order);
       const { emailOrderCompletedDigital } = await import("./email-templates");
       const content = emailOrderCompletedDigital(d, order.user_id);
-      const result = await sendOne({
-        recipientId: order.user_id,
-        event: "order.completed",
-        entityType: "order",
-        entityId: order.id,
-        template: "order-completed-digital",
-        content,
-      });
-      merge(total, result);
+      merge(
+        total,
+        await sendOne({
+          recipientId: order.user_id,
+          event: "order.completed",
+          entityType: "order",
+          entityId: order.id,
+          template: "order-completed-digital",
+          content,
+        }),
+      );
     }
   }
 
@@ -129,6 +196,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       )
       .eq("work_state", "delivered")
       .not("latest_delivery_id", "is", null)
+      .gte("updated_at", cutoffIso)
       .limit(limit);
 
     for (const row of (svc ?? []) as unknown as Array<{
@@ -140,15 +208,17 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       const d = orderData(order);
       const { emailServiceDelivered } = await import("./email-templates");
       const content = emailServiceDelivered({ ...d, version: 1 }, order.user_id);
-      const result = await sendOne({
-        recipientId: order.user_id,
-        event: "service.delivered",
-        entityType: "order",
-        entityId: order.id,
-        template: "service-delivered",
-        content,
-      });
-      merge(total, result);
+      merge(
+        total,
+        await sendOne({
+          recipientId: order.user_id,
+          event: "service.delivered",
+          entityType: "order",
+          entityId: order.id,
+          template: "service-delivered",
+          content,
+        }),
+      );
     }
   }
 
@@ -161,6 +231,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       )
       .eq("work_state", "accepted")
       .not("accepted_at", "is", null)
+      .gte("accepted_at", cutoffIso)
       .order("accepted_at", { ascending: false })
       .limit(limit);
 
@@ -170,7 +241,6 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       const d = orderData(order);
       const { emailServiceAccepted } = await import("./email-templates");
 
-      // Pembeli
       const buyerContent = emailServiceAccepted(d, order.user_id);
       merge(
         total,
@@ -184,7 +254,6 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
         }),
       );
 
-      // Penjual: dana dilepas ke saldo toko
       const { data: store } = await supabaseAdmin
         .from("stores")
         .select("owner_id")
@@ -216,6 +285,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       .from("refunds")
       .select("id, refund_number, order_id, customer_id, amount, status, orders(order_number)")
       .eq("status", "completed")
+      .gte("processed_at", cutoffIso)
       .order("processed_at", { ascending: false })
       .limit(limit);
 
@@ -251,6 +321,48 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
     }
   }
 
+  // --- 6. Top-Up Saldo berhasil ---
+  {
+    const { data: topups } = await supabaseAdmin
+      .from("credit_topups")
+      .select("id, topup_number, user_id, amount, provider, paid_at")
+      .eq("status", "paid")
+      .not("paid_at", "is", null)
+      .gte("paid_at", cutoffIso)
+      .order("paid_at", { ascending: false })
+      .limit(limit);
+
+    const { emailTopupPaid } = await import("./email-templates");
+    for (const row of (topups ?? []) as Array<{
+      id: string;
+      topup_number: string;
+      user_id: string;
+      amount: number | string;
+      provider: string | null;
+    }>) {
+      const content = emailTopupPaid(
+        {
+          topupId: row.id,
+          topupNumber: row.topup_number,
+          amount: Number(row.amount),
+          provider: row.provider,
+        },
+        row.user_id,
+      );
+      merge(
+        total,
+        await sendOne({
+          recipientId: row.user_id,
+          event: "topup.paid",
+          entityType: "credit_topup",
+          entityId: row.id,
+          template: "topup-paid",
+          content,
+        }),
+      );
+    }
+  }
+
   return total;
 }
 
@@ -277,13 +389,11 @@ async function sendOne(params: {
 
 /**
  * Kirim ulang yang gagal (maksimal 3 percobaan).
- *
- * Hanya menyentuh baris `failed`; baris `sent` tidak pernah disentuh, dan baris
- * `skipped` dihormati (pengguna mematikan email atau tidak punya alamat).
+ * Hanya menyentuh baris `failed`; baris `sent` dan `skipped` tetap utuh.
  */
 export async function retryFailedEmails(limit = 20): Promise<{ retried: number }> {
-  const { emailReady, sendEmail } = await import("./email.server");
-  if (!emailReady()) return { retried: 0 };
+  const { emailReadyAsync, sendEmail } = await import("./email.server");
+  if (!(await emailReadyAsync())) return { retried: 0 };
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: failed } = await supabaseAdmin
@@ -304,7 +414,6 @@ export async function retryFailedEmails(limit = 20): Promise<{ retried: number }
     template: string;
     attempts: number;
   }>) {
-    // Bangun ulang isi email dari data terkini supaya angkanya tetap benar.
     const content = await rebuildContent(row.template, row.entity_id, row.recipient_id);
     if (!content) {
       await supabaseAdmin
@@ -326,6 +435,7 @@ export async function retryFailedEmails(limit = 20): Promise<{ retried: number }
       subject: content.subject,
       html: content.html,
       text: content.text,
+      allowRetryFailed: true,
     });
 
     await supabaseAdmin
@@ -364,6 +474,24 @@ async function rebuildContent(
     );
   }
 
+  if (template === "topup-paid") {
+    const { data: topup } = await supabaseAdmin
+      .from("credit_topups")
+      .select("id, topup_number, amount, provider")
+      .eq("id", entityId)
+      .maybeSingle();
+    if (!topup) return null;
+    return templates.emailTopupPaid(
+      {
+        topupId: topup.id,
+        topupNumber: topup.topup_number,
+        amount: Number(topup.amount),
+        provider: topup.provider,
+      },
+      recipientId,
+    );
+  }
+
   const { data: order } = await supabaseAdmin
     .from("orders")
     .select(
@@ -377,6 +505,8 @@ async function rebuildContent(
   switch (template) {
     case "order-paid":
       return templates.emailOrderPaid(d, recipientId);
+    case "seller-new-order":
+      return templates.emailSellerNewOrder(d, recipientId);
     case "order-completed-digital":
       return templates.emailOrderCompletedDigital(d, recipientId);
     case "service-delivered":

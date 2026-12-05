@@ -13,6 +13,7 @@
  *   tidak aktif) — sama seperti pola SumoPod.
  */
 
+import { createHash } from "node:crypto";
 import type { Transporter } from "nodemailer";
 
 type SendResult =
@@ -135,12 +136,28 @@ export async function emailConfigFromDb(): Promise<EmailConfig | null> {
 export function emailConfigFromEnv(): EmailConfig | null {
   const host = env("SMTP_HOST");
   const user = env("SMTP_USER");
-  const pass = env("SMTP_PASSWORD");
+  const pass = env("SMTP_PASSWORD") ?? env("SMTP_PASS");
   const from = env("SMTP_FROM");
   if (!host || !user || !pass || !from) return null;
 
-  const port = Number(env("SMTP_PORT") ?? 587);
-  return buildConfig({ host, port, user, pass, from, replyTo: env("SMTP_REPLY_TO") });
+  const defaultPort = host.toLowerCase().includes("sumopod") ? 465 : 587;
+  const port = Number(env("SMTP_PORT") ?? defaultPort);
+  const secureEnv = env("SMTP_SECURE")?.toLowerCase();
+  const secureOverride =
+    secureEnv === "true" || secureEnv === "1"
+      ? true
+      : secureEnv === "false" || secureEnv === "0"
+        ? false
+        : undefined;
+  return buildConfig({
+    host,
+    port,
+    user,
+    pass,
+    from,
+    replyTo: env("SMTP_REPLY_TO"),
+    ...(secureOverride !== undefined ? { secureOverride } : {}),
+  });
 }
 
 /** Konfigurasi efektif: database dulu, lalu env. */
@@ -177,6 +194,8 @@ export async function emailReadyAsync(): Promise<boolean> {
 const EVENT_FLAG: Record<string, string> = {
   "order.paid": "notify_payment_verified",
   "order.completed": "notify_order_completed",
+  "topup.paid": "notify_payment_verified",
+  "seller.new_order": "notify_payment_verified",
   "service.delivered": "notify_service_delivered",
   "service.accepted": "notify_service_accepted",
   "service.accepted.seller": "notify_service_accepted",
@@ -216,7 +235,7 @@ export async function loadEmailSettings(): Promise<EmailSettings> {
 
   return {
     enabled: map.get("notify_email_enabled") !== false,
-    senderName: str("notify_sender_name") || "Ebrystore",
+    senderName: str("notify_sender_name") || env("SMTP_FROM_NAME") || "Ebrystore",
     replyTo: str("notify_reply_to") || str("notify_sender_email") || null,
   };
 }
@@ -247,7 +266,9 @@ async function transporter(): Promise<Transporter | null> {
   // Transporter dipakai ulang selama konfigurasi tidak berubah (koneksi SMTP
   // mahal untuk dibuat tiap email). Kunci cache memuat password agar perubahan
   // kredensial dari admin langsung memakai transporter baru.
-  const key = `${cfg.host}:${cfg.port}:${cfg.user}:${cfg.secure}:${cfg.pass.length}`;
+  const key = createHash("sha256")
+    .update(`${cfg.host}:${cfg.port}:${cfg.user}:${cfg.secure}:${cfg.pass}`)
+    .digest("hex");
   if (cached && cachedKey === key) return cached;
 
   const nodemailer = await import("nodemailer");
@@ -285,6 +306,8 @@ export async function sendEmail(params: {
   toOverride?: string;
   /** Lewati saklar admin; dipakai tombol "kirim email uji" di pengaturan. */
   bypassSettings?: boolean;
+  /** Izinkan kirim ulang bila baris log sebelumnya berstatus `failed` (dipakai retryFailedEmails). */
+  allowRetryFailed?: boolean;
 }): Promise<SendResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -335,23 +358,30 @@ export async function sendEmail(params: {
     .maybeSingle();
 
   if (existing) {
-    return { ok: true, skipped: true, reason: `already-${existing.status}` };
-  }
+    if (params.allowRetryFailed && existing.status === "failed") {
+      await supabaseAdmin
+        .from("email_dispatch_log")
+        .update({ status: "pending", error: null, recipient_email: to })
+        .eq("id", existing.id);
+    } else {
+      return { ok: true, skipped: true, reason: `already-${existing.status}` };
+    }
+  } else {
+    const { error: claimError } = await supabaseAdmin.from("email_dispatch_log").insert({
+      recipient_id: params.recipientId,
+      recipient_email: to,
+      event: params.event,
+      entity_type: params.entityType,
+      entity_id: params.entityId,
+      template: params.template,
+      status: "pending",
+    });
 
-  const { error: claimError } = await supabaseAdmin.from("email_dispatch_log").insert({
-    recipient_id: params.recipientId,
-    recipient_email: to,
-    event: params.event,
-    entity_type: params.entityType,
-    entity_id: params.entityId,
-    template: params.template,
-    status: "pending",
-  });
-
-  // Balapan dua pemanggil: yang kalah mendapat unique violation, berarti sudah
-  // ditangani pemanggil lain.
-  if (claimError) {
-    return { ok: true, skipped: true, reason: "concurrent-claim" };
+    // Balapan dua pemanggil: yang kalah mendapat unique violation, berarti sudah
+    // ditangani pemanggil lain.
+    if (claimError) {
+      return { ok: true, skipped: true, reason: "concurrent-claim" };
+    }
   }
 
   // 3. Kirim. Kegagalan dicatat, tidak dilempar.

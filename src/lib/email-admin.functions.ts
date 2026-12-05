@@ -73,12 +73,60 @@ export const getEmailStatus = createServerFn({ method: "GET" })
     };
   });
 
+const TEMPLATE_KEY_SCHEMA = z
+  .enum([
+    "test-email",
+    "order-paid",
+    "order-completed-digital",
+    "topup-paid",
+    "seller-new-order",
+    "service-delivered",
+    "service-accepted-buyer",
+    "service-accepted-seller",
+    "refund-completed",
+  ])
+  .optional();
+
+/**
+ * Pratinjau HTML & teks biasa template email modern di halaman pengaturan admin.
+ */
+export const previewEmailTemplate = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z.object({ template: TEMPLATE_KEY_SCHEMA }).parse(data ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    if (!(await canEmail(ctx, "settings.view"))) {
+      return { ok: false as const, error: "Akses ditolak." };
+    }
+    const { emailConfigAsync } = await import("./email.server");
+    const { renderEmailTemplatePreview } = await import("./email-templates");
+    const { formatConfiguredDateTime } = await import("./format");
+    const { readStringSetting } = await import("./website-settings.server");
+    const [cfg, siteLocale, siteTimezone, siteDateFormat, siteTimeFormat] = await Promise.all([
+      emailConfigAsync(),
+      readStringSetting("site_language"),
+      readStringSetting("site_timezone"),
+      readStringSetting("site_date_format"),
+      readStringSetting("site_time_format"),
+    ]);
+    const content = renderEmailTemplatePreview(data.template ?? "order-paid", {
+      senderEmail: cfg?.from || "noreply@email.ebrystore.my.id",
+      formattedTime: formatConfiguredDateTime(new Date(), {
+        locale: siteLocale,
+        timeZone: siteTimezone,
+        dateFormat: siteDateFormat,
+        timeFormat: siteTimeFormat,
+      }),
+      recipientId: ctx.userId,
+    });
+    return { ok: true as const, ...content };
+  });
+
 /**
  * Kirim email uji dari pengaturan admin.
- *
- * Memakai kerangka dan template asli supaya yang diuji benar-benar yang akan
- * dipakai pembeli. `bypassSettings` dipakai agar tombol uji tetap bekerja walau
- * saklar global sedang dimatikan — admin perlu bisa menguji sebelum mengaktifkan.
+ * Memakai kerangka dan template asli (mendukung pilihan template untuk pengujian nyata).
  */
 export const sendTestEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -87,6 +135,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
       .object({
         /** Kosong berarti pakai email admin yang sedang masuk. */
         recipient: z.string().trim().email().max(200).optional().or(z.literal("")),
+        template: TEMPLATE_KEY_SCHEMA,
       })
       .parse(data ?? {}),
   )
@@ -101,13 +150,14 @@ export const sendTestEmail = createServerFn({ method: "POST" })
     const limited = await enforceRateLimit(ctx.userId, "email.test");
     if (limited) return { ok: false as const, error: limited.error };
 
-    const { emailReady, emailConfig } = await import("./email.server");
-    if (!emailReady()) {
+    const { emailReadyAsync, emailConfigAsync } = await import("./email.server");
+    if (!(await emailReadyAsync())) {
       return {
         ok: false as const,
-        error: "SMTP belum dikonfigurasi di server (SMTP_HOST/SMTP_USER/SMTP_PASSWORD/SMTP_FROM).",
+        error: "SMTP belum dikonfigurasi (isi konfigurasi SMTP di bawah atau env server).",
       };
     }
+    const activeCfg = await emailConfigAsync();
 
     // Tujuan: isian admin, atau email akun admin yang sedang masuk.
     let recipient = data.recipient?.trim() ?? "";
@@ -130,9 +180,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
       };
     }
 
-    // Isi email dibangun dari kerangka asli, dengan data contoh yang jelas
-    // ditandai sebagai uji supaya tidak ada yang mengira transaksi nyata.
-    const { renderEmail, renderEmailText } = await import("./email-layout");
+    const { renderEmailTemplatePreview } = await import("./email-templates");
     const { formatConfiguredDateTime } = await import("./format");
     const { readStringSetting } = await import("./website-settings.server");
     const [siteLocale, siteTimezone, siteDateFormat, siteTimeFormat] = await Promise.all([
@@ -141,45 +189,29 @@ export const sendTestEmail = createServerFn({ method: "POST" })
       readStringSetting("site_date_format"),
       readStringSetting("site_time_format"),
     ]);
-    const layoutInput = {
-      heading: "Ini email uji dari Ebrystore",
-      intro:
-        "Konfigurasi email berhasil terhubung. Email ini dikirim dari halaman pengaturan untuk memastikan tampilan dan pengiriman bekerja.",
-      status: "success" as const,
-      statusLabel: "Uji berhasil",
-      details: [
-        { label: "Jenis", value: "Email uji, bukan transaksi" },
-        { label: "Pengirim", value: emailConfig()?.from ?? "-" },
-        {
-          label: "Waktu",
-          value: formatConfiguredDateTime(new Date(), {
-            locale: siteLocale,
-            timeZone: siteTimezone,
-            dateFormat: siteDateFormat,
-            timeFormat: siteTimeFormat,
-          }),
-        },
-      ],
-      action: {
-        label: "Buka dashboard",
-        url: process.env["SITE_URL"] ?? "https://app.ebrystore.my.id",
-      },
-      note: "Bila email ini masuk folder spam, periksa pengaturan SPF dan DKIM domain.",
-      preview: "Uji pengiriman email Ebrystore.",
-      unsubscribeUrl: `${process.env["SITE_URL"] ?? "https://app.ebrystore.my.id"}/dashboard/pengaturan`,
-      helpUrl: `${process.env["SITE_URL"] ?? "https://app.ebrystore.my.id"}/bantuan`,
-    };
+    const selectedTemplate = data.template ?? "test-email";
+    const rendered = renderEmailTemplatePreview(selectedTemplate, {
+      senderEmail: activeCfg?.from ?? "-",
+      formattedTime: formatConfiguredDateTime(new Date(), {
+        locale: siteLocale,
+        timeZone: siteTimezone,
+        dateFormat: siteDateFormat,
+        timeFormat: siteTimeFormat,
+      }),
+      recipientId: ctx.userId,
+    });
 
     const { sendEmail } = await import("./email.server");
     const result = await sendEmail({
       recipientId: ctx.userId,
-      event: `test.${Date.now()}`,
+      event: `test.${selectedTemplate}.${Date.now()}`,
       entityType: "test",
       entityId: crypto.randomUUID(),
-      template: "test-email",
-      subject: "Email uji dari Ebrystore",
-      html: renderEmail(layoutInput),
-      text: renderEmailText(layoutInput),
+      template: selectedTemplate,
+      subject:
+        selectedTemplate === "test-email" ? rendered.subject : `[Uji] ${rendered.subject}`,
+      html: rendered.html,
+      text: rendered.text,
       toOverride: recipient,
       bypassSettings: true,
     });
@@ -257,6 +289,12 @@ export const saveSmtpConfig = createServerFn({ method: "POST" })
       passwordEnc = current;
     }
 
+    const { data: activatedRow } = await supabaseAdmin
+      .from("system_settings")
+      .select("value")
+      .eq("key", "smtp_activated_at")
+      .maybeSingle();
+
     const rows = [
       { key: "smtp_host", value: data.host, description: "Host SMTP (diatur admin)" },
       { key: "smtp_port", value: data.port, description: "Port SMTP" },
@@ -265,6 +303,15 @@ export const saveSmtpConfig = createServerFn({ method: "POST" })
       { key: "smtp_password_enc", value: passwordEnc, description: "Password SMTP terenkripsi" },
       { key: "smtp_from", value: data.from, description: "Alamat pengirim email" },
       { key: "smtp_reply_to", value: data.replyTo || "", description: "Alamat balasan" },
+      ...(typeof activatedRow?.value === "string" && activatedRow.value
+        ? []
+        : [
+            {
+              key: "smtp_activated_at",
+              value: new Date().toISOString(),
+              description: "Waktu aktivasi SMTP agar tidak mengirim ulang pesanan historis",
+            },
+          ]),
     ].map((r) => ({ ...r, is_public: false }));
 
     // Cast: `write_audit_log` menerima entity_id null, tapi tipe generated

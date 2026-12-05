@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Peningkatan Notifikasi Email SMTP SumoPod & Template Email Modern Standar SaaS + Marketplace
+
+- **Perbaikan Pipeline SMTP, Retry Nyata, & Proteksi Anti-Backfill ([email.server.ts](src/lib/email.server.ts), [email-dispatch.server.ts](src/lib/email-dispatch.server.ts), [email-admin.functions.ts](src/lib/email-admin.functions.ts), [credit-topup.server.ts](src/lib/credit-topup.server.ts))**:
+  - Memperbaiki bug sinkronisasi kredensial agar `dispatchEmails`, `retryFailedEmails`, dan `sendTestEmail` membaca konfigurasi efektif via `emailReadyAsync` / `emailConfigAsync` (database terenkripsi AES-256-GCM maupun environment `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`/`SMTP_PASS`, `SMTP_FROM`, `SMTP_FROM_NAME`), serta hash SHA-256 untuk kunci cache transporter.
+  - Memperbaiki bug `retryFailedEmails` dengan menambahkan `allowRetryFailed` di `sendEmail` agar baris log `failed` benar-benar dikirim ulang alih-alih dilewati sebagai `already-failed`.
+  - Menambahkan batas waktu aman `computeEmailCutoffIso` (maksimal 24 jam terakhir dan tidak lebih lama dari `smtp_activated_at`) untuk mencegah spam email ke pesanan historis lama saat SMTP baru diaktifkan, serta menambahkan pengiriman otomatis untuk event `topup.paid` (terhubung ke `settleCreditTopup`) dan `seller.new_order`.
+- **Template Email Modern SaaS + Marketplace & Pratinjau Admin ([email-layout.ts](src/lib/email-layout.ts), [email-templates.ts](src/lib/email-templates.ts), [email-health-panel.tsx](src/components/admin/email-health-panel.tsx))**:
+  - Merombak kerangka HTML + teks biasa `renderEmail` / `renderEmailText` menjadi gaya SaaS + Marketplace modern (header monogram tipografis Ink-Teal + label kategori, bilah progres 4 segmen seragam dengan Struk Tiket web, blok sorotan nominal utama `tabular-nums`, tabel rincian ber-monospace untuk ID transaksi, 1 tombol pill utama, catatan jaminan escrow & anti-phishing, tanpa tag `<img>` maupun piksel pelacak agar lolos Gmail/Apple Mail/Outlook).
+  - Memperbarui seluruh 6 template eksisting dan menambahkan 2 template baru (`emailTopupPaid`, `emailSellerNewOrder`), ditambah pemilih preset `SumoPod SSL (465)` dan pratinjau langsung HTML/Teks (Desktop/Mobile) plus uji kirim per template di panel Admin Pengaturan Website -> Notifikasi.
+- **Verifikasi lokal (5 Des 2026)**:
+  - Vitest: `3/3` suite, `38/38` tes lulus ([email-antislop.test.ts](src/lib/__tests__/email-antislop.test.ts) `18/18`, [smtp-config.test.ts](src/lib/__tests__/smtp-config.test.ts) `8/8`, [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts) `12/12`).
+  - ESLint `--quiet` (`0` error di seluruh 8 berkas), `tsc --noEmit` (`0` error, `TSC=0`), build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `styles-DXYu7d4F.css`), dan `SECRET_CHECK=CLEAN` (zero kredensial di repo).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-17`, tanpa migrasi SQL baru; konfigurasi SumoPod SMTP SSL 465 di `/srv/ebrystore/app/.env` + timer `ebrystore-email-dispatch.timer`).
+
 ### Redesign Pop-Up Top-Up Saldo Menjadi Bottom-to-Top Sheet Standar Marketplace
 
 - **Bottom-to-Top Sheet Native `<dialog>` & Menu Top-Up Marketplace ([topup-sheet-dialog.tsx](src/components/ebry/topup-sheet-dialog.tsx), [topup-panel.tsx](src/components/ebry/topup-panel.tsx), [styles.css](src/styles.css), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [threads-right-rail.tsx](src/components/threads/threads-right-rail.tsx), [teras-utility-strip.tsx](src/components/threads/teras-utility-strip.tsx), [dashboard.saldo.tsx](src/routes/_authenticated/dashboard.saldo.tsx))**:
