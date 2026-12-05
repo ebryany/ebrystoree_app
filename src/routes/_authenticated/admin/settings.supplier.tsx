@@ -31,6 +31,7 @@ import {
   useCan,
 } from "@/components/admin/admin-ui";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import { AiProductImageAction } from "@/components/admin/ai-product-image-control";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -2995,6 +2996,22 @@ function SupplierSettings() {
                     setPublishDraft((prev) => (prev ? { ...prev, thumbnailUrl: url } : prev))
                   }
                   onBusyChange={setUploadingThumb}
+                />
+
+                <AiProductImageAction
+                  mode="platform"
+                  name={publishDraft.name}
+                  categoryName={
+                    categories.find((c) => c.id === publishDraft.categoryId)?.name ?? null
+                  }
+                  shortDescription={publishDraft.shortDescription}
+                  sellingPriceIdr={dialogCalc?.sellingPrice ?? null}
+                  hasExistingImage={Boolean(publishDraft.thumbnailUrl.trim())}
+                  disabled={command.isPending}
+                  onBusyChange={setUploadingThumb}
+                  onGenerated={(url) =>
+                    setPublishDraft((prev) => (prev ? { ...prev, thumbnailUrl: url } : prev))
+                  }
                 />
 
                 <div className="grid gap-3 sm:grid-cols-3">

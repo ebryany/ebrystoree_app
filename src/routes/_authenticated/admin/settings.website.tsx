@@ -18,6 +18,7 @@ import { ActionResultDialog, type ActionResult } from "@/components/admin/action
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { BannerSlidesEditor } from "@/components/admin/banner-slides-editor";
 import { EmailHealthPanel } from "@/components/admin/email-health-panel";
+import { AiImageSettingsPanel } from "@/components/admin/ai-image-settings-panel";
 import { NavEditor } from "@/components/admin/nav-editor";
 import { PaymentMethodsEditor } from "@/components/admin/payment-methods-editor";
 import { DigitalpediaSettingsPanel } from "@/components/admin/digitalpedia-settings-panel";
@@ -636,6 +637,13 @@ function WebsiteSettingsPage() {
               <p className="mb-5 rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">
                 Anda hanya dapat melihat bagian ini. Perubahan memerlukan izin {section.permission}.
               </p>
+            ) : null}
+
+            {/* Panel khusus: konfigurasi Generator Gambar Produk AI (9Router). */}
+            {section.id === "branding" ? (
+              <div className="mb-6">
+                <AiImageSettingsPanel />
+              </div>
             ) : null}
 
             {/* Panel khusus: kesehatan email + tombol uji. Hanya di bagian

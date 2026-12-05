@@ -16,6 +16,10 @@ import { toast } from "sonner";
 
 import { AdminLoading, EmptyRow, SearchField, StatStrip, useCan } from "@/components/admin/admin-ui";
 import {
+  AiProductImageAction,
+  BulkAiImageDialog,
+} from "@/components/admin/ai-product-image-control";
+import {
   AdminPushToMarketplaceDialog,
   ResellerListingsTab,
   ResellerOrdersAndMetricsTab,
@@ -163,6 +167,7 @@ export function LhieResellerPanel() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<ResellerAdminItem | null>(null);
   const [bulkOpenDialog, setBulkOpenDialog] = useState(false);
+  const [bulkAiOpen, setBulkAiOpen] = useState(false);
   const [pushPreset, setPushPreset] = useState<{
     storeIds?: string[];
     catalogIds?: string[];
@@ -669,6 +674,16 @@ export function LhieResellerPanel() {
               type="button"
               variant="outline"
               className="min-h-11"
+              onClick={() => setBulkAiOpen(true)}
+              disabled={counts.active === 0}
+            >
+              <Sparkles className="mr-1.5 size-4" aria-hidden="true" />
+              Gambar AI Massal
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
               onClick={() => syncCatalogMutation.mutate()}
               disabled={syncCatalogMutation.isPending}
             >
@@ -1129,6 +1144,16 @@ export function LhieResellerPanel() {
           onSubmit={(payload) => bulkMutation.mutate(payload)}
         />
       ) : null}
+
+      <BulkAiImageDialog
+        scope="reseller"
+        open={bulkAiOpen}
+        onOpenChange={setBulkAiOpen}
+        onCompleted={() => {
+          void qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
+          void qc.invalidateQueries({ queryKey: ["lhie-reseller-marketplace"] });
+        }}
+      />
 
       {permissionTarget ? (
         <StoreResellerPermissionDialog
@@ -1884,11 +1909,37 @@ function ResellerItemDialog({
                 value={thumbnailUrl}
                 onChange={(e) => setThumbnailUrl(e.target.value)}
                 maxLength={500}
-                placeholder="https://..."
+                placeholder="https://... atau /api/public/catalog-image/..."
                 className="min-h-11"
               />
             </div>
           </div>
+
+          {thumbnailUrl.trim() ? (
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-2.5">
+              <img
+                src={thumbnailUrl.trim()}
+                alt="Pratinjau gambar reseller"
+                className="h-14 w-20 shrink-0 rounded-md object-cover"
+                loading="lazy"
+              />
+              <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                Gambar bawaan terpasang untuk katalog reseller ini.
+              </p>
+            </div>
+          ) : null}
+
+          <AiProductImageAction
+            mode="reseller"
+            name={name}
+            categoryName={categories.find((c) => c.id === categoryId)?.name ?? null}
+            shortDescription={shortDescription}
+            description={description}
+            planLabel={item.plan_label}
+            hasExistingImage={Boolean(thumbnailUrl.trim())}
+            disabled={saving}
+            onGenerated={(url) => setThumbnailUrl(url)}
+          />
 
           <div className="space-y-1.5">
             <Label htmlFor="reseller-short">Deskripsi singkat bawaan</Label>

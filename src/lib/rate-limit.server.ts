@@ -63,6 +63,8 @@ const DEFAULT_POLICIES = {
   "wa.test": { limit: 10, windowSeconds: 300 },
   "wa.admin.session": { limit: 20, windowSeconds: 300 },
   "wa.resend": { limit: 20, windowSeconds: 300 },
+  "admin.ai.test": { limit: 10, windowSeconds: 300 },
+  "admin.ai.image_generate": { limit: 40, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitBucket = keyof typeof DEFAULT_POLICIES;
@@ -97,6 +99,8 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "wa.test",
   "wa.admin.session",
   "wa.resend",
+  "admin.ai.test",
+  "admin.ai.image_generate",
 ]);
 
 export type RateLimitResult = {

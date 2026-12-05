@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Generator Gambar Produk AI Otomatis via 9Router (Template Promo Ebrystore, Satuan & Massal)
+
+- **Adapter 9Router, Fallback 4 Model, & Prompt Template Ebrystore ([ai-product-image.server.ts](src/lib/ai-product-image.server.ts), [rate-limit.server.ts](src/lib/rate-limit.server.ts))**:
+  - Mengintegrasikan endpoint OpenAI-compatible 9Router (`POST /v1/images/generations`, default `https://router.ebrystore.my.id/v1`) dengan urutan fallback otomatis 4 model (`cx/gpt-image-2.6-flare`, `cx/gpt-image-2.5-flare`, `cx/gpt-image-2.6-sunburst`, `cx/gpt-image-2.5-sunburst`), validasi anti-SSRF HTTPS publik (`redirect: "error"`), pembatasan laju fail-closed (`admin.ai.image_generate`, `admin.ai.test`), dan penyimpanan API key terenkripsi AES-256-GCM di `system_settings` (fallback env `AI_IMAGE_API_KEY`).
+  - Menyusun prompt terstruktur bergaya kartu promo Ebrystore (Ink-Teal + Mint-White, header logo Ebrystore + badge *Pembayaran Aman & Terverifikasi*, judul + pill paket, 5 fitur spesifik domain produk, maskot hoodie teal + mockup UI produk, dan bar CTA bawah), dengan kompresi otomatis ke WebP via `sharp` lalu simpan langsung ke Supabase Storage bucket `catalog-images` (`/api/public/catalog-image/products/ai/<uuid>.webp`). Mode reseller menegakkan isolasi white-label penuh (bebas nama supplier & tanpa nominal harga tetap).
+- **Server Functions & Panel Admin ([ai-product-image.functions.ts](src/lib/ai-product-image.functions.ts), [ai-image-settings-panel.tsx](src/components/admin/ai-image-settings-panel.tsx), [ai-product-image-control.tsx](src/components/admin/ai-product-image-control.tsx), [settings.website.tsx](src/routes/_authenticated/admin/settings.website.tsx), [produk.tsx](src/routes/_authenticated/admin/produk.tsx), [settings.supplier.tsx](src/routes/_authenticated/admin/settings.supplier.tsx), [lhie-reseller-panel.tsx](src/components/admin/lhie-reseller-panel.tsx))**:
+  - Menambahkan panel **Generator Gambar Produk AI (9Router)** di `/admin/settings/website` (bagian `Branding`) untuk menyimpan API key terenkripsi, urutan prioritas model fallback, rasio gambar (`1536x1024` / `1024x1024`), catatan gaya global, serta tombol **Uji Koneksi 9Router** (`GET /models` read-only).
+  - Menambahkan tombol **Generate Gambar AI / Regenerate AI** satuan di form **Produk Platform Store** (`/admin/produk`), modal terbit **Supplier Lhie Store** (`/admin/settings/supplier`), dan modal **Program Reseller** (`/admin/reseller`), plus dialog **Gambar AI Massal** di `/admin/produk` dan `/admin/reseller` untuk mengisi produk tanpa thumbnail secara berurutan dengan pratinjau progres live dan langsung tersimpan ke database.
+- **Verifikasi lokal (6 Des 2026)**:
+  - Vitest: `3/3` suite, `32/32` tes lulus ([ai-product-image.test.ts](src/lib/__tests__/ai-product-image.test.ts) `6/6`, [reseller-auto-products.test.ts](src/lib/__tests__/reseller-auto-products.test.ts) `23/23`, [image-optimize.test.ts](src/lib/__tests__/image-optimize.test.ts) `3/3`), termasuk uji anti-SSRF, fallback multi-model, isolasi white-label reseller, RBAC fail-closed, dan guard bebas API key/em dash.
+  - ESLint `--quiet` (`0` error di seluruh 10 berkas), `tsc --noEmit` (`0` error, `TSC=0`), dan build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-03`, tanpa migrasi SQL baru).
+
 ### Admin Push Produk Reseller ke Marketplace, Monitoring Listing & Pesanan Reseller, serta Peringatan Dampak Harga Modal
 
 - **Migrasi SQL Aditif RPC Admin Reseller ([20261206053000_admin_reseller_push_and_marketplace_ops.sql](supabase/migrations/20261206053000_admin_reseller_push_and_marketplace_ops.sql))**:

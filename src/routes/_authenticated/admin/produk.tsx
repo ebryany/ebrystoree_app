@@ -2,7 +2,7 @@ import { cloneElement, isValidElement, useId, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileArchive, FolderTree, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { FileArchive, FolderTree, Pencil, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -63,6 +63,10 @@ import { ProductFilesDialog } from "@/components/admin/product-files-dialog";
 import { ProductVariantEditor } from "@/components/product/variant-editor";
 import { CategoryManagerDialog } from "@/components/admin/category-manager-dialog";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import {
+  AiProductImageAction,
+  BulkAiImageDialog,
+} from "@/components/admin/ai-product-image-control";
 import { formatRupiah } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin/produk")({
@@ -126,6 +130,8 @@ function AdminProduk() {
   const [filesTarget, setFilesTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [bulkAiOpen, setBulkAiOpen] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
 
   const fetchItems = useServerFn(listAdminProducts);
   const fetchCategories = useServerFn(listCategories);
@@ -230,6 +236,12 @@ function AdminProduk() {
               <FolderTree className="mr-1 size-4" aria-hidden="true" />
               Kategori
             </Button>
+            {canUpdate ? (
+              <Button size="sm" variant="outline" onClick={() => setBulkAiOpen(true)}>
+                <Sparkles className="mr-1 size-4" aria-hidden="true" />
+                Gambar AI Massal
+              </Button>
+            ) : null}
             {canCreate ? (
               <Button size="sm" onClick={() => setForm(emptyForm)}>
                 <Plus className="mr-1 size-4" aria-hidden="true" />
@@ -395,6 +407,13 @@ function AdminProduk() {
 
       <CategoryManagerDialog kind="product" open={categoryOpen} onOpenChange={setCategoryOpen} />
 
+      <BulkAiImageDialog
+        scope="platform"
+        open={bulkAiOpen}
+        onOpenChange={setBulkAiOpen}
+        onCompleted={() => void qc.invalidateQueries({ queryKey: ["admin-products"] })}
+      />
+
       <Dialog open={form !== null} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
@@ -462,6 +481,27 @@ function AdminProduk() {
                   folder="products"
                   value={form.thumbnailUrl}
                   onChange={(v) => setForm({ ...form, thumbnailUrl: v })}
+                />
+                <AiProductImageAction
+                  mode="platform"
+                  name={form.name}
+                  categoryName={
+                    productCategories.find((c: any) => c.id === form.categoryId)?.name ?? null
+                  }
+                  shortDescription={form.shortDescription}
+                  description={form.description}
+                  sellingPriceIdr={
+                    Number(form.discountPrice || form.price || 0) || null
+                  }
+                  originalPriceIdr={
+                    form.discountPrice ? Number(form.price || 0) || null : null
+                  }
+                  hasExistingImage={Boolean(form.thumbnailUrl.trim())}
+                  disabled={saveMutation.isPending}
+                  onBusyChange={setAiBusy}
+                  onGenerated={(url) =>
+                    setForm((prev) => (prev ? { ...prev, thumbnailUrl: url } : prev))
+                  }
                 />
               </FormSection>
 
@@ -549,8 +589,12 @@ function AdminProduk() {
             <Button variant="outline" onClick={() => setForm(null)}>
               Batal
             </Button>
-            <Button onClick={submit} disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Menyimpan…" : "Simpan produk"}
+            <Button onClick={submit} disabled={saveMutation.isPending || aiBusy}>
+              {aiBusy
+                ? "Membuat gambar AI..."
+                : saveMutation.isPending
+                  ? "Menyimpan…"
+                  : "Simpan produk"}
             </Button>
           </DialogFooter>
         </DialogContent>
