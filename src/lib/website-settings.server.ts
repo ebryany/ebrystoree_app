@@ -32,6 +32,7 @@ export function clearPublicSettingsCache() {
   publicInflight = null;
   clearServerCache("tx-settings");
   clearServerCache("sennpayy-cfg");
+  clearServerCache("digitalpedia-cfg");
 }
 
 /** Nilai publik (anon) — dipakai SSR header/footer/metadata/maintenance. */

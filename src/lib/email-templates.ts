@@ -350,11 +350,13 @@ export function emailRefundCompleted(d: RefundEmailData, recipientId: string): E
 /** 7. Top-Up Saldo berhasil masuk. */
 export function emailTopupPaid(d: TopupEmailData, recipientId: string): EmailContent {
   const providerLabel =
-    d.provider === "sennpayy"
-      ? "QRIS Otomatis (SennPayy)"
-      : d.provider === "manual"
-        ? "Transfer Manual"
-        : "QRIS Otomatis";
+    d.provider === "digitalpedia"
+      ? "QRIS Otomatis (DigitalPedia)"
+      : d.provider === "sennpayy"
+        ? "QRIS Otomatis (SennPayy)"
+        : d.provider === "manual"
+          ? "Transfer Manual"
+          : "QRIS Otomatis";
   const paidDate = formatShortDate(d.paidAt);
 
   const meta: EmailDetailRow[] = [

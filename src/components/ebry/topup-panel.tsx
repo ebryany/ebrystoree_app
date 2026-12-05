@@ -49,7 +49,7 @@ type Qris = {
   qrImageUrl?: string;
   uniqueCode?: number;
   isSandbox?: boolean;
-  provider?: "sumopod" | "sennpayy";
+  provider?: "sumopod" | "sennpayy" | "digitalpedia";
 };
 
 function useCountdown(target: string | null) {
@@ -102,6 +102,7 @@ export function TopupPanel({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [qrisAvailable, setQrisAvailable] = useState(false);
   const [sennpayyAvailable, setSennpayyAvailable] = useState(false);
+  const [digitalpediaAvailable, setDigitalpediaAvailable] = useState(false);
   const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
   const [methodId, setMethodId] = useState<string>("qris");
   const [manual, setManual] = useState<ManualTopup | null>(null);
@@ -117,11 +118,19 @@ export function TopupPanel({
       .then(([methods, pending]) => {
         if (!active) return;
         const hasSennpayy = Boolean((methods as { sennpayy?: boolean }).sennpayy);
+        const hasDigitalpedia = Boolean((methods as { digitalpedia?: boolean }).digitalpedia);
         setQrisAvailable(methods.qris);
         setSennpayyAvailable(hasSennpayy);
+        setDigitalpediaAvailable(hasDigitalpedia);
         setCustomMethods(methods.methods);
         setMethodId(
-          hasSennpayy ? "sennpayy" : methods.qris ? "qris" : (methods.methods[0]?.id ?? "qris"),
+          hasDigitalpedia
+            ? "digitalpedia"
+            : hasSennpayy
+              ? "sennpayy"
+              : methods.qris
+                ? "qris"
+                : (methods.methods[0]?.id ?? "qris"),
         );
         if (pending.topup) setManual(pending.topup);
         setMethodStatus("ready");
@@ -183,7 +192,12 @@ export function TopupPanel({
         setTopupNumber(null);
         await onPaid(receiptSnapshot);
       } else if (manualCheck) {
-        toast.info("Pembayaran belum terdeteksi. Coba lagi beberapa saat setelah membayar.");
+        const cd = (result as { cooldownSecondsLeft?: number }).cooldownSecondsLeft;
+        toast.info(
+          cd
+            ? `Pengecekan status DigitalPedia tersedia tiap 30 detik. Tunggu ${cd} detik lagi.`
+            : "Pembayaran belum terdeteksi. Coba lagi beberapa saat setelah membayar.",
+        );
       }
     },
     [check, onPaid, qris, topupId, topupNumber],
@@ -191,7 +205,8 @@ export function TopupPanel({
 
   useEffect(() => {
     if (!qris || !topupId) return;
-    const intervalMs = qris.provider === "sennpayy" ? 12_000 : 8_000;
+    const intervalMs =
+      qris.provider === "digitalpedia" ? 31_000 : qris.provider === "sennpayy" ? 12_000 : 8_000;
     const id = setInterval(() => void verify(false), intervalMs);
     return () => clearInterval(id);
   }, [qris, topupId, verify]);
@@ -201,14 +216,22 @@ export function TopupPanel({
     setCreating(true);
     setFailed(null);
     try {
-      if (methodId !== "qris" && methodId !== "sennpayy") {
+      if (methodId !== "qris" && methodId !== "sennpayy" && methodId !== "digitalpedia") {
         const result = await createManual({ data: { amount, methodId } });
         if (!result.ok) setFailed(result.error);
         else setManual(result.topup);
         return;
       }
       const result = await create({
-        data: { amount, provider: methodId === "sennpayy" ? "sennpayy" : "sumopod" },
+        data: {
+          amount,
+          provider:
+            methodId === "digitalpedia"
+              ? "digitalpedia"
+              : methodId === "sennpayy"
+                ? "sennpayy"
+                : "sumopod",
+        },
       });
       if (!result.ok) {
         setFailed(result.error);
@@ -242,15 +265,27 @@ export function TopupPanel({
     );
   }
 
-  const noMethod = !qrisAvailable && !sennpayyAvailable && customMethods.length === 0;
+  const noMethod =
+    !qrisAvailable && !sennpayyAvailable && !digitalpediaAvailable && customMethods.length === 0;
 
   // Susun daftar metode pembayaran 1-kolom standar marketplace (tanpa grid kartu ganjil)
   const methodOptions = [
+    ...(digitalpediaAvailable
+      ? [
+          {
+            id: "digitalpedia",
+            name: sennpayyAvailable ? "QRIS DigitalPedia" : "QRIS Otomatis",
+            sub: "Semua e-wallet & m-banking",
+            badge: "Instan" as const,
+            kind: "qris" as const,
+          },
+        ]
+      : []),
     ...(sennpayyAvailable
       ? [
           {
             id: "sennpayy",
-            name: "QRIS Otomatis",
+            name: digitalpediaAvailable ? "QRIS SennPayy" : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan" as const,
             kind: "qris" as const,
@@ -261,7 +296,7 @@ export function TopupPanel({
       ? [
           {
             id: "qris",
-            name: sennpayyAvailable ? "QRIS Cadangan" : "QRIS Otomatis",
+            name: sennpayyAvailable || digitalpediaAvailable ? "QRIS Cadangan" : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan" as const,
             kind: "qris" as const,

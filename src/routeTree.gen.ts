@@ -140,6 +140,7 @@ import { Route as AuthenticatedSellerProdukResellerRouteImport } from './routes/
 import { Route as ApiMobileV1SplatRouteImport } from './routes/api/mobile/v1/$'
 import { Route as ApiPublicAnalyticsTrackRouteImport } from './routes/api/public/analytics/track'
 import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/public/catalog-image.$'
+import { Route as ApiPublicJobsDigitalpediaReconcileRouteImport } from './routes/api/public/jobs/digitalpedia-reconcile'
 import { Route as ApiPublicJobsEmailDispatchRouteImport } from './routes/api/public/jobs/email-dispatch'
 import { Route as ApiPublicJobsLhieFulfillmentRouteImport } from './routes/api/public/jobs/lhie-fulfillment'
 import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/public/jobs/push-dispatch'
@@ -926,6 +927,12 @@ const ApiPublicCatalogImageSplatRoute =
     path: '/api/public/catalog-image/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsDigitalpediaReconcileRoute =
+  ApiPublicJobsDigitalpediaReconcileRouteImport.update({
+    id: '/api/public/jobs/digitalpedia-reconcile',
+    path: '/api/public/jobs/digitalpedia-reconcile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsEmailDispatchRoute =
   ApiPublicJobsEmailDispatchRouteImport.update({
     id: '/api/public/jobs/email-dispatch',
@@ -1375,6 +1382,7 @@ export interface FileRoutesByFullPath {
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
@@ -1557,6 +1565,7 @@ export interface FileRoutesByTo {
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
@@ -1751,6 +1760,7 @@ export interface FileRoutesById {
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
@@ -1945,6 +1955,7 @@ export interface FileRouteTypes {
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
+    | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
@@ -2127,6 +2138,7 @@ export interface FileRouteTypes {
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
+    | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
@@ -2320,6 +2332,7 @@ export interface FileRouteTypes {
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
+    | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
@@ -2433,6 +2446,7 @@ export interface RootRouteChildren {
   ApiMobileV1SplatRoute: typeof ApiMobileV1SplatRoute
   ApiPublicAnalyticsTrackRoute: typeof ApiPublicAnalyticsTrackRoute
   ApiPublicCatalogImageSplatRoute: typeof ApiPublicCatalogImageSplatRoute
+  ApiPublicJobsDigitalpediaReconcileRoute: typeof ApiPublicJobsDigitalpediaReconcileRoute
   ApiPublicJobsEmailDispatchRoute: typeof ApiPublicJobsEmailDispatchRoute
   ApiPublicJobsLhieFulfillmentRoute: typeof ApiPublicJobsLhieFulfillmentRoute
   ApiPublicJobsPushDispatchRoute: typeof ApiPublicJobsPushDispatchRoute
@@ -3371,6 +3385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCatalogImageSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/digitalpedia-reconcile': {
+      id: '/api/public/jobs/digitalpedia-reconcile'
+      path: '/api/public/jobs/digitalpedia-reconcile'
+      fullPath: '/api/public/jobs/digitalpedia-reconcile'
+      preLoaderRoute: typeof ApiPublicJobsDigitalpediaReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/email-dispatch': {
       id: '/api/public/jobs/email-dispatch'
       path: '/api/public/jobs/email-dispatch'
@@ -4248,6 +4269,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMobileV1SplatRoute: ApiMobileV1SplatRoute,
   ApiPublicAnalyticsTrackRoute: ApiPublicAnalyticsTrackRoute,
   ApiPublicCatalogImageSplatRoute: ApiPublicCatalogImageSplatRoute,
+  ApiPublicJobsDigitalpediaReconcileRoute:
+    ApiPublicJobsDigitalpediaReconcileRoute,
   ApiPublicJobsEmailDispatchRoute: ApiPublicJobsEmailDispatchRoute,
   ApiPublicJobsLhieFulfillmentRoute: ApiPublicJobsLhieFulfillmentRoute,
   ApiPublicJobsPushDispatchRoute: ApiPublicJobsPushDispatchRoute,

@@ -57,7 +57,13 @@ function resolvePaymentMethodLabel(
   if ((creditUsed ?? 0) > 0 && (amountDue ?? 0) <= 0) return "Saldo Ebrystore";
   const m = (method ?? "").toLowerCase();
   const p = (provider ?? "").toLowerCase();
-  if (m === "qris" || p === "sennpayy" || p === "shopeepay" || p === "sumopod") {
+  if (
+    m === "qris" ||
+    p === "digitalpedia" ||
+    p === "sennpayy" ||
+    p === "shopeepay" ||
+    p === "sumopod"
+  ) {
     return "QRIS Otomatis";
   }
   if (m === "manual_transfer" || p === "manual") return "Transfer Manual DANA";

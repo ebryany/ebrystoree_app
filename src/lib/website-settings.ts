@@ -871,6 +871,14 @@ export const SETTING_SECTIONS: SettingSection[] = [
         help: "Saklar utama pembayaran QRIS otomatis. Bila dimatikan, checkout hanya menawarkan transfer manual.",
       },
       {
+        key: "digitalpedia_enabled",
+        label: "QRIS (DigitalPedia) aktif",
+        type: "boolean",
+        default: false,
+        isPublic: true,
+        help: "Saklar utama payment gateway DigitalPedia H2H QRIS. Kredensial API Key diatur di panel DigitalPedia di atas.",
+      },
+      {
         key: "sennpayy_enabled",
         label: "QRIS (SennPayy) aktif",
         type: "boolean",

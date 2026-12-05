@@ -730,6 +730,229 @@ export const checkSennpayyPayment = createServerFn({ method: "POST" })
     return { ok: true as const, status: outcome.status };
   });
 
+/* DigitalPedia H2H QRIS */
+
+const DIGITALPEDIA_OFF = "QRIS DigitalPedia belum aktif. Gunakan metode pembayaran lain.";
+
+/** Membuat / mengambil invoice QRIS DigitalPedia H2H untuk pembayaran pesanan. */
+export const startDigitalpediaPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z.object({ paymentId: z.string().uuid(), refresh: z.boolean().optional() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const dp = await import("./digitalpedia.server");
+    const { loadPaymentMethods } = await import("./transaction.server");
+    const [cfg, methods] = await Promise.all([dp.loadDigitalpediaConfig(), loadPaymentMethods()]);
+    if (!cfg || !methods.digitalpedia) {
+      return { ok: false as const, unavailable: true, error: DIGITALPEDIA_OFF };
+    }
+
+    const limited = await enforceRateLimit(context.userId, "qris.create");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const { data: payment, error } = await (context as Ctx).supabase
+      .from("payments")
+      .select(
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id",
+      )
+      .eq("id", data.paymentId)
+      .eq("user_id", (context as Ctx).userId)
+      .maybeSingle();
+    if (error || !payment) return { ok: false as const, error: "Pembayaran tidak ditemukan." };
+    if (payment.status === "paid")
+      return { ok: false as const, error: "Pembayaran ini sudah lunas." };
+    if (!PAYABLE.includes(payment.status)) {
+      return { ok: false as const, error: "Status pembayaran tidak mengizinkan DigitalPedia." };
+    }
+
+    const { data: order } = await (context as Ctx).supabase
+      .from("orders")
+      .select("order_number, status, expired_at")
+      .eq("id", payment.order_id)
+      .maybeSingle();
+    if (order?.status !== "awaiting_payment") {
+      return { ok: false as const, error: "Pesanan tidak lagi menunggu pembayaran." };
+    }
+
+    const amount = Number(payment.expected_amount);
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount < dp.DIGITALPEDIA_MIN_AMOUNT ||
+      amount > dp.DIGITALPEDIA_MAX_AMOUNT
+    ) {
+      return {
+        ok: false as const,
+        error: "Nominal QRIS DigitalPedia harus antara Rp500 hingga Rp1.000.000.",
+      };
+    }
+
+    const deadlineIso = payment.expired_at ?? order.expired_at;
+    const deadlineMs = deadlineIso ? new Date(deadlineIso).getTime() : null;
+    if (deadlineMs !== null && deadlineMs <= Date.now() + 60_000) {
+      return { ok: false as const, error: "Batas waktu pembayaran sudah lewat." };
+    }
+
+    const existing = dp.parseStoredDigitalpedia(payment.qr_reference);
+    if (
+      !data.refresh &&
+      payment.status !== "rejected" &&
+      existing &&
+      existing.amount === amount &&
+      new Date(existing.expiredAt).getTime() > Date.now() + 60_000
+    ) {
+      return { ok: true as const, qris: toClientDigitalpedia(existing), payUrl: "" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { count } = await supabaseAdmin
+      .from("payment_events")
+      .select("id", { count: "exact", head: true })
+      .eq("provider", "digitalpedia")
+      .eq("payment_id", payment.id)
+      .eq("event_type", "deposit.issued");
+    if ((count ?? 0) >= 15) {
+      return {
+        ok: false as const,
+        error: "Terlalu banyak QRIS dibuat untuk tagihan ini. Hubungi admin.",
+      };
+    }
+
+    // Batalkan deposit pending lama lebih dulu agar tidak membebani kuota pending DigitalPedia (429).
+    if (existing?.depositId) {
+      await dp.cancelDigitalpediaDeposit(cfg, existing.depositId).catch(() => {});
+    }
+
+    const created = await dp.createDigitalpediaDeposit(cfg, amount);
+    if (!created.ok) {
+      return { ok: false as const, error: created.message };
+    }
+
+    const dep = created.deposit;
+    const prevRefs = existing?.references ?? [];
+    const nextRefs = Array.from(new Set([...prevRefs, dep.id]));
+    const stored: import("./digitalpedia.server").DigitalpediaStoredPayment = {
+      provider: "digitalpedia",
+      depositId: dep.id,
+      references: nextRefs,
+      amount: dep.amount,
+      fee: dep.fee,
+      uniqueCode: dep.uniqueCode,
+      totalPayment: dep.totalPayment,
+      total: dep.totalPayment,
+      payUrl: "",
+      qrImageUrl: sanitizeProviderPayUrl(dep.qrImageUrl),
+      expiredAt: dep.expiredAt,
+    };
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("payments")
+      .update({
+        ...(payment.status === "rejected" ? { status: "waiting_payment" } : {}),
+        provider: "digitalpedia",
+        method: "qris",
+        qr_reference: JSON.stringify(stored),
+        payment_url: "",
+        external_transaction_id: dep.id,
+      })
+      .eq("id", payment.id)
+      .eq("status", payment.status)
+      .eq("provider", payment.provider)
+      .eq("method", payment.method)
+      .eq("expected_amount", payment.expected_amount)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !updated) {
+      await dp.cancelDigitalpediaDeposit(cfg, dep.id).catch(() => {});
+      return {
+        ok: false as const,
+        error: "Status pembayaran berubah. Muat ulang pesanan sebelum melanjutkan.",
+      };
+    }
+
+    await dp.recordDigitalpediaEvent({
+      eventId: dp.digitalpediaIssuedEventId(dep.id),
+      paymentId: payment.id,
+      eventType: "deposit.issued",
+      status: "processed",
+      details: {
+        amount: dep.amount,
+        currency: "IDR",
+        providerTransactionId: dep.id,
+        paymentStatus: dep.status,
+        metadata: {
+          depositId: dep.id,
+          fee: dep.fee,
+          uniqueCode: dep.uniqueCode,
+          totalPayment: dep.totalPayment,
+        },
+      },
+    });
+
+    return { ok: true as const, qris: toClientDigitalpedia(stored), payUrl: "" };
+  });
+
+/** Cek status deposit DigitalPedia ke server DigitalPedia lalu lunasi bila terverifikasi. */
+export const checkDigitalpediaPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => z.object({ paymentId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { data: payment } = await (context as Ctx).supabase
+      .from("payments")
+      .select("id, payment_number, status, expected_amount, qr_reference, external_transaction_id")
+      .eq("id", data.paymentId)
+      .eq("user_id", (context as Ctx).userId)
+      .maybeSingle();
+    if (!payment) return { ok: false as const, error: "Pembayaran tidak ditemukan." };
+    if (payment.status === "paid") return { ok: true as const, status: "paid" as const };
+
+    const dp = await import("./digitalpedia.server");
+    const cfg = await dp.loadDigitalpediaConfig();
+    if (!cfg) return { ok: true as const, status: "unavailable" as const };
+
+    const limited = await enforceRateLimit(context.userId, "qris.check");
+    if (limited) return { ok: true as const, status: "pending" as const };
+
+    const outcome = await dp.verifyAndSettleDigitalpediaOrder(cfg, payment);
+    if (outcome.status === "failed") {
+      return {
+        ok: true as const,
+        status: "failed" as const,
+        message:
+          "Pembayaran terdeteksi tetapi tidak sesuai tagihan. Tim Ebrystore akan memeriksanya.",
+      };
+    }
+    if (outcome.status === "error") {
+      return { ok: true as const, status: "unavailable" as const };
+    }
+    return {
+      ok: true as const,
+      status: outcome.status,
+      ...(outcome.cooldownSecondsLeft
+        ? {
+            cooldownSecondsLeft: outcome.cooldownSecondsLeft,
+            message: `Pengecekan status DigitalPedia tersedia tiap 30 detik. Tunggu ${outcome.cooldownSecondsLeft} detik lagi.`,
+          }
+        : {}),
+    };
+  });
+
+function toClientDigitalpedia(
+  stored: import("./digitalpedia.server").DigitalpediaStoredPayment,
+) {
+  return {
+    payUrl: "",
+    qrImageUrl: stored.qrImageUrl || undefined,
+    amount: stored.amount,
+    fee: stored.fee,
+    uniqueCode: stored.uniqueCode,
+    total: stored.totalPayment,
+    expiredAt: stored.expiredAt,
+    reference: stored.depositId,
+  };
+}
+
 function toClientSennpayy(stored: import("./sennpayy.server").SennpayyStoredPayment) {
   return {
     payUrl: stored.payUrl,
@@ -775,8 +998,14 @@ function parseQr(value: string | null): StoredQris | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(value);
-    // Data QR milik provider lain (ShopeePay / SennPayy) bukan QR SumoPod.
-    if (parsed?.provider === "shopeepay" || parsed?.provider === "sennpayy") return null;
+    // Data QR milik provider lain (ShopeePay / SennPayy / DigitalPedia) bukan QR SumoPod.
+    if (
+      parsed?.provider === "shopeepay" ||
+      parsed?.provider === "sennpayy" ||
+      parsed?.provider === "digitalpedia"
+    ) {
+      return null;
+    }
     if (parsed && typeof parsed.payUrl === "string" && typeof parsed.expiredAt === "string")
       return parsed as StoredQris;
   } catch {

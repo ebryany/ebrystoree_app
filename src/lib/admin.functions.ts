@@ -226,6 +226,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
               .from("system_settings")
               .select("key, value")
               .in("key", [
+                "digitalpedia_enabled",
                 "sennpayy_enabled",
                 "payment_qris_enabled",
                 "smtp_host",
@@ -265,15 +266,23 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       }> = [];
 
       if (can("settings.website.view") || can("settings.view")) {
+        const digitalpediaOn =
+          settingsMap.get("digitalpedia_enabled") === true ||
+          settingsMap.get("digitalpedia_enabled") === "true" ||
+          Boolean(process.env.DIGITALPEDIA_API_KEY);
         const sennpayyOn =
           settingsMap.get("sennpayy_enabled") === true ||
           settingsMap.get("sennpayy_enabled") === "true" ||
           Boolean(process.env.SENNPAYY_API_KEY);
+        const activeGateways = [
+          ...(digitalpediaOn ? ["DigitalPedia"] : []),
+          ...(sennpayyOn ? ["SennPayy"] : []),
+        ];
         systemHealth.push({
           key: "gateway",
-          label: "SennPayy",
-          status: sennpayyOn ? "ok" : "muted",
-          detail: sennpayyOn ? "Aktif" : "Belum aktif",
+          label: activeGateways.length ? activeGateways.join(" & ") : "Payment Gateway",
+          status: activeGateways.length > 0 ? "ok" : "muted",
+          detail: activeGateways.length > 0 ? "Aktif" : "Belum aktif",
           to: "/admin/settings/website",
         });
 

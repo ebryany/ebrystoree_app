@@ -149,7 +149,9 @@ function DetailPesanan() {
   const sumopodEnabled = data.qrisAvailable === true;
   const shopeepayEnabled = data.shopeepayAvailable === true;
   const sennpayyEnabled = data.sennpayyAvailable === true;
+  const digitalpediaEnabled = data.digitalpediaAvailable === true;
   const enabledQrisProviders: readonly (readonly [QrisProvider, string])[] = [
+    ...(digitalpediaEnabled ? ([["digitalpedia", "QRIS DigitalPedia"]] as const) : []),
     ...(sennpayyEnabled ? ([["sennpayy", "QRIS SennPayy"]] as const) : []),
     ...(sumopodEnabled ? ([["sumopod", "QRIS"]] as const) : []),
     ...(shopeepayEnabled ? ([["shopeepay", "ShopeePay QRIS"]] as const) : []),
@@ -160,13 +162,15 @@ function DetailPesanan() {
   // Provider QRIS: pilihan pembeli, lalu provider yang sedang dipakai tagihan ini.
   const qrisProvider: QrisProvider = isProviderEnabled(qrisChoice)
     ? qrisChoice
-    : payment?.provider === "sennpayy" && sennpayyEnabled
-      ? "sennpayy"
-      : payment?.provider === "shopeepay" && shopeepayEnabled
-        ? "shopeepay"
-        : payment?.provider === "sumopod" && sumopodEnabled
-          ? "sumopod"
-          : (enabledQrisProviders[0]?.[0] ?? "sumopod");
+    : payment?.provider === "digitalpedia" && digitalpediaEnabled
+      ? "digitalpedia"
+      : payment?.provider === "sennpayy" && sennpayyEnabled
+        ? "sennpayy"
+        : payment?.provider === "shopeepay" && shopeepayEnabled
+          ? "shopeepay"
+          : payment?.provider === "sumopod" && sumopodEnabled
+            ? "sumopod"
+            : (enabledQrisProviders[0]?.[0] ?? "sumopod");
 
   const manualConfigured =
     manualEnabled &&

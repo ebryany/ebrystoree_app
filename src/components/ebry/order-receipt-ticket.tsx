@@ -51,6 +51,7 @@ function resolvePaymentMethodText(
   if ((creditUsed ?? 0) > 0 && (amountDue ?? 0) <= 0) return "Saldo Ebrystore";
   const m = (method ?? "").toLowerCase();
   const p = (provider ?? "").toLowerCase();
+  if (p === "digitalpedia") return "QRIS Otomatis (DigitalPedia)";
   if (p === "sennpayy") return "QRIS Otomatis (SennPayy)";
   if (p === "shopeepay") return "ShopeePay QRIS";
   if (m === "qris" || p === "sumopod") return "QRIS Otomatis";
@@ -634,11 +635,13 @@ export function TopUpReceiptTicket({
   onClose: () => void;
 }) {
   const methodLabel =
-    receipt.provider === "sennpayy"
-      ? "QRIS Otomatis (SennPayy)"
-      : receipt.provider === "manual"
-        ? "Transfer Manual"
-        : "QRIS Otomatis";
+    receipt.provider === "digitalpedia"
+      ? "QRIS Otomatis (DigitalPedia)"
+      : receipt.provider === "sennpayy"
+        ? "QRIS Otomatis (SennPayy)"
+        : receipt.provider === "manual"
+          ? "Transfer Manual"
+          : "QRIS Otomatis";
 
   function printTopupPdf() {
     if (typeof window === "undefined") return;

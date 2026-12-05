@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
 import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState, useCan } from "@/components/admin/admin-ui";
+import { DigitalpediaSettingsPanel } from "@/components/admin/digitalpedia-settings-panel";
 import { SennpayySettingsPanel } from "@/components/admin/sennpayy-settings-panel";
 import { DetailCard, formatDateTime } from "@/components/admin/tx-ui";
 import { Button } from "@/components/ui/button";
@@ -149,6 +150,7 @@ function AdminTransactionSettings() {
         </p>
       ) : null}
 
+      <DigitalpediaSettingsPanel />
       <SennpayySettingsPanel />
 
       {GROUPS.map((g) => {

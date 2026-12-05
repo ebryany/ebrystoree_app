@@ -27,13 +27,13 @@ export type CreditTopupQris = {
   qrImageUrl?: string;
   uniqueCode?: number;
   isSandbox?: boolean;
-  provider?: "sumopod" | "sennpayy";
+  provider?: "sumopod" | "sennpayy" | "digitalpedia";
 };
 
 type StoredTopupQris = CreditTopupQris & { providerPaymentId: string };
 
 /**
- * Buat permintaan isi saldo via QRIS otomatis (SumoPod atau SennPayy).
+ * Buat permintaan isi saldo via QRIS otomatis (DigitalPedia, SennPayy, atau SumoPod).
  *
  * Alur: RPC create_credit_topup (nominal server-authoritative, batas 10rb-1jt)
  * -> buat QRIS/invoice ke provider -> simpan qr_reference via RPC service-role
@@ -45,7 +45,7 @@ export const createCreditTopup = createServerFn({ method: "POST" })
     z
       .object({
         amount: z.number().int().min(MIN_AMOUNT).max(MAX_AMOUNT),
-        provider: z.enum(["sumopod", "sennpayy"]).optional(),
+        provider: z.enum(["sumopod", "sennpayy", "digitalpedia"]).optional(),
       })
       .parse(data),
   )
@@ -56,7 +56,95 @@ export const createCreditTopup = createServerFn({ method: "POST" })
     const { loadPaymentMethods } = await import("./transaction.server");
     const methods = await loadPaymentMethods();
     const chosenProvider =
-      data.provider ?? (methods.sennpayyTopup && !methods.qris ? "sennpayy" : "sumopod");
+      data.provider ??
+      (methods.digitalpediaTopup
+        ? "digitalpedia"
+        : methods.sennpayyTopup && !methods.qris
+          ? "sennpayy"
+          : "sumopod");
+
+    if (chosenProvider === "digitalpedia") {
+      const dp = await import("./digitalpedia.server");
+      const cfg = await dp.loadDigitalpediaConfig();
+      if (!cfg || !methods.digitalpediaTopup) {
+        return {
+          ok: false as const,
+          error: "Pembayaran isi saldo DigitalPedia sedang tidak aktif. Pilih metode lain.",
+        };
+      }
+
+      const { data: topup, error } = await (context as Ctx).supabase.rpc("create_credit_topup", {
+        _amount: data.amount,
+      });
+      if (error || !topup) {
+        const msg = error?.message ?? "";
+        if (msg.includes("AMOUNT_TOO_SMALL"))
+          return { ok: false as const, error: "Minimal isi saldo Rp10.000." };
+        if (msg.includes("AMOUNT_TOO_LARGE"))
+          return { ok: false as const, error: "Maksimal isi saldo Rp1.000.000." };
+        return { ok: false as const, error: "Isi saldo tidak dapat dibuat. Coba lagi." };
+      }
+
+      const created = await dp.createDigitalpediaDeposit(cfg, data.amount);
+      if (!created.ok) {
+        return {
+          ok: true as const,
+          topupNumber: String(topup.topup_number),
+          topupId: String(topup.id),
+          qris: null,
+          error: created.message,
+        };
+      }
+
+      const dep = created.deposit;
+      const safeQrUrl = sanitizeProviderPayUrl(dep.qrImageUrl);
+      const stored: import("./digitalpedia.server").DigitalpediaStoredPayment = {
+        provider: "digitalpedia",
+        depositId: dep.id,
+        references: [dep.id],
+        amount: dep.amount,
+        fee: dep.fee,
+        uniqueCode: dep.uniqueCode,
+        totalPayment: dep.totalPayment,
+        total: dep.totalPayment,
+        payUrl: "",
+        qrImageUrl: safeQrUrl,
+        expiredAt: dep.expiredAt,
+      };
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
+        _topup_id: topup.id,
+        _provider: "digitalpedia",
+        _provider_payment_id: dep.id,
+        _payment_url: "",
+        _qr_reference: JSON.stringify(stored),
+      });
+      if (attachError) {
+        console.error("[topup] attach digitalpedia gagal:", attachError.message);
+        await dp.cancelDigitalpediaDeposit(cfg, dep.id).catch(() => {});
+        return { ok: false as const, error: "QRIS dibuat namun gagal disimpan. Coba lagi." };
+      }
+
+      const clientQris: CreditTopupQris = {
+        payUrl: "",
+        amount: stored.amount,
+        fee: stored.fee,
+        total: stored.totalPayment,
+        expiredAt: stored.expiredAt,
+        ...(stored.qrImageUrl ? { qrImageUrl: stored.qrImageUrl } : {}),
+        uniqueCode: stored.uniqueCode,
+        provider: "digitalpedia",
+      };
+
+      return {
+        ok: true as const,
+        topupNumber: String(topup.topup_number),
+        topupId: String(topup.id),
+        qris: clientQris,
+        error: null,
+      };
+    }
 
     if (chosenProvider === "sennpayy") {
       const sp = await import("./sennpayy.server");
@@ -243,6 +331,28 @@ export const checkCreditTopup = createServerFn({ method: "POST" })
     const limited = await enforceRateLimit(context.userId, "qris.check");
     if (limited) return { ok: true as const, status: "waiting_payment" as const };
 
+    if (topup.provider === "digitalpedia") {
+      const dp = await import("./digitalpedia.server");
+      const cfg = await dp.loadDigitalpediaConfig();
+      if (!cfg) {
+        return { ok: false as const, error: "Pembayaran DigitalPedia belum dikonfigurasi." };
+      }
+      const outcome = await dp.verifyAndSettleDigitalpediaTopup(cfg, topup);
+      if (outcome.status === "paid") return { ok: true as const, status: "paid" as const };
+      if (outcome.status === "failed") {
+        return {
+          ok: false as const,
+          error: "Nominal pembayaran tidak sesuai tagihan isi saldo. Hubungi admin.",
+        };
+      }
+      if (outcome.status === "expired") return { ok: true as const, status: "expired" as const };
+      return {
+        ok: true as const,
+        status: "waiting_payment" as const,
+        ...(outcome.cooldownSecondsLeft ? { cooldownSecondsLeft: outcome.cooldownSecondsLeft } : {}),
+      };
+    }
+
     if (topup.provider === "sennpayy") {
       const sp = await import("./sennpayy.server");
       const cfg = await sp.loadSennpayyConfig();
@@ -316,7 +426,7 @@ function parseTopupQr(value: string | null): StoredTopupQris | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(value);
-    if (parsed?.provider === "sennpayy") return null;
+    if (parsed?.provider === "sennpayy" || parsed?.provider === "digitalpedia") return null;
     if (parsed && typeof parsed.payUrl === "string" && typeof parsed.expiredAt === "string")
       return parsed as StoredTopupQris;
   } catch {

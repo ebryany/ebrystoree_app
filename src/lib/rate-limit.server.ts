@@ -51,6 +51,7 @@ const DEFAULT_POLICIES = {
   "catalog.public": { limit: 120, windowSeconds: 60 },
   "email.test": { limit: 5, windowSeconds: 300 },
   "sennpayy.test": { limit: 10, windowSeconds: 300 },
+  "digitalpedia.test": { limit: 8, windowSeconds: 300 },
   "seo.audit": { limit: 3, windowSeconds: 300 },
   "security.route_report": { limit: 20, windowSeconds: 60 },
   "promo.ai.generate": { limit: 30, windowSeconds: 3600 },

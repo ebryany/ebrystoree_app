@@ -298,10 +298,16 @@ function QuickCheckoutSheetBody({
 
   useEffect(() => {
     if (!orderData) return;
-    if (orderData.sennpayyAvailable) setQrisProvider("sennpayy");
+    if (orderData.digitalpediaAvailable) setQrisProvider("digitalpedia");
+    else if (orderData.sennpayyAvailable) setQrisProvider("sennpayy");
     else if (orderData.shopeepayAvailable) setQrisProvider("shopeepay");
     else if (orderData.qrisAvailable) setQrisProvider("sumopod");
-  }, [orderData?.sennpayyAvailable, orderData?.shopeepayAvailable, orderData?.qrisAvailable]);
+  }, [
+    orderData?.digitalpediaAvailable,
+    orderData?.sennpayyAvailable,
+    orderData?.shopeepayAvailable,
+    orderData?.qrisAvailable,
+  ]);
 
   const isSettled =
     Boolean(activeOrder) &&
@@ -695,12 +701,16 @@ function QuickCheckoutSheetBody({
               ) : null}
 
               {activePayment &&
-              (orderData?.sennpayyAvailable ||
+              (orderData?.digitalpediaAvailable ||
+                orderData?.sennpayyAvailable ||
                 orderData?.shopeepayAvailable ||
                 orderData?.qrisAvailable) ? (
                 <div className="space-y-2.5">
                   {(() => {
                     const providers: readonly (readonly [QrisProvider, string])[] = [
+                      ...(orderData?.digitalpediaAvailable
+                        ? ([["digitalpedia", "QRIS DigitalPedia"]] as const)
+                        : []),
                       ...(orderData?.sennpayyAvailable
                         ? ([["sennpayy", "QRIS SennPayy"]] as const)
                         : []),

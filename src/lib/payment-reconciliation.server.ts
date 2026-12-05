@@ -28,6 +28,14 @@ export async function cancelActiveGatewayQrForPayment(
       if (cfg && invoiceId) {
         await sp.cancelSennpayyInvoice(cfg, invoiceId).catch(() => {});
       }
+    } else if (payment.provider === "digitalpedia") {
+      const dp = await import("./digitalpedia.server");
+      const cfg = await dp.loadDigitalpediaConfig();
+      const stored = dp.parseStoredDigitalpedia(payment.qr_reference ?? null);
+      const depositId = stored?.depositId ?? payment.external_transaction_id ?? null;
+      if (cfg && depositId) {
+        await dp.cancelDigitalpediaDeposit(cfg, depositId).catch(() => {});
+      }
     }
   } catch (err) {
     console.error("[payment-reconcile] gagal membatalkan QR provider:", (err as Error)?.message);

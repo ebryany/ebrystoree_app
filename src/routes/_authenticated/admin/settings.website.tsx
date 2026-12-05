@@ -20,6 +20,7 @@ import { BannerSlidesEditor } from "@/components/admin/banner-slides-editor";
 import { EmailHealthPanel } from "@/components/admin/email-health-panel";
 import { NavEditor } from "@/components/admin/nav-editor";
 import { PaymentMethodsEditor } from "@/components/admin/payment-methods-editor";
+import { DigitalpediaSettingsPanel } from "@/components/admin/digitalpedia-settings-panel";
 import { SennpayySettingsPanel } from "@/components/admin/sennpayy-settings-panel";
 import type { CustomPaymentMethod } from "@/lib/payment-methods";
 import { SettingsPreview } from "@/components/admin/settings-preview";
@@ -645,9 +646,10 @@ function WebsiteSettingsPage() {
               </div>
             ) : null}
 
-            {/* Panel khusus: konfigurasi payment gateway SennPayy (terenkripsi AES-256-GCM). */}
+            {/* Panel khusus: konfigurasi payment gateway QRIS (terenkripsi AES-256-GCM). */}
             {section.id === "transaksi" ? (
-              <div className="mb-6">
+              <div className="mb-6 space-y-4">
+                <DigitalpediaSettingsPanel />
                 <SennpayySettingsPanel />
               </div>
             ) : null}

@@ -155,6 +155,8 @@ export type PaymentMethods = {
   shopeepay: boolean;
   sennpayy: boolean;
   sennpayyTopup: boolean;
+  digitalpedia: boolean;
+  digitalpediaTopup: boolean;
 };
 
 function resolveEnabled(map: Map<string, unknown>, canonical: string, aliases: string[]): boolean {
@@ -181,18 +183,31 @@ export async function loadPaymentMethods(): Promise<PaymentMethods> {
         "feature_manual_payment",
         "shopeepay_enabled",
         "sennpayy_enabled",
+        "digitalpedia_enabled",
       ]);
 
     const map = new Map<string, unknown>((data ?? []).map((r: any) => [r.key, r.value]));
-    const [{ sumopodConfig }, { shopeepayConfig }, { loadSennpayyConfig }] = await Promise.all([
+    const [
+      { sumopodConfig },
+      { shopeepayConfig },
+      { loadSennpayyConfig },
+      { loadDigitalpediaConfig },
+    ] = await Promise.all([
       import("./sumopod.server"),
       import("./shopeepay.server"),
       import("./sennpayy.server"),
+      import("./digitalpedia.server"),
     ]);
-    const sennpayyCfg = await loadSennpayyConfig();
+    const [sennpayyCfg, digitalpediaCfg] = await Promise.all([
+      loadSennpayyConfig(),
+      loadDigitalpediaConfig(),
+    ]);
     const sennpayyActive =
       Boolean(sennpayyCfg && sennpayyCfg.apiKey && sennpayyCfg.enabled) &&
       map.get("sennpayy_enabled") !== false;
+    const digitalpediaActive =
+      Boolean(digitalpediaCfg && digitalpediaCfg.apiKey && digitalpediaCfg.enabled) &&
+      map.get("digitalpedia_enabled") !== false;
 
     return {
       // QRIS juga butuh kredensial provider; tanpa itu saklar tidak ada artinya.
@@ -205,6 +220,8 @@ export async function loadPaymentMethods(): Promise<PaymentMethods> {
       shopeepay: Boolean(shopeepayConfig()) && map.get("shopeepay_enabled") !== false,
       sennpayy: sennpayyActive,
       sennpayyTopup: sennpayyActive && Boolean(sennpayyCfg?.topupEnabled),
+      digitalpedia: digitalpediaActive,
+      digitalpediaTopup: digitalpediaActive && Boolean(digitalpediaCfg?.topupEnabled),
     };
   };
   if (skipTxCache()) return fetchMethods();

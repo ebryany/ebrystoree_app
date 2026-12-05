@@ -8,7 +8,7 @@ export async function settleCreditTopup(
   topupId: string,
   providerRef: string,
   paidAmount: number,
-  provider: "sumopod" | "sennpayy" = "sumopod",
+  provider: "sumopod" | "sennpayy" | "digitalpedia" = "sumopod",
 ): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("settle_credit_topup", {

@@ -187,7 +187,13 @@ function parseSumopodQr(value: string | null): StoredQris | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(value);
-    if (parsed?.provider === "shopeepay" || parsed?.provider === "sennpayy") return null;
+    if (
+      parsed?.provider === "shopeepay" ||
+      parsed?.provider === "sennpayy" ||
+      parsed?.provider === "digitalpedia"
+    ) {
+      return null;
+    }
     if (parsed && typeof parsed.payUrl === "string" && typeof parsed.expiredAt === "string") {
       return parsed as StoredQris;
     }
@@ -379,7 +385,15 @@ export async function handleMobileCommerceRoute(
         !process.env.SUPABASE_URL ||
         !process.env.SUPABASE_SERVICE_ROLE_KEY
       ) {
-        return { qris: false, manual: true, shopeepay: false, sennpayy: false, sennpayyTopup: false };
+        return {
+          qris: false,
+          manual: true,
+          shopeepay: false,
+          sennpayy: false,
+          sennpayyTopup: false,
+          digitalpedia: false,
+          digitalpediaTopup: false,
+        };
       }
       const { loadPaymentMethods } = await import("./transaction.server");
       return loadPaymentMethods().catch(() => ({
@@ -388,6 +402,8 @@ export async function handleMobileCommerceRoute(
         shopeepay: false,
         sennpayy: false,
         sennpayyTopup: false,
+        digitalpedia: false,
+        digitalpediaTopup: false,
       }));
     };
 

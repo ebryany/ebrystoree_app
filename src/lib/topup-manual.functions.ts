@@ -39,13 +39,18 @@ async function loadTopupMethods(): Promise<{ methods: CustomPaymentMethod[]; dea
   };
 }
 
-/** Daftar metode top up untuk pengguna login: QRIS otomatis (SumoPod / SennPayy) + metode custom. */
+/** Daftar metode top up untuk pengguna login: QRIS otomatis (SumoPod / SennPayy / DigitalPedia) + metode custom. */
 export const listTopupMethods = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
     const { loadPaymentMethods } = await import("./transaction.server");
     const [{ methods }, flags] = await Promise.all([loadTopupMethods(), loadPaymentMethods()]);
-    return { qris: flags.qris, sennpayy: flags.sennpayyTopup, methods };
+    return {
+      qris: flags.qris,
+      sennpayy: flags.sennpayyTopup,
+      digitalpedia: flags.digitalpediaTopup,
+      methods,
+    };
   });
 
 /** Buat top up dengan metode transfer custom. Nominal divalidasi RPC (10rb-1jt). */
