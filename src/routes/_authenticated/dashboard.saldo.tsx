@@ -6,8 +6,7 @@ import { ArrowDownLeft, ArrowUpRight, Info, Wallet } from "lucide-react";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { BankListRow, InlineEmpty } from "@/components/ebry/cards";
-import { TopUpReceiptTicket, type TopUpReceiptData } from "@/components/ebry/order-receipt-ticket";
-import { TopupPanel } from "@/components/ebry/topup-panel";
+import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { useSession } from "@/hooks/use-session";
@@ -46,7 +45,6 @@ function SaldoSaya() {
     queryFn: () => fetchCredit({}),
   });
   const [showTopup, setShowTopup] = useState(false);
-  const [topupReceipt, setTopupReceipt] = useState<TopUpReceiptData | null>(null);
 
   const { user } = useSession();
   useRealtimeRefresh({
@@ -95,14 +93,11 @@ function SaldoSaya() {
                 <Button
                   type="button"
                   size="sm"
-                  variant={showTopup ? "outline" : "default"}
-                  className="min-h-11 px-4 font-semibold"
-                  onClick={() => setShowTopup((v) => !v)}
-                  aria-expanded={showTopup}
-                  aria-controls="panel-isi-saldo"
+                  className="min-h-11 rounded-full px-5 font-semibold"
+                  onClick={() => setShowTopup(true)}
                 >
                   <Wallet className="mr-1.5 size-4" aria-hidden="true" />
-                  {showTopup ? "Tutup panel" : "Isi Saldo"}
+                  Isi Saldo
                 </Button>
                 <Button asChild variant="outline" size="sm" className="min-h-11 px-4">
                   <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
@@ -112,31 +107,14 @@ function SaldoSaya() {
               </div>
             </div>
 
-            {showTopup ? (
-              <div id="panel-isi-saldo" className="mt-6 border-t border-border/80 pt-6">
-                <TopupPanel
-                  onPaid={async (receipt) => {
-                    setShowTopup(false);
-                    const updated = await refetch();
-                    if (receipt) {
-                      setTopupReceipt({
-                        ...receipt,
-                        balanceAfter: updated.data?.balance ?? balance + receipt.amount,
-                      });
-                    }
-                  }}
-                />
-              </div>
-            ) : null}
-
-            {topupReceipt ? (
-              <div className="mt-6">
-                <TopUpReceiptTicket
-                  receipt={topupReceipt}
-                  onClose={() => setTopupReceipt(null)}
-                />
-              </div>
-            ) : null}
+            <TopupBottomSheet
+              open={showTopup}
+              onOpenChange={setShowTopup}
+              balance={balance}
+              onPaid={async () => {
+                await refetch();
+              }}
+            />
 
             <p className="mt-6 flex items-start gap-2 border-l-2 border-primary/40 pl-3.5 text-xs leading-relaxed text-muted-foreground">
               <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />

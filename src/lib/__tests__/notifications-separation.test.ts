@@ -171,6 +171,34 @@ describe("Kontrak aksesibilitas & keamanan notifikasi terpisah", () => {
     expect(ticketSrc).toContain("noopener,noreferrer");
     expect(orderDetailSrc).toContain("<OrderReceiptTicket");
     expect(quickCheckoutSrc).toContain("<OrderReceiptTicket");
-    expect(saldoSrc).toContain("<TopUpReceiptTicket");
+    expect(saldoSrc).toContain("<TopupBottomSheet");
+  });
+
+  it("menerapkan TopupBottomSheet native <dialog> bottom-to-top standar marketplace tanpa AI slop", () => {
+    const sheetSrc = readFileSync("src/components/ebry/topup-sheet-dialog.tsx", "utf8");
+    const panelSrc = readFileSync("src/components/ebry/topup-panel.tsx", "utf8");
+    const utilitySrc = readFileSync("src/components/threads/teras-utility-strip.tsx", "utf8");
+    const profileSrc = readFileSync("src/components/threads/threads-profile-view.tsx", "utf8");
+    const rightRailSrc = readFileSync("src/components/threads/threads-right-rail.tsx", "utf8");
+
+    expect(sheetSrc).toContain("<dialog");
+    expect(sheetSrc).toContain("dialog.showModal()");
+    expect(sheetSrc).toContain('closedby: "any"');
+    expect(sheetSrc).toContain("getBoundingClientRect()");
+    expect(sheetSrc).toContain('returnValue = ""');
+    expect(sheetSrc).toContain("data-closing");
+    expect(sheetSrc).toContain("ebry-bottom-sheet-dialog");
+    expect(sheetSrc).not.toContain('role="dialog"');
+    expect(sheetSrc).not.toContain("aria-modal");
+    expect(sheetSrc).not.toContain("\u2014");
+
+    expect(panelSrc).toContain('role="radiogroup"');
+    expect(panelSrc).toContain('role="radio"');
+    expect(panelSrc).toContain("rounded-full");
+    expect(panelSrc).not.toContain("\u2014");
+
+    expect(utilitySrc).toContain("ebry-bottom-sheet-dialog");
+    expect(profileSrc).toContain("<TopupBottomSheet");
+    expect(rightRailSrc).toContain("<TopupBottomSheet");
   });
 });

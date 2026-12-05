@@ -23,14 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { TopupPanel } from "@/components/ebry/topup-panel";
+import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
 import { pushSocialToast } from "./social-toast";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { formatRupiah } from "@/lib/format";
@@ -1074,24 +1067,16 @@ export function ThreadsProfileView({
         </>
       ) : null}
 
-      {/* Topup Dialog (own profile) */}
+      {/* Topup Bottom Sheet (own profile) */}
       {creator.isSelf ? (
-        <Dialog open={topupOpen} onOpenChange={setTopupOpen}>
-          <DialogContent className="max-w-md rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="font-display text-base">Isi Saldo Ebrystore</DialogTitle>
-              <DialogDescription className="text-xs">
-                Top up saldo instan untuk checkout produk digital dan jasa.
-              </DialogDescription>
-            </DialogHeader>
-            <TopupPanel
-              onPaid={() => {
-                void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
-                setTopupOpen(false);
-              }}
-            />
-          </DialogContent>
-        </Dialog>
+        <TopupBottomSheet
+          open={topupOpen}
+          onOpenChange={setTopupOpen}
+          balance={creditQ.data?.balance ?? 0}
+          onPaid={() => {
+            void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
+          }}
+        />
       ) : null}
 
       {/* Composer Modal */}

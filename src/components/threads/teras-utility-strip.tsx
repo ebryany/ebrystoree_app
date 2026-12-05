@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Package, Plus, ReceiptText, Wallet, X } from "lucide-react";
 
+import { TopUpReceiptTicket, type TopUpReceiptData } from "@/components/ebry/order-receipt-ticket";
 import { TopupPanel } from "@/components/ebry/topup-panel";
 import { formatRupiah } from "@/lib/format";
 import { getCustomerSummary, getMyCredit } from "@/lib/orders.functions";
@@ -15,6 +16,7 @@ import { getCustomerSummary, getMyCredit } from "@/lib/orders.functions";
 export function TerasUtilityStrip() {
   const queryClient = useQueryClient();
   const [topupOpen, setTopupOpen] = useState(false);
+  const [topupReceipt, setTopupReceipt] = useState<TopUpReceiptData | null>(null);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
 
@@ -142,42 +144,69 @@ export function TerasUtilityStrip() {
         {...({ closedby: "any" } as Record<string, string>)}
         onClose={() => {
           if (dialogRef.current) dialogRef.current.returnValue = "";
+          setTopupReceipt(null);
           setTopupOpen(false);
         }}
-        className="teras-sheet-dialog mx-auto mb-0 mt-auto w-full max-w-[28rem] max-h-[88dvh] overflow-y-auto rounded-t-[28px] border border-border/85 bg-card p-0 text-foreground shadow-[var(--elev-3)] sm:m-auto sm:w-[min(100dvw-1.5rem,28rem)] sm:rounded-[28px]"
+        className="ebry-bottom-sheet-dialog fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 mt-auto w-full max-w-[460px] max-h-[90dvh] overflow-y-auto rounded-t-[30px] border-x border-t border-border/80 bg-card p-0 text-foreground shadow-[0_-14px_48px_rgba(15,23,42,0.16)]"
       >
         {topupOpen ? (
-          <div>
-            <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
-              <span className="h-1 w-10 rounded-full bg-border" />
+          <div className="relative px-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-3.5 sm:px-6">
+            <div className="flex items-center justify-center gap-1 pb-2" aria-hidden="true">
+              <span className="h-1 w-2.5 rounded-full bg-primary/45" />
+              <span className="h-1 w-2.5 rounded-full bg-primary/45" />
+              <span className="h-1 w-2.5 rounded-full bg-primary/45" />
+              <span className="h-1 w-2.5 rounded-full bg-primary/45" />
             </div>
-            <div className="flex items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
-              <div>
-                <h1 id={titleId} className="font-display text-base font-semibold text-foreground">
-                  Isi Saldo Ebrystore
+
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Tutup panel isi saldo"
+              className="ios-press absolute right-4 top-3.5 grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+
+            {topupReceipt ? (
+              <div className="pt-2">
+                <h1 id={titleId} className="sr-only">
+                  Top-up Saldo Berhasil
                 </h1>
-                <p className="text-xs text-muted-foreground">
-                  Saldo saat ini:{" "}
-                  <strong className="tabular-nums text-foreground">{formatRupiah(balance)}</strong>
-                </p>
+                <TopUpReceiptTicket
+                  receipt={topupReceipt}
+                  onClose={() => dialogRef.current?.close()}
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => dialogRef.current?.close()}
-                aria-label="Tutup panel isi saldo"
-                className="ios-press grid size-9 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
-              <TopupPanel
-                onPaid={() => {
-                  void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
-                  setTopupOpen(false);
-                }}
-              />
-            </div>
+            ) : (
+              <>
+                <div className="px-6 pb-5 pt-2 text-center">
+                  <h1
+                    id={titleId}
+                    className="font-display text-[21px] font-bold tracking-[-0.025em] text-foreground"
+                  >
+                    Isi Saldo Ebrystore
+                  </h1>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Saldo aktif saat ini{" "}
+                    <strong className="font-semibold tabular-nums text-foreground">
+                      {formatRupiah(balance)}
+                    </strong>
+                  </p>
+                </div>
+
+                <TopupPanel
+                  onCancel={() => dialogRef.current?.close()}
+                  onPaid={(receipt) => {
+                    void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
+                    if (receipt) {
+                      setTopupReceipt({ ...receipt, balanceAfter: balance + receipt.amount });
+                    } else {
+                      dialogRef.current?.close();
+                    }
+                  }}
+                />
+              </>
+            )}
           </div>
         ) : null}
       </dialog>

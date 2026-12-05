@@ -1,13 +1,22 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, ExternalLink, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Landmark,
+  Loader2,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import QRCode from "qrcode";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { formatRupiah } from "@/lib/format";
-import { safeExternalHref } from "@/lib/utils";
+import { cn, safeExternalHref } from "@/lib/utils";
 import { checkCreditTopup, createCreditTopup } from "@/lib/credit-topup.functions";
 import {
   createManualTopup,
@@ -18,22 +27,15 @@ import { ManualTopupInstructions, type ManualTopup } from "@/components/ebry/top
 import type { TopUpReceiptData } from "@/components/ebry/order-receipt-ticket";
 import type { CustomPaymentMethod } from "@/lib/payment-methods";
 
-/**
- * Panel isi saldo Ebrystore via QRIS.
- *
- * Keputusan desain dan alasannya:
- * - Nominal dipilih dari preset atau diisi manual; server memvalidasi ulang
- *   batas 10rb-1jt (create_credit_topup), jadi klien bukan sumber kebenaran.
- * - QR dibuat sekali per permintaan (createCreditTopup langsung mengembalikan
- *   payload QRIS); "Buat ulang" membuat permintaan baru, bukan memutar ulang
- *   kode lama yang mungkin sudah kedaluwarsa.
- * - Status dicek otomatis tiap 8 detik selagi menunggu; tombol manual tetap
- *   ada supaya pengguna tidak menunggu buta.
- * - Bila QRIS belum dikonfigurasi di server, pesannya jujur dan panel tidak
- *   menampilkan QR kosong.
- */
+const PRESETS = [
+  { amount: 10_000, short: "10rb" },
+  { amount: 25_000, short: "25rb" },
+  { amount: 50_000, short: "50rb" },
+  { amount: 100_000, short: "100rb" },
+  { amount: 250_000, short: "250rb" },
+  { amount: 500_000, short: "500rb" },
+] as const;
 
-const PRESETS = [10_000, 25_000, 50_000, 100_000] as const;
 const MIN_AMOUNT = 10_000;
 const MAX_AMOUNT = 1_000_000;
 
@@ -63,17 +65,27 @@ function useCountdown(target: string | null) {
   return left;
 }
 
+function formatNumericInput(rawDigits: string): string {
+  const digits = rawDigits.replace(/[^\d]/g, "").slice(0, 7);
+  if (!digits) return "";
+  return Number(digits).toLocaleString("id-ID");
+}
+
 export function TopupPanel({
   onPaid,
+  onCancel,
+  cancelLabel = "Nanti saja",
 }: {
   onPaid: (receipt?: TopUpReceiptData) => void | Promise<void>;
+  /** Tombol sekunder pill penuh (dipakai saat tampil di Bottom Sheet agar senada dengan ritme dual-pill). */
+  onCancel?: () => void;
+  cancelLabel?: string;
 }) {
   const create = useServerFn(createCreditTopup);
   const check = useServerFn(checkCreditTopup);
   const amountInputId = useId();
 
-  const [selected, setSelected] = useState<number>(25_000);
-  const [custom, setCustom] = useState("");
+  const [amountInput, setAmountInput] = useState<string>("25.000");
   const [creating, setCreating] = useState(false);
   const [checking, setChecking] = useState(false);
   const [topupId, setTopupId] = useState<string | null>(null);
@@ -83,7 +95,6 @@ export function TopupPanel({
   const [qrImageFailed, setQrImageFailed] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
-  // Multi metode: "qris" atau id metode custom dari Pengaturan Website.
   const fetchMethods = useServerFn(listTopupMethods);
   const fetchPending = useServerFn(getPendingManualTopup);
   const createManual = useServerFn(createManualTopup);
@@ -94,6 +105,11 @@ export function TopupPanel({
   const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
   const [methodId, setMethodId] = useState<string>("qris");
   const [manual, setManual] = useState<ManualTopup | null>(null);
+
+  const activeAmount = Number(amountInput.replace(/[^\d]/g, "")) || 0;
+  const amountValid = activeAmount >= MIN_AMOUNT && activeAmount <= MAX_AMOUNT;
+  const amountTooLow = activeAmount > 0 && activeAmount < MIN_AMOUNT;
+  const amountTooHigh = activeAmount > MAX_AMOUNT;
 
   useEffect(() => {
     let active = true;
@@ -138,17 +154,17 @@ export function TopupPanel({
   }, [qris?.qrString]);
 
   const verify = useCallback(
-    async (manual: boolean) => {
+    async (manualCheck: boolean) => {
       if (!topupId) return;
       setChecking(true);
       const result = await check({ data: { topupId } }).catch(() => null);
       setChecking(false);
       if (!result) {
-        if (manual) toast.error("Status pembayaran gagal dicek. Coba lagi.");
+        if (manualCheck) toast.error("Status pembayaran gagal dicek. Coba lagi.");
         return;
       }
       if (!result.ok) {
-        if (manual) toast.error(result.error);
+        if (manualCheck) toast.error(result.error);
         return;
       }
       if (result.status === "paid") {
@@ -166,7 +182,7 @@ export function TopupPanel({
         setTopupId(null);
         setTopupNumber(null);
         await onPaid(receiptSnapshot);
-      } else if (manual) {
+      } else if (manualCheck) {
         toast.info("Pembayaran belum terdeteksi. Coba lagi beberapa saat setelah membayar.");
       }
     },
@@ -212,8 +228,6 @@ export function TopupPanel({
   const expired = qris ? Date.parse(qris.expiredAt) <= Date.now() : false;
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
-  const customValue = Number(custom.replace(/[^\d]/g, ""));
-  const customValid = customValue >= MIN_AMOUNT && customValue <= MAX_AMOUNT;
 
   if (manual) {
     return (
@@ -230,180 +244,302 @@ export function TopupPanel({
 
   const noMethod = !qrisAvailable && !sennpayyAvailable && customMethods.length === 0;
 
-  // Belum ada permintaan aktif: tampilkan pilihan nominal.
+  // Susun daftar metode pembayaran 1-kolom standar marketplace (tanpa grid kartu ganjil)
+  const methodOptions = [
+    ...(sennpayyAvailable
+      ? [
+          {
+            id: "sennpayy",
+            name: "QRIS Otomatis",
+            sub: "Semua e-wallet & m-banking",
+            badge: "Instan" as const,
+            kind: "qris" as const,
+          },
+        ]
+      : []),
+    ...(qrisAvailable
+      ? [
+          {
+            id: "qris",
+            name: sennpayyAvailable ? "QRIS Cadangan" : "QRIS Otomatis",
+            sub: "Semua e-wallet & m-banking",
+            badge: "Instan" as const,
+            kind: "qris" as const,
+          },
+        ]
+      : []),
+    ...customMethods.map((m) => ({
+      id: m.id,
+      name: m.name,
+      sub: m.type === "bank" ? "Transfer bank · verifikasi admin" : "Transfer e-wallet · verifikasi admin",
+      badge: "Manual" as const,
+      kind: m.type === "bank" ? ("bank" as const) : ("ewallet" as const),
+    })),
+  ];
+
+  // Tahap 1: Pilih Nominal & Metode Pembayaran
   if (!qris) {
     return (
-      <div className="@container/topup min-w-0 space-y-4">
-        <fieldset disabled={creating}>
-          <legend className="text-sm font-semibold text-foreground">Metode pembayaran</legend>
+      <div className="@container/topup min-w-0 space-y-5">
+        {/* Blok Nominal Hero + Preset Chips */}
+        <fieldset disabled={creating} className="space-y-3">
+          <legend className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            Nominal isi saldo
+          </legend>
+
+          <label
+            htmlFor={amountInputId}
+            className={cn(
+              "flex items-center gap-2 rounded-2xl border bg-surface/55 px-4 py-3 transition-colors focus-within:border-primary focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15",
+              amountTooLow || amountTooHigh ? "border-destructive/60" : "border-border/80",
+            )}
+          >
+            <span className="font-display text-lg font-bold text-muted-foreground select-none">
+              Rp
+            </span>
+            <input
+              id={amountInputId}
+              aria-describedby={`${amountInputId}-limits`}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="25.000"
+              value={amountInput}
+              disabled={creating}
+              onChange={(event) => setAmountInput(formatNumericInput(event.target.value))}
+              className="min-w-0 flex-1 bg-transparent font-display text-[24px] font-bold tracking-[-0.025em] tabular-nums text-foreground outline-none placeholder:text-muted-foreground/45"
+            />
+          </label>
+
+          <div className="grid grid-cols-3 gap-2">
+            {PRESETS.map((preset) => {
+              const selected = activeAmount === preset.amount;
+              return (
+                <button
+                  key={preset.amount}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setAmountInput(preset.amount.toLocaleString("id-ID"))}
+                  className={cn(
+                    "ios-press min-h-10 rounded-full border px-2 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected
+                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                      : "border-border/80 bg-card text-foreground hover:border-primary/40 hover:bg-surface",
+                  )}
+                >
+                  Rp {preset.short}
+                </button>
+              );
+            })}
+          </div>
+
+          <p
+            id={`${amountInputId}-limits`}
+            className={cn(
+              "text-center text-[11.5px] tabular-nums",
+              amountTooLow || amountTooHigh ? "font-medium text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {amountTooLow
+              ? `Nominal minimal ${formatRupiah(MIN_AMOUNT)}`
+              : amountTooHigh
+                ? `Nominal maksimal ${formatRupiah(MAX_AMOUNT)}`
+                : `Minimal ${formatRupiah(MIN_AMOUNT)} · Maksimal ${formatRupiah(MAX_AMOUNT)}`}
+          </p>
+        </fieldset>
+
+        {/* Daftar Metode Pembayaran 1-Kolom Standar Marketplace */}
+        <fieldset disabled={creating} className="space-y-2.5">
+          <legend className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            Metode pembayaran
+          </legend>
+
           {methodStatus === "loading" ? (
-            <p role="status" className="mt-2 text-xs text-muted-foreground">
-              Memuat metode pembayaran…
-            </p>
+            <div role="status" className="space-y-2">
+              {[0, 1].map((i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-3 rounded-2xl border border-border/70 p-3.5"
+                >
+                  <span className="size-9 shrink-0 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />
+                  <div className="flex-1 space-y-1.5">
+                    <span className="block h-3.5 w-2/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <span className="block h-3 w-3/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : methodStatus === "error" ? (
-            <div className="mt-2 space-y-2">
+            <div className="space-y-2.5 rounded-2xl border border-destructive/30 bg-destructive/5 p-3.5">
               <p role="alert" className="text-xs text-destructive">
                 Metode pembayaran gagal dimuat.
               </p>
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                size="sm"
+                className="min-h-10 rounded-full"
                 onClick={() => {
                   setMethodStatus("loading");
                   setLoadAttempt((attempt) => attempt + 1);
                 }}
               >
-                Muat ulang metode pembayaran
+                Muat ulang metode
               </Button>
             </div>
           ) : noMethod ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Belum ada metode pembayaran yang tersedia.
+            <p className="rounded-2xl border border-border/80 bg-surface/50 px-4 py-3 text-xs text-muted-foreground">
+              Belum ada metode pembayaran yang aktif.
             </p>
           ) : (
-            <div className="mt-2 grid gap-2 @min-[14rem]/topup:grid-cols-2">
-              {[
-                ...(sennpayyAvailable
-                  ? [
-                      {
-                        id: "sennpayy",
-                        name: "QRIS SennPayy",
-                        sub: "Otomatis, semua e-wallet & m-banking",
-                      },
-                    ]
-                  : []),
-                ...(qrisAvailable
-                  ? [{ id: "qris", name: "QRIS", sub: "Otomatis, semua e-wallet & m-banking" }]
-                  : []),
-                ...customMethods.map((m) => ({
-                  id: m.id,
-                  name: m.name,
-                  sub:
-                    m.type === "bank"
-                      ? "Transfer bank · verifikasi manual"
-                      : "Transfer · verifikasi manual",
-                })),
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={methodId === opt.id}
-                  onClick={() => setMethodId(opt.id)}
-                  className={`min-w-0 min-h-11 rounded-lg border px-3 py-2 text-left wrap-anywhere transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    methodId === opt.id
-                      ? "border-primary bg-primary/5"
-                      : "border-border bg-card hover:border-accent/50"
-                  }`}
-                >
-                  <span className="block text-sm font-semibold">{opt.name}</span>
-                  <span className="block text-xs text-muted-foreground">{opt.sub}</span>
-                </button>
-              ))}
+            <div
+              role="radiogroup"
+              aria-label="Pilih metode isi saldo"
+              className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/80 bg-card"
+            >
+              {methodOptions.map((opt) => {
+                const selected = methodId === opt.id;
+                const Icon = opt.kind === "qris" ? QrCode : opt.kind === "bank" ? Landmark : Wallet;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setMethodId(opt.id)}
+                    className={cn(
+                      "flex min-h-[60px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      selected
+                        ? "bg-primary/[0.05] dark:bg-primary/[0.1]"
+                        : "hover:bg-surface/65",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "grid size-10 shrink-0 place-items-center rounded-xl",
+                        opt.kind === "qris"
+                          ? "bg-primary/12 text-primary"
+                          : "bg-muted text-foreground/80",
+                      )}
+                      aria-hidden="true"
+                    >
+                      <Icon className="size-[18px]" strokeWidth={1.9} />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[13.5px] font-semibold text-foreground">
+                          {opt.name}
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                            opt.badge === "Instan"
+                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {opt.badge}
+                        </span>
+                      </div>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                        {opt.sub}
+                      </span>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "grid size-5 shrink-0 place-items-center rounded-full border transition-colors",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background",
+                      )}
+                    >
+                      {selected ? <Check className="size-3" strokeWidth={2.75} /> : null}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </fieldset>
 
-        <fieldset disabled={creating}>
-          <legend className="text-sm font-semibold text-foreground">Pilih nominal</legend>
-          <div className="mt-2 grid grid-cols-2 gap-2 @min-[28rem]/topup:grid-cols-4">
-            {PRESETS.map((amount) => (
-              <button
-                key={amount}
-                type="button"
-                aria-pressed={selected === amount && !custom}
-                onClick={() => {
-                  setSelected(amount);
-                  setCustom("");
-                }}
-                className={`min-h-11 min-w-0 rounded-lg border px-2 py-1.5 text-sm font-semibold tabular-nums wrap-anywhere transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                  selected === amount && !custom
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-foreground hover:border-accent/50 hover:bg-surface-selected"
-                }`}
-              >
-                {formatRupiah(amount)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <div>
-          <label htmlFor={amountInputId} className="text-sm font-semibold text-foreground">
-            Nominal lain
-          </label>
-          <div className="mt-1.5 flex items-center gap-2">
-            <Input
-              id={amountInputId}
-              aria-describedby={`${amountInputId}-limits`}
-              inputMode="numeric"
-              placeholder="Contoh: 150000"
-              value={custom}
-              disabled={creating}
-              onChange={(event) => setCustom(event.target.value)}
-              className="min-h-11 tabular-nums"
-            />
-          </div>
-          <p id={`${amountInputId}-limits`} className="mt-1 text-xs text-muted-foreground">
-            Minimal {formatRupiah(MIN_AMOUNT)}, maksimal {formatRupiah(MAX_AMOUNT)}.
-          </p>
-        </div>
-
         {failed ? (
           <p
             role="alert"
-            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
+            className="rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive"
           >
             {failed}
           </p>
         ) : null}
 
-        <Button
-          type="button"
-          className="h-auto min-h-11 w-full whitespace-normal @min-[28rem]/topup:w-auto"
-          disabled={
-            methodStatus !== "ready" || noMethod || creating || (custom ? !customValid : false)
-          }
-          onClick={() => void start(custom ? customValue : selected)}
-        >
-          <Wallet className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          {creating
-            ? "Menyiapkan…"
-            : `Isi saldo ${formatRupiah(custom ? customValue || 0 : selected)}`}
-        </Button>
+        {/* Aksi Dual-Pill Penuh Senada Referensi Bottom Sheet */}
+        <div className="space-y-2.5 pt-1">
+          <button
+            type="button"
+            disabled={methodStatus !== "ready" || noMethod || creating || !amountValid}
+            onClick={() => void start(activeAmount)}
+            className="ios-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            {creating ? (
+              <>
+                <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <span>Menyiapkan tagihan...</span>
+              </>
+            ) : (
+              <>
+                <Wallet className="size-4" aria-hidden="true" />
+                <span>
+                  Isi saldo {activeAmount > 0 ? formatRupiah(activeAmount) : ""}
+                </span>
+              </>
+            )}
+          </button>
+
+          {onCancel ? (
+            <button
+              type="button"
+              disabled={creating}
+              onClick={onCancel}
+              className="ios-press inline-flex min-h-11 w-full items-center justify-center rounded-full border border-foreground/20 bg-transparent px-5 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-muted/60 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {cancelLabel}
+            </button>
+          ) : null}
+        </div>
       </div>
     );
   }
 
-  // Ada permintaan aktif: tampilkan QRIS.
+  // Tahap 2: QRIS Aktif
   const displayTopupQr = qrImage ?? (!qrImageFailed && qris.qrImageUrl ? qris.qrImageUrl : null);
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="overflow-hidden rounded-[22px] border border-border/80 bg-surface/40">
         <div className="flex flex-col items-center gap-4 p-5">
           {!expired && displayTopupQr ? (
-            <div className="w-full max-w-[18rem] rounded-xl border border-border bg-white p-3">
+            <div className="mx-auto flex w-full max-w-[248px] items-center justify-center rounded-2xl border border-border/80 bg-white p-3">
               <img
                 src={displayTopupQr}
                 alt="Kode QRIS isi saldo"
-                className="h-auto w-full object-contain"
-                width={288}
-                height={288}
+                className="block aspect-square h-auto w-full object-contain"
+                width={248}
+                height={248}
                 onError={() => {
                   if (!qrImage) setQrImageFailed(true);
                 }}
               />
             </div>
           ) : !expired && ((!qris.qrString && !qris.qrImageUrl) || qrImageFailed) ? (
-            <div className="flex w-full max-w-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+            <div className="flex w-full max-w-60 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
               <span>
                 {qris.payUrl
                   ? "Selesaikan pembayaran melalui halaman checkout."
                   : "Gambar QRIS belum tersedia."}
               </span>
               {safeExternalHref(qris.payUrl) ? (
-                <Button size="sm" asChild>
+                <Button size="sm" asChild className="rounded-full">
                   <a
                     href={safeExternalHref(qris.payUrl)!}
                     target="_blank"
@@ -417,6 +553,7 @@ export function TopupPanel({
                 <Button
                   size="sm"
                   variant="outline"
+                  className="rounded-full"
                   disabled={creating}
                   onClick={() => void start(qris.amount)}
                 >
@@ -425,11 +562,12 @@ export function TopupPanel({
               )}
             </div>
           ) : expired ? (
-            <div className="flex w-full max-w-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+            <div className="flex w-full max-w-60 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
               <span>Kode QRIS kedaluwarsa</span>
               <Button
                 size="sm"
                 variant="outline"
+                className="rounded-full"
                 disabled={creating}
                 onClick={() => void start(Number(qris.amount || 25_000))}
               >
@@ -444,22 +582,27 @@ export function TopupPanel({
 
           <div className="text-center">
             {qris.isSandbox ? (
-              <span className="mb-1 inline-block rounded bg-warning/20 px-2 py-0.5 text-[11px] font-semibold text-warning-foreground dark:text-warning">
+              <span className="mb-1 inline-block rounded-full bg-warning/20 px-2.5 py-0.5 text-[11px] font-semibold text-warning-foreground dark:text-warning">
                 Mode Sandbox
               </span>
             ) : null}
-            <p className="text-2xl font-bold tabular-nums">
+            <p className="font-display text-2xl font-bold tabular-nums text-foreground">
               {formatRupiah(Number(qris.total ?? 0))}
             </p>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
               Nominal {formatRupiah(Number(qris.amount ?? 0))}
               {qris.fee ? ` + biaya layanan ${formatRupiah(Number(qris.fee))}` : ""}
               {qris.uniqueCode ? ` + kode unik ${formatRupiah(Number(qris.uniqueCode))}` : ""}
             </p>
             {topupNumber ? (
-              <p className="mt-1 text-xs text-muted-foreground">Nomor isi saldo {topupNumber}</p>
+              <p className="mt-1 font-mono text-[11.5px] text-muted-foreground">{topupNumber}</p>
             ) : null}
-            <p className={`mt-1 text-xs ${expired ? "text-destructive" : "text-muted-foreground"}`}>
+            <p
+              className={cn(
+                "mt-1 text-xs font-medium tabular-nums",
+                expired ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
               {expired ? "Buat ulang kode untuk melanjutkan" : `Berlaku ${mm}:${ss}`}
             </p>
           </div>
@@ -470,56 +613,69 @@ export function TopupPanel({
             </p>
           ) : null}
 
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button size="sm" onClick={() => void verify(true)} disabled={checking || expired}>
-              <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {checking ? "Mengecek…" : "Saya sudah bayar"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={creating}
-              onClick={() => void start(Number(qris.amount || 25_000))}
+          <div className="w-full space-y-2">
+            <button
+              type="button"
+              onClick={() => void verify(true)}
+              disabled={checking || expired}
+              className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-50"
             >
-              <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Buat ulang QRIS
-            </Button>
-            {qris.qrString && !expired ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(qris.qrString!)
-                    .then(() => toast.success("Kode QRIS disalin."))
-                    .catch(() => toast.error("Gagal menyalin kode."));
-                }}
+              <ShieldCheck className="size-4" aria-hidden="true" />
+              <span>{checking ? "Mengecek..." : "Saya sudah bayar"}</span>
+            </button>
+
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                disabled={creating}
+                onClick={() => void start(Number(qris.amount || 25_000))}
+                className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 text-xs font-medium text-foreground hover:bg-surface"
               >
-                <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Salin kode QRIS
-              </Button>
-            ) : null}
-            {!expired && safeExternalHref(qris.payUrl) ? (
-              <Button size="sm" variant="ghost" asChild>
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>Buat ulang QRIS</span>
+              </button>
+              {qris.qrString && !expired ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(qris.qrString!)
+                      .then(() => toast.success("Kode QRIS disalin."))
+                      .catch(() => toast.error("Gagal menyalin kode."));
+                  }}
+                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 text-xs font-medium text-foreground hover:bg-surface"
+                >
+                  <Copy className="size-3.5" aria-hidden="true" />
+                  <span>Salin QRIS</span>
+                </button>
+              ) : null}
+              {!expired && safeExternalHref(qris.payUrl) ? (
                 <a
                   href={safeExternalHref(qris.payUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
+                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 text-xs font-medium text-foreground hover:bg-surface"
                 >
-                  <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  Halaman pembayaran
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                  <span>Halaman bayar</span>
                 </a>
-              </Button>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
 
-      <ol className="space-y-1 text-xs text-muted-foreground">
-        <li>1. Simpan atau pindai kode QRIS di atas lewat e-wallet atau m-banking.</li>
-        <li>2. Pastikan nominal sesuai, lalu selesaikan pembayaran.</li>
-        <li>3. Saldo bertambah otomatis beberapa detik setelah pembayaran berhasil.</li>
-      </ol>
+      <button
+        type="button"
+        onClick={() => {
+          setQris(null);
+          setTopupId(null);
+          setTopupNumber(null);
+        }}
+        className="ios-press inline-flex min-h-10 w-full items-center justify-center rounded-full border border-foreground/15 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+      >
+        Ubah nominal atau metode
+      </button>
     </div>
   );
 }

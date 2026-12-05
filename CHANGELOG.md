@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Redesign Pop-Up Top-Up Saldo Menjadi Bottom-to-Top Sheet Standar Marketplace
+
+- **Bottom-to-Top Sheet Native `<dialog>` & Menu Top-Up Marketplace ([topup-sheet-dialog.tsx](src/components/ebry/topup-sheet-dialog.tsx), [topup-panel.tsx](src/components/ebry/topup-panel.tsx), [styles.css](src/styles.css), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [threads-right-rail.tsx](src/components/threads/threads-right-rail.tsx), [teras-utility-strip.tsx](src/components/threads/teras-utility-strip.tsx), [dashboard.saldo.tsx](src/routes/_authenticated/dashboard.saldo.tsx))**:
+  - Mengganti modal kotak tengah lama menjadi **Bottom-to-Top Sheet** (`TopupBottomSheet` & `.ebry-bottom-sheet-dialog`) yang meluncur halus dari bawah ke atas memakai native `<dialog>` Top Layer (`showModal()`, `closedby="any"` + fallback pointer `getBoundingClientRect()`, `@starting-style`, `transition-behavior: allow-discrete`, serta fallback animasi keluar `data-closing` untuk Firefox/Safari).
+  - Menyesuaikan gaya visual referensi pengguna ke sistem desain Ebrystore (Ink-Teal): indikator 4-segmen aksen primer di puncak sheet, header editorial terpusat dengan saldo aktif live, blok nominal hero dengan prefiks `Rp` + 6 chip preset (`10rb` sampai `500rb`), daftar metode pembayaran 1-kolom rapi berikon + badge `Instan`/`Manual` + radio check (tanpa kartu grid ganjil), tombol aksi dual-pill penuh (`Isi saldo Rp ...` + `Nanti saja`), dan transisi langsung ke `TopUpReceiptTicket` saat pembayaran lunas.
+- **Verifikasi lokal (5 Des 2026)**:
+  - Vitest: `4/4` suite, `51/51` tes lulus ([digital-receipt.test.ts](src/lib/__tests__/digital-receipt.test.ts) `22/22`, [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts) `12/12`, [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts) `8/8`, [use-realtime-refresh.test.ts](src/hooks/use-realtime-refresh.test.ts) `9/9`).
+  - ESLint `--quiet` (`0` error di seluruh 7 berkas), `tsc --noEmit` (`0` error, `TSC=0`), dan build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `styles-DcmOoiWV.css`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-16`, tanpa migrasi SQL baru).
+
 ### Integrasi Data Produk Digital & Konfirmasi Penerimaan Langsung di Dalam Struk Tiket Resmi
 
 - **Penyatuan Data Produk ke Dalam Struk Tiket ([orders.functions.ts](src/lib/orders.functions.ts), [stock-code-access.tsx](src/components/ebry/stock-code-access.tsx), [digital-receipt.tsx](src/components/ebry/digital-receipt.tsx), [order-receipt-ticket.tsx](src/components/ebry/order-receipt-ticket.tsx), [dashboard.pesanan.$id.tsx](src/routes/_authenticated/dashboard.pesanan.$id.tsx), [quick-checkout-sheet.tsx](src/components/ebry/quick-checkout-sheet.tsx))**:

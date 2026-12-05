@@ -16,7 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { TopupPanel } from "@/components/ebry/topup-panel";
+import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
 import { useSession } from "@/hooks/use-session";
 import { formatRupiah } from "@/lib/format";
 import { getCustomerSummary, getMyCredit } from "@/lib/orders.functions";
@@ -156,25 +156,22 @@ export function ThreadsRightRail({
             </div>
             <button
               type="button"
-              onClick={() => setShowTopup((v) => !v)}
-              aria-expanded={showTopup}
-              className="ios-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => setShowTopup(true)}
+              className="ios-press inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              <span>{showTopup ? "Tutup" : "Top up"}</span>
+              <span>Top up</span>
             </button>
           </div>
 
-          {showTopup ? (
-            <div className="mt-3.5 border-t border-border/55 pt-3.5">
-              <TopupPanel
-                onPaid={() => {
-                  void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
-                  setShowTopup(false);
-                }}
-              />
-            </div>
-          ) : null}
+          <TopupBottomSheet
+            open={showTopup}
+            onOpenChange={setShowTopup}
+            balance={balance}
+            onPaid={() => {
+              void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
+            }}
+          />
         </div>
 
         {/* Dua metrik akun sejajar dengan hairline vertikal */}
@@ -287,7 +284,7 @@ export function ThreadsRightRail({
                         size="xs"
                       />
                       {isStore &&
-                      (!creator.verificationTier || creator.verificationTier === "none") ? (
+                        (!creator.verificationTier || creator.verificationTier === "none") ? (
                         <BadgeCheck
                           className="size-3.5 shrink-0 text-primary"
                           aria-label="Toko terverifikasi"
