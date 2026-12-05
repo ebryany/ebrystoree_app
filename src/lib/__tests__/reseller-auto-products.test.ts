@@ -594,7 +594,7 @@ describe("lhie-reseller server functions", () => {
         status: "active",
         reseller_enabled: true,
         reseller_enabled_at: "2026-12-01T00:00:00Z",
-        is_platform_store: false,
+        is_platform: false,
       },
     ];
     const productsData = [
@@ -652,6 +652,225 @@ describe("lhie-reseller server functions", () => {
     assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
     const deniedRes = await listResellerAdminStores();
     expect(deniedRes).toMatchObject({ ok: false, stores: [] });
+  });
+
+  it("adminPushResellerProductsToStores enforces triple RBAC, strict schema, batch cap, and authoritative pricing", async () => {
+    const store1 = "60000000-0000-4000-8000-000000000001";
+    const store2 = "60000000-0000-4000-8000-000000000002";
+    const cat1 = "70000000-0000-4000-8000-000000000001";
+    const cat2 = "70000000-0000-4000-8000-000000000002";
+
+    mockServerFnRuntime(() => ({
+      userId: "10000000-0000-4000-8000-000000000011",
+      supabase: {},
+    }));
+    const assertPermission = vi.fn().mockResolvedValue(undefined);
+    const adminRpc = vi.fn(async (fn: string, params?: Record<string, unknown>) => {
+      if (fn === "lhie_reseller_admin_state") {
+        return {
+          data: {
+            items: [
+              {
+                lhie_product_id: "101",
+                supplier_name: "Produk AI 1 Bulan",
+                plan_label: "1 Bulan",
+                stock_available: 10,
+                supplier_cost_idr: "15000",
+                supplier_available: true,
+                in_supplier_catalog: true,
+                configured: true,
+                catalog_id: cat1,
+                enabled: true,
+                default_name: "Paket AI Pro 1 Bulan",
+                default_short_description: null,
+                default_description: null,
+                default_category_id: null,
+                default_thumbnail_url: null,
+                max_supplier_cost_idr: "16000",
+                reseller_cost_idr: "20000",
+                min_selling_price_idr: "25000",
+                updated_at: "2026-12-06T00:00:00Z",
+                reseller_products: 0,
+              },
+              {
+                lhie_product_id: "102",
+                supplier_name: "Produk Desain",
+                plan_label: null,
+                stock_available: 5,
+                supplier_cost_idr: "8000",
+                supplier_available: true,
+                in_supplier_catalog: true,
+                configured: true,
+                catalog_id: cat2,
+                enabled: true,
+                default_name: "Paket Desain",
+                default_short_description: null,
+                default_description: null,
+                default_category_id: null,
+                default_thumbnail_url: null,
+                max_supplier_cost_idr: "8500",
+                reseller_cost_idr: "10000",
+                min_selling_price_idr: null,
+                updated_at: "2026-12-06T00:00:00Z",
+                reseller_products: 1,
+              },
+            ],
+            stores: [],
+            metrics: {
+              orders: 0,
+              gross_sales_idr: "0",
+              platform_revenue_idr: "0",
+              supplier_cost_idr: "0",
+              seller_profit_idr: "0",
+            },
+            categories: [],
+          },
+          error: null,
+        };
+      }
+      if (fn === "admin_push_reseller_product_to_store") {
+        if (params?._store_id === store2 && params?._catalog_id === cat2) {
+          return { data: null, error: { code: "P0001", message: "ERROR: RESELLER_PRODUCT_EXISTS" } };
+        }
+        return {
+          data: {
+            product_id: "80000000-0000-4000-8000-000000000001",
+            slug: "paket-ai",
+            status: "published",
+            store_id: params?._store_id,
+            price: params?._price,
+          },
+          error: null,
+        };
+      }
+      throw new Error(`Unexpected RPC ${fn}`);
+    });
+
+    vi.doMock("../authz.server", () => ({ assertPermission }));
+    vi.doMock("../rate-limit.server", () => ({
+      enforceRateLimit: vi.fn().mockResolvedValue(null),
+    }));
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: { rpc: adminRpc },
+    }));
+
+    const { adminPushResellerProductsToStores } = await import("../lhie-reseller.functions");
+
+    await expect(
+      adminPushResellerProductsToStores({
+        data: {
+          storeIds: [store1],
+          catalogIds: [cat1],
+          pricingMode: "percent",
+          markupValue: 20,
+          roundTo: 500,
+          publish: true,
+          extraEvil: true,
+        } as never,
+      }),
+    ).rejects.toThrow();
+
+    const customMultiErr = await adminPushResellerProductsToStores({
+      data: {
+        storeIds: [store1],
+        catalogIds: [cat1, cat2],
+        pricingMode: "custom",
+        markupValue: 30000,
+        roundTo: 500,
+        publish: true,
+      },
+    });
+    expect(customMultiErr).toMatchObject({ ok: false });
+
+    const res = await adminPushResellerProductsToStores({
+      data: {
+        storeIds: [store1, store2],
+        catalogIds: [cat1, cat2],
+        pricingMode: "percent",
+        markupValue: 15,
+        roundTo: 500,
+        publish: false,
+        reason: "Onboarding mitra baru",
+      },
+    });
+    expect(res).toEqual({ ok: true, created: 3, skipped: 1, failed: 0, lastError: null });
+    expect(assertPermission).toHaveBeenCalledWith(expect.anything(), "settings.manage");
+    expect(assertPermission).toHaveBeenCalledWith(expect.anything(), "payments.verify");
+    expect(assertPermission).toHaveBeenCalledWith(expect.anything(), "sellers.manage");
+    // cat1: 20000 * 1.15 = 23000 -> floored to minimum 25000
+    expect(adminRpc).toHaveBeenCalledWith(
+      "admin_push_reseller_product_to_store",
+      expect.objectContaining({
+        _store_id: store1,
+        _catalog_id: cat1,
+        _price: 25000,
+        _publish: false,
+      }),
+    );
+
+    assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
+    const denied = await adminPushResellerProductsToStores({
+      data: {
+        storeIds: [store1],
+        catalogIds: [cat1],
+        pricingMode: "percent",
+        markupValue: 20,
+        roundTo: 500,
+        publish: true,
+      },
+    });
+    expect(denied).toMatchObject({ ok: false });
+  });
+
+  it("loadResellerMarketplaceOverview degrades cleanly when migration is missing and enforces RBAC", async () => {
+    mockServerFnRuntime(() => ({
+      userId: "10000000-0000-4000-8000-000000000012",
+      supabase: {},
+    }));
+    const assertPermission = vi.fn().mockResolvedValue(undefined);
+    const adminRpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: {
+        code: "PGRST202",
+        message: "Could not find the function public.admin_reseller_marketplace_overview",
+      },
+    });
+    vi.doMock("../authz.server", () => ({ assertPermission }));
+    vi.doMock("../rate-limit.server", () => ({
+      enforceRateLimit: vi.fn().mockResolvedValue(null),
+    }));
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: { rpc: adminRpc },
+    }));
+
+    const {
+      adminNotifyResellerPriceImpact,
+      adminSetResellerListingStatus,
+      loadResellerMarketplaceOverview,
+    } = await import("../lhie-reseller.functions");
+
+    const missing = await loadResellerMarketplaceOverview({ data: { ordersLimit: 50 } });
+    expect(missing).toEqual({ ok: true, migrationReady: false, listings: [], orders: [] });
+
+    await expect(
+      adminSetResellerListingStatus({
+        data: {
+          productId: "80000000-0000-4000-8000-000000000001",
+          status: "draft",
+          reason: "abc",
+        },
+      }),
+    ).rejects.toThrow();
+
+    assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
+    const deniedOverview = await loadResellerMarketplaceOverview({ data: { ordersLimit: 50 } });
+    expect(deniedOverview).toMatchObject({ ok: false });
+
+    assertPermission.mockRejectedValueOnce(new Error("FORBIDDEN"));
+    const deniedNotify = await adminNotifyResellerPriceImpact({
+      data: { catalogId: "70000000-0000-4000-8000-000000000001" },
+    });
+    expect(deniedNotify).toMatchObject({ ok: false });
   });
 });
 
@@ -784,9 +1003,11 @@ describe("reseller migration SQL and white-label contracts", () => {
       "supabase/migrations/20261203120000_lhie_reseller_auto_products.sql",
       "supabase/migrations/20261203130000_lhie_reseller_auto_sync.sql",
       "supabase/migrations/20261203140000_lhie_reseller_direct_pricing.sql",
+      "supabase/migrations/20261206053000_admin_reseller_push_and_marketplace_ops.sql",
       "src/lib/reseller-pricing.ts",
       "src/lib/lhie-reseller.functions.ts",
       "src/components/admin/lhie-reseller-panel.tsx",
+      "src/components/admin/reseller-marketplace-ops.tsx",
       "src/routes/_authenticated/admin/reseller.tsx",
       "src/routes/_authenticated/seller.produk.reseller.tsx",
     ]) {
@@ -877,5 +1098,23 @@ describe("reseller migration SQL and white-label contracts", () => {
     expect(supplierRouteSrc).not.toContain("alsoOpenReseller");
     expect(supplierRouteSrc).not.toContain('id: "reseller"');
     expect(supplierRouteSrc).toContain('to="/admin/reseller"');
+  });
+
+  it("enforces SQL security contracts for admin push and reseller marketplace monitoring migration", () => {
+    const opsSql = readFileSync(
+      "supabase/migrations/20261206053000_admin_reseller_push_and_marketplace_ops.sql",
+      "utf8",
+    );
+    expect(opsSql).toContain("CREATE OR REPLACE FUNCTION public.admin_push_reseller_product_to_store");
+    expect(opsSql).toContain("CREATE OR REPLACE FUNCTION public.admin_reseller_marketplace_overview");
+    expect(opsSql).toContain("CREATE OR REPLACE FUNCTION public.admin_set_reseller_listing_status");
+    expect(opsSql).toContain("CREATE OR REPLACE FUNCTION public.admin_notify_reseller_price_impact");
+    expect(opsSql).toContain("RESELLER_TEXT_EXPOSES_SUPPLIER");
+    expect(opsSql).toContain("PERFORM set_config('ebry.reseller_write', 'on', true);");
+    expect(opsSql).toContain("FROM PUBLIC, anon, authenticated;");
+    expect(opsSql).toContain("TO service_role;");
+    // Ensure orders overview never leaks buyer email/phone PII
+    expect(opsSql).not.toContain("profiles");
+    expect(opsSql).not.toContain("auth.users");
   });
 });

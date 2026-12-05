@@ -23,7 +23,7 @@ function AdminResellerPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Program Reseller"
-        description="Kelola katalog grosir white-label, aturan auto-masuk SKU baru, formula modal reseller, dan izin toko mitra marketplace. Terpisah dari katalog produk Platform Store milik owner."
+        description="Kelola katalog grosir white-label, dorong produk reseller langsung ke etalase toko mitra di marketplace, pantau listing & pesanan reseller, serta atur izin toko."
         crumbs={[{ label: "Marketplace & Katalog" }, { label: "Program Reseller" }]}
         actions={
           <Button asChild variant="outline" className="min-h-10">

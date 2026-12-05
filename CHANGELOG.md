@@ -2,6 +2,26 @@
 
 ## Belum dirilis
 
+### Admin Push Produk Reseller ke Marketplace, Monitoring Listing & Pesanan Reseller, serta Peringatan Dampak Harga Modal
+
+- **Migrasi SQL Aditif RPC Admin Reseller ([20261206053000_admin_reseller_push_and_marketplace_ops.sql](supabase/migrations/20261206053000_admin_reseller_push_and_marketplace_ops.sql))**:
+  - Menambahkan 4 fungsi RPC `SECURITY DEFINER` khusus `service_role` dengan RBAC fail-closed (`REVOKE ALL FROM PUBLIC, anon, authenticated`) tanpa mengubah struktur tabel atau trigger eksisting:
+    - `admin_push_reseller_product_to_store`: admin menambahkan produk katalog reseller langsung ke etalase toko mitra reseller di marketplace (pilih `published` atau `draft`), lengkap dengan guard white-label, validasi harga `>= modal/min`, audit log, dan notifikasi in-app ke pemilik toko.
+    - `admin_reseller_marketplace_overview`: memuat seluruh listing reseller di marketplace (deteksi `below_cost`, `below_minimum`, `checkout_ready`) dan riwayat pesanan reseller live tanpa PII pembeli.
+    - `admin_set_reseller_listing_status`: jeda (`draft`) atau tayangkan ulang (`published`) 1 listing reseller dengan alasan wajib audit & notifikasi pemilik toko.
+    - `admin_notify_reseller_price_impact`: kirim notifikasi penyesuaian harga white-label ke seluruh pemilik toko reseller yang terdampak kenaikan modal/harga minimum.
+- **Server Functions & Perbaikan Kolom `is_platform` ([lhie-reseller.functions.ts](src/lib/lhie-reseller.functions.ts))**:
+  - Menambahkan `loadResellerMarketplaceOverview` (degradasi halus bila migrasi belum diterapkan), `adminPushResellerProductsToStores` (Zod `.strict()`, batas maks 50 kombinasi per proses, harga dihitung otoritatif di server), `adminSetResellerListingStatus`, dan `adminNotifyResellerPriceImpact`.
+  - Memperbaiki query `listResellerAdminStores` dari kolom `is_platform_store` menjadi `is_platform` sesuai skema aktual tabel `public.stores`.
+- **Upgrade Workspace `/admin/reseller` ([lhie-reseller-panel.tsx](src/components/admin/lhie-reseller-panel.tsx), [reseller-marketplace-ops.tsx](src/components/admin/reseller-marketplace-ops.tsx), [reseller.tsx](src/routes/_authenticated/admin/reseller.tsx))**:
+  - Menambahkan tombol **Tambahkan ke Toko Reseller** (beserta pintasan per item katalog dan per toko aktif) untuk mendorong 1 atau banyak produk ke 1 atau banyak toko reseller dengan pilihan markup persen (`%`), nominal tetap (`+Rp`), atau harga custom satuan, serta opsi status **Langsung tayang di marketplace** atau **Simpan sebagai draf**.
+  - Menambahkan tab **Listing Marketplace** (monitoring harga/status checkout, filter toko/masalah harga, aksi `Ingatkan harga` & `Jeda`/`Tayangkan`) dan tab **Pesanan & Laba** (daftar transaksi reseller per order dengan filter toko/status dan **Export CSV** aman dari formula injection).
+  - Menambahkan **Peringatan Dampak Perubahan Harga Modal** live di modal edit item katalog lengkap dengan opsi kirim notifikasi otomatis ke seller terdampak setelah disimpan.
+- **Verifikasi lokal (6 Des 2026)**:
+  - Vitest: `3/3` suite, `39/39` tes lulus ([reseller-auto-products.test.ts](src/lib/__tests__/reseller-auto-products.test.ts) `23/23`, [lhie-admin-credentials.test.ts](src/lib/__tests__/lhie-admin-credentials.test.ts) `12/12`, [lhie-margin.test.ts](src/lib/__tests__/lhie-margin.test.ts) `4/4`).
+  - ESLint `--quiet` (`0` error di seluruh 5 berkas), `tsc --noEmit` (`0` error, `TSC=0`), dan build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `styles-BE1oaoBh.css`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-02` + migrasi SQL `20261206053000_admin_reseller_push_and_marketplace_ops.sql`).
+
 ### Pemisahan Menu Admin Program Reseller vs Supplier Lhie Store (Platform Store Owner) & Upgrade Alur Reseller Seller
 
 - **Halaman & Menu Admin Terpisah untuk Program Reseller ([admin-nav.ts](src/lib/admin-nav.ts), [reseller.tsx](src/routes/_authenticated/admin/reseller.tsx), [lhie-reseller-panel.tsx](src/components/admin/lhie-reseller-panel.tsx), [lhie-reseller.functions.ts](src/lib/lhie-reseller.functions.ts), [routeTree.gen.ts](src/routeTree.gen.ts))**:

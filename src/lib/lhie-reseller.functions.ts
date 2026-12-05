@@ -359,8 +359,8 @@ export const listResellerAdminStores = createServerFn({ method: "GET" })
     const [storesRes, productsRes] = await Promise.all([
       sb
         .from("stores")
-        .select("id, name, slug, status, reseller_enabled, reseller_enabled_at, is_platform_store")
-        .eq("is_platform_store", false)
+        .select("id, name, slug, status, reseller_enabled, reseller_enabled_at, is_platform")
+        .eq("is_platform", false)
         .in("status", ["active", "suspended"])
         .order("reseller_enabled", { ascending: false })
         .order("name", { ascending: true })
@@ -405,6 +405,410 @@ export const listResellerAdminStores = createServerFn({ method: "GET" })
     }));
 
     return { ok: true as const, stores };
+  });
+
+const marketplaceListingSchema = z.object({
+  product_id: uuid,
+  slug: z.string(),
+  name: z.string(),
+  status: z.string(),
+  moderation_status: z.string(),
+  price_idr: idrString,
+  discount_price_idr: idrString.nullable(),
+  effective_price_idr: idrString,
+  sold_count: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  store_id: uuid,
+  store_name: z.string(),
+  store_slug: z.string(),
+  store_status: z.string(),
+  store_reseller_enabled: z.boolean(),
+  catalog_id: uuid,
+  catalog_name: z.string(),
+  catalog_enabled: z.boolean(),
+  reseller_cost_idr: idrString,
+  min_selling_price_idr: idrString.nullable(),
+  max_supplier_cost_idr: idrString,
+  supplier_cost_idr: idrString.nullable(),
+  stock_available: z.number().int().nullable(),
+  below_cost: z.boolean(),
+  below_minimum: z.boolean(),
+  checkout_ready: z.boolean(),
+  seller_profit_idr: z.string(),
+});
+
+const marketplaceOrderSchema = z.object({
+  order_id: uuid,
+  order_number: z.string(),
+  order_status: z.string(),
+  created_at: z.string(),
+  paid_at: z.string().nullable(),
+  store_id: uuid.nullable(),
+  store_name: z.string().nullable(),
+  store_slug: z.string().nullable(),
+  product_name: z.string(),
+  quantity: z.number().int(),
+  buyer_total_idr: z.string(),
+  reseller_cost_idr: z.string(),
+  supplier_cost_idr: z.string().nullable(),
+  seller_profit_idr: z.string(),
+  platform_margin_idr: z.string().nullable(),
+  job_state: z.string(),
+  job_reason: z.string().nullable(),
+  dispatched_at: z.string().nullable(),
+  receipt_status: z.string().nullable(),
+  settled: z.boolean(),
+  settled_amount_idr: z.string().nullable(),
+});
+
+const marketplaceOverviewSchema = z.object({
+  listings: z.array(marketplaceListingSchema),
+  orders: z.array(marketplaceOrderSchema),
+});
+
+export type ResellerMarketplaceListing = z.infer<typeof marketplaceListingSchema>;
+export type ResellerMarketplaceOrder = z.infer<typeof marketplaceOrderSchema>;
+
+/**
+ * Memuat monitoring listing produk reseller yang tayang/draf di marketplace
+ * serta riwayat transaksi pesanan reseller (tanpa PII pembeli).
+ */
+export const loadResellerMarketplaceOverview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        ordersLimit: z.number().int().min(1).max(200).default(80),
+      })
+      .strict()
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    if (!(await canManageSupplier(ctx))) {
+      return {
+        ok: false as const,
+        error: RESELLER_ERRORS.FORBIDDEN,
+        migrationReady: true,
+        listings: [] as ResellerMarketplaceListing[],
+        orders: [] as ResellerMarketplaceOrder[],
+      };
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: raw, error } = await (supabaseAdmin as any).rpc(
+      "admin_reseller_marketplace_overview",
+      {
+        _actor_id: ctx.userId,
+        _orders_limit: data.ordersLimit,
+      },
+    );
+    if (error) {
+      if (isMissingSchema(error)) {
+        return {
+          ok: true as const,
+          migrationReady: false,
+          listings: [] as ResellerMarketplaceListing[],
+          orders: [] as ResellerMarketplaceOrder[],
+        };
+      }
+      return {
+        ok: false as const,
+        error: resellerError(error, "Monitoring marketplace reseller tidak dapat dimuat."),
+        migrationReady: true,
+        listings: [] as ResellerMarketplaceListing[],
+        orders: [] as ResellerMarketplaceOrder[],
+      };
+    }
+    const parsed = marketplaceOverviewSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        ok: false as const,
+        error: "Format data monitoring marketplace reseller tidak valid.",
+        migrationReady: true,
+        listings: [] as ResellerMarketplaceListing[],
+        orders: [] as ResellerMarketplaceOrder[],
+      };
+    }
+    return {
+      ok: true as const,
+      migrationReady: true,
+      listings: parsed.data.listings,
+      orders: parsed.data.orders,
+    };
+  });
+
+/**
+ * Admin menambahkan produk katalog reseller langsung ke 1 atau beberapa toko mitra reseller
+ * di marketplace (baik langsung tayang maupun draf). Seluruh modal dan batas harga dibaca ulang
+ * secara otoritatif di server.
+ */
+export const adminPushResellerProductsToStores = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        storeIds: z.array(uuid).min(1, "Pilih minimal 1 toko reseller.").max(20),
+        catalogIds: z.array(uuid).min(1, "Pilih minimal 1 produk katalog.").max(25),
+        pricingMode: z.enum(["percent", "fixed", "custom"]),
+        markupValue: z.number().min(0).max(1_000_000_000),
+        roundTo: z.union([z.literal(1), z.literal(100), z.literal(500), z.literal(1000)]).default(500),
+        publish: z.boolean().default(true),
+        customName: z.string().trim().max(160).optional(),
+        reason: z.string().trim().max(500).optional(),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    const { assertPermission } = await import("./authz.server");
+    try {
+      await assertPermission(ctx, "settings.manage");
+      await assertPermission(ctx, "payments.verify");
+      await assertPermission(ctx, "sellers.manage");
+    } catch {
+      return { ok: false as const, error: RESELLER_ERRORS.FORBIDDEN };
+    }
+
+    const limited = await enforceRateLimit(ctx.userId, "admin.seller.decision");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const uniqueStoreIds = Array.from(new Set(data.storeIds));
+    const uniqueCatalogIds = Array.from(new Set(data.catalogIds));
+    if (uniqueStoreIds.length * uniqueCatalogIds.length > 50) {
+      return {
+        ok: false as const,
+        error: "Maksimal 50 kombinasi toko x produk dalam sekali proses agar tetap stabil.",
+      };
+    }
+    if (data.pricingMode === "custom" && uniqueCatalogIds.length > 1) {
+      return {
+        ok: false as const,
+        error: "Harga custom hanya berlaku untuk 1 produk. Gunakan markup persen atau nominal tetap untuk massal.",
+      };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    const { data: stateRaw, error: stateError } = await sb.rpc("lhie_reseller_admin_state", {
+      _actor_id: ctx.userId,
+    });
+    if (stateError) {
+      return {
+        ok: false as const,
+        error: resellerError(stateError, "Katalog reseller tidak dapat dimuat."),
+      };
+    }
+    const parsedState = adminStateSchema.safeParse(stateRaw);
+    if (!parsedState.success) {
+      return { ok: false as const, error: "Format katalog reseller tidak valid." };
+    }
+
+    const { computeSellerAutoPrice, parseIdr, RESELLER_MAX_PRICE } = await import("./reseller-pricing");
+    const byCatalogId = new Map<string, ResellerAdminItem>();
+    for (const item of parsedState.data.items) {
+      if (item.catalog_id && item.configured && item.enabled) {
+        byCatalogId.set(item.catalog_id, item);
+      }
+    }
+
+    let created = 0;
+    let skipped = 0;
+    let failed = 0;
+    let lastError: string | null = null;
+
+    for (const storeId of uniqueStoreIds) {
+      for (const catalogId of uniqueCatalogIds) {
+        const item = byCatalogId.get(catalogId);
+        if (!item) {
+          skipped += 1;
+          continue;
+        }
+        const cost = parseIdr(item.reseller_cost_idr) ?? 0;
+        const minimum = parseIdr(item.min_selling_price_idr);
+        if (cost <= 0) {
+          skipped += 1;
+          continue;
+        }
+
+        let finalPrice: number;
+        if (data.pricingMode === "custom") {
+          const customPrice = Math.trunc(data.markupValue);
+          const floor = Math.max(cost, minimum ?? 0);
+          if (customPrice < floor || customPrice > RESELLER_MAX_PRICE) {
+            failed += 1;
+            lastError =
+              minimum !== null && customPrice < minimum
+                ? RESELLER_ERRORS.RESELLER_PRICE_BELOW_MINIMUM
+                : RESELLER_ERRORS.RESELLER_PRICE_BELOW_COST;
+            continue;
+          }
+          finalPrice = customPrice;
+        } else {
+          finalPrice = computeSellerAutoPrice(cost, minimum, {
+            mode: data.pricingMode,
+            value: data.markupValue,
+            roundTo: data.roundTo,
+          }).price;
+        }
+
+        const customNameForPush =
+          uniqueCatalogIds.length === 1 && data.customName && data.customName.length >= 3
+            ? data.customName
+            : null;
+
+        const { error } = await sb.rpc("admin_push_reseller_product_to_store", {
+          _actor_id: ctx.userId,
+          _store_id: storeId,
+          _catalog_id: catalogId,
+          _price: finalPrice,
+          _publish: data.publish,
+          _name: customNameForPush,
+          _short_description: null,
+          _description: null,
+          _thumbnail_url: null,
+          _category_id: null,
+          _reason: data.reason || null,
+        });
+
+        if (error) {
+          if (isMissingSchema(error)) {
+            return {
+              ok: false as const,
+              error:
+                "Migrasi SQL 20261206053000 belum diterapkan di database produksi untuk fitur push ke toko reseller.",
+            };
+          }
+          const clean = (error.message ?? "").replace(/^.*?:\s*/, "").trim();
+          if (clean === "RESELLER_PRODUCT_EXISTS") {
+            skipped += 1;
+          } else {
+            failed += 1;
+            lastError = resellerError(error, "Sebagian produk gagal ditambahkan ke toko.");
+          }
+        } else {
+          created += 1;
+        }
+      }
+    }
+
+    return {
+      ok: true as const,
+      created,
+      skipped,
+      failed,
+      lastError,
+    };
+  });
+
+/**
+ * Admin menjeda (draft) atau menayangkan kembali (published) 1 listing reseller di marketplace.
+ */
+export const adminSetResellerListingStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        productId: uuid,
+        status: z.enum(["published", "draft"]),
+        reason: z.string().trim().min(5, "Alasan minimal 5 karakter.").max(500),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    const { assertPermission } = await import("./authz.server");
+    try {
+      await assertPermission(ctx, "settings.manage");
+      await assertPermission(ctx, "sellers.manage");
+    } catch {
+      return { ok: false as const, error: RESELLER_ERRORS.FORBIDDEN };
+    }
+    const limited = await enforceRateLimit(ctx.userId, "admin.seller.decision");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await (supabaseAdmin as any).rpc(
+      "admin_set_reseller_listing_status",
+      {
+        _actor_id: ctx.userId,
+        _product_id: data.productId,
+        _status: data.status,
+        _reason: data.reason,
+      },
+    );
+    if (error) {
+      if (isMissingSchema(error)) {
+        return {
+          ok: false as const,
+          error: "Migrasi SQL 20261206053000 belum diterapkan di database.",
+        };
+      }
+      return {
+        ok: false as const,
+        error: resellerError(error, "Status listing reseller gagal diperbarui."),
+      };
+    }
+    const parsed = z.object({ product_id: uuid, status: z.string() }).safeParse(result);
+    if (!parsed.success) {
+      return { ok: false as const, error: "Status listing diubah, tetapi respons tidak valid." };
+    }
+    return { ok: true as const, result: parsed.data };
+  });
+
+/**
+ * Kirim notifikasi penyesuaian harga white-label ke seluruh pemilik toko reseller yang terdampak
+ * perubahan modal/harga minimum pada 1 item katalog.
+ */
+export const adminNotifyResellerPriceImpact = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        catalogId: uuid,
+        reason: z.string().trim().max(300).optional(),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as AuthzContext;
+    if (!(await canManageSupplier(ctx))) {
+      return { ok: false as const, error: RESELLER_ERRORS.FORBIDDEN };
+    }
+    const limited = await enforceRateLimit(ctx.userId, "admin.seller.decision");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await (supabaseAdmin as any).rpc(
+      "admin_notify_reseller_price_impact",
+      {
+        _actor_id: ctx.userId,
+        _catalog_id: data.catalogId,
+        _reason: data.reason || null,
+      },
+    );
+    if (error) {
+      if (isMissingSchema(error)) {
+        return {
+          ok: false as const,
+          error: "Migrasi SQL 20261206053000 belum diterapkan di database.",
+        };
+      }
+      return {
+        ok: false as const,
+        error: resellerError(error, "Notifikasi dampak harga gagal dikirim."),
+      };
+    }
+    const parsed = z
+      .object({ notified: z.number().int(), floor_price_idr: z.number().int() })
+      .safeParse(result);
+    if (!parsed.success) {
+      return { ok: false as const, error: "Notifikasi diproses, tetapi respons tidak valid." };
+    }
+    return { ok: true as const, result: parsed.data };
   });
 
 /* ============================== Seller ============================== */

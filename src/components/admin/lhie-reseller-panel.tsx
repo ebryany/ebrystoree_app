@@ -3,9 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  CheckCircle2,
+  AlertTriangle,
   ExternalLink,
   RefreshCw,
+  Send,
   ShieldCheck,
   ShieldOff,
   Sparkles,
@@ -14,6 +15,12 @@ import {
 import { toast } from "sonner";
 
 import { AdminLoading, EmptyRow, SearchField, StatStrip, useCan } from "@/components/admin/admin-ui";
+import {
+  AdminPushToMarketplaceDialog,
+  ResellerListingsTab,
+  ResellerOrdersAndMetricsTab,
+  type AdminPushPayload,
+} from "@/components/admin/reseller-marketplace-ops";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,15 +39,20 @@ import { setStoreReseller } from "@/lib/admin-seller.functions";
 import { formatRupiah } from "@/lib/format";
 import { updateLhieAdmin } from "@/lib/lhie-admin.functions";
 import {
+  adminNotifyResellerPriceImpact,
+  adminPushResellerProductsToStores,
+  adminSetResellerListingStatus,
   bulkOpenResellerCatalog,
   listResellerAdminStores,
   loadResellerAdmin,
+  loadResellerMarketplaceOverview,
   saveResellerAutoSync,
   saveResellerCatalogItem,
   type AdminResellerStoreRow,
   type ResellerAdminItem,
   type ResellerAdminState,
   type ResellerAutoSyncConfig,
+  type ResellerMarketplaceListing,
 } from "@/lib/lhie-reseller.functions";
 import {
   computeAutoResellerPricing,
@@ -50,15 +62,16 @@ import {
 } from "@/lib/reseller-pricing";
 import { cn } from "@/lib/utils";
 
-type ResellerTab = "catalog" | "autosync" | "stores" | "metrics";
+type ResellerTab = "catalog" | "listings" | "orders" | "autosync" | "stores";
 type CatalogFilter = "all" | "active" | "unset";
 type StoreFilter = "all" | "enabled" | "disabled";
 
 const RESELLER_TABS: { id: ResellerTab; label: string }[] = [
   { id: "catalog", label: "Katalog & Harga" },
+  { id: "listings", label: "Listing Marketplace" },
+  { id: "orders", label: "Pesanan & Laba" },
   { id: "autosync", label: "Auto-Tambah & Formula" },
   { id: "stores", label: "Toko Reseller & Izin" },
-  { id: "metrics", label: "Performa & Laba" },
 ];
 
 const SELECT_CLASS =
@@ -130,11 +143,15 @@ export function LhieResellerPanel() {
   const qc = useQueryClient();
   const load = useServerFn(loadResellerAdmin);
   const loadStores = useServerFn(listResellerAdminStores);
+  const loadMarketplace = useServerFn(loadResellerMarketplaceOverview);
   const save = useServerFn(saveResellerCatalogItem);
   const bulkOpen = useServerFn(bulkOpenResellerCatalog);
   const saveAutoSync = useServerFn(saveResellerAutoSync);
   const syncSupplier = useServerFn(updateLhieAdmin);
   const toggleStorePermission = useServerFn(setStoreReseller);
+  const pushToStores = useServerFn(adminPushResellerProductsToStores);
+  const setListingStatus = useServerFn(adminSetResellerListingStatus);
+  const notifyPriceImpact = useServerFn(adminNotifyResellerPriceImpact);
 
   const canViewSellers = useCan("sellers.view");
   const canManageSellers = useCan("sellers.manage");
@@ -146,6 +163,11 @@ export function LhieResellerPanel() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<ResellerAdminItem | null>(null);
   const [bulkOpenDialog, setBulkOpenDialog] = useState(false);
+  const [pushPreset, setPushPreset] = useState<{
+    storeIds?: string[];
+    catalogIds?: string[];
+  } | null>(null);
+  const [notifyingCatalogId, setNotifyingCatalogId] = useState<string | null>(null);
 
   const [storeFilter, setStoreFilter] = useState<StoreFilter>("all");
   const [storeSearch, setStoreSearch] = useState("");
@@ -163,6 +185,11 @@ export function LhieResellerPanel() {
     queryKey: ["lhie-reseller-admin-stores"],
     enabled: canViewSellers,
     queryFn: () => loadStores(),
+  });
+
+  const marketplaceQuery = useQuery({
+    queryKey: ["lhie-reseller-marketplace"],
+    queryFn: () => loadMarketplace({ data: { ordersLimit: 80 } }),
   });
 
   const result = query.data;
@@ -251,15 +278,32 @@ export function LhieResellerPanel() {
   }, [state?.items]);
 
   const mutation = useMutation({
-    mutationFn: (payload: SavePayload) => save({ data: payload }),
-    onSuccess: async (res) => {
+    mutationFn: async (payload: SavePayload & { notifyAffected?: boolean }) => {
+      const { notifyAffected, ...rest } = payload;
+      const res = await save({ data: rest });
+      return { res, notifyAffected: Boolean(notifyAffected) };
+    },
+    onSuccess: async ({ res, notifyAffected }) => {
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
       toast.success("Katalog reseller disimpan.");
       setEditing(null);
-      await qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] });
+      if (notifyAffected && res.result.catalog_id) {
+        const notifyRes = await notifyPriceImpact({
+          data: { catalogId: res.result.catalog_id },
+        });
+        if (notifyRes.ok && notifyRes.result.notified > 0) {
+          toast.info(
+            `Notifikasi penyesuaian harga terkirim ke ${notifyRes.result.notified} listing reseller terdampak.`,
+          );
+        }
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] }),
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-marketplace"] }),
+      ]);
     },
     onError: () => toast.error("Katalog reseller gagal disimpan."),
   });
@@ -349,9 +393,86 @@ export function LhieResellerPanel() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] }),
         qc.invalidateQueries({ queryKey: ["lhie-reseller-admin-stores"] }),
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-marketplace"] }),
       ]);
     },
     onError: () => toast.error("Gagal memperbarui izin reseller toko."),
+  });
+
+  const pushMutation = useMutation({
+    mutationFn: (payload: AdminPushPayload) => pushToStores({ data: payload }),
+    onSuccess: async (res) => {
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (res.created > 0) {
+        const extra: string[] = [];
+        if (res.skipped > 0) extra.push(`${res.skipped} sudah ada`);
+        if (res.failed > 0) extra.push(`${res.failed} gagal`);
+        toast.success(
+          `${res.created} listing reseller ditambahkan ke etalase toko${extra.length > 0 ? ` (${extra.join(", ")})` : ""}.`,
+        );
+        setPushPreset(null);
+      } else if (res.failed > 0) {
+        toast.error(res.lastError ?? "Produk reseller gagal ditambahkan ke toko.");
+      } else {
+        toast.info("Semua produk terpilih sudah ada di toko reseller tujuan.");
+        setPushPreset(null);
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] }),
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-admin-stores"] }),
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-marketplace"] }),
+      ]);
+    },
+    onError: () => toast.error("Gagal menambahkan produk reseller ke toko."),
+  });
+
+  const listingStatusMutation = useMutation({
+    mutationFn: (payload: { productId: string; status: "published" | "draft"; reason: string }) =>
+      setListingStatus({ data: payload }),
+    onSuccess: async (res) => {
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        res.result.status === "published"
+          ? "Listing reseller ditayangkan di marketplace."
+          : "Listing reseller dijeda ke draf.",
+      );
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-marketplace"] }),
+        qc.invalidateQueries({ queryKey: ["lhie-reseller-admin"] }),
+      ]);
+    },
+    onError: () => toast.error("Status listing reseller gagal diperbarui."),
+  });
+
+  const notifyPriceMutation = useMutation({
+    mutationFn: async (catalogId: string) => {
+      setNotifyingCatalogId(catalogId);
+      try {
+        return await notifyPriceImpact({ data: { catalogId } });
+      } finally {
+        setNotifyingCatalogId(null);
+      }
+    },
+    onSuccess: (res) => {
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (res.result.notified === 0) {
+        toast.info("Tidak ada listing reseller yang berada di bawah batas harga saat ini.");
+      } else {
+        toast.success(
+          `Notifikasi penyesuaian harga terkirim ke ${res.result.notified} listing reseller.`,
+        );
+      }
+    },
+    onError: () => toast.error("Notifikasi dampak harga gagal dikirim."),
   });
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -392,6 +513,18 @@ export function LhieResellerPanel() {
   const supplierCostTotal = parseIdr(state.metrics.supplier_cost_idr) ?? 0;
   const platformNetProfit = platformRevenue - supplierCostTotal;
   const autoSyncActive = Boolean(state.auto_sync?.enabled);
+  const marketplaceListings =
+    marketplaceQuery.data && marketplaceQuery.data.ok ? marketplaceQuery.data.listings : [];
+  const marketplaceOrders =
+    marketplaceQuery.data && marketplaceQuery.data.ok ? marketplaceQuery.data.orders : [];
+  const marketplaceMigrationReady =
+    marketplaceQuery.data ? marketplaceQuery.data.migrationReady : true;
+  const priceIssueCount = marketplaceListings.filter(
+    (l) => l.below_cost || l.below_minimum,
+  ).length;
+  const readyListingsCount = marketplaceListings.filter((l) => l.checkout_ready).length;
+  const canPushToMarketplace =
+    canManageSellers && state.stores.some((s) => s.status === "active") && counts.active > 0;
 
   return (
     <div className="space-y-6">
@@ -407,21 +540,25 @@ export function LhieResellerPanel() {
                 : "Semua SKU tersedia sudah diatur",
           },
           {
+            label: "Listing di Marketplace",
+            value: marketplaceListings.length,
+            tone: priceIssueCount > 0 ? "danger" : readyListingsCount > 0 ? "success" : "neutral",
+            hint:
+              priceIssueCount > 0
+                ? `${priceIssueCount} harga di bawah modal/min`
+                : `${readyListingsCount} listing siap checkout`,
+          },
+          {
             label: "Toko Mitra Reseller",
             value: state.stores.length,
             tone: state.stores.length > 0 ? "accent" : "neutral",
             hint: autoSyncActive ? "Auto-masuk SKU baru aktif" : "Auto-masuk SKU baru nonaktif",
           },
           {
-            label: "Pesanan Reseller",
-            value: state.metrics.orders,
-            hint: `Omzet toko ${idr(state.metrics.gross_sales_idr)}`,
-          },
-          {
             label: "Laba Bersih Platform",
             value: formatRupiah(platformNetProfit),
             tone: platformNetProfit > 0 ? "success" : platformNetProfit < 0 ? "danger" : "neutral",
-            hint: `Modal reseller ${idr(state.metrics.platform_revenue_idr)}`,
+            hint: `${state.metrics.orders} order · omzet ${idr(state.metrics.gross_sales_idr)}`,
           },
         ]}
       />
@@ -436,9 +573,13 @@ export function LhieResellerPanel() {
           const badge =
             tab.id === "catalog"
               ? counts.active
-              : tab.id === "stores"
-                ? state.stores.length
-                : null;
+              : tab.id === "listings"
+                ? marketplaceListings.length
+                : tab.id === "orders"
+                  ? state.metrics.orders
+                  : tab.id === "stores"
+                    ? state.stores.length
+                    : null;
           return (
             <button
               key={tab.id}
@@ -464,9 +605,11 @@ export function LhieResellerPanel() {
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-[11px] tabular-nums",
-                    selected
-                      ? "bg-primary/12 font-semibold text-primary"
-                      : "bg-muted text-muted-foreground",
+                    tab.id === "listings" && priceIssueCount > 0
+                      ? "bg-destructive/15 font-semibold text-destructive"
+                      : selected
+                        ? "bg-primary/12 font-semibold text-primary"
+                        : "bg-muted text-muted-foreground",
                   )}
                 >
                   {badge}
@@ -499,8 +642,20 @@ export function LhieResellerPanel() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canManageSellers ? (
+              <Button
+                type="button"
+                className="min-h-11"
+                onClick={() => setPushPreset({})}
+                disabled={!canPushToMarketplace}
+              >
+                <Send className="mr-1.5 size-4" aria-hidden="true" />
+                Tambahkan ke Toko Reseller
+              </Button>
+            ) : null}
             <Button
               type="button"
+              variant={canManageSellers ? "outline" : "default"}
               className="min-h-11"
               onClick={() => setBulkOpenDialog(true)}
               disabled={state.items.length === 0}
@@ -659,7 +814,7 @@ export function LhieResellerPanel() {
                     </div>
                   </dl>
 
-                  <div className="flex items-center justify-between gap-3 lg:w-[175px] lg:justify-end">
+                  <div className="flex flex-wrap items-center justify-between gap-2 lg:w-[235px] lg:justify-end">
                     {item.configured ? (
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {item.reseller_products} toko
@@ -667,6 +822,18 @@ export function LhieResellerPanel() {
                     ) : (
                       <span className="text-xs text-muted-foreground lg:hidden">Belum dibuka</span>
                     )}
+                    {canPushToMarketplace && item.configured && item.enabled && item.catalog_id ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="min-h-10 text-xs"
+                        onClick={() => setPushPreset({ catalogIds: [item.catalog_id!] })}
+                      >
+                        <Send className="mr-1 size-3.5" aria-hidden="true" />
+                        Push ke toko
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       variant={item.configured ? "outline" : "default"}
@@ -683,7 +850,51 @@ export function LhieResellerPanel() {
         )}
       </section>
 
-      {/* TAB 2: AUTO-TAMBAH & FORMULA */}
+      {/* TAB 2: LISTING MARKETPLACE */}
+      <section
+        id="reseller-panel-listings"
+        role="tabpanel"
+        aria-labelledby="reseller-tab-listings"
+        hidden={activeTab !== "listings"}
+      >
+        <ResellerListingsTab
+          listings={marketplaceListings}
+          migrationReady={marketplaceMigrationReady}
+          loading={marketplaceQuery.isPending}
+          fetching={marketplaceQuery.isFetching}
+          canManageSellers={canManageSellers}
+          canPush={canPushToMarketplace}
+          notifyingCatalogId={notifyingCatalogId}
+          savingStatus={listingStatusMutation.isPending}
+          onRefetch={() => void marketplaceQuery.refetch()}
+          onOpenPush={() => setPushPreset({})}
+          onNotifyPriceImpact={(catalogId) => notifyPriceMutation.mutate(catalogId)}
+          onChangeListingStatus={(payload) => listingStatusMutation.mutate(payload)}
+        />
+      </section>
+
+      {/* TAB 3: PESANAN & LABA */}
+      <section
+        id="reseller-panel-orders"
+        role="tabpanel"
+        aria-labelledby="reseller-tab-orders"
+        hidden={activeTab !== "orders"}
+      >
+        <ResellerOrdersAndMetricsTab
+          state={state}
+          orders={marketplaceOrders}
+          migrationReady={marketplaceMigrationReady}
+          loading={marketplaceQuery.isPending}
+          fetching={marketplaceQuery.isFetching}
+          topAdoptedItems={topAdoptedItems}
+          onRefetch={() => {
+            void query.refetch();
+            void marketplaceQuery.refetch();
+          }}
+        />
+      </section>
+
+      {/* TAB 4: AUTO-TAMBAH & FORMULA */}
       <section
         id="reseller-panel-autosync"
         role="tabpanel"
@@ -835,6 +1046,17 @@ export function LhieResellerPanel() {
                         <ExternalLink className="ml-1.5 size-3.5" aria-hidden="true" />
                       </Link>
                     </Button>
+                    {canManageSellers && store.reseller_enabled && !isSuspended && counts.active > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-10 text-xs"
+                        onClick={() => setPushPreset({ storeIds: [store.id] })}
+                      >
+                        <Send className="mr-1.5 size-3.5" aria-hidden="true" />
+                        Tambah produk
+                      </Button>
+                    ) : null}
                     {canManageSellers ? (
                       store.reseller_enabled ? (
                         <Button
@@ -870,141 +1092,28 @@ export function LhieResellerPanel() {
         )}
       </section>
 
-      {/* TAB 4: PERFORMA & LABA */}
-      <section
-        id="reseller-panel-metrics"
-        role="tabpanel"
-        aria-labelledby="reseller-tab-metrics"
-        hidden={activeTab !== "metrics"}
-        className="space-y-6"
-      >
-        <div className="rounded-xl border border-border bg-card">
-          <div className="border-b border-border px-4 py-3.5 sm:px-5">
-            <h2 className="text-base font-bold text-foreground">
-              Arus Keuangan Program Reseller
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Ringkasan transaksi produk reseller yang sudah dibayar. Platform menahan modal
-              reseller untuk melunasi supplier dan mengambil selisih margin platform, sementara
-              profit seller diteruskan ke saldo toko setelah pesanan selesai.
-            </p>
-          </div>
-          <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x lg:grid-cols-5 lg:divide-y-0">
-            <div className="px-4 py-3.5 sm:px-5">
-              <dt className="text-xs text-muted-foreground">Pesanan dibayar</dt>
-              <dd className="mt-1 text-lg font-bold tabular-nums">{state.metrics.orders}</dd>
-            </div>
-            <div className="px-4 py-3.5 sm:px-5">
-              <dt className="text-xs text-muted-foreground">Omzet toko seller</dt>
-              <dd className="mt-1 text-lg font-bold tabular-nums">
-                {idr(state.metrics.gross_sales_idr)}
-              </dd>
-            </div>
-            <div className="px-4 py-3.5 sm:px-5">
-              <dt className="text-xs text-muted-foreground">Pendapatan modal reseller</dt>
-              <dd className="mt-1 text-lg font-bold tabular-nums">
-                {idr(state.metrics.platform_revenue_idr)}
-              </dd>
-            </div>
-            <div className="px-4 py-3.5 sm:px-5">
-              <dt className="text-xs text-muted-foreground">Biaya supplier terkirim</dt>
-              <dd className="mt-1 text-lg font-bold tabular-nums">
-                {idr(state.metrics.supplier_cost_idr)}
-              </dd>
-            </div>
-            <div className="px-4 py-3.5 sm:px-5">
-              <dt className="text-xs text-muted-foreground">Profit milik seller</dt>
-              <dd className="mt-1 text-lg font-bold tabular-nums text-success">
-                {idr(state.metrics.seller_profit_idr)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h3 className="text-sm font-bold text-foreground">
-              Produk Reseller Paling Banyak Diadopsi Toko
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Menampilkan produk katalog reseller yang aktif dijual di etalase mitra seller.
-            </p>
-            {topAdoptedItems.length === 0 ? (
-              <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                Belum ada toko reseller yang menambahkan produk dari katalog.
-              </p>
-            ) : (
-              <ul className="mt-4 divide-y divide-border/80">
-                {topAdoptedItems.map((item) => {
-                  const sup = parseIdr(item.supplier_cost_idr);
-                  const res = parseIdr(item.reseller_cost_idr);
-                  const margin = sup !== null && res !== null ? res - sup : null;
-                  return (
-                    <li
-                      key={item.lhie_product_id}
-                      className="flex items-center justify-between gap-3 py-2.5 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">
-                          {item.default_name ?? item.supplier_name}
-                        </p>
-                        <p className="text-muted-foreground tabular-nums">
-                          Modal reseller {idr(item.reseller_cost_idr)}
-                          {margin !== null ? ` · Margin platform ${formatRupiah(margin)}` : ""}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 font-semibold tabular-nums text-primary">
-                        {item.reseller_products} toko
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h3 className="text-sm font-bold text-foreground">
-              Dua Jalur Penjualan Reseller di Ebrystore
-            </h3>
-            <dl className="mt-3 space-y-3 text-xs text-muted-foreground">
-              <div className="rounded-lg border border-border/80 bg-surface p-3.5">
-                <dt className="flex items-center gap-1.5 font-semibold text-foreground">
-                  <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
-                  Jalur 1: Jual otomatis di etalase toko seller
-                </dt>
-                <dd className="mt-1 leading-relaxed">
-                  Seller memilih produk dari menu Tambah Produk Reseller (baik massal otomatis
-                  maupun custom satuan), menetapkan harga jual sendiri, dan pembeli checkout
-                  langsung di Ebrystore. Kode terkirim otomatis dan selisih profit masuk ke saldo
-                  toko seller.
-                </dd>
-              </div>
-              <div className="rounded-lg border border-border/80 bg-surface p-3.5">
-                <dt className="flex items-center gap-1.5 font-semibold text-foreground">
-                  <CheckCircle2 className="size-4 text-primary" aria-hidden="true" />
-                  Jalur 2: Beli langsung harga modal reseller
-                </dt>
-                <dd className="mt-1 leading-relaxed">
-                  Toko reseller aktif dapat membeli produk resmi platform menggunakan harga grosir
-                  (modal reseller) untuk kebutuhan penjualan manual ke pelanggan eksternal seperti
-                  WhatsApp atau media sosial.
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-      </section>
-
       {editing ? (
         <ResellerItemDialog
           key={editing.lhie_product_id}
           item={editing}
           autoSync={state.auto_sync}
           categories={state.categories}
+          existingListings={marketplaceListings.filter((l) => l.catalog_id === editing.catalog_id)}
           saving={mutation.isPending}
           onClose={() => setEditing(null)}
           onSubmit={(payload) => mutation.mutate(payload)}
+        />
+      ) : null}
+
+      {pushPreset ? (
+        <AdminPushToMarketplaceDialog
+          enabledItems={state.items}
+          activeResellerStores={state.stores}
+          initialStoreIds={pushPreset.storeIds}
+          initialCatalogIds={pushPreset.catalogIds}
+          saving={pushMutation.isPending}
+          onClose={() => setPushPreset(null)}
+          onSubmit={(payload) => pushMutation.mutate(payload)}
         />
       ) : null}
 
@@ -1621,6 +1730,7 @@ function ResellerItemDialog({
   item,
   autoSync,
   categories,
+  existingListings,
   saving,
   onClose,
   onSubmit,
@@ -1628,9 +1738,10 @@ function ResellerItemDialog({
   item: ResellerAdminItem;
   autoSync?: ResellerAutoSyncConfig;
   categories: ResellerAdminState["categories"];
+  existingListings: ResellerMarketplaceListing[];
   saving: boolean;
   onClose: () => void;
-  onSubmit: (payload: SavePayload) => void;
+  onSubmit: (payload: SavePayload & { notifyAffected?: boolean }) => void;
 }) {
   const initial = defaultsFor(item, autoSync);
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -1642,6 +1753,7 @@ function ResellerItemDialog({
   const [maxCost, setMaxCost] = useState(initial.maxCost);
   const [resellerCost, setResellerCost] = useState(initial.resellerCost);
   const [minPrice, setMinPrice] = useState(initial.minPrice);
+  const [notifyAffected, setNotifyAffected] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const nameRef = useRef<HTMLInputElement>(null);
@@ -1655,6 +1767,11 @@ function ResellerItemDialog({
   const minPriceNum = minPrice ? Number(minPrice) : null;
   const platformMargin =
     supplierCost !== null && resellerCostNum > 0 ? resellerCostNum - supplierCost : null;
+  const nextFloor = Math.max(resellerCostNum, minPriceNum ?? 0);
+  const impactedListings = useMemo(() => {
+    if (nextFloor <= 0) return [];
+    return existingListings.filter((l) => (parseIdr(l.effective_price_idr) ?? 0) < nextFloor);
+  }, [existingListings, nextFloor]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1702,6 +1819,7 @@ function ResellerItemDialog({
       maxSupplierCostIdr: maxCostNum,
       resellerCostIdr: resellerCostNum,
       minSellingPriceIdr: minPriceNum,
+      notifyAffected: impactedListings.length > 0 && notifyAffected,
     });
   }
 
@@ -1845,6 +1963,39 @@ function ResellerItemDialog({
               </strong>
               .
             </p>
+            {impactedListings.length > 0 ? (
+              <div
+                role="status"
+                className="space-y-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs text-foreground"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="mt-0.5 size-4 shrink-0 text-warning-foreground dark:text-warning"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-semibold">
+                      Dampak ke marketplace: {impactedListings.length} listing toko reseller menjual
+                      di bawah {formatRupiah(nextFloor)}
+                    </p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      Toko terdampak ({impactedListings.slice(0, 3).map((l) => l.store_name).join(", ")}
+                      {impactedListings.length > 3 ? `, +${impactedListings.length - 3} lainnya` : ""})
+                      akan otomatis terkunci dari checkout pembeli sampai harga jualnya dinaikkan.
+                    </p>
+                  </div>
+                </div>
+                <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={notifyAffected}
+                    onChange={(e) => setNotifyAffected(e.target.checked)}
+                    className="size-4 accent-[var(--color-primary)]"
+                  />
+                  Kirim notifikasi penyesuaian harga ke pemilik toko terdampak setelah simpan
+                </label>
+              </div>
+            ) : null}
           </fieldset>
 
           {error ? (
