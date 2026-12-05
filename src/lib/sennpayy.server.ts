@@ -1089,6 +1089,27 @@ export async function verifyAndSettleSennpayyTopup(
 ): Promise<SennpayyVerifyOutcome> {
   if (topup.status === "paid") return { status: "paid" };
   if (topup.status !== "waiting_payment") {
+    // Jika invoice ternyata sudah terbayar di SennPayy padahal top-up lokal kedaluwarsa/batal,
+    // buat tiket rekonsiliasi darurat agar dana pengguna tidak hilang.
+    const storedLate = parseStoredSennpayy(topup.qr_reference);
+    const lateInvoiceId = storedLate?.invoiceId ?? topup.provider_payment_id;
+    if (lateInvoiceId) {
+      const checkLate = await getSennpayyInvoice(cfg, lateInvoiceId);
+      if (checkLate.ok && checkLate.invoice.status === "paid") {
+        const { createLatePaymentReconciliationTask } = await import(
+          "./payment-reconciliation.server"
+        );
+        await createLatePaymentReconciliationTask({
+          sourceType: "credit_topup",
+          sourceId: topup.id,
+          referenceNumber: topup.topup_number,
+          provider: "sennpayy",
+          amount: checkLate.invoice.amount,
+          reason: `topup status ${topup.status}`,
+          providerRef: checkLate.invoice.id,
+        });
+      }
+    }
     return { status: "failed", reason: `topup status ${topup.status}` };
   }
 

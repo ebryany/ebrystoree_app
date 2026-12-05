@@ -125,6 +125,7 @@ function SellerFinance() {
   const balance = data?.balance ?? 0;
   const held = data?.held ?? 0;
   const reserved = data?.reserved ?? 0;
+  const releasedTotal = data?.releasedTotal ?? totalIncome;
 
   return (
     <div className="space-y-5">
@@ -190,7 +191,7 @@ function SellerFinance() {
               icon: Clock,
               label: "Dana ditahan",
               value: held,
-              hint: "Menunggu konfirmasi penerimaan pembeli.",
+              hint: "Estimasi neto menunggu konfirmasi penerimaan pembeli.",
               spanClass: "",
             },
             {
@@ -202,9 +203,9 @@ function SellerFinance() {
             },
             {
               icon: TrendingUp,
-              label: "Total mutasi masuk",
-              value: totalIncome,
-              hint: `${items.length.toLocaleString("id-ID")} catatan ledger tersimpan.`,
+              label: "Total pendapatan dilepas",
+              value: releasedTotal,
+              hint: `Akumulasi neto penjualan (${items.length.toLocaleString("id-ID")} mutasi terakhir).`,
               spanClass: "col-span-2 sm:col-span-1",
             },
           ].map((k) => (

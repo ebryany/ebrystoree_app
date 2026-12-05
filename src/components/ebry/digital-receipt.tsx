@@ -203,7 +203,9 @@ export function DigitalReceiptPanel({
             <AlertDialogTitle>Konfirmasikan penerimaan produk?</AlertDialogTitle>
             <AlertDialogDescription>
               Konfirmasi menyatakan seluruh produk sudah diterima dan sesuai. Pesanan akan ditandai
-              selesai dan pendapatan seller dilepas ke saldo tersedia. Ini tidak mengubah ketentuan pengajuan refund.
+              selesai, dana seller dilepas ke saldo tersedia, dan pengajuan refund tidak lagi
+              tersedia setelah konfirmasi. Jika ada kendala, gunakan formulir Ajukan refund (dana
+              dikembalikan ke Saldo Ebrystore) sebelum mengonfirmasi penerimaan.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {failure ? (

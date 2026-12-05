@@ -165,15 +165,23 @@ export const checkQrisPayment = createServerFn({ method: "POST" })
     const cfg = sumopod.sumopodConfig();
     if (!cfg) return { ok: false as const, error: "Pembayaran QRIS belum dikonfigurasi." };
 
+    const limited = await enforceRateLimit(context.userId, "qris.check");
+    if (limited) return { ok: true as const, status: "pending" as const };
+
     const { data: payment } = await (context as Ctx).supabase
       .from("payments")
-      .select("id, payment_number, status, expected_amount, qr_reference, external_transaction_id")
+      .select(
+        "id, payment_number, status, provider, expected_amount, qr_reference, external_transaction_id",
+      )
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
       .maybeSingle();
 
     if (!payment) return { ok: false as const, error: "Pembayaran tidak ditemukan." };
     if (payment.status === "paid") return { ok: true as const, status: "paid" as const };
+    if (payment.provider !== "sumopod") {
+      return { ok: true as const, status: "pending" as const };
+    }
 
     const stored = parseQr(payment.qr_reference);
     const providerId =
@@ -206,11 +214,34 @@ export const checkQrisPayment = createServerFn({ method: "POST" })
 
     const paidAmount = Number.isFinite(reported) && reported > 0 ? Math.trunc(reported) : expected;
     const settled = await sumopod.settleSumopodPayment(payment.id, providerId, paidAmount);
-    if (!settled.ok)
+    if (!settled.ok) {
+      if (
+        settled.error.includes("ORDER_NOT_PAYABLE") ||
+        settled.error.includes("INVALID_STATE")
+      ) {
+        const { createLatePaymentReconciliationTask } = await import(
+          "./payment-reconciliation.server"
+        );
+        await createLatePaymentReconciliationTask({
+          sourceType: "payment",
+          sourceId: payment.id,
+          referenceNumber: payment.payment_number,
+          provider: "sumopod",
+          amount: paidAmount,
+          reason: settled.error,
+          providerRef: providerId,
+        });
+      }
       return {
         ok: false as const,
         error: "Pembayaran terdeteksi, namun gagal diproses. Hubungi admin.",
       };
+    }
+    const already = (settled.result as { already_settled?: boolean } | null)?.already_settled === true;
+    if (!already) {
+      const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+      await runPostOrderSettlementHooks({ paymentId: payment.id });
+    }
     return { ok: true as const, status: "paid" as const };
   });
 

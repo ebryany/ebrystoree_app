@@ -45,6 +45,25 @@ Gunakan `modern-web-guidance` sebagai rujukan teknis sebelum menentukan solusi a
 
 Gunakan `legacy-scan` hanya atas permintaan audit web platform yang luas. Izin audit dan izin implementasi modernisasi mengikuti permintaan pengguna. Pertahankan perubahan lokal, arsitektur dan kontrak aplikasi, identitas visual, serta konfigurasi produksi. Batasi diff pada kebutuhan tugas.
 
+## Security by Design (Wajib di Setiap Pekerjaan)
+
+Setiap fitur baru, perbaikan bug, refactor, API, migrasi database, maupun perubahan UI/UX wajib mempertimbangkan dan menerapkan keamanan kode sejak tahap desain hingga verifikasi akhir (bukan sekadar memastikan fitur berjalan):
+
+1. **Mutual Zero-Trust & Fail-Closed**:
+   - Backend tidak pernah mempercayai role, ownership, harga, status pembayaran, atau pembatasan tombol dari frontend; wajib validasi skema ketat (Zod `.strict()` bila relevan), autentikasi, dan otorisasi (`assertPermission`, kepemilikan resource, status aktif) di server dan database.
+   - Setiap pemeriksaan keamanan kritis (MFA, governance, verifikasi webhook, token cron dengan `timingSafeEqual`/SHA-256, rate limit sensitif, endpoint internal seperti `/mcp`) wajib **fail-closed** (menolak akses saat error, `null`, atau konfigurasi env kosong).
+2. **Keamanan Database, RLS, & Realtime (Supabase / PostgreSQL)**:
+   - Terapkan least privilege: cabut akses langsung `anon`/`authenticated` (`REVOKE`) untuk kolom privat, mutasi sensitif, dan hak berbahaya (`TRUNCATE`/`TRIGGER`/`REFERENCES`/`MAINTAIN`).
+   - Pastikan tabel yang masuk publikasi `supabase_realtime` memakai daftar kolom eksplisit jika memiliki kolom internal/rahasia, dan kanal Realtime privat (`private: true`) dilindungi kebijakan RLS `realtime.messages`.
+   - Mutasi/akses kolom privat melalui `supabaseAdmin` hanya dilakukan setelah validasi auth, ownership, permission, dan rate limit di server.
+3. **Keamanan Media, URL, Sesi, & Browser (UI/UX)**:
+   - Endpoint/proxy media privat bersifat default-deny (verifikasi kepemilikan, status aktif, `deleted_at IS NULL`, UUID/path regex ketat, magic-byte check, hapus metadata EXIF/GPS pada unggahan gambar, TTL cache singkat untuk konten yang dapat dihapus/dimoderasi).
+   - Validasi setiap URL eksternal dinamis dari DB/API/provider sebelum dirender ke `<a href>` dengan `safeExternalHref()` + `rel="noopener noreferrer"`, serta validasi origin/path redirect dengan `isTrustedPortalHandoffUrl()` / `safeTargetPathForPortal()` / `safeUserNextPath()`.
+   - Jangan bocorkan `err.message` mentah dari SDK/PostgREST/storage ke UI (`toSafeUiErrorMessage()`), jangan tanam secret/PII/rekening pribadi di kode atau bundle klien, isolasi draft/cache sensitif per akun di `sessionStorage`, dan bersihkan saat logout (`clearUserBrowserStorage()`).
+4. **Cek Keamanan Wajib Sebelum Menyatakan Selesai**:
+   - Lakukan self-review singkat atas jalur ancaman yang relevan (IDOR/BOLA, bypass PostgREST/RLS, kebocoran field/PII/secret, XSS/open-redirect, SSRF, race condition/idempotensi).
+   - Tambahkan atau jalankan uji regresi keamanan untuk skenario gagal (tanpa login, beda pemilik/role, input ilegal) dan pastikan diff bersih dari kredensial sebelum commit/deploy.
+
 ## PecutAI — Project Engineering Rules
 
 ### Mandat

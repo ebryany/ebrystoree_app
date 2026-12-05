@@ -363,6 +363,8 @@ export const verifyPayment = createServerFn({ method: "POST" })
         if (data.decision === "approve") {
           const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
           await triggerLhieAutoFulfillment({ paymentId: data.paymentId });
+          const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+          await runPostOrderSettlementHooks({ paymentId: data.paymentId });
         }
         return { ok: true, error: null };
       },
@@ -533,18 +535,44 @@ export const getTransactionReport = createServerFn({ method: "GET" })
       const sb = (context as Ctx).supabase;
       const since = new Date(Date.now() - data.days * 86400000).toISOString();
 
-      const [orders, payments, refunds] = await Promise.all([
-        sb
-          .from("orders")
-          .select("status, order_type, total, created_at, paid_at")
-          .eq("is_test_data", false)
-          .gte("created_at", since),
-        sb
-          .from("payments")
-          .select("status, method, expected_amount, paid_amount, created_at")
-          .gte("created_at", since),
-        sb.from("refunds").select("status, amount, created_at").gte("created_at", since),
-      ]);
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+      const [orders, payments, refunds, revLedger, poPay, creditRows, sellerRows, platformItems] =
+        await Promise.all([
+          sb
+            .from("orders")
+            .select("id, status, order_type, total, subtotal, admin_fee, created_at, paid_at")
+            .eq("is_test_data", false)
+            .gte("created_at", since),
+          sb
+            .from("payments")
+            .select("status, method, expected_amount, paid_amount, created_at, orders!inner(is_test_data)")
+            .eq("orders.is_test_data", false)
+            .gte("created_at", since),
+          sb
+            .from("refunds")
+            .select("status, amount, created_at, orders!inner(is_test_data)")
+            .eq("orders.is_test_data", false)
+            .gte("created_at", since),
+          (supabaseAdmin as any)
+            .from("platform_revenue_ledger")
+            .select("source_type, amount")
+            .gte("created_at", since),
+          supabaseAdmin
+            .from("po_payments")
+            .select("amount, status, verified_at")
+            .eq("status", "verified")
+            .gte("verified_at", since),
+          supabaseAdmin.from("credit_ledger").select("direction, amount"),
+          supabaseAdmin.from("seller_ledger").select("direction, amount"),
+          supabaseAdmin
+            .from("order_items")
+            .select("total, store_id, orders!inner(id, paid_at, is_test_data, status, order_type)")
+            .eq("orders.is_test_data", false)
+            .not("orders.paid_at", "is", null)
+            .neq("orders.status", "refunded")
+            .gte("orders.created_at", since),
+        ]);
 
       if (orders.error || payments.error || refunds.error) {
         throw new Error("Ringkasan transaksi tidak dapat dimuat.");
@@ -555,6 +583,47 @@ export const getTransactionReport = createServerFn({ method: "GET" })
       const refunded = (refunds.data ?? [])
         .filter((r: any) => r.status === "completed")
         .reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
+
+      const ledgerBreakdown: Record<string, number> = {
+        service_commission: 0,
+        withdrawal_fee: 0,
+        admin_fee: 0,
+        reseller_spread: 0,
+        adjustment: 0,
+      };
+      if (!revLedger.error && Array.isArray(revLedger.data)) {
+        for (const row of revLedger.data as unknown as Array<{ source_type: string; amount: number }>) {
+          ledgerBreakdown[row.source_type] =
+            (ledgerBreakdown[row.source_type] ?? 0) + Number(row.amount ?? 0);
+        }
+      }
+      const feeLedgerTotal = Object.values(ledgerBreakdown).reduce((a, b) => a + b, 0);
+      const directPlatformSales = (!platformItems.error && Array.isArray(platformItems.data)
+        ? (platformItems.data as Array<{ total: number; store_id: string | null }>)
+        : []
+      )
+        .filter((item) => item.store_id === null)
+        .reduce((sum, item) => sum + Number(item.total ?? 0), 0);
+      const poVerifiedRevenue = (!poPay.error && Array.isArray(poPay.data)
+        ? (poPay.data as Array<{ amount: number }>)
+        : []
+      ).reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
+      const platformRevenue = feeLedgerTotal + directPlatformSales + poVerifiedRevenue;
+
+      const buyerCreditLiability = (!creditRows.error && Array.isArray(creditRows.data)
+        ? (creditRows.data as Array<{ direction: string; amount: number }>)
+        : []
+      ).reduce(
+        (sum, row) => sum + (row.direction === "credit" ? Number(row.amount ?? 0) : -Number(row.amount ?? 0)),
+        0,
+      );
+      const sellerBalanceLiability = (!sellerRows.error && Array.isArray(sellerRows.data)
+        ? (sellerRows.data as Array<{ direction: string; amount: number }>)
+        : []
+      ).reduce(
+        (sum, row) => sum + (row.direction === "credit" ? Number(row.amount ?? 0) : -Number(row.amount ?? 0)),
+        0,
+      );
 
       const byStatus: Record<string, number> = {};
       for (const row of o) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
@@ -611,6 +680,14 @@ export const getTransactionReport = createServerFn({ method: "GET" })
         revenue,
         refunded,
         netRevenue: revenue - refunded,
+        platformRevenue,
+        platformRevenueBreakdown: {
+          ...ledgerBreakdown,
+          direct_platform_sales: directPlatformSales,
+          po_verified: poVerifiedRevenue,
+        },
+        buyerCreditLiability,
+        sellerBalanceLiability,
         conversion: o.length ? Math.round((paidOrders.length / o.length) * 100) : 0,
         waitingVerification: paymentStatusCount("waiting_verification"),
         paymentPaid: paymentStatusCount("paid"),
@@ -728,7 +805,7 @@ export const getRefundDetail = createServerFn({ method: "GET" })
         .maybeSingle();
       if (!refund) return { refund: null, error: "Refund tidak ditemukan." };
 
-      const [customer, payment, audits] = await Promise.all([
+      const [customer, payment, audits, entitlementsRes, windowRes] = await Promise.all([
         sb
           .from("profiles")
           .select("id, full_name, email, phone")
@@ -743,13 +820,53 @@ export const getRefundDetail = createServerFn({ method: "GET" })
           .eq("entity_id", refund.id)
           .order("created_at", { ascending: false })
           .limit(20),
+        sb
+          .from("digital_entitlements")
+          .select("id, product_id, download_count, download_limit, revoked_at, created_at")
+          .eq("order_id", refund.order_id),
+        sb
+          .from("system_settings")
+          .select("value")
+          .eq("key", "refund_window_days")
+          .maybeSingle(),
       ]);
+
+      const entitlements = (entitlementsRes.data ?? []) as Array<{
+        id: string;
+        product_id: string;
+        download_count: number;
+        download_limit: number;
+        revoked_at: string | null;
+        created_at: string;
+      }>;
+      let assignedCodes = 0;
+      if (entitlements.length > 0) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { count } = await supabaseAdmin
+          .from("product_stock_codes")
+          .select("id", { count: "exact", head: true })
+          .in(
+            "assigned_entitlement_id",
+            entitlements.map((e) => e.id),
+          );
+        assignedCodes = Number(count ?? 0);
+      }
+
+      const totalDownloads = entitlements.reduce((sum, e) => sum + Number(e.download_count ?? 0), 0);
+      const refundWindowDays = Number(windowRes.data?.value ?? 7);
 
       return {
         refund,
         customer: customer.data ?? null,
         payment: (payment as any).data ?? null,
         audits: audits.data ?? [],
+        refundWindowDays: Number.isFinite(refundWindowDays) && refundWindowDays > 0 ? refundWindowDays : 7,
+        consumption: {
+          entitlementCount: entitlements.length,
+          activeCount: entitlements.filter((e) => !e.revoked_at).length,
+          totalDownloads,
+          assignedCodes,
+        },
         error: null,
       };
     }),
@@ -771,10 +888,10 @@ export const getTaskDetail = createServerFn({ method: "GET" })
       const [assignee, audits] = await Promise.all([
         task.assignee_id
           ? sb
-              .from("profiles")
-              .select("id, full_name, email")
-              .eq("id", task.assignee_id)
-              .maybeSingle()
+            .from("profiles")
+            .select("id, full_name, email")
+            .eq("id", task.assignee_id)
+            .maybeSingle()
           : Promise.resolve({ data: null }),
         sb
           .from("audit_logs")

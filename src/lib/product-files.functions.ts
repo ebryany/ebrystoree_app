@@ -328,17 +328,36 @@ export const registerProductFile = createServerFn({ method: "POST" })
           .eq("id", data.productId);
       }
 
+      let fulfilled = 0;
+      if (unique) {
+        try {
+          const { data: sweepCount } = await (sb as any).rpc("fulfill_waiting_unique_file_orders", {
+            _product_id: data.productId,
+          });
+          fulfilled = Number(sweepCount ?? 0);
+        } catch {
+          // Sweep bersifat best-effort bila RPC belum terpasang di DB.
+        }
+      }
+
       await helpers.writeAudit(context as Ctx, {
         action: "product_file.upload",
         entityType: "digital_product",
         entityId: data.productId,
-        after: { file_id: inserted?.id, version: data.version, size_bytes: data.sizeBytes },
+        after: {
+          file_id: inserted?.id,
+          version: data.version,
+          size_bytes: data.sizeBytes,
+          fulfilled,
+        },
       });
 
       return {
         ok: true as const,
         message: unique
-          ? `Berkas ${data.originalName} ditambahkan ke stok.`
+          ? fulfilled > 0
+            ? `Berkas ${data.originalName} ditambahkan ke stok dan ${fulfilled} pesanan tertunda langsung terpenuhi.`
+            : `Berkas ${data.originalName} ditambahkan ke stok.`
           : `Versi ${data.version} tersimpan.`,
       };
     }),
@@ -389,15 +408,31 @@ export const setProductFileActive = createServerFn({ method: "POST" })
         .eq("id", data.fileId);
       if (error) return { ok: false as const, message: "Gagal memperbarui status berkas." };
 
+      let fulfilled = 0;
+      if (data.isActive && unique) {
+        try {
+          const { data: sweepCount } = await (sb as any).rpc("fulfill_waiting_unique_file_orders", {
+            _product_id: file.product_id,
+          });
+          fulfilled = Number(sweepCount ?? 0);
+        } catch {
+          // Sweep bersifat best-effort bila RPC belum terpasang di DB.
+        }
+      }
+
       await helpers.writeAudit(context as Ctx, {
         action: data.isActive ? "product_file.activate" : "product_file.deactivate",
         entityType: "digital_product",
         entityId: file.product_id,
-        after: { file_id: data.fileId },
+        after: { file_id: data.fileId, fulfilled },
       });
       return {
         ok: true as const,
-        message: data.isActive ? "Versi diaktifkan." : "Versi dinonaktifkan.",
+        message: data.isActive
+          ? fulfilled > 0
+            ? `Versi diaktifkan dan ${fulfilled} pesanan tertunda terpenuhi.`
+            : "Versi diaktifkan."
+          : "Versi dinonaktifkan.",
       };
     }),
   );

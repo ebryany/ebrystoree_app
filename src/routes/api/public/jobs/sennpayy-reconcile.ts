@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/public/jobs/sennpayy-reconcile")({
               .from("credit_topups")
               .select("id, topup_number, status, amount, provider_payment_id, qr_reference")
               .eq("provider", "sennpayy")
-              .eq("status", "waiting_payment")
+              .in("status", ["waiting_payment", "expired", "cancelled"])
               .gte("created_at", since)
               .order("updated_at", { ascending: true })
               .limit(20),
@@ -84,7 +84,13 @@ export const Route = createFileRoute("/api/public/jobs/sennpayy-reconcile")({
               "id, payment_number, status, expected_amount, qr_reference, external_transaction_id",
             )
             .in("id", paymentIds.slice(0, 200))
-            .in("status", ["waiting_payment", "pending", "waiting_verification"])
+            .in("status", [
+              "waiting_payment",
+              "pending",
+              "waiting_verification",
+              "expired",
+              "cancelled",
+            ])
             .order("updated_at", { ascending: true })
             .limit(25);
           if (payError) return json({ ok: false, error: "query failed" }, 500);

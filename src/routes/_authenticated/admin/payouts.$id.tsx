@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  cancelApprovedPayout,
   completePayout,
   decidePayout,
   getPayoutDetail,
@@ -61,6 +62,7 @@ function AdminPayoutDetail() {
   const decide = useServerFn(decidePayout);
   const transfer = useServerFn(recordPayoutTransfer);
   const complete = useServerFn(completePayout);
+  const cancelApproved = useServerFn(cancelApprovedPayout);
   const markRecon = useServerFn(markPayoutReconciliation);
   const resolveRecon = useServerFn(resolvePayoutReconciliation);
 
@@ -107,6 +109,13 @@ function AdminPayoutDetail() {
     mutationFn: () => transfer({ data: { withdrawal_id: id, bank_reference: reference, note } }),
     onSuccess: (res: any) => handle(res, "Transfer manual dicatat."),
     onError: (e: any) => toast.error(e?.message ?? "Gagal mencatat transfer."),
+  });
+
+  const cancelApprovedMutation = useMutation({
+    mutationFn: () => cancelApproved({ data: { withdrawal_id: id, reason: note } }),
+    onSuccess: (res: any) =>
+      handle(res, "Payout dibatalkan sebelum transfer; saldo bruto seller dikembalikan."),
+    onError: (e: any) => toast.error(e?.message ?? "Gagal membatalkan payout."),
   });
 
   const completeMutation = useMutation({
@@ -241,15 +250,26 @@ function AdminPayoutDetail() {
               />
             </div>
             <div>
-              <Label htmlFor="payout-note">Catatan (opsional)</Label>
+              <Label htmlFor="payout-note">Catatan / alasan pembatalan (min. 5 karakter bila membatalkan)</Label>
               <Textarea id="payout-note" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
-            <Button
-              disabled={!canProcess || reference.trim().length < 3 || transferMutation.isPending}
-              onClick={() => transferMutation.mutate()}
-            >
-              Catat transfer keluar
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={!canProcess || reference.trim().length < 3 || transferMutation.isPending}
+                onClick={() => transferMutation.mutate()}
+              >
+                Catat transfer keluar
+              </Button>
+              {canApprove && (
+                <Button
+                  variant="destructive"
+                  disabled={note.trim().length < 5 || cancelApprovedMutation.isPending}
+                  onClick={() => cancelApprovedMutation.mutate()}
+                >
+                  Batalkan sebelum transfer &amp; kembalikan saldo
+                </Button>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">
               Isi hanya SETELAH transfer benar-benar dikirim dari rekening platform. Status belum
               final sampai dikonfirmasi selesai.

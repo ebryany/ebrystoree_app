@@ -93,8 +93,12 @@ function AdminRefundDetail() {
   const r = d.refund;
   if (!r) return <AdminError message="Refund tidak ditemukan." />;
 
-  const reviewable = ["requested", "under_review"].includes(r.status);
+  const reviewable = ["requested", "under_review", "information_requested"].includes(r.status);
   const processable = r.status === "approved" || r.status === "processing";
+  const consumption = d.consumption as
+    | { entitlementCount: number; activeCount: number; totalDownloads: number; assignedCodes: number }
+    | undefined;
+  const refundWindowDays = Number(d.refundWindowDays ?? 7);
 
   return (
     <div className="space-y-6">
@@ -131,7 +135,7 @@ function AdminRefundDetail() {
         </div>
       </DetailCard>
 
-      <DetailCard title="Kelayakan">
+      <DetailCard title="Kelayakan &amp; bukti pemakaian">
         <ul className="space-y-1 text-sm text-muted-foreground">
           <li>Nilai order: {r.orders ? formatRupiah(Number(r.orders.total)) : "-"}</li>
           <li>Status order: {r.orders?.status ?? "-"}</li>
@@ -139,9 +143,23 @@ function AdminRefundDetail() {
           <li>
             Pembayaran terkait: {d.payment ? `${d.payment.payment_number} (${d.payment.status})` : "tidak terhubung"}
           </li>
+          {consumption && consumption.entitlementCount > 0 ? (
+            <>
+              <li>
+                Akses produk digital: {consumption.activeCount} aktif dari {consumption.entitlementCount} entitlement
+                {" "}(akses otomatis diblokir sementara selama refund aktif)
+              </li>
+              <li>
+                Bukti konsumsi: {consumption.totalDownloads} kali diunduh
+                {consumption.assignedCodes > 0
+                  ? ` · ${consumption.assignedCodes} kode/akun sudah ditetapkan`
+                  : ""}
+              </li>
+            </>
+          ) : null}
         </ul>
         <p className="mt-3 text-xs text-muted-foreground">
-          Refund window 7 hari dan validasi status divalidasi ulang di server saat keputusan disimpan.
+          Batas pengajuan {refundWindowDays} hari dan validasi status diverifikasi ulang di server saat keputusan disimpan.
         </p>
       </DetailCard>
 
@@ -178,19 +196,24 @@ function AdminRefundDetail() {
         ) : processable ? (
           <div className="space-y-3">
             <div>
-              <Label htmlFor="refund-ref">Referensi pencairan</Label>
+              <Label htmlFor="refund-ref">
+                Catatan / referensi pemrosesan (dana masuk otomatis ke Saldo Ebrystore)
+              </Label>
               <Input
                 id="refund-ref"
                 value={reference}
-                placeholder="mis. DANA-TRX-12345"
+                placeholder="mis. SALDO-RF-20261205 atau nomor tiket"
                 onChange={(e) => setReference(e.target.value)}
               />
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Saat tombol ditekan, sistem mengkreditkan dana refund langsung ke Saldo Ebrystore pembeli secara atomik. Jangan lakukan transfer bank/DANA manual terpisah agar tidak terjadi pengembalian ganda.
+              </p>
             </div>
             <Button
               disabled={!canProcess || reference.trim().length < 3 || processMutation.isPending}
               onClick={() => processMutation.mutate()}
             >
-              Tandai refund selesai
+              Proses &amp; kreditkan ke Saldo Ebrystore
             </Button>
           </div>
         ) : (

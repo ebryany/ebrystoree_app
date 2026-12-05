@@ -5,6 +5,14 @@ import type { MobileAuthContext, MobileAuthResult } from "./mobile-auth.server";
 import { enforceRateLimit } from "./rate-limit.server";
 import { getOrLoad } from "./server-cache.server";
 import { isFeatureEnabled } from "./website-settings.server";
+import { safeExternalHref } from "./utils";
+
+function sanitizeMobilePayUrl(raw: string | null | undefined): string {
+  const safe = safeExternalHref(raw);
+  if (!safe) return "";
+  if (process.env.NODE_ENV === "production" && !safe.startsWith("https://")) return "";
+  return safe;
+}
 
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const AVATAR_MIME_EXT: Record<string, string> = {
@@ -21,8 +29,8 @@ const PROOF_MIME_EXT: Record<(typeof PROOF_MIME_TYPES)[number], string> = {
   "application/pdf": "pdf",
 };
 
-const PAYABLE_SUMOPOD = ["waiting_payment", "pending", "rejected", "processing"];
-const PAYABLE_SHOPEEPAY = ["waiting_payment", "pending"];
+const PAYABLE_SUMOPOD = ["waiting_payment", "pending", "rejected"];
+const PAYABLE_SHOPEEPAY = ["waiting_payment", "pending", "rejected"];
 
 const cartValidateSchema = z
   .object({
@@ -157,6 +165,7 @@ type StoredQris = {
   amount: number;
   fee: number;
   total: number;
+  expectedAmount?: number;
   expiredAt: string;
   qrString?: string;
 };
@@ -178,7 +187,7 @@ function parseSumopodQr(value: string | null): StoredQris | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(value);
-    if (parsed?.provider === "shopeepay") return null;
+    if (parsed?.provider === "shopeepay" || parsed?.provider === "sennpayy") return null;
     if (parsed && typeof parsed.payUrl === "string" && typeof parsed.expiredAt === "string") {
       return parsed as StoredQris;
     }
@@ -633,6 +642,15 @@ export async function handleMobileCommerceRoute(
       if (!bodyRes.ok) return bodyRes.response;
       const parsed = applyCreditSchema.safeParse(bodyRes.body);
       if (!parsed.success) return h.err("INVALID_INPUT", "Nominal saldo tidak valid.", 400);
+
+      const { data: prevPay } = await auth.context.supabase
+        .from("payments")
+        .select("provider, qr_reference, external_transaction_id")
+        .eq("order_id", orderId)
+        .eq("user_id", auth.context.userId)
+        .in("status", ["waiting_payment", "pending", "rejected"])
+        .maybeSingle();
+
       const { data: result, error } = await auth.context.supabase.rpc("apply_credit_to_order", {
         _order_id: orderId,
         _max_credit: (parsed.data.maxCredit ?? null) as unknown as number,
@@ -644,9 +662,22 @@ export async function handleMobileCommerceRoute(
         duplicate: boolean;
         settled?: boolean;
       };
+      if (!r.duplicate && Number(r.credit_used ?? 0) > 0 && prevPay) {
+        const { cancelActiveGatewayQrForPayment } = await import(
+          "./payment-reconciliation.server"
+        );
+        await cancelActiveGatewayQrForPayment(
+          prevPay,
+          r.settled ? "order settled with wallet credit" : "amount updated by wallet credit",
+        );
+      }
       if (r.settled || Number(r.amount_due ?? 0) === 0) {
         const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
         await triggerLhieAutoFulfillment({ orderId });
+        if (!r.duplicate) {
+          const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+          await runPostOrderSettlementHooks({ orderId });
+        }
       }
       return h.ok({
         creditUsed: Number(r.credit_used ?? 0),
@@ -772,6 +803,15 @@ export async function handleMobileCommerceRoute(
       tx.loadPaymentMethods(),
     ]);
 
+    if (order.order_type === "digital_product" && order.status === "paid") {
+      try {
+        const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
+        await triggerLhieAutoFulfillment({ orderId: order.id });
+      } catch {
+        /* non-blocking */
+      }
+    }
+
     return h.ok({
       order,
       items: items.data ?? [],
@@ -816,7 +856,7 @@ export async function handleMobileCommerceRoute(
     const { data: payment, error } = await auth.context.supabase
       .from("payments")
       .select(
-        "id, payment_number, status, provider, method, expected_amount, qr_reference, payment_url, order_id",
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, payment_url, order_id",
       )
       .eq("id", parsed.data.paymentId)
       .eq("user_id", auth.context.userId)
@@ -828,11 +868,34 @@ export async function handleMobileCommerceRoute(
       return h.err("INVALID_PAYMENT_STATE", "Status pembayaran tidak mengizinkan QRIS.", 409);
     }
 
+    const { data: order } = await auth.context.supabase
+      .from("orders")
+      .select("status, expired_at")
+      .eq("id", payment.order_id)
+      .maybeSingle();
+    if (order?.status !== "awaiting_payment") {
+      return h.err("INVALID_ORDER_STATE", "Pesanan tidak lagi menunggu pembayaran.", 409);
+    }
+    const deadlineMs = payment.expired_at
+      ? new Date(payment.expired_at).getTime()
+      : order?.expired_at
+        ? new Date(order.expired_at).getTime()
+        : null;
+    if (deadlineMs !== null && deadlineMs <= Date.now() + 30_000) {
+      return h.err("PAYMENT_EXPIRED", "Batas waktu pembayaran sudah lewat.", 409);
+    }
+
     const amount = Number(payment.expected_amount);
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      return h.err("INVALID_AMOUNT", "Nominal tagihan tidak valid.", 400);
+    }
     const existing = parseSumopodQr(payment.qr_reference);
+    const cachedAmount = existing?.expectedAmount ?? existing?.amount;
     if (
       !parsed.data.refresh &&
+      payment.status !== "rejected" &&
       existing?.qrString &&
+      cachedAmount === amount &&
       new Date(existing.expiredAt).getTime() > Date.now() + 60_000
     ) {
       return h.ok({ qris: existing, payUrl: existing.payUrl });
@@ -847,15 +910,17 @@ export async function handleMobileCommerceRoute(
     if (!created)
       return h.err("PROVIDER_ERROR", "Gagal membuat QRIS. Coba lagi sebentar lagi.", 502);
 
-    const qr = await sumopod.fetchQrPayload(created.paymentLinkUrl);
+    const safePayUrl = sanitizeMobilePayUrl(created.paymentLinkUrl);
+    const qr = safePayUrl ? await sumopod.fetchQrPayload(safePayUrl) : null;
     const { readNumberSetting } = await import("./website-settings.server");
     const expiryMinutes = Math.max(5, await readNumberSetting("qris_expiry_minutes"));
     const qris: StoredQris = {
       providerPaymentId: created.paymentId,
-      payUrl: created.paymentLinkUrl,
+      payUrl: safePayUrl,
       amount: created.netAmount || amount,
       fee: created.fee,
       total: created.amount || amount,
+      expectedAmount: amount,
       expiredAt:
         qr?.expiresAt ??
         created.expiresAt ??
@@ -867,10 +932,11 @@ export async function handleMobileCommerceRoute(
     const { data: updated, error: updateError } = await supabaseAdmin
       .from("payments")
       .update({
+        ...(payment.status === "rejected" ? { status: "waiting_payment" } : {}),
         provider: "sumopod",
         method: "qris",
         qr_reference: JSON.stringify(qris),
-        payment_url: qris.payUrl,
+        payment_url: qris.payUrl || null,
         external_transaction_id: created.paymentId,
       })
       .eq("id", payment.id)
@@ -1008,13 +1074,14 @@ export async function handleMobileCommerceRoute(
     const existing = sp.parseStoredQr(payment.qr_reference);
     if (
       !parsed.data.refresh &&
+      payment.status !== "rejected" &&
       existing &&
       existing.amount === amount &&
       new Date(existing.expiredAt).getTime() > Date.now() + 60_000
     ) {
       return h.ok({
         qris: {
-          payUrl: existing.payUrl,
+          payUrl: sanitizeMobilePayUrl(existing.payUrl),
           amount: existing.amount,
           fee: existing.fee,
           total: existing.total,
@@ -1081,6 +1148,7 @@ export async function handleMobileCommerceRoute(
     }
 
     const references = [...new Set([...(existing?.references ?? []), ref])];
+    const safePayUrl = sanitizeMobilePayUrl(created.qrUrl ?? "");
     const stored = {
       provider: "shopeepay" as const,
       partnerReferenceNo: ref,
@@ -1090,7 +1158,7 @@ export async function handleMobileCommerceRoute(
       fee: 0,
       total: amount,
       expiredAt: validUntil.toISOString(),
-      payUrl: created.qrUrl ?? "",
+      payUrl: safePayUrl,
     };
 
     const { data: updated, error: updateError } = await supabaseAdmin
@@ -1098,6 +1166,9 @@ export async function handleMobileCommerceRoute(
       .update({
         provider: "shopeepay",
         method: "qris",
+        ...(payment.status === "rejected" || payment.status === "reupload_requested"
+          ? { status: "waiting_payment" }
+          : {}),
         qr_reference: JSON.stringify(stored),
         payment_url: stored.payUrl || null,
       })

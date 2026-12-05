@@ -188,7 +188,18 @@ function DetailPesanan() {
   const canRefund =
     order.order_type === "digital_product"
       ? order.status === "paid"
-      : order.order_type !== "marketplace_service" && ["paid", "completed"].includes(order.status);
+      : order.order_type !== "marketplace_service" &&
+        [
+          "paid",
+          "academic_review",
+          "waiting_customer_data",
+          "waiting_assignment",
+          "assigned",
+          "queued",
+          "in_progress",
+          "waiting_customer_review",
+          "completed",
+        ].includes(order.status);
   // Sebelum bukti transfer diunggah, halaman hanya menampilkan item dan cara bayar.
   // Lini masa dan rincian jasa muncul setelah pembayaran masuk proses verifikasi.
   const showProgress =
@@ -770,7 +781,7 @@ function DetailPesanan() {
                 <p className="mt-1.5 text-xs text-muted-foreground">
                   {canCancel
                     ? "Pesanan yang dibatalkan tidak dapat dipulihkan. Jangan batalkan bila sudah transfer."
-                    : "Refund dapat diajukan maksimal 7 hari setelah pembayaran."}
+                    : "Dana refund yang disetujui masuk ke Saldo Ebrystore. Akses unduhan atau kode ditangguhkan selama peninjauan refund."}
                 </p>
                 <Button
                   variant={canCancel ? "destructive" : "outline"}

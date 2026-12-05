@@ -1,4 +1,5 @@
 /** Adapter SumoPod Payment Gateway (QRIS). Server-only. */
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export type SumopodConfig = { apiKey: string; baseUrl: string; method: string };
 
@@ -139,12 +140,12 @@ function headerToken(headers: Headers): string | null {
   return null;
 }
 
-/** Perbandingan constant-time agar token tidak bocor lewat timing. */
+/** Perbandingan constant-time berbasis digest SHA-256 agar panjang dan isi token tidak bocor lewat timing. */
 function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+  if (!a || !b) return false;
+  const da = createHash("sha256").update(a, "utf8").digest();
+  const db = createHash("sha256").update(b, "utf8").digest();
+  return timingSafeEqual(da, db);
 }
 
 /** Tolak timestamp di luar jendela toleransi supaya signature lama tidak bisa diputar ulang. */

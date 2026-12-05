@@ -59,7 +59,14 @@ export const Route = createFileRoute("/api/public/jobs/shopeepay-reconcile")({
           .from("payments")
           .select("id, payment_number, status, expected_amount, qr_reference")
           .in("id", ids.slice(0, 200))
-          .in("status", ["waiting_payment", "pending", "processing", "waiting_verification"])
+          .in("status", [
+            "waiting_payment",
+            "pending",
+            "processing",
+            "waiting_verification",
+            "expired",
+            "cancelled",
+          ])
           .order("updated_at", { ascending: true })
           .limit(25);
         if (error) return json({ ok: false, error: "query failed" }, 500);

@@ -409,7 +409,7 @@ export function WithdrawalPanel({
                   label: w.status,
                   variant: "secondary" as const,
                 };
-                const cancellable = w.status === "requested" || w.status === "approved";
+                const cancellable = w.status === "requested";
                 return (
                   <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <div className="min-w-0">

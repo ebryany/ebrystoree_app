@@ -621,6 +621,23 @@ export async function verifyAndSettle(
       details,
     });
     if (settled.ok && !already) await afterSettled(payment.id);
+    if (
+      !settled.ok &&
+      (settled.error.includes("ORDER_NOT_PAYABLE") || settled.error.includes("INVALID_STATE"))
+    ) {
+      const { createLatePaymentReconciliationTask } = await import(
+        "./payment-reconciliation.server"
+      );
+      await createLatePaymentReconciliationTask({
+        sourceType: "payment",
+        sourceId: payment.id,
+        referenceNumber: payment.payment_number,
+        provider: "shopeepay",
+        amount: q.amount ?? expected,
+        reason: settled.error,
+        providerRef: q.providerReference || ref,
+      });
+    }
     return settled.ok ? { status: "paid" } : { status: "error", reason: "settle failed" };
   }
   return { status: "pending" };

@@ -8,6 +8,8 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
   UNAUTHENTICATED: "Sesi Anda berakhir. Silakan masuk kembali.",
   FORBIDDEN: "Anda tidak memiliki izin untuk tindakan ini.",
   SELF_APPROVAL_FORBIDDEN: "Anda tidak dapat memproses atau menyetujui transaksi milik sendiri.",
+  DUAL_CONTROL_REQUIRED:
+    "Aksi ini harus diselesaikan oleh staf berbeda (dual-control) atau Super Admin.",
   FEATURE_DISABLED: "Fitur ini sedang dinonaktifkan sementara oleh admin.",
   NOT_FOUND: "Data tidak ditemukan atau bukan milik Anda.",
   INVALID_STATE: "Status saat ini tidak mengizinkan tindakan tersebut.",
@@ -50,7 +52,8 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
     "Anda masih memiliki pesanan belum dibayar untuk produk ini. Selesaikan atau batalkan pesanan sebelumnya terlebih dahulu.",
   CHECKOUT_DISABLED: "Checkout sedang dinonaktifkan sementara oleh admin.",
   DELIVERY_NOT_READY: "Seluruh produk belum tersedia. Konfirmasikan setelah produk dapat diakses.",
-  REFUND_ACTIVE: "Pengajuan refund sedang diproses. Penerimaan belum dapat dikonfirmasi.",
+  REFUND_ACTIVE:
+    "Pengajuan refund sedang diproses. Akses unduhan, kode, atau konfirmasi penerimaan ditangguhkan sementara.",
   RECEIPT_REQUIRED: "Pendapatan belum dapat dilepas sebelum pembeli mengonfirmasi penerimaan.",
   REFUND_ALLOCATION_REQUIRED: "Refund ini memerlukan keputusan alokasi dana. Saldo belum diubah.",
   REVOKED: "Hak akses produk ini sudah dicabut.",

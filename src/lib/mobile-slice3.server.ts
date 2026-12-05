@@ -1478,6 +1478,21 @@ export async function handleMobileSlice3Route(
       return h.err("FORBIDDEN", "Tidak berhak mengunduh berkas ini.", 403);
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ord } = await supabaseAdmin
+      .from("orders")
+      .select("status")
+      .eq("id", delivery.order_id)
+      .maybeSingle();
+    if (
+      !ord ||
+      ["refunded", "cancelled", "refund_processing"].includes(String(ord.status ?? ""))
+    ) {
+      return h.err(
+        "FORBIDDEN",
+        "Akses berkas hasil tidak tersedia karena pesanan dibatalkan atau di-refund.",
+        403,
+      );
+    }
     const { data: signed, error } = await supabaseAdmin.storage
       .from("service-deliveries")
       .createSignedUrl(

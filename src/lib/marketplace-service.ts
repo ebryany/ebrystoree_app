@@ -356,10 +356,20 @@ export const marketplaceServiceDeliverySchema = z
 export const marketplaceServiceResolutionSchema = z
   .object({
     orderId: z.string().uuid(),
-    decision: z.enum(["resume", "refund"]),
+    decision: z.enum(["resume", "refund", "partial_refund"]),
     reason: z.string().trim().min(5).max(5000),
+    refundAmount: z.number().int().positive().max(100_000_000).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.decision === "partial_refund" && (!val.refundAmount || val.refundAmount < 1)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["refundAmount"],
+        message: "Nominal refund parsial wajib diisi (> 0).",
+      });
+    }
+  });
 
 export type MarketplaceServiceRevision = z.infer<typeof marketplaceServiceRevisionSchema>;
 export type MarketplaceServiceAccept = z.infer<typeof marketplaceServiceAcceptSchema>;

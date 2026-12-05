@@ -691,7 +691,7 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
           let q = sb
             .from("po_payments")
             .select("id", { count: "exact", head: true })
-            .eq("status", "waiting_verification");
+            .eq("status", "submitted");
           if (poSeen) q = q.gt("updated_at", poSeen);
           return q;
         }),

@@ -130,7 +130,7 @@ export const Route = createFileRoute("/api/public/payments/webhook/sennpayy")({
         const { data: byInvoice } = await supabaseAdmin
           .from("payments")
           .select(
-            "id, payment_number, status, expected_amount, qr_reference, external_transaction_id",
+            "id, payment_number, status, provider, expected_amount, qr_reference, external_transaction_id",
           )
           .eq("provider", "sennpayy")
           .eq("external_transaction_id", ev.invoice_id)
@@ -143,7 +143,7 @@ export const Route = createFileRoute("/api/public/payments/webhook/sennpayy")({
             : await supabaseAdmin
                 .from("payments")
                 .select(
-                  "id, payment_number, status, expected_amount, qr_reference, external_transaction_id",
+                  "id, payment_number, status, provider, expected_amount, qr_reference, external_transaction_id",
                 )
                 .eq("payment_number", paymentNumber)
                 .maybeSingle();
@@ -182,7 +182,18 @@ export const Route = createFileRoute("/api/public/payments/webhook/sennpayy")({
             details,
           });
           if (!topup) return json({ ok: true, ignored: true });
-          if (recorded === "duplicate" || topup.status === "paid") {
+          if (recorded === "duplicate") {
+            const { data: prevEv } = await supabaseAdmin
+              .from("payment_events")
+              .select("processing_status")
+              .eq("provider", "sennpayy")
+              .eq("external_event_id", eventId.slice(0, 200))
+              .maybeSingle();
+            if (prevEv?.processing_status !== "failed") {
+              return json({ ok: true, duplicate: true });
+            }
+          }
+          if (topup.status === "paid") {
             return json({ ok: true, duplicate: true });
           }
 
@@ -229,7 +240,43 @@ export const Route = createFileRoute("/api/public/payments/webhook/sennpayy")({
           status: "received",
           details,
         });
-        if (recorded === "duplicate" || payment.status === "paid") {
+        if (recorded === "duplicate") {
+          const { data: prevEv } = await supabaseAdmin
+            .from("payment_events")
+            .select("processing_status")
+            .eq("provider", "sennpayy")
+            .eq("external_event_id", eventId.slice(0, 200))
+            .maybeSingle();
+          if (prevEv?.processing_status !== "failed") {
+            return json({ ok: true, duplicate: true });
+          }
+        }
+        if (payment.status === "paid") {
+          const isConflict =
+            payment.provider !== "sennpayy" ||
+            (Boolean(payment.external_transaction_id) &&
+              payment.external_transaction_id !== ev.invoice_id);
+          if (isConflict && ev.event === "invoice.paid") {
+            const verifyConflict = await sp.getSennpayyInvoice(cfg, ev.invoice_id);
+            if (verifyConflict.ok && verifyConflict.invoice.status === "paid") {
+              const { createLatePaymentReconciliationTask } = await import(
+                "@/lib/payment-reconciliation.server"
+              );
+              await createLatePaymentReconciliationTask({
+                sourceType: "payment",
+                sourceId: payment.id,
+                referenceNumber: payment.payment_number,
+                provider: "sennpayy",
+                amount: verifyConflict.invoice.amount,
+                reason: `DOUBLE_PAYMENT_CONFLICT (sudah lunas via ${payment.provider})`,
+                providerRef: verifyConflict.invoice.id,
+              });
+              await sp.updateSennpayyEvent(eventId, {
+                status: "failed",
+                error: `double payment conflict with provider ${payment.provider}`,
+              });
+            }
+          }
           return json({ ok: true, duplicate: true });
         }
 

@@ -334,6 +334,18 @@ function orderError(message: string) {
     return "Tenggat belum lewat. Pembatalan tersedia setelah tenggat terlewati.";
   if (message.includes("REFUND_ACTIVE"))
     return "Pesanan ini sudah memiliki proses refund berjalan.";
+  if (message.includes("COMPLAINT_WINDOW_EXPIRED"))
+    return "Batas waktu pengajuan komplain untuk pesanan ini sudah berakhir.";
+  if (message.includes("SELF_APPROVAL_FORBIDDEN"))
+    return "Anda tidak dapat memproses komplain atau refund pada pesanan milik sendiri.";
+  if (message.includes("PARTIAL_REFUND_DISABLED"))
+    return "Refund parsial jasa marketplace belum diaktifkan di pengaturan transaksi.";
+  if (message.includes("INVALID_REFUND_AMOUNT"))
+    return "Nominal refund tidak valid atau melebihi nilai pesanan yang dapat dikembalikan.";
+  if (message.includes("FILE_NOT_FOUND") || message.includes("FILE_REQUIRED"))
+    return "Berkas hasil pekerjaan belum ditemukan di penyimpanan. Unggah ulang lalu coba lagi.";
+  if (message.includes("FILE_METADATA_REQUIRED"))
+    return "Metadata berkas (nama, tipe, dan ukuran) wajib lengkap.";
   if (message.includes("REASON_REQUIRED")) return "Alasan minimal 10 karakter.";
   if (message.includes("URL_REQUIRED")) return "URL wajib HTTPS tanpa kredensial di dalamnya.";
   if (message.includes("NO_ACTIVE_STORE")) return "Toko harus aktif untuk mengelola pesanan jasa.";
@@ -370,7 +382,9 @@ export const getServiceOrderDetail = createServerFn({ method: "GET" })
         .maybeSingle(),
       supabase
         .from("marketplace_service_deliveries")
-        .select("id, order_id, version, kind, url, note, summary, created_at")
+        .select(
+          "id, order_id, version, kind, url, note, summary, storage_path, original_name, mime_type, file_size, created_at",
+        )
         .eq("order_id", order.id)
         .order("version", { ascending: false }),
       supabase
@@ -652,22 +666,41 @@ export const getServiceDeliveryFileUrl = createServerFn({ method: "POST" })
     const { data: allowed } = await ctx.supabase.rpc("is_service_order_buyer", {
       _order_id: delivery.order_id,
     });
-    let permitted = allowed === true;
-    if (!permitted) {
+    const isBuyer = allowed === true;
+    let isSellerOrStaff = false;
+    if (!isBuyer) {
       const { data: seller } = await ctx.supabase.rpc("is_service_order_seller", {
         _order_id: delivery.order_id,
       });
-      permitted = seller === true;
+      isSellerOrStaff = seller === true;
+      if (!isSellerOrStaff) {
+        const { data: staff } = await ctx.supabase.rpc("has_permission", {
+          _user_id: ctx.userId,
+          _permission: "orders.view",
+        });
+        isSellerOrStaff = staff === true;
+      }
     }
-    if (!permitted) {
-      const { data: staff } = await ctx.supabase.rpc("has_permission", {
-        _user_id: ctx.userId,
-        _permission: "orders.view",
-      });
-      permitted = staff === true;
+    if (!isBuyer && !isSellerOrStaff) {
+      return { ok: false as const, error: "Tidak berhak mengunduh berkas ini." };
     }
-    if (!permitted) return { ok: false as const, error: "Tidak berhak mengunduh berkas ini." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (isBuyer && !isSellerOrStaff) {
+      const { data: ord } = await supabaseAdmin
+        .from("orders")
+        .select("status")
+        .eq("id", delivery.order_id)
+        .maybeSingle();
+      if (
+        !ord ||
+        ["refunded", "cancelled", "refund_processing"].includes(String(ord.status ?? ""))
+      ) {
+        return {
+          ok: false as const,
+          error: "Akses berkas hasil tidak tersedia karena pesanan dibatalkan atau di-refund.",
+        };
+      }
+    }
     const { data: signed, error } = await supabaseAdmin.storage
       .from("service-deliveries")
       .createSignedUrl(
@@ -687,21 +720,30 @@ export const listOpenServiceComplaints = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     await assertPermission(ctx, "orders.view");
-    const {
-      data: rows,
-      error,
-      count,
-    } = await ctx.supabase
-      .from("marketplace_service_orders")
-      .select(
-        "order_id, work_state, complaint_open, revision_used, revision_limit, agreement, orders!inner(order_number, status, total, user_id, created_at)",
-        { count: "exact" },
-      )
-      .eq("complaint_open", true)
-      .order("order_id")
-      .range(data.page * pageSize, (data.page + 1) * pageSize - 1);
-    if (error) throw new Error("Antrean komplain jasa gagal dimuat.");
-    return { items: rows ?? [], total: Number(count), pageSize };
+    const [listRes, settingRes] = await Promise.all([
+      ctx.supabase
+        .from("marketplace_service_orders")
+        .select(
+          "order_id, work_state, complaint_open, revision_used, revision_limit, agreement, orders!inner(order_number, status, total, user_id, created_at)",
+          { count: "exact" },
+        )
+        .eq("complaint_open", true)
+        .order("order_id")
+        .range(data.page * pageSize, (data.page + 1) * pageSize - 1),
+      ctx.supabase
+        .from("system_settings")
+        .select("value")
+        .eq("key", "marketplace_partial_refund")
+        .maybeSingle(),
+    ]);
+    if (listRes.error) throw new Error("Antrean komplain jasa gagal dimuat.");
+    const partialRefundEnabled = settingRes.data?.value === true || settingRes.data?.value === "true";
+    return {
+      items: listRes.data ?? [],
+      total: Number(listRes.count),
+      pageSize,
+      partialRefundEnabled,
+    };
   });
 
 export const resolveServiceComplaint = createServerFn({ method: "POST" })
@@ -716,6 +758,7 @@ export const resolveServiceComplaint = createServerFn({ method: "POST" })
       _order_id: data.orderId,
       _decision: data.decision,
       _reason: data.reason,
+      _refund_amount: data.decision === "partial_refund" ? (data.refundAmount ?? null) : null,
     });
     return rpcErrorResult(error) ?? { ok: true as const };
   });

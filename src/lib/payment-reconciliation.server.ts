@@ -1,0 +1,107 @@
+/**
+ * Helper terpusat untuk kebersihan pembatalan QRIS gateway, tiket rekonsiliasi
+ * pembayaran terlambat/ganda, dan hook pasca-pelunasan pesanan.
+ */
+
+export async function cancelActiveGatewayQrForPayment(
+  payment: {
+    provider?: string | null;
+    qr_reference?: string | null;
+    external_transaction_id?: string | null;
+  } | null,
+  reason: string,
+): Promise<void> {
+  if (!payment?.provider) return;
+  try {
+    if (payment.provider === "shopeepay" && payment.qr_reference) {
+      const sp = await import("./shopeepay.server");
+      const cfg = sp.shopeepayConfig();
+      const stored = sp.parseStoredQr(payment.qr_reference);
+      if (cfg && stored?.partnerReferenceNo) {
+        await sp.invalidateQr(cfg, stored.partnerReferenceNo, reason).catch(() => {});
+      }
+    } else if (payment.provider === "sennpayy") {
+      const sp = await import("./sennpayy.server");
+      const cfg = await sp.loadSennpayyConfig();
+      const stored = sp.parseStoredSennpayy(payment.qr_reference ?? null);
+      const invoiceId = stored?.invoiceId ?? payment.external_transaction_id ?? null;
+      if (cfg && invoiceId) {
+        await sp.cancelSennpayyInvoice(cfg, invoiceId).catch(() => {});
+      }
+    }
+  } catch (err) {
+    console.error("[payment-reconcile] gagal membatalkan QR provider:", (err as Error)?.message);
+  }
+}
+
+export async function createLatePaymentReconciliationTask(params: {
+  sourceType: "payment" | "credit_topup";
+  sourceId: string;
+  referenceNumber: string;
+  provider: string;
+  amount: number;
+  reason: string;
+  providerRef?: string | null;
+}): Promise<void> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const isTopup = params.sourceType === "credit_topup";
+    const title = isTopup
+      ? `Rekonsiliasi top-up terlambat/ganda ${params.referenceNumber}`
+      : `Rekonsiliasi pembayaran terlambat/ganda ${params.referenceNumber}`;
+    const refText = params.providerRef ? ` (ref ${params.providerRef})` : "";
+    const description = `Dana ${params.provider.toUpperCase()} Rp${Math.trunc(params.amount)}${refText} terkonfirmasi masuk untuk ${params.referenceNumber}, namun tidak dapat dilunasi otomatis (${params.reason}). Periksa mutasi gateway lalu kembalikan ke saldo pembeli jika sah.`;
+    const { error } = await supabaseAdmin.from("admin_tasks").insert({
+      task_type: "late_payment_reconciliation",
+      source_type: params.sourceType,
+      source_id: params.sourceId,
+      title,
+      description,
+      priority: "urgent",
+    });
+    if (error && error.code !== "23505") {
+      console.error("[payment-reconcile] gagal membuat admin_task:", error.message);
+    }
+  } catch (err) {
+    console.error("[payment-reconcile] error membuat admin_task:", (err as Error)?.message);
+  }
+}
+
+export async function runPostOrderSettlementHooks(opts: {
+  orderId?: string | null;
+  paymentId?: string | null;
+}): Promise<void> {
+  try {
+    const { dispatchServiceOrderAlerts } = await import("./telegram.server");
+    await dispatchServiceOrderAlerts();
+  } catch (err) {
+    console.error("[post-settle] telegram dispatch gagal:", (err as Error)?.message);
+  }
+  try {
+    const { dispatchEmails } = await import("./email-dispatch.server");
+    await dispatchEmails(10);
+  } catch (err) {
+    console.error("[post-settle] email dispatch gagal:", (err as Error)?.message);
+  }
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let orderId = opts.orderId ?? null;
+    if (!orderId && opts.paymentId) {
+      const { data: pay } = await supabaseAdmin
+        .from("payments")
+        .select("order_id")
+        .eq("id", opts.paymentId)
+        .maybeSingle();
+      orderId = (pay?.order_id as string | null) ?? null;
+    }
+    if (orderId) {
+      const { recordServerEvent } = await import("./analytics.server");
+      await recordServerEvent({
+        event: "payment_success",
+        path: `/dashboard/pesanan/${orderId}`,
+      });
+    }
+  } catch (err) {
+    console.error("[post-settle] analytics record gagal:", (err as Error)?.message);
+  }
+}

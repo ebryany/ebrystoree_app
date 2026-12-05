@@ -181,7 +181,7 @@ export const getPoRequest = createServerFn({ method: "GET" })
       supabase.from("profiles").select("full_name, email").eq("id", request.user_id).maybeSingle(),
     ]);
 
-    // SEC-025: Sajikan instruksi transfer manual secara dinamis dari site_settings (hanya bagi pemilik PO siap bayar)
+    // Sajikan instruksi transfer manual secara dinamis dari system_settings (hanya bagi pemilik PO siap bayar)
     let paymentInstruction: { method: string; number: string; holder: string } | null = null;
     if (
       isOwner &&
@@ -190,18 +190,40 @@ export const getPoRequest = createServerFn({ method: "GET" })
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: settingsRows } = await (supabaseAdmin as any)
-          .from("site_settings")
+          .from("system_settings")
           .select("key, value")
-          .in("key", ["manual_payment_method", "manual_payment_number", "manual_payment_holder"]);
-        const map = new Map<string, string>();
+          .in("key", [
+            "manual_payment_method",
+            "manual_payment_number",
+            "manual_payment_holder",
+            "custom_payment_methods",
+          ]);
+        const map = new Map<string, unknown>();
         for (const row of (settingsRows ?? []) as Array<{ key?: string; value?: unknown }>) {
-          if (row.key && typeof row.value === "string" && row.value.trim()) {
-            map.set(row.key, row.value.trim());
+          if (row.key) map.set(row.key, row.value);
+        }
+        const readStr = (k: string) =>
+          typeof map.get(k) === "string" ? String(map.get(k)).trim() : "";
+        let number = readStr("manual_payment_number");
+        let holder = readStr("manual_payment_holder");
+        let method = readStr("manual_payment_method") || "Transfer Manual";
+
+        if ((!number || !holder) && Array.isArray(map.get("custom_payment_methods"))) {
+          const active = (map.get("custom_payment_methods") as Array<Record<string, unknown>>).find(
+            (m) =>
+              m &&
+              m.is_active === true &&
+              typeof m.account_number === "string" &&
+              m.account_number.trim() &&
+              typeof m.account_holder === "string" &&
+              m.account_holder.trim(),
+          );
+          if (active) {
+            method = typeof active.name === "string" && active.name.trim() ? active.name.trim() : method;
+            number = String(active.account_number).trim();
+            holder = String(active.account_holder).trim();
           }
         }
-        const number = map.get("manual_payment_number") ?? "";
-        const holder = map.get("manual_payment_holder") ?? "";
-        const method = map.get("manual_payment_method") ?? "Transfer Manual";
         if (number && number !== "REDACTED" && holder && holder !== "REDACTED") {
           paymentInstruction = { method, number, holder };
         }

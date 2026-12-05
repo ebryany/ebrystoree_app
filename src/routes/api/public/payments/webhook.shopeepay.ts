@@ -99,7 +99,9 @@ export const Route = createFileRoute("/api/public/payments/webhook/shopeepay")({
         const { data: payment } = paymentNumber
           ? await supabaseAdmin
               .from("payments")
-              .select("id, payment_number, status, expected_amount, qr_reference")
+              .select(
+                "id, payment_number, status, provider, external_transaction_id, expected_amount, qr_reference",
+              )
               .eq("payment_number", paymentNumber)
               .maybeSingle()
           : { data: null };
@@ -137,7 +139,44 @@ export const Route = createFileRoute("/api/public/payments/webhook/shopeepay")({
           status: "received",
           details,
         });
-        if (recorded === "duplicate" || payment.status === "paid") return json(ACK);
+        if (recorded === "duplicate") return json(ACK);
+        if (payment.status === "paid") {
+          const isConflict =
+            payment.provider !== "shopeepay" ||
+            (Boolean(payment.external_transaction_id) &&
+              Boolean(event.providerReference) &&
+              payment.external_transaction_id !== event.providerReference);
+          if (isConflict) {
+            const q = await sp.queryTransaction(cfg, {
+              partnerReferenceNo: event.partnerReferenceNo,
+              amount: Number(payment.expected_amount),
+            });
+            if (q.ok && q.status === "paid") {
+              const { createLatePaymentReconciliationTask } = await import(
+                "@/lib/payment-reconciliation.server"
+              );
+              await createLatePaymentReconciliationTask({
+                sourceType: "payment",
+                sourceId: payment.id,
+                referenceNumber: payment.payment_number,
+                provider: "shopeepay",
+                amount: q.amount ?? event.amount,
+                reason: `DOUBLE_PAYMENT_CONFLICT (sudah lunas via ${payment.provider})`,
+                providerRef: q.providerReference || event.partnerReferenceNo,
+              });
+              await supabaseAdmin
+                .from("payment_events")
+                .update({
+                  processing_status: "failed",
+                  processed_at: new Date().toISOString(),
+                  error: `double payment conflict with provider ${payment.provider}`,
+                })
+                .eq("provider", "shopeepay")
+                .eq("external_event_id", eventId.slice(0, 200));
+            }
+          }
+          return json(ACK);
+        }
 
         // Sumber kebenaran: query server-to-server, bukan isi callback.
         const outcome = await sp.verifyAndSettle(cfg, payment);

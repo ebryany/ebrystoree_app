@@ -75,6 +75,7 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
   const [resultNote, setResultNote] = useState("");
   const [resultUrl, setResultUrl] = useState("");
   const [senderName, setSenderName] = useState("");
+  const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const { data, isPending, error, refetch } = useQuery({
@@ -394,10 +395,10 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
                   <p className="mt-2 text-xs text-destructive">Ditolak: {pay.reject_reason}</p>
                 ) : null}
 
-                {mode === "customer" && pay.status !== "verified" ? (
+                {mode === "customer" && ["pending", "rejected"].includes(pay.status) ? (
                   <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-medium text-accent">
                     <Upload className="size-4" aria-hidden="true" />
-                    {pay.proof_path ? "Ganti bukti transfer" : "Unggah bukti transfer"}
+                    {pay.proof_path ? "Unggah ulang bukti transfer" : "Unggah bukti transfer"}
                     <input
                       type="file"
                       className="hidden"
@@ -410,53 +411,75 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
                       }}
                     />
                   </label>
+                ) : mode === "customer" && pay.status === "submitted" ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Bukti transfer sudah dikirim dan sedang diverifikasi tim finance.
+                  </p>
                 ) : null}
 
                 {mode === "staff" ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {pay.proof_path ? (
-                      <Button size="sm" variant="outline" onClick={() => void openProof(pay.id)}>
-                        Lihat bukti
-                      </Button>
-                    ) : null}
+                  <div className="mt-3 space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      {pay.proof_path ? (
+                        <Button size="sm" variant="outline" onClick={() => void openProof(pay.id)}>
+                          Lihat bukti
+                        </Button>
+                      ) : null}
+                      {pay.status === "submitted" ? (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() =>
+                              run(
+                                () =>
+                                  verifyPayment({
+                                    data: { paymentId: pay.id, decision: "approve" },
+                                  }) as any,
+                                "Pembayaran diverifikasi.",
+                              )
+                            }
+                          >
+                            Setujui
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              const reason = (rejectReasons[pay.id] ?? "").trim();
+                              if (reason.length < 3) {
+                                toast.error("Tulis alasan penolakan minimal 3 karakter.");
+                                return;
+                              }
+                              void run(
+                                () =>
+                                  verifyPayment({
+                                    data: {
+                                      paymentId: pay.id,
+                                      decision: "reject",
+                                      reason,
+                                    },
+                                  }) as any,
+                                "Bukti ditolak.",
+                              );
+                            }}
+                          >
+                            Tolak
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
                     {pay.status === "submitted" ? (
-                      <>
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            run(
-                              () =>
-                                verifyPayment({
-                                  data: { paymentId: pay.id, decision: "approve" },
-                                }) as any,
-                              "Pembayaran diverifikasi.",
-                            )
-                          }
-                        >
-                          Setujui
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() =>
-                            run(
-                              () =>
-                                verifyPayment({
-                                  data: {
-                                    paymentId: pay.id,
-                                    decision: "reject",
-                                    reason: "Bukti tidak sesuai",
-                                  },
-                                }) as any,
-                              "Bukti ditolak.",
-                            )
-                          }
-                        >
-                          Tolak
-                        </Button>
-                      </>
+                      <Input
+                        aria-label="Alasan penolakan bukti"
+                        placeholder="Alasan penolakan (wajib jika menolak)..."
+                        value={rejectReasons[pay.id] ?? ""}
+                        onChange={(e) =>
+                          setRejectReasons((prev) => ({ ...prev, [pay.id]: e.target.value }))
+                        }
+                        maxLength={300}
+                      />
                     ) : null}
                   </div>
                 ) : null}
@@ -550,7 +573,8 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
         </div>
       </section>
 
-      {mode === "customer" && !["completed", "cancelled", "delivered"].includes(status) ? (
+      {mode === "customer" &&
+      ["submitted", "quoted", "quote_rejected", "dp_waiting"].includes(status) ? (
         <Button
           variant="outline"
           size="sm"

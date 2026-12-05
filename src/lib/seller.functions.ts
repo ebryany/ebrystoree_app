@@ -626,12 +626,25 @@ export const listSellerLedger = createServerFn({ method: "GET" })
       return {
         balance: 0,
         held: 0,
+        heldDigital: 0,
+        heldService: 0,
         reserved: 0,
+        releasedTotal: 0,
         items: [],
         error: "Saldo toko tidak dapat dimuat.",
       };
     const storeId = store.data as string | null;
-    if (!storeId) return { balance: 0, held: 0, reserved: 0, items: [], error: null };
+    if (!storeId)
+      return {
+        balance: 0,
+        held: 0,
+        heldDigital: 0,
+        heldService: 0,
+        reserved: 0,
+        releasedTotal: 0,
+        items: [],
+        error: null,
+      };
 
     const [balance, ledger] = await Promise.all([
       sb.rpc("get_store_finances", { _store_id: storeId }),
@@ -649,20 +662,28 @@ export const listSellerLedger = createServerFn({ method: "GET" })
       return {
         balance: 0,
         held: 0,
+        heldDigital: 0,
+        heldService: 0,
         reserved: 0,
+        releasedTotal: 0,
         items: [],
         error: "Saldo toko tidak dapat dimuat.",
       };
     const finances = balance.data as {
       available_balance: number;
       held_receipt: number;
+      held_digital?: number;
+      held_service?: number;
       refund_reserved: number;
       released_total: number;
     };
     return {
       balance: Number(finances.available_balance),
       held: Number(finances.held_receipt),
+      heldDigital: Number(finances.held_digital ?? 0),
+      heldService: Number(finances.held_service ?? 0),
       reserved: Number(finances.refund_reserved),
+      releasedTotal: Number(finances.released_total ?? 0),
       items: ledger.data ?? [],
       error: null,
     };

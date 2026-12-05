@@ -663,12 +663,26 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     z.object({ orderId: z.string().uuid(), reason: z.string().trim().min(5).max(300) }).parse(data),
   )
   .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const { data: openPay } = await ctx.supabase
+      .from("payments")
+      .select("provider, qr_reference, external_transaction_id")
+      .eq("order_id", data.orderId)
+      .eq("user_id", ctx.userId)
+      .in("status", ["waiting_payment", "pending", "rejected"])
+      .maybeSingle();
+
     const helpers = await tx();
-    const { error } = await (context as Ctx).supabase.rpc("cancel_own_order", {
+    const { error } = await ctx.supabase.rpc("cancel_own_order", {
       _order_id: data.orderId,
       _reason: data.reason,
     });
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
+
+    if (openPay) {
+      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+      await cancelActiveGatewayQrForPayment(openPay, "order cancelled by customer");
+    }
     return { ok: true as const };
   });
 
@@ -979,8 +993,17 @@ export const applyCreditToOrder = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const { data: prevPay } = await ctx.supabase
+      .from("payments")
+      .select("provider, qr_reference, external_transaction_id")
+      .eq("order_id", data.orderId)
+      .eq("user_id", ctx.userId)
+      .in("status", ["waiting_payment", "pending", "rejected"])
+      .maybeSingle();
+
     const helpers = await tx();
-    const { data: result, error } = await (context as Ctx).supabase.rpc("apply_credit_to_order", {
+    const { data: result, error } = await ctx.supabase.rpc("apply_credit_to_order", {
       _order_id: data.orderId,
       _max_credit: data.maxCredit ?? null,
     });
@@ -991,9 +1014,23 @@ export const applyCreditToOrder = createServerFn({ method: "POST" })
       duplicate: boolean;
       settled?: boolean;
     };
+
+    // Batalkan QRIS gateway lama bila saldo dipakai (baik parsial maupun lunas penuh) agar QR lama tidak terbayar ganda.
+    if (!applied.duplicate && Number(applied.credit_used) > 0 && prevPay) {
+      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+      await cancelActiveGatewayQrForPayment(
+        prevPay,
+        applied.settled ? "order settled with wallet credit" : "amount updated by wallet credit",
+      );
+    }
+
     if (applied.settled || Number(applied.amount_due) === 0) {
       const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
       await triggerLhieAutoFulfillment({ orderId: data.orderId });
+      if (!applied.duplicate) {
+        const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+        await runPostOrderSettlementHooks({ orderId: data.orderId });
+      }
     }
     return {
       ok: true as const,

@@ -79,7 +79,7 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: byProvider } = await supabaseAdmin
           .from("payments")
-          .select("id, order_id, status, expected_amount, payment_number")
+          .select("id, order_id, status, provider, external_transaction_id, expected_amount, payment_number")
           .eq("external_transaction_id", parsed.data.payment_id)
           .maybeSingle();
 
@@ -89,7 +89,9 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
           ? { data: null }
           : await supabaseAdmin
               .from("payments")
-              .select("id, order_id, status, expected_amount, payment_number")
+              .select(
+                "id, order_id, status, provider, external_transaction_id, expected_amount, payment_number",
+              )
               .eq("payment_number", paymentNumber)
               .maybeSingle();
 
@@ -127,6 +129,34 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
           return new Response("ok");
         }
         if (payment.status === "paid") {
+          const isConflict =
+            payment.provider !== "sumopod" ||
+            (Boolean(payment.external_transaction_id) &&
+              payment.external_transaction_id !== parsed.data.payment_id);
+          if (isConflict) {
+            const detailConflict = await sumopod.getPaymentStatus(cfg, parsed.data.payment_id);
+            const eff = detailConflict?.status?.toLowerCase() ?? "";
+            if (["completed", "paid", "success", "settled"].includes(eff)) {
+              const verifiedAmt =
+                Number.isFinite(detailConflict?.amount) && (detailConflict?.amount ?? 0) > 0
+                  ? Math.trunc(detailConflict!.amount)
+                  : Math.trunc(Number(parsed.data.amount) || 0);
+              const { createLatePaymentReconciliationTask } = await import(
+                "@/lib/payment-reconciliation.server"
+              );
+              await createLatePaymentReconciliationTask({
+                sourceType: "payment",
+                sourceId: payment.id,
+                referenceNumber: payment.payment_number,
+                provider: "sumopod",
+                amount: verifiedAmt,
+                reason: `DOUBLE_PAYMENT_CONFLICT (sudah lunas via ${payment.provider})`,
+                providerRef: parsed.data.payment_id,
+              });
+              await logEvent("failed", `double payment conflict with provider ${payment.provider}`);
+              return new Response("ok");
+            }
+          }
           await logEvent("duplicate", "already settled");
           return new Response("ok");
         }
@@ -275,7 +305,18 @@ async function insertEvent(row: {
     processed_at: new Date().toISOString(),
     ...row,
   });
-  if (error && error.code !== "23505") {
+  if (error?.code === "23505" && row.processing_status === "processed") {
+    // Perbarui status jika retry pasca-503 akhirnya berhasil dilunasi.
+    await supabaseAdmin
+      .from("payment_events")
+      .update({
+        processing_status: "processed",
+        error: null,
+        processed_at: new Date().toISOString(),
+      })
+      .eq("provider", "sumopod")
+      .eq("external_event_id", row.external_event_id);
+  } else if (error && error.code !== "23505") {
     console.error("[sumopod] catat payment_events gagal:", error.code ?? "", error.message);
   }
 }
@@ -334,20 +375,12 @@ async function handleTopupEvent(
     await logEvent("duplicate", "topup already settled");
     return "handled";
   }
-  if (topup.status !== "waiting_payment") {
-    await logEvent("failed", `topup status ${topup.status}`);
-    return "handled";
-  }
-  if (Number(parsed.data.amount) < Number(topup.amount)) {
-    await logEvent("failed", "topup amount mismatch");
-    return "handled";
-  }
-
   const sumopod = await import("@/lib/sumopod.server");
   const cfg = sumopod.sumopodConfig();
+  let verifiedAmount = Math.trunc(Number(parsed.data.amount));
   if (cfg) {
     const detail = await sumopod.getPaymentStatus(cfg, parsed.data.payment_id);
-    // SEC-031: Fail-closed bila verifikasi server-to-server SumoPod gagal/null (sama seperti jalur order)
+    // Fail-closed bila verifikasi server-to-server SumoPod gagal/null (sama seperti jalur order)
     if (!detail || !detail.status) {
       await logEvent("failed", "topup upstream status verification unavailable");
       return "unavailable";
@@ -357,13 +390,38 @@ async function handleTopupEvent(
       await logEvent("failed", "topup unverified status");
       return "handled";
     }
+    if (Number.isFinite(detail.amount) && detail.amount > 0) {
+      verifiedAmount = Math.trunc(detail.amount);
+    }
+  }
+
+  if (topup.status !== "waiting_payment") {
+    const { createLatePaymentReconciliationTask } = await import(
+      "@/lib/payment-reconciliation.server"
+    );
+    await createLatePaymentReconciliationTask({
+      sourceType: "credit_topup",
+      sourceId: String(topup.id),
+      referenceNumber: String(topup.topup_number),
+      provider: "sumopod",
+      amount: verifiedAmount,
+      reason: `topup status ${topup.status}`,
+      providerRef: parsed.data.payment_id,
+    });
+    await logEvent("failed", `topup status ${topup.status}`);
+    return "handled";
+  }
+
+  if (!Number.isFinite(verifiedAmount) || verifiedAmount !== Number(topup.amount)) {
+    await logEvent("failed", `topup verified amount mismatch (${verifiedAmount} vs ${topup.amount})`);
+    return "handled";
   }
 
   const { settleCreditTopup } = await import("@/lib/credit-topup.server");
   const settled = await settleCreditTopup(
     String(topup.id),
     parsed.data.payment_id,
-    Number(parsed.data.amount),
+    verifiedAmount,
   );
   await logEvent(settled.ok ? "processed" : "failed", settled.ok ? undefined : settled.error);
   return "handled";

@@ -446,7 +446,11 @@ function AdminOrderDetail() {
             )}
             {d.entitlements.length ? (
               <p className="text-muted-foreground">
-                {d.entitlements.length} entitlement aktif · unduhan{" "}
+                {d.entitlements.filter((e: any) => !e.revoked_at).length} entitlement aktif
+                {d.entitlements.some((e: any) => e.revoked_at)
+                  ? ` (${d.entitlements.filter((e: any) => e.revoked_at).length} dicabut)`
+                  : ""}{" "}
+                · unduhan{" "}
                 {d.entitlements.reduce((s: number, e: any) => s + e.download_count, 0)} dari{" "}
                 {d.entitlements.reduce((s: number, e: any) => s + e.download_limit, 0)}
               </p>

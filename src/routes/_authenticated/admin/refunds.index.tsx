@@ -51,6 +51,7 @@ const PAGE_SIZE = 15;
 const TABS = [
   { value: "requested", label: "Diajukan" },
   { value: "under_review", label: "Ditinjau" },
+  { value: "information_requested", label: "Butuh info" },
   { value: "approved", label: "Disetujui" },
   { value: "processing", label: "Diproses" },
   { value: "completed", label: "Selesai" },

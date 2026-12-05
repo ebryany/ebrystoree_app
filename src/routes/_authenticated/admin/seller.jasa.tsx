@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format";
@@ -416,8 +417,12 @@ function ServiceComplaintQueue() {
     enabled: canView,
   });
   const mutation = useMutation({
-    mutationFn: (input: { orderId: string; decision: "resume" | "refund"; reason: string }) =>
-      resolve({ data: input }),
+    mutationFn: (input: {
+      orderId: string;
+      decision: "resume" | "refund" | "partial_refund";
+      reason: string;
+      refundAmount?: number;
+    }) => resolve({ data: input }),
     onSuccess: async (result) => {
       setFeedback(
         result.ok
@@ -488,8 +493,9 @@ function ServiceComplaintQueue() {
                   pending={mutation.isPending}
                   canResume={canUpdate}
                   canRefund={canApproveRefund}
-                  onDecide={(decision, reason) =>
-                    mutation.mutate({ orderId: row.order_id, decision, reason })
+                  partialRefundEnabled={Boolean(data.partialRefundEnabled)}
+                  onDecide={(decision, reason, refundAmount) =>
+                    mutation.mutate({ orderId: row.order_id, decision, reason, refundAmount })
                   }
                 />
               ))}
@@ -531,6 +537,7 @@ function ComplaintCard({
   pending,
   canResume,
   canRefund,
+  partialRefundEnabled,
   onDecide,
 }: {
   row: ComplaintRow;
@@ -539,10 +546,23 @@ function ComplaintCard({
   pending: boolean;
   canResume: boolean;
   canRefund: boolean;
-  onDecide: (decision: "resume" | "refund", reason: string) => void;
+  partialRefundEnabled: boolean;
+  onDecide: (
+    decision: "resume" | "refund" | "partial_refund",
+    reason: string,
+    refundAmount?: number,
+  ) => void;
 }) {
   const [reason, setReason] = useState("");
+  const [partialInput, setPartialInput] = useState("");
   const enough = reason.trim().length >= 5;
+  const maxOrderTotal = Math.max(0, Number(row.orders.total ?? 0));
+  const parsedPartial = Number(partialInput.replace(/[^0-9]/g, ""));
+  const partialValid =
+    partialRefundEnabled &&
+    Number.isInteger(parsedPartial) &&
+    parsedPartial >= 1 &&
+    parsedPartial < maxOrderTotal;
 
   return (
     <motion.article
@@ -606,6 +626,60 @@ function ComplaintCard({
               >
                 Lanjutkan pekerjaan
               </Button>
+            ) : null}
+            {canRefund && partialRefundEnabled && maxOrderTotal > 1 ? (
+              <div className="w-full space-y-2 rounded-lg border border-border/80 bg-muted/30 p-3">
+                <Label htmlFor={`complaint-partial-${row.order_id}`} className="text-xs">
+                  Nominal refund parsial (IDR, antara 1 sampai {formatRupiah(maxOrderTotal - 1)})
+                </Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    id={`complaint-partial-${row.order_id}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={maxOrderTotal - 1}
+                    value={partialInput}
+                    disabled={pending}
+                    onChange={(event) => setPartialInput(event.target.value)}
+                    placeholder="Contoh: 25000"
+                    className="min-h-11 max-w-52 tabular-nums"
+                  />
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 border-warning/40 text-foreground hover:bg-warning/10"
+                        disabled={!enough || !partialValid || pending}
+                      >
+                        Putuskan refund parsial
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent className="max-h-[90dvh] overflow-y-auto motion-reduce:animate-none">
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Putuskan refund parsial?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Pembeli akan menerima refund {formatRupiah(parsedPartial)} ke Saldo Ebrystore
+                          untuk pesanan {row.orders.order_number}, sedangkan sisa bersih setelah komisi
+                          dilepas ke seller saat finance memproses refund.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <p className="whitespace-pre-wrap break-words text-sm">{reason.trim()}</p>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
+                        <AlertDialogAction
+                          className="min-h-11"
+                          disabled={!enough || !partialValid || pending}
+                          onClick={() => onDecide("partial_refund", reason.trim(), parsedPartial)}
+                        >
+                          Konfirmasi refund parsial
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
             ) : null}
             {canRefund ? (
               <AlertDialog>

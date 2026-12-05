@@ -40,6 +40,8 @@ function rpcError(message: string) {
     REASON_REQUIRED: "Alasan minimal 5 karakter.",
     REFERENCE_REQUIRED: "Referensi transfer wajib diisi (minimal 3 karakter).",
     SELF_APPROVAL_FORBIDDEN: "Pemilik toko tidak boleh memproses payout toko sendiri.",
+    DUAL_CONTROL_REQUIRED:
+      "Aksi ini harus diselesaikan oleh staf berbeda (dual-control) atau Super Admin.",
   };
   if (map[clean]) return map[clean];
   console.error("[admin-payout] rpc error:", message);
@@ -292,6 +294,31 @@ export const resolvePayoutReconciliation = createServerFn({ method: "POST" })
         _withdrawal_id: data.withdrawal_id,
         _outcome: data.outcome,
         _note: data.note,
+      });
+      if (error) return { ok: false as const, error: rpcError(error.message) };
+      return { ok: true as const, status: data.outcome, error: null };
+    }),
+  );
+
+const cancelApprovedPayload = z
+  .object({
+    withdrawal_id: z.string().uuid(),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
+
+/** Batalkan payout yang sudah disetujui sebelum transfer dilakukan (saldo bruto dikembalikan). */
+export const cancelApprovedPayout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => cancelApprovedPayload.parse(data))
+  .handler(async ({ data, context }) =>
+    guard(context as Ctx, "payouts.approve", async () => {
+      const limited = await enforceRateLimit(context.userId, "admin.payout.decision");
+      if (limited) return { ok: false as const, error: limited.error };
+      const sb = (context as Ctx).supabase;
+      const { error } = await sb.rpc("admin_cancel_approved_withdrawal", {
+        _withdrawal_id: data.withdrawal_id,
+        _reason: data.reason,
       });
       if (error) return { ok: false as const, error: rpcError(error.message) };
       return { ok: true as const, error: null };

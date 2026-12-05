@@ -158,15 +158,32 @@ function AdminReports() {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-5 lg:col-span-2">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Nilai transaksi</p>
-          <p className="mt-2 text-3xl font-bold tabular-nums sm:text-4xl">
+        <div className="rounded-xl border border-border bg-card p-5">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            Nilai transaksi (GMV)
+          </p>
+          <p className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">
             <CountUp value={Number(r.revenue ?? 0)} format={(v) => formatRupiah(v)} />
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">{days} hari terakhir</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Bruto {days} hari terakhir (termasuk hak seller)
+          </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-5">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Pendapatan bersih</p>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            Pendapatan platform
+          </p>
+          <p className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl text-primary">
+            <CountUp value={Number(r.platformRevenue ?? 0)} format={(v) => formatRupiah(v)} />
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Komisi, fee penarikan, penjualan langsung &amp; PO
+          </p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-5">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            GMV bersih pasca refund
+          </p>
           <p className="mt-2 text-2xl font-bold tabular-nums">
             <CountUp value={Number(r.netRevenue ?? 0)} format={(v) => formatRupiah(v)} />
           </p>
@@ -177,6 +194,54 @@ function AdminReports() {
             <CountUp value={Number(r.conversion ?? 0)} format={(v) => `${Math.round(v)}%`} />
           </p>
         </div>
+      </div>
+
+      <div className="grid gap-6 rounded-xl border border-border bg-card p-5 sm:grid-cols-2">
+        <StatGroup title="Rincian pendapatan platform (periode terpilih)">
+          <StatRow
+            label="Komisi jasa marketplace"
+            value={formatRupiah(Number(r.platformRevenueBreakdown?.service_commission ?? 0))}
+          />
+          <StatRow
+            label="Fee penarikan seller"
+            value={formatRupiah(Number(r.platformRevenueBreakdown?.withdrawal_fee ?? 0))}
+          />
+          <StatRow
+            label="Biaya layanan / admin"
+            value={formatRupiah(
+              Number(r.platformRevenueBreakdown?.admin_fee ?? 0) +
+                Number(r.platformRevenueBreakdown?.adjustment ?? 0),
+            )}
+          />
+          <StatRow
+            label="Selisih modal reseller"
+            value={formatRupiah(Number(r.platformRevenueBreakdown?.reseller_spread ?? 0))}
+          />
+          <StatRow
+            label="Penjualan langsung platform"
+            value={formatRupiah(Number(r.platformRevenueBreakdown?.direct_platform_sales ?? 0))}
+          />
+          <StatRow
+            label="Pembayaran PO terverifikasi"
+            value={formatRupiah(Number(r.platformRevenueBreakdown?.po_verified ?? 0))}
+          />
+        </StatGroup>
+        <StatGroup title="Posisi liabilitas saldo (snapshot saat ini)">
+          <StatRow
+            label="Liabilitas Saldo Ebrystore pembeli"
+            value={formatRupiah(Number(r.buyerCreditLiability ?? 0))}
+          />
+          <StatRow
+            label="Liabilitas saldo seller (belum ditarik)"
+            value={formatRupiah(Number(r.sellerBalanceLiability ?? 0))}
+          />
+          <StatRow
+            label="Total liabilitas dana pihak ketiga"
+            value={formatRupiah(
+              Number(r.buyerCreditLiability ?? 0) + Number(r.sellerBalanceLiability ?? 0),
+            )}
+          />
+        </StatGroup>
       </div>
 
       <div className="grid gap-6 rounded-xl border border-border bg-card p-5 sm:grid-cols-3 sm:gap-4">

@@ -26,6 +26,20 @@ export const SCHEDULED_JOBS = [
     schedule: "Setiap 30 menit",
     description: "Membuat tugas eskalasi ketika tenggat pengerjaan operator terlewat.",
   },
+  {
+    name: "service_lifecycle",
+    label: "Siklus escrow jasa marketplace",
+    schedule: "Setiap 15 menit",
+    description:
+      "Refund otomatis jika seller tidak merespons kebutuhan, rilis otomatis hasil jasa setelah masa tinjau, serta pengingat tenggat pengerjaan dan revisi.",
+  },
+  {
+    name: "auto_confirm_digital_receipts",
+    label: "Konfirmasi otomatis produk digital",
+    schedule: "Setiap 30 menit",
+    description:
+      "Mengonfirmasi penerimaan dan melepas dana seller untuk pesanan digital siap akses yang melewati batas waktu tinjau tanpa refund aktif.",
+  },
 ] as const;
 
 export type ScheduledJobName = (typeof SCHEDULED_JOBS)[number]["name"];
@@ -34,6 +48,8 @@ const RPC_BY_NAME: Record<string, string> = {
   expire_orders: "job_expire_orders",
   flag_overdue_tasks: "job_flag_overdue_tasks",
   check_sla_breach: "job_check_sla_breach",
+  service_lifecycle: "job_service_lifecycle",
+  auto_confirm_digital_receipts: "job_auto_confirm_digital_receipts",
 };
 
 async function guard<T>(
@@ -65,7 +81,19 @@ export const listJobRuns = createServerFn({ method: "GET" })
   );
 
 export const runJobNow = createServerFn({ method: "POST" })
-  .validator((data) => z.object({ job: z.enum(["expire_orders", "flag_overdue_tasks", "check_sla_breach"]) }).parse(data))
+  .validator((data) =>
+    z
+      .object({
+        job: z.enum([
+          "expire_orders",
+          "flag_overdue_tasks",
+          "check_sla_breach",
+          "service_lifecycle",
+          "auto_confirm_digital_receipts",
+        ]),
+      })
+      .parse(data),
+  )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) =>
     guard(context as Ctx, "settings.manage", async () => {
