@@ -52,6 +52,8 @@ export default defineTool({
     if (decision === "approve") {
       const { triggerLhieAutoFulfillment } = await import("@/lib/lhie-runtime.server");
       await triggerLhieAutoFulfillment({ paymentId: payment_id });
+      const { runPostOrderSettlementHooks } = await import("@/lib/payment-reconciliation.server");
+      await runPostOrderSettlementHooks({ paymentId: payment_id });
     }
     return jsonResult({ result: data });
   },

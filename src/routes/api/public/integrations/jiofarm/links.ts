@@ -71,6 +71,15 @@ export const Route = createFileRoute("/api/public/integrations/jiofarm/links")({
           console.error("[jiofarm] ingest gagal:", error.message);
           return json({ error: "ingest failed" }, 500);
         }
+        const fulfilled = Number((data as { fulfilled?: number } | null)?.fulfilled ?? 0);
+        if (fulfilled > 0) {
+          try {
+            const { dispatchWhatsAppOrders } = await import("@/lib/wa-dispatch.server");
+            await dispatchWhatsAppOrders(10);
+          } catch (waErr) {
+            console.error("[jiofarm] whatsapp dispatch gagal:", (waErr as Error)?.message);
+          }
+        }
         return json({ ok: true, product: product.name, ...(data as object) });
       },
     },

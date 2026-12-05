@@ -565,7 +565,12 @@ export const submitServiceDelivery = createServerFn({ method: "POST" })
       _mime_type: data.mimeType ?? null,
       _file_size: data.fileSize ?? null,
     });
-    return rpcErrorResult(error) ?? { ok: true as const };
+    const failed = rpcErrorResult(error);
+    if (failed) return failed;
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
+    return { ok: true as const };
   });
 
 /**

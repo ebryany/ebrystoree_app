@@ -887,7 +887,9 @@ export const getMyProfile = createServerFn({ method: "GET" })
     const ctx = context as Ctx;
     const { data, error } = await ctx.supabase
       .from("profiles")
-      .select("id, full_name, phone, email, avatar_url, created_at, email_notifications_enabled")
+      .select(
+        "id, full_name, phone, email, avatar_url, created_at, email_notifications_enabled, whatsapp_notifications_enabled",
+      )
       .eq("id", ctx.userId)
       .maybeSingle();
     if (error) return { profile: null, error: "Profil tidak dapat dimuat." as const };
@@ -909,12 +911,15 @@ export const updateMyProfile = createServerFn({ method: "POST" })
           .or(z.literal("")),
         /** Preferensi email transaksional; tidak dikirim = tidak diubah. */
         emailNotificationsEnabled: z.boolean().optional(),
+        /** Preferensi notifikasi & pengiriman produk via WhatsApp; tidak dikirim = tidak diubah. */
+        whatsappNotificationsEnabled: z.boolean().optional(),
       })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
-    const { error } = await ctx.supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (ctx.supabase as any)
       .from("profiles")
       .update({
         full_name: data.fullName,
@@ -922,6 +927,9 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         ...(data.emailNotificationsEnabled === undefined
           ? {}
           : { email_notifications_enabled: data.emailNotificationsEnabled }),
+        ...(data.whatsappNotificationsEnabled === undefined
+          ? {}
+          : { whatsapp_notifications_enabled: data.whatsappNotificationsEnabled }),
       })
       .eq("id", ctx.userId);
     if (error) return { ok: false, error: "Profil gagal disimpan." as const };

@@ -210,8 +210,20 @@ async function runLhieOrderToDelivery(orderId: string, connection: LhieConnectio
     ? undefined
     : { deliveryPollDelaysMs: FAST_DELIVERY_POLL_DELAYS_MS };
   const first = await runLhieJob(orderId, store, connection.client, undefined, pollOptions);
-  if (first !== "purchased") return first;
+  if (first !== "purchased") {
+    if (first === "ready") {
+      void import("./wa-dispatch.server")
+        .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+        .catch(() => {});
+    }
+    return first;
+  }
   const second = await runLhieJob(orderId, store, connection.client, undefined, pollOptions);
+  if (second === "ready") {
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
+  }
   return second === "ready" || second === "review" ? second : "purchased";
 }
 

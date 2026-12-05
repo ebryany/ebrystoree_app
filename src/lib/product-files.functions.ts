@@ -171,6 +171,11 @@ export const ingestProductStockCodes = createServerFn({ method: "POST" })
         entityId: data.productId,
         after: { inserted: r.inserted, duplicate: r.duplicate, fulfilled: r.fulfilled },
       });
+      if (r.fulfilled > 0) {
+        void import("./wa-dispatch.server")
+          .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(10))
+          .catch(() => {});
+      }
       const parts = [`${r.inserted} stok ditambahkan`];
       if (r.duplicate) parts.push(`${r.duplicate} duplikat dilewati`);
       if (r.fulfilled) parts.push(`${r.fulfilled} pesanan yang menunggu langsung terkirim`);

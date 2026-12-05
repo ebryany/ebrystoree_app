@@ -556,6 +556,8 @@ export async function handleMobileCommerceRoute(
         if (amountDue === 0) {
           const { triggerLhieAutoFulfillment } = await import("./lhie-runtime.server");
           await triggerLhieAutoFulfillment({ orderId: created.order_id });
+          const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+          await runPostOrderSettlementHooks({ orderId: created.order_id });
         }
       }
     }

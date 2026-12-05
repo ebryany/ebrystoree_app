@@ -889,6 +889,12 @@ async function afterOrderSettled(paymentId: string) {
     console.error("[email] dispatch gagal:", (err as Error).message);
   }
   try {
+    const { dispatchWhatsAppOrders } = await import("@/lib/wa-dispatch.server");
+    await dispatchWhatsAppOrders(10);
+  } catch (err) {
+    console.error("[whatsapp] dispatch gagal:", (err as Error).message);
+  }
+  try {
     const { recordServerEvent } = await import("@/lib/analytics.server");
     await recordServerEvent({ event: "payment_success", path: `/pembayaran/${paymentId}` });
   } catch (err) {

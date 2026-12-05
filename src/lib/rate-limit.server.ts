@@ -59,6 +59,9 @@ const DEFAULT_POLICIES = {
   "promo.oauth.connect": { limit: 10, windowSeconds: 3600 },
   "promo.stock.import": { limit: 30, windowSeconds: 3600 },
   "promo.comment.reply": { limit: 40, windowSeconds: 3600 },
+  "wa.test": { limit: 10, windowSeconds: 300 },
+  "wa.admin.session": { limit: 20, windowSeconds: 300 },
+  "wa.resend": { limit: 20, windowSeconds: 300 },
 } as const;
 
 export type RateLimitBucket = keyof typeof DEFAULT_POLICIES;
@@ -90,6 +93,9 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "promo.oauth.connect",
   "promo.stock.import",
   "promo.comment.reply",
+  "wa.test",
+  "wa.admin.session",
+  "wa.resend",
 ]);
 
 export type RateLimitResult = {

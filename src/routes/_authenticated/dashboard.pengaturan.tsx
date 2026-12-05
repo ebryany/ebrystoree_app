@@ -255,18 +255,21 @@ function ProfilSaya() {
   const phone: string = profile?.phone ?? "";
   const email: string = profile?.email ?? user?.email ?? "";
   const emailNotifications = profile?.email_notifications_enabled !== false;
+  const whatsappNotifications = profile?.whatsapp_notifications_enabled !== false;
 
   const profileMutation = useMutation({
     mutationFn: async (patch: {
       fullName?: string;
       phone?: string;
       emailNotificationsEnabled?: boolean;
+      whatsappNotificationsEnabled?: boolean;
     }) =>
       saveProfile({
         data: {
           fullName: (patch.fullName ?? fullName).trim(),
           phone: (patch.phone ?? phone).trim(),
           emailNotificationsEnabled: patch.emailNotificationsEnabled ?? emailNotifications,
+          whatsappNotificationsEnabled: patch.whatsappNotificationsEnabled ?? whatsappNotifications,
         },
       }),
     onSuccess: async (res: any) => {
@@ -566,6 +569,25 @@ function ProfilSaya() {
                     disabled={profileMutation.isPending}
                     onCheckedChange={(v) =>
                       profileMutation.mutate({ emailNotificationsEnabled: v })
+                    }
+                  />
+                </label>
+              </li>
+              <li className="border-b border-border/80 last:border-b-0">
+                <label htmlFor="wa-notif" className={cn(ROW, "cursor-pointer")}>
+                  <IconTile icon={Phone} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">WhatsApp transaksi &amp; produk</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Kirim status bayar dan produk digital ke Nomor WhatsApp profil
+                    </span>
+                  </span>
+                  <Switch
+                    id="wa-notif"
+                    checked={whatsappNotifications}
+                    disabled={profileMutation.isPending}
+                    onCheckedChange={(v) =>
+                      profileMutation.mutate({ whatsappNotificationsEnabled: v })
                     }
                   />
                 </label>

@@ -117,6 +117,7 @@ import { Route as AuthenticatedAdminSettingsSecurityRouteImport } from './routes
 import { Route as AuthenticatedAdminSettingsSupplierRouteImport } from './routes/_authenticated/admin/settings.supplier'
 import { Route as AuthenticatedAdminSettingsTransactionsRouteImport } from './routes/_authenticated/admin/settings.transactions'
 import { Route as AuthenticatedAdminSettingsWebsiteRouteImport } from './routes/_authenticated/admin/settings.website'
+import { Route as AuthenticatedAdminSettingsWhatsappRouteImport } from './routes/_authenticated/admin/settings.whatsapp'
 import { Route as AuthenticatedAdminTasksIndexRouteImport } from './routes/_authenticated/admin/tasks.index'
 import { Route as AuthenticatedAdminTasksIdRouteImport } from './routes/_authenticated/admin/tasks.$id'
 import { Route as AuthenticatedCheckoutJasaIdRouteImport } from './routes/_authenticated/checkout.jasa.$id'
@@ -145,6 +146,7 @@ import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/publ
 import { Route as ApiPublicJobsSennpayyReconcileRouteImport } from './routes/api/public/jobs/sennpayy-reconcile'
 import { Route as ApiPublicJobsShopeepayReconcileRouteImport } from './routes/api/public/jobs/shopeepay-reconcile'
 import { Route as ApiPublicJobsTelegramDispatchRouteImport } from './routes/api/public/jobs/telegram-dispatch'
+import { Route as ApiPublicJobsWaDispatchRouteImport } from './routes/api/public/jobs/wa-dispatch'
 import { Route as ApiPublicOgImageSplatRouteImport } from './routes/api/public/og-image.$'
 import { Route as ApiPublicServiceMediaSplatRouteImport } from './routes/api/public/service-media.$'
 import { Route as ApiPublicSocialReelSplatRouteImport } from './routes/api/public/social-reel.$'
@@ -788,6 +790,12 @@ const AuthenticatedAdminSettingsWebsiteRoute =
     path: '/settings/website',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminSettingsWhatsappRoute =
+  AuthenticatedAdminSettingsWhatsappRouteImport.update({
+    id: '/settings/whatsapp',
+    path: '/settings/whatsapp',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminTasksIndexRoute =
   AuthenticatedAdminTasksIndexRouteImport.update({
     id: '/tasks/',
@@ -954,6 +962,11 @@ const ApiPublicJobsTelegramDispatchRoute =
     path: '/api/public/jobs/telegram-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsWaDispatchRoute = ApiPublicJobsWaDispatchRouteImport.update({
+  id: '/api/public/jobs/wa-dispatch',
+  path: '/api/public/jobs/wa-dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOgImageSplatRoute = ApiPublicOgImageSplatRouteImport.update({
   id: '/api/public/og-image/$',
   path: '/api/public/og-image/$',
@@ -1345,6 +1358,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
   '/admin/settings/website': typeof AuthenticatedAdminSettingsWebsiteRoute
+  '/admin/settings/whatsapp': typeof AuthenticatedAdminSettingsWhatsappRoute
   '/admin/tasks/$id': typeof AuthenticatedAdminTasksIdRoute
   '/checkout/jasa/$id': typeof AuthenticatedCheckoutJasaIdRoute
   '/checkout/layanan/$slug': typeof AuthenticatedCheckoutLayananSlugRoute
@@ -1367,6 +1381,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
+  '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
@@ -1525,6 +1540,7 @@ export interface FileRoutesByTo {
   '/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
   '/admin/settings/website': typeof AuthenticatedAdminSettingsWebsiteRoute
+  '/admin/settings/whatsapp': typeof AuthenticatedAdminSettingsWhatsappRoute
   '/admin/tasks/$id': typeof AuthenticatedAdminTasksIdRoute
   '/checkout/jasa/$id': typeof AuthenticatedCheckoutJasaIdRoute
   '/checkout/layanan/$slug': typeof AuthenticatedCheckoutLayananSlugRoute
@@ -1547,6 +1563,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
+  '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
@@ -1717,6 +1734,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/_authenticated/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
   '/_authenticated/admin/settings/website': typeof AuthenticatedAdminSettingsWebsiteRoute
+  '/_authenticated/admin/settings/whatsapp': typeof AuthenticatedAdminSettingsWhatsappRoute
   '/_authenticated/admin/tasks/$id': typeof AuthenticatedAdminTasksIdRoute
   '/_authenticated/checkout/jasa/$id': typeof AuthenticatedCheckoutJasaIdRoute
   '/_authenticated/checkout/layanan/$slug': typeof AuthenticatedCheckoutLayananSlugRoute
@@ -1739,6 +1757,7 @@ export interface FileRoutesById {
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
+  '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
@@ -1909,6 +1928,7 @@ export interface FileRouteTypes {
     | '/admin/settings/supplier'
     | '/admin/settings/transactions'
     | '/admin/settings/website'
+    | '/admin/settings/whatsapp'
     | '/admin/tasks/$id'
     | '/checkout/jasa/$id'
     | '/checkout/layanan/$slug'
@@ -1931,6 +1951,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
+    | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
@@ -2089,6 +2110,7 @@ export interface FileRouteTypes {
     | '/admin/settings/supplier'
     | '/admin/settings/transactions'
     | '/admin/settings/website'
+    | '/admin/settings/whatsapp'
     | '/admin/tasks/$id'
     | '/checkout/jasa/$id'
     | '/checkout/layanan/$slug'
@@ -2111,6 +2133,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
+    | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
@@ -2280,6 +2303,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/settings/supplier'
     | '/_authenticated/admin/settings/transactions'
     | '/_authenticated/admin/settings/website'
+    | '/_authenticated/admin/settings/whatsapp'
     | '/_authenticated/admin/tasks/$id'
     | '/_authenticated/checkout/jasa/$id'
     | '/_authenticated/checkout/layanan/$slug'
@@ -2302,6 +2326,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
+    | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
@@ -2414,6 +2439,7 @@ export interface RootRouteChildren {
   ApiPublicJobsSennpayyReconcileRoute: typeof ApiPublicJobsSennpayyReconcileRoute
   ApiPublicJobsShopeepayReconcileRoute: typeof ApiPublicJobsShopeepayReconcileRoute
   ApiPublicJobsTelegramDispatchRoute: typeof ApiPublicJobsTelegramDispatchRoute
+  ApiPublicJobsWaDispatchRoute: typeof ApiPublicJobsWaDispatchRoute
   ApiPublicOgImageSplatRoute: typeof ApiPublicOgImageSplatRoute
   ApiPublicServiceMediaSplatRoute: typeof ApiPublicServiceMediaSplatRoute
   ApiPublicSocialReelSplatRoute: typeof ApiPublicSocialReelSplatRoute
@@ -3184,6 +3210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsWebsiteRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/settings/whatsapp': {
+      id: '/_authenticated/admin/settings/whatsapp'
+      path: '/settings/whatsapp'
+      fullPath: '/admin/settings/whatsapp'
+      preLoaderRoute: typeof AuthenticatedAdminSettingsWhatsappRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/tasks/': {
       id: '/_authenticated/admin/tasks/'
       path: '/tasks'
@@ -3378,6 +3411,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/jobs/telegram-dispatch'
       fullPath: '/api/public/jobs/telegram-dispatch'
       preLoaderRoute: typeof ApiPublicJobsTelegramDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/wa-dispatch': {
+      id: '/api/public/jobs/wa-dispatch'
+      path: '/api/public/jobs/wa-dispatch'
+      fullPath: '/api/public/jobs/wa-dispatch'
+      preLoaderRoute: typeof ApiPublicJobsWaDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/og-image/$': {
@@ -3781,6 +3821,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminSettingsSupplierRoute: typeof AuthenticatedAdminSettingsSupplierRoute
   AuthenticatedAdminSettingsTransactionsRoute: typeof AuthenticatedAdminSettingsTransactionsRoute
   AuthenticatedAdminSettingsWebsiteRoute: typeof AuthenticatedAdminSettingsWebsiteRoute
+  AuthenticatedAdminSettingsWhatsappRoute: typeof AuthenticatedAdminSettingsWhatsappRoute
   AuthenticatedAdminTasksIdRoute: typeof AuthenticatedAdminTasksIdRoute
   AuthenticatedAdminChatIndexRoute: typeof AuthenticatedAdminChatIndexRoute
   AuthenticatedAdminOrdersIndexRoute: typeof AuthenticatedAdminOrdersIndexRoute
@@ -3825,6 +3866,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
       AuthenticatedAdminSettingsTransactionsRoute,
     AuthenticatedAdminSettingsWebsiteRoute:
       AuthenticatedAdminSettingsWebsiteRoute,
+    AuthenticatedAdminSettingsWhatsappRoute:
+      AuthenticatedAdminSettingsWhatsappRoute,
     AuthenticatedAdminTasksIdRoute: AuthenticatedAdminTasksIdRoute,
     AuthenticatedAdminChatIndexRoute: AuthenticatedAdminChatIndexRoute,
     AuthenticatedAdminOrdersIndexRoute: AuthenticatedAdminOrdersIndexRoute,
@@ -4211,6 +4254,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsSennpayyReconcileRoute: ApiPublicJobsSennpayyReconcileRoute,
   ApiPublicJobsShopeepayReconcileRoute: ApiPublicJobsShopeepayReconcileRoute,
   ApiPublicJobsTelegramDispatchRoute: ApiPublicJobsTelegramDispatchRoute,
+  ApiPublicJobsWaDispatchRoute: ApiPublicJobsWaDispatchRoute,
   ApiPublicOgImageSplatRoute: ApiPublicOgImageSplatRoute,
   ApiPublicServiceMediaSplatRoute: ApiPublicServiceMediaSplatRoute,
   ApiPublicSocialReelSplatRoute: ApiPublicSocialReelSplatRoute,

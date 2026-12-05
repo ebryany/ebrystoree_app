@@ -84,6 +84,12 @@ export async function runPostOrderSettlementHooks(opts: {
     console.error("[post-settle] email dispatch gagal:", (err as Error)?.message);
   }
   try {
+    const { dispatchWhatsAppOrders } = await import("./wa-dispatch.server");
+    await dispatchWhatsAppOrders(10);
+  } catch (err) {
+    console.error("[post-settle] whatsapp dispatch gagal:", (err as Error)?.message);
+  }
+  try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let orderId = opts.orderId ?? null;
     if (!orderId && opts.paymentId) {

@@ -255,6 +255,12 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
           } catch (err) {
             console.error("[email] dispatch gagal:", err);
           }
+          try {
+            const { dispatchWhatsAppOrders } = await import("@/lib/wa-dispatch.server");
+            await dispatchWhatsAppOrders(10);
+          } catch (err) {
+            console.error("[whatsapp] dispatch gagal:", err);
+          }
 
           // Analitik konversi. Dicatat di SERVER, bukan dari klien: hanya server
           // yang tahu pembayaran benar-benar lunas, jadi angka konversi tidak bisa
