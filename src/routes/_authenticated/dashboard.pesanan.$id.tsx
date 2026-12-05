@@ -789,12 +789,22 @@ function DetailPesanan() {
           ) : null}
         </>
       ) : (
-        /* Mode Pasca-Bayar: Struk Tiket Resmi langsung muncul (atas di mobile, sticky kanan di desktop) */
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(370px,0.88fr)] lg:items-start lg:gap-8">
-          {/* Struk Tiket Resmi Pesanan Marketplace */}
+        /* Mode Pasca-Bayar: Struk Tiket Resmi + Data Produk menyatu tanpa kotak duplikat */
+        <div
+          className={cn(
+            "grid min-w-0 gap-6 lg:items-start lg:gap-8",
+            order.order_type === "digital_product"
+              ? "lg:grid-cols-[minmax(380px,0.92fr)_minmax(0,1.08fr)]"
+              : "lg:grid-cols-[minmax(0,1.12fr)_minmax(370px,0.88fr)]",
+          )}
+        >
+          {/* Struk Tiket Resmi Pesanan Marketplace (berisi Data Produk langsung di dalamnya) */}
           <aside
-            aria-label="Struk resmi pesanan"
-            className="order-1 min-w-0 rounded-[24px] border border-border/75 bg-[#F4F6F9] p-4 dark:bg-[#080B0F] sm:p-5 lg:sticky lg:top-20 lg:order-2"
+            aria-label="Struk resmi pesanan dan data produk"
+            className={cn(
+              "order-1 min-w-0 rounded-[24px] border border-border/75 bg-[#F4F6F9] p-4 dark:bg-[#080B0F] sm:p-5 lg:sticky lg:top-20",
+              order.order_type === "digital_product" ? "lg:order-1" : "lg:order-2",
+            )}
           >
             <OrderReceiptTicket
               orderNumber={order.order_number}
@@ -816,6 +826,27 @@ function DetailPesanan() {
               paymentMethod={payment?.method ?? null}
               paymentProvider={payment?.provider ?? null}
               paymentStatus={payment?.status ?? null}
+              productAccessSlot={
+                order.order_type === "digital_product" &&
+                ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
+                  order.status,
+                ) ? (
+                  <DigitalReceiptPanel orderId={order.id} onConfirmed={refresh}
+                    embedded
+                    locked={[
+                      "refund_requested",
+                      "refund_processing",
+                      "refunded",
+                      "cancelled",
+                      "expired",
+                    ].includes(order.status)}
+                    entitlementId={data.entitlements[0]?.id}
+                    entitlements={data.entitlements}
+                    productId={data.entitlements[0]?.product_id}
+                    productName={data.items[0]?.name_snapshot}
+                  />
+                ) : undefined
+              }
               primaryAction={
                 data.entitlements.length > 0
                   ? { label: "Buka Produk Saya", to: "/dashboard/produk-saya" }
@@ -824,8 +855,13 @@ function DetailPesanan() {
             />
           </aside>
 
-          {/* Kolom Kiri (Desktop) / Bawah Struk (Mobile): Akses Produk, Progres Jasa, Timeline & Refund */}
-          <div className="order-2 min-w-0 space-y-6 lg:order-1">
+          {/* Kolom Pendamping: Verifikasi Manual, Progres Jasa, Timeline & Refund */}
+          <div
+            className={cn(
+              "order-2 min-w-0 space-y-6",
+              order.order_type === "digital_product" ? "lg:order-2" : "lg:order-1",
+            )}
+          >
             {payment?.provider === "manual" && payment.status === "waiting_verification" ? (
               <section
                 className="flex gap-3 rounded-2xl border border-info/30 bg-info/5 p-4 sm:p-5"
@@ -841,19 +877,6 @@ function DetailPesanan() {
                   </p>
                 </div>
               </section>
-            ) : null}
-
-            {order.order_type === "digital_product" &&
-            ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
-              order.status,
-            ) ? (
-              <DigitalReceiptPanel
-                orderId={order.id}
-                onConfirmed={refresh}
-                entitlementId={data.entitlements[0]?.id}
-                productId={data.entitlements[0]?.product_id}
-                productName={data.items[0]?.name_snapshot}
-              />
             ) : null}
 
             {showProgress && order.order_type === "marketplace_service" ? (

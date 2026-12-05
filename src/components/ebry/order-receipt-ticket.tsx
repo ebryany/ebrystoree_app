@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -255,6 +255,8 @@ export type OrderReceiptTicketProps = {
   paymentMethod?: string | null;
   paymentProvider?: string | null;
   paymentStatus?: string | null;
+  /** Slot data produk digital (email/password, kode/link, unduh, & konfirmasi penerimaan) langsung di dalam struk. */
+  productAccessSlot?: ReactNode;
   /** CTA utama opsional (contoh: "Buka Produk Saya" atau "Detail Pesanan"). */
   primaryAction?: { label: string; to: string; params?: Record<string, string>; onClick?: () => void };
   /** Mode ringkas untuk Quick Checkout Sheet. */
@@ -364,6 +366,7 @@ export function OrderReceiptTicket(props: OrderReceiptTicketProps) {
     paymentMethod,
     paymentProvider,
     paymentStatus,
+    productAccessSlot,
     primaryAction,
     compact = false,
     cutoutBgClass = "bg-[#F4F6F9] dark:bg-[#080B0F]",
@@ -472,8 +475,14 @@ export function OrderReceiptTicket(props: OrderReceiptTicketProps) {
           <span className={cn("-mr-7 size-6 shrink-0 rounded-full border border-border/80", cutoutBgClass)} />
         </div>
 
-        {/* Bagian Bawah Tiket: Detail Pembayaran & Detail Produk */}
+        {/* Bagian Bawah Tiket: Data Produk Langsung + Detail Pembayaran & Detail Produk */}
         <div className={cn("space-y-4", compact ? "px-5 pb-5 pt-4" : "px-6 pb-6 pt-5")}>
+          {productAccessSlot ? (
+            <div className="border-b border-dashed border-border/80 pb-4">
+              {productAccessSlot}
+            </div>
+          ) : null}
+
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Detail Pembayaran

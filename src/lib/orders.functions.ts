@@ -537,7 +537,9 @@ export const getMyOrder = createServerFn({ method: "GET" })
         .order("created_at", { ascending: true }),
       sb
         .from("digital_entitlements")
-        .select("id, product_id, download_limit, download_count, valid_until, revoked_at")
+        .select(
+          "id, product_id, download_limit, download_count, valid_until, revoked_at, digital_products(delivery_mode, code_kind, name)",
+        )
         .eq("order_id", order.id),
       sb
         .from("refunds")

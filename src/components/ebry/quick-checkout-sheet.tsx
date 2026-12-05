@@ -565,7 +565,7 @@ function QuickCheckoutSheetBody({
             </div>
           </div>
         ) : isSettled && activeOrder ? (
-          /* Step C: Paid & Live Receipt Ticket + Auto-Delivery inside the same sheet! */
+          /* Step C: Paid & Live Receipt Ticket with Embedded Product Data inside the same sheet! */
           <div className="space-y-3.5">
             <div className="rounded-2xl bg-[#F4F6F9] p-3 dark:bg-[#080B0F]">
               <OrderReceiptTicket
@@ -589,6 +589,17 @@ function QuickCheckoutSheetBody({
                 paymentMethod={activePayment?.method ?? null}
                 paymentProvider={activePayment?.provider ?? null}
                 paymentStatus={activePayment?.status ?? null}
+                productAccessSlot={
+                  <DigitalReceiptPanel
+                    orderId={activeOrder.id}
+                    embedded
+                    entitlementId={orderData?.entitlements?.[0]?.id}
+                    entitlements={orderData?.entitlements}
+                    productId={orderData?.entitlements?.[0]?.product_id}
+                    productName={orderData?.items?.[0]?.name_snapshot}
+                    onConfirmed={refreshAfterPayment}
+                  />
+                }
                 primaryAction={{
                   label: "Buka Produk Saya",
                   to: "/dashboard/produk-saya",
@@ -596,13 +607,6 @@ function QuickCheckoutSheetBody({
                 }}
               />
             </div>
-
-            <DigitalReceiptPanel
-              orderId={activeOrder.id}
-              entitlementId={orderData?.entitlements?.[0]?.id}
-              productId={orderData?.entitlements?.[0]?.product_id}
-              onConfirmed={refreshAfterPayment}
-            />
 
             <Button asChild variant="outline" className="min-h-11 w-full">
               <Link

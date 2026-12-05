@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Integrasi Data Produk Digital & Konfirmasi Penerimaan Langsung di Dalam Struk Tiket Resmi
+
+- **Penyatuan Data Produk ke Dalam Struk Tiket ([orders.functions.ts](src/lib/orders.functions.ts), [stock-code-access.tsx](src/components/ebry/stock-code-access.tsx), [digital-receipt.tsx](src/components/ebry/digital-receipt.tsx), [order-receipt-ticket.tsx](src/components/ebry/order-receipt-ticket.tsx), [dashboard.pesanan.$id.tsx](src/routes/_authenticated/dashboard.pesanan.$id.tsx), [quick-checkout-sheet.tsx](src/components/ebry/quick-checkout-sheet.tsx))**:
+  - Menghapus kartu terpisah "Penerimaan produk" yang menumpuk dua tombol primer hijau pekat (`Lihat produk` dan `Produk diterima dan sesuai`) beserta `Muat ulang status` pada halaman `/dashboard/pesanan/$id` dan `QuickCheckoutSheet`.
+  - Menyertakan `digital_products(delivery_mode, code_kind, name)` pada query entitlement `getMyOrder`, lalu menampilkan **Data Produk Anda** (Email/username + Password tersamarkan dengan tombol mata & salin, atau Kode/link produk, atau tombol unduh berkas digital) langsung di dalam `OrderReceiptTicket` tepat di bawah garis perforasi tiket, lengkap dengan satu tombol tenang `Konfirmasi produk diterima` (tetap menegakkan dialog konfirmasi escrow & proteksi refund).
+  - Memposisikan Struk Tiket + Data Produk sebagai kolom utama pada pesanan produk digital (baik di mobile maupun desktop), sementara timeline dan formulir refund ditempatkan rapi di kolom pendamping.
+- **Verifikasi lokal (5 Des 2026)**:
+  - Vitest: `4/4` suite, `50/50` tes lulus ([digital-receipt.test.ts](src/lib/__tests__/digital-receipt.test.ts) `22/22`, [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts) `11/11`, [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts) `8/8`, [use-realtime-refresh.test.ts](src/hooks/use-realtime-refresh.test.ts) `9/9`).
+  - ESLint `--quiet` (`0` error di seluruh 6 berkas), `tsc --noEmit` (`0` error, `TSC=0`), dan build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `styles-CfudOkGN.css`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-15`, tanpa migrasi SQL baru).
+
 ### Redesign Snackbar Sosial Native Teras (Standar Meta Threads) & Struk Tiket Langsung di Halaman Pesanan, Quick Checkout, dan Saldo
 
 - **Snackbar Interaksi Sosial Media Native Tanpa AI Slop ([social-toast.tsx](src/components/threads/social-toast.tsx), [__root.tsx](src/routes/__root.tsx), [styles.css](src/styles.css), [threads-feed.tsx](src/components/threads/threads-feed.tsx), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [dashboard.profil.tsx](src/routes/_authenticated/dashboard.profil.tsx), [dashboard.thread.$id.tsx](src/routes/_authenticated/dashboard.thread.$id.tsx), [thread-card.tsx](src/components/threads/thread-card.tsx), [thread-composer.tsx](src/components/threads/thread-composer.tsx), [thread-share-card.tsx](src/components/threads/thread-share-card.tsx), [threads-right-rail.tsx](src/components/threads/threads-right-rail.tsx), [threads-profile-editor.tsx](src/components/threads/threads-profile-editor.tsx), [social-activity-feed.tsx](src/components/ebry/social-activity-feed.tsx), [social-buttons.tsx](src/components/store/social-buttons.tsx))**:
