@@ -16,6 +16,7 @@ import {
   retryOrCancelPromoTarget,
 } from "@/lib/promo-distribution.functions";
 import { PROMO_CHANNEL_LABELS, formatWibDateTime } from "@/lib/promo-studio.shared";
+import { safeExternalHref } from "@/lib/utils";
 
 export const Route = createFileRoute("/see/_dashboard/studio/publikasi")({
   component: StudioPublishHistoryPage,
@@ -122,11 +123,11 @@ function StudioPublishHistoryPage() {
                     {formatWibDateTime(t.published_at || t.scheduled_for)}
                   </td>
                   <td className="px-4 py-3 text-xs">
-                    {t.permalink ? (
+                    {safeExternalHref(t.permalink) ? (
                       <a
-                        href={t.permalink}
+                        href={safeExternalHref(t.permalink)!}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                       >
                         Buka tautan <ExternalLink className="size-3" aria-hidden="true" />

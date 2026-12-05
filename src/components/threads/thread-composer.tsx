@@ -228,8 +228,15 @@ export function ThreadComposerModal({
 
   // Video Reel state
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
+    };
+  }, [videoPreviewUrl]);
 
   // Interactive creator tools (Poll, Auto-DM, Freebie)
   const [pollOpen, setPollOpen] = useState(false);
@@ -258,6 +265,10 @@ export function ThreadComposerModal({
       setSegments([fresh]);
       setReplyPolicy("everyone");
       setVideoUrl(null);
+      setVideoPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
       setVideoDurationSec(null);
       setPollOpen(false);
       setPollOptions(["", ""]);
@@ -375,6 +386,11 @@ export function ThreadComposerModal({
         toast.error("Unggahan video gagal. Coba lagi.");
         return;
       }
+      const localPreview = URL.createObjectURL(file);
+      setVideoPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return localPreview;
+      });
       setVideoUrl(prep.publicUrl);
       setVideoDurationSec(durationSec);
       setPostKind("reel");
@@ -673,7 +689,7 @@ export function ThreadComposerModal({
                           {videoUrl ? (
                             <div className="relative max-w-[260px] overflow-hidden rounded-2xl border border-border/60 bg-black">
                               <video
-                                src={videoUrl}
+                                src={videoPreviewUrl || videoUrl}
                                 controls
                                 playsInline
                                 muted
@@ -683,6 +699,10 @@ export function ThreadComposerModal({
                                 type="button"
                                 onClick={() => {
                                   setVideoUrl(null);
+                                  setVideoPreviewUrl((prev) => {
+                                    if (prev) URL.revokeObjectURL(prev);
+                                    return null;
+                                  });
                                   setVideoDurationSec(null);
                                 }}
                                 aria-label="Hapus video Reels"

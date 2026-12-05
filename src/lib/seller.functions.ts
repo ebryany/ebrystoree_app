@@ -51,7 +51,8 @@ export const uploadProductImage = createServerFn({ method: "POST" })
     const ctx = context as Ctx;
     const limited = await enforceRateLimit(ctx.userId, "seller.product");
     if (limited) return { ok: false as const, error: limited.error };
-    const { data: store } = await ctx.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: store } = await (supabaseAdmin as any)
       .from("stores")
       .select("id, status")
       .eq("owner_id", ctx.userId)
@@ -79,7 +80,8 @@ export const uploadStoreAsset = createServerFn({ method: "POST" })
     const ctx = context as Ctx;
     const limited = await enforceRateLimit(ctx.userId, "seller.product");
     if (limited) return { ok: false as const, error: limited.error };
-    const { data: store } = await ctx.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: store } = await (supabaseAdmin as any)
       .from("stores")
       .select("id, status")
       .eq("owner_id", ctx.userId)
@@ -112,8 +114,8 @@ export const listProductCategories = createServerFn({ method: "GET" })
 export const getMyStore = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const sb = (context as Ctx).supabase;
-    const { data, error } = await sb
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any)
       .from("stores")
       .select(
         "id, name, slug, description, logo_url, banner_url, banner_position, status, verification_note, suspended_reason, created_at",
@@ -183,7 +185,8 @@ export const updateMyStore = createServerFn({ method: "POST" })
       if (value && !isRenderableImageUrl(value))
         return { ok: false as const, error: `${label} toko bukan gambar yang valid.` };
     }
-    const { error } = await sb
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any)
       .from("stores")
       .update({
         name: data.name,
@@ -416,17 +419,14 @@ export const getPublicStore = createServerFn({ method: "GET" })
           if (!user) {
             isOwner = false;
           } else {
-            const { data: store } = await asUser
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: ownedStore } = await (supabaseAdmin as any)
               .from("stores")
               .select("owner_id")
               .eq("slug", data.slug)
               .eq("status", "active")
               .maybeSingle();
-            // Bandingkan owner_id dengan user saat ini secara eksplisit.
-            // RLS stores_select_staff (has_permission 'sellers.view') memang
-            // mengizinkan admin membaca semua toko untuk moderasi — karena itu
-            // keberhasilan SELECT TIDAK boleh dipakai sebagai sinyal ownership.
-            isOwner = store?.owner_id === user.id;
+            isOwner = ownedStore?.owner_id === user.id;
           }
         }
       }

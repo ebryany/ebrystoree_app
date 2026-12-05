@@ -130,16 +130,39 @@ export const getPoRequest = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as Ctx;
-    const limited = await enforceRateLimit(userId, "po.message");
-    if (limited) return { ok: false as const, error: limited.error };
+    const ctx = context as Ctx;
+    const { supabase, userId } = ctx;
     const { data: request } = await supabase
       .from("custom_orders")
       .select(REQUEST_FIELDS)
       .eq("id", data.id)
       .maybeSingle();
     if (!request)
-      return { request: null, messages: [], payments: [], isOwner: false, customerName: null };
+      return {
+        request: null,
+        messages: [],
+        payments: [],
+        isOwner: false,
+        customerName: null,
+        paymentInstruction: null as { method: string; number: string; holder: string } | null,
+      };
+
+    const isOwner = request.user_id === userId;
+    if (!isOwner) {
+      const { assertPermission } = await import("./authz.server");
+      try {
+        await assertPermission(ctx, "orders.view", { endpoint: "serverFn:po:getPoRequest" });
+      } catch {
+        return {
+          request: null,
+          messages: [],
+          payments: [],
+          isOwner: false,
+          customerName: null,
+          paymentInstruction: null as { method: string; number: string; holder: string } | null,
+        };
+      }
+    }
 
     const [{ data: messages }, { data: payments }, { data: profile }] = await Promise.all([
       supabase
@@ -158,7 +181,35 @@ export const getPoRequest = createServerFn({ method: "GET" })
       supabase.from("profiles").select("full_name, email").eq("id", request.user_id).maybeSingle(),
     ]);
 
-    const isOwner = request.user_id === userId;
+    // SEC-025: Sajikan instruksi transfer manual secara dinamis dari site_settings (hanya bagi pemilik PO siap bayar)
+    let paymentInstruction: { method: string; number: string; holder: string } | null = null;
+    if (
+      isOwner &&
+      ["quoted", "dp_waiting", "delivered"].includes(String(request.status ?? ""))
+    ) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: settingsRows } = await (supabaseAdmin as any)
+          .from("site_settings")
+          .select("key, value")
+          .in("key", ["manual_payment_method", "manual_payment_number", "manual_payment_holder"]);
+        const map = new Map<string, string>();
+        for (const row of (settingsRows ?? []) as Array<{ key?: string; value?: unknown }>) {
+          if (row.key && typeof row.value === "string" && row.value.trim()) {
+            map.set(row.key, row.value.trim());
+          }
+        }
+        const number = map.get("manual_payment_number") ?? "";
+        const holder = map.get("manual_payment_holder") ?? "";
+        const method = map.get("manual_payment_method") ?? "Transfer Manual";
+        if (number && number !== "REDACTED" && holder && holder !== "REDACTED") {
+          paymentInstruction = { method, number, holder };
+        }
+      } catch {
+        paymentInstruction = null;
+      }
+    }
+
     const resultLocked = isOwner && request.status !== "completed" && Boolean(request.result_url);
     return {
       request: resultLocked ? { ...request, result_url: null, result_locked: true } : { ...request, result_locked: false },
@@ -166,6 +217,7 @@ export const getPoRequest = createServerFn({ method: "GET" })
       payments: payments ?? [],
       isOwner,
       customerName: profile?.full_name || profile?.email || "Pelanggan",
+      paymentInstruction,
     };
   });
 
@@ -177,7 +229,10 @@ export const sendPoMessage = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as Ctx;
+    const ctx = context as Ctx;
+    const { supabase, userId } = ctx;
+    const limited = await enforceRateLimit(userId, "po.message");
+    if (limited) return { ok: false as const, error: limited.error };
     const { data: request } = await supabase
       .from("custom_orders")
       .select("id, user_id, request_number, status")
@@ -188,6 +243,14 @@ export const sendPoMessage = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Permintaan sudah dibatalkan." };
 
     const isOwner = request.user_id === userId;
+    if (!isOwner) {
+      const { assertPermission } = await import("./authz.server");
+      try {
+        await assertPermission(ctx, "orders.update", { endpoint: "serverFn:po:sendPoMessage" });
+      } catch {
+        return { ok: false as const, error: "Akses ditolak." };
+      }
+    }
     const { error } = await supabase.from("po_messages").insert({
       request_id: data.requestId,
       sender_id: userId,
@@ -197,7 +260,6 @@ export const sendPoMessage = createServerFn({ method: "POST" })
     if (error) return { ok: false as const, error: await rpcError(error.message) };
 
     if (!isOwner) {
-      // Staff sudah terverifikasi (pesan staff lolos RLS di atas); notifikasi ditulis via admin client
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.from("notifications").insert({
         recipient_id: request.user_id,
@@ -223,7 +285,10 @@ export const respondPoQuote = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("po_respond_quote", {
+    const ctx = context as Ctx;
+    const limited = await enforceRateLimit(ctx.userId, "chat.action");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { error } = await ctx.supabase.rpc("po_respond_quote", {
       _request_id: data.requestId,
       _accept: data.accept,
       _note: data.note ?? null,
@@ -245,7 +310,10 @@ export const submitPoProof = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("po_submit_payment_proof", {
+    const ctx = context as Ctx;
+    const limited = await enforceRateLimit(ctx.userId, "payment.proof");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { error } = await ctx.supabase.rpc("po_submit_payment_proof", {
       _payment_id: data.paymentId,
       _file_path: data.filePath,
       _sender_name: data.senderName,
@@ -263,7 +331,23 @@ export const cancelPoRequest = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("po_cancel_request", {
+    const ctx = context as Ctx;
+    const limited = await enforceRateLimit(ctx.userId, "chat.action");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { data: reqRow } = await ctx.supabase
+      .from("custom_orders")
+      .select("user_id")
+      .eq("id", data.requestId)
+      .maybeSingle();
+    if (reqRow && reqRow.user_id !== ctx.userId) {
+      const { assertPermission } = await import("./authz.server");
+      try {
+        await assertPermission(ctx, "orders.update", { endpoint: "serverFn:po:cancelPoRequest" });
+      } catch {
+        return { ok: false as const, error: "Akses ditolak." };
+      }
+    }
+    const { error } = await ctx.supabase.rpc("po_cancel_request", {
       _request_id: data.requestId,
       _reason: data.reason,
     });
@@ -286,7 +370,14 @@ export const submitPoQuote = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("po_submit_quote", {
+    const ctx = context as Ctx;
+    const { assertPermission } = await import("./authz.server");
+    try {
+      await assertPermission(ctx, "orders.update", { endpoint: "serverFn:po:submitPoQuote" });
+    } catch {
+      return { ok: false as const, error: "Akses ditolak." };
+    }
+    const { error } = await ctx.supabase.rpc("po_submit_quote", {
       _request_id: data.requestId,
       _total: data.total,
       _dp_percent: data.dpPercent,
@@ -308,7 +399,14 @@ export const verifyPoPayment = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("po_verify_payment", {
+    const ctx = context as Ctx;
+    const { assertPermission } = await import("./authz.server");
+    try {
+      await assertPermission(ctx, "payments.verify", { endpoint: "serverFn:po:verifyPoPayment" });
+    } catch {
+      return { ok: false as const, error: "Akses ditolak." };
+    }
+    const { error } = await ctx.supabase.rpc("po_verify_payment", {
       _payment_id: data.paymentId,
       _decision: data.decision,
       _reason: data.reason ?? null,
@@ -335,7 +433,14 @@ export const deliverPoResult = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("po_deliver", {
+    const ctx = context as Ctx;
+    const { assertPermission } = await import("./authz.server");
+    try {
+      await assertPermission(ctx, "orders.update", { endpoint: "serverFn:po:deliverPoResult" });
+    } catch {
+      return { ok: false as const, error: "Akses ditolak." };
+    }
+    const { error } = await ctx.supabase.rpc("po_deliver", {
       _request_id: data.requestId,
       _note: data.note ?? null,
       _result_url: data.resultUrl || null,
@@ -348,13 +453,22 @@ export const getPoProofUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ paymentId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabase } = context as Ctx;
+    const ctx = context as Ctx;
+    const { supabase, userId } = ctx;
     const { data: payment } = await supabase
       .from("po_payments")
-      .select("proof_path")
+      .select("proof_path, user_id")
       .eq("id", data.paymentId)
       .maybeSingle();
     if (!payment?.proof_path) return { url: null as string | null };
+    if (payment.user_id !== userId) {
+      const { assertPermission } = await import("./authz.server");
+      try {
+        await assertPermission(ctx, "payments.verify", { endpoint: "serverFn:po:getPoProofUrl" });
+      } catch {
+        return { url: null as string | null };
+      }
+    }
     const { data: signed } = await supabase.storage
       .from("payment-proofs")
       .createSignedUrl(payment.proof_path, 300);

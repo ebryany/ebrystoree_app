@@ -80,10 +80,11 @@ describe("Security Audit 2026-11-21 — Seller Moderation Reset, CSV Injection, 
     expect(libSrc).toContain('.is("deleted_at", null)');
   });
 
-  it("oauth consent validates http/https redirect scheme and checkQrisPayment filters user_id", () => {
+  it("oauth consent validates https redirect scheme (dev localhost only for http) and checkQrisPayment filters user_id", () => {
     const consentSrc = readFileSync("src/routes/[.]lovable.oauth.consent.tsx", "utf8");
     expect(consentSrc).toContain("safeOauthRedirectUrl");
-    expect(consentSrc).toContain('u.protocol === "https:" || u.protocol === "http:"');
+    expect(consentSrc).toContain('u.protocol === "https:"');
+    expect(consentSrc).toContain("localhost");
 
     const paySrc = readFileSync("src/lib/payments.functions.ts", "utf8");
     const checkBlock = paySrc

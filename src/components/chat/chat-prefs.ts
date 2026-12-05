@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 
 /**
  * Preferensi klien untuk pengalaman chat ala WhatsApp:
- * - Pinned chats per akun (localStorage)
+ * - Pinned chats per akun (localStorage, dibersihkan saat logout)
  * - Draft pesan otomatis per percakapan (sessionStorage, terisolasi per thread)
- * - Antrean offline (localStorage, dikirim otomatis saat jaringan kembali online)
+ * - Antrean offline (sessionStorage terisolasi per akun & sesi tab)
  * - Preferensi suara notifikasi & notifikasi browser
  * - Sinkronisasi lintas tab via BroadcastChannel
  */
@@ -124,9 +124,15 @@ export function saveThreadDraft(inquiryId: string, value: string) {
 }
 
 export function loadOfflineOutbox(userId: string, inquiryId: string): OfflineQueuedMessage[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined" || !userId) return [];
   try {
-    const raw = window.localStorage.getItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
+    // Hapus sisa antrean legacy dari localStorage agar pesan pribadi tidak bertahan lintas sesi.
+    try {
+      window.localStorage.removeItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
+    } catch {
+      /* abaikan */
+    }
+    const raw = window.sessionStorage.getItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
     if (!Array.isArray(parsed)) return [];
     return (parsed as OfflineQueuedMessage[]).filter((m) => m.inquiryId === inquiryId);
@@ -136,12 +142,12 @@ export function loadOfflineOutbox(userId: string, inquiryId: string): OfflineQue
 }
 
 export function enqueueOfflineMessage(userId: string, item: OfflineQueuedMessage) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !userId) return;
   try {
-    const raw = window.localStorage.getItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
+    const raw = window.sessionStorage.getItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
     const parsed = raw ? (JSON.parse(raw) as OfflineQueuedMessage[]) : [];
     const next = [...parsed.filter((m) => m.tempId !== item.tempId), item].slice(-30);
-    window.localStorage.setItem(`${OUTBOX_KEY_PREFIX}:${userId}`, JSON.stringify(next));
+    window.sessionStorage.setItem(`${OUTBOX_KEY_PREFIX}:${userId}`, JSON.stringify(next));
     postSync({ type: "outbox-changed", userId });
   } catch {
     /* abaikan */
@@ -149,12 +155,13 @@ export function enqueueOfflineMessage(userId: string, item: OfflineQueuedMessage
 }
 
 export function removeOfflineMessage(userId: string, tempId: string) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !userId) return;
   try {
-    const raw = window.localStorage.getItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
+    const raw = window.sessionStorage.getItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
     const parsed = raw ? (JSON.parse(raw) as OfflineQueuedMessage[]) : [];
     const next = parsed.filter((m) => m.tempId !== tempId);
-    window.localStorage.setItem(`${OUTBOX_KEY_PREFIX}:${userId}`, JSON.stringify(next));
+    if (next.length === 0) window.sessionStorage.removeItem(`${OUTBOX_KEY_PREFIX}:${userId}`);
+    else window.sessionStorage.setItem(`${OUTBOX_KEY_PREFIX}:${userId}`, JSON.stringify(next));
     postSync({ type: "outbox-changed", userId });
   } catch {
     /* abaikan */

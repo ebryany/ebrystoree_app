@@ -25,6 +25,7 @@ import { CreditUseOption } from "@/components/checkout/credit-use-option";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useSession } from "@/hooks/use-session";
 import { formatRupiah } from "@/lib/format";
 import { marketplaceServiceCheckoutSchema, serviceMediaUrl } from "@/lib/marketplace-service";
 import {
@@ -43,7 +44,8 @@ export const Route = createFileRoute("/_authenticated/checkout/jasa/$id")({
 
 const REQ_MIN = 10;
 const REQ_MAX = 5000;
-const draftKey = (serviceId: string) => `ebry:jasa-req:${serviceId}`;
+const legacyDraftKey = (serviceId: string) => `ebry:jasa-req:${serviceId}`;
+const draftKey = (serviceId: string, userId: string) => `ebry:jasa-req:${userId}:${serviceId}`;
 
 /** Sisipan cepat untuk info yang paling sering lupa ditulis pembeli. */
 const QUICK_INSERTS = [
@@ -116,6 +118,7 @@ function isCovered(item: ChecklistItem, text: string) {
 
 function CheckoutJasa() {
   const { id } = Route.useParams();
+  const { user } = useSession();
   const navigate = useNavigate();
   const fetchQuote = useServerFn(quoteMarketplaceServiceOrder);
   const createOrder = useServerFn(createMarketplaceServiceOrder);
@@ -138,29 +141,32 @@ function CheckoutJasa() {
     staleTime: Infinity,
   });
 
-  // Draf kebutuhan disimpan per jasa agar tidak hilang saat tab tertutup.
+  // Draf kebutuhan disimpan di sessionStorage dan diisolasi per userId agar tidak bocor antar akun di perangkat bersama.
   useEffect(() => {
+    if (!user?.id) return;
     try {
-      const saved = window.localStorage.getItem(draftKey(id));
+      window.localStorage.removeItem(legacyDraftKey(id));
+      const saved = window.sessionStorage.getItem(draftKey(id, user.id));
       if (saved) setRequirements(saved);
     } catch {
-      /* localStorage tidak tersedia: abaikan */
+      /* sessionStorage tidak tersedia: abaikan */
     }
     draftLoaded.current = true;
-  }, [id]);
+  }, [id, user?.id]);
 
   useEffect(() => {
-    if (!draftLoaded.current) return;
+    if (!draftLoaded.current || !user?.id) return;
+    const uid = user.id;
     const handle = window.setTimeout(() => {
       try {
-        if (requirements.trim()) window.localStorage.setItem(draftKey(id), requirements);
-        else window.localStorage.removeItem(draftKey(id));
+        if (requirements.trim()) window.sessionStorage.setItem(draftKey(id, uid), requirements);
+        else window.sessionStorage.removeItem(draftKey(id, uid));
       } catch {
         /* kuota penuh / mode privat */
       }
     }, 400);
     return () => window.clearTimeout(handle);
-  }, [id, requirements]);
+  }, [id, user?.id, requirements]);
 
   const mutation = useMutation({
     mutationFn: (input: Parameters<typeof marketplaceServiceCheckoutSchema.parse>[0]) =>
@@ -172,7 +178,8 @@ function CheckoutJasa() {
         return;
       }
       try {
-        window.localStorage.removeItem(draftKey(id));
+        window.localStorage.removeItem(legacyDraftKey(id));
+        if (user?.id) window.sessionStorage.removeItem(draftKey(id, user.id));
       } catch {
         /* abaikan */
       }

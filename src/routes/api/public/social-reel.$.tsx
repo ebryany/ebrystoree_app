@@ -37,29 +37,42 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-        // Block playback immediately if the linked Reel post was deleted or taken down by moderation.
+        // SEC-012 & SEC-013: Default-deny & fail-closed — hanya stream Reel yang terikat ke minimal
+        // 1 kiriman aktif (`deleted_at IS NULL`) dan tidak pernah diturunkan moderasi (`moderated_at IS NULL`).
         const publicVideoUrl = `/api/public/social-reel/${path}`;
-        const { data: linkedPosts } = await (supabaseAdmin as any)
+        const { data: linkedPosts, error: lookupErr } = await (supabaseAdmin as any)
           .from("social_posts")
-          .select("id, deleted_at")
+          .select("id, deleted_at, moderated_at")
           .eq("video_url", publicVideoUrl)
-          .limit(5);
-        if (
-          Array.isArray(linkedPosts) &&
-          linkedPosts.length > 0 &&
-          linkedPosts.every((row: { deleted_at?: string | null }) => Boolean(row.deleted_at))
-        ) {
-          const { recordSecurityEvent } = await import("@/lib/security-event.server");
-          await recordSecurityEvent({
-            eventType: "teras_deleted_reel_probe",
-            severity: "LOW",
-            category: "suspicious_activity",
-            endpoint: "/api/public/social-reel/$",
-            httpMethod: "GET",
-            statusCode: 404,
-            reasonCode: "REEL_TAKEDOWN_BLOCKED",
-            sourceSystem: "app_server",
+          .limit(10);
+
+        if (lookupErr) {
+          return new Response("Service unavailable", {
+            status: 503,
+            headers: { "Cache-Control": "no-store" },
           });
+        }
+
+        const rows = Array.isArray(linkedPosts)
+          ? (linkedPosts as Array<{ deleted_at?: string | null; moderated_at?: string | null }>)
+          : [];
+        const hasActivePost = rows.some((row) => !row.deleted_at);
+        const wasModerated = rows.some((row) => Boolean(row.moderated_at));
+
+        if (!hasActivePost || wasModerated) {
+          if (rows.length > 0) {
+            const { recordSecurityEvent } = await import("@/lib/security-event.server");
+            await recordSecurityEvent({
+              eventType: "teras_deleted_reel_probe",
+              severity: "LOW",
+              category: "suspicious_activity",
+              endpoint: "/api/public/social-reel/$",
+              httpMethod: "GET",
+              statusCode: 404,
+              reasonCode: wasModerated ? "REEL_MODERATED_BLOCKED" : "REEL_TAKEDOWN_BLOCKED",
+              sourceSystem: "app_server",
+            });
+          }
           return new Response("Not found", {
             status: 404,
             headers: { "Cache-Control": "no-store" },
@@ -82,7 +95,8 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
         }
 
         const headers = new Headers();
-        headers.set("Content-Type", upstream.headers.get("content-type") || fallbackMime);
+        // Selalu paksa fallbackMime otoritatif dari ekstensi tervalidasi (jangan percaya content-type upstream)
+        headers.set("Content-Type", fallbackMime);
         headers.set("Accept-Ranges", "bytes");
         headers.set("Cache-Control", "private, max-age=30, must-revalidate");
         headers.set("X-Content-Type-Options", "nosniff");

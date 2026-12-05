@@ -89,7 +89,7 @@ export function isStudioPortalPath(pathname: string): boolean {
   return lower === "/see" || lower.startsWith("/see/");
 }
 
-/** Validasi & sanitasi path tujuan untuk portal internal tertentu (anti open-redirect). */
+/** Validasi & sanitasi path tujuan untuk portal internal tertentu (anti open-redirect & dot-segment traversal). */
 export function safeTargetPathForPortal(
   portal: InternalPortalKind,
   rawPath: string | null | undefined,
@@ -97,14 +97,73 @@ export function safeTargetPathForPortal(
   const fallback = defaultPathForPortal(portal);
   if (!rawPath || typeof rawPath !== "string") return fallback;
   const trimmed = rawPath.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /\p{Cc}/u.test(trimmed)
+  ) {
     return fallback;
   }
-  const pathOnly = trimmed.split(/[?#]/)[0] ?? "/";
-  if (portal === "admin" && isAdminPortalPath(pathOnly)) return trimmed;
-  if (portal === "studio" && isStudioPortalPath(pathOnly)) return trimmed;
-  if (portal === "security" && isSecurityPortalPath(pathOnly)) return trimmed;
-  return fallback;
+  try {
+    const normalized = new URL(trimmed, "https://internal.invalid");
+    if (normalized.origin !== "https://internal.invalid") return fallback;
+    const pathOnly = normalized.pathname;
+    const full = `${normalized.pathname}${normalized.search}${normalized.hash}`;
+    if (portal === "admin" && isAdminPortalPath(pathOnly)) return full;
+    if (portal === "studio" && isStudioPortalPath(pathOnly)) return full;
+    if (portal === "security" && isSecurityPortalPath(pathOnly)) return full;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Validasi origin ketat untuk URL handoff lintas subdomain sebelum `window.location.assign`.
+ * Menggunakan `Origin` API bila tersedia dengan fallback `new URL()` agar tahan spoofing prefix/opaque origin.
+ */
+export function isTrustedPortalHandoffUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /\p{Cc}/u.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || parsed.origin === "null") return false;
+    if (parsed.pathname !== "/as/portal-handoff") return false;
+    const allowedOrigins = [
+      `https://${PORTAL_HOSTS.admin}`,
+      `https://${PORTAL_HOSTS.studio}`,
+      `https://${PORTAL_HOSTS.security}`,
+    ];
+    const GlobalOrigin = (globalThis as unknown as {
+      Origin?: { from: (v: unknown) => { isSameOrigin: (other: unknown) => boolean } };
+    }).Origin;
+    if (GlobalOrigin && typeof GlobalOrigin.from === "function") {
+      const candidateOrigin = GlobalOrigin.from(parsed);
+      return allowedOrigins.some((origin) => candidateOrigin.isSameOrigin(GlobalOrigin.from(origin)));
+    }
+    return allowedOrigins.includes(parsed.origin);
+  } catch {
+    return false;
+  }
+}
+
+/** Pilih host permintaan kanonis: prioritaskan header `Host` bila sudah termasuk domain produksi. */
+export function resolveCanonicalRequestHost(
+  hostHeader: string | null | undefined,
+  forwardedHostHeader: string | null | undefined,
+  fallbackHost = "",
+): string {
+  const direct = hostHeader?.trim() || "";
+  if (direct && isProductionPortalHost(direct)) {
+    return direct;
+  }
+  const forwarded = forwardedHostHeader?.split(",")[0]?.trim() || "";
+  if (forwarded && isProductionPortalHost(forwarded)) {
+    return forwarded;
+  }
+  return direct || forwarded || fallbackHost;
 }
 
 /**

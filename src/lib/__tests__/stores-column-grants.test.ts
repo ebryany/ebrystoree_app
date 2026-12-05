@@ -48,4 +48,29 @@ describe("grant kolom publik stores", () => {
     expect(migration).not.toMatch(/DROP\s+POLICY/i);
     expect(migration).not.toMatch(/ALTER\s+POLICY/i);
   });
+
+  it("migrasi hardening SEC-009 juga mencabut SELECT level tabel stores dari authenticated", () => {
+    const hardening = readFileSync(
+      new URL(
+        "../../../supabase/migrations/20261205060000_security_audit_hardening.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(hardening).toMatch(/REVOKE\s+SELECT\s+ON\s+public\.stores\s+FROM\s+authenticated/i);
+    const grantMatch = /GRANT\s+SELECT\s*\(([\s\S]*?)\)\s*ON\s+public\.stores\s+TO\s+authenticated/i.exec(
+      hardening,
+    );
+    expect(grantMatch).not.toBeNull();
+    const grantBlock = grantMatch?.[1] ?? "";
+    for (const privateCol of [
+      "contact_email",
+      "verification_note",
+      "suspended_reason",
+      "reviewed_by",
+      "owner_id",
+    ]) {
+      expect(grantBlock).not.toMatch(new RegExp(`\\b${privateCol}\\b`));
+    }
+  });
 });

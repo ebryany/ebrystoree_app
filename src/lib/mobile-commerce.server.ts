@@ -439,7 +439,14 @@ export async function handleMobileCommerceRoute(
         .eq("recipient_id", uid)
         .order("created_at", { ascending: false })
         .limit(5),
-      sb.from("stores").select("id, name, slug, status").eq("owner_id", uid).maybeSingle(),
+      (async () => {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        return (supabaseAdmin as any)
+          .from("stores")
+          .select("id, name, slug, status")
+          .eq("owner_id", uid)
+          .maybeSingle();
+      })(),
       loadPopularSellersCached(),
       loadPaymentFlagsSafe(),
     ]);

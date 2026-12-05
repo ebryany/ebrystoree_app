@@ -62,14 +62,137 @@ async function getClientIp(): Promise<string> {
 async function getRequestHostAndUa(): Promise<{ host: string; userAgent: string }> {
   try {
     const { getRequestHeader } = await import("@tanstack/react-start/server");
-    const host =
-      getRequestHeader("x-forwarded-host")?.split(",")[0]?.trim() ||
-      getRequestHeader("host")?.trim() ||
-      "";
+    const { resolveCanonicalRequestHost } = await import("./portal-domains");
+    const host = resolveCanonicalRequestHost(
+      getRequestHeader("host"),
+      getRequestHeader("x-forwarded-host"),
+    );
     const userAgent = getRequestHeader("user-agent") ?? "";
     return { host, userAgent };
   } catch {
     return { host: "", userAgent: "" };
+  }
+}
+
+/**
+ * Evaluasi status MFA TOTP (fail-closed) untuk sesi admin maupun pertumbuhan (`/see/masuk`).
+ * - Memuat sesi penuh via `setSession()` sebelum memanggil API MFA `@supabase/auth-js`.
+ * - Jika akun memiliki faktor TOTP terverifikasi (`nextLevel === "aal2"`), menerbitkan tiket
+ *   terenkripsi server-side (`mfaTicket`) tanpa membocorkan token AAL1 ke browser.
+ * - Setiap galat API MFA gagal tertutup (menolak login, tidak pernah lanjut menerbitkan cookie).
+ */
+async function evaluatePortalMfaChallenge(params: {
+  userId: string;
+  accessToken: string;
+  refreshToken: string;
+  portalScope: "admin" | "see";
+  targetPortal: "admin" | "studio" | "security";
+  endpoint: string;
+  actorEmail: string;
+}): Promise<
+  | { status: "not_required" }
+  | { status: "required"; mfaTicket: string }
+  | { status: "error"; error: string }
+> {
+  const portal = await import("./admin-portal.server");
+  const { createMfaChallengeTicket } = await import("./admin-mfa-ticket.server");
+  const mfaClient = await createEphemeralAuthClient(params.accessToken);
+
+  try {
+    const { error: setErr } = await mfaClient.auth.setSession({
+      access_token: params.accessToken,
+      refresh_token: params.refreshToken,
+    });
+    if (setErr) {
+      await logPortalSecurityEvent({
+        eventType: "portal_mfa_session_init_failed",
+        severity: "HIGH",
+        category: "security_violation",
+        endpoint: params.endpoint,
+        reasonCode: "MFA_SET_SESSION_FAILED",
+        actorUserId: params.userId,
+        actorEmail: params.actorEmail,
+        statusCode: 500,
+      });
+      return { status: "error", error: "Gagal memverifikasi status keamanan akun. Coba lagi." };
+    }
+
+    const { data: aal, error: aalErr } = await mfaClient.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalErr || !aal) {
+      await logPortalSecurityEvent({
+        eventType: "portal_mfa_aal_check_failed",
+        severity: "HIGH",
+        category: "security_violation",
+        endpoint: params.endpoint,
+        reasonCode: "MFA_AAL_CHECK_FAILED",
+        actorUserId: params.userId,
+        actorEmail: params.actorEmail,
+        statusCode: 500,
+      });
+      return { status: "error", error: "Gagal memverifikasi status 2FA akun. Coba lagi." };
+    }
+
+    if (aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const { data: factors, error: facErr } = await mfaClient.auth.mfa.listFactors();
+      const totp = factors?.totp?.find((f) => f.status === "verified");
+      if (facErr || !totp) {
+        await logPortalSecurityEvent({
+          eventType: "portal_mfa_factor_missing",
+          severity: "HIGH",
+          category: "security_violation",
+          endpoint: params.endpoint,
+          reasonCode: "MFA_FACTOR_LOOKUP_FAILED",
+          actorUserId: params.userId,
+          actorEmail: params.actorEmail,
+          statusCode: 500,
+        });
+        return { status: "error", error: "Faktor autentikator 2FA tidak dapat diverifikasi. Coba lagi." };
+      }
+
+      const { data: challenge, error: chErr } = await mfaClient.auth.mfa.challenge({
+        factorId: totp.id,
+      });
+      if (chErr || !challenge) {
+        await logPortalSecurityEvent({
+          eventType: "portal_mfa_challenge_failed",
+          severity: "HIGH",
+          category: "security_violation",
+          endpoint: params.endpoint,
+          reasonCode: "MFA_CHALLENGE_FAILED",
+          actorUserId: params.userId,
+          actorEmail: params.actorEmail,
+          statusCode: 500,
+        });
+        return { status: "error", error: "Gagal memulai tantangan 2FA. Coba lagi." };
+      }
+
+      const { userAgent } = await getRequestHostAndUa();
+      const mfaTicket = createMfaChallengeTicket({
+        userId: params.userId,
+        accessToken: params.accessToken,
+        refreshToken: params.refreshToken,
+        factorId: totp.id,
+        challengeId: challenge.id,
+        portalScope: params.portalScope,
+        targetPortal: params.targetPortal,
+        uaHash: portal.hashUserAgent(userAgent),
+      });
+      return { status: "required", mfaTicket };
+    }
+
+    return { status: "not_required" };
+  } catch {
+    await logPortalSecurityEvent({
+      eventType: "portal_mfa_unexpected_error",
+      severity: "HIGH",
+      category: "security_violation",
+      endpoint: params.endpoint,
+      reasonCode: "MFA_UNEXPECTED_ERROR",
+      actorUserId: params.userId,
+      actorEmail: params.actorEmail,
+      statusCode: 500,
+    });
+    return { status: "error", error: "Gagal memverifikasi keamanan dua langkah. Coba lagi." };
   }
 }
 
@@ -306,31 +429,34 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
       return { ok: false as const, error: GENERIC_ADMIN_LOGIN_ERROR };
     }
 
-    // Periksa apakah akun admin mengaktifkan Supabase MFA (TOTP 2FA).
-    try {
-      const { data: aal } = await userClient.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
-        const { data: factors } = await userClient.auth.mfa.listFactors();
-        const totp = factors?.totp?.find((f) => f.status === "verified");
-        if (totp) {
-          const { data: challenge, error: chErr } = await userClient.auth.mfa.challenge({
-            factorId: totp.id,
-          });
-          if (!chErr && challenge) {
-            // Belum menerbitkan cookie admin sebelum kode TOTP diverifikasi.
-            return {
-              ok: true as const,
-              mfaRequired: true as const,
-              factorId: totp.id,
-              challengeId: challenge.id,
-              accessToken,
-              refreshToken,
-            };
-          }
-        }
-      }
-    } catch {
-      /* bila MFA tidak terkonfigurasi, lanjut ke penerbitan sesi admin */
+    const { host } = await getRequestHostAndUa();
+    const { portalKindFromHost } = await import("./portal-domains");
+    const resolvedTarget: "admin" | "security" =
+      data.targetPortal === "security" || portalKindFromHost(host) === "security"
+        ? "security"
+        : "admin";
+
+    // Periksa apakah akun admin mengaktifkan Supabase MFA (TOTP 2FA) — wajib fail-closed!
+    const mfaOutcome = await evaluatePortalMfaChallenge({
+      userId,
+      accessToken,
+      refreshToken,
+      portalScope: "admin",
+      targetPortal: resolvedTarget,
+      endpoint: portal.ADMIN_PORTAL_LOGIN_PATH,
+      actorEmail: data.email.trim(),
+    });
+    if (mfaOutcome.status === "error") {
+      await randomDelay();
+      return { ok: false as const, error: mfaOutcome.error };
+    }
+    if (mfaOutcome.status === "required") {
+      // Tidak menerbitkan cookie admin dan tidak membocorkan token AAL1 ke browser.
+      return {
+        ok: true as const,
+        mfaRequired: true as const,
+        mfaTicket: mfaOutcome.mfaTicket,
+      };
     }
 
     const expiresAt = portal.setAdminPortalCookie(userId, "admin");
@@ -345,12 +471,6 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
       },
     );
 
-    const { host } = await getRequestHostAndUa();
-    const { portalKindFromHost } = await import("./portal-domains");
-    const resolvedTarget: "admin" | "security" =
-      data.targetPortal === "security" || portalKindFromHost(host) === "security"
-        ? "security"
-        : "admin";
     const handoffUrl = await maybeMintCrossHostHandoff({
       userId,
       portalScope: "admin",
@@ -371,15 +491,12 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
   });
 
 const adminMfaSchema = z.object({
-  accessToken: z.string().min(20).max(4096),
-  refreshToken: z.string().min(5).max(4096),
-  factorId: z.string().uuid(),
-  challengeId: z.string().uuid(),
+  mfaTicket: z.string().min(40).max(16384),
   code: z
     .string()
     .trim()
     .regex(/^[0-9]{6}$/, "Kode verifikasi harus 6 digit angka."),
-  targetPortal: z.enum(["admin", "security"]).optional(),
+  targetPortal: z.enum(["admin", "studio", "security"]).optional(),
 });
 
 export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
@@ -388,6 +505,9 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
     const portal = await import("./admin-portal.server");
     const { enforceRateLimit } = await import("./rate-limit.server");
     const { loadAccess, writeAudit } = await import("./authz.server");
+    const { markMfaTicketConsumed, readMfaChallengeTicket } = await import(
+      "./admin-mfa-ticket.server"
+    );
 
     portal.clearAdminPortalCookie();
 
@@ -395,18 +515,36 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
     const limited = await enforceRateLimit(`ip:${ip}`, "admin.login.ip");
     if (limited) return { ok: false as const, error: limited.error };
 
-    const client = await createEphemeralAuthClient(data.accessToken);
+    const { host, userAgent } = await getRequestHostAndUa();
+    const ticketRes = readMfaChallengeTicket(data.mfaTicket, portal.hashUserAgent(userAgent));
+    if (!ticketRes.ok) {
+      await logPortalSecurityEvent({
+        eventType: "admin_portal_mfa_ticket_invalid",
+        severity: "HIGH",
+        category: "access_denial",
+        endpoint: portal.ADMIN_PORTAL_LOGIN_PATH,
+        reasonCode: `MFA_TICKET_${ticketRes.reason}`,
+        statusCode: 401,
+      });
+      return { ok: false as const, error: "Sesi verifikasi berakhir atau tidak valid. Silakan masuk ulang." };
+    }
+    const ticket = ticketRes.payload;
+
+    const acctLimited = await enforceRateLimit(`mfa:${ticket.userId}`, "admin.login.account");
+    if (acctLimited) return { ok: false as const, error: acctLimited.error };
+
+    const client = await createEphemeralAuthClient(ticket.accessToken);
     const { error: setErr } = await client.auth.setSession({
-      access_token: data.accessToken,
-      refresh_token: data.refreshToken,
+      access_token: ticket.accessToken,
+      refresh_token: ticket.refreshToken,
     });
     if (setErr) {
       return { ok: false as const, error: "Sesi verifikasi berakhir. Silakan masuk ulang." };
     }
 
     const { data: verified, error: verifyErr } = await client.auth.mfa.verify({
-      factorId: data.factorId,
-      challengeId: data.challengeId,
+      factorId: ticket.factorId,
+      challengeId: ticket.challengeId,
       code: data.code,
     });
     if (verifyErr || !verified) {
@@ -414,8 +552,9 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
         eventType: "admin_portal_mfa_failed",
         severity: "HIGH",
         category: "access_denial",
-        endpoint: portal.ADMIN_PORTAL_LOGIN_PATH,
+        endpoint: ticket.portalScope === "see" ? "/see/masuk" : portal.ADMIN_PORTAL_LOGIN_PATH,
         reasonCode: "INVALID_MFA_CODE",
+        actorUserId: ticket.userId,
         statusCode: 401,
       });
       return { ok: false as const, error: "Kode autentikator salah atau kedaluwarsa." };
@@ -424,9 +563,17 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
     const { data: sessData } = await client.auth.getSession();
     const session = sessData.session;
     const userId = session?.user?.id;
-    if (!session || !userId) {
+    if (!session || !userId || userId !== ticket.userId) {
       return { ok: false as const, error: "Gagal menyelesaikan sesi verifikasi." };
     }
+
+    const { data: postAal, error: postAalErr } =
+      await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (postAalErr || postAal?.currentLevel !== "aal2") {
+      return { ok: false as const, error: "Verifikasi tingkat keamanan AAL2 belum terpenuhi." };
+    }
+
+    markMfaTicketConsumed(ticket.nonce, ticket.exp);
 
     const authedClient = await createEphemeralAuthClient(session.access_token);
     const access = await loadAccess({ supabase: authedClient, userId });
@@ -434,28 +581,36 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
       return { ok: false as const, error: GENERIC_ADMIN_LOGIN_ERROR };
     }
 
-    const expiresAt = portal.setAdminPortalCookie(userId, "admin");
+    // Scope cookie mengikuti tiket asal (scope "see" tidak pernah boleh naik ke "admin").
+    const expiresAt = portal.setAdminPortalCookie(userId, ticket.portalScope);
     await writeAudit(
       { supabase: authedClient, userId },
       {
-        action: "admin.portal_login",
+        action: ticket.portalScope === "see" ? "see.portal_login" : "admin.portal_login",
         entityType: "auth_session",
         entityId: userId,
-        after: { portal: "admin", mfa: true, roles: access.roles },
-        reason: "Login portal admin dengan verifikasi 2FA TOTP",
+        after: { portal: ticket.portalScope, mfa: true, roles: access.roles },
+        reason:
+          ticket.portalScope === "see"
+            ? "Login portal pertumbuhan dengan verifikasi 2FA TOTP"
+            : "Login portal admin dengan verifikasi 2FA TOTP",
       },
     );
 
-    const { host } = await getRequestHostAndUa();
     const { portalKindFromHost } = await import("./portal-domains");
-    const resolvedTarget: "admin" | "security" =
-      data.targetPortal === "security" || portalKindFromHost(host) === "security"
-        ? "security"
-        : "admin";
+    const resolvedTarget: "admin" | "studio" | "security" =
+      ticket.portalScope === "see"
+        ? "studio"
+        : data.targetPortal === "security" ||
+            ticket.targetPortal === "security" ||
+            portalKindFromHost(host) === "security"
+          ? "security"
+          : "admin";
     const handoffUrl = await maybeMintCrossHostHandoff({
       userId,
-      portalScope: "admin",
+      portalScope: ticket.portalScope,
       targetPortal: resolvedTarget,
+      ...(resolvedTarget === "studio" ? { targetPath: "/see/studio" } : {}),
       accessToken: session.access_token,
       refreshToken: session.refresh_token,
     });
@@ -564,7 +719,29 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
         sourceSystem: "server_fn",
       });
       await randomDelay();
-      return { ok: false as const, error: "Akun ini tidak memiliki akses ke dashboard pertumbuhan." };
+      return { ok: false as const, error: "Email atau kata sandi salah." };
+    }
+
+    // Tegakkan cek MFA TOTP yang sama pada portal pertumbuhan (`/see/masuk`).
+    const mfaOutcome = await evaluatePortalMfaChallenge({
+      userId,
+      accessToken,
+      refreshToken,
+      portalScope: "see",
+      targetPortal: "studio",
+      endpoint: "/see/masuk",
+      actorEmail: data.email.trim(),
+    });
+    if (mfaOutcome.status === "error") {
+      await randomDelay();
+      return { ok: false as const, error: mfaOutcome.error };
+    }
+    if (mfaOutcome.status === "required") {
+      return {
+        ok: true as const,
+        mfaRequired: true as const,
+        mfaTicket: mfaOutcome.mfaTicket,
+      };
     }
 
     // Scope `see` saja: TIDAK dapat mengakses `/admin` maupun server function admin!
@@ -575,7 +752,7 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
         action: "see.portal_login",
         entityType: "auth_session",
         entityId: userId,
-        after: { portal: "see", roles: access.roles },
+        after: { portal: "see", mfa: false, roles: access.roles },
       },
     );
 
@@ -590,6 +767,7 @@ export const growthPortalSignIn = createServerFn({ method: "POST" })
 
     return {
       ok: true as const,
+      mfaRequired: false as const,
       accessToken,
       refreshToken,
       handoffUrl,
@@ -680,8 +858,8 @@ export const userPortalSignIn = createServerFn({ method: "POST" })
       await randomDelay();
       return {
         ok: false as const,
-        code: "ADMIN_BLOCKED" as const,
-        error: USER_PORTAL_BLOCKED_ERROR,
+        code: "INVALID_CREDENTIALS" as const,
+        error: "Email atau kata sandi salah.",
       };
     }
 
@@ -756,10 +934,8 @@ export const userPortalSignUp = createServerFn({ method: "POST" })
       }
     }
 
-    const safeNext =
-      data.redirectPath && data.redirectPath.startsWith("/") && !data.redirectPath.startsWith("//")
-        ? data.redirectPath
-        : "/dashboard";
+    const { safeUserNextPath } = await import("./utils");
+    const safeNext = safeUserNextPath(data.redirectPath) ?? "/dashboard";
     const origin =
       process.env.NODE_ENV === "production"
         ? "https://app.ebrystore.my.id"
@@ -837,6 +1013,101 @@ export const adminPortalSignOut = createServerFn({ method: "POST" }).handler(asy
   portal.clearAdminPortalCookie();
   return { ok: true as const };
 });
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Masukkan kata sandi saat ini.").max(256),
+  newPassword: z
+    .string()
+    .min(8, "Kata sandi baru minimal 8 karakter.")
+    .max(256, "Kata sandi terlalu panjang."),
+});
+
+/**
+ * Ubah kata sandi akun aktif dengan verifikasi ulang kata sandi lama (re-auth),
+ * rate limit ketat, pemeriksaan kebocoran HIBP, rotasi sesi, dan pencabutan sesi perangkat lain.
+ */
+export const changeMyPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => changePasswordSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const ctx = context as { userId: string; claims?: Record<string, unknown> };
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { checkPwnedPassword, formatPwnedPasswordError } = await import("./hibp-password.server");
+    const { getCachedSocSettings } = await import("./live-security-telemetry.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const limited = await enforceRateLimit(ctx.userId, "password.change");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    if (data.newPassword === data.currentPassword) {
+      return {
+        ok: false as const,
+        error: "Kata sandi baru harus berbeda dari kata sandi saat ini.",
+      };
+    }
+
+    let email = typeof ctx.claims?.email === "string" ? ctx.claims.email.trim() : "";
+    if (!email) {
+      const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(ctx.userId);
+      email = userRes?.user?.email?.trim() ?? "";
+    }
+    if (!email) {
+      return {
+        ok: false as const,
+        error: "Akun tidak memiliki alamat email yang dapat diverifikasi.",
+      };
+    }
+
+    // Re-autentikasi menggunakan kata sandi saat ini sebelum mengizinkan penggantian.
+    const verifyClient = await createEphemeralAuthClient();
+    const { data: signInData, error: signInError } = await verifyClient.auth.signInWithPassword({
+      email,
+      password: data.currentPassword,
+    });
+    if (signInError || !signInData.session || signInData.user?.id !== ctx.userId) {
+      await logPortalSecurityEvent({
+        eventType: "password_change_reauth_failed",
+        severity: "MEDIUM",
+        category: "access_denial",
+        endpoint: "/dashboard/pengaturan#password",
+        reasonCode: "INVALID_CURRENT_PASSWORD",
+        actorUserId: ctx.userId,
+        actorEmail: email,
+        statusCode: 401,
+      });
+      return { ok: false as const, error: "Kata sandi saat ini tidak sesuai." };
+    }
+
+    const socSettings = getCachedSocSettings();
+    if (socSettings.hibp_password_check_enabled) {
+      const pwned = await checkPwnedPassword(data.newPassword);
+      if (pwned.pwned) {
+        await verifyClient.auth.signOut().catch(() => {});
+        return {
+          ok: false as const,
+          error: formatPwnedPasswordError(pwned.breachCount),
+        };
+      }
+    }
+
+    const { error: updateErr } = await verifyClient.auth.updateUser({
+      password: data.newPassword,
+    });
+    if (updateErr) {
+      await verifyClient.auth.signOut().catch(() => {});
+      return { ok: false as const, error: "Kata sandi gagal diperbarui. Coba lagi." };
+    }
+
+    // Cabut semua sesi lain agar token lama/perangkat lain tidak lagi berlaku.
+    await verifyClient.auth.signOut({ scope: "others" }).catch(() => {});
+    const { data: refreshed } = await verifyClient.auth.getSession();
+
+    return {
+      ok: true as const,
+      accessToken: refreshed.session?.access_token ?? signInData.session.access_token,
+      refreshToken: refreshed.session?.refresh_token ?? signInData.session.refresh_token,
+    };
+  });
 
 /* --------------------- Cross-Portal Zero-Leak Handoff --------------------- */
 

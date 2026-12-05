@@ -51,7 +51,7 @@ import {
   type ChatAttachment,
 } from "@/lib/inquiries.functions";
 import { formatRupiah, priceDetails } from "@/lib/format";
-import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
+import { cn, isRenderableImageUrl, optimizedMediaUrl, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const INQUIRY_STATUS_LABEL: Record<string, string> = {
   open: "Menunggu jawaban",
@@ -490,9 +490,9 @@ export function InquiryThread({
       }
       await queryClient.invalidateQueries({ queryKey });
       await queryClient.invalidateQueries({ queryKey: LIST_KEYS[mode] });
-    } catch (err: any) {
+    } catch (err: unknown) {
       drop();
-      toast.error(err?.message || "Lampiran gagal dikirim. Coba lagi.");
+      toast.error(toSafeUiErrorMessage(err, "Lampiran gagal dikirim. Coba lagi."));
     }
   }
 

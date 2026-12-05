@@ -723,11 +723,14 @@ async function readPublicStoreData(slug: string, viewer: MobileAuthContext | nul
         .eq("user_id", viewer.userId)
         .eq("store_id", base.data.store.id)
         .maybeSingle(),
-      viewer.supabase
-        .from("stores")
-        .select("owner_id")
-        .eq("id", base.data.store.id)
-        .maybeSingle(),
+      (async () => {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        return (supabaseAdmin as any)
+          .from("stores")
+          .select("owner_id")
+          .eq("id", base.data.store.id)
+          .maybeSingle();
+      })(),
     ])
     : null;
 

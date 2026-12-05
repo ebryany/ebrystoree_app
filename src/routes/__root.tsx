@@ -20,6 +20,7 @@ import { NavProgress } from "@/components/ebry/nav-progress";
 import { RouteError, routeFailureHead } from "@/components/route-fallback";
 import { SecurityErrorView } from "@/components/security-error-page";
 import { ogImageUrl, SITE_ORIGIN } from "@/lib/seo-url";
+import { clearUserBrowserStorage } from "@/lib/utils";
 import { useStorePresenceHeartbeat } from "@/hooks/use-store-presence-heartbeat";
 
 /** Origin Supabase dari environment: hindari hardcode saat pindah project. */
@@ -199,8 +200,13 @@ function RootComponent() {
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      if (event === "SIGNED_OUT") {
+        clearUserBrowserStorage();
+        queryClient.clear();
+      } else {
+        queryClient.invalidateQueries();
+      }
       router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
     });
     return () => sub.subscription.unsubscribe();
   }, [router, queryClient]);

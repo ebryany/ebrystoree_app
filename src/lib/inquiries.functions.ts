@@ -160,19 +160,46 @@ export const createProductInquiry = createServerFn({ method: "POST" })
         subject: z.string().trim().min(3).max(160),
         body: z.string().trim().min(3).max(2000),
       })
+      .refine((d) => !(d.productId && d.serviceId), "Pilih salah satu: produk atau jasa.")
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as Ctx;
+    const { userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "inquiry.create");
     if (limited) return { ok: false as const, error: limited.error };
-    let storeId: string | null;
-    if (data.storeId && !data.productId && !data.serviceId) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: target } = await supabaseAdmin
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    let candidateStoreId: string | null = data.storeId ?? null;
+    if (data.productId) {
+      const { data: prod } = await admin
+        .from("digital_products")
+        .select("id, store_id, status, deleted_at")
+        .eq("id", data.productId)
+        .maybeSingle();
+      if (!prod || prod.status !== "published" || prod.deleted_at) {
+        return { ok: false as const, error: "Produk tidak ditemukan atau belum tayang." };
+      }
+      candidateStoreId = (prod.store_id as string | null) ?? null;
+    } else if (data.serviceId) {
+      const { data: svc } = await admin
+        .from("marketplace_services")
+        .select("id, store_id, status")
+        .eq("id", data.serviceId)
+        .maybeSingle();
+      if (!svc || svc.status !== "approved") {
+        return { ok: false as const, error: "Jasa tidak ditemukan atau belum tayang." };
+      }
+      candidateStoreId = (svc.store_id as string | null) ?? null;
+    }
+
+    let storeId: string | null = null;
+    if (candidateStoreId) {
+      const { data: target } = await admin
         .from("stores")
         .select("id, owner_id, is_platform, status")
-        .eq("id", data.storeId)
+        .eq("id", candidateStoreId)
         .maybeSingle();
       if (!target || target.status !== "active") {
         return { ok: false as const, error: "Toko tidak ditemukan." };
@@ -180,15 +207,11 @@ export const createProductInquiry = createServerFn({ method: "POST" })
       if (target.owner_id === userId) {
         return { ok: false as const, error: "Ini tokomu sendiri." };
       }
-      // Toko resmi = produk platform: dilayani admin/support (store_id NULL),
-      // sama seperti chat produk resmi.
       storeId = target.is_platform ? null : (target.id as string);
-    } else {
-      storeId = data.serviceId
-        ? await resolveServiceStoreId(supabase, data.serviceId)
-        : await resolveStoreId(supabase, data.productId ?? null);
     }
-    const { data: row, error } = await supabase
+
+    // SEC-002 & SEC-003: Penulisan dilakukan via supabaseAdmin setelah validasi penuh di server
+    const { data: row, error } = await admin
       .from("product_inquiries")
       .insert({
         user_id: userId,
@@ -201,10 +224,11 @@ export const createProductInquiry = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error || !row) return { ok: false as const, error: "Pertanyaan gagal dikirim. Coba lagi." };
 
-    const { error: msgError } = await supabase.from("product_inquiry_messages").insert({
+    const { error: msgError } = await admin.from("product_inquiry_messages").insert({
       inquiry_id: row.id,
       sender_id: userId,
       sender_role: "customer",
+      is_system: false,
       body: data.body,
     });
     if (msgError) return { ok: false as const, error: "Pesan gagal dikirim. Coba lagi." };
@@ -580,13 +604,24 @@ const attachmentSchema = z.discriminatedUnion("kind", [
 
 export type ChatAttachment = z.infer<typeof attachmentSchema>;
 
+const CHAT_ATTACHMENT_FILE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{2,5}$/i;
+const CHAT_INLINE_MEDIA_EXT_RE = /\.(?:jpg|jpeg|png|webp|gif|avif|mp3|wav|ogg|webm|m4a|mp4)$/i;
+
+function isValidChatAttachmentPath(inquiryId: string, rawPath: string): boolean {
+  if (!rawPath || rawPath.includes("..") || rawPath.includes("\\")) return false;
+  const prefix = `${inquiryId}/`;
+  if (!rawPath.startsWith(prefix)) return false;
+  const filePart = rawPath.slice(prefix.length);
+  return CHAT_ATTACHMENT_FILE_RE.test(filePart);
+}
+
 function hasValidAttachmentPaths(inquiryId: string, att?: ChatAttachment): boolean {
   if (!att) return true;
   if (att.kind === "location" || att.kind === "product" || att.kind === "service") return true;
   if (att.kind === "gallery") {
-    return att.items.every((item) => item.path.startsWith(`${inquiryId}/`));
+    return att.items.every((item) => isValidChatAttachmentPath(inquiryId, item.path));
   }
-  return att.path.startsWith(`${inquiryId}/`);
+  return isValidChatAttachmentPath(inquiryId, att.path);
 }
 
 /** Peserta thread? RLS SELECT sudah membatasi ke pembeli/seller toko/staff. */
@@ -640,7 +675,7 @@ export const prepareChatUpload = createServerFn({ method: "POST" })
     };
   });
 
-/** Signed URL baca (1 jam) untuk lampiran di satu thread yang boleh diakses pemanggil. */
+/** Signed URL baca (1 jam) khusus lampiran aktif (`deleted_at IS NULL`) di satu thread yang boleh diakses. */
 export const getChatAttachmentUrls = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) =>
@@ -649,17 +684,59 @@ export const getChatAttachmentUrls = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context as Ctx;
+    const { supabase, userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "chat.sign");
+    if (limited) return { urls: {} as Record<string, string> };
+
     const thread = await canAccessThread(supabase, data.inquiryId);
-    const paths = data.paths.filter((p) => p.startsWith(`${data.inquiryId}/`));
-    if (!thread || !paths.length) return { urls: {} as Record<string, string> };
+    const validPaths = Array.from(
+      new Set(data.paths.filter((p) => isValidChatAttachmentPath(data.inquiryId, p))),
+    );
+    if (!thread || !validPaths.length) return { urls: {} as Record<string, string> };
+
+    // SEC-007: Verifikasi setiap path masih direferensikan pesan hidup (deleted_at IS NULL) di thread ini
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: signed } = await (supabaseAdmin as any).storage
-      .from(CHAT_BUCKET)
-      .createSignedUrls(paths, 3600);
+    const admin = supabaseAdmin as any;
+    const { data: liveMsgs } = await admin
+      .from("product_inquiry_messages")
+      .select("attachment")
+      .eq("inquiry_id", data.inquiryId)
+      .is("deleted_at", null)
+      .not("attachment", "is", null)
+      .limit(500);
+
+    const allowedLivePaths = new Set<string>();
+    for (const row of (liveMsgs ?? []) as Array<{ attachment?: Record<string, any> | null }>) {
+      const att = row.attachment;
+      if (!att || typeof att !== "object") continue;
+      if (typeof att.path === "string") allowedLivePaths.add(att.path);
+      if (Array.isArray(att.items)) {
+        for (const item of att.items) {
+          if (item && typeof item.path === "string") allowedLivePaths.add(item.path);
+        }
+      }
+    }
+
+    const authorizedPaths = validPaths.filter((p) => allowedLivePaths.has(p));
+    if (!authorizedPaths.length) return { urls: {} as Record<string, string> };
+
+    const inlinePaths = authorizedPaths.filter((p) => CHAT_INLINE_MEDIA_EXT_RE.test(p));
+    const downloadPaths = authorizedPaths.filter((p) => !CHAT_INLINE_MEDIA_EXT_RE.test(p));
     const urls: Record<string, string> = {};
-    for (const s of (signed ?? []) as { path: string; signedUrl: string }[]) {
-      if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+
+    if (inlinePaths.length) {
+      const { data: signed } = await admin.storage.from(CHAT_BUCKET).createSignedUrls(inlinePaths, 3600);
+      for (const s of (signed ?? []) as { path: string; signedUrl: string }[]) {
+        if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+      }
+    }
+    if (downloadPaths.length) {
+      const { data: signedDocs } = await admin.storage
+        .from(CHAT_BUCKET)
+        .createSignedUrls(downloadPaths, 3600, { download: true });
+      for (const s of (signedDocs ?? []) as { path: string; signedUrl: string }[]) {
+        if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+      }
     }
     return { urls };
   });
@@ -771,6 +848,16 @@ export const sendInquiryMessage = createServerFn({ method: "POST" })
     } else if (isSeller) {
       senderRole = "seller";
     } else {
+      // SEC-008: Jalur staff wajib lolos assertPermission (cookie ebry_admin_portal + izin granular)
+      const official = await isPlatformStore(inquiry.store_id);
+      const { assertPermission } = await import("./authz.server");
+      try {
+        await assertPermission(context as Ctx, official ? "orders.view" : "sellers.view", {
+          endpoint: "serverFn:inquiries:sendInquiryMessage",
+        });
+      } catch {
+        return { ok: false as const, error: "Akses ditolak." };
+      }
       senderRole = "staff";
     }
 
@@ -778,20 +865,24 @@ export const sendInquiryMessage = createServerFn({ method: "POST" })
       inquiry_id: data.inquiryId,
       sender_id: userId,
       sender_role: senderRole,
+      is_system: false,
       body: data.body,
       attachment: resolvedAttachment,
       ...(validReplyToId ? { reply_to_id: validReplyToId } : {}),
       ...(data.clientMessageId ? { client_message_id: data.clientMessageId } : {}),
     };
 
-    let { data: insertedMsg, error } = await supabase
+    // SEC-002: Penulisan pesan dilakukan via supabaseAdmin setelah otorisasi & validasi server penuh
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+    let { data: insertedMsg, error } = await admin
       .from("product_inquiry_messages")
       .insert(payload)
       .select(MESSAGE_FIELDS_RICH)
       .maybeSingle();
     // P0 #4: Multi-worker DB idempotency conflict (23505) returns the existing message cleanly
     if (error && String(error.code ?? "") === "23505" && data.clientMessageId) {
-      const { data: existing } = await supabase
+      const { data: existing } = await admin
         .from("product_inquiry_messages")
         .select(MESSAGE_FIELDS_RICH)
         .eq("inquiry_id", data.inquiryId)
@@ -815,7 +906,7 @@ export const sendInquiryMessage = createServerFn({ method: "POST" })
         client_message_id: _dropClientId,
         ...fallbackPayload
       } = payload;
-      const retry = await supabase
+      const retry = await admin
         .from("product_inquiry_messages")
         .insert(fallbackPayload)
         .select(MESSAGE_FIELDS_BASE)
@@ -873,7 +964,10 @@ export const toggleInquiryReaction = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { data: reactions, error } = await (context as Ctx).supabase.rpc(
+    const ctx = context as Ctx;
+    const limited = await enforceRateLimit(ctx.userId, "chat.action");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { data: reactions, error } = await ctx.supabase.rpc(
       "toggle_inquiry_message_reaction",
       { _message_id: data.messageId, _emoji: data.emoji },
     );
@@ -898,7 +992,10 @@ export const editInquiryMessage = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("edit_inquiry_message", {
+    const ctx = context as Ctx;
+    const limited = await enforceRateLimit(ctx.userId, "chat.action");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { error } = await ctx.supabase.rpc("edit_inquiry_message", {
       _message_id: data.messageId,
       _body: data.body,
     });
@@ -920,7 +1017,10 @@ export const softDeleteInquiryMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ messageId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("soft_delete_inquiry_message", {
+    const ctx = context as Ctx;
+    const limited = await enforceRateLimit(ctx.userId, "chat.action");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { error } = await ctx.supabase.rpc("soft_delete_inquiry_message", {
       _message_id: data.messageId,
     });
     if (error) {
@@ -950,7 +1050,10 @@ export const markInquiryUnread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ inquiryId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { error } = await (context as Ctx).supabase.rpc("mark_inquiry_unread", {
+    const ctx = context as Ctx;
+    const limited = await enforceRateLimit(ctx.userId, "chat.action");
+    if (limited) return { ok: false as const, error: limited.error };
+    const { error } = await ctx.supabase.rpc("mark_inquiry_unread", {
       _inquiry_id: data.inquiryId,
     });
     if (error) return { ok: false as const, error: "Gagal menandai belum dibaca." };
@@ -1033,9 +1136,11 @@ export const setInquiryStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const { supabase, userId } = ctx;
+    const limited = await enforceRateLimit(userId, "chat.action");
+    if (limited) return { ok: false as const, error: limited.error };
     const { data: inquiry } = await supabase
       .from("product_inquiries")
-      .select("id, user_id, store_id")
+      .select("id, user_id, store_id, status")
       .eq("id", data.inquiryId)
       .maybeSingle();
 
@@ -1060,11 +1165,28 @@ export const setInquiryStatus = createServerFn({ method: "POST" })
     const isOwner = inquiry.user_id === userId;
     const myStoreId = isOwner ? null : ((await supabase.rpc("my_store_id")).data as string | null);
     const isSeller = Boolean(!isOwner && inquiry.store_id && myStoreId && inquiry.store_id === myStoreId);
+
+    // SEC-003: Pembeli tidak boleh membuka kembali thread yang sudah ditutup seller/staf (selaras UI canToggleClosed)
+    if (isOwner && inquiry.status === "closed" && data.status !== "closed") {
+      return {
+        ok: false as const,
+        error: "Percakapan yang sudah ditutup tidak dapat dibuka kembali oleh pelanggan.",
+      };
+    }
+
     let isAuthorized = isOwner || isSeller;
     if (!isAuthorized) {
-      const { loadAccess } = await import("./authz.server");
-      const access = await loadAccess(ctx);
-      isAuthorized = access.isSuperAdmin || access.permissions.includes("orders.view");
+      // SEC-008: Jalur staff wajib lolos assertPermission (ebry_admin_portal cookie + izin granular)
+      const official = await isPlatformStore(inquiry.store_id);
+      const { assertPermission } = await import("./authz.server");
+      try {
+        await assertPermission(ctx, official ? "orders.view" : "sellers.view", {
+          endpoint: "serverFn:inquiries:setInquiryStatus",
+        });
+        isAuthorized = true;
+      } catch {
+        isAuthorized = false;
+      }
     }
 
     if (!isAuthorized) {
@@ -1085,7 +1207,8 @@ export const setInquiryStatus = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Akses ditolak." };
     }
 
-    const { error } = await supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any)
       .from("product_inquiries")
       .update({ status: data.status })
       .eq("id", data.inquiryId);
@@ -1132,6 +1255,43 @@ export const listSellerInquiries = createServerFn({ method: "GET" })
     };
   });
 
+// SEC-029: Token bucket global <= 1 req/detik & TTL cache 10 menit untuk patuh AUP OSM Nominatim
+const NOMINATIM_CACHE_TTL_MS = 10 * 60_000;
+const NOMINATIM_CACHE_MAX = 400;
+const nominatimCache = new Map<string, { value: unknown; expiresAt: number }>();
+let nominatimLastOutboundAt = 0;
+
+function readNominatimCache<T>(key: string): T | null {
+  const hit = nominatimCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    nominatimCache.delete(key);
+    return null;
+  }
+  return hit.value as T;
+}
+
+function writeNominatimCache(key: string, value: unknown): void {
+  const now = Date.now();
+  if (nominatimCache.size >= NOMINATIM_CACHE_MAX) {
+    for (const [k, v] of nominatimCache.entries()) {
+      if (v.expiresAt <= now) nominatimCache.delete(k);
+    }
+    if (nominatimCache.size >= NOMINATIM_CACHE_MAX) {
+      const oldest = nominatimCache.keys().next().value;
+      if (oldest) nominatimCache.delete(oldest);
+    }
+  }
+  nominatimCache.set(key, { value, expiresAt: now + NOMINATIM_CACHE_TTL_MS });
+}
+
+function tryConsumeGlobalNominatimSlot(): boolean {
+  const now = Date.now();
+  if (now - nominatimLastOutboundAt < 1050) return false;
+  nominatimLastOutboundAt = now;
+  return true;
+}
+
 /**
  * Reverse geocode server-side (Nominatim OSM) agar nama jalan/area muncul di kartu lokasi
  * tanpa melonggarkan CSP connect-src di browser dan tanpa membocorkan IP pengguna.
@@ -1150,6 +1310,12 @@ export const reverseGeocodeLocation = createServerFn({ method: "POST" })
     const { userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "inquiry.message");
     if (limited) return { ok: false as const, label: null, address: null };
+    const cacheKey = `rev:${data.lat.toFixed(4)},${data.lng.toFixed(4)}`;
+    const cached = readNominatimCache<{ ok: true; label: string; address: string | null }>(cacheKey);
+    if (cached) return cached;
+    if (!tryConsumeGlobalNominatimSlot()) {
+      return { ok: false as const, label: null, address: null };
+    }
     try {
       const url = new URL("https://nominatim.openstreetmap.org/reverse");
       url.searchParams.set("format", "jsonv2");
@@ -1187,11 +1353,13 @@ export const reverseGeocodeLocation = createServerFn({ method: "POST" })
         addr.state,
       ].filter((v): v is string => Boolean(v && v.trim()));
       const fullAddress = (parts.length ? parts.join(", ") : json.display_name || "").slice(0, 240);
-      return {
+      const result = {
         ok: true as const,
         label: String(primary).slice(0, 110),
         address: fullAddress || null,
       };
+      writeNominatimCache(cacheKey, result);
+      return result;
     } catch {
       return { ok: false as const, label: null, address: null };
     }
@@ -1211,6 +1379,12 @@ export const searchLocationPlaces = createServerFn({ method: "POST" })
     const { userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "inquiry.message");
     if (limited) return { items: [] as Array<{ lat: number; lng: number; label: string; address: string }> };
+    const cacheKey = `q:${data.q.toLowerCase()}`;
+    const cached = readNominatimCache<{ items: Array<{ lat: number; lng: number; label: string; address: string }> }>(cacheKey);
+    if (cached) return cached;
+    if (!tryConsumeGlobalNominatimSlot()) {
+      return { items: [] as Array<{ lat: number; lng: number; label: string; address: string }> };
+    }
     try {
       const url = new URL("https://nominatim.openstreetmap.org/search");
       url.searchParams.set("format", "jsonv2");
@@ -1246,7 +1420,9 @@ export const searchLocationPlaces = createServerFn({ method: "POST" })
           };
         })
         .filter((x): x is { lat: number; lng: number; label: string; address: string } => Boolean(x));
-      return { items };
+      const result = { items };
+      writeNominatimCache(cacheKey, result);
+      return result;
     } catch {
       return { items: [] };
     }

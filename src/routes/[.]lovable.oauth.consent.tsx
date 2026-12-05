@@ -18,7 +18,11 @@ function safeOauthRedirectUrl(raw: unknown): string | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
     const u = new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+    if (u.protocol === "https:") return u.toString();
+    if (!import.meta.env.PROD && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) {
+      return u.toString();
+    }
+    return null;
   } catch {
     return null;
   }
@@ -45,10 +49,10 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
     return data;
   },
   component: Consent,
-  errorComponent: ({ error }) => (
+  errorComponent: () => (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4">
       <div className="rounded-2xl border border-border bg-card p-8 text-sm">
-        Permintaan otorisasi tidak dapat dimuat: {String((error as Error)?.message ?? error)}
+        Permintaan otorisasi tidak dapat dimuat atau sudah kedaluwarsa. Silakan coba kembali dari aplikasi asal.
       </div>
     </main>
   ),
@@ -70,7 +74,7 @@ function Consent() {
       : await api.denyAuthorization(authorization_id);
     if (err) {
       setBusy(false);
-      setError(err.message);
+      setError("Gagal memproses keputusan otorisasi. Silakan coba lagi.");
       return;
     }
     const target = safeOauthRedirectUrl(data?.redirect_url ?? data?.redirect_to);

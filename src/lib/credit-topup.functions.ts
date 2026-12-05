@@ -3,6 +3,14 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { enforceRateLimit } from "./rate-limit.server";
+import { safeExternalHref } from "./utils";
+
+function sanitizeProviderPayUrl(raw: string | null | undefined): string {
+  const safe = safeExternalHref(raw);
+  if (!safe) return "";
+  if (process.env.NODE_ENV === "production" && !safe.startsWith("https://")) return "";
+  return safe;
+}
 
 type Ctx = { supabase: any; userId: string };
 
@@ -89,6 +97,8 @@ export const createCreditTopup = createServerFn({ method: "POST" })
       }
 
       const inv = created.invoice;
+      const safeInvPayUrl = sanitizeProviderPayUrl(inv.paymentUrl);
+      const safeInvQrUrl = sanitizeProviderPayUrl(inv.qrImageUrl) || null;
       const stored: import("./sennpayy.server").SennpayyStoredPayment = {
         provider: "sennpayy",
         invoiceId: inv.id,
@@ -102,8 +112,8 @@ export const createCreditTopup = createServerFn({ method: "POST" })
         netAmount: inv.netAmount,
         uniqueCode: inv.uniqueCode,
         total: inv.payableAmount,
-        payUrl: inv.paymentUrl,
-        qrImageUrl: inv.qrImageUrl,
+        payUrl: safeInvPayUrl,
+        qrImageUrl: safeInvQrUrl,
         expiredAt: inv.providerExpiresAt ?? inv.expiresAt,
         invoiceExpiresAt: inv.expiresAt,
         isSandbox: cfg.mode === "sandbox",
@@ -114,7 +124,7 @@ export const createCreditTopup = createServerFn({ method: "POST" })
         _topup_id: topup.id,
         _provider: "sennpayy",
         _provider_payment_id: inv.id,
-        _payment_url: inv.paymentUrl,
+        _payment_url: safeInvPayUrl,
         _qr_reference: JSON.stringify(stored),
       });
       if (attachError) {
@@ -172,12 +182,13 @@ export const createCreditTopup = createServerFn({ method: "POST" })
         error: "QRIS sedang tidak dapat dibuat. Muat ulang halaman ini untuk mencoba lagi.",
       };
 
-    const qr = await sumopod.fetchQrPayload(created.paymentLinkUrl);
+    const safeSumopodPayUrl = sanitizeProviderPayUrl(created.paymentLinkUrl);
+    const qr = safeSumopodPayUrl ? await sumopod.fetchQrPayload(safeSumopodPayUrl) : null;
 
     const total = created.amount || data.amount;
     const qris: StoredTopupQris = {
       providerPaymentId: created.paymentId,
-      payUrl: created.paymentLinkUrl,
+      payUrl: safeSumopodPayUrl,
       amount: created.netAmount || data.amount,
       fee: created.fee,
       total,

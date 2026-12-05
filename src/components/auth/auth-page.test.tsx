@@ -58,8 +58,11 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 vi.mock("@/lib/admin-auth.functions", () => ({
   userPortalSignIn: vi.fn(),
+  userPortalSignUp: vi.fn(),
+  getTurnstileClientConfig: vi.fn(),
   adminPortalSignIn: vi.fn(),
   adminPortalVerifyMfa: vi.fn(),
+  createCrossPortalHandoff: vi.fn(),
   getAdminPortalConfig: vi.fn(),
 }));
 

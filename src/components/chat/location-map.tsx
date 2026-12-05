@@ -463,6 +463,7 @@ export function LocationMapModal({
             title={`Peta interaktif ${title}`}
             src={iframeSrc}
             loading="lazy"
+            sandbox="allow-scripts allow-same-origin"
             referrerPolicy="no-referrer"
             className="size-full border-0"
           />

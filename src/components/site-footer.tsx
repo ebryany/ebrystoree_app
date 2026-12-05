@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { useSession } from "@/hooks/use-session";
 import { useSiteNav, useWebsiteSettings } from "@/hooks/use-website-settings";
+import { safeExternalHref } from "@/lib/utils";
 import type { NavLocation } from "@/lib/website-settings";
 
 function FooterNav({ label, location }: { label: string; location: NavLocation }) {
@@ -100,9 +101,9 @@ export function SiteFooter() {
                   {String(settings.site_operating_hours)}
                 </p>
               ) : null}
-              {settings.site_help_url ? (
+              {safeExternalHref(settings.site_help_url) ? (
                 <a
-                  href={String(settings.site_help_url)}
+                  href={safeExternalHref(settings.site_help_url)!}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-11 items-center gap-1 rounded-md text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

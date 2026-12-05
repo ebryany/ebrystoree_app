@@ -2,6 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { enforceRateLimit } from "./rate-limit.server";
+import { safeExternalHref } from "./utils";
+
+function sanitizeProviderPayUrl(raw: string | null | undefined): string {
+  const safe = safeExternalHref(raw);
+  if (!safe) return "";
+  if (process.env.NODE_ENV === "production" && !safe.startsWith("https://")) return "";
+  return safe;
+}
 
 type Ctx = { supabase: any; userId: string };
 
@@ -100,14 +108,15 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     if (!created)
       return { ok: false as const, error: "Gagal membuat QRIS. Coba lagi sebentar lagi." };
 
-    const qr = await sumopod.fetchQrPayload(created.paymentLinkUrl);
+    const safePayUrl = sanitizeProviderPayUrl(created.paymentLinkUrl);
+    const qr = safePayUrl ? await sumopod.fetchQrPayload(safePayUrl) : null;
 
     const { readNumberSetting } = await import("./website-settings.server");
     const expiryMinutes = Math.max(5, await readNumberSetting("qris_expiry_minutes"));
     const total = created.amount || amount;
     const qris: StoredQris = {
       providerPaymentId: created.paymentId,
-      payUrl: created.paymentLinkUrl,
+      payUrl: safePayUrl,
       amount: created.netAmount || amount,
       fee: created.fee,
       total,
@@ -334,7 +343,7 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
       fee: 0,
       total: amount,
       expiredAt: validUntil.toISOString(),
-      payUrl: created.qrUrl ?? "",
+      payUrl: sanitizeProviderPayUrl(created.qrUrl),
     };
 
     const { data: updated, error: updateError } = await supabaseAdmin
@@ -602,8 +611,8 @@ export const startSennpayyPayment = createServerFn({ method: "POST" })
       netAmount: inv.netAmount,
       uniqueCode: inv.uniqueCode,
       total: inv.payableAmount,
-      payUrl: inv.paymentUrl,
-      qrImageUrl: inv.qrImageUrl,
+      payUrl: sanitizeProviderPayUrl(inv.paymentUrl),
+      qrImageUrl: sanitizeProviderPayUrl(inv.qrImageUrl) || null,
       expiredAt: inv.providerExpiresAt ?? inv.expiresAt,
       invoiceExpiresAt: inv.expiresAt,
       isSandbox: cfg.mode === "sandbox",

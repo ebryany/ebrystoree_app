@@ -13,6 +13,7 @@ import {
   computeReportPriority,
   extractHashtags,
   isSocialTableMissingError,
+  isStrictPublicHttpsUrl,
   matchesAutoDmKeyword,
   normalizeHandle,
   resolveEffectiveVerificationTier,
@@ -88,7 +89,7 @@ const postSegmentSchema = z
       .string()
       .trim()
       .max(500)
-      .refine((u) => /^https?:\/\/[^/\s]+/i.test(u), "Tautan file gratis harus diawali https://.")
+      .refine((u) => isStrictPublicHttpsUrl(u), "Tautan file gratis harus berupa URL https:// publik yang valid.")
       .nullable()
       .optional(),
     freebieRequiresFollow: z.boolean().optional(),
@@ -129,9 +130,90 @@ async function getAdminDb(): Promise<any> {
   return mod.supabaseAdmin as any;
 }
 
-// Short-lived in-memory cache for OAuth profile photos (`auth.users.raw_user_meta_data`)
+// Short-lived bounded in-memory cache for OAuth profile photos (`auth.users.raw_user_meta_data`)
 // when `profiles.avatar_url` has not been manually uploaded yet.
+const OAUTH_AVATAR_CACHE_MAX = 1000;
 const OAUTH_AVATAR_CACHE = new Map<string, { url: string | null; expiresAt: number }>();
+
+function setOAuthAvatarCache(uid: string, url: string | null, expiresAt: number): void {
+  const now = Date.now();
+  if (OAUTH_AVATAR_CACHE.size >= OAUTH_AVATAR_CACHE_MAX) {
+    for (const [k, v] of OAUTH_AVATAR_CACHE.entries()) {
+      if (v.expiresAt <= now) OAUTH_AVATAR_CACHE.delete(k);
+    }
+    if (OAUTH_AVATAR_CACHE.size >= OAUTH_AVATAR_CACHE_MAX) {
+      const oldest = OAUTH_AVATAR_CACHE.keys().next().value;
+      if (oldest) OAUTH_AVATAR_CACHE.delete(oldest);
+    }
+  }
+  OAUTH_AVATAR_CACHE.set(uid, { url, expiresAt });
+}
+
+function isOwnedAvatarPath(relPath: string, ownerId: string): boolean {
+  if (!relPath || relPath.includes("..") || relPath.includes("\\")) return false;
+  if (!relPath.startsWith(`${ownerId}/`)) return false;
+  const filename = relPath.slice(ownerId.length + 1);
+  return /^[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|avif|gif)$/i.test(filename);
+}
+
+function isOwnedSocialImageUrl(rawUrl: string, ownerId: string): boolean {
+  if (!rawUrl || rawUrl.includes("..") || rawUrl.includes("\\")) return false;
+  const prefix = `/api/public/catalog-image/social/${ownerId}/`;
+  if (!rawUrl.startsWith(prefix)) return false;
+  const file = rawUrl.slice(prefix.length);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp|avif)$/i.test(file);
+}
+
+function isOwnedSocialReelUrl(rawUrl: string, ownerId: string): boolean {
+  if (!rawUrl || rawUrl.includes("..") || rawUrl.includes("\\")) return false;
+  const prefix = `/api/public/social-reel/${ownerId}/`;
+  if (!rawUrl.startsWith(prefix)) return false;
+  const file = rawUrl.slice(prefix.length);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:mp4|webm)$/i.test(file);
+}
+
+function extractMentionedHandles(body: string): Set<string> {
+  const handles = new Set<string>();
+  const re = /(?:^|[^a-z0-9._])@([a-z0-9._]{3,28})(?=$|[^a-z0-9._])/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(body)) !== null) {
+    if (m[1]) handles.add(m[1].toLowerCase());
+  }
+  return handles;
+}
+
+async function getPublicRequestClientIp(): Promise<string> {
+  try {
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const { clientIpFrom } = await import("./client-ip.server");
+    return clientIpFrom((name) => getRequestHeader(name)) ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+async function verifyReelMagicBytes(supabaseAdmin: any, storagePath: string, ext: string): Promise<boolean> {
+  try {
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("social-reels")
+      .createSignedUrl(storagePath, 30);
+    if (error || !signed?.signedUrl) return false;
+    const res = await fetch(signed.signedUrl, {
+      headers: { Range: "bytes=0-31" },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok && res.status !== 206) return false;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.length < 12) return false;
+    if (ext === "webm") {
+      return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+    }
+    // MP4 / ISO BMFF: bytes 4..7 == "ftyp"
+    return buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70;
+  } catch {
+    return false;
+  }
+}
 
 async function fetchOAuthAvatars(supabaseAdmin: any, userIds: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
@@ -157,11 +239,11 @@ async function fetchOAuthAvatars(supabaseAdmin: any, userIds: string[]): Promise
             (typeof meta.avatar_url === "string" && meta.avatar_url) ||
             (typeof meta.picture === "string" && meta.picture) ||
             null;
-          const safe = raw && /^https?:\/\//i.test(raw) ? raw : null;
-          OAUTH_AVATAR_CACHE.set(uid, { url: safe, expiresAt: now + 5 * 60_000 });
+          const safe = raw && isStrictPublicHttpsUrl(raw) ? raw : null;
+          setOAuthAvatarCache(uid, safe, now + 5 * 60_000);
           if (safe) out.set(uid, safe);
         } catch {
-          OAUTH_AVATAR_CACHE.set(uid, { url: null, expiresAt: now + 60_000 });
+          setOAuthAvatarCache(uid, null, now + 60_000);
         }
       }),
     );
@@ -197,7 +279,8 @@ async function ensureMySocialProfile(userId: string) {
 
   if (selErr) {
     if (isSocialTableMissingError(selErr)) return { setupRequired: true as const, profile: null };
-    throw selErr;
+    console.error("[social-threads] ensureMySocialProfile gagal:", selErr.message);
+    return { setupRequired: false as const, profile: null };
   }
   if (existing) return { setupRequired: false as const, profile: existing };
 
@@ -301,7 +384,13 @@ async function hydrateAuthors(
   for (const uid of uniqueIds) {
     const raw = profileById.get(uid)?.avatar_url as string | null | undefined;
     if (raw && raw.startsWith(AVATAR_PREFIX)) {
-      avatarPaths.push(raw.slice(AVATAR_PREFIX.length));
+      // SEC-004: Hanya tandatangani objek bucket `avatars` yang benar-benar milik `uid` tersebut!
+      const relPath = raw.slice(AVATAR_PREFIX.length);
+      if (isOwnedAvatarPath(relPath, uid)) {
+        avatarPaths.push(relPath);
+      } else {
+        missingAvatarUserIds.push(uid);
+      }
     } else if (!raw) {
       missingAvatarUserIds.push(uid);
     }
@@ -334,13 +423,15 @@ async function hydrateAuthors(
 
     const rawAvatar = pr?.avatar_url as string | null | undefined;
     let avatarUrl: string | null = null;
-    if (rawAvatar) {
-      if (rawAvatar.startsWith(AVATAR_PREFIX)) {
-        avatarUrl = signedAvatars.get(rawAvatar.slice(AVATAR_PREFIX.length)) ?? null;
-      } else if (/^(\/|https?:\/\/)/i.test(rawAvatar)) {
-        avatarUrl = rawAvatar;
+    if (rawAvatar && rawAvatar.startsWith(AVATAR_PREFIX)) {
+      const relPath = rawAvatar.slice(AVATAR_PREFIX.length);
+      if (isOwnedAvatarPath(relPath, uid)) {
+        avatarUrl = signedAvatars.get(relPath) ?? null;
       }
+    } else if (rawAvatar && rawAvatar.startsWith("/api/public/catalog-image/")) {
+      avatarUrl = rawAvatar;
     }
+    // SEC-004: Tolak URL eksternal arbitrer pada profiles.avatar_url (cegah tracker/IP leak)
     if (!avatarUrl) avatarUrl = oauthAvatars.get(uid) ?? null;
     if (!avatarUrl && st?.logo_url) avatarUrl = st.logo_url;
 
@@ -824,9 +915,10 @@ async function triggerAutoDmIfMatched(params: {
       return null;
     }
 
-    // SEC-01: Resolve strictly to a store OWNED by parentPost.author_id (block cross-store impersonation)
+    // SEC-01 & SEC-022: Resolve strictly to a store OWNED by parentPost.author_id
     let storeId: string | null = null;
-    let storeName = "Tim Ebrystore";
+    let ownsPlatformStore = false;
+    let storeName = "";
     if (parentPost.attached_store_id) {
       const { data: st } = await supabaseAdmin
         .from("stores")
@@ -852,11 +944,12 @@ async function triggerAutoDmIfMatched(params: {
         }
         if (st.status === "active") {
           storeName = st.name;
-          storeId = st.is_platform ? null : st.id;
+          ownsPlatformStore = st.is_platform === true;
+          storeId = ownsPlatformStore ? null : st.id;
         }
       }
     }
-    if (!storeId) {
+    if (!storeId && !ownsPlatformStore) {
       const { data: creatorStore } = await supabaseAdmin
         .from("stores")
         .select("id, name, is_platform")
@@ -864,13 +957,25 @@ async function triggerAutoDmIfMatched(params: {
         .eq("status", "active")
         .maybeSingle();
       if (creatorStore) {
-        storeId = creatorStore.is_platform ? null : creatorStore.id;
+        ownsPlatformStore = creatorStore.is_platform === true;
+        storeId = ownsPlatformStore ? null : creatorStore.id;
         storeName = creatorStore.name;
       }
     }
 
-    // Prevent non-seller Auto-DM campaigns from flooding the platform support inbox
-    if (govFlags.social_autodm_seller_only && !storeId) {
+    // SEC-022: Tolak Auto-DM tanpa toko aktif yang dimiliki kreator (mencegah impersonasi "Tim Ebrystore" / staff)
+    if (!storeId && !ownsPlatformStore) {
+      return null;
+    }
+    if (!storeName) storeName = ownsPlatformStore ? "Tim Ebrystore" : "Toko";
+
+    // SEC-022: Klaim atomik DAHULU sebelum membuat product_inquiries (cegah banjir thread kosong!)
+    const { data: claimed, error: claimErr } = await supabaseAdmin.rpc("claim_social_auto_dm", {
+      _post_id: parentPost.id,
+      _recipient_id: replierId,
+      _inquiry_id: null,
+    });
+    if (claimErr || claimed !== true) {
       return null;
     }
 
@@ -902,15 +1007,11 @@ async function triggerAutoDmIfMatched(params: {
     }
     if (!inquiryId) return null;
 
-    // P0 #3: Atomic once-per-user Auto-DM claim (prevents spam & counter race conditions)
-    const { data: claimed, error: claimErr } = await supabaseAdmin.rpc("claim_social_auto_dm", {
-      _post_id: parentPost.id,
-      _recipient_id: replierId,
-      _inquiry_id: inquiryId,
-    });
-    if (claimErr || claimed !== true) {
-      return null;
-    }
+    await supabaseAdmin
+      .from("social_post_auto_dm_deliveries")
+      .update({ inquiry_id: inquiryId })
+      .eq("post_id", parentPost.id)
+      .eq("recipient_id", replierId);
 
     // Build authoritative product/service attachment card if linked on the parent post
     let attachment: Record<string, unknown> | null = null;
@@ -1092,7 +1193,10 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as Ctx;
+    const { userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.profile_update");
+    if (limited) return { ok: false as const, error: limited.error };
+
     const normalized = normalizeHandle(data.handle, userId.slice(0, 4));
     if (!/^[a-z0-9._]{3,28}$/.test(normalized)) {
       return {
@@ -1103,13 +1207,15 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
 
     const supabaseAdmin = await getAdminDb();
     const { checkSocialWriteGuard } = await import("./social-governance.server");
+    // SEC-021: Sertakan displayName & bio ke checkSocialWriteGuard (mengaktifkan filter profil!)
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
       action: "profile_update",
       requestedHandle: normalized,
+      texts: [data.displayName, data.bio],
     });
     if (!guard.ok) return { ok: false as const, error: guard.error };
 
-    // Anti-impersonation check for verified accounts changing handle or display name
+    // Anti-impersonation check for verified accounts changing handle or display name (FAIL-CLOSED)
     let existingVerified: {
       handle?: string;
       display_name?: string;
@@ -1117,18 +1223,17 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
       verification_expires_at?: string | null;
       verification_lock_handle?: boolean;
     } | null = null;
-    try {
-      const { data: curProf, error: curErr } = await supabaseAdmin
-        .from("social_profiles")
-        .select(
-          "handle, display_name, verification_tier, verification_expires_at, verification_lock_handle",
-        )
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (!curErr && curProf) existingVerified = curProf;
-    } catch {
-      /* ignore before migration */
+    const { data: curProf, error: curErr } = await supabaseAdmin
+      .from("social_profiles")
+      .select(
+        "handle, display_name, verification_tier, verification_expires_at, verification_lock_handle",
+      )
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (curErr && !isMissingV2ColumnError(curErr)) {
+      return { ok: false as const, error: "Gagal memverifikasi status profil Anda. Coba lagi." };
     }
+    if (curProf) existingVerified = curProf;
 
     const activeTier = resolveEffectiveVerificationTier(
       existingVerified?.verification_tier,
@@ -1156,42 +1261,37 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
     ) {
       return { ok: false as const, error: "Berkas profil tidak valid." };
     }
-    const mediaChanged = data.avatarPath !== undefined || data.bannerPath !== undefined;
-    const { error } = mediaChanged ? await supabase.rpc("save_threads_profile_media", {
-      p_handle: normalized,
-      p_name: data.displayName,
-      p_bio: data.bio,
-      p_set_avatar: data.avatarPath !== undefined,
-      p_avatar: data.avatarPath ?? null,
-      p_set_banner: data.bannerPath !== undefined,
-      p_banner: data.bannerPath ?? null,
-    }) : await supabase.from("social_profiles").upsert(
-      {
-        user_id: userId,
-        handle: normalized,
-        display_name: data.displayName,
-        bio: data.bio,
-      },
-      { onConflict: "user_id" },
-    );
+
+    // SEC-005: Tulis social_profiles & profiles.avatar_url via supabaseAdmin setelah validasi penuh di server
+    const profileUpsertPayload: Record<string, unknown> = {
+      user_id: userId,
+      handle: normalized,
+      display_name: data.displayName,
+      bio: data.bio,
+      ...(data.bannerPath !== undefined ? { banner_path: data.bannerPath ?? null } : {}),
+      ...(activeTier !== "none" && (handleChanged || nameChanged)
+        ? { verification_review_required: true }
+        : {}),
+    };
+
+    const { error } = await supabaseAdmin
+      .from("social_profiles")
+      .upsert(profileUpsertPayload, { onConflict: "user_id" });
     if (error) {
       if (error.code === "23505") {
         return { ok: false as const, error: "Username sudah digunakan pengguna lain." };
       }
-      if (mediaChanged && (error.code === "PGRST202" || error.code === "42883")) {
-        return { ok: false as const, error: "Penyimpanan gambar profil belum tersedia di server ini." };
-      }
       return { ok: false as const, error: "Profil sosial gagal disimpan." };
     }
 
-    if (activeTier !== "none" && (handleChanged || nameChanged)) {
-      try {
-        await supabaseAdmin
-          .from("social_profiles")
-          .update({ verification_review_required: true })
-          .eq("user_id", userId);
-      } catch {
-        /* ignore before migration */
+    if (data.avatarPath !== undefined) {
+      const nextAvatarUrl = data.avatarPath ? `/api/public/avatar/${data.avatarPath}` : null;
+      const { error: avErr } = await supabaseAdmin
+        .from("profiles")
+        .update({ avatar_url: nextAvatarUrl })
+        .eq("id", userId);
+      if (avErr) {
+        return { ok: false as const, error: "Foto profil gagal disimpan." };
       }
     }
 
@@ -1396,6 +1496,9 @@ export const getThreadReplies = createServerFn({ method: "GET" })
     z.object({ postId: z.string().uuid(), limit: z.number().int().min(1).max(40).default(12) }).parse(data),
   )
   .handler(async ({ data }) => {
+    const ip = await getPublicRequestClientIp();
+    const limited = await enforceRateLimit(`ip:${ip}`, "catalog.public");
+    if (limited) return { items: [] as ThreadPostItem[] };
     const viewerId = await getOptionalViewerId();
     try {
       const supabaseAdmin = await getAdminDb();
@@ -1405,6 +1508,11 @@ export const getThreadReplies = createServerFn({ method: "GET" })
         .eq("id", data.postId)
         .is("deleted_at", null)
         .maybeSingle();
+
+      // SEC-020: Jangan ekspos balasan di bawah post yang telah dihapus atau diturunkan moderasi
+      if (!parentRow) {
+        return { items: [] as ThreadPostItem[] };
+      }
 
       let repliesRes = await supabaseAdmin
         .from("social_posts")
@@ -1538,6 +1646,17 @@ export const getThreadDetail = createServerFn({ method: "GET" })
 export const getPublicThread = createServerFn({ method: "GET" })
   .validator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data }) => {
+    const ip = await getPublicRequestClientIp();
+    const limited = await enforceRateLimit(`ip:${ip}`, "catalog.public");
+    if (limited) {
+      return {
+        setupRequired: false as const,
+        ancestors: [] as ThreadPostItem[],
+        post: null,
+        replies: [] as ThreadPostItem[],
+        isAuthenticated: false,
+      };
+    }
     const viewerId = await getOptionalViewerId();
     try {
       const detail = await loadThreadDetailInternal(data.id, viewerId);
@@ -1557,17 +1676,46 @@ export const getPublicThread = createServerFn({ method: "GET" })
 export const getPublicCreatorProfile = createServerFn({ method: "GET" })
   .validator((data: unknown) => z.object({ handle: z.string().trim().min(2).max(40) }).parse(data))
   .handler(async ({ data }) => {
-    const viewerId = await getOptionalViewerId();
     const clean = data.handle.replace(/^@+/, "").toLowerCase();
+    // SEC-024: Validasi ketat handle (tolak wildcard LIKE '%'/'_') & terapkan IP rate limit
+    if (!/^[a-z0-9._-]{2,40}$/.test(clean)) {
+      return {
+        creator: null as SocialAuthor | null,
+        threads: [] as ThreadPostItem[],
+        replies: [] as ThreadPostItem[],
+        reels: [] as ThreadPostItem[],
+        products: [] as AttachedCommerceItem[],
+        services: [] as AttachedCommerceItem[],
+        bannerUrl: null as string | null,
+        bannerPosition: 50,
+        isAuthenticated: false,
+      };
+    }
+    const ip = await getPublicRequestClientIp();
+    const limited = await enforceRateLimit(`ip:${ip}`, "catalog.public");
+    if (limited) {
+      return {
+        creator: null as SocialAuthor | null,
+        threads: [] as ThreadPostItem[],
+        replies: [] as ThreadPostItem[],
+        reels: [] as ThreadPostItem[],
+        products: [] as AttachedCommerceItem[],
+        services: [] as AttachedCommerceItem[],
+        bannerUrl: null as string | null,
+        bannerPosition: 50,
+        isAuthenticated: false,
+      };
+    }
+    const viewerId = await getOptionalViewerId();
     try {
       const supabaseAdmin = await getAdminDb();
 
-      // Match by social_profiles.handle first, fallback to active stores.slug
+      // Match exact lowercase handle (uses idx_social_profiles_handle_lower, zero wildcard injection)
       let userId: string | null = null;
       const { data: sp } = await supabaseAdmin
         .from("social_profiles")
         .select("user_id")
-        .ilike("handle", clean)
+        .eq("handle", clean)
         .maybeSingle();
       if (sp?.user_id) {
         userId = sp.user_id;
@@ -1773,7 +1921,14 @@ export const createThreadChain = createServerFn({ method: "POST" })
     const { checkSocialWriteGuard } = await import("./social-governance.server");
     const writeGuard = await checkSocialWriteGuard(supabaseAdmin, userId, {
       action: "post",
-      texts: data.segments.flatMap((s) => [s.body, s.autoDmMessage ?? "", s.freebieTitle ?? ""]),
+      texts: data.segments.flatMap((s) => [
+        s.body,
+        s.autoDmKeyword ?? "",
+        s.autoDmMessage ?? "",
+        s.freebieTitle ?? "",
+        ...(s.pollOptions ?? []),
+        ...s.media.map((m) => m.alt),
+      ]),
       freebieUrls: data.segments.map((s) => s.freebieUrl).filter((u): u is string => Boolean(u)),
       hasPoll: data.segments.some((s) => Boolean(s.pollOptions?.length)),
       hasAutoDm: hasAutoDmSeg,
@@ -1793,7 +1948,7 @@ export const createThreadChain = createServerFn({ method: "POST" })
       let pRes = await supabaseAdmin
         .from("social_posts")
         .select(
-          "id, author_id, root_id, reply_policy, body, attached_product_id, attached_service_id, attached_store_id, auto_dm_keyword, auto_dm_message, auto_dm_count",
+          "id, author_id, root_id, is_repost_only, reply_policy, body, attached_product_id, attached_service_id, attached_store_id, auto_dm_keyword, auto_dm_message, auto_dm_count",
         )
         .eq("id", currentParentId)
         .is("deleted_at", null)
@@ -1801,31 +1956,54 @@ export const createThreadChain = createServerFn({ method: "POST" })
       if (pRes.error && isMissingV2ColumnError(pRes.error)) {
         pRes = await supabaseAdmin
           .from("social_posts")
-          .select("id, author_id, root_id, reply_policy, body")
+          .select("id, author_id, root_id, is_repost_only, reply_policy, body")
           .eq("id", currentParentId)
           .is("deleted_at", null)
           .maybeSingle();
       }
       parentPostRow = pRes.data;
-      if (!parentPostRow) {
+      if (!parentPostRow || parentPostRow.is_repost_only === true) {
         return { ok: false as const, error: "Utas yang ingin dibalas tidak ditemukan." };
       }
-      if (parentPostRow.author_id !== userId && parentPostRow.reply_policy === "followers") {
-        const { data: follows } = await supabaseAdmin
-          .from("social_follows")
-          .select("follower_id")
-          .eq("follower_id", userId)
-          .eq("following_id", parentPostRow.author_id)
+
+      // SEC-020: Tegakkan reply_policy pada parent DAN root post (mencegah nested reply bypass + substring mention spoof)
+      const policyTargets: Array<{ author_id: string; reply_policy?: string | null; body?: string | null }> = [
+        parentPostRow,
+      ];
+      if (parentPostRow.root_id && parentPostRow.root_id !== parentPostRow.id) {
+        const { data: rootPostRow } = await supabaseAdmin
+          .from("social_posts")
+          .select("id, author_id, reply_policy, body")
+          .eq("id", parentPostRow.root_id)
+          .is("deleted_at", null)
           .maybeSingle();
-        if (!follows) {
-          return { ok: false as const, error: "Hanya pengikut penulis yang dapat membalas utas ini." };
+        if (!rootPostRow) {
+          return { ok: false as const, error: "Utas utama sudah tidak tersedia." };
         }
-      } else if (parentPostRow.author_id !== userId && parentPostRow.reply_policy === "mentioned") {
-        const myHandle = ensured.profile?.handle ? `@${ensured.profile.handle}` : "";
-        if (!myHandle || !String(parentPostRow.body ?? "").toLowerCase().includes(myHandle.toLowerCase())) {
-          return { ok: false as const, error: "Hanya akun yang disebut di utas ini yang dapat membalas." };
+        policyTargets.push(rootPostRow);
+      }
+
+      for (const target of policyTargets) {
+        if (target.author_id === userId) continue;
+        if (target.reply_policy === "followers") {
+          const { data: follows } = await supabaseAdmin
+            .from("social_follows")
+            .select("follower_id")
+            .eq("follower_id", userId)
+            .eq("following_id", target.author_id)
+            .maybeSingle();
+          if (!follows) {
+            return { ok: false as const, error: "Hanya pengikut penulis yang dapat membalas utas ini." };
+          }
+        } else if (target.reply_policy === "mentioned") {
+          const myHandle = ensured.profile?.handle ? String(ensured.profile.handle).toLowerCase() : "";
+          const mentioned = extractMentionedHandles(String(target.body ?? ""));
+          if (!myHandle || !mentioned.has(myHandle)) {
+            return { ok: false as const, error: "Hanya akun yang disebut di utas ini yang dapat membalas." };
+          }
         }
       }
+
       rootId = parentPostRow.root_id ?? parentPostRow.id;
       if (parentPostRow.author_id !== userId) notifyAuthorId = parentPostRow.author_id;
     }
@@ -1867,7 +2045,8 @@ export const createThreadChain = createServerFn({ method: "POST" })
           .maybeSingle();
         if (!prod) return { ok: false as const, error: "Produk yang dilampirkan tidak aktif." };
         const prodStoreOwner = (prod.stores as { owner_id?: string } | null)?.owner_id ?? null;
-        if (idx === 0 && seg.autoDmKeyword && prod.store_id && prodStoreOwner !== userId) {
+        // SEC-022: Tolak produk platform (store_id IS NULL) maupun produk toko orang lain pada Auto-DM
+        if (idx === 0 && seg.autoDmKeyword && (!prod.store_id || prodStoreOwner !== userId)) {
           const { recordSecurityEvent } = await import("./security-event.server");
           await recordSecurityEvent({
             eventType: "teras_cross_store_autodm_blocked",
@@ -1897,7 +2076,7 @@ export const createThreadChain = createServerFn({ method: "POST" })
           .maybeSingle();
         if (!svc) return { ok: false as const, error: "Jasa yang dilampirkan belum tayang." };
         const svcStoreOwner = (svc.stores as { owner_id?: string } | null)?.owner_id ?? null;
-        if (idx === 0 && seg.autoDmKeyword && svc.store_id && svcStoreOwner !== userId) {
+        if (idx === 0 && seg.autoDmKeyword && (!svc.store_id || svcStoreOwner !== userId)) {
           const { recordSecurityEvent } = await import("./security-event.server");
           await recordSecurityEvent({
             eventType: "teras_cross_store_autodm_blocked",
@@ -1920,11 +2099,50 @@ export const createThreadChain = createServerFn({ method: "POST" })
         validStoreId = svc.store_id ?? null;
       }
 
-      // Enforce Reel video path belongs to caller
-      const safeVideoUrl =
-        seg.videoUrl && seg.videoUrl.startsWith(`/api/public/social-reel/${userId}/`)
-          ? seg.videoUrl
-          : null;
+      // SEC-014: Validasi kepemilikan & format UUID ketat pada media[], videoPosterUrl, dan videoUrl
+      for (const m of seg.media) {
+        if (!isOwnedSocialImageUrl(m.url, userId)) {
+          return { ok: false as const, error: "Salah satu URL gambar tidak dimiliki oleh akun Anda." };
+        }
+      }
+      let safeVideoPosterUrl: string | null = null;
+      if (seg.videoPosterUrl) {
+        if (!isOwnedSocialImageUrl(seg.videoPosterUrl, userId)) {
+          return { ok: false as const, error: "Poster video tidak valid atau bukan milik Anda." };
+        }
+        safeVideoPosterUrl = seg.videoPosterUrl;
+      }
+
+      let safeVideoUrl: string | null = null;
+      if (seg.videoUrl) {
+        if (!isOwnedSocialReelUrl(seg.videoUrl, userId)) {
+          return { ok: false as const, error: "URL video Klip tidak valid atau bukan milik Anda." };
+        }
+        // SEC-013: Cegah revival video yang pernah di-publish/di-takedown (1-to-1 binding)
+        const { data: priorVideoPost } = await supabaseAdmin
+          .from("social_posts")
+          .select("id")
+          .eq("video_url", seg.videoUrl)
+          .limit(1)
+          .maybeSingle();
+        if (priorVideoPost) {
+          return {
+            ok: false as const,
+            error: "Video ini sudah pernah diterbitkan atau tidak lagi tersedia. Unggah video baru.",
+          };
+        }
+        // SEC-011: Verifikasi magic bytes MP4/WebM di sisi server (64 byte pertama)
+        const storagePath = seg.videoUrl.slice("/api/public/social-reel/".length);
+        const videoExt = storagePath.split(".").pop()?.toLowerCase() ?? "mp4";
+        const validMagic = await verifyReelMagicBytes(supabaseAdmin, storagePath, videoExt);
+        if (!validMagic) {
+          return {
+            ok: false as const,
+            error: "Isi berkas video tidak valid (harus MP4 atau WebM asli).",
+          };
+        }
+        safeVideoUrl = seg.videoUrl;
+      }
 
       const hashtags = extractHashtags(seg.body);
       const hasFreebie = Boolean(idx === 0 && seg.freebieUrl && seg.freebieTitle);
@@ -1936,7 +2154,7 @@ export const createThreadChain = createServerFn({ method: "POST" })
         is_repost_only: false,
         post_kind: safeVideoUrl ? "reel" : seg.postKind,
         video_url: safeVideoUrl,
-        video_poster_url: seg.videoPosterUrl ?? null,
+        video_poster_url: safeVideoPosterUrl,
         video_duration_sec: safeVideoUrl ? (seg.videoDurationSec ?? null) : null,
         auto_dm_keyword: idx === 0 && seg.autoDmKeyword ? seg.autoDmKeyword.trim() : null,
         auto_dm_message:
@@ -2137,6 +2355,10 @@ export const voteThreadPoll = createServerFn({ method: "POST" })
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
     if (limited) return { ok: false as const, error: limited.error };
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
     const { data: res, error } = await supabase.rpc("vote_social_poll", {
       _post_id: data.postId,
       _option_index: data.optionIndex,
@@ -2156,14 +2378,17 @@ export const voteThreadPoll = createServerFn({ method: "POST" })
     };
   });
 
-/** Rate-limited Reels view counter (service_role RPC only; prevents anon inflation). */
+/** Rate-limited Reels view counter (1x/10m dedup per viewer/IP+post; prevents view inflation). */
 export const recordReelView = createServerFn({ method: "POST" })
   .validator((data: unknown) => z.object({ postId: z.string().uuid() }).parse(data))
   .handler(async ({ data }) => {
     try {
       const viewerId = await getOptionalViewerId();
-      const subject = viewerId ? `reel-view:${viewerId}:${data.postId}` : `reel-view:anon:${data.postId}`;
-      const limited = await enforceRateLimit(subject, "social.toggle");
+      const ip = viewerId ? null : await getPublicRequestClientIp();
+      const subject = viewerId
+        ? `reel-view:${viewerId}:${data.postId}`
+        : `reel-view:ip:${ip}:${data.postId}`;
+      const limited = await enforceRateLimit(subject, "social.reel_view");
       if (limited) return { ok: false as const, viewsCount: 0 };
       const supabaseAdmin = await getAdminDb();
       const { data: views } = await supabaseAdmin.rpc("increment_social_post_view", {
@@ -2182,6 +2407,10 @@ export const toggleThreadLike = createServerFn({ method: "POST" })
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
     if (limited) return { ok: false as const, error: limited.error };
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
     const { data: res, error } = await supabase.rpc("toggle_social_post_like", {
       _post_id: data.postId,
     });
@@ -2200,6 +2429,10 @@ export const toggleThreadRepost = createServerFn({ method: "POST" })
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
     if (limited) return { ok: false as const, error: limited.error };
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
     const { data: res, error } = await supabase.rpc("toggle_social_post_repost", {
       _post_id: data.postId,
     });
@@ -2218,6 +2451,10 @@ export const toggleThreadBookmark = createServerFn({ method: "POST" })
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
     if (limited) return { ok: false as const, error: limited.error };
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
     const { data: res, error } = await supabase.rpc("toggle_social_post_bookmark", {
       _post_id: data.postId,
     });
@@ -2236,6 +2473,10 @@ export const toggleUserFollow = createServerFn({ method: "POST" })
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
     if (limited) return { ok: false as const, error: limited.error };
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
     await ensureMySocialProfile(userId);
     const { data: res, error } = await supabase.rpc("toggle_social_follow", {
       _target_user_id: data.targetUserId,
@@ -2253,6 +2494,8 @@ export const deleteThreadPost = createServerFn({ method: "POST" })
   .validator((data: unknown) => z.object({ postId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.profile_update");
+    if (limited) return { ok: false as const, error: limited.error };
     // P0 #1: Soft-delete via service_role with strict server-side `author_id = userId` ownership check
     const supabaseAdmin = await getAdminDb();
     const { error } = await supabaseAdmin
@@ -2277,31 +2520,63 @@ export const reportThreadPost = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as Ctx;
+    const { userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.report");
     if (limited) return { ok: false as const, error: limited.error };
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    // SEC-023: Pastikan target post ada & aktif (deleted_at IS NULL)
+    const { data: targetPost } = await supabaseAdmin
+      .from("social_posts")
+      .select("id")
+      .eq("id", data.postId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (!targetPost) {
+      return { ok: false as const, error: "Kiriman sudah tidak tersedia." };
+    }
+
+    // SEC-023: Tulis laporan via supabaseAdmin agar priority=3 ('scam'/'harassment') terjaga
+    // dan pelaporan ulang tidak error 42501 serta tidak menimpa tiket yang sudah diputuskan.
     const priority = computeReportPriority(data.reason);
-    let { error } = await supabase.from("social_post_reports").upsert(
-      {
+    const { data: existingRep } = await supabaseAdmin
+      .from("social_post_reports")
+      .select("id, status")
+      .eq("post_id", data.postId)
+      .eq("reporter_id", userId)
+      .maybeSingle();
+
+    if (existingRep) {
+      if (existingRep.status !== "open") {
+        return { ok: true as const };
+      }
+      const { error: updErr } = await supabaseAdmin
+        .from("social_post_reports")
+        .update({ reason: data.reason, details: data.details, priority })
+        .eq("id", existingRep.id);
+      if (updErr) return { ok: false as const, error: "Laporan gagal diperbarui." };
+      return { ok: true as const };
+    }
+
+    let { error } = await supabaseAdmin.from("social_post_reports").insert({
+      post_id: data.postId,
+      reporter_id: userId,
+      reason: data.reason,
+      details: data.details,
+      status: "open",
+      priority,
+    });
+    if (error && isMissingV2ColumnError(error)) {
+      const retry = await supabaseAdmin.from("social_post_reports").insert({
         post_id: data.postId,
         reporter_id: userId,
         reason: data.reason,
         details: data.details,
-        status: "open",
-        priority,
-      },
-      { onConflict: "post_id,reporter_id" },
-    );
-    if (error && isMissingV2ColumnError(error)) {
-      const retry = await supabase.from("social_post_reports").upsert(
-        {
-          post_id: data.postId,
-          reporter_id: userId,
-          reason: data.reason,
-          details: data.details,
-        },
-        { onConflict: "post_id,reporter_id" },
-      );
+      });
       error = retry.error;
     }
     if (error) return { ok: false as const, error: "Laporan gagal dikirim." };
@@ -2420,7 +2695,7 @@ export const submitSocialVerificationRequest = createServerFn({ method: "POST" }
           .trim()
           .min(10, "Tautan bukti minimal 10 karakter.")
           .max(500)
-          .refine((u) => /^https?:\/\/[^/\s]+/i.test(u), "Tautan bukti harus diawali https://."),
+          .refine((u) => isStrictPublicHttpsUrl(u), "Tautan bukti harus berupa URL https:// publik yang valid."),
         note: z.string().trim().min(10, "Ceritakan singkat identitas/karya Anda (min. 10 karakter).").max(500),
       })
       .parse(data),
@@ -2436,6 +2711,8 @@ export const submitSocialVerificationRequest = createServerFn({ method: "POST" }
     const { checkSocialWriteGuard } = await import("./social-governance.server");
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
       action: "verify_request",
+      texts: [data.note],
+      freebieUrls: [data.evidenceUrl],
     });
     if (!guard.ok) return { ok: false as const, error: guard.error };
 

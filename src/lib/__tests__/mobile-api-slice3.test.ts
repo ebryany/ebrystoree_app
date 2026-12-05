@@ -203,11 +203,11 @@ describe("Mobile API v1 Slice 3 & FCM", () => {
   });
 
   it("registers and revokes mobile push token for authenticated user", async () => {
-    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const rpc = vi.fn().mockResolvedValue({ data: { ok: true }, error: null });
     const eqToken = vi.fn().mockResolvedValue({ error: null });
     const eqUser = vi.fn().mockReturnValue({ eq: eqToken });
     const update = vi.fn().mockReturnValue({ eq: eqUser });
-    const from = vi.fn().mockReturnValue({ upsert, update });
+    const from = vi.fn().mockReturnValue({ update });
 
     const reqPost = new Request("https://app.ebrystore.my.id/api/mobile/v1/devices/push-token", {
       method: "POST",
@@ -219,11 +219,17 @@ describe("Mobile API v1 Slice 3 & FCM", () => {
       }),
     });
     const resPost = await handleMobileV1Request(reqPost, {
-      requireAuth: async () => mockAuthContext({ from }),
+      requireAuth: async () => mockAuthContext({ rpc, from }),
       checkRateLimit: async () => null,
     });
     expect(resPost.status).toBe(200);
-    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith(
+      "register_user_push_token",
+      expect.objectContaining({
+        _token: "fcm_token_valid_length_1234567890",
+        _platform: "android",
+      }),
+    );
 
     const reqDel = new Request("https://app.ebrystore.my.id/api/mobile/v1/devices/push-token", {
       method: "DELETE",
@@ -231,7 +237,7 @@ describe("Mobile API v1 Slice 3 & FCM", () => {
       body: JSON.stringify({ token: "fcm_token_valid_length_1234567890" }),
     });
     const resDel = await handleMobileV1Request(reqDel, {
-      requireAuth: async () => mockAuthContext({ from }),
+      requireAuth: async () => mockAuthContext({ rpc, from }),
       checkRateLimit: async () => null,
     });
     expect(resDel.status).toBe(200);

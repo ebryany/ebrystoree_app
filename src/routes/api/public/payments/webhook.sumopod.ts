@@ -98,7 +98,10 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
         // Jalur kedua: top-up saldo (tidak memakai tabel payments/orders).
         if (!payment) {
           const topupHandled = await handleTopupEvent(parsed, raw);
-          if (topupHandled) return new Response("ok");
+          if (topupHandled === "unavailable") {
+            return new Response("upstream unavailable", { status: 503 });
+          }
+          if (topupHandled === "handled") return new Response("ok");
         }
 
         const eventId = `${parsed.data.payment_id}:${parsed.event_type}`;
@@ -285,7 +288,10 @@ async function insertEvent(row: {
  *
  * Mengembalikan true bila event memang milik top-up (sudah ditangani).
  */
-async function handleTopupEvent(parsed: ParsedWebhook, raw: string): Promise<boolean> {
+async function handleTopupEvent(
+  parsed: ParsedWebhook,
+  raw: string,
+): Promise<"handled" | "unavailable" | "not_found"> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const { data: byProviderId } = await supabaseAdmin
@@ -305,7 +311,7 @@ async function handleTopupEvent(parsed: ParsedWebhook, raw: string): Promise<boo
         .maybeSingle();
 
   const topup = byProviderId ?? byNumber;
-  if (!topup) return false;
+  if (!topup) return "not_found";
 
   const eventId = `${parsed.data.payment_id}:${parsed.event_type}`;
   const payloadHash = await hashPayload(raw);
@@ -322,29 +328,34 @@ async function handleTopupEvent(parsed: ParsedWebhook, raw: string): Promise<boo
 
   if (parsed.event_type !== "payment.completed") {
     await logEvent("rejected", `ignored topup event ${parsed.event_type}`);
-    return true;
+    return "handled";
   }
   if (topup.status === "paid") {
     await logEvent("duplicate", "topup already settled");
-    return true;
+    return "handled";
   }
   if (topup.status !== "waiting_payment") {
     await logEvent("failed", `topup status ${topup.status}`);
-    return true;
+    return "handled";
   }
   if (Number(parsed.data.amount) < Number(topup.amount)) {
     await logEvent("failed", "topup amount mismatch");
-    return true;
+    return "handled";
   }
 
   const sumopod = await import("@/lib/sumopod.server");
   const cfg = sumopod.sumopodConfig();
   if (cfg) {
     const detail = await sumopod.getPaymentStatus(cfg, parsed.data.payment_id);
-    const effectiveStatus = (detail?.status ?? parsed.data.status ?? "").toLowerCase();
+    // SEC-031: Fail-closed bila verifikasi server-to-server SumoPod gagal/null (sama seperti jalur order)
+    if (!detail || !detail.status) {
+      await logEvent("failed", "topup upstream status verification unavailable");
+      return "unavailable";
+    }
+    const effectiveStatus = detail.status.toLowerCase();
     if (!["completed", "paid", "success", "settled"].includes(effectiveStatus)) {
       await logEvent("failed", "topup unverified status");
-      return true;
+      return "handled";
     }
   }
 
@@ -355,5 +366,5 @@ async function handleTopupEvent(parsed: ParsedWebhook, raw: string): Promise<boo
     Number(parsed.data.amount),
   );
   await logEvent(settled.ok ? "processed" : "failed", settled.ok ? undefined : settled.error);
-  return true;
+  return "handled";
 }

@@ -11,7 +11,11 @@ import {
   recordHoneypotHit,
   recordHttpRequestTelemetry,
 } from "./lib/live-security-telemetry.server";
-import { computePortalHostRedirect, isIsolatedPortalHost } from "./lib/portal-domains";
+import {
+  computePortalHostRedirect,
+  isIsolatedPortalHost,
+  resolveCanonicalRequestHost,
+} from "./lib/portal-domains";
 import { generateRequestId } from "./lib/security-event.server";
 
 type ServerEntry = {
@@ -175,6 +179,8 @@ function applySecurityHeaders(
   if (isHtml) {
     headers.set("Content-Security-Policy", CSP);
     headers.set("X-Frame-Options", "SAMEORIGIN");
+    headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    headers.set("Cross-Origin-Resource-Policy", "same-origin");
     headers.set(
       "Permissions-Policy",
       "camera=(), microphone=(self), geolocation=(self), payment=(self), usb=(), interest-cohort=()",
@@ -204,10 +210,11 @@ export default {
     } catch {
       pathname = "/";
     }
-    const requestHost =
-      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
-      request.headers.get("host")?.trim() ||
-      urlHost;
+    const requestHost = resolveCanonicalRequestHost(
+      request.headers.get("host"),
+      request.headers.get("x-forwarded-host"),
+      urlHost,
+    );
 
     // 1. Gerbang blokir IP instan SOC (O(1) in-memory cache)
     if (checkBlockedIp(clientIp).blocked) {

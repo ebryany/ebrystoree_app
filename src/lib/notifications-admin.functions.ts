@@ -59,6 +59,16 @@ export const searchNotificationRecipients = createServerFn({ method: "POST" })
     }),
   );
 
+const ALLOWED_BROADCAST_TYPES = ["announcement", "promo", "system", "order_update"] as const;
+const ALLOWED_BROADCAST_LINKS = [
+  "announcement",
+  "promo",
+  "order",
+  "product",
+  "service",
+  "custom_order",
+] as const;
+
 /** Kirim notifikasi/pengumuman ke pengguna. Divalidasi ulang di database. */
 export const sendAdminNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -67,17 +77,28 @@ export const sendAdminNotification = createServerFn({ method: "POST" })
       .object({
         title: z.string().trim().min(3).max(120),
         message: z.string().trim().min(3).max(1000),
-        type: z.string().trim().min(2).max(40).default("announcement"),
+        type: z.enum(ALLOWED_BROADCAST_TYPES).default("announcement"),
         audience: z.enum(AUDIENCES).default("all"),
         role: z.string().trim().max(30).nullable().optional(),
         userIds: z.array(z.string().uuid()).max(200).optional(),
-        link: z.string().trim().max(200).nullable().optional(),
+        link: z.enum(ALLOWED_BROADCAST_LINKS).nullable().optional(),
       })
       .parse(d ?? {}),
   )
   .handler(async ({ context, data }) =>
     guard(context as Ctx, "notifications.broadcast", async () => {
-      const { data: result, error } = await (context as Ctx).supabase.rpc(
+      const ctx = context as Ctx;
+      const { enforceRateLimit } = await import("./rate-limit.server");
+      const limited = await enforceRateLimit(ctx.userId, "admin.broadcast");
+      if (limited) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          recipients: 0,
+          error: limited.error,
+        };
+      }
+      const { data: result, error } = await ctx.supabase.rpc(
         "admin_broadcast_notification",
         {
           _title: data.title,

@@ -62,42 +62,41 @@ export function trackEvent(event: EventName, path?: string): void {
     ...utmFromLocation(),
   });
 
-  try {
-    // Token sesi (bila ada) dipakai server HANYA untuk atribusi kampanye yang
-    // benar: menghubungkan kunjungan ke order milik orang yang sama. Pengunjung
-    // anonim tidak mengirim token, dan event-nya tetap tercatat.
-    let headers: Record<string, string> = { "Content-Type": "application/json" };
+  void (async () => {
     try {
-      const raw = window.localStorage.getItem("sb-wcxaheqnnsbhifpgiedk-auth-token");
-      if (raw) {
-        const parsed = JSON.parse(raw) as { access_token?: string };
-        if (parsed?.access_token) {
-          headers = { ...headers, Authorization: `Bearer ${parsed.access_token}` };
+      // Token sesi (bila ada) dipakai server HANYA untuk atribusi kampanye yang
+      // benar: menghubungkan kunjungan ke order milik orang yang sama. Pengunjung
+      // anonim tidak mengirim token, dan event-nya tetap tercatat.
+      let headers: Record<string, string> = { "Content-Type": "application/json" };
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data.session?.access_token;
+        if (accessToken) {
+          headers = { ...headers, Authorization: `Bearer ${accessToken}` };
         }
+      } catch {
+        /* tanpa token tetap dikirim */
       }
+
+      // sendBeacon tidak bisa mengirim header, jadi hanya dipakai saat anonim.
+      if (
+        !headers.Authorization &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.sendBeacon === "function"
+      ) {
+        navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }));
+        return;
+      }
+
+      await fetch(ENDPOINT, {
+        method: "POST",
+        headers,
+        body,
+        keepalive: true,
+      });
     } catch {
-      /* tanpa token tetap dikirim */
-    }
-
-    // sendBeacon tidak bisa mengirim header, jadi hanya dipakai saat anonim.
-    if (
-      !headers.Authorization &&
-      typeof navigator !== "undefined" &&
-      typeof navigator.sendBeacon === "function"
-    ) {
-      navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }));
-      return;
-    }
-
-    void fetch(ENDPOINT, {
-      method: "POST",
-      headers,
-      body,
-      keepalive: true,
-    }).catch(() => {
       /* analitik tidak boleh mengganggu halaman */
-    });
-  } catch {
-    /* analitik tidak boleh mengganggu halaman */
-  }
+    }
+  })();
 }

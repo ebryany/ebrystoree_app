@@ -671,13 +671,19 @@ export const getSocialReportDetailAdmin = createServerFn({ method: "GET" })
       let adminSignedVideoUrl: string | null = null;
       if (post?.video_url && String(post.video_url).startsWith("/api/public/social-reel/")) {
         const storagePath = String(post.video_url).slice("/api/public/social-reel/".length);
-        try {
-          const { data: signed } = await adminDb.storage
-            .from("social-reels")
-            .createSignedUrl(storagePath, 60);
-          adminSignedVideoUrl = signed?.signedUrl ? String(signed.signedUrl) : null;
-        } catch {
-          adminSignedVideoUrl = null;
+        // SEC-014: Validasi regex UUID ketat sebelum memanggil createSignedUrl
+        if (
+          !storagePath.includes("..") &&
+          /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|webm)$/i.test(storagePath)
+        ) {
+          try {
+            const { data: signed } = await adminDb.storage
+              .from("social-reels")
+              .createSignedUrl(storagePath, 60);
+            adminSignedVideoUrl = signed?.signedUrl ? String(signed.signedUrl) : null;
+          } catch {
+            adminSignedVideoUrl = null;
+          }
         }
       }
 
@@ -774,6 +780,15 @@ export const resolveSocialReportAdmin = createServerFn({ method: "POST" })
           .optional(),
         sanctionDurationHours: z.number().int().min(1).max(8760).nullable().optional(),
       })
+      .superRefine((val, ctx) => {
+        if (val.action === "remove_and_sanction" && !val.sanctionType) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["sanctionType"],
+            message: "Jenis sanksi wajib dipilih untuk tindakan hapus + sanksi.",
+          });
+        }
+      })
       .parse(data),
   )
   .handler(async ({ data, context }) =>
@@ -818,7 +833,7 @@ export const resolveSocialReportAdmin = createServerFn({ method: "POST" })
 
         const { data: post } = await adminDb
           .from("social_posts")
-          .select("id, author_id, deleted_at, body")
+          .select("id, author_id, deleted_at, body, media, video_poster_url")
           .eq("id", rep.post_id)
           .maybeSingle();
 
@@ -839,6 +854,33 @@ export const resolveSocialReportAdmin = createServerFn({ method: "POST" })
             await adminDb.from("social_posts").update({ deleted_at: nowIso }).eq("id", rep.post_id);
           }
 
+          // SEC-013: Bersihkan gambar thread pada bucket catalog-images/social/* saat moderasi takedown
+          const imgPathsToRemove: string[] = [];
+          const IMG_PREFIX = "/api/public/catalog-image/";
+          if (Array.isArray(post?.media)) {
+            for (const m of post.media as Array<{ url?: string }>) {
+              if (typeof m?.url === "string" && m.url.startsWith(`${IMG_PREFIX}social/`)) {
+                const rel = m.url.slice(IMG_PREFIX.length);
+                if (!rel.includes("..") && /^social\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|avif)$/i.test(rel)) {
+                  imgPathsToRemove.push(rel);
+                }
+              }
+            }
+          }
+          if (typeof post?.video_poster_url === "string" && post.video_poster_url.startsWith(`${IMG_PREFIX}social/`)) {
+            const rel = post.video_poster_url.slice(IMG_PREFIX.length);
+            if (!rel.includes("..") && /^social\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|avif)$/i.test(rel)) {
+              imgPathsToRemove.push(rel);
+            }
+          }
+          if (imgPathsToRemove.length) {
+            try {
+              await adminDb.storage.from("catalog-images").remove(Array.from(new Set(imgPathsToRemove)));
+            } catch {
+              /* non-blocking storage purge */
+            }
+          }
+
           if (post?.author_id) {
             await notifyUserSafe(adminDb, {
               recipientId: String(post.author_id),
@@ -855,13 +897,16 @@ export const resolveSocialReportAdmin = createServerFn({ method: "POST" })
           const expiresAt = data.sanctionDurationHours
             ? new Date(Date.now() + data.sanctionDurationHours * 3_600_000).toISOString()
             : null;
-          await adminDb.from("social_user_sanctions").insert({
+          const { error: sancErr } = await adminDb.from("social_user_sanctions").insert({
             user_id: String(post.author_id),
             sanction_type: data.sanctionType,
             reason: data.note,
             issued_by: ctx.userId,
             expires_at: expiresAt,
           });
+          if (sancErr) {
+            return { ok: false as const, error: "Kiriman diturunkan, namun sanksi gagal dicatat." };
+          }
         }
 
         // Resolve all open/reviewing reports targeting the same post atomically
@@ -1093,6 +1138,12 @@ export const reviewSocialVerificationAdmin = createServerFn({ method: "POST" })
 
         if (reqErr || !reqRow) {
           return { ok: false as const, error: "Pengajuan verifikasi tidak ditemukan." };
+        }
+        if (reqRow.status !== "pending" && reqRow.status !== "info_requested") {
+          return {
+            ok: false as const,
+            error: "Pengajuan verifikasi ini sudah diputuskan sebelumnya.",
+          };
         }
 
         const nowIso = new Date().toISOString();

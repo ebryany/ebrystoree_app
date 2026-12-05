@@ -28,6 +28,7 @@ import {
   SOCIAL_VERIFICATION_META,
   type SocialVerificationCategory,
 } from "@/lib/social-threads.shared";
+import { safeExternalHref } from "@/lib/utils";
 import { SocialCustomBadgeChips, SocialVerificationBadge } from "./social-verification-badge";
 
 const CATEGORY_OPTIONS: Array<{ value: SocialVerificationCategory; label: string }> = [
@@ -257,15 +258,21 @@ export function SocialVerificationRequestDialog({
                     Catatan Super Admin: {data.latestRequest.reviewNote}
                   </p>
                 ) : null}
-                <a
-                  href={data.latestRequest.evidenceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
-                >
-                  <ExternalLink className="size-3" aria-hidden="true" />
-                  <span className="truncate">{data.latestRequest.evidenceUrl}</span>
-                </a>
+                {safeExternalHref(data.latestRequest.evidenceUrl) ? (
+                  <a
+                    href={safeExternalHref(data.latestRequest.evidenceUrl)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                  >
+                    <ExternalLink className="size-3" aria-hidden="true" />
+                    <span className="truncate">{data.latestRequest.evidenceUrl}</span>
+                  </a>
+                ) : (
+                  <span className="mt-1.5 block truncate text-[11px] text-muted-foreground">
+                    {data.latestRequest.evidenceUrl}
+                  </span>
+                )}
               </div>
             ) : null}
 

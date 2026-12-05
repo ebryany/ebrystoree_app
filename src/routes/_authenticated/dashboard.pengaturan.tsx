@@ -42,7 +42,7 @@ import { Switch } from "@/components/ui/switch";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { formatRupiah } from "@/lib/format";
-import { checkPasswordBreach } from "@/lib/admin-auth.functions";
+import { adminPortalSignOut, changeMyPassword } from "@/lib/admin-auth.functions";
 import {
   getCustomerSummary,
   getMyCredit,
@@ -50,7 +50,12 @@ import {
   updateMyProfile,
 } from "@/lib/orders.functions";
 import { getPublicCreatorProfile, getSocialBootstrap } from "@/lib/social-threads.functions";
-import { cn, isRenderableImageUrl } from "@/lib/utils";
+import {
+  clearUserBrowserStorage,
+  cn,
+  isRenderableImageUrl,
+  toSafeUiErrorMessage,
+} from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/pengaturan")({
   head: () => ({
@@ -241,6 +246,7 @@ function ProfilSaya() {
 
   const [editing, setEditing] = useState<EditTarget>(null);
   const [draft, setDraft] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
 
@@ -275,31 +281,37 @@ function ProfilSaya() {
     onError: () => toast.error("Nama minimal 2 karakter dan nomor telepon harus valid."),
   });
 
-  const checkBreach = useServerFn(checkPasswordBreach);
+  const runChangePassword = useServerFn(changeMyPassword);
+  const runPortalSignOut = useServerFn(adminPortalSignOut);
   const passwordMutation = useMutation({
     mutationFn: async () => {
-      const breach = await checkBreach({ data: { password } });
-      if (!breach.ok) {
-        throw new Error(breach.error);
+      const res = await runChangePassword({
+        data: { currentPassword, newPassword: password },
+      });
+      if (!res.ok) {
+        throw new Error(res.error);
       }
-      if (breach.pwned) {
-        throw new Error(
-          breach.error ?? "Kata sandi terdeteksi dalam kebocoran data publik. Gunakan kata sandi lain.",
-        );
+      if (res.accessToken && res.refreshToken) {
+        await supabase.auth.setSession({
+          access_token: res.accessToken,
+          refresh_token: res.refreshToken,
+        });
       }
-      const { error: err } = await supabase.auth.updateUser({ password });
-      if (err) throw err;
     },
     onSuccess: () => {
+      setCurrentPassword("");
       setPassword("");
       setConfirm("");
       setEditing(null);
-      toast.success("Kata sandi diperbarui.");
+      toast.success("Kata sandi diperbarui. Sesi di perangkat lain telah dikeluarkan.");
     },
-    onError: (err: any) => toast.error(err?.message ?? "Kata sandi gagal diperbarui."),
+    onError: (err: unknown) =>
+      toast.error(toSafeUiErrorMessage(err, "Kata sandi gagal diperbarui.")),
   });
 
   async function handleSignOut() {
+    await runPortalSignOut({}).catch(() => {});
+    clearUserBrowserStorage();
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
@@ -308,6 +320,11 @@ function ProfilSaya() {
 
   function openEdit(target: Exclude<EditTarget, null>) {
     setDraft(target === "name" ? fullName : target === "phone" ? phone : "");
+    if (target === "password") {
+      setCurrentPassword("");
+      setPassword("");
+      setConfirm("");
+    }
     setEditing(target);
   }
 
@@ -575,7 +592,17 @@ function ProfilSaya() {
       ) : null}
 
       {/* Lembar edit dari bawah: satu bidang per lembar supaya fokus di HP. */}
-      <Sheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+      <Sheet
+        open={editing !== null}
+        onOpenChange={(o) => {
+          if (!o) {
+            setCurrentPassword("");
+            setPassword("");
+            setConfirm("");
+            setEditing(null);
+          }
+        }}
+      >
         <SheetContent
           side="bottom"
           className="mx-auto max-w-lg rounded-t-3xl pb-[max(1.5rem,env(safe-area-inset-bottom))]"
@@ -589,6 +616,7 @@ function ProfilSaya() {
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!currentPassword) return toast.error("Masukkan kata sandi saat ini.");
                 if (password.length < 8) return toast.error("Kata sandi minimal 8 karakter.");
                 if (password !== confirm) return toast.error("Konfirmasi kata sandi tidak sama.");
                 passwordMutation.mutate();
@@ -596,8 +624,22 @@ function ProfilSaya() {
             >
               <SheetHeader className="text-left">
                 <SheetTitle>Ubah kata sandi</SheetTitle>
-                <SheetDescription>Gunakan minimal 8 karakter yang unik.</SheetDescription>
+                <SheetDescription>
+                  Verifikasi kata sandi saat ini lalu masukkan kata sandi baru minimal 8 karakter.
+                </SheetDescription>
               </SheetHeader>
+              <div className="space-y-1.5">
+                <Label htmlFor="current-password">Kata sandi saat ini</Label>
+                <Input
+                  id="current-password"
+                  type="password"
+                  className="min-h-11"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="new-password">Kata sandi baru</Label>
                 <Input
@@ -607,6 +649,7 @@ function ProfilSaya() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="new-password"
+                  required
                 />
               </div>
               <div className="space-y-1.5">
@@ -618,6 +661,7 @@ function ProfilSaya() {
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   autoComplete="new-password"
+                  required
                 />
               </div>
               <Button

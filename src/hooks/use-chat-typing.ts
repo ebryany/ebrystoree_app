@@ -31,19 +31,26 @@ export function useChatTyping({
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const clearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSentRef = useRef(0);
+  // SEC-010: Jangan ekspos raw auth.users.id di Presence/Broadcast — gunakan kunci sesi buram per tab.
+  const opaqueClientKeyRef = useRef<string>(
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? `peer:${crypto.randomUUID()}`
+      : `peer:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+  );
 
   useEffect(() => {
     setPartnerActivity(null);
     setPartnerOnline(false);
     if (!enabled || !channel || !selfId) return;
+    const peerKey = opaqueClientKeyRef.current;
     const ch = supabase.channel(`chat-typing:${channel}`, {
-      config: { broadcast: { self: false }, presence: { key: selfId } },
+      config: { private: true, broadcast: { self: false }, presence: { key: peerKey } },
     });
     channelRef.current = ch;
 
     ch.on("broadcast" as any, { event: "typing" } as any, (payload: any) => {
-      const from = payload?.payload?.userId as string | undefined;
-      if (!from || from === selfId) return;
+      const from = payload?.payload?.peerKey as string | undefined;
+      if (!from || from === peerKey) return;
       const activity: PartnerActivity =
         payload?.payload?.activity === "recording"
           ? "recording"
@@ -58,7 +65,7 @@ export function useChatTyping({
     });
 
     ch.on("presence" as any, { event: "sync" } as any, () => {
-      const others = Object.keys(ch.presenceState()).filter((key) => key !== selfId);
+      const others = Object.keys(ch.presenceState()).filter((key) => key !== peerKey);
       setPartnerOnline(others.length > 0);
       if (!others.length) setPartnerActivity(null);
     });
@@ -90,9 +97,13 @@ export function useChatTyping({
       const now = Date.now();
       if (!force && now - lastSentRef.current < throttleMs) return;
       lastSentRef.current = now;
-      void ch.send({ type: "broadcast", event: "typing", payload: { userId: selfId, activity } });
+      void ch.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { peerKey: opaqueClientKeyRef.current, activity },
+      });
     },
-    [selfId, throttleMs],
+    [throttleMs],
   );
 
   const sendTyping = useCallback(() => sendActivity("typing"), [sendActivity]);

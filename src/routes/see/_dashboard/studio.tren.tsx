@@ -28,6 +28,7 @@ import {
   listPromoTrends,
   updatePromoTrendStatus,
 } from "@/lib/promo-studio.functions";
+import { safeExternalHref } from "@/lib/utils";
 import {
   PROMO_TREND_LIFECYCLE_LABELS,
   PROMO_TREND_PLATFORM_LABELS,
@@ -328,16 +329,18 @@ function PromoTrendsPage() {
                               Jadikan ide
                             </Link>
                           </Button>
-                          <Button asChild variant="ghost" size="icon" className="min-h-9 min-w-9">
-                            <a
-                              href={item.source_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`Buka referensi ${item.title}`}
-                            >
-                              <ExternalLink className="size-4" aria-hidden="true" />
-                            </a>
-                          </Button>
+                          {safeExternalHref(item.source_url) ? (
+                            <Button asChild variant="ghost" size="icon" className="min-h-9 min-w-9">
+                              <a
+                                href={safeExternalHref(item.source_url)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Buka referensi ${item.title}`}
+                              >
+                                <ExternalLink className="size-4" aria-hidden="true" />
+                              </a>
+                            </Button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

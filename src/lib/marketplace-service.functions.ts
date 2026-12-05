@@ -54,7 +54,8 @@ export const listMyMarketplaceServices = createServerFn({ method: "GET" })
   .validator((data: unknown) => pageSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as Ctx;
-    const { data: store, error: storeError } = await supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: store, error: storeError } = await (supabaseAdmin as any)
       .from("stores")
       .select("id, status")
       .eq("owner_id", userId)
@@ -135,7 +136,8 @@ export const prepareServiceMediaUpload = createServerFn({ method: "POST" })
     if (isVideo && data.sizeBytes > MARKETPLACE_SERVICE_VIDEO_MAX_BYTES)
       return { ok: false as const, error: "Ukuran video maksimal 25 MB." };
 
-    const { data: store } = await ctx.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: store } = await (supabaseAdmin as any)
       .from("stores")
       .select("id, status")
       .eq("owner_id", ctx.userId)
@@ -168,7 +170,6 @@ export const prepareServiceMediaUpload = createServerFn({ method: "POST" })
                 : "webm";
     const folder = data.listingId ?? `store/${store.id}`;
     const path = `service-media/${folder}/${crypto.randomUUID()}.${extension}`;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage
       .from("service-media")
       .createSignedUploadUrl(path);
@@ -579,7 +580,8 @@ export const prepareServiceDeliveryUpload = createServerFn({ method: "POST" })
     }
     const limited = await enforceRateLimit(ctx.userId, "order.create");
     if (limited) return { ok: false as const, error: limited.error };
-    const { data: store } = await ctx.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: store } = await (supabaseAdmin as any)
       .from("stores")
       .select("id, status")
       .eq("owner_id", ctx.userId)
@@ -622,7 +624,6 @@ export const prepareServiceDeliveryUpload = createServerFn({ method: "POST" })
                           ? "xls"
                           : "pptx";
     const path = `${data.orderId}/${crypto.randomUUID()}.${extension}`;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage
       .from("service-deliveries")
       .createSignedUploadUrl(path);

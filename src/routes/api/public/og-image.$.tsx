@@ -38,11 +38,13 @@ export const Route = createFileRoute("/api/public/og-image/$")({
           return new Response("Not found", { status: 404 });
         }
 
+        const isSocialPath = path.startsWith("social/");
         return new Response(new Uint8Array(output), {
           headers: {
             "Content-Type": "image/jpeg",
-            "Cache-Control": "public, max-age=604800",
+            "Cache-Control": isSocialPath ? "public, max-age=300, must-revalidate" : "public, max-age=604800",
             "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
           },
         });
       },

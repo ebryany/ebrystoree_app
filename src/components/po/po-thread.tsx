@@ -371,7 +371,9 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
                 onChange={(e) => setSenderName(e.target.value)}
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                Transfer DANA 087782462607 (FEBRYANUS TAMBING), lalu unggah bukti di bawah.
+                {data?.paymentInstruction
+                  ? `Transfer ${data.paymentInstruction.method} ${data.paymentInstruction.number} (${data.paymentInstruction.holder}), lalu unggah bukti di bawah.`
+                  : "Lakukan transfer sesuai instruksi pembayaran resmi dari tim Ebrystore, lalu unggah bukti di bawah."}
               </p>
             </div>
           ) : null}

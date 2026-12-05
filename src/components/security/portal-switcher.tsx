@@ -8,9 +8,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { createCrossPortalHandoff } from "@/lib/admin-auth.functions";
 import {
   PORTAL_HOSTS,
-  defaultPathForPortal,
   isProductionPortalHost,
+  isTrustedPortalHandoffUrl,
   normalizeHostname,
+  safeTargetPathForPortal,
   type InternalPortalKind,
 } from "@/lib/portal-domains";
 
@@ -26,7 +27,7 @@ export function usePortalSwitch() {
   const [switchingTo, setSwitchingTo] = useState<InternalPortalKind | null>(null);
 
   async function switchPortal(targetPortal: InternalPortalKind, targetPath?: string) {
-    const destPath = targetPath || defaultPathForPortal(targetPortal);
+    const destPath = safeTargetPathForPortal(targetPortal, targetPath);
     if (typeof window === "undefined") return;
 
     const currentHost = normalizeHostname(window.location.hostname);
@@ -54,8 +55,8 @@ export function usePortalSwitch() {
           refreshToken,
         },
       });
-      if (!res.ok) {
-        toast.error(res.error);
+      if (!res.ok || !isTrustedPortalHandoffUrl(res.handoffUrl)) {
+        toast.error(!res.ok ? res.error : "URL transisi portal tidak valid.");
         return;
       }
       window.location.assign(res.handoffUrl);

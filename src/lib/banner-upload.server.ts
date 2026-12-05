@@ -84,8 +84,20 @@ export async function persistCatalogImage(
       error: `Dimensi gambar maksimal ${MAX_DIMENSION} px per sisi dan ${MAX_PIXELS.toLocaleString("id-ID")} piksel.`,
     };
 
+  // SEC-011: Decode & re-encode ulang via sharp().rotate() agar metadata EXIF/GPS/IPTC/XMP
+  // serta trailing polyglot bytes terbuang penuh sebelum disimpan ke bucket Storage.
+  let sanitizedBytes: Buffer;
   try {
-    await sharp(bytes, { failOn: "error", limitInputPixels: MAX_PIXELS }).toBuffer();
+    const pipeline = sharp(bytes, { failOn: "error", limitInputPixels: MAX_PIXELS }).rotate();
+    if (sniffed === "jpeg") {
+      sanitizedBytes = await pipeline.jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+    } else if (sniffed === "png") {
+      sanitizedBytes = await pipeline.png({ compressionLevel: 8 }).toBuffer();
+    } else if (sniffed === "webp") {
+      sanitizedBytes = await pipeline.webp({ quality: 88 }).toBuffer();
+    } else {
+      sanitizedBytes = await pipeline.avif({ quality: 65 }).toBuffer();
+    }
   } catch {
     return { ok: false, error: "Gambar tidak dapat dibaca." };
   }
@@ -94,7 +106,7 @@ export async function persistCatalogImage(
   const path = `${pathPrefix}/${crypto.randomUUID()}.${ext}`;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const contentType = sniffed === "avif" ? "image/avif" : `image/${sniffed}`;
-  const { error } = await supabaseAdmin.storage.from("catalog-images").upload(path, bytes, {
+  const { error } = await supabaseAdmin.storage.from("catalog-images").upload(path, sanitizedBytes, {
     contentType,
     upsert: false,
   });

@@ -37,7 +37,7 @@ import {
   type SocialCustomBadge,
   type SocialVerificationTier,
 } from "@/lib/social-threads.shared";
-import { cn } from "@/lib/utils";
+import { cn, safeExternalHref } from "@/lib/utils";
 
 export const Route = createFileRoute("/see/as/socialadmin/verifikasi")({
   component: SocialAdminVerificationPage,
@@ -303,15 +303,21 @@ function SocialAdminVerificationPage() {
                       <span>Diajukan: {formatAdminDateTime(req.createdAt)}</span>
                     </div>
 
-                    <a
-                      href={req.evidenceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 break-all text-xs font-medium text-primary hover:underline"
-                    >
-                      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{req.evidenceUrl}</span>
-                    </a>
+                    {safeExternalHref(req.evidenceUrl) ? (
+                      <a
+                        href={safeExternalHref(req.evidenceUrl)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 break-all text-xs font-medium text-primary hover:underline"
+                      >
+                        <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span>{req.evidenceUrl}</span>
+                      </a>
+                    ) : (
+                      <span className="block break-all text-xs text-muted-foreground">
+                        {req.evidenceUrl}
+                      </span>
+                    )}
                   </div>
 
                   {req.status === "pending" || req.status === "info_requested" ? (

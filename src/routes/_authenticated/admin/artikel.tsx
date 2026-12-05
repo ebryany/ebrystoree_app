@@ -242,7 +242,12 @@ function AdminArtikel() {
                       <div className="flex justify-end gap-1">
                         {item.status === "published" ? (
                           <Button asChild size="icon" variant="ghost" className="min-h-10 min-w-10" title="Lihat publik">
-                            <Link to="/artikel/$slug" params={{ slug: item.slug }} target="_blank">
+                            <Link
+                              to="/artikel/$slug"
+                              params={{ slug: item.slug }}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
                               <ExternalLink className="size-4" aria-hidden="true" />
                             </Link>
                           </Button>

@@ -474,8 +474,9 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
       const sellersSeen = seenAt("sellers");
       const sellersPromise = can("sellers.view")
         ? Promise.all([
-            (() => {
-              let q = sb
+            (async () => {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              let q = (supabaseAdmin as any)
                 .from("stores")
                 .select("id")
                 .eq("is_platform", false)

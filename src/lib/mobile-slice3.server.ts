@@ -223,7 +223,7 @@ const articlesQuerySchema = z
 
 async function checkUserRate(
   userId: string,
-  bucket: "order.create" | "topup.create" | "payment.proof" | "qris.check",
+  bucket: "order.create" | "topup.create" | "payment.proof" | "qris.check" | "push.token",
 ) {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
   return enforceRateLimit(userId, bucket);
@@ -521,8 +521,12 @@ export async function handleMobileSlice3Route(
     const auth = await h.requireAuth(request);
     if (!auth.ok) return h.err(auth.code, auth.message, auth.status);
 
+    const limited = await checkUserRate(auth.context.userId, "push.token");
+    if (limited) return h.err("RATE_LIMITED", limited.error, 429);
+
     const sb = auth.context.supabase as unknown as {
       from: (table: string) => any;
+      rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: any; error: any }>;
     };
 
     if (method === "POST") {
@@ -531,20 +535,72 @@ export async function handleMobileSlice3Route(
       const parsed = pushTokenRegisterSchema.safeParse(bodyRes.body);
       if (!parsed.success) return h.err("INVALID_INPUT", "Token perangkat tidak valid.", 400);
 
-      const { error } = await sb.from("user_push_tokens").upsert(
-        {
-          user_id: auth.context.userId,
-          token: parsed.data.token,
-          platform: parsed.data.platform,
-          app_version: parsed.data.appVersion ?? null,
-          device_label: parsed.data.deviceLabel ?? null,
-          last_seen_at: new Date().toISOString(),
-          revoked_at: null,
-        },
-        { onConflict: "user_id,token" },
-      );
-      if (error) {
-        if (error.code === "42P01") {
+      // SEC-016: Gunakan RPC single-owner + cap 10 token/user (dengan fallback server-side supabaseAdmin)
+      const rpcRes = await sb.rpc("register_user_push_token", {
+        _token: parsed.data.token,
+        _platform: parsed.data.platform,
+        _app_version: parsed.data.appVersion ?? null,
+        _device_label: parsed.data.deviceLabel ?? null,
+      });
+
+      if (rpcRes?.error) {
+        const code = String(rpcRes.error.code ?? "");
+        const msg = String(rpcRes.error.message ?? "");
+        if (code === "42883" || msg.includes("register_user_push_token")) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const admin = supabaseAdmin as unknown as { from: (t: string) => any };
+          const nowIso = new Date().toISOString();
+          await admin
+            .from("user_push_tokens")
+            .update({ revoked_at: nowIso })
+            .eq("token", parsed.data.token)
+            .neq("user_id", auth.context.userId)
+            .is("revoked_at", null);
+
+          const { error: upsertErr } = await admin.from("user_push_tokens").upsert(
+            {
+              user_id: auth.context.userId,
+              token: parsed.data.token,
+              platform: parsed.data.platform,
+              app_version: parsed.data.appVersion ?? null,
+              device_label: parsed.data.deviceLabel ?? null,
+              last_seen_at: nowIso,
+              revoked_at: null,
+            },
+            { onConflict: "user_id,token" },
+          );
+          if (upsertErr) {
+            if (upsertErr.code === "42P01") {
+              return h.err(
+                "PUSH_MIGRATION_PENDING",
+                "Layanan notifikasi perangkat sedang disiapkan di server.",
+                503,
+              );
+            }
+            return h.err("PUSH_TOKEN_FAILED", "Gagal mendaftarkan token notifikasi.", 503);
+          }
+
+          // Batasi maksimal 10 token aktif per user
+          const { data: activeRows } = await admin
+            .from("user_push_tokens")
+            .select("id")
+            .eq("user_id", auth.context.userId)
+            .is("revoked_at", null)
+            .order("last_seen_at", { ascending: false })
+            .range(10, 100);
+          const staleIds = ((activeRows ?? []) as Array<{ id?: string }>)
+            .map((r) => r.id)
+            .filter(Boolean);
+          if (staleIds.length > 0) {
+            await admin
+              .from("user_push_tokens")
+              .update({ revoked_at: nowIso })
+              .in("id", staleIds);
+          }
+          return h.ok({ registered: true });
+        }
+
+        if (code === "42P01") {
           return h.err(
             "PUSH_MIGRATION_PENDING",
             "Layanan notifikasi perangkat sedang disiapkan di server.",

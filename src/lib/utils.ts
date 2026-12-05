@@ -19,6 +19,74 @@ export function isHttpUrl(value: string): boolean {
 }
 
 /**
+ * Mengembalikan URL eksternal http/https yang aman untuk `<a href>`, atau `null`
+ * jika skema/format tidak valid (`javascript:`, `data:`, karakter kontrol, kredensial di URL).
+ */
+export function safeExternalHref(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || /[\p{Cc}]/u.test(trimmed)) return null;
+  return isHttpUrl(trimmed) ? trimmed : null;
+}
+
+const INTERNAL_ERROR_PATTERN =
+  /(postgrest|pgrst\d*|postgres|supabase|sqlstate|syntax error|duplicate key|violates|relation\s+"|column\s+"|permission denied|jwt|bearer|token|econn|etimedout|enotfound|fetch failed|networkerror|unexpected token|cannot read|undefined is not|typeerror|referenceerror|rangeerror|status\s+[45]\d\d|https?:\/\/|\n\s*at\s)/i;
+
+/**
+ * Saring pesan galat mentah dari SDK/jaringan sebelum ditampilkan ke toast/UI
+ * agar detail internal server atau stack trace tidak bocor ke pengguna.
+ */
+export function toSafeUiErrorMessage(error: unknown, fallback: string): string {
+  const raw =
+    typeof error === "string"
+      ? error
+      : error instanceof Error
+        ? error.message
+        : typeof (error as { message?: unknown } | null)?.message === "string"
+          ? String((error as { message: string }).message)
+          : "";
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.length > 180 || INTERNAL_ERROR_PATTERN.test(cleaned)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
+const USER_SCOPED_STORAGE_PREFIXES = [
+  "ebrystore.chat.pins.",
+  "ebrystore.chat.draft.",
+  "ebrystore.chat.outbox.",
+  "ebry:jasa-req:",
+  "ebry:recently-viewed",
+  "ebry:last-auth-method",
+  "ebrystore.checkout.",
+];
+
+/**
+ * Bersihkan data pribadi sementara (draft chat/checkout, antrean offline, pin chat, riwayat)
+ * dari `localStorage` dan `sessionStorage` saat pengguna keluar agar perangkat bersama tetap aman.
+ */
+export function clearUserBrowserStorage(): void {
+  if (typeof window === "undefined") return;
+  for (const store of [window.localStorage, window.sessionStorage]) {
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < store.length; i += 1) {
+        const key = store.key(i);
+        if (key && USER_SCOPED_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+          toRemove.push(key);
+        }
+      }
+      for (const key of toRemove) {
+        store.removeItem(key);
+      }
+    } catch {
+      /* abaikan bila browser membatasi akses storage */
+    }
+  }
+}
+
+/**
  * Kata kunci aman untuk filter PostgREST `.or(...ilike...)`. Koma, titik,
  * kurung, dan kutip bisa menambah klausa filter; `%`/`_` adalah wildcard LIKE.
  */

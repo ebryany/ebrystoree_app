@@ -110,22 +110,29 @@ async function fetchActiveTokensForUsers(
   userIds: string[],
 ): Promise<DeviceTokenRow[]> {
   if (userIds.length === 0) return [];
-  const withPrefs = await admin
+  const maxRows = Math.min(200, Math.max(10, userIds.length * 10));
+  const baseQuery = admin
     .from("user_push_tokens")
     .select("id, user_id, token, platform, push_preferences")
     .in("user_id", userIds)
     .is("revoked_at", null);
+  const withPrefs = await (typeof baseQuery?.order === "function"
+    ? baseQuery.order("last_seen_at", { ascending: false }).limit(maxRows)
+    : baseQuery);
 
-  if (!withPrefs.error && Array.isArray(withPrefs.data)) {
-    return withPrefs.data as DeviceTokenRow[];
+  if (!withPrefs?.error && Array.isArray(withPrefs?.data)) {
+    return (withPrefs.data as DeviceTokenRow[]).slice(0, maxRows);
   }
   // Backward-compatible fallback if push_preferences column has not been migrated yet.
-  const fallback = await admin
+  const fbQuery = admin
     .from("user_push_tokens")
     .select("id, user_id, token, platform")
     .in("user_id", userIds)
     .is("revoked_at", null);
-  return Array.isArray(fallback.data) ? (fallback.data as DeviceTokenRow[]) : [];
+  const fallback = await (typeof fbQuery?.order === "function"
+    ? fbQuery.order("last_seen_at", { ascending: false }).limit(maxRows)
+    : fbQuery);
+  return Array.isArray(fallback?.data) ? (fallback.data as DeviceTokenRow[]).slice(0, maxRows) : [];
 }
 
 async function recordDispatchLog(

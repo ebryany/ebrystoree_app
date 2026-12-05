@@ -70,7 +70,7 @@ import {
   type ThreadPostItem,
   type ThreadReportReason,
 } from "@/lib/social-threads.shared";
-import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
+import { cn, isRenderableImageUrl, optimizedMediaUrl, safeExternalHref } from "@/lib/utils";
 import { ThreadCommerceCard } from "./thread-commerce-card";
 import { InlineReelPreview } from "./threads-reels";
 import { threadsOnlineRing, useThreadsOnlineAvatar } from "./threads-online";
@@ -433,9 +433,9 @@ function ThreadFreebieCard({
         </div>
       </div>
 
-      {unlocked && url ? (
+      {unlocked && safeExternalHref(url) ? (
         <a
-          href={url}
+          href={safeExternalHref(url)!}
           target="_blank"
           rel="noopener noreferrer"
           className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -443,6 +443,8 @@ function ThreadFreebieCard({
           <span>Buka</span>
           <ExternalLink className="size-3.5" aria-hidden="true" />
         </a>
+      ) : unlocked ? (
+        <span className="text-xs font-medium text-muted-foreground">Tautan tidak valid</span>
       ) : readOnly ? (
         <Link
           to="/auth"
@@ -799,64 +801,64 @@ export const ThreadCard = memo(function ThreadCard({
                     <MoreHorizontal className="size-[18px]" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
-                    <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl"
-                      onSelect={() => actions.onBookmark(post)}
-                    >
-                      <Bookmark className="size-4" />
-                      {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl"
-                      onSelect={handleShareClick}
-                    >
-                      <Copy className="size-4" /> Bagikan / Kartu PNG
-                    </DropdownMenuItem>
+                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
+                  <DropdownMenuItem
+                    className="min-h-10 gap-2.5 rounded-xl"
+                    onSelect={() => actions.onBookmark(post)}
+                  >
+                    <Bookmark className="size-4" />
+                    {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-10 gap-2.5 rounded-xl"
+                    onSelect={handleShareClick}
+                  >
+                    <Copy className="size-4" /> Bagikan / Kartu PNG
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                    <Link to="/u/$handle" params={{ handle: post.author.handle }}>
+                      <UserCheck className="size-4" /> Profil @{post.author.handle}
+                    </Link>
+                  </DropdownMenuItem>
+                  {post.author.verifiedStore ? (
                     <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                      <Link to="/u/$handle" params={{ handle: post.author.handle }}>
-                        <UserCheck className="size-4" /> Profil @{post.author.handle}
+                      <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
+                        <Store className="size-4" /> Kunjungi toko
                       </Link>
                     </DropdownMenuItem>
-                    {post.author.verifiedStore ? (
-                      <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                        <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
-                          <Store className="size-4" /> Kunjungi toko
-                        </Link>
-                      </DropdownMenuItem>
-                    ) : null}
-                    {!post.author.isSelf ? (
-                      <DropdownMenuItem
-                        className="min-h-10 gap-2.5 rounded-xl"
-                        onSelect={() => actions.onFollow(post.author.id)}
-                      >
-                        {post.author.isFollowedByMe ? (
-                          <>
-                            <UserCheck className="size-4" /> Berhenti mengikuti
-                          </>
-                        ) : (
-                          <>
-                            <UserPlus className="size-4" /> Ikuti @{post.author.handle}
-                          </>
-                        )}
-                      </DropdownMenuItem>
-                    ) : null}
-                    <DropdownMenuSeparator />
-                    {post.author.isSelf ? (
-                      <DropdownMenuItem
-                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
-                        onSelect={() => setConfirmDeleteOpen(true)}
-                      >
-                        <Trash2 className="size-4" /> Hapus utas
-                      </DropdownMenuItem>
-                    ) : actions.onReport ? (
-                      <DropdownMenuItem
-                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
-                        onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
-                      >
-                        <Flag className="size-4" /> Laporkan utas
-                      </DropdownMenuItem>
-                    ) : null}
+                  ) : null}
+                  {!post.author.isSelf ? (
+                    <DropdownMenuItem
+                      className="min-h-10 gap-2.5 rounded-xl"
+                      onSelect={() => actions.onFollow(post.author.id)}
+                    >
+                      {post.author.isFollowedByMe ? (
+                        <>
+                          <UserCheck className="size-4" /> Berhenti mengikuti
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="size-4" /> Ikuti @{post.author.handle}
+                        </>
+                      )}
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuSeparator />
+                  {post.author.isSelf ? (
+                    <DropdownMenuItem
+                      className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                      onSelect={() => setConfirmDeleteOpen(true)}
+                    >
+                      <Trash2 className="size-4" /> Hapus utas
+                    </DropdownMenuItem>
+                  ) : actions.onReport ? (
+                    <DropdownMenuItem
+                      className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                      onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
+                    >
+                      <Flag className="size-4" /> Laporkan utas
+                    </DropdownMenuItem>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}

@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 
 import { Button } from "@/components/ui/button";
 import { formatRupiah } from "@/lib/format";
+import { safeExternalHref } from "@/lib/utils";
 import {
   checkQrisPayment,
   checkSennpayyPayment,
@@ -242,9 +243,13 @@ export function QrisPayment({
                   ? "Selesaikan pembayaran melalui halaman checkout SennPayy."
                   : "Gambar QRIS belum tersedia."}
               </span>
-              {isSennpayy && qris.payUrl ? (
+              {isSennpayy && safeExternalHref(qris.payUrl) ? (
                 <Button size="sm" asChild>
-                  <a href={qris.payUrl} target="_blank" rel="noreferrer">
+                  <a
+                    href={safeExternalHref(qris.payUrl)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     <ExternalLink className="mr-1.5 h-4 w-4" />
                     Buka halaman bayar
                   </a>
@@ -313,9 +318,13 @@ export function QrisPayment({
                 Salin kode QRIS
               </Button>
             ) : null}
-            {qris?.payUrl && !expired ? (
+            {safeExternalHref(qris?.payUrl) && !expired ? (
               <Button size="sm" variant="ghost" asChild>
-                <a href={qris.payUrl} target="_blank" rel="noreferrer">
+                <a
+                  href={safeExternalHref(qris?.payUrl)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <ExternalLink className="mr-1.5 h-4 w-4" />
                   Halaman pembayaran
                 </a>

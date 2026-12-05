@@ -11,7 +11,21 @@ import { getPublicCreatorProfile } from "@/lib/social-threads.functions";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
-    return getPublicCreatorProfile({ data: { handle: params.handle } });
+    const clean = (params.handle ?? "").trim().replace(/^@+/, "");
+    if (!/^[a-zA-Z0-9._-]{2,40}$/.test(clean)) {
+      return {
+        creator: null,
+        threads: [],
+        replies: [],
+        reels: [],
+        products: [],
+        services: [],
+        bannerUrl: null,
+        bannerPosition: 50,
+        isAuthenticated: false,
+      };
+    }
+    return getPublicCreatorProfile({ data: { handle: clean } });
   },
   head: ({ loaderData, params }) => {
     const creator = loaderData?.creator;

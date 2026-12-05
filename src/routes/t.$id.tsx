@@ -13,6 +13,15 @@ import type { SocialMediaItem, ThreadPostItem } from "@/lib/social-threads.share
 
 export const Route = createFileRoute("/t/$id")({
   loader: async ({ params }) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.id ?? "")) {
+      return {
+        setupRequired: false as const,
+        ancestors: [],
+        post: null,
+        replies: [],
+        isAuthenticated: false,
+      };
+    }
     return getPublicThread({ data: { id: params.id } });
   },
   head: ({ loaderData }) => {

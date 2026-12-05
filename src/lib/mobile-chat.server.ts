@@ -30,28 +30,37 @@ const MESSAGE_FIELDS_RICH =
 const MESSAGE_FIELDS_BASE =
   "id, sender_id, sender_role, body, is_system, created_at, attachment";
 
-const openThreadSchema = z.object({
-  productId: z.string().uuid().optional(),
-  serviceId: z.string().uuid().optional(),
-  storeId: z.string().uuid().optional(),
-  subject: z.string().trim().min(2).max(160).optional(),
-  initialMessage: z.string().trim().min(1).max(2000).optional(),
-});
+const ISO_CURSOR_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
-const sendMessageSchema = z.object({
-  body: z.string().trim().min(1, "Pesan tidak boleh kosong.").max(2000),
-  replyToId: z.string().uuid().nullable().optional(),
-});
+const openThreadSchema = z
+  .object({
+    productId: z.string().uuid().optional(),
+    serviceId: z.string().uuid().optional(),
+    storeId: z.string().uuid().optional(),
+    subject: z.string().trim().min(2).max(160).optional(),
+    initialMessage: z.string().trim().min(1).max(2000).optional(),
+  })
+  .strict()
+  .refine((d) => !(d.productId && d.serviceId), "Pilih salah satu: produk atau jasa.");
 
-const pushPreferencesSchema = z.object({
-  orders: z.boolean().optional(),
-  payments: z.boolean().optional(),
-  chat: z.boolean().optional(),
-  wallet: z.boolean().optional(),
-  store: z.boolean().optional(),
-  promo: z.boolean().optional(),
-  muted: z.boolean().optional(),
-});
+const sendMessageSchema = z
+  .object({
+    body: z.string().trim().min(1, "Pesan tidak boleh kosong.").max(2000),
+    replyToId: z.string().uuid().nullable().optional(),
+  })
+  .strict();
+
+const pushPreferencesSchema = z
+  .object({
+    orders: z.boolean().optional(),
+    payments: z.boolean().optional(),
+    chat: z.boolean().optional(),
+    wallet: z.boolean().optional(),
+    store: z.boolean().optional(),
+    promo: z.boolean().optional(),
+    muted: z.boolean().optional(),
+  })
+  .strict();
 
 function isMissingColumnOrTable(error: unknown): boolean {
   const err = error as { code?: string; message?: string } | null;
@@ -127,10 +136,13 @@ async function markThreadRead(
   const nowIso = new Date().toISOString();
   const isOwner = inquiry.user_id === userId;
   const isSeller = Boolean(!isOwner && inquiry.store_id && myStoreId && inquiry.store_id === myStoreId);
-  if (isOwner) {
-    await sb.from("product_inquiries").update({ customer_read_at: nowIso }).eq("id", inquiry.id);
-  } else if (isSeller) {
-    await sb.from("product_inquiries").update({ merchant_read_at: nowIso }).eq("id", inquiry.id);
+  if (isOwner || isSeller) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as { from: (t: string) => any };
+    await admin
+      .from("product_inquiries")
+      .update(isOwner ? { customer_read_at: nowIso } : { merchant_read_at: nowIso })
+      .eq("id", inquiry.id);
   }
   // Clear matching bell notification for this thread so badge stays accurate.
   await sb
@@ -173,7 +185,9 @@ export async function handleMobileChatRoute(
       return h.ok({ preferences: normalizePushPreferences(latest), migrationPending: false });
     }
 
-    if (method === "PUT" || method === "PATCH") {
+    if (method === "PATCH") {
+      const limited = await enforceRateLimit(auth.context.userId, "chat.action");
+      if (limited) return h.err("RATE_LIMITED", limited.error, 429);
       const bodyRes = await h.readJsonBody(request);
       if (!bodyRes.ok) return bodyRes.response;
       const parsed = pushPreferencesSchema.safeParse(bodyRes.body);
@@ -340,6 +354,8 @@ export async function handleMobileChatRoute(
           .from("digital_products")
           .select("id, name, store_id")
           .eq("id", data.productId)
+          .eq("status", "published")
+          .is("deleted_at", null)
           .maybeSingle();
         if (!prod) return h.err("NOT_FOUND", "Produk tidak ditemukan.", 404);
         storeId = (prod.store_id as string | null) ?? null;
@@ -349,6 +365,7 @@ export async function handleMobileChatRoute(
           .from("marketplace_services")
           .select("id, name, store_id")
           .eq("id", data.serviceId)
+          .eq("status", "approved")
           .maybeSingle();
         if (!svc) return h.err("NOT_FOUND", "Jasa tidak ditemukan.", 404);
         storeId = (svc.store_id as string | null) ?? null;
@@ -398,8 +415,10 @@ export async function handleMobileChatRoute(
 
       let threadId = existing?.id ?? null;
       let created = false;
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const adminDb = supabaseAdmin as unknown as { from: (t: string) => any };
       if (!threadId) {
-        const { data: inserted, error: insErr } = await sb
+        const { data: inserted, error: insErr } = await adminDb
           .from("product_inquiries")
           .insert({
             user_id: userId,
@@ -418,12 +437,13 @@ export async function handleMobileChatRoute(
       }
 
       if (data.initialMessage) {
-        const { data: msgRow, error: msgErr } = await sb
+        const { data: msgRow, error: msgErr } = await adminDb
           .from("product_inquiry_messages")
           .insert({
             inquiry_id: threadId,
             sender_id: userId,
             sender_role: "customer",
+            is_system: false,
             body: data.initialMessage,
           })
           .select("id, inquiry_id, sender_id, sender_role, body, created_at")
@@ -470,7 +490,11 @@ export async function handleMobileChatRoute(
 
     // GET /api/mobile/v1/chats/:id
     if (!subAction && method === "GET") {
-      const before = url.searchParams.get("before")?.trim() || undefined;
+      const rawBefore = url.searchParams.get("before")?.trim() || undefined;
+      if (rawBefore && !ISO_CURSOR_RE.test(rawBefore)) {
+        return h.err("INVALID_INPUT", "Format kursor waktu tidak valid.", 400);
+      }
+      const before = rawBefore;
       const peek = url.searchParams.get("peek") === "1";
 
       const queryMsgs = async (fields: string) => {
@@ -611,16 +635,22 @@ export async function handleMobileChatRoute(
         validReplyToId = String(targetMsg.id);
       }
 
-      const senderRole = isOwner ? "customer" : isSeller ? "seller" : "staff";
+      if (!isOwner && !isSeller) {
+        return h.err("FORBIDDEN", "Akses ditolak.", 403);
+      }
+      const senderRole = isOwner ? "customer" : "seller";
       const insertPayload: Record<string, unknown> = {
         inquiry_id: threadId,
         sender_id: userId,
         sender_role: senderRole,
+        is_system: false,
         body: parsed.data.body,
         ...(validReplyToId ? { reply_to_id: validReplyToId } : {}),
       };
 
-      let insRes = await sb
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const adminDb = supabaseAdmin as unknown as { from: (t: string) => any };
+      let insRes = await adminDb
         .from("product_inquiry_messages")
         .insert(insertPayload)
         .select("id, inquiry_id, sender_id, sender_role, body, is_system, created_at")
@@ -628,7 +658,7 @@ export async function handleMobileChatRoute(
 
       if (insRes.error && validReplyToId && isMissingColumnOrTable(insRes.error)) {
         const { reply_to_id: _drop, ...fallback } = insertPayload;
-        insRes = await sb
+        insRes = await adminDb
           .from("product_inquiry_messages")
           .insert(fallback)
           .select("id, inquiry_id, sender_id, sender_role, body, is_system, created_at")

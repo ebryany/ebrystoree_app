@@ -44,12 +44,15 @@ export const Route = createFileRoute("/api/public/catalog-image/$")({
           request?.url,
         );
 
+        const isSocialPath = path.startsWith("social/");
         return new Response(optimized.body, {
           headers: {
             "Content-Type": optimized.contentType,
-            "Cache-Control": optimized.fallback
-              ? "public, max-age=60"
-              : "public, max-age=31536000, immutable",
+            "Cache-Control": isSocialPath
+              ? "public, max-age=300, must-revalidate"
+              : optimized.fallback
+                ? "public, max-age=60"
+                : "public, max-age=31536000, immutable",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; sandbox",
           },

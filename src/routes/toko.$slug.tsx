@@ -212,12 +212,12 @@ function Storefront() {
   const visibleProducts = useMemo(() => {
     const filtered = term
       ? products.filter(
-          (item: any) =>
-            String(item.name).toLowerCase().includes(term) ||
-            String(item.short_description ?? "")
-              .toLowerCase()
-              .includes(term),
-        )
+        (item: any) =>
+          String(item.name).toLowerCase().includes(term) ||
+          String(item.short_description ?? "")
+            .toLowerCase()
+            .includes(term),
+      )
       : products;
     const sorted = [...filtered];
     if (sort === "price_asc") sorted.sort((a, b) => priceOf(a) - priceOf(b));
@@ -258,7 +258,9 @@ function Storefront() {
       .charAt(0)
       .toUpperCase() || "?";
   const whatsapp = typeof store.contact_phone === "string" ? store.contact_phone.trim() : "";
-  const whatsappHref = whatsapp ? `https://wa.me/${whatsapp.replace(/[^\d]/g, "")}` : null;
+  const waDigits = whatsapp.replace(/[^\d]/g, "").replace(/^0(?=\d{8,14}$)/, "62");
+  const whatsappHref =
+    waDigits.length >= 9 && waDigits.length <= 15 ? `https://wa.me/${waDigits}` : null;
   const hasAnyListing = products.length > 0 || services.length > 0;
   const isFiltered = Boolean(term);
   const noResult = isFiltered && visibleProducts.length === 0 && visibleServices.length === 0;

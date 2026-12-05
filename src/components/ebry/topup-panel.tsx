@@ -7,6 +7,7 @@ import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatRupiah } from "@/lib/format";
+import { safeExternalHref } from "@/lib/utils";
 import { checkCreditTopup, createCreditTopup } from "@/lib/credit-topup.functions";
 import {
   createManualTopup,
@@ -387,9 +388,13 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
                   ? "Selesaikan pembayaran melalui halaman checkout."
                   : "Gambar QRIS belum tersedia."}
               </span>
-              {qris.payUrl ? (
+              {safeExternalHref(qris.payUrl) ? (
                 <Button size="sm" asChild>
-                  <a href={qris.payUrl} target="_blank" rel="noreferrer">
+                  <a
+                    href={safeExternalHref(qris.payUrl)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden="true" />
                     Buka halaman bayar
                   </a>
@@ -480,9 +485,13 @@ export function TopupPanel({ onPaid }: { onPaid: () => void | Promise<void> }) {
                 Salin kode QRIS
               </Button>
             ) : null}
-            {!expired ? (
+            {!expired && safeExternalHref(qris.payUrl) ? (
               <Button size="sm" variant="ghost" asChild>
-                <a href={qris.payUrl} target="_blank" rel="noreferrer">
+                <a
+                  href={safeExternalHref(qris.payUrl)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden="true" />
                   Halaman pembayaran
                 </a>

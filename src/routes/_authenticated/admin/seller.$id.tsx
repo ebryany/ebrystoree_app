@@ -416,7 +416,12 @@ function AdminSellerDetail() {
             <SellerNotificationCenter />
             {store.status === "active" ? (
               <Button asChild variant="outline" size="sm" className="min-h-11">
-                <Link to="/toko/$slug" params={{ slug: store.slug }} target="_blank">
+                <Link
+                  to="/toko/$slug"
+                  params={{ slug: store.slug }}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <ExternalLink className="size-3.5" aria-hidden="true" />
                   Lihat toko
                 </Link>

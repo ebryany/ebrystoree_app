@@ -923,8 +923,9 @@ export const updateMyAvatar = createServerFn({ method: "POST" })
           .string()
           .trim()
           .max(300)
+          .refine((v) => !v.includes(".."), "URL avatar tidak valid")
           .regex(
-            /^\/api\/public\/avatar\/[A-Za-z0-9/_-]+\.[A-Za-z0-9]{2,5}$/,
+            /^\/api\/public\/avatar\/[A-Za-z0-9/_-]+\.(?:png|jpe?g|webp|avif|gif)$/i,
             "URL avatar tidak valid",
           )
           .or(z.literal("")),

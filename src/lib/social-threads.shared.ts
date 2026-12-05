@@ -153,23 +153,52 @@ export function resolveEffectiveVerificationTier(
   return tier;
 }
 
-/** Parse normalized lowercase hostname from an http(s) URL. */
+/** Parse normalized lowercase hostname from an http(s) URL (strips trailing FQDN dots). */
 export function extractUrlHostname(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl.trim());
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    return parsed.hostname.toLowerCase().replace(/^www\./, "") || null;
+    return parsed.hostname.toLowerCase().replace(/^www\./, "").replace(/\.+$/, "") || null;
   } catch {
     return null;
   }
 }
 
-/** Check if a hostname matches any blocked domain rule (exact domain or subdomain). */
+/** Validasi ketat tautan HTTPS publik (menolak http://, userinfo@, dan host loopback/privat). */
+export function isStrictPublicHttpsUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+    if (!host || !host.includes(".")) return false;
+    if (
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|0\.)/.test(host) ||
+      host.startsWith("[")
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Check if a hostname matches any blocked domain rule (exact domain or subdomain, trailing-dot normalized). */
 export function isHostnameBlocked(hostname: string | null, blockedDomains: string[]): string | null {
   if (!hostname || blockedDomains.length === 0) return null;
-  const normalizedHost = hostname.toLowerCase().replace(/^www\./, "");
+  const normalizedHost = hostname.toLowerCase().replace(/^www\./, "").replace(/\.+$/, "");
   for (const raw of blockedDomains) {
-    const rule = raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+    const rule = raw
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .split("/")[0]
+      .replace(/\.+$/, "");
     if (!rule) continue;
     if (normalizedHost === rule || normalizedHost.endsWith(`.${rule}`)) {
       return rule;

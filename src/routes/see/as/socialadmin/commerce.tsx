@@ -26,7 +26,7 @@ import {
   manageSocialModerationRuleAdmin,
   moderateSocialPostAdmin,
 } from "@/lib/social-admin.functions";
-import { cn } from "@/lib/utils";
+import { cn, safeExternalHref } from "@/lib/utils";
 
 export const Route = createFileRoute("/see/as/socialadmin/commerce")({
   component: SocialAdminCommercePage,
@@ -190,15 +190,21 @@ function SocialAdminCommercePage() {
                   </th>
                   <td className="max-w-md px-4 py-3 align-top">
                     <p className="font-semibold text-foreground">{item.title}</p>
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-0.5 inline-flex items-center gap-1 break-all font-mono text-[11px] text-primary hover:underline"
-                    >
-                      <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                      <span>{item.url}</span>
-                    </a>
+                    {safeExternalHref(item.url) ? (
+                      <a
+                        href={safeExternalHref(item.url)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-0.5 inline-flex items-center gap-1 break-all font-mono text-[11px] text-primary hover:underline"
+                      >
+                        <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                        <span>{item.url}</span>
+                      </a>
+                    ) : (
+                      <span className="mt-0.5 block break-all font-mono text-[11px] text-muted-foreground">
+                        {item.url}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 align-top">
                     <p className="font-mono text-[11px] font-semibold text-foreground">

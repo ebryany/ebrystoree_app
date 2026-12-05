@@ -22,6 +22,7 @@ import {
   searchStockVideos,
   type StockVideoItem,
 } from "@/lib/promo-studio.functions";
+import { safeExternalHref } from "@/lib/utils";
 
 export const Route = createFileRoute("/see/_dashboard/studio/stok")({
   component: PromoStockVideoPage,
@@ -256,16 +257,18 @@ function PromoStockVideoPage() {
                           )}
                         </Button>
                       ) : null}
-                      <Button asChild variant="outline" size="icon" className="min-h-10 min-w-10">
-                        <a
-                          href={item.pageUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Buka halaman sumber ${item.title}`}
-                        >
-                          <ExternalLink className="size-4" aria-hidden="true" />
-                        </a>
-                      </Button>
+                      {safeExternalHref(item.pageUrl) ? (
+                        <Button asChild variant="outline" size="icon" className="min-h-10 min-w-10">
+                          <a
+                            href={safeExternalHref(item.pageUrl)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Buka halaman sumber ${item.title}`}
+                          >
+                            <ExternalLink className="size-4" aria-hidden="true" />
+                          </a>
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                 </article>

@@ -31,11 +31,11 @@ const FLAG_KEYS = Object.keys(DEFAULT_SOCIAL_GOVERNANCE_FLAGS) as Array<
 >;
 
 let cachedFlags: { value: SocialGovernanceFlags; expiresAt: number } | null = null;
-let cachedRules: { value: ActiveModerationRuleSets; expiresAt: number } | null = null;
+let cachedRulesExt: { value: ExtendedRuleSets; expiresAt: number } | null = null;
 
 export function invalidateSocialGovernanceCache(): void {
   cachedFlags = null;
-  cachedRules = null;
+  cachedRulesExt = null;
 }
 
 function parseBoolSetting(raw: unknown, fallback: boolean): boolean {
@@ -48,43 +48,63 @@ function parseBoolSetting(raw: unknown, fallback: boolean): boolean {
   return fallback;
 }
 
-/** Load global social kill-switches & feature flags from `system_settings` (5s in-memory cache). */
+function isMissingGovernanceRelation(err: unknown): boolean {
+  const code = String((err as any)?.code ?? "");
+  const msg = String((err as any)?.message ?? "");
+  return code === "42P01" || code === "PGRST205" || msg.includes("Could not find the table");
+}
+
+type ExtendedRuleSets = ActiveModerationRuleSets & {
+  flaggedDomains?: string[];
+  flaggedKeywords?: string[];
+};
+
+/** Load global social kill-switches & feature flags from `system_settings` (5s in-memory cache; never caches failed reads). */
 export async function loadSocialGovernanceFlags(
   supabaseAdmin: any,
+  opts?: { strict?: boolean },
 ): Promise<SocialGovernanceFlags> {
   const now = Date.now();
   if (cachedFlags && cachedFlags.expiresAt > now) return cachedFlags.value;
 
   const flags: SocialGovernanceFlags = { ...DEFAULT_SOCIAL_GOVERNANCE_FLAGS };
-  try {
-    const { data, error } = await supabaseAdmin
-      .from("system_settings")
-      .select("key, value")
-      .in("key", FLAG_KEYS);
-    if (!error && Array.isArray(data)) {
-      for (const row of data as Array<{ key?: string; value?: unknown }>) {
-        const key = row.key as keyof SocialGovernanceFlags | undefined;
-        if (key && key in flags) {
-          flags[key] = parseBoolSetting(row.value, DEFAULT_SOCIAL_GOVERNANCE_FLAGS[key]);
-        }
+  const { data, error } = await supabaseAdmin
+    .from("system_settings")
+    .select("key, value")
+    .in("key", FLAG_KEYS);
+  if (error) {
+    if (opts?.strict && !isMissingGovernanceRelation(error)) {
+      throw new Error("GOVERNANCE_FLAGS_UNAVAILABLE");
+    }
+    // Jangan cache hasil gagal!
+    return flags;
+  }
+  if (Array.isArray(data)) {
+    for (const row of data as Array<{ key?: string; value?: unknown }>) {
+      const key = row.key as keyof SocialGovernanceFlags | undefined;
+      if (key && key in flags) {
+        flags[key] = parseBoolSetting(row.value, DEFAULT_SOCIAL_GOVERNANCE_FLAGS[key]);
       }
     }
-  } catch {
-    /* fail-open to safe defaults when settings query unavailable */
   }
 
   cachedFlags = { value: flags, expiresAt: now + 5_000 };
   return flags;
 }
 
-/** Load active moderation rules (`blocked_domain`, `blocked_keyword`, `reserved_handle`). */
-export async function loadActiveSocialRules(supabaseAdmin: any): Promise<ActiveModerationRuleSets> {
+/** Load active moderation rules (`blocked_domain`, `blocked_keyword`, `reserved_handle`, plus `flag` rules). */
+export async function loadActiveSocialRules(
+  supabaseAdmin: any,
+  opts?: { strict?: boolean },
+): Promise<ExtendedRuleSets> {
   const now = Date.now();
-  if (cachedRules && cachedRules.expiresAt > now) return cachedRules.value;
+  if (cachedRulesExt && cachedRulesExt.expiresAt > now) return cachedRulesExt.value;
 
-  const result: ActiveModerationRuleSets = {
+  const result: ExtendedRuleSets = {
     blockedDomains: [],
     blockedKeywords: [],
+    flaggedDomains: [],
+    flaggedKeywords: [],
     reservedHandles: [
       "admin",
       "superadmin",
@@ -96,33 +116,37 @@ export async function loadActiveSocialRules(supabaseAdmin: any): Promise<ActiveM
     ],
   };
 
-  try {
-    const { data, error } = await supabaseAdmin
-      .from("social_moderation_rules")
-      .select("rule_type, pattern, action")
-      .eq("is_active", true);
-    if (!error && Array.isArray(data)) {
-      const reservedSet = new Set<string>(result.reservedHandles);
-      for (const row of data as Array<{ rule_type?: string; pattern?: string; action?: string }>) {
-        const pat = String(row.pattern ?? "")
-          .trim()
-          .toLowerCase();
-        if (!pat) continue;
-        if (row.rule_type === "blocked_domain" && row.action !== "flag") {
-          result.blockedDomains.push(pat);
-        } else if (row.rule_type === "blocked_keyword" && row.action !== "flag") {
-          result.blockedKeywords.push(pat);
-        } else if (row.rule_type === "reserved_handle") {
-          reservedSet.add(pat);
-        }
-      }
-      result.reservedHandles = Array.from(reservedSet);
+  const { data, error } = await supabaseAdmin
+    .from("social_moderation_rules")
+    .select("rule_type, pattern, action")
+    .eq("is_active", true);
+  if (error) {
+    if (opts?.strict && !isMissingGovernanceRelation(error)) {
+      throw new Error("GOVERNANCE_RULES_UNAVAILABLE");
     }
-  } catch {
-    /* fallback cleanly before migration is pushed */
+    return result;
+  }
+  if (Array.isArray(data)) {
+    const reservedSet = new Set<string>(result.reservedHandles);
+    for (const row of data as Array<{ rule_type?: string; pattern?: string; action?: string }>) {
+      const pat = String(row.pattern ?? "")
+        .trim()
+        .toLowerCase();
+      if (!pat) continue;
+      if (row.rule_type === "blocked_domain") {
+        if (row.action === "flag") result.flaggedDomains!.push(pat);
+        else result.blockedDomains.push(pat);
+      } else if (row.rule_type === "blocked_keyword") {
+        if (row.action === "flag") result.flaggedKeywords!.push(pat);
+        else result.blockedKeywords.push(pat);
+      } else if (row.rule_type === "reserved_handle") {
+        reservedSet.add(pat);
+      }
+    }
+    result.reservedHandles = Array.from(reservedSet);
   }
 
-  cachedRules = { value: result, expiresAt: now + 10_000 };
+  cachedRulesExt = { value: result, expiresAt: now + 10_000 };
   return result;
 }
 
@@ -130,29 +154,32 @@ export async function loadActiveSocialRules(supabaseAdmin: any): Promise<ActiveM
 export async function getActiveUserSanctions(
   supabaseAdmin: any,
   userId: string,
+  opts?: { strict?: boolean },
 ): Promise<ActiveUserSanction[]> {
-  try {
-    const { data, error } = await supabaseAdmin
-      .from("social_user_sanctions")
-      .select("id, sanction_type, reason, expires_at, created_at")
-      .eq("user_id", userId)
-      .is("revoked_at", null)
-      .order("created_at", { ascending: false })
-      .limit(20);
-    if (error || !Array.isArray(data)) return [];
-    const nowMs = Date.now();
-    return data
-      .filter((row: any) => !row.expires_at || Date.parse(row.expires_at) > nowMs)
-      .map((row: any) => ({
-        id: String(row.id),
-        sanctionType: row.sanction_type as SocialSanctionType,
-        reason: String(row.reason ?? ""),
-        expiresAt: row.expires_at ? String(row.expires_at) : null,
-        createdAt: String(row.created_at),
-      }));
-  } catch {
+  const { data, error } = await supabaseAdmin
+    .from("social_user_sanctions")
+    .select("id, sanction_type, reason, expires_at, created_at")
+    .eq("user_id", userId)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) {
+    if (opts?.strict && !isMissingGovernanceRelation(error)) {
+      throw new Error("GOVERNANCE_SANCTIONS_UNAVAILABLE");
+    }
     return [];
   }
+  if (!Array.isArray(data)) return [];
+  const nowMs = Date.now();
+  return data
+    .filter((row: any) => !row.expires_at || Date.parse(row.expires_at) > nowMs)
+    .map((row: any) => ({
+      id: String(row.id),
+      sanctionType: row.sanction_type as SocialSanctionType,
+      reason: String(row.reason ?? ""),
+      expiresAt: row.expires_at ? String(row.expires_at) : null,
+      createdAt: String(row.created_at),
+    }));
 }
 
 function formatExpiryLabel(expiresAt: string | null): string {
@@ -163,7 +190,7 @@ function formatExpiryLabel(expiresAt: string | null): string {
 }
 
 export type SocialWriteCheckInput = {
-  action: "post" | "reel_upload" | "profile_update" | "verify_request";
+  action: "post" | "reel_upload" | "profile_update" | "verify_request" | "interact";
   texts?: string[];
   freebieUrls?: string[];
   hasPoll?: boolean;
@@ -173,17 +200,27 @@ export type SocialWriteCheckInput = {
   requestedHandle?: string | null;
 };
 
-/** Unified server-side guardrail check before any user social write mutation. */
+/** Unified server-side guardrail check before any user social write mutation (FAIL-CLOSED on DB errors). */
 export async function checkSocialWriteGuard(
   supabaseAdmin: any,
   userId: string,
   input: SocialWriteCheckInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const [flags, sanctions, rules] = await Promise.all([
-    loadSocialGovernanceFlags(supabaseAdmin),
-    getActiveUserSanctions(supabaseAdmin, userId),
-    loadActiveSocialRules(supabaseAdmin),
-  ]);
+  let flags: SocialGovernanceFlags;
+  let sanctions: ActiveUserSanction[];
+  let rules: ExtendedRuleSets;
+  try {
+    [flags, sanctions, rules] = await Promise.all([
+      loadSocialGovernanceFlags(supabaseAdmin, { strict: true }),
+      getActiveUserSanctions(supabaseAdmin, userId, { strict: true }),
+      loadActiveSocialRules(supabaseAdmin, { strict: true }),
+    ]);
+  } catch {
+    return {
+      ok: false,
+      error: "Layanan moderasi keamanan sedang tidak tersedia sementara. Coba lagi sebentar.",
+    };
+  }
 
   if (!flags.social_enabled) {
     return {
@@ -332,6 +369,26 @@ export async function checkSocialWriteGuard(
           error: "Kiriman mengandung kata kunci yang dibatasi kebijakan keamanan komunitas.",
         };
       }
+      // SEC-021: Catat event keamanan untuk aturan bertipe action === "flag"
+      const flaggedKw = findMatchedBlockedKeyword(text, rules.flaggedKeywords ?? []);
+      const flaggedDom = embeddedUrls
+        .map((u) => isHostnameBlocked(extractUrlHostname(u), rules.flaggedDomains ?? []))
+        .find(Boolean);
+      if (flaggedKw || flaggedDom) {
+        const { recordSecurityEvent } = await import("./security-event.server");
+        await recordSecurityEvent({
+          eventType: "teras_content_flagged",
+          severity: "MEDIUM",
+          category: "suspicious_activity",
+          actorUserId: userId,
+          endpoint: "serverFn:social:post",
+          actionName: "social.post.flag",
+          statusCode: 200,
+          reasonCode: flaggedDom ? "FLAGGED_DOMAIN" : "FLAGGED_KEYWORD",
+          sourceSystem: "server_fn",
+          metadata: { flaggedKw: flaggedKw ?? null, flaggedDom: flaggedDom ?? null },
+        });
+      }
     }
   }
 
@@ -372,6 +429,16 @@ export async function checkSocialWriteGuard(
       }
     }
     for (const text of input.texts ?? []) {
+      const embeddedUrls = text.match(/https?:\/\/[^\s<>")']+/gi) ?? [];
+      for (const rawUrl of embeddedUrls) {
+        const blockedDom = isHostnameBlocked(extractUrlHostname(rawUrl), rules.blockedDomains);
+        if (blockedDom) {
+          return {
+            ok: false,
+            error: `Domain (${blockedDom}) diblokir oleh kebijakan keamanan komunitas.`,
+          };
+        }
+      }
       const matched = findMatchedBlockedKeyword(text, rules.blockedKeywords);
       if (matched) {
         return {
@@ -395,6 +462,23 @@ export async function checkSocialWriteGuard(
         ok: false,
         error: "Akun dengan pembatasan sosial aktif belum dapat mengajukan verifikasi.",
       };
+    }
+    for (const url of input.freebieUrls ?? []) {
+      const blocked = isHostnameBlocked(extractUrlHostname(url), rules.blockedDomains);
+      if (blocked) {
+        return {
+          ok: false,
+          error: `Domain tautan bukti (${blocked}) diblokir oleh kebijakan keamanan.`,
+        };
+      }
+    }
+    for (const text of input.texts ?? []) {
+      if (findMatchedBlockedKeyword(text, rules.blockedKeywords)) {
+        return {
+          ok: false,
+          error: "Catatan pengajuan mengandung kata kunci yang dibatasi.",
+        };
+      }
     }
   }
 

@@ -31,7 +31,7 @@ import {
   userPortalSignUp,
 } from "@/lib/admin-auth.functions";
 import { listRecentReviews } from "@/lib/reviews.functions";
-import { cn, safeUserNextPath } from "@/lib/utils";
+import { cn, safeUserNextPath, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): { next?: string; mode?: "masuk" | "daftar" } => {
@@ -261,7 +261,7 @@ function HalamanAuth() {
         });
         setTurnstileReset((n) => n + 1);
         if (!res.ok) {
-          if (res.code === "INVALID_CREDENTIALS" || res.code === "ADMIN_BLOCKED") {
+          if (res.code === "INVALID_CREDENTIALS") {
             setErrors({ password: res.error });
             passwordRef.current?.focus();
           } else {
@@ -324,15 +324,17 @@ function HalamanAuth() {
         }
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
-      if (message.includes("Invalid login credentials")) {
+      const rawMessage = error instanceof Error ? error.message : "";
+      if (rawMessage.includes("Invalid login credentials")) {
         setErrors({ password: "Email atau kata sandi salah." });
         passwordRef.current?.focus();
-      } else if (message.includes("already registered")) {
+      } else if (rawMessage.includes("already registered")) {
         setErrors({ email: "Email ini sudah terdaftar. Silakan masuk." });
         emailRef.current?.focus();
       } else {
-        toast.error(message);
+        toast.error(
+          toSafeUiErrorMessage(error, "Terjadi kesalahan saat memproses autentikasi. Coba lagi."),
+        );
       }
     } finally {
       setBusy(false);

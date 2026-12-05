@@ -35,7 +35,7 @@ import {
   type SocialSanctionType,
   type ThreadReportReason,
 } from "@/lib/social-threads.shared";
-import { cn } from "@/lib/utils";
+import { cn, isRenderableImageUrl, safeExternalHref } from "@/lib/utils";
 
 export const Route = createFileRoute("/see/as/socialadmin/moderasi")({
   component: SocialAdminModerationPage,
@@ -353,16 +353,18 @@ function SocialAdminModerationPage() {
                           ) : null}
                           {detail.post?.media.length ? (
                             <div className="grid grid-cols-2 gap-2">
-                              {detail.post.media.map(
-                                (m: { url: string; alt?: string }, idx: number) => (
+                              {detail.post.media
+                                .filter((m: { url: string; alt?: string }) =>
+                                  isRenderableImageUrl(m.url),
+                                )
+                                .map((m: { url: string; alt?: string }, idx: number) => (
                                   <img
                                     key={`${m.url}-${idx}`}
                                     src={m.url}
                                     alt={m.alt || "Media kiriman"}
                                     className="max-h-56 w-full rounded-lg object-cover"
                                   />
-                                ),
-                              )}
+                                ))}
                             </div>
                           ) : null}
                         </div>
@@ -375,15 +377,21 @@ function SocialAdminModerationPage() {
                     <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-warning-foreground dark:text-warning">
                       <p className="font-semibold">Tautan Freebie Terdeteksi (Terisolasi):</p>
                       <p className="mt-0.5 font-medium">{detail.freebie.title}</p>
-                      <a
-                        href={detail.freebie.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 break-all font-mono text-[11px] text-warning-foreground underline dark:text-warning"
-                      >
-                        <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                        <span>{detail.freebie.url}</span>
-                      </a>
+                      {safeExternalHref(detail.freebie.url) ? (
+                        <a
+                          href={safeExternalHref(detail.freebie.url)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 break-all font-mono text-[11px] text-warning-foreground underline dark:text-warning"
+                        >
+                          <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                          <span>{detail.freebie.url}</span>
+                        </a>
+                      ) : (
+                        <span className="mt-1 block break-all font-mono text-[11px]">
+                          {detail.freebie.url}
+                        </span>
+                      )}
                     </div>
                   ) : null}
 

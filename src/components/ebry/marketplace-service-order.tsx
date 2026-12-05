@@ -22,6 +22,7 @@ import {
   type MarketplaceServiceWorkState,
 } from "@/lib/marketplace-service";
 import { ORDER_STATUS_LABEL } from "@/lib/transaction-labels";
+import { safeExternalHref } from "@/lib/utils";
 
 const eventLabels: Record<string, string> = {
   order_created: "Pesanan dan kesepakatan dibuat",
@@ -362,9 +363,9 @@ export function MarketplaceServiceOrderDetail({
                     ) : null}
                   </div>
                 ) : null}
-                {delivery.url ? (
+                {safeExternalHref(delivery.url) ? (
                   <a
-                    href={delivery.url}
+                    href={safeExternalHref(delivery.url)!}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     className="inline-block py-1 text-sm underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"

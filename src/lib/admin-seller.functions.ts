@@ -208,7 +208,8 @@ export const getStoreResellerStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "sellers.view", async () => {
       const sb = (context as Ctx).supabase;
-      const { data: store, error } = await sb
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: store, error } = await (supabaseAdmin as any)
         .from("stores")
         .select("reseller_enabled, reseller_enabled_at")
         .eq("id", data.storeId)

@@ -33,6 +33,7 @@ import {
   PORTAL_HOSTS,
   defaultPathForPortal,
   isProductionPortalHost,
+  isTrustedPortalHandoffUrl,
   normalizeHostname,
   portalKindFromHost,
 } from "@/lib/portal-domains";
@@ -52,10 +53,7 @@ export const Route = createFileRoute("/as/feb/auth/admin")({
 });
 
 type MfaChallengeState = {
-  factorId: string;
-  challengeId: string;
-  accessToken: string;
-  refreshToken: string;
+  mfaTicket: string;
 };
 
 type FieldKey = "email" | "password" | "passcode" | "code";
@@ -133,7 +131,7 @@ function AdminPortalLoginPage() {
             const handoff = await mintHandoff({
               data: { targetPortal: resolvedTargetPortal, refreshToken },
             });
-            if (alive && handoff.ok) {
+            if (alive && handoff.ok && isTrustedPortalHandoffUrl(handoff.handoffUrl)) {
               window.location.assign(handoff.handoffUrl);
               return;
             }
@@ -231,9 +229,9 @@ function AdminPortalLoginPage() {
     accessToken: string,
     refreshToken: string,
     handoffUrl?: string | null,
-    targetPortal: "admin" | "security" = resolvedTargetPortal,
+    targetPortal: "admin" | "studio" | "security" = resolvedTargetPortal,
   ) {
-    if (handoffUrl) {
+    if (handoffUrl && isTrustedPortalHandoffUrl(handoffUrl)) {
       toast.success("Autentikasi admin berhasil. Mengarahkan ke subdomain portal...");
       window.location.assign(handoffUrl);
       return;
@@ -281,12 +279,7 @@ function AdminPortalLoginPage() {
       }
 
       if (res.mfaRequired) {
-        setMfa({
-          factorId: res.factorId,
-          challengeId: res.challengeId,
-          accessToken: res.accessToken,
-          refreshToken: res.refreshToken,
-        });
+        setMfa({ mfaTicket: res.mfaTicket });
         setTotpCode("");
         setFieldErrors({});
         setFocusField("idle");
@@ -316,10 +309,7 @@ function AdminPortalLoginPage() {
     try {
       const res = await submitMfa({
         data: {
-          accessToken: mfa.accessToken,
-          refreshToken: mfa.refreshToken,
-          factorId: mfa.factorId,
-          challengeId: mfa.challengeId,
+          mfaTicket: mfa.mfaTicket,
           code: cleaned,
           targetPortal: resolvedTargetPortal,
         },

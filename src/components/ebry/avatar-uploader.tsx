@@ -37,8 +37,16 @@ export function AvatarUploader({ value, userId, name, onChange, variant = "inlin
       .map((w) => w[0]?.toUpperCase())
       .join("") || null;
 
+const MIME_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+};
+
   async function upload(file: File) {
-    if (!ALLOWED.includes(file.type)) {
+    const ext = MIME_EXT[file.type];
+    if (!ALLOWED.includes(file.type) || !ext) {
       toast.error("Format foto harus JPG, PNG, WEBP, atau AVIF.");
       return;
     }
@@ -48,8 +56,6 @@ export function AvatarUploader({ value, userId, name, onChange, variant = "inlin
     }
     setBusy(true);
     try {
-      const ext =
-        (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const path = `${userId}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from("avatars").upload(path, file, {
         contentType: file.type,
@@ -57,8 +63,8 @@ export function AvatarUploader({ value, userId, name, onChange, variant = "inlin
       });
       if (error) throw error;
       await onChange(`/api/public/avatar/${path}`);
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Gagal mengunggah foto profil.");
+    } catch {
+      toast.error("Gagal mengunggah foto profil. Coba lagi.");
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
