@@ -27,21 +27,64 @@ type OrderRow = {
   order_type: string;
   status: string;
   total: number;
+  subtotal?: number | null;
+  discount_total?: number | null;
+  admin_fee?: number | null;
+  credit_used?: number | null;
+  paid_at?: string | null;
   order_items: Array<{
     name_snapshot: string;
     store_name_snapshot: string | null;
     store_id?: string | null;
+    quantity?: number | null;
+    total?: number | null;
   }> | null;
 };
 
-function orderData(order: OrderRow) {
-  const item = order.order_items?.[0];
+async function loadProfileNames(
+  supabaseAdmin: any,
+  userIds: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
+  const unique = Array.from(
+    new Set(userIds.filter((id): id is string => typeof id === "string" && id.length > 0)),
+  );
+  const map = new Map<string, string>();
+  if (!unique.length) return map;
+  try {
+    const { data } = await supabaseAdmin
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", unique);
+    for (const row of (data ?? []) as Array<{ id: string; full_name: string | null }>) {
+      if (row.full_name && row.full_name.trim()) map.set(row.id, row.full_name.trim());
+    }
+  } catch {
+    /* nama depan opsional; gagal membaca profil tidak boleh menghambat pengiriman email */
+  }
+  return map;
+}
+
+function orderData(order: OrderRow, recipientName?: string | null) {
+  const items = (order.order_items ?? []).map((item) => ({
+    name: item.name_snapshot,
+    storeName: item.store_name_snapshot,
+    quantity: Number(item.quantity ?? 1),
+    total: item.total != null ? Number(item.total) : undefined,
+  }));
+  const first = order.order_items?.[0];
   return {
     orderNumber: order.order_number,
     orderId: order.id,
     total: Number(order.total),
-    itemName: item?.name_snapshot ?? null,
-    storeName: item?.store_name_snapshot ?? null,
+    subtotal: order.subtotal != null ? Number(order.subtotal) : null,
+    discountTotal: order.discount_total != null ? Number(order.discount_total) : null,
+    adminFee: order.admin_fee != null ? Number(order.admin_fee) : null,
+    creditUsed: order.credit_used != null ? Number(order.credit_used) : null,
+    paidAt: order.paid_at ?? null,
+    itemName: first?.name_snapshot ?? null,
+    storeName: first?.store_name_snapshot ?? null,
+    items: items.length > 0 ? items : undefined,
+    recipientName: recipientName ?? null,
   };
 }
 
@@ -92,7 +135,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
     const { data: orders } = await supabaseAdmin
       .from("orders")
       .select(
-        "id, order_number, user_id, order_type, status, total, order_items(name_snapshot, store_name_snapshot, store_id)",
+        "id, order_number, user_id, order_type, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, store_id, quantity, total)",
       )
       .in("status", ["paid", "completed"])
       .not("paid_at", "is", null)
@@ -100,9 +143,10 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       .order("paid_at", { ascending: false })
       .limit(limit);
 
+    const orderRows = (orders ?? []) as OrderRow[];
     const storeIds = Array.from(
       new Set(
-        ((orders ?? []) as OrderRow[])
+        orderRows
           .map((o) => o.order_items?.[0]?.store_id)
           .filter((sid): sid is string => typeof sid === "string" && sid.length > 0),
       ),
@@ -118,11 +162,15 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       }
     }
 
+    const nameMap = await loadProfileNames(supabaseAdmin, [
+      ...orderRows.map((o) => o.user_id),
+      ...Array.from(storeOwnerMap.values()),
+    ]);
+
     const { emailOrderPaid, emailSellerNewOrder } = await import("./email-templates");
 
-    for (const order of (orders ?? []) as OrderRow[]) {
-      const d = orderData(order);
-      const buyerContent = emailOrderPaid(d, order.user_id);
+    for (const order of orderRows) {
+      const buyerContent = emailOrderPaid(orderData(order, nameMap.get(order.user_id)), order.user_id);
       merge(
         total,
         await sendOne({
@@ -139,7 +187,10 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       const storeId = order.order_items?.[0]?.store_id;
       const sellerOwnerId = storeId ? storeOwnerMap.get(storeId) : null;
       if (sellerOwnerId && sellerOwnerId !== order.user_id) {
-        const sellerContent = emailSellerNewOrder(d, sellerOwnerId);
+        const sellerContent = emailSellerNewOrder(
+          orderData(order, nameMap.get(sellerOwnerId)),
+          sellerOwnerId,
+        );
         merge(
           total,
           await sendOne({
@@ -160,17 +211,23 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
     const { data: receipts } = await supabaseAdmin
       .from("digital_order_receipts")
       .select(
-        "order_id, status, orders!inner(id, order_number, user_id, status, total, order_items(name_snapshot, store_name_snapshot))",
+        "order_id, status, orders!inner(id, order_number, user_id, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, quantity, total))",
       )
       .eq("status", "accepted")
       .gte("accepted_at", cutoffIso)
       .order("accepted_at", { ascending: false })
       .limit(limit);
 
-    for (const row of (receipts ?? []) as unknown as Array<{ orders: OrderRow }>) {
+    const receiptRows = (receipts ?? []) as unknown as Array<{ orders: OrderRow }>;
+    const nameMap = await loadProfileNames(
+      supabaseAdmin,
+      receiptRows.map((r) => r.orders?.user_id),
+    );
+
+    for (const row of receiptRows) {
       const order = row.orders;
       if (!order) continue;
-      const d = orderData(order);
+      const d = orderData(order, nameMap.get(order.user_id));
       const { emailOrderCompletedDigital } = await import("./email-templates");
       const content = emailOrderCompletedDigital(d, order.user_id);
       merge(
@@ -192,20 +249,26 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
     const { data: svc } = await supabaseAdmin
       .from("marketplace_service_orders")
       .select(
-        "order_id, work_state, latest_delivery_id, orders!inner(id, order_number, user_id, status, total, order_items(name_snapshot, store_name_snapshot))",
+        "order_id, work_state, latest_delivery_id, orders!inner(id, order_number, user_id, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, quantity, total))",
       )
       .eq("work_state", "delivered")
       .not("latest_delivery_id", "is", null)
       .gte("updated_at", cutoffIso)
       .limit(limit);
 
-    for (const row of (svc ?? []) as unknown as Array<{
+    const svcRows = (svc ?? []) as unknown as Array<{
       orders: OrderRow;
       latest_delivery_id: string;
-    }>) {
+    }>;
+    const nameMap = await loadProfileNames(
+      supabaseAdmin,
+      svcRows.map((r) => r.orders?.user_id),
+    );
+
+    for (const row of svcRows) {
       const order = row.orders;
       if (!order) continue;
-      const d = orderData(order);
+      const d = orderData(order, nameMap.get(order.user_id));
       const { emailServiceDelivered } = await import("./email-templates");
       const content = emailServiceDelivered({ ...d, version: 1 }, order.user_id);
       merge(
@@ -227,7 +290,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
     const { data: svc } = await supabaseAdmin
       .from("marketplace_service_orders")
       .select(
-        "order_id, work_state, store_id, orders!inner(id, order_number, user_id, status, total, order_items(name_snapshot, store_name_snapshot))",
+        "order_id, work_state, store_id, orders!inner(id, order_number, user_id, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, quantity, total))",
       )
       .eq("work_state", "accepted")
       .not("accepted_at", "is", null)
@@ -235,13 +298,32 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       .order("accepted_at", { ascending: false })
       .limit(limit);
 
-    for (const row of (svc ?? []) as unknown as Array<{ orders: OrderRow; store_id: string }>) {
+    const svcRows = (svc ?? []) as unknown as Array<{ orders: OrderRow; store_id: string }>;
+    const storeIds = Array.from(new Set(svcRows.map((r) => r.store_id).filter(Boolean)));
+    const storeOwnerMap = new Map<string, string>();
+    if (storeIds.length > 0) {
+      const { data: stores } = await supabaseAdmin
+        .from("stores")
+        .select("id, owner_id")
+        .in("id", storeIds);
+      for (const s of (stores ?? []) as Array<{ id: string; owner_id: string | null }>) {
+        if (s.owner_id) storeOwnerMap.set(s.id, s.owner_id);
+      }
+    }
+    const nameMap = await loadProfileNames(supabaseAdmin, [
+      ...svcRows.map((r) => r.orders?.user_id),
+      ...Array.from(storeOwnerMap.values()),
+    ]);
+
+    for (const row of svcRows) {
       const order = row.orders;
       if (!order) continue;
-      const d = orderData(order);
       const { emailServiceAccepted } = await import("./email-templates");
 
-      const buyerContent = emailServiceAccepted(d, order.user_id);
+      const buyerContent = emailServiceAccepted(
+        orderData(order, nameMap.get(order.user_id)),
+        order.user_id,
+      );
       merge(
         total,
         await sendOne({
@@ -254,20 +336,16 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
         }),
       );
 
-      const { data: store } = await supabaseAdmin
-        .from("stores")
-        .select("owner_id")
-        .eq("id", row.store_id)
-        .maybeSingle();
-      if (store?.owner_id) {
+      const ownerId = storeOwnerMap.get(row.store_id);
+      if (ownerId) {
         const sellerContent = emailServiceAccepted(
-          { ...d, sellerView: true },
-          store.owner_id as string,
+          { ...orderData(order, nameMap.get(ownerId)), sellerView: true },
+          ownerId,
         );
         merge(
           total,
           await sendOne({
-            recipientId: store.owner_id as string,
+            recipientId: ownerId,
             event: "service.accepted.seller",
             entityType: "order",
             entityId: order.id,
@@ -283,20 +361,27 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
   {
     const { data: refunds } = await supabaseAdmin
       .from("refunds")
-      .select("id, refund_number, order_id, customer_id, amount, status, orders(order_number)")
+      .select("id, refund_number, order_id, customer_id, amount, status, processed_at, orders(order_number)")
       .eq("status", "completed")
       .gte("processed_at", cutoffIso)
       .order("processed_at", { ascending: false })
       .limit(limit);
 
-    for (const row of (refunds ?? []) as Array<{
+    const refundRows = (refunds ?? []) as Array<{
       id: string;
       refund_number: string;
       order_id: string;
       customer_id: string;
       amount: number;
+      processed_at: string | null;
       orders: { order_number: string } | null;
-    }>) {
+    }>;
+    const nameMap = await loadProfileNames(
+      supabaseAdmin,
+      refundRows.map((r) => r.customer_id),
+    );
+
+    for (const row of refundRows) {
       const { emailRefundCompleted } = await import("./email-templates");
       const content = emailRefundCompleted(
         {
@@ -304,6 +389,8 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
           orderId: row.order_id,
           amount: Number(row.amount),
           refundNumber: row.refund_number,
+          recipientName: nameMap.get(row.customer_id) ?? null,
+          processedAt: row.processed_at,
         },
         row.customer_id,
       );
@@ -332,20 +419,29 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       .order("paid_at", { ascending: false })
       .limit(limit);
 
-    const { emailTopupPaid } = await import("./email-templates");
-    for (const row of (topups ?? []) as Array<{
+    const topupRows = (topups ?? []) as Array<{
       id: string;
       topup_number: string;
       user_id: string;
       amount: number | string;
       provider: string | null;
-    }>) {
+      paid_at: string | null;
+    }>;
+    const nameMap = await loadProfileNames(
+      supabaseAdmin,
+      topupRows.map((r) => r.user_id),
+    );
+
+    const { emailTopupPaid } = await import("./email-templates");
+    for (const row of topupRows) {
       const content = emailTopupPaid(
         {
           topupId: row.id,
           topupNumber: row.topup_number,
           amount: Number(row.amount),
           provider: row.provider,
+          recipientName: nameMap.get(row.user_id) ?? null,
+          paidAt: row.paid_at,
         },
         row.user_id,
       );
@@ -456,10 +552,13 @@ async function rebuildContent(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const templates = await import("./email-templates");
 
+  const nameMap = await loadProfileNames(supabaseAdmin, [recipientId]);
+  const recipientName = nameMap.get(recipientId) ?? null;
+
   if (template === "refund-completed") {
     const { data: refund } = await supabaseAdmin
       .from("refunds")
-      .select("id, refund_number, order_id, amount, orders(order_number)")
+      .select("id, refund_number, order_id, amount, processed_at, orders(order_number)")
       .eq("id", entityId)
       .maybeSingle();
     if (!refund) return null;
@@ -469,6 +568,8 @@ async function rebuildContent(
         orderId: refund.order_id,
         amount: Number(refund.amount),
         refundNumber: refund.refund_number,
+        recipientName,
+        processedAt: (refund as any).processed_at ?? null,
       },
       recipientId,
     );
@@ -477,7 +578,7 @@ async function rebuildContent(
   if (template === "topup-paid") {
     const { data: topup } = await supabaseAdmin
       .from("credit_topups")
-      .select("id, topup_number, amount, provider")
+      .select("id, topup_number, amount, provider, paid_at")
       .eq("id", entityId)
       .maybeSingle();
     if (!topup) return null;
@@ -487,6 +588,8 @@ async function rebuildContent(
         topupNumber: topup.topup_number,
         amount: Number(topup.amount),
         provider: topup.provider,
+        recipientName,
+        paidAt: (topup as any).paid_at ?? null,
       },
       recipientId,
     );
@@ -495,13 +598,13 @@ async function rebuildContent(
   const { data: order } = await supabaseAdmin
     .from("orders")
     .select(
-      "id, order_number, user_id, order_type, status, total, order_items(name_snapshot, store_name_snapshot)",
+      "id, order_number, user_id, order_type, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, quantity, total)",
     )
     .eq("id", entityId)
     .maybeSingle();
   if (!order) return null;
 
-  const d = orderData(order as OrderRow);
+  const d = orderData(order as OrderRow, recipientName);
   switch (template) {
     case "order-paid":
       return templates.emailOrderPaid(d, recipientId);

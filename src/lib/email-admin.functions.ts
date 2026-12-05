@@ -104,13 +104,15 @@ export const previewEmailTemplate = createServerFn({ method: "GET" })
     const { renderEmailTemplatePreview } = await import("./email-templates");
     const { formatConfiguredDateTime } = await import("./format");
     const { readStringSetting } = await import("./website-settings.server");
-    const [cfg, siteLocale, siteTimezone, siteDateFormat, siteTimeFormat] = await Promise.all([
-      emailConfigAsync(),
-      readStringSetting("site_language"),
-      readStringSetting("site_timezone"),
-      readStringSetting("site_date_format"),
-      readStringSetting("site_time_format"),
-    ]);
+    const [cfg, siteLocale, siteTimezone, siteDateFormat, siteTimeFormat, profileRes] =
+      await Promise.all([
+        emailConfigAsync(),
+        readStringSetting("site_language"),
+        readStringSetting("site_timezone"),
+        readStringSetting("site_date_format"),
+        readStringSetting("site_time_format"),
+        ctx.supabase.from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle(),
+      ]);
     const content = renderEmailTemplatePreview(data.template ?? "order-paid", {
       senderEmail: cfg?.from || "noreply@email.ebrystore.my.id",
       formattedTime: formatConfiguredDateTime(new Date(), {
@@ -120,6 +122,7 @@ export const previewEmailTemplate = createServerFn({ method: "GET" })
         timeFormat: siteTimeFormat,
       }),
       recipientId: ctx.userId,
+      recipientName: (profileRes?.data?.full_name as string | null) ?? null,
     });
     return { ok: true as const, ...content };
   });
@@ -183,11 +186,12 @@ export const sendTestEmail = createServerFn({ method: "POST" })
     const { renderEmailTemplatePreview } = await import("./email-templates");
     const { formatConfiguredDateTime } = await import("./format");
     const { readStringSetting } = await import("./website-settings.server");
-    const [siteLocale, siteTimezone, siteDateFormat, siteTimeFormat] = await Promise.all([
+    const [siteLocale, siteTimezone, siteDateFormat, siteTimeFormat, profileRes] = await Promise.all([
       readStringSetting("site_language"),
       readStringSetting("site_timezone"),
       readStringSetting("site_date_format"),
       readStringSetting("site_time_format"),
+      ctx.supabase.from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle(),
     ]);
     const selectedTemplate = data.template ?? "test-email";
     const rendered = renderEmailTemplatePreview(selectedTemplate, {
@@ -199,6 +203,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
         timeFormat: siteTimeFormat,
       }),
       recipientId: ctx.userId,
+      recipientName: (profileRes?.data?.full_name as string | null) ?? null,
     });
 
     const { sendEmail } = await import("./email.server");

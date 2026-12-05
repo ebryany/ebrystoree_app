@@ -1,10 +1,10 @@
 /**
- * Template email transaksional Ebrystore (standar SaaS + Marketplace modern).
+ * Template email transaksional Ebrystore.
  *
- * Setiap fungsi menerima data NYATA dari database dan mengembalikan subjek,
- * HTML, serta versi teks. Mematuhi penuh seluruh aturan anti-slop email:
+ * Setiap fungsi menerima data nyata dari database dan mengembalikan subjek,
+ * HTML editorial, serta versi teks biasa. Mematuhi seluruh aturan anti-slop:
  * - Subjek memuat nomor pesanan / refund / top-up (E-08), tanpa emoji & em-dash (E-05, E-06).
- * - Semua nilai berasal dari pemanggil; null punya teks pengganti jelas (E-13).
+ * - Semua angka & nama berasal dari data nyata; nilai kosong punya pengganti jelas (E-13).
  * - Satu tombol aksi utama per email (E-14).
  * - Terbaca penuh tanpa gambar (E-17) & bebas piksel pelacak (E-20).
  */
@@ -13,8 +13,9 @@ import {
   renderEmail,
   renderEmailText,
   type EmailDetailRow,
+  type EmailItemEntry,
   type EmailLayoutInput,
-  type EmailStatus,
+  type EmailSummaryRow,
 } from "./email-layout";
 import { formatRupiah } from "./format";
 
@@ -39,12 +40,59 @@ function orText(value: string | null | undefined, fallback: string): string {
   return trimmed || fallback;
 }
 
+/** Ambil nama depan yang bersih untuk sapaan singkat bergaya SaaS (mis. "Febry, ..."). */
+function firstName(fullName: string | null | undefined): string | null {
+  const trimmed = (fullName ?? "").trim();
+  if (!trimmed) return null;
+  const first = trimmed.split(/\s+/)[0] ?? "";
+  return first.length >= 2 && first.length <= 28 ? first : null;
+}
+
+function greetHeading(name: string | null | undefined, sentence: string): string {
+  const who = firstName(name);
+  if (!who) return sentence;
+  const lowered = sentence.charAt(0).toLowerCase() + sentence.slice(1);
+  return `${who}, ${lowered}`;
+}
+
+function formatShortDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) return null;
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date(parsed)) + " WIB";
+  } catch {
+    return null;
+  }
+}
+
+export type OrderEmailLineItem = {
+  name: string;
+  storeName?: string | null;
+  quantity?: number;
+  total?: number;
+};
+
 export type OrderEmailData = {
   orderNumber: string;
   orderId: string;
   total: number;
   itemName: string | null;
   storeName: string | null;
+  recipientName?: string | null;
+  items?: OrderEmailLineItem[];
+  subtotal?: number | null;
+  discountTotal?: number | null;
+  adminFee?: number | null;
+  creditUsed?: number | null;
+  paidAt?: string | null;
 };
 
 export type TopupEmailData = {
@@ -52,34 +100,90 @@ export type TopupEmailData = {
   topupId: string;
   amount: number;
   provider?: string | null;
+  recipientName?: string | null;
+  paidAt?: string | null;
 };
+
+export type RefundEmailData = {
+  orderNumber: string;
+  orderId: string;
+  amount: number;
+  refundNumber: string;
+  recipientName?: string | null;
+  processedAt?: string | null;
+};
+
+function buildOrderItems(d: OrderEmailData, fallbackName: string, statusHint?: string): EmailItemEntry[] {
+  if (d.items && d.items.length > 0) {
+    return d.items.map((item) => {
+      const qty = Math.max(1, Number(item.quantity ?? 1));
+      const store = (item.storeName ?? d.storeName ?? "").trim();
+      const subtitle = store || statusHint || undefined;
+      return {
+        title: orText(item.name, fallbackName),
+        subtitle,
+        metaRight: `Qty: ${qty}`,
+        amountRight: typeof item.total === "number" && Number.isFinite(item.total) ? formatRupiah(item.total) : undefined,
+      };
+    });
+  }
+
+  return [
+    {
+      title: orText(d.itemName, fallbackName),
+      subtitle: d.storeName?.trim() || statusHint || undefined,
+      metaRight: statusHint && d.storeName?.trim() ? statusHint : "Qty: 1",
+      amountRight: formatRupiah(d.total),
+    },
+  ];
+}
+
+function buildOrderSummary(d: OrderEmailData, totalLabel = "Total"): EmailSummaryRow[] {
+  const rows: EmailSummaryRow[] = [];
+  const hasBreakdown =
+    (typeof d.discountTotal === "number" && d.discountTotal > 0) ||
+    (typeof d.adminFee === "number" && d.adminFee > 0) ||
+    (typeof d.creditUsed === "number" && d.creditUsed > 0);
+
+  if (hasBreakdown && typeof d.subtotal === "number" && d.subtotal > 0) {
+    rows.push({ label: "Subtotal", value: formatRupiah(d.subtotal) });
+  }
+  if (typeof d.discountTotal === "number" && d.discountTotal > 0) {
+    rows.push({ label: "Diskon", value: `-${formatRupiah(d.discountTotal)}` });
+  }
+  if (typeof d.adminFee === "number" && d.adminFee > 0) {
+    rows.push({ label: "Biaya layanan", value: formatRupiah(d.adminFee) });
+  }
+  if (typeof d.creditUsed === "number" && d.creditUsed > 0) {
+    rows.push({ label: "Saldo terpakai", value: `-${formatRupiah(d.creditUsed)}` });
+  }
+  rows.push({ label: totalLabel, value: formatRupiah(d.total), emphasis: true });
+  return rows;
+}
 
 /** 1. Pembayaran diterima (Struk Pembayaran). */
 export function emailOrderPaid(d: OrderEmailData, recipientId: string): EmailContent {
-  const itemLabel = orText(d.itemName, "Pesanan Ebrystore");
+  const paidDate = formatShortDate(d.paidAt);
+  const meta: EmailDetailRow[] = [
+    { label: "Nomor pesanan", value: d.orderNumber, mono: true },
+    paidDate
+      ? { label: "Tanggal pembayaran", value: paidDate }
+      : { label: "Status pembayaran", value: "Lunas" },
+    ...(d.storeName ? [{ label: "Toko", value: d.storeName }] : []),
+    { label: "Perlindungan", value: "Escrow aktif sampai selesai" },
+  ];
+
   return build({
     subject: `Pembayaran diterima untuk pesanan ${d.orderNumber}`,
-    eyebrow: "Struk Pembayaran",
-    progressStep: 3,
-    heading: "Pembayaranmu sudah diterima",
+    heading: greetHeading(d.recipientName, "Terima kasih atas pesananmu."),
     intro:
-      "Pesanan sudah terkonfirmasi lunas dan sedang diproses otomatis. Kamu bisa membuka struk dan akses produk langsung dari halaman pesanan.",
-    status: "success",
-    statusLabel: "Lunas",
-    heroAmount: {
-      label: "Total dibayar",
-      value: formatRupiah(d.total),
-      caption: d.storeName ? `${itemLabel} dari ${d.storeName}` : itemLabel,
-    },
-    detailsTitle: "Rincian pesanan",
-    details: [
-      { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-      { label: "Produk", value: itemLabel },
-      ...(d.storeName ? [{ label: "Toko", value: d.storeName }] : []),
-      { label: "Total dibayar", value: formatRupiah(d.total), highlight: true },
-    ],
-    action: { label: "Lihat struk dan produk", url: siteUrl(`/dashboard/pesanan/${d.orderId}`) },
-    note: "Simpan email ini sebagai bukti pembayaran resmi. Dana seller tetap dilindungi escrow sampai pesanan selesai.",
+      "Pembayaranmu sudah kami terima dan pesanan sedang diproses. Kamu akan menerima pembaruan begitu produk atau layanan siap digunakan.",
+    meta,
+    items: buildOrderItems(d, "Pesanan Ebrystore"),
+    summary: buildOrderSummary(d, "Total dibayar"),
+    actionPrompt: "Buka halaman pesanan untuk melihat struk dan memantau akses produkmu.",
+    action: { label: "Lihat pesanan", url: siteUrl(`/dashboard/pesanan/${d.orderId}`) },
+    note: "Simpan email ini sebagai bukti pembayaran resmi akunmu.",
     preview: `Pesanan ${d.orderNumber} sudah lunas sebesar ${formatRupiah(d.total)}.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
     helpUrl: siteUrl("/bantuan"),
@@ -88,30 +192,22 @@ export function emailOrderPaid(d: OrderEmailData, recipientId: string): EmailCon
 
 /** 2. Produk digital selesai: akses aktif di pustaka & struk. */
 export function emailOrderCompletedDigital(d: OrderEmailData, recipientId: string): EmailContent {
-  const productLabel = orText(d.itemName, "Produk digital");
+  const meta: EmailDetailRow[] = [
+    { label: "Nomor pesanan", value: d.orderNumber, mono: true },
+    { label: "Status akses", value: "Aktif di pustaka akun" },
+    ...(d.storeName ? [{ label: "Toko", value: d.storeName, fullWidth: true }] : []),
+  ];
+
   return build({
     subject: `Pesanan ${d.orderNumber} selesai. Akses produkmu sudah aktif`,
-    eyebrow: "Akses Produk",
-    progressStep: 4,
-    heading: "Pesananmu selesai",
+    heading: greetHeading(d.recipientName, "Produk digitalmu sudah aktif."),
     intro:
-      "Akses produk digital sudah aktif di akunmu. Kamu dapat membuka data akun, kode, atau berkas unduhan kapan saja dari halaman pesanan maupun pustaka produk.",
-    status: "success",
-    statusLabel: "Selesai",
-    heroAmount: {
-      label: "Produk aktif",
-      value: productLabel,
-      caption: `Pesanan ${d.orderNumber} (${formatRupiah(d.total)})`,
-    },
-    detailsTitle: "Rincian transaksi",
-    details: [
-      { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-      { label: "Produk", value: productLabel },
-      ...(d.storeName ? [{ label: "Toko", value: d.storeName }] : []),
-      { label: "Total", value: formatRupiah(d.total), highlight: true },
-    ],
+      "Akses produk sudah tersedia di akun Ebrystore milikmu. Kamu dapat membuka data produk, kode, atau berkas unduhan kapan saja.",
+    meta,
+    items: buildOrderItems(d, "Produk digital", "Siap diakses"),
+    actionPrompt: "Buka pustaka produk untuk melihat data pesanan atau mengunduh berkasnya.",
     action: { label: "Buka pustaka produk", url: siteUrl("/dashboard/produk-saya") },
-    note: "Jaga kerahasiaan data akun atau kode lisensi yang sudah diterima di pustaka akunmu.",
+    note: "Jaga kerahasiaan data akun atau kode lisensi yang sudah diterima di pustakamu.",
     preview: `Akses produk untuk pesanan ${d.orderNumber} sudah aktif.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
     helpUrl: siteUrl("/bantuan"),
@@ -123,25 +219,22 @@ export function emailServiceDelivered(
   d: OrderEmailData & { version: number },
   recipientId: string,
 ): EmailContent {
-  const serviceLabel = orText(d.itemName, "Jasa seller");
+  const meta: EmailDetailRow[] = [
+    { label: "Nomor pesanan", value: d.orderNumber, mono: true },
+    { label: "Versi hasil", value: `Versi ke-${d.version}` },
+    ...(d.storeName ? [{ label: "Toko", value: d.storeName, fullWidth: true }] : []),
+  ];
+
   return build({
     subject: `Hasil pekerjaan siap ditinjau untuk pesanan ${d.orderNumber}`,
-    eyebrow: "Layanan Jasa",
-    progressStep: 3,
-    heading: "Hasil pekerjaan sudah dikirim",
+    heading: greetHeading(d.recipientName, "Hasil pekerjaanmu sudah siap."),
     intro:
-      "Seller sudah mengunggah hasil pekerjaanmu. Silakan tinjau berkas hasilnya, lalu setujui bila sudah sesuai atau ajukan revisi sesuai kesepakatan.",
-    status: "pending",
-    statusLabel: "Perlu ditinjau",
-    detailsTitle: "Rincian pengiriman",
-    details: [
-      { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-      { label: "Layanan jasa", value: serviceLabel },
-      ...(d.storeName ? [{ label: "Toko", value: d.storeName }] : []),
-      { label: "Versi hasil", value: `Ke-${d.version}` },
-    ],
-    action: { label: "Tinjau hasil pekerjaan", url: siteUrl(`/dashboard/pesanan/${d.orderId}`) },
-    note: "Dana seller baru dilepas dari escrow setelah kamu menyetujui hasil pekerjaan.",
+      "Seller telah mengirim hasil pekerjaan untuk pesananmu. Periksa hasilnya terlebih dahulu, lalu setujui bila sudah sesuai atau ajukan revisi.",
+    meta,
+    items: buildOrderItems(d, "Jasa seller", "Menunggu tinjauan"),
+    actionPrompt: "Buka halaman pesanan untuk mengunduh dan meninjau berkas hasil pekerjaan.",
+    action: { label: "Tinjau hasil", url: siteUrl(`/dashboard/pesanan/${d.orderId}`) },
+    note: "Dana tetap tertahan di escrow sampai kamu menyetujui hasil pekerjaan.",
     preview: `Hasil untuk pesanan ${d.orderNumber} menunggu tinjauanmu.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
     helpUrl: siteUrl("/bantuan"),
@@ -153,57 +246,44 @@ export function emailServiceAccepted(
   d: OrderEmailData & { sellerView?: boolean },
   recipientId: string,
 ): EmailContent {
-  const serviceLabel = orText(d.itemName, "Jasa seller");
   if (d.sellerView) {
+    const meta: EmailDetailRow[] = [
+      { label: "Nomor pesanan", value: d.orderNumber, mono: true },
+      { label: "Status dana", value: "Dilepas ke saldo toko" },
+    ];
+
     return build({
       subject: `Pesanan ${d.orderNumber} selesai. Pendapatan dilepas ke saldo tokomu`,
-      eyebrow: "Keuangan Toko",
-      progressStep: 4,
-      heading: "Pembeli menerima hasil pekerjaan",
+      heading: greetHeading(d.recipientName, "Pendapatan pesanan sudah cair."),
       intro:
-        "Transaksi selesai dan pendapatan dari pesanan ini sudah dilepas ke saldo tokomu. Kamu dapat memeriksa mutasi bersihnya di halaman keuangan seller.",
-      status: "success",
-      statusLabel: "Selesai",
-      heroAmount: {
-        label: "Nilai transaksi selesai",
-        value: formatRupiah(d.total),
-        caption: `Pesanan ${d.orderNumber}`,
-      },
-      detailsTitle: "Rincian pesanan toko",
-      details: [
-        { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-        { label: "Layanan jasa", value: serviceLabel },
-        { label: "Nilai transaksi", value: formatRupiah(d.total), highlight: true },
-      ],
+        "Pembeli telah menyetujui hasil pekerjaanmu. Pendapatan bersih dari transaksi ini sudah dilepas ke saldo toko dan dapat diperiksa di halaman keuangan.",
+      meta,
+      items: buildOrderItems(d, "Jasa seller", "Selesai"),
+      summary: [{ label: "Nilai transaksi", value: formatRupiah(d.total), emphasis: true }],
+      actionPrompt: "Buka keuangan toko untuk memeriksa mutasi bersih dan penarikan saldo.",
       action: { label: "Lihat keuangan toko", url: siteUrl("/seller/keuangan") },
-      note: "Saldo toko yang sudah tersedia dapat ditarik kapan saja melalui menu Keuangan Toko.",
       preview: `Pendapatan dari pesanan ${d.orderNumber} sudah dilepas ke saldo tokomu.`,
       unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
       helpUrl: siteUrl("/bantuan"),
     });
   }
 
+  const meta: EmailDetailRow[] = [
+    { label: "Nomor pesanan", value: d.orderNumber, mono: true },
+    ...(d.storeName
+      ? [{ label: "Toko", value: d.storeName }]
+      : [{ label: "Status pesanan", value: "Selesai" }]),
+  ];
+
   return build({
     subject: `Pesanan ${d.orderNumber} selesai`,
-    eyebrow: "Pesanan Selesai",
-    progressStep: 4,
-    heading: "Terima kasih, pesananmu selesai",
+    heading: greetHeading(d.recipientName, "Pesanan jasamu selesai."),
     intro:
-      "Kamu sudah menyetujui hasil pekerjaan dari seller. Simpan email ini sebagai arsip transaksi resmi akunmu.",
-    status: "success",
-    statusLabel: "Selesai",
-    heroAmount: {
-      label: "Total transaksi",
-      value: formatRupiah(d.total),
-      caption: d.storeName ? `${serviceLabel} oleh ${d.storeName}` : serviceLabel,
-    },
-    detailsTitle: "Rincian pesanan",
-    details: [
-      { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-      { label: "Layanan jasa", value: serviceLabel },
-      ...(d.storeName ? [{ label: "Toko", value: d.storeName }] : []),
-      { label: "Total", value: formatRupiah(d.total), highlight: true },
-    ],
+      "Kamu telah menyetujui hasil pekerjaan dari seller. Transaksi ini resmi selesai dan arsipnya tersimpan di riwayat akunmu.",
+    meta,
+    items: buildOrderItems(d, "Jasa seller", "Selesai"),
+    summary: buildOrderSummary(d, "Total transaksi"),
+    actionPrompt: "Kamu tetap dapat membuka arsip pesanan dan berkas hasil kapan saja.",
     action: { label: "Lihat pesanan", url: siteUrl(`/dashboard/pesanan/${d.orderId}`) },
     preview: `Transaksi pesanan ${d.orderNumber} selesai.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
@@ -213,23 +293,20 @@ export function emailServiceAccepted(
 
 /** 5. Konfirmasi penerimaan tercatat. */
 export function emailReceiptAccepted(d: OrderEmailData, recipientId: string): EmailContent {
-  const productLabel = orText(d.itemName, "Produk digital");
+  const meta: EmailDetailRow[] = [
+    { label: "Nomor pesanan", value: d.orderNumber, mono: true },
+    { label: "Status pesanan", value: "Diterima dan selesai" },
+  ];
+
   return build({
     subject: `Penerimaan pesanan ${d.orderNumber} sudah tercatat`,
-    eyebrow: "Konfirmasi Diterima",
-    progressStep: 4,
-    heading: "Penerimaanmu sudah tercatat",
+    heading: greetHeading(d.recipientName, "Penerimaan produk sudah tercatat."),
     intro:
-      "Kami telah mencatat konfirmasi penerimaan produkmu. Pesanan ini kini berstatus selesai dan tersimpan rapi di riwayat akun.",
-    status: "success",
-    statusLabel: "Selesai",
-    detailsTitle: "Rincian pesanan",
-    details: [
-      { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-      { label: "Produk", value: productLabel },
-      { label: "Total", value: formatRupiah(d.total), highlight: true },
-    ],
-    action: { label: "Lihat riwayat pesanan", url: siteUrl(`/dashboard/pesanan/${d.orderId}`) },
+      "Terima kasih telah mengonfirmasi penerimaan produkmu. Pesanan ini kini selesai dan tersimpan di riwayat akun.",
+    meta,
+    items: buildOrderItems(d, "Produk digital", "Selesai"),
+    actionPrompt: "Buka halaman pesanan kapan saja untuk melihat kembali struk transaksimu.",
+    action: { label: "Lihat pesanan", url: siteUrl(`/dashboard/pesanan/${d.orderId}`) },
     preview: `Penerimaan pesanan ${d.orderNumber} sudah tercatat.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
     helpUrl: siteUrl("/bantuan"),
@@ -237,35 +314,33 @@ export function emailReceiptAccepted(d: OrderEmailData, recipientId: string): Em
 }
 
 /** 6. Refund selesai: dana kembali ke Saldo Ebrystore. */
-export function emailRefundCompleted(
-  d: { orderNumber: string; orderId: string; amount: number; refundNumber: string },
-  recipientId: string,
-): EmailContent {
-  const details: EmailDetailRow[] = [
+export function emailRefundCompleted(d: RefundEmailData, recipientId: string): EmailContent {
+  const processedDate = formatShortDate(d.processedAt);
+  const meta: EmailDetailRow[] = [
     { label: "Nomor refund", value: d.refundNumber, mono: true },
     { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-    { label: "Dana dikembalikan", value: formatRupiah(d.amount), highlight: true },
+    ...(processedDate ? [{ label: "Tanggal proses", value: processedDate, fullWidth: true }] : []),
   ];
-  const status: EmailStatus = "success";
 
   return build({
     subject: `Refund ${d.refundNumber} selesai`,
-    eyebrow: "Refund Saldo",
-    progressStep: 4,
-    heading: "Refund sudah diproses",
+    heading: greetHeading(d.recipientName, "Dana refund sudah kembali."),
     intro:
-      "Dana refund telah dikembalikan ke Saldo Ebrystore akunmu dan sudah langsung bisa dipakai untuk checkout produk digital maupun jasa.",
-    status,
-    statusLabel: "Refund selesai",
-    heroAmount: {
-      label: "Masuk ke saldo Ebrystore",
-      value: formatRupiah(d.amount),
-      caption: `Referensi ${d.refundNumber}`,
-    },
-    detailsTitle: "Rincian pengembalian dana",
-    details,
+      "Pengembalian dana untuk pesananmu telah selesai diproses dan langsung masuk ke Saldo Ebrystore akunmu.",
+    meta,
+    items: [
+      {
+        title: "Pengembalian ke Saldo Ebrystore",
+        subtitle: `Referensi pesanan ${d.orderNumber}`,
+        metaRight: "Selesai",
+        amountRight: `+${formatRupiah(d.amount)}`,
+        monogram: "RF",
+      },
+    ],
+    summary: [{ label: "Total dikembalikan", value: formatRupiah(d.amount), emphasis: true }],
+    actionPrompt: "Saldo sudah langsung bisa digunakan untuk checkout produk digital maupun jasa.",
     action: { label: "Lihat saldo", url: siteUrl("/dashboard/saldo") },
-    note: "Saldo pembeli belum dapat dicairkan ke rekening bank dan digunakan untuk transaksi di Ebrystore.",
+    note: "Saldo pembeli digunakan untuk transaksi di Ebrystore dan belum dapat dicairkan ke rekening bank.",
     preview: `Refund ${d.refundNumber} sebesar ${formatRupiah(d.amount)} sudah masuk ke saldo akunmu.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
     helpUrl: siteUrl("/bantuan"),
@@ -280,28 +355,32 @@ export function emailTopupPaid(d: TopupEmailData, recipientId: string): EmailCon
       : d.provider === "manual"
         ? "Transfer Manual"
         : "QRIS Otomatis";
+  const paidDate = formatShortDate(d.paidAt);
+
+  const meta: EmailDetailRow[] = [
+    { label: "Nomor tagihan", value: d.topupNumber, mono: true },
+    { label: "Metode pembayaran", value: providerLabel },
+    ...(paidDate ? [{ label: "Tanggal masuk", value: paidDate, fullWidth: true }] : []),
+  ];
+
   return build({
     subject: `Isi saldo ${d.topupNumber} berhasil masuk`,
-    eyebrow: "Top-Up Saldo",
-    progressStep: 4,
-    heading: "Isi saldo berhasil",
+    heading: greetHeading(d.recipientName, "Saldo Ebrystore sudah masuk."),
     intro:
-      "Pembayaran isi saldo telah terkonfirmasi dan saldo Ebrystore akunmu langsung bertambah. Kamu bisa memakainya untuk checkout instan kapan saja.",
-    status: "success",
-    statusLabel: "Berhasil",
-    heroAmount: {
-      label: "Saldo masuk",
-      value: `+${formatRupiah(d.amount)}`,
-      caption: `Tagihan ${d.topupNumber}`,
-    },
-    detailsTitle: "Rincian top-up",
-    details: [
-      { label: "Nomor tagihan", value: d.topupNumber, mono: true },
-      { label: "Metode pembayaran", value: providerLabel },
-      { label: "Nominal saldo", value: formatRupiah(d.amount), highlight: true },
+      "Pembayaran isi saldo telah terkonfirmasi. Saldo akunmu langsung bertambah dan siap digunakan untuk checkout instan.",
+    meta,
+    items: [
+      {
+        title: "Isi Saldo Ebrystore",
+        subtitle: providerLabel,
+        metaRight: "Berhasil",
+        amountRight: `+${formatRupiah(d.amount)}`,
+        monogram: "RP",
+      },
     ],
-    action: { label: "Lihat saldo Ebrystore", url: siteUrl("/dashboard/saldo") },
-    note: "Saldo aktif dapat langsung memotong atau melunasi tagihan checkout tanpa perlu scan ulang.",
+    summary: [{ label: "Saldo masuk", value: formatRupiah(d.amount), emphasis: true }],
+    actionPrompt: "Cek saldo aktif dan seluruh riwayat mutasimu melalui halaman saldo.",
+    action: { label: "Lihat saldo", url: siteUrl("/dashboard/saldo") },
     preview: `Top-up ${d.topupNumber} sebesar ${formatRupiah(d.amount)} sudah masuk ke saldo.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
     helpUrl: siteUrl("/bantuan"),
@@ -310,30 +389,26 @@ export function emailTopupPaid(d: TopupEmailData, recipientId: string): EmailCon
 
 /** 8. Pesanan baru masuk untuk seller. */
 export function emailSellerNewOrder(d: OrderEmailData, recipientId: string): EmailContent {
-  const productLabel = orText(d.itemName, "Produk toko");
+  const paidDate = formatShortDate(d.paidAt);
+  const meta: EmailDetailRow[] = [
+    { label: "Nomor pesanan", value: d.orderNumber, mono: true },
+    d.storeName
+      ? { label: "Toko", value: d.storeName }
+      : { label: "Status pembayaran", value: "Sudah dibayar" },
+    ...(paidDate ? [{ label: "Waktu dibayar", value: paidDate, fullWidth: true }] : []),
+  ];
+
   return build({
     subject: `Pesanan baru ${d.orderNumber} sudah dibayar`,
-    eyebrow: "Pesanan Toko",
-    progressStep: 2,
-    heading: "Ada pesanan baru di tokomu",
+    heading: greetHeading(d.recipientName, "Ada pesanan baru di tokomu."),
     intro:
-      "Pembeli telah menyelesaikan pembayaran untuk pesanan berikut. Pantau status pemenuhan produk atau mulai pengerjaan layanan dari dashboard seller.",
-    status: "success",
-    statusLabel: "Dibayar",
-    heroAmount: {
-      label: "Nilai pesanan",
-      value: formatRupiah(d.total),
-      caption: productLabel,
-    },
-    detailsTitle: "Rincian pesanan masuk",
-    details: [
-      { label: "Nomor pesanan", value: d.orderNumber, mono: true },
-      { label: "Item", value: productLabel },
-      ...(d.storeName ? [{ label: "Toko", value: d.storeName }] : []),
-      { label: "Total pesanan", value: formatRupiah(d.total), highlight: true },
-    ],
+      "Pembeli telah menyelesaikan pembayaran untuk pesanan berikut. Pantau pemenuhan otomatis atau mulai pengerjaan pesanan dari dashboard seller.",
+    meta,
+    items: buildOrderItems(d, "Produk toko"),
+    summary: [{ label: "Nilai pesanan", value: formatRupiah(d.total), emphasis: true }],
+    actionPrompt: "Buka daftar pesanan seller untuk melihat rincian dan status pemenuhan.",
     action: { label: "Buka pesanan seller", url: siteUrl("/seller/pesanan") },
-    note: "Pendapatan bersih akan dilepas ke saldo toko setelah pembeli mengonfirmasi penerimaan atau masa garansi selesai.",
+    note: "Pendapatan bersih dilepas ke saldo toko setelah pembeli mengonfirmasi penerimaan.",
     preview: `Pesanan baru ${d.orderNumber} sebesar ${formatRupiah(d.total)} sudah dibayar.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),
     helpUrl: siteUrl("/bantuan"),
@@ -356,7 +431,6 @@ export const EMAIL_TEMPLATE_PREVIEW_OPTIONS: Array<{
   label: string;
   category: string;
 }> = [
-  { key: "test-email", label: "Uji Koneksi SMTP", category: "Sistem" },
   { key: "order-paid", label: "Pembayaran Lunas (Pembeli)", category: "Marketplace" },
   { key: "order-completed-digital", label: "Akses Produk Digital Aktif", category: "Marketplace" },
   { key: "topup-paid", label: "Top-Up Saldo Berhasil", category: "Saldo" },
@@ -365,23 +439,42 @@ export const EMAIL_TEMPLATE_PREVIEW_OPTIONS: Array<{
   { key: "service-accepted-buyer", label: "Pesanan Jasa Selesai (Pembeli)", category: "Jasa" },
   { key: "service-accepted-seller", label: "Pendapatan Jasa Dilepas (Seller)", category: "Seller" },
   { key: "refund-completed", label: "Refund Selesai ke Saldo", category: "Keuangan" },
+  { key: "test-email", label: "Uji Koneksi SMTP", category: "Sistem" },
 ];
 
 /**
- * Bangun contoh pratinjau template khusus untuk halaman Pengaturan Admin dan tombol Uji Kirim.
- * Seluruh contoh diberi label jelas sebagai data pratinjau agar tidak tertukar transaksi nyata.
+ * Bangun pratinjau template khusus untuk halaman Pengaturan Admin dan tombol Uji Kirim.
+ * Seluruh data contoh diberi penanda eksplisit sebagai pratinjau agar tidak tertukar transaksi nyata.
  */
 export function renderEmailTemplatePreview(
   key: EmailPreviewTemplateKey,
-  opts?: { senderEmail?: string; formattedTime?: string; recipientId?: string },
+  opts?: {
+    senderEmail?: string;
+    formattedTime?: string;
+    recipientId?: string;
+    recipientName?: string | null;
+  },
 ): EmailContent {
   const uid = opts?.recipientId ?? "admin-preview";
+  const nowIso = new Date().toISOString();
   const sampleOrder: OrderEmailData = {
     orderNumber: "EBS-PREVIEW-0001",
     orderId: "00000000-0000-4000-8000-000000000001",
     total: 45000,
+    subtotal: 50000,
+    discountTotal: 5000,
     itemName: "Akun Produktivitas Premium (Contoh)",
     storeName: "Toko Resmi Ebrystore",
+    recipientName: opts?.recipientName ?? null,
+    paidAt: nowIso,
+    items: [
+      {
+        name: "Akun Produktivitas Premium (Contoh)",
+        storeName: "Toko Resmi Ebrystore",
+        quantity: 1,
+        total: 50000,
+      },
+    ],
   };
 
   switch (key) {
@@ -396,18 +489,61 @@ export function renderEmailTemplatePreview(
           topupId: "00000000-0000-4000-8000-000000000002",
           amount: 100000,
           provider: "sennpayy",
+          recipientName: opts?.recipientName ?? null,
+          paidAt: nowIso,
         },
         uid,
       );
     case "seller-new-order":
       return emailSellerNewOrder(sampleOrder, uid);
     case "service-delivered":
-      return emailServiceDelivered({ ...sampleOrder, itemName: "Desain Presentasi Pitch Deck (Contoh)", version: 1 }, uid);
+      return emailServiceDelivered(
+        {
+          ...sampleOrder,
+          itemName: "Desain Presentasi Pitch Deck (Contoh)",
+          items: [
+            {
+              name: "Desain Presentasi Pitch Deck (Contoh)",
+              storeName: "Toko Resmi Ebrystore",
+              quantity: 1,
+              total: 45000,
+            },
+          ],
+          version: 1,
+        },
+        uid,
+      );
     case "service-accepted-buyer":
-      return emailServiceAccepted({ ...sampleOrder, itemName: "Desain Presentasi Pitch Deck (Contoh)" }, uid);
+      return emailServiceAccepted(
+        {
+          ...sampleOrder,
+          itemName: "Desain Presentasi Pitch Deck (Contoh)",
+          items: [
+            {
+              name: "Desain Presentasi Pitch Deck (Contoh)",
+              storeName: "Toko Resmi Ebrystore",
+              quantity: 1,
+              total: 45000,
+            },
+          ],
+        },
+        uid,
+      );
     case "service-accepted-seller":
       return emailServiceAccepted(
-        { ...sampleOrder, itemName: "Desain Presentasi Pitch Deck (Contoh)", sellerView: true },
+        {
+          ...sampleOrder,
+          itemName: "Desain Presentasi Pitch Deck (Contoh)",
+          items: [
+            {
+              name: "Desain Presentasi Pitch Deck (Contoh)",
+              storeName: "Toko Resmi Ebrystore",
+              quantity: 1,
+              total: 45000,
+            },
+          ],
+          sellerView: true,
+        },
         uid,
       );
     case "refund-completed":
@@ -417,6 +553,8 @@ export function renderEmailTemplatePreview(
           orderId: sampleOrder.orderId,
           amount: 45000,
           refundNumber: "REF-PREVIEW-0001",
+          recipientName: opts?.recipientName ?? null,
+          processedAt: nowIso,
         },
         uid,
       );
@@ -424,21 +562,21 @@ export function renderEmailTemplatePreview(
     default:
       return build({
         subject: "Email uji SMTP dari Ebrystore",
-        eyebrow: "Verifikasi SMTP",
-        progressStep: 4,
-        heading: "Koneksi SMTP berhasil terhubung",
+        heading: "Koneksi SMTP Ebrystore aktif.",
         intro:
-          "Email uji ini dikirim langsung melalui server SMTP Ebrystore untuk memastikan autentikasi, SSL/TLS, dan tata letak pesan modern berjalan dengan baik.",
-        status: "success",
-        statusLabel: "Uji berhasil",
-        detailsTitle: "Informasi pengiriman uji",
-        details: [
-          { label: "Jenis", value: "Email uji, bukan transaksi" },
-          { label: "Alamat pengirim", value: opts?.senderEmail || "noreply@email.ebrystore.my.id", mono: true },
+          "Email uji ini dikirim dari server Ebrystore untuk memastikan autentikasi SMTP, enkripsi SSL/TLS, dan tampilan pesan masuk dengan bersih.",
+        meta: [
+          {
+            label: "Alamat pengirim",
+            value: opts?.senderEmail || "noreply@email.ebrystore.my.id",
+            mono: true,
+          },
           { label: "Waktu kirim", value: opts?.formattedTime || "Waktu server saat ini" },
+          { label: "Jenis pesan", value: "Email uji, bukan transaksi", fullWidth: true },
         ],
-        action: { label: "Buka dashboard admin", url: siteUrl("/admin/settings/website") },
-        note: "Bila email ini masuk folder spam, pastikan SPF, DKIM, dan DMARC domain pengirim sudah terverifikasi aktif.",
+        actionPrompt: "Kembali ke pengaturan notifikasi bila ingin menguji template lain.",
+        action: { label: "Buka pengaturan", url: siteUrl("/admin/settings/website") },
+        note: "Bila pesan uji masuk ke folder spam, periksa catatan SPF, DKIM, dan DMARC pada domain pengirim.",
         preview: "Uji pengiriman email SMTP Ebrystore berhasil.",
         unsubscribeUrl: siteUrl("/dashboard/pengaturan"),
         helpUrl: siteUrl("/bantuan"),

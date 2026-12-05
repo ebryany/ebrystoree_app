@@ -133,9 +133,17 @@ describe("EMAIL: aturan anti-slop", () => {
     }
   });
 
-  it("E-17: email terbaca tanpa gambar (tidak ada tag img)", () => {
+  it("E-17: hanya memakai maksimal 1 ikon logo resmi Ebrystore dan tetap terbaca tanpa gambar", () => {
     for (const [name, content] of allTemplates()) {
-      expect(content.html, `${name}`).not.toContain("<img");
+      const imgs = content.html.match(/<img\b[^>]*>/g) ?? [];
+      expect(imgs.length, `${name} maksimal 1 img logo`).toBeLessThanOrEqual(1);
+      if (imgs.length === 1) {
+        expect(imgs[0], `${name} img harus aset logo resmi`).toContain("/brand/ebrystore-logo-mark.png");
+        expect(imgs[0], `${name} img harus punya width & height eksplisit`).toContain('width="25"');
+        expect(imgs[0], `${name} img harus punya height eksplisit`).toContain('height="32"');
+      }
+      // Nama brand tetap hadir sebagai teks HTML sehingga terbaca walau gambar diblokir
+      expect(content.html, `${name} wordmark teks`).toContain(">Ebrystore<");
     }
   });
 
@@ -273,5 +281,37 @@ describe("EMAIL: saklar admin (Pengaturan Website → Notifikasi)", () => {
     const preview = renderEmailTemplatePreview("test-email");
     expect(preview.html).toContain("Ebrystore");
     expect(preview.html).not.toContain("—");
+  });
+
+  it("gaya editorial SaaS: bebas garis kiri dekoratif, badge slop, dan mendukung sapaan + rincian item nyata", () => {
+    for (const [name, content] of allTemplates()) {
+      expect(content.html, `${name} tidak boleh memakai colored left stripe`).not.toContain(
+        "border-left:",
+      );
+      expect(content.html, `${name} memakai kanvas gelap + lembar putih editorial`).toContain(
+        "#141819",
+      );
+      // Hanya 1 tombol pil CTA utama (border-radius:999px) per email
+      const pillMatches = content.html.match(/border-radius:999px/g) ?? [];
+      expect(pillMatches.length, `${name} jumlah elemen pill`).toBeLessThanOrEqual(1);
+    }
+
+    const personalized = emailOrderPaid(
+      {
+        ...ORDER,
+        recipientName: "Febry Pratama",
+        subtotal: 30000,
+        discountTotal: 5000,
+        items: [
+          { name: "Akun Produktivitas", storeName: "Toko Resmi", quantity: 2, total: 30000 },
+        ],
+      },
+      RECIPIENT,
+    );
+    expect(personalized.html).toContain("Febry, terima kasih atas pesananmu.");
+    expect(personalized.html).toContain("Qty: 2");
+    expect(personalized.html).toContain("Subtotal");
+    expect(personalized.html).toContain("Diskon");
+    expect(personalized.text).toContain("Febry, terima kasih atas pesananmu.");
   });
 });

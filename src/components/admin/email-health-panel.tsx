@@ -51,7 +51,7 @@ export function EmailHealthPanel() {
 
   const [testRecipient, setTestRecipient] = useState("");
   const [selectedTemplate, setSelectedTemplate] = useState<EmailPreviewTemplateKey>("order-paid");
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(true);
   const [previewMode, setPreviewMode] = useState<"html" | "text">("html");
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
   const [form, setForm] = useState({
@@ -228,7 +228,7 @@ export function EmailHealthPanel() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <Label htmlFor="email-template-select" className="text-xs font-semibold">
-              Template email modern (SaaS + Marketplace) &amp; uji kirim
+              Template email transaksional &amp; uji kirim
             </Label>
             <p className="mt-0.5 text-[11.5px] text-muted-foreground">
               Pilih jenis email transaksi untuk pratinjau langsung atau kirim uji ke kotak masuk Anda.
@@ -360,14 +360,14 @@ export function EmailHealthPanel() {
               </div>
             ) : previewQ.data?.ok ? (
               previewMode === "html" ? (
-                <div className="flex justify-center overflow-x-auto rounded-lg bg-[#E9EFEF] p-2 dark:bg-[#0B0F12]">
+                <div className="flex justify-center overflow-x-auto rounded-lg bg-[#0D1011] p-2.5">
                   <iframe
                     title="Pratinjau template email Ebrystore"
                     sandbox=""
                     srcDoc={previewQ.data.html}
                     className={cn(
-                      "h-[560px] w-full rounded-lg border border-border/70 bg-[#F3F6F6] transition-all",
-                      previewDevice === "mobile" ? "max-w-[375px]" : "max-w-[620px]",
+                      "h-[680px] w-full rounded-md border border-white/10 bg-[#141819] transition-all",
+                      previewDevice === "mobile" ? "max-w-[375px]" : "max-w-[640px]",
                     )}
                   />
                 </div>

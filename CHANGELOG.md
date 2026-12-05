@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Redesign Total Template Email Transaksional ke Gaya Editorial SaaS + Commerce Anti-Slop
+
+- **Kerangka Editorial Tanpa AI Slop ([email-layout.ts](src/lib/email-layout.ts), [email-templates.ts](src/lib/email-templates.ts), [ebrystore-logo-mark.png](public/brand/ebrystore-logo-mark.png))**:
+  - Menghapus seluruh ornamen AI slop dari versi sebelumnya (bilah progres 4 segmen, badge status kapsul, eyebrow huruf besar di atas judul, kotak-di-dalam-kotak bergaris, serta kotak catatan bergaris kiri `border-left`).
+  - Membangun ulang tata letak email mengikuti standar surat transaksi editorial SaaS + Commerce: kanvas luar gelap (`#141819`) membingkai lembar kertas putih bersih (`#FFFFFF`, sudut tegas `2px`) dengan lockup logo resmi Ebrystore (ikon PNG transparan retina `99x128` di `/brand/ebrystore-logo-mark.png` + wordmark teks HTML `Ebrystore` agar tetap terbaca saat gambar diblokir, zero tracking pixel), sapaan personal nama depan penerima, pasangan metadata 2 kolom tanpa garis kotak, satu kartu item lembut ber-monogram + Qty + harga tabular, ringkasan subtotal/diskon/total rata kanan, satu tombol pil solid, dan footer tenang di kanvas gelap ber-kontras WCAG AA+.
+- **Data Transaksi Nyata & Pratinjau Admin ([email-dispatch.server.ts](src/lib/email-dispatch.server.ts), [email-admin.functions.ts](src/lib/email-admin.functions.ts), [email-health-panel.tsx](src/components/admin/email-health-panel.tsx))**:
+  - Memperkaya `dispatchEmails` dan `rebuildContent` agar memuat nama depan penerima secara batch dari `profiles`, daftar seluruh `order_items` beserta `quantity` & `total`, rincian `subtotal`/`discount_total`/`admin_fee`/`credit_used`, serta tanggal transaksi (`paid_at`/`processed_at`).
+  - Memperbarui pratinjau langsung Admin agar tampil terbuka di bingkai gelap (`h-[680px]`) memakai nama akun admin yang sedang masuk (tanpa nama fiktif).
+- **Verifikasi lokal (5 Des 2026)**:
+  - Vitest: `3/3` suite, `39/39` tes lulus ([email-antislop.test.ts](src/lib/__tests__/email-antislop.test.ts) `19/19`, [smtp-config.test.ts](src/lib/__tests__/smtp-config.test.ts) `8/8`, [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts) `12/12`), termasuk guard anti garis kiri dekoratif, jumlah pill, sapaan personal, dan rincian item/subtotal/diskon.
+  - ESLint `--quiet` (`0` error di seluruh 6 berkas), `tsc --noEmit` (`0` error, `TSC=0`), dan build produksi Nitro (`NITRO_PRESET='node-server' npm run build`, `BUILD_EXIT=0`, `styles-DLBUMbV4.css`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261205-18`, tanpa migrasi SQL baru).
+
 ### Peningkatan Notifikasi Email SMTP SumoPod & Template Email Modern Standar SaaS + Marketplace
 
 - **Perbaikan Pipeline SMTP, Retry Nyata, & Proteksi Anti-Backfill ([email.server.ts](src/lib/email.server.ts), [email-dispatch.server.ts](src/lib/email-dispatch.server.ts), [email-admin.functions.ts](src/lib/email-admin.functions.ts), [credit-topup.server.ts](src/lib/credit-topup.server.ts))**:
