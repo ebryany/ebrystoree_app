@@ -5,6 +5,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import {
   SECURITY_DETERRENT_404_DESCRIPTION,
   SECURITY_DETERRENT_404_TITLE,
+  SECURITY_DETERRENT_SSR_PATH,
   renderErrorPage,
 } from "./lib/error-page";
 import {
@@ -199,6 +200,105 @@ function applySecurityHeaders(
   });
 }
 
+function isDirectBrowserHtmlGet(request: Request): boolean {
+  if (request.method !== "GET") return false;
+  const accept = request.headers.get("accept") ?? "";
+  if (accept.includes("application/json") && !accept.includes("text/html")) return false;
+  const secFetchMode = request.headers.get("sec-fetch-mode") ?? "";
+  const secFetchDest = request.headers.get("sec-fetch-dest") ?? "";
+  return (
+    secFetchMode === "navigate" ||
+    secFetchDest === "document" ||
+    accept.includes("text/html")
+  );
+}
+
+function buildStaticDeterrent404(requestId: string): Response {
+  return new Response(
+    renderErrorPage({
+      status: 404,
+      title: SECURITY_DETERRENT_404_TITLE,
+      description: SECURITY_DETERRENT_404_DESCRIPTION,
+      requestId,
+    }),
+    {
+      status: 404,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow, noarchive",
+      },
+    },
+  );
+}
+
+/**
+ * Render halaman 404 anti-hack melalui SSR TanStack Router (`/_security-not-found`)
+ * agar browser mendapat `<SiteHeader />`, `<SiteFooter />`, dan `<MobileBottomNav />`
+ * yang identik dengan halaman Home, dengan fallback HTML statis bila SSR gagal.
+ */
+async function renderSecurityDeterrentHtmlResponse(
+  request: Request,
+  env: unknown,
+  ctx: unknown,
+  requestId: string,
+  requestHost: string,
+): Promise<Response> {
+  try {
+    const parsed = new URL(request.url);
+    const ssrUrl = new URL(SECURITY_DETERRENT_SSR_PATH, parsed.origin);
+    const ssrHeaders = new Headers();
+    for (const name of [
+      "accept",
+      "accept-language",
+      "host",
+      "x-forwarded-host",
+      "x-forwarded-proto",
+      "user-agent",
+    ]) {
+      const value = request.headers.get(name);
+      if (value) ssrHeaders.set(name, value);
+    }
+    if (!ssrHeaders.has("host") && requestHost) {
+      ssrHeaders.set("host", requestHost);
+    }
+    const handler = await getServerEntry();
+    const ssrRes = await handler.fetch(
+      new Request(ssrUrl.toString(), { method: "GET", headers: ssrHeaders }),
+      env,
+      ctx,
+    );
+    const contentType = ssrRes.headers.get("content-type") ?? "";
+    if (ssrRes.status >= 500 || !contentType.includes("text/html")) {
+      return buildStaticDeterrent404(requestId);
+    }
+    const headers = new Headers(ssrRes.headers);
+    headers.set("cache-control", "no-store");
+    headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+    return new Response(ssrRes.body, {
+      status: 404,
+      statusText: "Not Found",
+      headers,
+    });
+  } catch {
+    return buildStaticDeterrent404(requestId);
+  }
+}
+
+function isMcpEndpointPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return lower === "/mcp" || lower === "/.mcp" || lower.startsWith("/.mcp/");
+}
+
+function isPostOnlyInternalApiPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return (
+    lower === "/api/public/jobs" ||
+    lower.startsWith("/api/public/jobs/") ||
+    lower.startsWith("/api/public/payments/webhook")
+  );
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const rawReqId = request.headers.get("x-request-id")?.trim() ?? "";
@@ -250,82 +350,83 @@ export default {
       });
       const accept = request.headers.get("accept") ?? "";
       const prefersJson = accept.includes("application/json") && !accept.includes("text/html");
-      const response = prefersJson
-        ? new Response(
-            JSON.stringify({
-              ok: false,
-              error: {
-                code: "NOT_FOUND",
-                message: SECURITY_DETERRENT_404_DESCRIPTION,
-                requestId,
-                status: 404,
-              },
-            }),
-            {
-              status: 404,
-              headers: {
-                "content-type": "application/json; charset=utf-8",
-                "cache-control": "no-store",
-              },
-            },
-          )
-        : new Response(
-            renderErrorPage({
-              status: 404,
-              title: SECURITY_DETERRENT_404_TITLE,
-              description: SECURITY_DETERRENT_404_DESCRIPTION,
+      let response: Response;
+      if (prefersJson) {
+        response = new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "NOT_FOUND",
+              message: SECURITY_DETERRENT_404_DESCRIPTION,
               requestId,
-            }),
-            {
               status: 404,
-              headers: {
-                "content-type": "text/html; charset=utf-8",
-                "cache-control": "no-store",
-              },
             },
-          );
+          }),
+          {
+            status: 404,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              "cache-control": "no-store",
+            },
+          },
+        );
+      } else if (isDirectBrowserHtmlGet(request)) {
+        response = await renderSecurityDeterrentHtmlResponse(
+          request,
+          env,
+          ctx,
+          requestId,
+          requestHost,
+        );
+      } else {
+        response = buildStaticDeterrent404(requestId);
+      }
       return applySecurityHeaders(response, requestId, request.url, requestHost);
     }
 
-    // 2b. Akses browser langsung ke endpoint internal `/_serverFn/...` (bukan fetch RPC aplikasi)
-    if (pathname.startsWith("/_serverFn")) {
-      const accept = request.headers.get("accept") ?? "";
-      const secFetchMode = request.headers.get("sec-fetch-mode") ?? "";
-      const secFetchDest = request.headers.get("sec-fetch-dest") ?? "";
-      const isDirectBrowserDoc =
-        request.method === "GET" &&
-        (secFetchMode === "navigate" ||
-          secFetchDest === "document" ||
-          (accept.includes("text/html") && !accept.includes("application/json")));
-      if (isDirectBrowserDoc) {
-        recordHttpRequestTelemetry({
-          ip: clientIp,
-          path: pathname,
-          method: request.method,
-          status: 404,
-          userAgent,
-        });
-        return applySecurityHeaders(
-          new Response(
-            renderErrorPage({
-              status: 404,
-              title: SECURITY_DETERRENT_404_TITLE,
-              description: SECURITY_DETERRENT_404_DESCRIPTION,
-              requestId,
-            }),
-            {
-              status: 404,
-              headers: {
-                "content-type": "text/html; charset=utf-8",
-                "cache-control": "no-store",
-              },
+    // 2b. Endpoint MCP fail-closed saat dinonaktifkan (`ENABLE_MCP_ENDPOINT !== "true"`)
+    if (isMcpEndpointPath(pathname) && process.env.ENABLE_MCP_ENDPOINT !== "true") {
+      recordHttpRequestTelemetry({
+        ip: clientIp,
+        path: pathname,
+        method: request.method,
+        status: 404,
+        userAgent,
+        requestId,
+      });
+      const response = isDirectBrowserHtmlGet(request)
+        ? await renderSecurityDeterrentHtmlResponse(request, env, ctx, requestId, requestHost)
+        : new Response("Not Found", {
+            status: 404,
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "cache-control": "no-store",
             },
-          ),
-          requestId,
-          request.url,
-          requestHost,
-        );
-      }
+          });
+      return applySecurityHeaders(response, requestId, request.url, requestHost);
+    }
+
+    // 2c. Akses browser langsung (`GET` HTML) ke `/_serverFn/...`, cron jobs, dan webhook pembayaran
+    if (
+      (pathname.startsWith("/_serverFn") || isPostOnlyInternalApiPath(pathname)) &&
+      isDirectBrowserHtmlGet(request)
+    ) {
+      recordHttpRequestTelemetry({
+        ip: clientIp,
+        path: pathname,
+        method: request.method,
+        status: 404,
+        userAgent,
+        requestId,
+      });
+      const response = await renderSecurityDeterrentHtmlResponse(
+        request,
+        env,
+        ctx,
+        requestId,
+        requestHost,
+      );
+      return applySecurityHeaders(response, requestId, request.url, requestHost);
     }
 
     // 3. Isolasi & redirect lintas subdomain portal internal (dash-sysadmin, studio-sys, syssecurity-system)

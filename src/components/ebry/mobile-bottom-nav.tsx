@@ -13,7 +13,7 @@ const WORKSPACE_ROUTE_RE = /^\/(dashboard|admin|seller|operator|checkout|auth|se
  * Bilah navigasi bawah khusus mobile untuk halaman publik marketplace.
  * Memberi akses satu sentuhan ibu jari ke Beranda, Produk, Jasa, Keranjang, dan Akun.
  */
-export function MobileBottomNav() {
+export function MobileBottomNav({ forceShow = false }: { forceShow?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user } = useSession();
   const { count } = useCart();
@@ -23,7 +23,7 @@ export function MobileBottomNav() {
     hydrateCart();
   }, [user?.id]);
 
-  if (WORKSPACE_ROUTE_RE.test(pathname)) return null;
+  if (!forceShow && WORKSPACE_ROUTE_RE.test(pathname)) return null;
 
   const items = [
     {

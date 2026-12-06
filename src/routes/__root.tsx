@@ -20,6 +20,10 @@ import { MaintenanceGate } from "@/components/maintenance-gate";
 import { NavProgress } from "@/components/ebry/nav-progress";
 import { RouteError, routeFailureHead } from "@/components/route-fallback";
 import { SecurityErrorView } from "@/components/security-error-page";
+import {
+  SECURITY_DETERRENT_404_DESCRIPTION,
+  isSecurityDeterrentPath,
+} from "@/lib/error-page";
 import { ogImageUrl, SITE_ORIGIN } from "@/lib/seo-url";
 import { clearUserBrowserStorage } from "@/lib/utils";
 import { useStorePresenceHeartbeat } from "@/hooks/use-store-presence-heartbeat";
@@ -35,6 +39,12 @@ const supabaseOrigin = (() => {
 })();
 
 function NotFoundComponent() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (isSecurityDeterrentPath(pathname)) {
+    return (
+      <SecurityErrorView status={404} description={SECURITY_DETERRENT_404_DESCRIPTION} />
+    );
+  }
   return <SecurityErrorView status={404} />;
 }
 
@@ -94,9 +104,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // Path halaman yang sedang dibuka ada di match terdalam, bukan di match root ("/").
     const leaf = (matches[matches.length - 1] ?? match) as { pathname?: string };
     const canonicalPath = String(leaf?.pathname ?? "").replace(/\/+$/, "");
-    const canonicalHref = canonicalBase
-      ? `${canonicalBase}${canonicalPath === "/" ? "" : canonicalPath}`
-      : undefined;
+    const isDeterrentPath = isSecurityDeterrentPath(canonicalPath);
+    const effectiveFailureHead =
+      failureHead ??
+      (isDeterrentPath
+        ? {
+            meta: [
+              { title: "Halaman tidak ditemukan | Ebrystore" },
+              { name: "robots", content: "noindex" },
+            ],
+          }
+        : undefined);
+    const canonicalHref =
+      canonicalBase && !effectiveFailureHead
+        ? `${canonicalBase}${canonicalPath === "/" ? "" : canonicalPath}`
+        : undefined;
 
     return {
       meta: [
@@ -125,7 +147,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               { name: "twitter:image", content: ogImage },
             ]
           : []),
-        ...(failureHead?.meta ?? []),
+        ...(effectiveFailureHead?.meta ?? []),
       ],
       links: [
         {
@@ -212,15 +234,18 @@ function RootComponent() {
     return () => sub.subscription.unsubscribe();
   }, [router, queryClient]);
 
+  const isDeterrentPath = isSecurityDeterrentPath(pathname);
+
   // Analitik: catat satu page_view per perpindahan halaman. Dijalankan di root
   // supaya berlaku untuk semua halaman tanpa menambah kode di setiap route.
   // Halaman yang punya makna khusus (produk, jasa, artikel, checkout) mengirim
   // event tambahan sendiri dari komponennya.
   useEffect(() => {
+    if (isDeterrentPath) return;
     void import("@/lib/analytics-track").then(({ trackEvent }) =>
       trackEvent("page_view", pathname),
     );
-  }, [pathname]);
+  }, [pathname, isDeterrentPath]);
 
   const settingsValues = ((settings as any)?.values ?? {}) as Record<string, any>;
   const customAccent =
@@ -241,8 +266,12 @@ function RootComponent() {
       >
         <NavProgress />
         <MaintenanceGate settings={settingsValues}>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
+          {isDeterrentPath ? (
+            <SecurityErrorView status={404} description={SECURITY_DETERRENT_404_DESCRIPTION} />
+          ) : (
+            /* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */
+            <Outlet />
+          )}
         </MaintenanceGate>
         {/* richColors sengaja dilepas: permukaan frosted netral + ikon semantik
             diatur terpusat di components/ui/sonner.tsx untuk semua toast. */}

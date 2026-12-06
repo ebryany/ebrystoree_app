@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, ChevronRight, Copy, RefreshCw } from "lucide-react";
 
+import { MobileBottomNav } from "@/components/ebry/mobile-bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { safeInternalPath } from "@/lib/utils";
@@ -332,7 +333,7 @@ export function SecurityErrorView({
       >
         Lewati ke konten utama
       </a>
-      <SiteHeader />
+      <SiteHeader forcePublicChrome />
       <main
         id="konten-utama"
         lang="id"
@@ -341,6 +342,7 @@ export function SecurityErrorView({
         {errorContent}
       </main>
       <SiteFooter />
+      <MobileBottomNav forceShow />
     </div>
   );
 }

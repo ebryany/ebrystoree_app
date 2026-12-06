@@ -79,6 +79,8 @@ export type SiteHeaderProps = {
   dashboardShell?: boolean;
   /** Callback pembuka Omni-Search terpadu (Ctrl+K). */
   onOpenOmniSearch?: () => void;
+  /** Paksa tampilkan chrome publik lengkap (termasuk tombol pencarian), mis. di halaman 404. */
+  forcePublicChrome?: boolean;
 };
 
 export function SiteHeader({
@@ -88,12 +90,14 @@ export function SiteHeader({
   chatTo = "/dashboard/chat",
   dashboardShell = false,
   onOpenOmniSearch,
+  forcePublicChrome = false,
 }: SiteHeaderProps = {}) {
   const { user } = useSession();
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const showSearch = !/^\/(admin|seller|operator|checkout|auth)(\/|$)/.test(pathname);
+  const showSearch =
+    forcePublicChrome || !/^\/(admin|seller|operator|checkout|auth)(\/|$)/.test(pathname);
   const threadsActive = /^\/dashboard\/?$|^\/dashboard\/(thread\/|profil(?:\/|$))|^\/(u|t)\//.test(
     pathname,
   );

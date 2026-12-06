@@ -2,6 +2,22 @@
 
 ## Belum dirilis
 
+### Penyelarasan Navbar & Footer Home di Seluruh Halaman 404, Endpoint Internal, & Fallback HTML
+
+- **404 SSR dengan Shell Home Asli untuk Honeypot & Endpoint Internal ([server.ts](src/server.ts), [__root.tsx](src/routes/__root.tsx), [error-page.ts](src/lib/error-page.ts))**:
+  - Menambahkan helper isomorfik `isSecurityDeterrentPath()` dan jalur SSR internal `/_security-not-found` agar akses browser (`GET` + `Accept: text/html`) ke honeypot (`/.env`, `/.env.*`, `/.git/config`, `/wp-login.php`, `/phpmyadmin`, dll.), `/_serverFn/*`, `/mcp`, `/.mcp/*` (saat `ENABLE_MCP_ENDPOINT !== "true"`), `/api/public/jobs/*`, dan `/api/public/payments/webhook/*` dirender lewat TanStack Router SSR memakai `<SiteHeader />`, `<SiteFooter />`, dan `<MobileBottomNav />` yang identik dengan Home (status tetap HTTP `404`, `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow, noarchive`, dan pesan anti-hack Opsi 1).
+  - Menjaga panggilan `POST`/RPC sah (`/_serverFn/*`, cron jobs, payment webhooks) tetap lolos normal, menjaga scanner JSON/non-HTML tetap mendapat respons ringan tanpa SSR, menjaga blokir IP SOC (`403`) tetap ringan, dan menyediakan fallback otomatis ke `renderErrorPage()` bila SSR gagal.
+  - Menyaring analitik `page_view` dan canonical link pada `RootComponent`/`head` untuk jalur deterrent agar tidak mencemari analitik maupun SEO, sekaligus menjamin hidrasi klien identik tanpa layar kosong pada rute server-only.
+- **Penyelarasan Shell 404 & Guard Tambahan ([security-error-page.tsx](src/components/security-error-page.tsx), [site-header.tsx](src/components/site-header.tsx), [mobile-bottom-nav.tsx](src/components/ebry/mobile-bottom-nav.tsx), [operator.tsx](src/routes/_authenticated/operator.tsx), [as.portal-handoff.tsx](src/routes/as.portal-handoff.tsx))**:
+  - Menambahkan `forcePublicChrome` pada `SiteHeader` dan `MobileBottomNav forceShow` pada `SecurityErrorView` agar tampilan 404 (termasuk dari `/admin/*` dan `/operator`) identik 100% dengan Home di desktop maupun mobile.
+  - Menambahkan `SECURITY_DETERRENT_404_DESCRIPTION` pada guard `/operator` serta menutup kebocoran tautan login internal (`/as/feb/auth/admin`, `/see/masuk`) pada `/as/portal-handoff` bila dibuka tanpa `?code=` atau gagal di host publik.
+  - Memperbarui tampilan fallback statis `renderErrorPage()` (untuk kondisi darurat `500` atau bot non-HTML) agar mendekati identitas navbar & footer 4 kolom Home, dilengkapi `<meta name="color-scheme" content="light dark" />`, `:root { color-scheme: light dark }`, `light-dark()` dengan fallback `@media (prefers-color-scheme: dark)`, serta skip link ke `#konten-utama`.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di seluruh 9 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `9/9` suite regresi relevan, `109/109` tes lulus ([security-deterrent-404.test.ts](src/lib/__tests__/security-deterrent-404.test.ts) `6/6`, `route-fallback.test.tsx` `35/35`, `public-storefront.test.tsx` `12/12`, `api-security-monitoring.test.ts` `13/13`, `security-hardening.test.ts` `12/12`, `security-soc-hardening.test.ts` `2/2`, `soc-realtime-paket-gratis.test.ts` `10/10`, `portal-subdomain-isolation.test.ts` `6/6`, `security-audit-remediation.test.ts` `13/13`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-06`, tanpa migrasi SQL baru).
+
 ### Halaman Error 404 Ramah Anti-Hack untuk Honeypot, Probe `/_serverFn`, & Portal Terbatas
 
 - **Copy Terpusat & Handler Server ([error-page.ts](src/lib/error-page.ts), [server.ts](src/server.ts))**:

@@ -4,9 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, ShieldAlert } from "lucide-react";
 
+import { SecurityErrorView } from "@/components/security-error-page";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { redeemPortalHandoff } from "@/lib/admin-auth.functions";
+import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
+import { isIsolatedPortalHost } from "@/lib/portal-domains";
 
 export const Route = createFileRoute("/as/portal-handoff")({
   validateSearch: (s: Record<string, unknown>): { code?: string } => ({
@@ -27,6 +30,7 @@ function PortalHandoffPage() {
   const { code } = Route.useSearch();
   const redeemFn = useServerFn(redeemPortalHandoff);
   const startedRef = useRef(false);
+  const [hadCode] = useState(() => Boolean(code));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,7 +38,6 @@ function PortalHandoffPage() {
     startedRef.current = true;
 
     if (!code) {
-      setError("Kode transisi sesi tidak ditemukan. Silakan masuk kembali.");
       return;
     }
 
@@ -68,6 +71,22 @@ function PortalHandoffPage() {
       }
     })();
   }, [code, navigate, queryClient, redeemFn]);
+
+  const onIsolatedPortalHost =
+    typeof window !== "undefined" && isIsolatedPortalHost(window.location.hostname);
+
+  // Jangan pernah membocorkan URL login internal (`/as/feb/auth/admin`, `/see/masuk`)
+  // bila halaman handoff dibuka tanpa kode transisi atau gagal di host publik.
+  if (!hadCode || (error && !onIsolatedPortalHost)) {
+    return (
+      <SecurityErrorView
+        status={404}
+        description={SECURITY_DETERRENT_404_DESCRIPTION}
+        backTo="/"
+        backLabel="Kembali ke beranda"
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground">

@@ -9,6 +9,7 @@ import { BottomNavigation, type BottomNavItem } from "@/components/ebry/bottom-n
 import { SecurityErrorView } from "@/components/security-error-page";
 import { SiteHeader } from "@/components/site-header";
 import { getMyAccess } from "@/lib/admin.functions";
+import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
 
 export const Route = createFileRoute("/_authenticated/operator")({
@@ -72,7 +73,14 @@ function OperatorLayout() {
   }
 
   if (!canEnter) {
-    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
+    return (
+      <SecurityErrorView
+        status={404}
+        description={SECURITY_DETERRENT_404_DESCRIPTION}
+        backTo="/"
+        backLabel="Kembali ke beranda"
+      />
+    );
   }
 
   return (
