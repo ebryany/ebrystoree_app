@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Ebrystore",
+  "short_name": "Ebrystore",
+  "description": "Marketplace produk digital, jasa seller dengan escrow, Teras, dan chat transaksi.",
+  "lang": "id",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f7f8",
+  "theme_color": "#0f8f86",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

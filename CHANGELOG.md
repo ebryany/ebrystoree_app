@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Web Push Notification Standar (VAPID RFC 8291/8292) & Dukungan PWA
+
+- **Engine Web Push Native Tanpa Dependensi Tambahan ([web-push-client.server.ts](src/services/web-push/web-push-client.server.ts), [dispatcher.ts](src/services/firebase-push/dispatcher.ts), [worker.ts](src/services/firebase-push/worker.ts))**:
+  - Mengimplementasikan enkripsi payload Web Push `aes128gcm` (RFC 8291 + RFC 8188) dan otentikasi `Authorization: vapid` ES256 (RFC 8292) menggunakan `node:crypto` bawaan Node.js dengan validasi anti-SSRF ketat (allowlist domain layanan push browser resmi HTTPS saja, tanpa IP/loopback/kredensial/port non-443, `redirect: "error"`, timeout 10 detik) dan auto-revoke langganan `HTTP 404/410`.
+  - Menghubungkan pengiriman Web Push langsung ke pipeline realtime `ebrystore-push-worker` (`notifications` + `product_inquiry_messages` + safety sweep) memakai tabel `public.user_push_tokens` (`platform = 'web'`) dan `public.push_dispatch_log` yang sudah ada (tanpa migrasi database baru).
+- **Aset PWA, Service Worker, Server Functions, & UI Pengguna ([manifest.webmanifest](public/manifest.webmanifest), [sw.js](public/sw.js), [web-push.functions.ts](src/lib/web-push.functions.ts), [web-push-panel.tsx](src/components/ebry/web-push-panel.tsx), [dashboard.pengaturan.tsx](src/routes/_authenticated/dashboard.pengaturan.tsx), [dashboard.notifikasi.tsx](src/routes/_authenticated/dashboard.notifikasi.tsx), [__root.tsx](src/routes/__root.tsx), [server.ts](src/server.ts), [portal-domains.ts](src/lib/portal-domains.ts), [rate-limit.server.ts](src/lib/rate-limit.server.ts))**:
+  - Menambahkan `manifest.webmanifest` (dengan `id: "/"`, `display: standalone`, dan ikon PNG `192x192`, `512x512`, `180x180` di `public/icons/`), `public/sw.js` (menangani event `push` & `notificationclick` dengan validasi origin ketat `Origin.from` + fallback `new URL`), header `Service-Worker-Allowed: /` + `Cache-Control: no-cache` untuk `/sw.js`, dan `application/manifest+json` untuk `/manifest.webmanifest`.
+  - Menambahkan server function terautentikasi (`getMyWebPushState`, `registerMyWebPushSubscription`, `unregisterMyWebPushSubscription`, `updateMyWebPushPreferences`, `sendMyTestWebPush` dengan rate limit fail-closed `push.web_test` 3x/menit) serta kontrol **Notifikasi Push Browser**, kategori preferensi, tombol **Kirim tes notifikasi**, banner aktivasi cepat di `/dashboard/notifikasi`, dan tombol pemasangan PWA (`navigator.install()` / `beforeinstallprompt`) + panduan iOS Home Screen.
+- **Verifikasi lokal (6 Des 2026)**:
+  - `node --check public/sw.js`: lulus (`0`); ESLint `--quiet`: `0` error di seluruh 12 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `6/6` suite, `49/49` tes lulus ([web-push-pwa.test.ts](src/lib/__tests__/web-push-pwa.test.ts) `6/6` termasuk round-trip dekripsi RFC 8291, verifikasi tanda tangan VAPID ES256, anti-SSRF, & auto-revoke 410; `firebase-push-and-chat.test.ts` `6/6`; `portal-subdomain-isolation.test.ts` `6/6`; `security-deterrent-404.test.ts` `6/6`; `security-hardening.test.ts` `12/12`; `api-security-monitoring.test.ts` `13/13`).
+  - Build: `npm run build:push-worker` (`PUSH_WORKER_BUILD_EXIT=0`) & `NITRO_PRESET='node-server' npm run build` (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-07` + pembaruan `ebrystore-push-worker` & pasangan kunci VAPID di `/srv/ebrystore/app/.env`, tanpa migrasi SQL baru).
+
 ### Penyelarasan Navbar & Footer Home di Seluruh Halaman 404, Endpoint Internal, & Fallback HTML
 
 - **404 SSR dengan Shell Home Asli untuk Honeypot & Endpoint Internal ([server.ts](src/server.ts), [__root.tsx](src/routes/__root.tsx), [error-page.ts](src/lib/error-page.ts))**:

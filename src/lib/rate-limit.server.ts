@@ -15,6 +15,7 @@ const DEFAULT_POLICIES = {
   "chat.action": { limit: 45, windowSeconds: 60 },
   "chat.sign": { limit: 30, windowSeconds: 60 },
   "push.token": { limit: 10, windowSeconds: 300 },
+  "push.web_test": { limit: 3, windowSeconds: 60 },
   "admin.broadcast": { limit: 5, windowSeconds: 300 },
   "social.toggle": { limit: 30, windowSeconds: 60 },
   "social.reel_view": { limit: 1, windowSeconds: 600 },
@@ -101,6 +102,7 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "wa.resend",
   "admin.ai.test",
   "admin.ai.image_generate",
+  "push.web_test",
 ]);
 
 export type RateLimitResult = {

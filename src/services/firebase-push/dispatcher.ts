@@ -11,6 +11,14 @@ import {
   preferenceCategoryForChannel,
   sendFcmNotification,
 } from "./fcm-client";
+import {
+  decodeWebPushToken,
+  isWebPushToken,
+  readWebPushConfig,
+  resolveWebPushTargetUrl,
+  sendWebPushNotification,
+  type WebPushVapidConfig,
+} from "../web-push/web-push-client.server";
 
 export type NotificationPushRow = {
   id: string;
@@ -188,10 +196,35 @@ async function alreadyDispatchedEventKey(
   return false;
 }
 
+type PushTransportContext = {
+  fcmCfg: FcmServiceAccount | null;
+  getFcmAccessToken: () => Promise<string | null>;
+  webPushCfg: WebPushVapidConfig | null;
+};
+
+function createTransportContext(
+  fcmCfg: FcmServiceAccount | null,
+  webPushCfg: WebPushVapidConfig | null,
+): PushTransportContext {
+  let fetched = false;
+  let token: string | null = null;
+  return {
+    fcmCfg,
+    webPushCfg,
+    async getFcmAccessToken() {
+      if (!fcmCfg) return null;
+      if (!fetched) {
+        fetched = true;
+        token = await fetchGoogleAccessToken(fcmCfg);
+      }
+      return token;
+    },
+  };
+}
+
 async function sendToUserDevices(
   admin: AdminClientLike,
-  cfg: FcmServiceAccount,
-  accessToken: string,
+  transport: PushTransportContext,
   devices: DeviceTokenRow[],
   params: {
     eventKey: string;
@@ -227,15 +260,51 @@ async function sendToUserDevices(
       continue;
     }
 
-    const res = await sendFcmNotification(cfg, accessToken, {
-      token: dev.token,
-      platform: dev.platform,
-      title: params.title,
-      body: params.body,
-      channelId: params.channelId,
-      collapseKey: params.collapseKey,
-      data: params.data,
-    });
+    let res:
+      | { ok: true; messageId: string }
+      | { ok: false; invalidToken: boolean; error: string };
+
+    if (isWebPushToken(dev.token)) {
+      if (!transport.webPushCfg) {
+        skipped += 1;
+        continue;
+      }
+      const sub = decodeWebPushToken(dev.token);
+      if (!sub) {
+        await admin
+          .from("user_push_tokens")
+          .update({ revoked_at: new Date().toISOString() })
+          .eq("id", dev.id);
+        skipped += 1;
+        continue;
+      }
+      res = await sendWebPushNotification(transport.webPushCfg, sub, {
+        title: params.title,
+        body: params.body,
+        url: resolveWebPushTargetUrl(params.data),
+        tag: params.collapseKey,
+        data: params.data,
+      });
+    } else {
+      if (!transport.fcmCfg) {
+        skipped += 1;
+        continue;
+      }
+      const accessToken = await transport.getFcmAccessToken();
+      if (!accessToken) {
+        skipped += 1;
+        continue;
+      }
+      res = await sendFcmNotification(transport.fcmCfg, accessToken, {
+        token: dev.token,
+        platform: dev.platform,
+        title: params.title,
+        body: params.body,
+        channelId: params.channelId,
+        collapseKey: params.collapseKey,
+        data: params.data,
+      });
+    }
 
     if (res.ok) {
       sent += 1;
@@ -277,24 +346,27 @@ async function sendToUserDevices(
  */
 export async function dispatchSingleNotification(
   notif: NotificationPushRow,
-  deps?: { admin?: AdminClientLike; cfg?: FcmServiceAccount | null },
+  deps?: {
+    admin?: AdminClientLike;
+    cfg?: FcmServiceAccount | null;
+    webPushCfg?: WebPushVapidConfig | null;
+  },
 ): Promise<{ configured: boolean; sent: number; failed: number; skipped: number }> {
-  const cfg = deps?.cfg !== undefined ? deps.cfg : readFcmConfig();
-  if (!cfg) return { configured: false, sent: 0, failed: 0, skipped: 0 };
+  const fcmCfg = deps?.cfg !== undefined ? deps.cfg : readFcmConfig();
+  const webPushCfg = deps?.webPushCfg !== undefined ? deps.webPushCfg : readWebPushConfig();
+  if (!fcmCfg && !webPushCfg) return { configured: false, sent: 0, failed: 0, skipped: 0 };
 
   if (notif.related_type === "product_inquiry" || notif.type === "product_inquiry") {
     return { configured: true, sent: 0, failed: 0, skipped: 1 };
   }
 
-  const accessToken = await fetchGoogleAccessToken(cfg);
-  if (!accessToken) return { configured: true, sent: 0, failed: 0, skipped: 0 };
-
   const admin = deps?.admin ?? (await getDefaultAdmin());
   const devices = await fetchActiveTokensForUsers(admin, [notif.recipient_id]);
   if (devices.length === 0) return { configured: true, sent: 0, failed: 0, skipped: 1 };
 
+  const transport = createTransportContext(fcmCfg, webPushCfg);
   const channelId = androidChannelForNotification(notif.type, notif.related_type);
-  const res = await sendToUserDevices(admin, cfg, accessToken, devices, {
+  const res = await sendToUserDevices(admin, transport, devices, {
     eventKey: `notif:${notif.id}`,
     notificationId: notif.id,
     recipientId: notif.recipient_id,
@@ -322,13 +394,15 @@ export async function dispatchSingleNotification(
  */
 export async function dispatchChatMessagePush(
   msg: ChatMessagePushRow,
-  deps?: { admin?: AdminClientLike; cfg?: FcmServiceAccount | null },
+  deps?: {
+    admin?: AdminClientLike;
+    cfg?: FcmServiceAccount | null;
+    webPushCfg?: WebPushVapidConfig | null;
+  },
 ): Promise<{ configured: boolean; sent: number; failed: number; skipped: number }> {
-  const cfg = deps?.cfg !== undefined ? deps.cfg : readFcmConfig();
-  if (!cfg) return { configured: false, sent: 0, failed: 0, skipped: 0 };
-
-  const accessToken = await fetchGoogleAccessToken(cfg);
-  if (!accessToken) return { configured: true, sent: 0, failed: 0, skipped: 0 };
+  const fcmCfg = deps?.cfg !== undefined ? deps.cfg : readFcmConfig();
+  const webPushCfg = deps?.webPushCfg !== undefined ? deps.webPushCfg : readWebPushConfig();
+  if (!fcmCfg && !webPushCfg) return { configured: false, sent: 0, failed: 0, skipped: 0 };
 
   const admin = deps?.admin ?? (await getDefaultAdmin());
   const { data: inquiry } = await admin
@@ -383,6 +457,7 @@ export async function dispatchChatMessagePush(
     return { configured: true, sent: 0, failed: 0, skipped: filteredRecipients.length };
   }
 
+  const transport = createTransportContext(fcmCfg, webPushCfg);
   const byUser = new Map<string, DeviceTokenRow[]>();
   for (const d of devices) {
     const list = byUser.get(d.user_id) ?? [];
@@ -401,7 +476,7 @@ export async function dispatchChatMessagePush(
       skipped += 1;
       continue;
     }
-    const res = await sendToUserDevices(admin, cfg, accessToken, userDevices, {
+    const res = await sendToUserDevices(admin, transport, userDevices, {
       eventKey: `chat:${msg.id}`,
       notificationId: null,
       recipientId: uid,
@@ -439,13 +514,10 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
   failed: number;
   skipped: number;
 }> {
-  const cfg = readFcmConfig();
-  if (!cfg) {
+  const fcmCfg = readFcmConfig();
+  const webPushCfg = readWebPushConfig();
+  if (!fcmCfg && !webPushCfg) {
     return { configured: false, sent: 0, failed: 0, skipped: 0 };
-  }
-  const accessToken = await fetchGoogleAccessToken(cfg);
-  if (!accessToken) {
-    return { configured: true, sent: 0, failed: 0, skipped: 0 };
   }
 
   const admin = await getDefaultAdmin();
@@ -479,6 +551,7 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
     return { configured: true, sent: 0, failed: 0, skipped: notifications.length };
   }
 
+  const transport = createTransportContext(fcmCfg, webPushCfg);
   const sentPairs = new Set<string>(
     (existingLogs ?? []).map(
       (r: { notification_id: string | null; token_hash: string }) =>
@@ -513,7 +586,7 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
     });
     if (eligible.length === 0) continue;
 
-    const res = await sendToUserDevices(admin, cfg, accessToken, eligible, {
+    const res = await sendToUserDevices(admin, transport, eligible, {
       eventKey: `notif:${notif.id}`,
       notificationId: notif.id,
       recipientId: notif.recipient_id,

@@ -175,6 +175,18 @@ function applySecurityHeaders(
     headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
   }
+  try {
+    const reqPath = requestUrl ? new URL(requestUrl).pathname : "";
+    if (reqPath === "/sw.js") {
+      headers.set("Cache-Control", "no-cache, must-revalidate");
+      headers.set("Service-Worker-Allowed", "/");
+    } else if (reqPath === "/manifest.webmanifest") {
+      headers.set("Content-Type", "application/manifest+json; charset=utf-8");
+      headers.set("Cache-Control", "public, max-age=3600");
+    }
+  } catch {
+    // Abaikan bila URL tidak valid
+  }
   // Mencegah Cloudflare default-extension caching (Web Cache Deception pada rute
   // dinamis berakhiran .css/.js/.png) dan kebocoran cache lintas pengguna pada SSR,
   // server functions, webhook, serta API yang tidak menetapkan Cache-Control eksplisit.

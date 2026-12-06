@@ -11,6 +11,7 @@ import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
 
 import { readFcmConfig } from "./config";
+import { readWebPushConfig } from "../web-push/web-push-client.server";
 import {
   dispatchChatMessagePush,
   dispatchPendingPushNotifications,
@@ -63,6 +64,15 @@ async function main() {
     });
   } else {
     logInfo("fcm_configured", { projectId: fcmCfg.projectId });
+  }
+
+  const webPushCfg = readWebPushConfig();
+  if (!webPushCfg) {
+    logInfo("web_push_not_configured", {
+      note: "Set WEB_PUSH_VAPID_PUBLIC_KEY and WEB_PUSH_VAPID_PRIVATE_KEY to enable live Web Push.",
+    });
+  } else {
+    logInfo("web_push_configured", { subject: webPushCfg.subject });
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {

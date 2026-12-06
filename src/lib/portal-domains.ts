@@ -67,7 +67,9 @@ function isBypassPath(lowerPath: string): boolean {
     lowerPath === "/favicon.ico" ||
     lowerPath === "/robots.txt" ||
     lowerPath === "/sitemap.xml" ||
-    lowerPath === "/manifest.webmanifest"
+    lowerPath === "/manifest.webmanifest" ||
+    lowerPath === "/sw.js" ||
+    lowerPath.startsWith("/icons/")
   );
 }
 

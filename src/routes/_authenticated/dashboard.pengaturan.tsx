@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { AuthorAvatar } from "@/components/threads/thread-card";
 import { ThreadsOnlineSetting } from "@/components/threads/threads-online";
 import { ThreadsProfileEditor } from "@/components/threads/threads-profile-editor";
+import { WebPushSettingsItem } from "@/components/ebry/web-push-panel";
 import { CardSkeleton, ErrorState } from "@/components/ebry/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -592,6 +593,7 @@ function ProfilSaya() {
                   />
                 </label>
               </li>
+              <WebPushSettingsItem />
               <MenuRow
                 icon={LifeBuoy}
                 label="Bantuan"

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { AdminError } from "@/components/admin/admin-ui";
+import { WebPushQuickBanner } from "@/components/ebry/web-push-panel";
 import { OrderReceiptNotificationCard } from "@/components/ebry/order-receipt-notification-card";
 import { SocialActivityFeed } from "@/components/ebry/social-activity-feed";
 import {
@@ -276,9 +277,9 @@ function Notifikasi() {
       (prev: { items: EnrichedNotificationDTO[]; error: string | null } | undefined) =>
         prev
           ? {
-              ...prev,
-              items: prev.items.map((n) => (n.id === id ? { ...n, read_at: n.read_at ?? now } : n)),
-            }
+            ...prev,
+            items: prev.items.map((n) => (n.id === id ? { ...n, read_at: n.read_at ?? now } : n)),
+          }
           : prev,
     );
     queryClient.setQueryData(
@@ -286,9 +287,9 @@ function Notifikasi() {
       (prev: { items?: Array<{ id: string; read_at: string | null }> } | undefined) =>
         prev?.items
           ? {
-              ...prev,
-              items: prev.items.map((n) => (n.id === id ? { ...n, read_at: n.read_at ?? now } : n)),
-            }
+            ...prev,
+            items: prev.items.map((n) => (n.id === id ? { ...n, read_at: n.read_at ?? now } : n)),
+          }
           : prev,
     );
     await markRead({ data: { id } });
@@ -302,11 +303,11 @@ function Notifikasi() {
       (prev: { items: EnrichedNotificationDTO[]; error: string | null } | undefined) =>
         prev
           ? {
-              ...prev,
-              items: prev.items.map((n) =>
-                n.domain === domain ? { ...n, read_at: n.read_at ?? now } : n,
-              ),
-            }
+            ...prev,
+            items: prev.items.map((n) =>
+              n.domain === domain ? { ...n, read_at: n.read_at ?? now } : n,
+            ),
+          }
           : prev,
     );
     queryClient.setQueryData(
@@ -314,24 +315,24 @@ function Notifikasi() {
       (
         prev:
           | {
-              items?: Array<{
-                id: string;
-                type?: string;
-                related_type?: string | null;
-                read_at: string | null;
-              }>;
-            }
+            items?: Array<{
+              id: string;
+              type?: string;
+              related_type?: string | null;
+              read_at: string | null;
+            }>;
+          }
           | undefined,
       ) =>
         prev?.items
           ? {
-              ...prev,
-              items: prev.items.map((n) =>
-                notificationDomain(n.type, n.related_type) === domain
-                  ? { ...n, read_at: n.read_at ?? now }
-                  : n,
-              ),
-            }
+            ...prev,
+            items: prev.items.map((n) =>
+              notificationDomain(n.type, n.related_type) === domain
+                ? { ...n, read_at: n.read_at ?? now }
+                : n,
+            ),
+          }
           : prev,
     );
     await markDomainRead({ data: { domain } });
@@ -479,6 +480,8 @@ function Notifikasi() {
           </button>
         </div>
       </div>
+
+      <WebPushQuickBanner />
 
       {error || data?.error ? (
         <AdminError message={data?.error ?? undefined} />

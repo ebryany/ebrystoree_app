@@ -127,6 +127,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { title },
         { name: "description", content: description },
         { name: "author", content: String(s.site_business_name ?? "Ebrystore") },
+        { name: "theme-color", content: "#0f8f86" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-title", content: String(s.store_name ?? "Ebrystore") },
         ...(s.seo_robots === "noindex" ? [{ name: "robots", content: "noindex, nofollow" }] : []),
         ...(Array.isArray(s.seo_keywords) && s.seo_keywords.length
           ? [{ name: "keywords", content: s.seo_keywords.join(", ") }]
@@ -155,6 +158,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           href: appCss,
         },
         { rel: "icon", href: String(s.site_favicon_url || "/favicon.ico") },
+        { rel: "manifest", href: "/manifest.webmanifest" },
+        { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
         ...(canonicalHref ? [{ rel: "canonical", href: canonicalHref }] : []),
         { rel: "preconnect", href: "https://fonts.googleapis.com" },
         { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
