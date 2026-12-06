@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
+import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { Button } from "@/components/ui/button";
 import {
@@ -385,7 +386,14 @@ function ScalePortalLayout() {
   }
 
   if (!data || !canEnter) {
-    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
+    return (
+      <SecurityErrorView
+        status={404}
+        description={SECURITY_DETERRENT_404_DESCRIPTION}
+        backTo="/"
+        backLabel="Kembali ke beranda"
+      />
+    );
   }
 
   return (

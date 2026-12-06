@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/sheet";
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
+import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { SocCommandPalette } from "@/components/security-soc/soc-ui";
 import { PortalSwitchSpinner, usePortalSwitch } from "@/components/security/portal-switcher";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
@@ -273,7 +274,14 @@ function SecuritySocLayout() {
   }
 
   if (!data || !canEnter) {
-    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
+    return (
+      <SecurityErrorView
+        status={404}
+        description={SECURITY_DETERRENT_404_DESCRIPTION}
+        backTo="/"
+        backLabel="Kembali ke beranda"
+      />
+    );
   }
 
   const active =

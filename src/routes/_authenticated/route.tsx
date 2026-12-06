@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 
 import { SecurityErrorView } from "@/components/security-error-page";
+import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { getCachedSession, useSession } from "@/hooks/use-session";
 
 function isAdminPath(pathname: string): boolean {
@@ -49,7 +50,14 @@ function AuthenticatedLayout() {
 
   if (!session) {
     if (adminArea) {
-      return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
+      return (
+        <SecurityErrorView
+          status={404}
+          description={SECURITY_DETERRENT_404_DESCRIPTION}
+          backTo="/"
+          backLabel="Kembali ke beranda"
+        />
+      );
     }
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">

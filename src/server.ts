@@ -2,7 +2,11 @@ import "./lib/error-capture";
 
 import { clientIpFrom } from "./lib/client-ip.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import {
+  SECURITY_DETERRENT_404_DESCRIPTION,
+  SECURITY_DETERRENT_404_TITLE,
+  renderErrorPage,
+} from "./lib/error-page";
 import {
   checkBlockedIp,
   getCachedSocSettings,
@@ -244,18 +248,84 @@ export default {
         userAgent,
         requestId,
       });
-      return applySecurityHeaders(
-        new Response("Not Found", {
+      const accept = request.headers.get("accept") ?? "";
+      const prefersJson = accept.includes("application/json") && !accept.includes("text/html");
+      const response = prefersJson
+        ? new Response(
+            JSON.stringify({
+              ok: false,
+              error: {
+                code: "NOT_FOUND",
+                message: SECURITY_DETERRENT_404_DESCRIPTION,
+                requestId,
+                status: 404,
+              },
+            }),
+            {
+              status: 404,
+              headers: {
+                "content-type": "application/json; charset=utf-8",
+                "cache-control": "no-store",
+              },
+            },
+          )
+        : new Response(
+            renderErrorPage({
+              status: 404,
+              title: SECURITY_DETERRENT_404_TITLE,
+              description: SECURITY_DETERRENT_404_DESCRIPTION,
+              requestId,
+            }),
+            {
+              status: 404,
+              headers: {
+                "content-type": "text/html; charset=utf-8",
+                "cache-control": "no-store",
+              },
+            },
+          );
+      return applySecurityHeaders(response, requestId, request.url, requestHost);
+    }
+
+    // 2b. Akses browser langsung ke endpoint internal `/_serverFn/...` (bukan fetch RPC aplikasi)
+    if (pathname.startsWith("/_serverFn")) {
+      const accept = request.headers.get("accept") ?? "";
+      const secFetchMode = request.headers.get("sec-fetch-mode") ?? "";
+      const secFetchDest = request.headers.get("sec-fetch-dest") ?? "";
+      const isDirectBrowserDoc =
+        request.method === "GET" &&
+        (secFetchMode === "navigate" ||
+          secFetchDest === "document" ||
+          (accept.includes("text/html") && !accept.includes("application/json")));
+      if (isDirectBrowserDoc) {
+        recordHttpRequestTelemetry({
+          ip: clientIp,
+          path: pathname,
+          method: request.method,
           status: 404,
-          headers: {
-            "content-type": "text/plain; charset=utf-8",
-            "cache-control": "no-store",
-          },
-        }),
-        requestId,
-        request.url,
-        requestHost,
-      );
+          userAgent,
+        });
+        return applySecurityHeaders(
+          new Response(
+            renderErrorPage({
+              status: 404,
+              title: SECURITY_DETERRENT_404_TITLE,
+              description: SECURITY_DETERRENT_404_DESCRIPTION,
+              requestId,
+            }),
+            {
+              status: 404,
+              headers: {
+                "content-type": "text/html; charset=utf-8",
+                "cache-control": "no-store",
+              },
+            },
+          ),
+          requestId,
+          request.url,
+          requestHost,
+        );
+      }
     }
 
     // 3. Isolasi & redirect lintas subdomain portal internal (dash-sysadmin, studio-sys, syssecurity-system)

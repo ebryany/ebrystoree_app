@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Halaman Error 404 Ramah Anti-Hack untuk Honeypot, Probe `/_serverFn`, & Portal Terbatas
+
+- **Copy Terpusat & Handler Server ([error-page.ts](src/lib/error-page.ts), [server.ts](src/server.ts))**:
+  - Menambahkan konstanta `SECURITY_DETERRENT_404_TITLE` dan `SECURITY_DETERRENT_404_DESCRIPTION` (*"Maaf ya, jangan di-hack website saya, soalnya ini usaha buat makan sehari-hari. Halaman yang Anda tuju tidak tersedia; silakan kembali ke beranda."*) tanpa mengubah copy 404 standar bagi pengunjung biasa.
+  - Memperbarui perangkap Honeypot di `src/server.ts` (`/.env`, `/.env.*`, `/.git/config`, `/wp-login.php`, `/phpmyadmin`, `/backup.sql`, dll.) agar tetap mencatat ke SOC (`recordHoneypotHit`) lalu langsung menampilkan halaman Error 404 HTML Ebrystore (`renderErrorPage`, HTTP `404`, atau JSON `404` bila klien meminta JSON).
+  - Menambahkan penjaga navigasi dokumen browser langsung ke `/_serverFn/*` (`GET` + `Sec-Fetch-Mode: navigate` / `Accept: text/html`) untuk menampilkan halaman 404 ramah yang sama tanpa mengganggu panggilan RPC aplikasi yang sah (`POST`/fetch JSON).
+- **Route Guard Portal Terbatas & Tes Regresi ([_authenticated/route.tsx](src/routes/_authenticated/route.tsx), [admin/route.tsx](src/routes/_authenticated/admin/route.tsx), [securityserv/route.tsx](src/routes/as/see/securityserv/route.tsx), [scale/route.tsx](src/routes/as/scale/route.tsx), [socialadmin/route.tsx](src/routes/see/as/socialadmin/route.tsx), [see/_dashboard/route.tsx](src/routes/see/_dashboard/route.tsx), [security-deterrent-404.test.ts](src/lib/__tests__/security-deterrent-404.test.ts))**:
+  - Meneruskan `SECURITY_DETERRENT_404_DESCRIPTION` ke `<SecurityErrorView status={404} />` pada seluruh gerbang portal internal tanpa izin (`/admin/*`, `/as/see/securityserv/*`, `/as/scale/*`, `/see/as/socialadmin/*`, `/see/*`).
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di seluruh 9 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `6/6` file, `76/76` tes lulus (`security-deterrent-404.test.ts` `4/4`, `api-security-monitoring.test.ts` `13/13`, `security-hardening.test.ts` `12/12`, `security-soc-hardening.test.ts` `2/2`, `soc-realtime-paket-gratis.test.ts` `10/10`, `route-fallback.test.tsx` `35/35`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-05`, tanpa migrasi SQL baru).
+
 ### Redesain Dashboard & Navbar Security Monitoring Command Center (`/as/see/securityserv`)
 
 - **Shell Ink-Teal Command Rail & Navbar 1 Baris Ringkas ([route.tsx](src/routes/as/see/securityserv/route.tsx), [styles.css](src/styles.css))**:

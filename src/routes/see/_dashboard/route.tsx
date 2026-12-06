@@ -29,6 +29,7 @@ import {
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { StudioCommandPalette } from "@/components/studio/studio-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
+import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess } from "@/lib/admin.functions";
@@ -217,7 +218,14 @@ function GrowthLayout() {
   }
 
   if (!data || !canEnter) {
-    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
+    return (
+      <SecurityErrorView
+        status={404}
+        description={SECURITY_DETERRENT_404_DESCRIPTION}
+        backTo="/"
+        backLabel="Kembali ke beranda"
+      />
+    );
   }
 
   const isStudioRoute = pathname === "/see/studio" || pathname.startsWith("/see/studio/");

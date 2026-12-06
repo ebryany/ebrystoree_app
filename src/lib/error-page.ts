@@ -5,6 +5,10 @@ export type ErrorPageOptions = {
   requestId?: string;
 };
 
+export const SECURITY_DETERRENT_404_TITLE = "Halaman tidak ditemukan.";
+export const SECURITY_DETERRENT_404_DESCRIPTION =
+  "Maaf ya, jangan di-hack website saya, soalnya ini usaha buat makan sehari-hari. Halaman yang Anda tuju tidak tersedia; silakan kembali ke beranda.";
+
 const DEFAULTS: Record<401 | 403 | 404 | 429 | 500, { title: string; description: string }> = {
   401: {
     title: "Sesi diperlukan untuk melanjutkan.",

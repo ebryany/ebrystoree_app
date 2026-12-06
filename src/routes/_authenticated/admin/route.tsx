@@ -46,6 +46,7 @@ import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { AdminCommandPalette } from "@/components/admin/admin-command-palette";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { SecurityErrorView } from "@/components/security-error-page";
+import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { adminNav, findActiveAdminNav, ROLE_LABELS, type AdminBadgeKey } from "@/lib/admin-nav";
 import { sumAdminBadges } from "@/lib/admin-badges";
@@ -422,7 +423,14 @@ function AdminLayout() {
   }
 
   if (!canEnter) {
-    return <SecurityErrorView status={404} backTo="/" backLabel="Kembali ke beranda" />;
+    return (
+      <SecurityErrorView
+        status={404}
+        description={SECURITY_DETERRENT_404_DESCRIPTION}
+        backTo="/"
+        backLabel="Kembali ke beranda"
+      />
+    );
   }
 
   const roleLabel = data.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ") || "Tanpa peran";
