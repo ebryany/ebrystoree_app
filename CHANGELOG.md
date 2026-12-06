@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Redesain Pop-up Notifikasi Admin & Toast Live Bergaya SaaS Modern
+
+- **Pop-up Pengumuman Admin Gaya SaaS 2026 & Pratinjau WYSIWYG ([announcement-popup.tsx](src/components/ebry/announcement-popup.tsx), [admin/notifikasi.tsx](src/routes/_authenticated/admin/notifikasi.tsx), [seller.tsx](src/routes/_authenticated/seller.tsx))**:
+  - Meredesain `AnnouncementPopup` dari template AI lama (`surface="glass-glow"`, gradien warna `bg-gradient-to-br`, orb `blur-2xl`, kotak megafon kaca rata tengah, dan ikon `Sparkle`) menjadi modal SaaS modern bergaya Linear/Vercel/Stripe: permukaan kartu monokrom tajam (`surface="solid"`), header metadata berlogo resmi `E` Ebrystore + lencana kategori bertitik status (`Pengumuman`, `Promo`, `Pemeliharaan`, `Informasi`), indikator antrean (`1 dari N`) bila ada lebih dari satu pengumuman belum dibaca, tata letak editorial rata kiri dengan `<DialogTitle>` & `<DialogDescription>` yang aksesibel, penyorotan nominal Rupiah `tabular-nums`, serta bilah footer bersih (`Semua notifikasi` + tombol primer `Mengerti` / `Lanjut berikutnya`).
+  - Memasang `AnnouncementPopupCard` yang sama persis ke panel **"Pratinjau pop-up pengguna"** pada halaman Admin `/admin/notifikasi` agar admin melihat tampilan 1:1 sebelum mengirim, serta memasang `<AnnouncementPopup />` pada layout `/seller` agar seller juga menerima pop-up pengumuman resmi secara langsung.
+- **Penyempurnaan Toast Live Broadcast Admin ([notification-toast.tsx](src/components/ebry/notification-toast.tsx), [notification-bell.tsx](src/components/ebry/notification-bell.tsx), [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts))**:
+  - Memperbaiki label sumber toast live untuk notifikasi broadcast admin agar tampil sebagai `Ebrystore · {Pengumuman/Promo/Pemeliharaan/Informasi}` dengan CTA `Baca selengkapnya` (bukan lagi salah berlabel `Pesanan` / `Lihat struk`), mengganti garis aksen atas tebal dengan titik status SaaS yang rapi, dan menambahkan uji regresi anti-slop di `notifications-separation.test.ts`.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 6 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `5/5` suite, `40/40` tes lulus (`notifications-separation.test.ts` `13/13`, `order-notification-dedup.test.ts` `6/6`, `teras-superapp-ux.test.ts` `8/8`, `seller-system-design.test.ts` `6/6`, `seller-dashboard-finances-and-reseller-gate.test.ts` `7/7`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-16`, tanpa migrasi SQL baru).
+
 ### Fitur Bukti Testimoni Ebrystore (Manajemen Dashboard Admin & Showcase Halaman Home)
 
 - **Backend, Validasi Ketat, & Penyimpanan Bukti Testimoni ([testimonial-proofs.ts](src/lib/testimonial-proofs.ts), [testimonial-proofs.server.ts](src/lib/testimonial-proofs.server.ts), [testimonial-proofs.functions.ts](src/lib/testimonial-proofs.functions.ts), [rate-limit.server.ts](src/lib/rate-limit.server.ts))**:

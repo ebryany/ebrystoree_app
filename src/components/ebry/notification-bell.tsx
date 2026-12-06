@@ -41,6 +41,7 @@ import {
 } from "@/components/ebry/notification-meta";
 import { claimNotificationToast, formatUnreadBadge } from "@/lib/admin-seller-notifications";
 import { isSelfInitiatedOrderCreatedNotification } from "@/lib/order-notification-dedup";
+import { isAdminBroadcastType } from "@/components/ebry/announcement-popup";
 import { pushNotificationToast } from "@/components/ebry/notification-toast";
 import { cn } from "@/lib/utils";
 
@@ -177,6 +178,7 @@ export function NotificationBell({ className }: { className?: string }) {
         playRef.current();
         const domain = notificationDomain(payload.new.type, payload.new.related_type);
         const resolved = resolveToastHref(notificationHref(payload.new, staffRoles));
+        const isBroadcast = isAdminBroadcastType(payload.new.type);
         pushNotificationToast({
           id: payload.new.id,
           title: payload.new.title,
@@ -185,7 +187,11 @@ export function NotificationBell({ className }: { className?: string }) {
           relatedType: payload.new.related_type,
           relatedId: payload.new.related_id,
           href: resolved,
-          actionLabel: domain === "pesanan" ? "Lihat struk" : "Buka Teras",
+          actionLabel: isBroadcast
+            ? "Baca selengkapnya"
+            : domain === "pesanan"
+              ? "Lihat struk"
+              : "Buka Teras",
         });
       }
     },

@@ -210,4 +210,27 @@ describe("Kontrak aksesibilitas & keamanan notifikasi terpisah", () => {
     expect(profileSrc).toContain("<TopupBottomSheet");
     expect(rightRailSrc).toContain("<TopupBottomSheet");
   });
+
+  it("menerapkan pop-up pengumuman admin bergaya SaaS 2026 bebas AI slop dengan pratinjau konsisten", () => {
+    const popupSrc = readFileSync("src/components/ebry/announcement-popup.tsx", "utf8");
+    const adminNotifSrc = readFileSync("src/routes/_authenticated/admin/notifikasi.tsx", "utf8");
+    const sellerLayoutSrc = readFileSync("src/routes/_authenticated/seller.tsx", "utf8");
+
+    expect(popupSrc).toContain("AnnouncementPopupCard");
+    expect(popupSrc).toContain("isAdminBroadcastType");
+    expect(popupSrc).toContain("<DialogTitle");
+    expect(popupSrc).toContain("<DialogDescription");
+    expect(popupSrc).toContain("/brand/ebrystore-logo-mark.png");
+    expect(popupSrc).not.toContain("glass-glow");
+    expect(popupSrc).not.toContain("blur-2xl");
+    expect(popupSrc).not.toContain("bg-gradient-to-br");
+    expect(popupSrc).not.toContain("Sparkle");
+    expect(popupSrc).not.toContain("\u2014");
+
+    expect(toastSrc).toContain("isAdminBroadcastType");
+    expect(toastSrc).toContain("Ebrystore ·");
+    expect(bellSrc).toContain("Baca selengkapnya");
+    expect(adminNotifSrc).toContain("<AnnouncementPopupCard");
+    expect(sellerLayoutSrc).toContain("<AnnouncementPopup />");
+  });
 });

@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Plus, Store } from "lucide-react";
 
 import { AdminLoading } from "@/components/admin/admin-ui";
+import { AnnouncementPopup } from "@/components/ebry/announcement-popup";
 import { ErrorState } from "@/components/ebry/states";
 import { StatusPill } from "@/components/ebry/status";
 import { OnlineDot, PresenceLabel } from "@/components/ebry/online-status";
@@ -335,6 +336,7 @@ function SellerLayout() {
           isReseller={isReseller}
         />
       ) : null}
+      <AnnouncementPopup />
     </div>
   );
 }

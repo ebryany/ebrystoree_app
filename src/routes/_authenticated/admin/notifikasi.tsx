@@ -6,6 +6,7 @@ import { BellRing, Check, Loader2, Search, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState } from "@/components/admin/admin-ui";
+import { AnnouncementPopupCard } from "@/components/ebry/announcement-popup";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -296,19 +297,19 @@ function AdminNotifikasi() {
         <aside className="min-w-0 space-y-4">
           <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <BellRing className="size-4 text-accent" aria-hidden="true" />
+              <BellRing className="size-4 text-primary" aria-hidden="true" />
               Pratinjau pop-up pengguna
             </h2>
-            <div className="mt-3 rounded-lg border border-border bg-surface p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent">
-                {NOTIF_TYPES.find((t) => t.value === type)?.label ?? "Pengumuman"}
-              </p>
-              <p className="mt-1 font-semibold leading-snug text-foreground">
-                {title || "Judul pengumuman"}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
-                {message || "Isi pesan akan tampil di sini."}
-              </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Tampilan persis seperti yang muncul di layar pengguna saat notifikasi diterima.
+            </p>
+            <div className="mt-3">
+              <AnnouncementPopupCard
+                preview
+                type={type}
+                title={title}
+                message={message}
+              />
             </div>
           </section>
 

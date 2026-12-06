@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ChevronRight, X } from "lucide-react";
 
 import { notificationDomain, notificationTone } from "@/components/ebry/notification-meta";
+import { isAdminBroadcastType } from "@/components/ebry/announcement-popup";
 import { resolveNotificationToastSlotId } from "@/lib/order-notification-dedup";
 import { cn } from "@/lib/utils";
 
@@ -80,36 +81,48 @@ function NotificationToastCard({
   const tone = notificationTone(type);
   const domain = notificationDomain(type, relatedType);
   const isSocial = domain === "sosial";
+  const isBroadcast = isAdminBroadcastType(type);
   const Icon = tone.icon;
 
-  const topAccentClass = isSocial
-    ? "bg-rose-500/80"
-    : /reject|failed|gagal|cancel|refund/i.test(type ?? "")
-      ? "bg-destructive"
-      : /pending|waiting/i.test(type ?? "")
-        ? "bg-amber-500"
-        : "bg-emerald-600";
+  const dotAccentClass = isBroadcast
+    ? type === "promo" || type === "maintenance"
+      ? "bg-amber-500"
+      : "bg-primary"
+    : isSocial
+      ? "bg-rose-500"
+      : /reject|failed|gagal|cancel|refund/i.test(type ?? "")
+        ? "bg-destructive"
+        : /pending|waiting/i.test(type ?? "")
+          ? "bg-amber-500"
+          : "bg-emerald-600";
+
+  const sourceLabel = isBroadcast
+    ? `Ebrystore · ${tone.label}`
+    : isSocial
+      ? `Teras · ${tone.label}`
+      : `Pesanan · ${tone.label}`;
 
   const content = (
-    <div className="flex items-start gap-3 px-3.5 py-3">
+    <div className="flex items-start gap-3 px-4 py-3.5">
       <span
         className={cn(
-          "mt-0.5 grid size-9 shrink-0 place-items-center shadow-[0_1px_2px_oklch(0.18_0.03_205/6%)]",
-          isSocial ? "rounded-full" : "rounded-[11px]",
-          tone.wrap,
+          "mt-0.5 grid size-9 shrink-0 place-items-center",
+          isSocial ? "rounded-full" : "rounded-xl",
+          isBroadcast
+            ? "border border-border/80 bg-surface text-foreground"
+            : tone.wrap,
         )}
       >
         <Icon className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
       </span>
-      <div className="min-w-0 flex-1 pr-6">
+      <div className="min-w-0 flex-1 pr-7">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-          <span className="truncate font-semibold text-foreground/80">
-            {isSocial ? `Teras · ${tone.label}` : `Pesanan · ${tone.label}`}
-          </span>
+          <span className={cn("size-1.5 shrink-0 rounded-full", dotAccentClass)} aria-hidden="true" />
+          <span className="truncate font-semibold text-foreground/85">{sourceLabel}</span>
           <span aria-hidden="true">·</span>
           <span className="shrink-0 tabular-nums">{nowLabel()}</span>
         </div>
-        <p className="mt-0.5 line-clamp-1 text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-foreground">
+        <p className="mt-0.5 line-clamp-1 text-[13.5px] font-semibold leading-snug tracking-[-0.015em] text-foreground">
           {title}
         </p>
         {message ? (
@@ -118,7 +131,7 @@ function NotificationToastCard({
           </p>
         ) : null}
         {href && actionLabel ? (
-          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-foreground">
+          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-primary">
             {actionLabel}
             <ChevronRight className="size-3" aria-hidden="true" />
           </span>
@@ -131,11 +144,10 @@ function NotificationToastCard({
     <div
       role="status"
       className={cn(
-        "apple-notif-surface pointer-events-auto relative w-[min(23.5rem,calc(100vw-1.5rem))] overflow-hidden rounded-[22px]",
+        "apple-notif-surface pointer-events-auto relative w-[min(23.5rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border/85",
         "animate-in slide-in-from-top-3 fade-in duration-300 motion-reduce:animate-none",
       )}
     >
-      <span className={cn("block h-[2.5px] w-full", topAccentClass)} aria-hidden="true" />
       <button
         type="button"
         aria-label="Tutup notifikasi"
@@ -144,7 +156,7 @@ function NotificationToastCard({
           event.stopPropagation();
           toast.dismiss(id);
         }}
-        className="ios-press absolute right-2 top-2.5 z-10 grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="ios-press absolute right-2.5 top-2.5 z-10 grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="size-3.5" aria-hidden="true" />
       </button>
