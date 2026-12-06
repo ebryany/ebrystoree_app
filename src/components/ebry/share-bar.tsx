@@ -35,23 +35,37 @@ export function ShareBar({ title, text }: { title: string; text?: string }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" size="sm" onClick={nativeShare} className="press-scale">
-        <Share2 className="mr-2 size-4" aria-hidden="true" /> Bagikan
+      <Button
+        type="button"
+        onClick={nativeShare}
+        className="min-h-11 rounded-control px-4 font-semibold"
+      >
+        <Share2 className="mr-2 size-4" aria-hidden="true" />
+        Bagikan
       </Button>
-      <Button type="button" size="sm" variant="outline" onClick={copyLink} className="press-scale">
-        {copied ? <Check className="mr-2 size-4" aria-hidden="true" /> : <Link2 className="mr-2 size-4" aria-hidden="true" />}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={copyLink}
+        className="min-h-11 rounded-control px-4"
+      >
+        {copied ? (
+          <Check className="mr-2 size-4" aria-hidden="true" />
+        ) : (
+          <Link2 className="mr-2 size-4" aria-hidden="true" />
+        )}
         {copied ? "Tersalin" : "Salin tautan"}
       </Button>
-      <Button asChild size="sm" variant="ghost">
+      <Button asChild variant="ghost" className="min-h-11 rounded-control px-3.5">
         <a
-          href={`https://wa.me/?text=${encodeURIComponent(`${title} — ${url}`)}`}
+          href={`https://wa.me/?text=${encodeURIComponent(`${title} - ${url}`)}`}
           target="_blank"
           rel="noreferrer noopener"
         >
           WhatsApp
         </a>
       </Button>
-      <Button asChild size="sm" variant="ghost">
+      <Button asChild variant="ghost" className="min-h-11 rounded-control px-3.5">
         <a
           href={`https://x.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`}
           target="_blank"

@@ -2132,6 +2132,11 @@ html {
   border-block-end-color: var(--color-primary);
 }
 
+.ebry-scrollspy-nav[data-orientation="vertical"] a:is(:target-current, .target-current) {
+  border-block-end-color: transparent;
+  border-inline-start-color: var(--color-primary);
+}
+
 /* Accessible tab underline berbasis aria-selected agar tahan forced-colors mode
    (modern-web-guidance: tabs) */
 .ebry-saas-tab {

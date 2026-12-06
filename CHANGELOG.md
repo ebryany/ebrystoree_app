@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Redesain Penuh Halaman `/bantuan` dan `/artikel` (Anti-Slop & Editorial Reference)
+
+- **Pusat Bantuan ([bantuan.tsx](src/routes/bantuan.tsx), [styles.css](src/styles.css))**:
+  - Merancang ulang `/bantuan` menjadi meja referensi operasional 2-kolom asimetris: band header hangat dengan pencarian langsung + tombol kata kunci populer (`QRIS`, `Unduh`, `Escrow`, `Revisi`, `Refund`, `Tarik saldo`) serta panel jalur cepat akun (`Pesanan saya`, `Produk saya`, `Chat Ebrystore Official`, plus metadata jam layanan/email aktual dari `useWebsiteSettings()` bila terisi).
+  - Menghapus duplikasi grid 9 kartu ikon generik, mengelompokkan panduan berdasarkan alur kerja nyata (`01`–`03` Pembeli, `01`–`02` Seller) dengan rail indeks kiri sticky berbasis `ebry-scrollspy-nav[data-orientation="vertical"]`, menyinkronkan URL hash deep-link (`#pembayaran`, `#seller-buka-toko`, dll.), serta menambahkan tombol `Salin tautan topik` pada setiap `<details>` native.
+- **Artikel & Detail Tulisan ([artikel.index.tsx](src/routes/artikel.index.tsx), [artikel.$slug.tsx](src/routes/artikel.$slug.tsx), [article-content.tsx](src/components/ebry/article-content.tsx), [share-bar.tsx](src/components/ebry/share-bar.tsx))**:
+  - Merancang ulang `/artikel` dengan masthead editorial bergaris ganda, filter tag aktual dari artikel terbit, komposisi berirama (artikel utama asimetris, pasangan sorotan 2-kolom, lalu indeks arsip bernomor), cover tipografis ketika `cover_url` kosong (tanpa kotak abu-abu `<ImageIcon />`), paginasi nyata `Muat artikel lainnya` via `useSuspenseInfiniteQuery`, serta skeleton editorial khusus (`ArtikelIndexSkeleton`) menggantikan `ProductGridSkeleton`.
+  - Mengganti empty state kotak dashed `<PackageOpen />` saat belum ada artikel terbit menjadi tampilan redaksi 2-kolom jujur lengkap dengan daftar 4 panduan siap baca yang terhubung langsung ke deep-link `/bantuan#...`.
+  - Meningkatkan `/artikel/$slug` dengan `<PageShell>`, Daftar Isi sticky otomatis dari heading Markdown (`extractArticleHeadings` + scrollspy), kontras bacaan `text-foreground/85`, penghapusan label uppercase lebar & em-dash pada `ShareBar`.
+- **Verifikasi lokal (7 Des 2026)**:
+  - Verifikasi kontras WCAG AA (`contrast-check.py`): seluruh pasangan warna terang & gelap lulus (>= 5.29:1).
+  - ESLint: `0` error di 6 berkas; Vitest (`bantuan-artikel-antislop.test.ts` + `route-fallback.test.tsx`): `38/38` lulus; TypeScript (`tsc --noEmit`): `0` error; Build produksi Nitro (`node-server`): lulus (`BUILD_EXIT=0`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-06`, tanpa migrasi SQL).
+
 ### Penyederhanaan Strip Teras Notes 24 Jam (Opsi 1 Minimalis)
 
 - **Pembersihan UI/UX Strip Catatan 24 Jam ([teras-notes-strip.tsx](src/components/threads/teras-notes-strip.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
