@@ -37,21 +37,26 @@ import {
   reportThreadPost,
   toggleThreadBookmark,
   toggleThreadLike,
+  toggleThreadReaction,
   toggleThreadRepost,
   toggleUserFollow,
 } from "@/lib/social-threads.functions";
-import type {
-  AttachedCommerceItem,
-  SocialMediaItem,
-  ThreadFeedTab,
-  ThreadPostItem,
-  ThreadPostKind,
-  ThreadReportReason,
+import {
+  applyOptimisticReaction,
+  type AttachedCommerceItem,
+  type SocialMediaItem,
+  type TerasNoteItem,
+  type ThreadFeedTab,
+  type ThreadPostItem,
+  type ThreadPostKind,
+  type ThreadReactionKey,
+  type ThreadReportReason,
 } from "@/lib/social-threads.shared";
 import { cn } from "@/lib/utils";
 import { TerasActiveStrip } from "./teras-active-strip";
 import { TerasMark } from "./teras-brand";
 import { TerasEtalaseShelf } from "./teras-etalase-shelf";
+import { TerasNotesStrip } from "./teras-notes-strip";
 import { ThreadCard, type ThreadCardActions } from "./thread-card";
 import { InlineThreadPrompt, ThreadComposerModal } from "./thread-composer";
 import { ThreadImageLightbox } from "./thread-lightbox";
@@ -176,6 +181,7 @@ export function ThreadsFeedView() {
   const bootstrapFn = useServerFn(getSocialBootstrap);
   const listFeedFn = useServerFn(listThreadsFeed);
   const likeFn = useServerFn(toggleThreadLike);
+  const reactFn = useServerFn(toggleThreadReaction);
   const repostFn = useServerFn(toggleThreadRepost);
   const bookmarkFn = useServerFn(toggleThreadBookmark);
   const followFn = useServerFn(toggleUserFollow);
@@ -320,7 +326,7 @@ export function ThreadsFeedView() {
 
   useRealtimeRefresh({
     channel: "social-threads-live",
-    tables: ["social_posts", "social_profiles", THREADS_REALTIME_SIGNALS],
+    tables: ["social_posts", "social_profiles", "social_notes", THREADS_REALTIME_SIGNALS],
     keys: [],
     enabled: Boolean(user?.id),
     debounceMs: 300,
@@ -329,10 +335,16 @@ export function ThreadsFeedView() {
       scheduleFeedResync();
       dispatchThreadsRepliesResync();
       void queryClient.invalidateQueries({ queryKey: ["social-bootstrap"] });
+      void queryClient.invalidateQueries({ queryKey: ["teras-notes"] });
     },
     onEvent: (payload) => {
       const table = payload.table ?? "social_posts";
       const myId = bootstrapQ.data?.me?.id ?? user?.id;
+
+      if (table === "social_notes") {
+        void queryClient.invalidateQueries({ queryKey: ["teras-notes"] });
+        return;
+      }
 
       if (table === "social_posts") {
         if (payload.eventType === "INSERT" && payload.new) {
@@ -467,6 +479,27 @@ export function ThreadsFeedView() {
     [feedQueryKey, likeFn, patchFeedItems, queryClient],
   );
 
+  const handleReact = useCallback(
+    async (post: ThreadPostItem, reaction: ThreadReactionKey) => {
+      const targetId = post.targetPostId;
+      patchFeedItems((it) =>
+        it.targetPostId === targetId
+          ? { ...it, reactions: applyOptimisticReaction(it.reactions, reaction) }
+          : it,
+      );
+      const res = await reactFn({ data: { postId: targetId, reaction } });
+      if (!res.ok) {
+        toast.error(res.error);
+        void queryClient.invalidateQueries({ queryKey: feedQueryKey });
+        return;
+      }
+      patchFeedItems((it) =>
+        it.targetPostId === targetId ? { ...it, reactions: res.reactions } : it,
+      );
+    },
+    [feedQueryKey, patchFeedItems, queryClient, reactFn],
+  );
+
   const handleRepost = useCallback(
     async (post: ThreadPostItem) => {
       const targetId = post.targetPostId;
@@ -475,10 +508,10 @@ export function ThreadsFeedView() {
       patchFeedItems((it) =>
         it.targetPostId === targetId
           ? {
-              ...it,
-              viewerReposted: nextReposted,
-              repostsCount: Math.max(0, it.repostsCount + delta),
-            }
+            ...it,
+            viewerReposted: nextReposted,
+            repostsCount: Math.max(0, it.repostsCount + delta),
+          }
           : it,
       );
       const res = await repostFn({ data: { postId: targetId } });
@@ -652,6 +685,7 @@ export function ThreadsFeedView() {
   const cardActions: ThreadCardActions = useMemo(
     () => ({
       onLike: (p) => void handleLike(p),
+      onReact: (p, r) => void handleReact(p, r),
       onReply: (p) => {
         setQuoteTarget(null);
         setReplyTarget(p);
@@ -688,6 +722,7 @@ export function ThreadsFeedView() {
       handleDelete,
       handleFollow,
       handleLike,
+      handleReact,
       handleReport,
       handleRepost,
       scheduleFeedResync,
@@ -881,6 +916,26 @@ export function ThreadsFeedView() {
             </div>
           ) : null}
 
+          {/* Teras Notes 24 Jam Strip (monokrom frosted glass, komposer inline tanpa pop-up) */}
+          {!setupRequired &&
+          tab !== "reels" &&
+          !activeTag &&
+          !authorFilter &&
+          !normalizedSearch ? (
+            <TerasNotesStrip
+              me={me}
+              onFollowCreator={(uid) => void handleFollow(uid)}
+              onReplyToNote={(note: TerasNoteItem) => {
+                setReplyTarget(null);
+                setQuoteTarget(null);
+                setComposeMode("thread");
+                setComposeWithCommerce(false);
+                setComposePrefillBody(`@${note.author.handle} `);
+                setComposeOpen(true);
+              }}
+            />
+          ) : null}
+
           {/* Inline composer bar */}
           {!setupRequired && tab !== "reels" ? (
             <InlineThreadPrompt
@@ -893,10 +948,10 @@ export function ThreadsFeedView() {
 
           {/* Hybrid Etalase Ready-to-Buy Digital Product Shelf */}
           {!setupRequired &&
-          tab === "commerce" &&
-          !activeTag &&
-          !authorFilter &&
-          !normalizedSearch ? (
+            tab === "commerce" &&
+            !activeTag &&
+            !authorFilter &&
+            !normalizedSearch ? (
             <TerasEtalaseShelf />
           ) : null}
 

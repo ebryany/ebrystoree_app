@@ -2,6 +2,26 @@
 
 ## Belum dirilis
 
+### Teras Interactive Micro-Play: Teras Notes 24 Jam, Spoiler & Kartu Gosok Voucher, Slider Sebelum/Sesudah, & Multi-Emoji Reaction Wheel
+
+- **Migrasi Database Aman Ber-RLS (`supabase/migrations/20261207031500_teras_interactive_microplay.sql`)**:
+  - Menambahkan tabel `public.social_notes` (Teras Notes 24 Jam, 1 catatan aktif per pengguna maksimal 60 karakter + status singkat kurasi, RLS aktif hanya menampilkan catatan yang belum kedaluwarsa, seluruh mutasi melalui server function `service_role`, publikasi realtime kolom aman ke `supabase_realtime`).
+  - Menambahkan tabel `public.social_post_reactions` beserta RPC atomik `public.toggle_social_post_reaction(_post_id, _reaction)` (`SECURITY DEFINER SET search_path = public`, `REVOKE` dari `PUBLIC`/`anon`, dukungan 5 reaksi `fire`/`clap`/`bulb`/`wow`/`curious`).
+  - Menambahkan kolom `interactive_payload jsonb` dengan constraint ukuran & tipe ketat pada `public.social_posts` untuk menyimpan Spoiler, Kartu Gosok Voucher, dan Slider Sebelum/Sesudah.
+- **Backend, Validasi Ketat, & Rate Limit ([social-threads.shared.ts](src/lib/social-threads.shared.ts), [social-threads.functions.ts](src/lib/social-threads.functions.ts), [rate-limit.server.ts](src/lib/rate-limit.server.ts))**:
+  - Menambahkan server function `listActiveTerasNotes`, `saveMyTerasNote`, `deleteMyTerasNote` (bucket rate limit baru `social.note`), dan `toggleThreadReaction`, dengan validasi Zod `.strict()`, pemeriksaan kepemilikan gambar `isOwnedSocialImageUrl` pada kedua gambar Before/After, pemeriksaan kata kunci terlarang via `checkSocialWriteGuard`, serta hidrasi batch reaksi tanpa N+1 query.
+- **UI/UX Teras x iOS Frosted Glass Tanpa Pop-up Berlebih ([teras-notes-strip.tsx](src/components/threads/teras-notes-strip.tsx), [teras-interactive-cards.tsx](src/components/threads/teras-interactive-cards.tsx), [teras-reaction-wheel.tsx](src/components/threads/teras-reaction-wheel.tsx), [thread-card.tsx](src/components/threads/thread-card.tsx), [thread-composer.tsx](src/components/threads/thread-composer.tsx), [threads-feed.tsx](src/components/threads/threads-feed.tsx), [dashboard.thread.$id.tsx](src/routes/_authenticated/dashboard.thread.$id.tsx), [styles.css](src/styles.css))**:
+  - **Teras Notes 24 Jam**: Strip gelembung kaca monokrom di puncak linimasa Teras (mobile & desktop) dengan komposer catatan inline & kartu pratinjau catatan orang lain secara inline tanpa pop-up modal, lengkap dengan pilihan status singkat (`Promo`, `Buka slot`, `Fast respon`, `Lagi ngerjain`, `Cari info`, `Santai`) dan pembaruan realtime.
+  - **Spoiler Tap-to-Reveal & Kartu Gosok Voucher**: Kartu teks spoiler tersembunyi + opsi buramkan foto lampiran hingga diketuk, serta kartu gosok voucher berbasis `<canvas>` matte monokrom dengan salin kode 1-ketuk dan tombol aksesibel `Buka langsung` untuk keyboard.
+  - **Slider Sebelum / Sesudah**: Komparasi 2 gambar interaktif berbasis `clip-path` + `role="slider"` yang mendukung drag pointer maupun tombol panah keyboard (`ArrowLeft`/`ArrowRight`/`Home`/`End`).
+  - **Multi-Emoji Reaction Wheel**: Pil reaksi kaca frosted melayang di atas bar aksi (ketuk ikon reaksi atau tahan tombol Suka 380ms) serta strip ringkasan reaksi 1-ketuk dengan pembaruan optimistik instan di linimasa maupun detail utas.
+- **Verifikasi lokal (7 Des 2026)**:
+  - Migrasi SQL `teras_interactive_microplay` diterapkan pada Supabase produksi (`wcxaheqnnsbhifpgiedk`) dengan `0` temuan baru pada Supabase Security Advisor.
+  - ESLint `--quiet`: `0` error di 12 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `3/3` suite, `45/45` tes lulus (`social-threads.test.ts` `24/24`, `teras-superapp-ux.test.ts` `8/8`, `notifications-separation.test.ts` `13/13`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-01`).
+
 ### Edit Profil Teras Inline Tanpa Pop-up, Pembersihan Label Threads, & Redesain Pengaturan Gaya Teras x iOS Glass
 
 - **Edit Profil Inline Tanpa Pop-up & Pembersihan Sisa Teks "Threads" ([threads-profile-editor.tsx](src/components/threads/threads-profile-editor.tsx), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [threads-online.tsx](src/components/threads/threads-online.tsx), [thread-share-card.tsx](src/components/threads/thread-share-card.tsx))**:

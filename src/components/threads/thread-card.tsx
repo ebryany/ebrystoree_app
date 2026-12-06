@@ -51,6 +51,7 @@ import {
 import {
   createThreadChain,
   getThreadReplies,
+  toggleThreadReaction,
   voteThreadPoll,
 } from "@/lib/social-threads.functions";
 import {
@@ -61,6 +62,7 @@ import {
   type ThreadsReplyLiveDetail,
 } from "@/lib/social-threads-realtime";
 import {
+  applyOptimisticReaction,
   buildPublicThreadUrl,
   formatCompactCount,
   formatRelativeThreadTime,
@@ -69,9 +71,21 @@ import {
   type SocialMediaItem,
   type ThreadPollData,
   type ThreadPostItem,
+  type ThreadReactionKey,
+  type ThreadReactionSummary,
   type ThreadReportReason,
 } from "@/lib/social-threads.shared";
 import { cn, isRenderableImageUrl, optimizedMediaUrl, safeExternalHref } from "@/lib/utils";
+import {
+  ThreadBeforeAfterCard,
+  ThreadScratchVoucherCard,
+  ThreadSpoilerCard,
+  ThreadSpoilerMediaGate,
+} from "./teras-interactive-cards";
+import {
+  ThreadReactionSummaryPills,
+  ThreadReactionWheelTrigger,
+} from "./teras-reaction-wheel";
 import { ThreadCommerceCard } from "./thread-commerce-card";
 import { InlineReelPreview } from "./threads-reels";
 import { threadsOnlineRing, useThreadsOnlineAvatar } from "./threads-online";
@@ -470,6 +484,7 @@ function ThreadFreebieCard({
 
 export type ThreadCardActions = {
   onLike: (post: ThreadPostItem) => void;
+  onReact?: (post: ThreadPostItem, reaction: ThreadReactionKey) => void;
   onReply: (post: ThreadPostItem) => void;
   onRepost: (post: ThreadPostItem) => void;
   onQuote: (post: ThreadPostItem) => void;
@@ -522,7 +537,50 @@ export const ThreadCard = memo(function ThreadCard({
 
   const fetchRepliesFn = useServerFn(getThreadReplies);
   const createReplyFn = useServerFn(createThreadChain);
+  const toggleReactionFn = useServerFn(toggleThreadReaction);
   const repliesRequest = useRef(0);
+
+  // Multi-emoji reaction state + long-press trigger on Like button
+  const [reactionWheelOpen, setReactionWheelOpen] = useState(false);
+  const [localReactions, setLocalReactions] = useState<ThreadReactionSummary | undefined>(
+    post.reactions,
+  );
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFiredRef = useRef(false);
+
+  useEffect(() => {
+    setLocalReactions(post.reactions);
+  }, [post.reactions]);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    };
+  }, []);
+
+  const handleCardReact = useCallback(
+    (key: ThreadReactionKey) => {
+      if (readOnly) {
+        void navigate({ to: "/auth" });
+        return;
+      }
+      if (actions.onReact) {
+        actions.onReact(post, key);
+        return;
+      }
+      const prev = localReactions;
+      setLocalReactions((cur) => applyOptimisticReaction(cur, key));
+      void toggleReactionFn({ data: { postId: post.targetPostId, reaction: key } }).then((res) => {
+        if (!res.ok) {
+          setLocalReactions(prev);
+          toast.error(res.error);
+          return;
+        }
+        setLocalReactions(res.reactions);
+      });
+    },
+    [actions, localReactions, navigate, post, readOnly, toggleReactionFn],
+  );
 
   const loadInlineReplies = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -928,11 +986,31 @@ export const ThreadCard = memo(function ThreadCard({
             </button>
           ) : null}
 
+          {/* Spoiler hidden text card */}
+          {post.interactive?.spoiler?.text ? (
+            <ThreadSpoilerCard spoiler={post.interactive.spoiler} />
+          ) : null}
+
+          {/* Scratch-to-Reveal Voucher / Promo Card */}
+          {post.interactive?.scratchVoucher ? (
+            <ThreadScratchVoucherCard voucher={post.interactive.scratchVoucher} />
+          ) : null}
+
+          {/* Before / After Interactive Slider */}
+          {post.interactive?.beforeAfter ? (
+            <ThreadBeforeAfterCard beforeAfter={post.interactive.beforeAfter} />
+          ) : null}
+
           {/* Video Reel inline player */}
           {post.postKind === "reel" && post.videoUrl ? <InlineReelPreview post={post} /> : null}
 
-          {/* Photo gallery */}
-          <ThreadMediaStrip media={post.media} onOpenLightbox={actions.onOpenLightbox} />
+          {/* Photo gallery (dengan opsi buram spoiler bila diaktifkan penulis) */}
+          <ThreadSpoilerMediaGate
+            enabled={Boolean(post.interactive?.spoiler?.blurMedia && post.media.length > 0)}
+            label={post.interactive?.spoiler?.label}
+          >
+            <ThreadMediaStrip media={post.media} onOpenLightbox={actions.onOpenLightbox} />
+          </ThreadSpoilerMediaGate>
 
           {/* Interactive Poll */}
           {post.poll ? (
@@ -1021,12 +1099,37 @@ export const ThreadCard = memo(function ThreadCard({
             </p>
           ) : null}
 
-          {/* Action bar kompak ala Meta Threads: monokrom bersih, jarak natural, Simpan di menu opsi */}
+          {/* Action bar kompak ala Meta Threads + Multi-Emoji Reaction Wheel */}
           <div className="-ml-2 mt-1.5 flex items-center gap-1">
             <button
               type="button"
-              onClick={() => (readOnly ? void navigate({ to: "/auth" }) : actions.onLike(post))}
-              aria-label={post.viewerLiked ? "Batal suka" : "Sukai utas"}
+              onPointerDown={() => {
+                if (readOnly) return;
+                longPressFiredRef.current = false;
+                if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+                longPressTimerRef.current = setTimeout(() => {
+                  longPressFiredRef.current = true;
+                  setReactionWheelOpen(true);
+                }, 380);
+              }}
+              onPointerUp={() => {
+                if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+              }}
+              onPointerLeave={() => {
+                if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+              }}
+              onPointerCancel={() => {
+                if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+              }}
+              onClick={() => {
+                if (longPressFiredRef.current) {
+                  longPressFiredRef.current = false;
+                  return;
+                }
+                if (readOnly) void navigate({ to: "/auth" });
+                else actions.onLike(post);
+              }}
+              aria-label={post.viewerLiked ? "Batal suka" : "Sukai utas (tahan untuk reaksi lain)"}
               aria-pressed={post.viewerLiked}
               className={cn(
                 "ios-press inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -1047,6 +1150,14 @@ export const ThreadCard = memo(function ThreadCard({
                 <span className="tabular-nums">{formatCompactCount(post.likesCount)}</span>
               ) : null}
             </button>
+
+            <ThreadReactionWheelTrigger
+              summary={localReactions}
+              disabled={false}
+              externalOpen={reactionWheelOpen}
+              onExternalOpenChange={setReactionWheelOpen}
+              onReact={handleCardReact}
+            />
 
             <button
               type="button"
@@ -1121,6 +1232,12 @@ export const ThreadCard = memo(function ThreadCard({
               <Send className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
+
+          <ThreadReactionSummaryPills
+            summary={localReactions}
+            readOnly={readOnly}
+            onReact={handleCardReact}
+          />
 
           {/* Pemicu ekspansi balasan rapat sejajar avatar penjawab */}
           {!focal && effectiveRepliesCount > 0 && allowInlineReplies ? (

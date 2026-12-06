@@ -18,6 +18,7 @@ const DEFAULT_POLICIES = {
   "push.web_test": { limit: 3, windowSeconds: 60 },
   "admin.broadcast": { limit: 5, windowSeconds: 300 },
   "social.toggle": { limit: 30, windowSeconds: 60 },
+  "social.note": { limit: 12, windowSeconds: 300 },
   "social.reel_view": { limit: 1, windowSeconds: 600 },
   "social.profile_update": { limit: 10, windowSeconds: 300 },
   "social.post": { limit: 15, windowSeconds: 60 },

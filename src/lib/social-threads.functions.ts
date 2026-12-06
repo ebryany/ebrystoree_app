@@ -7,15 +7,18 @@ import { enforceRateLimit } from "./rate-limit.server";
 import {
   REEL_MAX_BYTES,
   REEL_MAX_DURATION_SEC,
+  TERAS_NOTE_MAX_CHARS,
   THREAD_MAX_CHAIN,
   THREAD_MAX_CHARS,
   THREAD_MAX_MEDIA,
+  THREAD_REACTION_KEY_SET,
   computeReportPriority,
   extractHashtags,
   isSocialTableMissingError,
   isStrictPublicHttpsUrl,
   matchesAutoDmKeyword,
   normalizeHandle,
+  parseInteractivePayload,
   resolveEffectiveVerificationTier,
   type AttachedCommerceItem,
   type EmbeddedQuotedPost,
@@ -24,9 +27,14 @@ import {
   type SocialMediaItem,
   type SocialVerificationTier,
   type SuggestedCreator,
+  type TerasNoteItem,
+  type TerasNoteMood,
   type ThreadFeedCursor,
+  type ThreadInteractivePayload,
   type ThreadPollData,
   type ThreadPostItem,
+  type ThreadReactionKey,
+  type ThreadReactionSummary,
   type TrendingHashtag,
 } from "./social-threads.shared";
 
@@ -51,6 +59,60 @@ const mediaItemSchema = z.object({
     ),
   alt: z.string().trim().max(180).default(""),
 });
+
+const interactivePayloadSchema = z
+  .object({
+    spoiler: z
+      .object({
+        label: z.string().trim().max(60).optional(),
+        text: z.string().trim().max(320).optional(),
+        blurMedia: z.boolean().optional(),
+      })
+      .strict()
+      .refine((sp) => Boolean((sp.text && sp.text.length > 0) || sp.blurMedia), {
+        message: "Isi teks spoiler atau aktifkan buramkan foto lampiran.",
+      })
+      .nullable()
+      .optional(),
+    scratchVoucher: z
+      .object({
+        title: z.string().trim().min(2).max(60),
+        code: z.string().trim().min(2).max(36),
+        hint: z.string().trim().max(100).optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    beforeAfter: z
+      .object({
+        beforeUrl: z
+          .string()
+          .trim()
+          .min(1)
+          .max(500)
+          .refine(
+            (u) => u.startsWith("/api/public/catalog-image/social/"),
+            "Foto Sebelum harus berasal dari unggahan resmi Ebrystore.",
+          ),
+        afterUrl: z
+          .string()
+          .trim()
+          .min(1)
+          .max(500)
+          .refine(
+            (u) => u.startsWith("/api/public/catalog-image/social/"),
+            "Foto Sesudah harus berasal dari unggahan resmi Ebrystore.",
+          ),
+        beforeLabel: z.string().trim().max(24).optional(),
+        afterLabel: z.string().trim().max(24).optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .nullable()
+  .optional();
 
 const postSegmentSchema = z
   .object({
@@ -93,6 +155,7 @@ const postSegmentSchema = z
       .nullable()
       .optional(),
     freebieRequiresFollow: z.boolean().optional(),
+    interactive: interactivePayloadSchema,
   })
   .refine(
     (s) =>
@@ -101,16 +164,17 @@ const postSegmentSchema = z
       Boolean(s.videoUrl) ||
       Boolean(s.pollOptions?.length) ||
       Boolean(s.freebieUrl) ||
+      Boolean(s.interactive?.spoiler || s.interactive?.scratchVoucher || s.interactive?.beforeAfter) ||
       Boolean(s.attachedProductId) ||
       Boolean(s.attachedServiceId),
-    "Setiap kiriman harus berisi teks, foto, video Klip, polling, atau tautan produk/jasa.",
+    "Setiap kiriman harus berisi teks, foto, video Klip, polling, kartu interaktif, atau tautan produk/jasa.",
   );
 
 const POST_SELECT_V2 =
   "id, author_id, parent_id, root_id, repost_of_id, is_repost_only, post_kind, " +
   "video_url, video_poster_url, video_duration_sec, views_count, " +
   "auto_dm_keyword, auto_dm_message, auto_dm_count, poll_options, poll_expires_at, " +
-  "has_freebie, is_pinned, is_official_notice, pinned_until, " +
+  "has_freebie, interactive_payload, is_pinned, is_official_notice, pinned_until, " +
   "body, media, hashtags, attached_product_id, attached_service_id, attached_store_id, " +
   "reply_policy, likes_count, replies_count, reposts_count, quotes_count, bookmarks_count, created_at";
 
@@ -678,6 +742,15 @@ async function hydrateThreadPosts(
         .catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
 
+  const reactionsPromise = allTargetIds.length
+    ? supabaseAdmin
+        .from("social_post_reactions")
+        .select("post_id, user_id, reaction")
+        .in("post_id", allTargetIds)
+        .then((r: any) => r)
+        .catch(() => ({ data: [] }))
+    : Promise.resolve({ data: [] });
+
   const [
     authorMap,
     commerce,
@@ -687,6 +760,7 @@ async function hydrateThreadPosts(
     entitlementRes,
     pollVotesRes,
     freebiesRes,
+    reactionsRes,
   ] = await Promise.all([
     hydrateAuthors(allAuthorIds, viewerId),
     hydrateCommerceAttachments(allPostsForCommerce),
@@ -716,6 +790,7 @@ async function hydrateThreadPosts(
     entitlementPromise,
     pollVotesPromise,
     freebiesPromise,
+    reactionsPromise,
   ]);
 
   const likedSet = new Set<string>((likesRes.data ?? []).map((x: any) => x.post_id));
@@ -726,6 +801,25 @@ async function hydrateThreadPosts(
     string,
     { title: string; url: string; requires_follow: boolean }
   >((freebiesRes.data ?? []).map((f: any) => [f.post_id, f]));
+
+  // Aggregate multi-emoji reactions per post
+  const reactionsByPost = new Map<string, ThreadReactionSummary>();
+  for (const r of (reactionsRes.data ?? []) as Array<{
+    post_id: string;
+    user_id: string;
+    reaction: string;
+  }>) {
+    if (!THREAD_REACTION_KEY_SET.has(r.reaction)) continue;
+    const key = r.reaction as ThreadReactionKey;
+    let entry = reactionsByPost.get(r.post_id);
+    if (!entry) {
+      entry = { counts: {}, total: 0, viewerReaction: null };
+      reactionsByPost.set(r.post_id, entry);
+    }
+    entry.counts[key] = (entry.counts[key] ?? 0) + 1;
+    entry.total += 1;
+    if (viewerId && r.user_id === viewerId) entry.viewerReaction = key;
+  }
 
   // Aggregate poll counts per post
   const pollVotesByPost = new Map<string, { counts: Map<number, number>; viewerOption: number | null }>();
@@ -861,6 +955,12 @@ async function hydrateThreadPosts(
       poll,
       autoDm,
       freebie,
+      interactive: parseInteractivePayload(target.interactive_payload),
+      reactions: reactionsByPost.get(target.id) ?? {
+        counts: {},
+        total: 0,
+        viewerReaction: null,
+      },
       isVerifiedBuyer: verifiedBuyerSet.has(target.author_id),
       isPinned: Boolean(
         target.is_pinned &&
@@ -1926,6 +2026,13 @@ export const createThreadChain = createServerFn({ method: "POST" })
         s.autoDmKeyword ?? "",
         s.autoDmMessage ?? "",
         s.freebieTitle ?? "",
+        s.interactive?.spoiler?.label ?? "",
+        s.interactive?.spoiler?.text ?? "",
+        s.interactive?.scratchVoucher?.title ?? "",
+        s.interactive?.scratchVoucher?.code ?? "",
+        s.interactive?.scratchVoucher?.hint ?? "",
+        s.interactive?.beforeAfter?.beforeLabel ?? "",
+        s.interactive?.beforeAfter?.afterLabel ?? "",
         ...(s.pollOptions ?? []),
         ...s.media.map((m) => m.alt),
       ]),
@@ -2099,10 +2206,21 @@ export const createThreadChain = createServerFn({ method: "POST" })
         validStoreId = svc.store_id ?? null;
       }
 
-      // SEC-014: Validasi kepemilikan & format UUID ketat pada media[], videoPosterUrl, dan videoUrl
+      // SEC-014: Validasi kepemilikan & format UUID ketat pada media[], videoPosterUrl, videoUrl, dan beforeAfter
       for (const m of seg.media) {
         if (!isOwnedSocialImageUrl(m.url, userId)) {
           return { ok: false as const, error: "Salah satu URL gambar tidak dimiliki oleh akun Anda." };
+        }
+      }
+      if (seg.interactive?.beforeAfter) {
+        if (
+          !isOwnedSocialImageUrl(seg.interactive.beforeAfter.beforeUrl, userId) ||
+          !isOwnedSocialImageUrl(seg.interactive.beforeAfter.afterUrl, userId)
+        ) {
+          return {
+            ok: false as const,
+            error: "Gambar Sebelum/Sesudah harus berasal dari unggahan milik akun Anda.",
+          };
         }
       }
       let safeVideoPosterUrl: string | null = null;
@@ -2146,6 +2264,8 @@ export const createThreadChain = createServerFn({ method: "POST" })
 
       const hashtags = extractHashtags(seg.body);
       const hasFreebie = Boolean(idx === 0 && seg.freebieUrl && seg.freebieTitle);
+      const sanitizedInteractive: ThreadInteractivePayload | null =
+        idx === 0 ? parseInteractivePayload(seg.interactive) : null;
       const v2Payload: Record<string, unknown> = {
         author_id: userId,
         parent_id: currentParentId,
@@ -2165,6 +2285,7 @@ export const createThreadChain = createServerFn({ method: "POST" })
             ? new Date(Date.now() + (seg.pollDurationHours ?? 24) * 3_600_000).toISOString()
             : null,
         has_freebie: hasFreebie,
+        interactive_payload: sanitizedInteractive,
         body: seg.body,
         media: seg.media,
         hashtags,
@@ -2999,4 +3120,218 @@ export const submitSocialVerificationRequest = createServerFn({ method: "POST" }
     }
 
     return { ok: true as const, requestId: String(inserted.id) };
+  });
+
+// ============================================================================
+// Teras Notes 24 Jam & Multi-Emoji Reaction Wheel Server Functions
+// ============================================================================
+
+const NOTE_MOOD_ENUM = z.enum(["promo", "open_slot", "fast_respon", "kerja", "santai", "tanya"]);
+const REACTION_KEY_ENUM = z.enum(["fire", "clap", "bulb", "wow", "curious"]);
+
+/** List active 24h Teras Notes (prioritizing viewer's own note + followed creators). */
+export const listActiveTerasNotes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as Ctx;
+    try {
+      const supabaseAdmin = await getAdminDb();
+      const nowIso = new Date().toISOString();
+
+      const [{ data: noteRows, error }, { data: followRows }] = await Promise.all([
+        supabaseAdmin
+          .from("social_notes")
+          .select("user_id, body, mood, created_at, expires_at")
+          .gt("expires_at", nowIso)
+          .order("created_at", { ascending: false })
+          .limit(36),
+        supabaseAdmin.from("social_follows").select("following_id").eq("follower_id", userId),
+      ]);
+
+      if (error) {
+        return { myNote: null as TerasNoteItem | null, notes: [] as TerasNoteItem[] };
+      }
+
+      const rows = (noteRows ?? []) as Array<{
+        user_id: string;
+        body: string;
+        mood: TerasNoteMood | null;
+        created_at: string;
+        expires_at: string;
+      }>;
+      if (!rows.length) {
+        return { myNote: null as TerasNoteItem | null, notes: [] as TerasNoteItem[] };
+      }
+
+      const followingSet = new Set<string>(
+        (followRows ?? []).map((r: any) => String(r.following_id ?? "")),
+      );
+      const authorIds = Array.from(new Set(rows.map((r) => r.user_id)));
+      const authorMap = await hydrateAuthors(authorIds, userId);
+
+      const items: TerasNoteItem[] = [];
+      let myNote: TerasNoteItem | null = null;
+
+      for (const row of rows) {
+        const author = authorMap.get(row.user_id);
+        if (!author) continue;
+        const item: TerasNoteItem = {
+          userId: row.user_id,
+          body: String(row.body ?? "").trim(),
+          mood: row.mood ?? null,
+          createdAt: row.created_at,
+          expiresAt: row.expires_at,
+          author,
+        };
+        if (row.user_id === userId) {
+          myNote = item;
+        } else {
+          items.push(item);
+        }
+      }
+
+      // Prioritize followed creators/stores first while keeping recency order
+      items.sort((a, b) => {
+        const aFol = followingSet.has(a.userId) ? 1 : 0;
+        const bFol = followingSet.has(b.userId) ? 1 : 0;
+        if (aFol !== bFol) return bFol - aFol;
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      });
+
+      return { myNote, notes: items.slice(0, 24) };
+    } catch {
+      return { myNote: null as TerasNoteItem | null, notes: [] as TerasNoteItem[] };
+    }
+  });
+
+/** Create or update the authenticated user's active 24h Teras Note. */
+export const saveMyTerasNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        body: z.string().trim().min(1, "Isi catatan minimal 1 karakter.").max(TERAS_NOTE_MAX_CHARS),
+        mood: NOTE_MOOD_ENUM.nullable().optional(),
+      })
+      .strict()
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.note");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const ensured = await ensureMySocialProfile(userId);
+    if (ensured.setupRequired) {
+      return { ok: false as const, error: "Layanan Teras sedang disiapkan. Coba lagi sebentar." };
+    }
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
+      action: "post",
+      texts: [data.body],
+    });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 24 * 3_600_000).toISOString();
+    const { data: saved, error } = await supabaseAdmin
+      .from("social_notes")
+      .upsert(
+        {
+          user_id: userId,
+          body: data.body,
+          mood: data.mood ?? null,
+          created_at: now.toISOString(),
+          expires_at: expiresAt,
+        },
+        { onConflict: "user_id" },
+      )
+      .select("user_id, body, mood, created_at, expires_at")
+      .single();
+
+    if (error || !saved) {
+      return { ok: false as const, error: "Catatan Teras gagal disimpan. Coba lagi." };
+    }
+
+    const authorMap = await hydrateAuthors([userId], userId);
+    const author = authorMap.get(userId);
+    const note: TerasNoteItem | null = author
+      ? {
+          userId: saved.user_id,
+          body: saved.body,
+          mood: (saved.mood as TerasNoteMood | null) ?? null,
+          createdAt: saved.created_at,
+          expiresAt: saved.expires_at,
+          author,
+        }
+      : null;
+
+    return { ok: true as const, note };
+  });
+
+/** Remove the authenticated user's active Teras Note immediately. */
+export const deleteMyTerasNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.note");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const supabaseAdmin = await getAdminDb();
+    const { error } = await supabaseAdmin.from("social_notes").delete().eq("user_id", userId);
+    if (error) return { ok: false as const, error: "Gagal menghapus catatan Teras." };
+    return { ok: true as const };
+  });
+
+/** Atomically toggle or switch a multi-emoji reaction on a Teras post. */
+export const toggleThreadReaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        postId: z.string().uuid(),
+        reaction: REACTION_KEY_ENUM,
+      })
+      .strict()
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.toggle");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    const { data: res, error } = await supabase.rpc("toggle_social_post_reaction", {
+      _post_id: data.postId,
+      _reaction: data.reaction,
+    });
+    if (error || !res) {
+      return { ok: false as const, error: "Gagal mengirim reaksi pada kiriman." };
+    }
+
+    const rawCounts = (res.counts ?? {}) as Record<string, unknown>;
+    const counts: Partial<Record<ThreadReactionKey, number>> = {};
+    for (const [k, v] of Object.entries(rawCounts)) {
+      const n = Number(v);
+      if (THREAD_REACTION_KEY_SET.has(k) && Number.isFinite(n) && n > 0) {
+        counts[k as ThreadReactionKey] = n;
+      }
+    }
+    const viewerReaction =
+      typeof res.viewer_reaction === "string" && THREAD_REACTION_KEY_SET.has(res.viewer_reaction)
+        ? (res.viewer_reaction as ThreadReactionKey)
+        : null;
+    const reactions: ThreadReactionSummary = {
+      counts,
+      total: Number(res.total ?? 0),
+      viewerReaction,
+    };
+
+    return { ok: true as const, reactions };
   });

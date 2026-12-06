@@ -8,14 +8,17 @@ import {
   readThreadRealtimeSignal,
 } from "../social-threads-realtime";
 import {
+  applyOptimisticReaction,
   buildPublicThreadUrl,
   extractHashtags,
   formatCompactCount,
+  formatNoteRemainingTime,
   formatRelativeThreadTime,
   formatVideoDuration,
   isSocialTableMissingError,
   matchesAutoDmKeyword,
   normalizeHandle,
+  parseInteractivePayload,
   tokenizeThreadBody,
   type ThreadPostItem,
 } from "../social-threads.shared";
@@ -428,5 +431,80 @@ describe("Threads multi-user realtime patching and publication contracts", () =>
       expect(source).toContain("onResync:");
       expect(source).not.toContain('"social_post_poll_votes"');
     }
+  });
+});
+
+describe("Teras interactive micro-play contracts (Notes, Spoiler, Scratch, Before/After, Reactions)", () => {
+  const migrationSql = readFileSync(
+    "supabase/migrations/20261207031500_teras_interactive_microplay.sql",
+    "utf8",
+  );
+  const serverSrc = readFileSync("src/lib/social-threads.functions.ts", "utf8");
+
+  it("sanitizes interactive_payload strictly and rejects untrusted Before/After URLs", () => {
+    expect(parseInteractivePayload(null)).toBeNull();
+    expect(parseInteractivePayload([])).toBeNull();
+    expect(
+      parseInteractivePayload({
+        spoiler: { label: "  Bocoran  ", text: "  Hasil akhir ada di sini  ", blurMedia: true },
+        scratchVoucher: { title: "Diskon Teras", code: "TERAS20", hint: "Khusus hari ini" },
+        beforeAfter: {
+          beforeUrl: "/api/public/catalog-image/social/user-1/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp",
+          afterUrl: "/api/public/catalog-image/social/user-1/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp",
+          beforeLabel: "Awal",
+          afterLabel: "Jadi",
+        },
+      }),
+    ).toEqual({
+      spoiler: { label: "Bocoran", text: "Hasil akhir ada di sini", blurMedia: true },
+      scratchVoucher: { title: "Diskon Teras", code: "TERAS20", hint: "Khusus hari ini" },
+      beforeAfter: {
+        beforeUrl: "/api/public/catalog-image/social/user-1/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp",
+        afterUrl: "/api/public/catalog-image/social/user-1/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp",
+        beforeLabel: "Awal",
+        afterLabel: "Jadi",
+      },
+    });
+
+    // Reject external URLs in beforeAfter & too-short voucher codes
+    expect(
+      parseInteractivePayload({
+        scratchVoucher: { title: "A", code: "X" },
+        beforeAfter: {
+          beforeUrl: "https://evil.example/a.png",
+          afterUrl: "https://evil.example/b.png",
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it("computes optimistic multi-emoji reaction add, switch, and toggle-off accurately", () => {
+    const added = applyOptimisticReaction(undefined, "fire");
+    expect(added).toEqual({ counts: { fire: 1 }, total: 1, viewerReaction: "fire" });
+
+    const switched = applyOptimisticReaction(added, "bulb");
+    expect(switched).toEqual({ counts: { bulb: 1 }, total: 1, viewerReaction: "bulb" });
+
+    const removed = applyOptimisticReaction(switched, "bulb");
+    expect(removed).toEqual({ counts: {}, total: 0, viewerReaction: null });
+  });
+
+  it("formats remaining Teras Note time cleanly", () => {
+    const base = Date.parse("2026-12-07T00:00:00Z");
+    expect(formatNoteRemainingTime("2026-12-07T00:45:00Z", base)).toBe("tersisa 45m");
+    expect(formatNoteRemainingTime("2026-12-07T23:00:00Z", base)).toBe("tersisa 23j");
+    expect(formatNoteRemainingTime("invalid", base)).toBe("");
+  });
+
+  it("enforces RLS, least privilege, ownership checks, and rate limits on Notes and Reactions", () => {
+    expect(migrationSql).toContain("ALTER TABLE public.social_notes ENABLE ROW LEVEL SECURITY");
+    expect(migrationSql).toContain("REVOKE ALL ON public.social_notes FROM PUBLIC, anon, authenticated");
+    expect(migrationSql).toContain("ALTER TABLE public.social_post_reactions ENABLE ROW LEVEL SECURITY");
+    expect(migrationSql).toContain("CREATE OR REPLACE FUNCTION public.toggle_social_post_reaction");
+    expect(migrationSql).toContain("SET search_path = public");
+    expect(migrationSql).toContain("REVOKE ALL ON FUNCTION public.toggle_social_post_reaction(uuid, text) FROM PUBLIC, anon");
+    expect(serverSrc).toContain('enforceRateLimit(userId, "social.note")');
+    expect(serverSrc).toContain("isOwnedSocialImageUrl(seg.interactive.beforeAfter.beforeUrl, userId)");
+    expect(serverSrc).toContain("isOwnedSocialImageUrl(seg.interactive.beforeAfter.afterUrl, userId)");
   });
 });

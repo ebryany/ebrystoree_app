@@ -31,13 +31,16 @@ import {
   reportThreadPost,
   toggleThreadBookmark,
   toggleThreadLike,
+  toggleThreadReaction,
   toggleThreadRepost,
   toggleUserFollow,
 } from "@/lib/social-threads.functions";
-import type {
-  SocialMediaItem,
-  ThreadPostItem,
-  ThreadReportReason,
+import {
+  applyOptimisticReaction,
+  type SocialMediaItem,
+  type ThreadPostItem,
+  type ThreadReactionKey,
+  type ThreadReportReason,
 } from "@/lib/social-threads.shared";
 
 export const Route = createFileRoute("/_authenticated/dashboard/thread/$id")({
@@ -64,6 +67,7 @@ function ThreadDetailPage() {
   const detailFn = useServerFn(getThreadDetail);
   const bootstrapFn = useServerFn(getSocialBootstrap);
   const likeFn = useServerFn(toggleThreadLike);
+  const reactFn = useServerFn(toggleThreadReaction);
   const repostFn = useServerFn(toggleThreadRepost);
   const bookmarkFn = useServerFn(toggleThreadBookmark);
   const followFn = useServerFn(toggleUserFollow);
@@ -225,6 +229,39 @@ function ThreadDetailPage() {
           invalidateAll();
         });
       },
+      onReact: (p, reaction: ThreadReactionKey) => {
+        const patchPost = (item: ThreadPostItem): ThreadPostItem =>
+          item.targetPostId === p.targetPostId
+            ? { ...item, reactions: applyOptimisticReaction(item.reactions, reaction) }
+            : item;
+        queryClient.setQueryData(detailKey, (old: any) => {
+          if (!old) return old;
+          return {
+            ...old,
+            post: old.post ? patchPost(old.post) : null,
+            ancestors: (old.ancestors ?? []).map(patchPost),
+            replies: (old.replies ?? []).map(patchPost),
+          };
+        });
+        void reactFn({ data: { postId: p.targetPostId, reaction } }).then((res) => {
+          if (!res.ok) {
+            toast.error(res.error);
+            invalidateAll();
+            return;
+          }
+          const applyServer = (item: ThreadPostItem): ThreadPostItem =>
+            item.targetPostId === p.targetPostId ? { ...item, reactions: res.reactions } : item;
+          queryClient.setQueryData(detailKey, (old: any) => {
+            if (!old) return old;
+            return {
+              ...old,
+              post: old.post ? applyServer(old.post) : null,
+              ancestors: (old.ancestors ?? []).map(applyServer),
+              replies: (old.replies ?? []).map(applyServer),
+            };
+          });
+        });
+      },
       onReply: (p) => {
         setQuoteTarget(null);
         setReplyTarget(p);
@@ -339,6 +376,7 @@ function ThreadDetailPage() {
       likeFn,
       navigate,
       queryClient,
+      reactFn,
       reportFn,
       repostFn,
     ],

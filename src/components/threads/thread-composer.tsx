@@ -5,6 +5,7 @@ import {
   AtSign,
   BarChart3,
   Check,
+  EyeOff,
   Film,
   Gift,
   Globe,
@@ -13,6 +14,8 @@ import {
   MessagesSquare,
   Plus,
   ShoppingBag,
+  SplitSquareHorizontal,
+  Ticket,
   Users,
   X,
 } from "lucide-react";
@@ -239,7 +242,7 @@ export function ThreadComposerModal({
     };
   }, [videoPreviewUrl]);
 
-  // Interactive creator tools (Poll, Auto-DM, Freebie)
+  // Interactive creator tools (Poll, Auto-DM, Freebie, Spoiler, Scratch Voucher, Before/After)
   const [pollOpen, setPollOpen] = useState(false);
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
   const [autoDmOpen, setAutoDmOpen] = useState(false);
@@ -248,10 +251,26 @@ export function ThreadComposerModal({
   const [freebieOpen, setFreebieOpen] = useState(false);
   const [freebieTitle, setFreebieTitle] = useState("");
   const [freebieUrl, setFreebieUrl] = useState("");
+  const [spoilerOpen, setSpoilerOpen] = useState(false);
+  const [spoilerLabel, setSpoilerLabel] = useState("");
+  const [spoilerText, setSpoilerText] = useState("");
+  const [spoilerBlurMedia, setSpoilerBlurMedia] = useState(false);
+  const [scratchOpen, setScratchOpen] = useState(false);
+  const [scratchTitle, setScratchTitle] = useState("");
+  const [scratchCode, setScratchCode] = useState("");
+  const [scratchHint, setScratchHint] = useState("");
+  const [beforeAfterOpen, setBeforeAfterOpen] = useState(false);
+  const [beforeUrl, setBeforeUrl] = useState<string | null>(null);
+  const [afterUrl, setAfterUrl] = useState<string | null>(null);
+  const [beforeLabel, setBeforeLabel] = useState("Sebelum");
+  const [afterLabel, setAfterLabel] = useState("Sesudah");
+  const [uploadingBaSlot, setUploadingBaSlot] = useState<"before" | "after" | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const baInputRef = useRef<HTMLInputElement | null>(null);
   const activeUploadKeyRef = useRef<string | null>(null);
+  const activeBaSlotRef = useRef<"before" | "after" | null>(null);
 
   const publishFn = useServerFn(createThreadChain);
   const uploadImgFn = useServerFn(uploadThreadImage);
@@ -279,6 +298,19 @@ export function ThreadComposerModal({
       setFreebieOpen(false);
       setFreebieTitle("");
       setFreebieUrl("");
+      setSpoilerOpen(false);
+      setSpoilerLabel("");
+      setSpoilerText("");
+      setSpoilerBlurMedia(false);
+      setScratchOpen(false);
+      setScratchTitle("");
+      setScratchCode("");
+      setScratchHint("");
+      setBeforeAfterOpen(false);
+      setBeforeUrl(null);
+      setAfterUrl(null);
+      setBeforeLabel("Sebelum");
+      setAfterLabel("Sesudah");
       if (initialOpenCommerce && !initialCommerceItem) {
         setCommercePickerKey(fresh.key);
       }
@@ -294,6 +326,13 @@ export function ThreadComposerModal({
   ]);
 
   const cleanPollOptions = pollOpen ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
+  const hasSpoilerReady = Boolean(
+    spoilerOpen && (spoilerText.trim().length > 0 || (spoilerBlurMedia && segments[0].media.length > 0)),
+  );
+  const hasScratchReady = Boolean(
+    scratchOpen && scratchTitle.trim().length >= 2 && scratchCode.trim().length >= 2,
+  );
+  const hasBeforeAfterReady = Boolean(beforeAfterOpen && beforeUrl && afterUrl);
 
   const firstSegHasContent =
     segments[0].body.trim().length > 0 ||
@@ -301,6 +340,9 @@ export function ThreadComposerModal({
     Boolean(videoUrl) ||
     cleanPollOptions.length >= 2 ||
     Boolean(freebieOpen && freebieTitle.trim() && freebieUrl.trim()) ||
+    hasSpoilerReady ||
+    hasScratchReady ||
+    hasBeforeAfterReady ||
     Boolean(segments[0].commerce) ||
     Boolean(quotePost);
 
@@ -308,6 +350,7 @@ export function ThreadComposerModal({
     !submitting &&
     !uploadingSegKey &&
     !uploadingVideo &&
+    !uploadingBaSlot &&
     (postKind === "reel" ? Boolean(videoUrl) : firstSegHasContent) &&
     segments
       .slice(1)
@@ -403,6 +446,31 @@ export function ThreadComposerModal({
     }
   }
 
+  async function handleBeforeAfterFile(file: File | undefined) {
+    const slot = activeBaSlotRef.current;
+    if (!file || !slot) return;
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error(`${file.name} melebihi batas 3 MB.`);
+      return;
+    }
+    setUploadingBaSlot(slot);
+    try {
+      const base64 = await fileToBase64(file);
+      const res = await uploadImgFn({ data: { base64 } });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (slot === "before") setBeforeUrl(res.url);
+      else setAfterUrl(res.url);
+    } catch {
+      toast.error("Gagal mengunggah foto perbandingan.");
+    } finally {
+      setUploadingBaSlot(null);
+      activeBaSlotRef.current = null;
+    }
+  }
+
   async function handleSubmit(e?: FormEvent) {
     e?.preventDefault();
     if (!canPublish) return;
@@ -414,6 +482,52 @@ export function ThreadComposerModal({
       toast.error("Lengkapi judul dan tautan https:// untuk file gratis.");
       return;
     }
+    if (spoilerOpen && !spoilerText.trim() && !spoilerBlurMedia) {
+      toast.error("Isi teks spoiler atau aktifkan opsi buramkan foto.");
+      return;
+    }
+    if (scratchOpen && (scratchTitle.trim().length < 2 || scratchCode.trim().length < 2)) {
+      toast.error("Lengkapi judul dan kode untuk kartu gosok voucher.");
+      return;
+    }
+    if (beforeAfterOpen && (!beforeUrl || !afterUrl)) {
+      toast.error("Unggah kedua foto Sebelum dan Sesudah untuk slider perbandingan.");
+      return;
+    }
+
+    const interactivePayload =
+      spoilerOpen || scratchOpen || beforeAfterOpen
+        ? {
+            ...(spoilerOpen
+              ? {
+                  spoiler: {
+                    ...(spoilerLabel.trim() ? { label: spoilerLabel.trim() } : {}),
+                    ...(spoilerText.trim() ? { text: spoilerText.trim() } : {}),
+                    ...(spoilerBlurMedia ? { blurMedia: true } : {}),
+                  },
+                }
+              : {}),
+            ...(scratchOpen
+              ? {
+                  scratchVoucher: {
+                    title: scratchTitle.trim(),
+                    code: scratchCode.trim(),
+                    ...(scratchHint.trim() ? { hint: scratchHint.trim() } : {}),
+                  },
+                }
+              : {}),
+            ...(beforeAfterOpen && beforeUrl && afterUrl
+              ? {
+                  beforeAfter: {
+                    beforeUrl,
+                    afterUrl,
+                    ...(beforeLabel.trim() ? { beforeLabel: beforeLabel.trim() } : {}),
+                    ...(afterLabel.trim() ? { afterLabel: afterLabel.trim() } : {}),
+                  },
+                }
+              : {}),
+          }
+        : null;
 
     setSubmitting(true);
     try {
@@ -434,6 +548,7 @@ export function ThreadComposerModal({
             freebieTitle: idx === 0 && freebieOpen ? freebieTitle.trim() : null,
             freebieUrl: idx === 0 && freebieOpen ? freebieUrl.trim() : null,
             freebieRequiresFollow: true,
+            interactive: idx === 0 ? interactivePayload : null,
           })),
           parentId: replyTo ? replyTo.targetPostId : null,
           quotePostId: quotePost ? quotePost.targetPostId : null,
@@ -950,6 +1065,181 @@ export function ThreadComposerModal({
                         </div>
                       ) : null}
 
+                      {/* Spoiler Tap-to-Reveal Builder */}
+                      {idx === 0 && !replyTo && spoilerOpen ? (
+                        <div className="mt-2.5 space-y-2 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <EyeOff className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                              Spoiler (ketuk untuk membuka)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSpoilerOpen(false)}
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={spoilerLabel}
+                            onChange={(e) => setSpoilerLabel(e.target.value)}
+                            placeholder="Label opsional, mis. Bocoran hasil atau Jawaban kuis"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
+                          />
+                          <textarea
+                            rows={2}
+                            maxLength={320}
+                            value={spoilerText}
+                            onChange={(e) => setSpoilerText(e.target.value)}
+                            placeholder="Teks tersembunyi yang baru tampil setelah diketuk pembaca..."
+                            className="w-full resize-none rounded-xl border border-border/70 bg-white px-3 py-2 text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
+                          />
+                          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                            <input
+                              type="checkbox"
+                              checked={spoilerBlurMedia}
+                              onChange={(e) => setSpoilerBlurMedia(e.target.checked)}
+                              className="size-4 rounded border-border accent-foreground"
+                            />
+                            <span>Buramkan juga foto lampiran hingga diketuk</span>
+                          </label>
+                        </div>
+                      ) : null}
+
+                      {/* Scratch-to-Reveal Voucher / Promo Builder */}
+                      {idx === 0 && !replyTo && scratchOpen ? (
+                        <div className="mt-2.5 space-y-2 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <Ticket className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                              Kartu gosok voucher / promo
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setScratchOpen(false)}
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={scratchTitle}
+                            onChange={(e) => setScratchTitle(e.target.value)}
+                            placeholder="Judul promo, mis. Diskon 20% Template Presentasi"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
+                          />
+                          <input
+                            type="text"
+                            maxLength={36}
+                            value={scratchCode}
+                            onChange={(e) => setScratchCode(e.target.value)}
+                            placeholder="Kode voucher / kejutan, mis. TERAS20"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 font-mono text-xs uppercase text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
+                          />
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={scratchHint}
+                            onChange={(e) => setScratchHint(e.target.value)}
+                            placeholder="Catatan singkat opsional, mis. Berlaku sampai akhir pekan"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 text-xs text-foreground outline-none focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-[#0a0a0a]"
+                          />
+                        </div>
+                      ) : null}
+
+                      {/* Before / After Interactive Slider Builder */}
+                      {idx === 0 && !replyTo && beforeAfterOpen ? (
+                        <div className="mt-2.5 space-y-2.5 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <SplitSquareHorizontal
+                                className="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              Slider Sebelum / Sesudah
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setBeforeAfterOpen(false)}
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            {(["before", "after"] as const).map((slot) => {
+                              const url = slot === "before" ? beforeUrl : afterUrl;
+                              const lbl = slot === "before" ? beforeLabel : afterLabel;
+                              const setLbl = slot === "before" ? setBeforeLabel : setAfterLabel;
+                              const isUp = uploadingBaSlot === slot;
+                              return (
+                                <div key={slot} className="space-y-1.5">
+                                  <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-dashed border-border/80 bg-white dark:bg-[#0a0a0a]">
+                                    {url ? (
+                                      <>
+                                        <img
+                                          src={optimizedMediaUrl(url, 360)}
+                                          alt={lbl}
+                                          className="size-full object-cover"
+                                        />
+                                        <button
+                                          type="button"
+                                          aria-label={`Hapus foto ${lbl}`}
+                                          onClick={() =>
+                                            slot === "before" ? setBeforeUrl(null) : setAfterUrl(null)
+                                          }
+                                          className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-black/70 text-white hover:bg-black"
+                                        >
+                                          <X className="size-3.5" aria-hidden="true" />
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(uploadingBaSlot)}
+                                        onClick={() => {
+                                          activeBaSlotRef.current = slot;
+                                          baInputRef.current?.click();
+                                        }}
+                                        className="flex size-full flex-col items-center justify-center gap-1 px-2 text-center text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                                      >
+                                        {isUp ? (
+                                          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                                        ) : (
+                                          <ImagePlus className="size-4" aria-hidden="true" />
+                                        )}
+                                        <span>
+                                          {slot === "before" ? "Foto Sebelum" : "Foto Sesudah"}
+                                        </span>
+                                      </button>
+                                    )}
+                                  </div>
+                                  <input
+                                    type="text"
+                                    maxLength={24}
+                                    value={lbl}
+                                    onChange={(e) => setLbl(e.target.value)}
+                                    placeholder={slot === "before" ? "Sebelum" : "Sesudah"}
+                                    aria-label={
+                                      slot === "before"
+                                        ? "Label foto sebelum"
+                                        : "Label foto sesudah"
+                                    }
+                                    className="h-8 w-full rounded-lg border border-border/70 bg-white px-2.5 text-[11.5px] text-foreground outline-none focus-visible:border-foreground/50 dark:bg-[#0a0a0a]"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
+
                       {/* Quote card preview */}
                       {idx === 0 && quotePost ? (
                         <div className="mt-2.5 rounded-2xl border border-border/60 bg-zinc-50/75 p-3 dark:bg-white/[0.03]">
@@ -1080,6 +1370,60 @@ export function ThreadComposerModal({
                             >
                               <Gift className="size-[19px]" strokeWidth={1.8} aria-hidden="true" />
                             </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setSpoilerOpen((v) => !v)}
+                              aria-label="Tambah spoiler ketuk untuk buka"
+                              aria-pressed={spoilerOpen}
+                              title="Spoiler"
+                              className={cn(
+                                "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                spoilerOpen
+                                  ? "bg-foreground/[0.08] text-foreground"
+                                  : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                              )}
+                            >
+                              <EyeOff className="size-[19px]" strokeWidth={1.8} aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setScratchOpen((v) => !v)}
+                              aria-label="Tambah kartu gosok voucher"
+                              aria-pressed={scratchOpen}
+                              title="Kartu gosok voucher"
+                              className={cn(
+                                "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                scratchOpen
+                                  ? "bg-foreground/[0.08] text-foreground"
+                                  : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                              )}
+                            >
+                              <Ticket className="size-[19px]" strokeWidth={1.8} aria-hidden="true" />
+                            </button>
+
+                            {postKind === "thread" ? (
+                              <button
+                                type="button"
+                                onClick={() => setBeforeAfterOpen((v) => !v)}
+                                aria-label="Tambah slider Sebelum dan Sesudah"
+                                aria-pressed={beforeAfterOpen}
+                                title="Sebelum / Sesudah"
+                                className={cn(
+                                  "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  beforeAfterOpen
+                                    ? "bg-foreground/[0.08] text-foreground"
+                                    : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                                )}
+                              >
+                                <SplitSquareHorizontal
+                                  className="size-[19px]"
+                                  strokeWidth={1.8}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            ) : null}
                           </>
                         ) : null}
                       </div>
@@ -1162,6 +1506,17 @@ export function ThreadComposerModal({
           </form>
         </DialogContent>
       </Dialog>
+
+      <input
+        ref={baInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif"
+        className="sr-only"
+        onChange={(e) => {
+          void handleBeforeAfterFile(e.currentTarget.files?.[0]);
+          e.currentTarget.value = "";
+        }}
+      />
 
       <ThreadCommercePickerDialog
         open={Boolean(commercePickerKey)}

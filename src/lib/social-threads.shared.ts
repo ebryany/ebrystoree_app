@@ -8,6 +8,35 @@ export const THREAD_MAX_MEDIA = 4;
 export const THREAD_MAX_CHAIN = 5;
 export const REEL_MAX_BYTES = 30 * 1024 * 1024;
 export const REEL_MAX_DURATION_SEC = 180;
+export const TERAS_NOTE_MAX_CHARS = 60;
+
+export type TerasNoteMood = "promo" | "open_slot" | "fast_respon" | "kerja" | "santai" | "tanya";
+
+export const TERAS_NOTE_MOODS: ReadonlyArray<{ id: TerasNoteMood; label: string }> = [
+  { id: "promo", label: "Promo" },
+  { id: "open_slot", label: "Buka slot" },
+  { id: "fast_respon", label: "Fast respon" },
+  { id: "kerja", label: "Lagi ngerjain" },
+  { id: "tanya", label: "Cari info" },
+  { id: "santai", label: "Santai" },
+];
+
+export type ThreadReactionKey = "fire" | "clap" | "bulb" | "wow" | "curious";
+
+export const THREAD_REACTIONS: ReadonlyArray<{
+  key: ThreadReactionKey;
+  emoji: string;
+  label: string;
+}> = [
+  { key: "fire", emoji: "🔥", label: "Keren" },
+  { key: "clap", emoji: "👏", label: "Apresiasi" },
+  { key: "bulb", emoji: "💡", label: "Bermanfaat" },
+  { key: "wow", emoji: "🤩", label: "Mantap" },
+  { key: "curious", emoji: "👀", label: "Penasaran" },
+];
+
+export const THREAD_REACTION_KEY_SET = new Set<string>(THREAD_REACTIONS.map((r) => r.key));
+export const TERAS_NOTE_MOOD_SET = new Set<string>(TERAS_NOTE_MOODS.map((m) => m.id));
 
 export type ThreadFeedTab = "for_you" | "following" | "reels" | "commerce" | "bookmarks" | "mine";
 export type ThreadReplyPolicy = "everyone" | "followers" | "mentioned";
@@ -299,6 +328,46 @@ export type ThreadFreebieData = {
   url: string | null;
 };
 
+export type ThreadSpoilerPayload = {
+  label?: string;
+  text?: string;
+  blurMedia?: boolean;
+};
+
+export type ThreadScratchVoucherPayload = {
+  title: string;
+  code: string;
+  hint?: string;
+};
+
+export type ThreadBeforeAfterPayload = {
+  beforeUrl: string;
+  afterUrl: string;
+  beforeLabel?: string;
+  afterLabel?: string;
+};
+
+export type ThreadInteractivePayload = {
+  spoiler?: ThreadSpoilerPayload | null;
+  scratchVoucher?: ThreadScratchVoucherPayload | null;
+  beforeAfter?: ThreadBeforeAfterPayload | null;
+};
+
+export type ThreadReactionSummary = {
+  counts: Partial<Record<ThreadReactionKey, number>>;
+  total: number;
+  viewerReaction: ThreadReactionKey | null;
+};
+
+export type TerasNoteItem = {
+  userId: string;
+  body: string;
+  mood: TerasNoteMood | null;
+  createdAt: string;
+  expiresAt: string;
+  author: SocialAuthor;
+};
+
 export type EmbeddedQuotedPost = {
   id: string;
   body: string;
@@ -339,6 +408,8 @@ export type ThreadPostItem = {
   poll: ThreadPollData | null;
   autoDm: ThreadAutoDmData | null;
   freebie: ThreadFreebieData | null;
+  interactive?: ThreadInteractivePayload | null;
+  reactions?: ThreadReactionSummary;
   /** True when the reply author owns a verified digital entitlement for the thread's attached product. */
   isVerifiedBuyer: boolean;
   /** True when pinned at the top of Teras feed by Super Admin. */
@@ -511,4 +582,104 @@ export function isSocialTableMissingError(error: unknown): boolean {
     msg.includes("does not exist") ||
     msg.includes("Could not find the table")
   );
+}
+
+/** Parse and strictly sanitize `social_posts.interactive_payload` JSONB. */
+export function parseInteractivePayload(raw: unknown): ThreadInteractivePayload | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const out: ThreadInteractivePayload = {};
+
+  if (obj.spoiler && typeof obj.spoiler === "object" && !Array.isArray(obj.spoiler)) {
+    const sp = obj.spoiler as Record<string, unknown>;
+    const text = typeof sp.text === "string" ? sp.text.trim().slice(0, 320) : "";
+    const label = typeof sp.label === "string" ? sp.label.trim().slice(0, 60) : "";
+    const blurMedia = sp.blurMedia === true;
+    if (text.length > 0 || blurMedia) {
+      out.spoiler = {
+        ...(label ? { label } : {}),
+        ...(text ? { text } : {}),
+        ...(blurMedia ? { blurMedia: true } : {}),
+      };
+    }
+  }
+
+  if (
+    obj.scratchVoucher &&
+    typeof obj.scratchVoucher === "object" &&
+    !Array.isArray(obj.scratchVoucher)
+  ) {
+    const sv = obj.scratchVoucher as Record<string, unknown>;
+    const title = typeof sv.title === "string" ? sv.title.trim().slice(0, 60) : "";
+    const code = typeof sv.code === "string" ? sv.code.trim().slice(0, 36) : "";
+    const hint = typeof sv.hint === "string" ? sv.hint.trim().slice(0, 100) : "";
+    if (title.length >= 2 && code.length >= 2) {
+      out.scratchVoucher = {
+        title,
+        code,
+        ...(hint ? { hint } : {}),
+      };
+    }
+  }
+
+  if (obj.beforeAfter && typeof obj.beforeAfter === "object" && !Array.isArray(obj.beforeAfter)) {
+    const ba = obj.beforeAfter as Record<string, unknown>;
+    const beforeUrl = typeof ba.beforeUrl === "string" ? ba.beforeUrl.trim() : "";
+    const afterUrl = typeof ba.afterUrl === "string" ? ba.afterUrl.trim() : "";
+    const beforeLabel = typeof ba.beforeLabel === "string" ? ba.beforeLabel.trim().slice(0, 24) : "";
+    const afterLabel = typeof ba.afterLabel === "string" ? ba.afterLabel.trim().slice(0, 24) : "";
+    if (
+      beforeUrl.startsWith("/api/public/catalog-image/social/") &&
+      afterUrl.startsWith("/api/public/catalog-image/social/")
+    ) {
+      out.beforeAfter = {
+        beforeUrl,
+        afterUrl,
+        ...(beforeLabel ? { beforeLabel } : {}),
+        ...(afterLabel ? { afterLabel } : {}),
+      };
+    }
+  }
+
+  return out.spoiler || out.scratchVoucher || out.beforeAfter ? out : null;
+}
+
+/** Deterministic optimistic update helper for multi-emoji post reactions. */
+export function applyOptimisticReaction(
+  current: ThreadReactionSummary | null | undefined,
+  key: ThreadReactionKey,
+): ThreadReactionSummary {
+  const prev = current ?? { counts: {}, total: 0, viewerReaction: null };
+  const nextCounts: Partial<Record<ThreadReactionKey, number>> = { ...prev.counts };
+  let nextTotal = prev.total;
+  let nextViewer: ThreadReactionKey | null = key;
+
+  if (prev.viewerReaction === key) {
+    const dec = Math.max(0, (nextCounts[key] ?? 0) - 1);
+    if (dec === 0) delete nextCounts[key];
+    else nextCounts[key] = dec;
+    nextTotal = Math.max(0, nextTotal - 1);
+    nextViewer = null;
+  } else {
+    if (prev.viewerReaction) {
+      const oldKey = prev.viewerReaction;
+      const dec = Math.max(0, (nextCounts[oldKey] ?? 0) - 1);
+      if (dec === 0) delete nextCounts[oldKey];
+      else nextCounts[oldKey] = dec;
+      nextTotal = Math.max(0, nextTotal - 1);
+    }
+    nextCounts[key] = (nextCounts[key] ?? 0) + 1;
+    nextTotal += 1;
+  }
+
+  return { counts: nextCounts, total: nextTotal, viewerReaction: nextViewer };
+}
+
+export function formatNoteRemainingTime(expiresAtIso: string, nowMs = Date.now()): string {
+  const expMs = Date.parse(expiresAtIso);
+  if (!Number.isFinite(expMs)) return "";
+  const diffMin = Math.max(1, Math.floor((expMs - nowMs) / 60_000));
+  if (diffMin < 60) return `tersisa ${diffMin}m`;
+  const diffHour = Math.floor(diffMin / 60);
+  return `tersisa ${diffHour}j`;
 }

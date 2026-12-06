@@ -241,6 +241,9 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     const settingsSrc = readFileSync("src/routes/_authenticated/dashboard.pengaturan.tsx", "utf8");
     const editorSrc = readFileSync("src/components/threads/threads-profile-editor.tsx", "utf8");
     const onlineSrc = readFileSync("src/components/threads/threads-online.tsx", "utf8");
+    const notesStripSrc = readFileSync("src/components/threads/teras-notes-strip.tsx", "utf8");
+    const interactiveCardsSrc = readFileSync("src/components/threads/teras-interactive-cards.tsx", "utf8");
+    const reactionWheelSrc = readFileSync("src/components/threads/teras-reaction-wheel.tsx", "utf8");
 
     // Edit profil & pengaturan memakai tampilan inline iOS glass tanpa pop-up Dialog/Sheet dan bebas teks "Threads"
     expect(editorSrc).toContain("TerasProfileEditorInline");
@@ -256,6 +259,22 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(settingsSrc).not.toContain("<Sheet");
     expect(settingsSrc).not.toContain("<Dialog");
     expect(settingsSrc).not.toContain("ebry-saas-hero-wash");
+
+    // Teras Interactive Micro-Play: Notes 24 Jam inline tanpa pop-up, Spoiler, Scratch Voucher, Before/After, Reaction Wheel
+    expect(notesStripSrc).toContain("teras-note-bubble");
+    expect(notesStripSrc).toContain("teras-ios-glass-card");
+    expect(notesStripSrc).not.toContain("<Dialog");
+    expect(interactiveCardsSrc).toContain("ThreadSpoilerCard");
+    expect(interactiveCardsSrc).toContain("ThreadScratchVoucherCard");
+    expect(interactiveCardsSrc).toContain("Buka langsung");
+    expect(interactiveCardsSrc).toContain('role="slider"');
+    expect(reactionWheelSrc).toContain("teras-reaction-wheel");
+    expect(reactionWheelSrc).toContain('role="toolbar"');
+    expect(feedSrc).toContain("<TerasNotesStrip");
+    expect(cardSrc).toContain("<ThreadReactionWheelTrigger");
+    expect(cardSrc).toContain("<ThreadBeforeAfterCard");
+    expect(composerSrc).toContain("Kartu gosok voucher");
+    expect(composerSrc).toContain("Slider Sebelum / Sesudah");
 
     for (const src of [
       utilityStripSrc,
@@ -280,6 +299,9 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       notifPageSrc,
       settingsSrc,
       editorSrc,
+      notesStripSrc,
+      interactiveCardsSrc,
+      reactionWheelSrc,
     ]) {
       expect(src).not.toContain("\u2014");
     }
