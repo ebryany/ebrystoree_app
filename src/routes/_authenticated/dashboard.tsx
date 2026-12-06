@@ -22,9 +22,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 const tabs = [
   { to: "/dashboard", label: "Teras", exact: true },
   { to: "/dashboard/profil", label: "Profil" },
-  { to: "/dashboard/chat", label: "Chat" },
+  { to: "/dashboard/chat", label: "Chat Toko" },
   { to: "/dashboard/pesanan", label: "Pesanan" },
-  { to: "/dashboard/produk-saya", label: "Produk saya" },
+  { to: "/dashboard/produk-saya", label: "Produk Saya" },
   { to: "/dashboard/disukai", label: "Disukai" },
   { to: "/dashboard/po", label: "PO Custom" },
   { to: "/dashboard/notifikasi", label: "Notifikasi" },
@@ -66,6 +66,14 @@ function DashboardLayout() {
     0,
   );
   const pendingOrdersCount = (summaryData?.awaitingPayment ?? 0) + (summaryData?.activeOrders ?? 0);
+  const railDisplayName =
+    (user?.user_metadata?.full_name as string | undefined) ??
+    user?.email?.split("@")[0] ??
+    "Akun";
+  const railAvatarUrl =
+    (user?.user_metadata?.avatar_url as string | undefined) ??
+    (user?.user_metadata?.picture as string | undefined) ??
+    null;
 
   const isChatThreadMobile =
     pathname.startsWith("/dashboard/chat/") && pathname !== "/dashboard/chat/";
@@ -120,6 +128,9 @@ function DashboardLayout() {
           unreadOrders={unreadOrders}
           unreadSocial={unreadSocial}
           unreadChats={unreadChats}
+          pendingOrdersCount={pendingOrdersCount}
+          userDisplayName={railDisplayName}
+          userAvatarUrl={railAvatarUrl}
         />
         <main className="min-w-0 flex-1">
           <div

@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Redesain Rail Navigasi Desktop Teras & Set Ikon Sosial Dual-State
+
+- **Ikon Sosial Dual-State & Pengelompokan Rail ([threads-nav-rail.tsx](src/components/threads/threads-nav-rail.tsx), [dashboard.tsx](src/routes/_authenticated/dashboard.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
+  - Mengganti ikon outline standar pada `ThreadsDesktopRail` dengan set ikon SVG sosial dual-state (outline saat idle, solid filled saat aktif) tanpa menambah dependency baru: `DockHomeIcon` (Beranda), `SocialBellIcon` (Notifikasi), `RailProfileAvatar` (foto avatar mini pengguna dengan ring aktif pada menu Profil), `DockChatIcon` (Chat Toko), `SocialBagIcon` (Pesanan), `SocialLibraryIcon` (Produk Saya), `SocialQuillIcon` (Tulis Kiriman), serta `SocialMenuIcon` (Lainnya).
+  - Menggabungkan menu `Notif Pesanan` dan `Aktivitas Teras` yang sebelumnya menuju halaman sama menjadi satu menu `Notifikasi` dengan routing tab otomatis sesuai unread, memisahkan kelompok Sosial dan Belanja dengan garis pemisah tipis, menyeragamkan kapitalisasi label (`Beranda`, `Notifikasi`, `Profil`, `Chat Toko`, `Pesanan`, `Produk Saya`, `Tulis Kiriman`, `Dashboard Toko`), menyeragamkan warna badge unread ke `bg-primary`, menampilkan jumlah pesanan aktif (`pendingOrdersCount`) pada menu `Pesanan`, merapikan sudut kontrol (`rounded-lg`), serta menghapus tautan duplikat `/seller` di dalam dropdown `Lainnya`.
+  - Memperbarui kontrak uji di `teras-superapp-ux.test.ts` untuk memastikan set ikon sosial dual-state dan kebersihan badge tetap terjaga.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 3 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`); Vitest (`teras-superapp-ux.test.ts` `8/8`, `social-threads.test.ts` `20/20`): `28/28` tes lulus (`VITEST_EXIT=0`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-10`, tanpa migrasi SQL baru).
+
 ### Redesain Header Profil Teras Standar Media Sosial Modern
 
 - **Hierarki Identitas & Baris Aksi Profil ([threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:

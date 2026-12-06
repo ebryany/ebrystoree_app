@@ -84,8 +84,16 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(siteHeaderSrc).not.toContain("> Threads");
     expect(dashboardLayoutSrc).toContain('label: "Teras"');
     expect(dashboardIndexSrc).toContain("Teras Komunitas | Ebrystore");
-    expect(navRailSrc).toContain("TerasMark");
+    expect(navRailSrc).toContain("SocialMenuIcon");
+    expect(navRailSrc).toContain("SocialBellIcon");
+    expect(navRailSrc).toContain("SocialBagIcon");
+    expect(navRailSrc).toContain("SocialLibraryIcon");
+    expect(navRailSrc).toContain("SocialQuillIcon");
+    expect(navRailSrc).toContain("RailProfileAvatar");
     expect(navRailSrc).toContain("Beranda Teras");
+    expect(navRailSrc).not.toContain("Notif Pesanan");
+    expect(navRailSrc).not.toContain("emerald-600");
+    expect(navRailSrc).not.toContain("rose-600");
     expect(feedSrc).toContain('label: "Reels"');
     expect(feedSrc).not.toContain('label: "Klip"');
     expect(feedSrc).toContain('label: "Etalase"');
