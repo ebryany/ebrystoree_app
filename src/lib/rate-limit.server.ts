@@ -19,6 +19,9 @@ const DEFAULT_POLICIES = {
   "admin.broadcast": { limit: 5, windowSeconds: 300 },
   "social.toggle": { limit: 30, windowSeconds: 60 },
   "social.note": { limit: 12, windowSeconds: 300 },
+  "social.tip": { limit: 8, windowSeconds: 300 },
+  "social.hype": { limit: 15, windowSeconds: 300 },
+  "social.starter_pack": { limit: 10, windowSeconds: 300 },
   "social.reel_view": { limit: 1, windowSeconds: 600 },
   "social.profile_update": { limit: 10, windowSeconds: 300 },
   "social.post": { limit: 15, windowSeconds: 60 },
@@ -107,6 +110,7 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "admin.ai.image_generate",
   "admin.testimonial.upload",
   "push.web_test",
+  "social.tip",
 ]);
 
 export type RateLimitResult = {

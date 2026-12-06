@@ -56,8 +56,22 @@ function ReelPlayerCard({
   const [playing, setPlaying] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [speed2x, setSpeed2x] = useState(false);
+  const [heartBurst, setHeartBurst] = useState(false);
+  const lastTapRef = useRef(0);
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hold2xTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hold2xActiveRef = useRef(false);
+  const scrubbingRef = useRef(false);
 
   const recordViewFn = useServerFn(recordReelView);
+
+  useEffect(() => {
+    return () => {
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      if (hold2xTimerRef.current) clearTimeout(hold2xTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.muted = muted;
@@ -138,6 +152,65 @@ function ReelPlayerCard({
     }
   }
 
+  function handleVideoPointerDown() {
+    hold2xActiveRef.current = false;
+    if (hold2xTimerRef.current) clearTimeout(hold2xTimerRef.current);
+    hold2xTimerRef.current = setTimeout(() => {
+      const v = videoRef.current;
+      if (!v || v.paused) return;
+      hold2xActiveRef.current = true;
+      v.playbackRate = 2;
+      setSpeed2x(true);
+    }, 260);
+  }
+
+  function releaseHold2x() {
+    if (hold2xTimerRef.current) {
+      clearTimeout(hold2xTimerRef.current);
+      hold2xTimerRef.current = null;
+    }
+    if (hold2xActiveRef.current) {
+      if (videoRef.current) videoRef.current.playbackRate = 1;
+      setSpeed2x(false);
+    }
+  }
+
+  function handleVideoClick() {
+    if (hold2xActiveRef.current) {
+      hold2xActiveRef.current = false;
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTapRef.current < 260) {
+      lastTapRef.current = 0;
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
+      }
+      // Double-tap to Like
+      if (!post.viewerLiked) actions.onLike(post);
+      setHeartBurst(true);
+      window.setTimeout(() => setHeartBurst(false), 550);
+      return;
+    }
+    lastTapRef.current = now;
+    if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    singleTapTimerRef.current = setTimeout(() => {
+      singleTapTimerRef.current = null;
+      togglePlayTap();
+    }, 230);
+  }
+
+  function seekFromPointer(clientX: number, target: HTMLElement) {
+    const video = videoRef.current;
+    if (!video || !video.duration) return;
+    const rect = target.getBoundingClientRect();
+    if (!rect.width) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    video.currentTime = ratio * video.duration;
+    setProgress(ratio * 100);
+  }
+
   return (
     <article
       ref={containerRef}
@@ -154,23 +227,37 @@ function ReelPlayerCard({
           loop
           muted={muted}
           preload="metadata"
-          onClick={togglePlayTap}
+          onPointerDown={handleVideoPointerDown}
+          onPointerUp={releaseHold2x}
+          onPointerLeave={releaseHold2x}
+          onPointerCancel={releaseHold2x}
+          onClick={handleVideoClick}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
-            if (v.duration > 0) setProgress((v.currentTime / v.duration) * 100);
+            if (v.duration > 0 && !scrubbingRef.current) {
+              setProgress((v.currentTime / v.duration) * 100);
+            }
           }}
-          className="size-full cursor-pointer object-cover"
+          className="size-full cursor-pointer select-none object-cover"
         />
 
-        {/* Top scrim ringan + durasi & mute */}
+        {/* Top scrim ringan + durasi, indikator 2x kecepatan, & mute */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/55 via-black/20 to-transparent px-3.5 pb-6 pt-3">
-          {post.videoDurationSec ? (
-            <span className="inline-flex items-center rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-medium tabular-nums text-white/95">
-              {formatVideoDuration(post.videoDurationSec)}
-            </span>
-          ) : (
-            <span />
-          )}
+          <div className="flex items-center gap-1.5">
+            {post.videoDurationSec ? (
+              <span className="inline-flex items-center rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-medium tabular-nums text-white/95">
+                {formatVideoDuration(post.videoDurationSec)}
+              </span>
+            ) : null}
+            {speed2x ? (
+              <span
+                role="status"
+                className="inline-flex items-center rounded-full border border-white/20 bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md"
+              >
+                2x kecepatan
+              </span>
+            ) : null}
+          </div>
 
           <button
             type="button"
@@ -188,6 +275,16 @@ function ReelPlayerCard({
             )}
           </button>
         </div>
+
+        {/* Double-tap heart burst feedback */}
+        {heartBurst ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 z-20 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/35 text-rose-500 backdrop-blur-xs threads-heart-pop motion-reduce:animate-none"
+          >
+            <Heart className="size-10 fill-current" />
+          </span>
+        ) : null}
 
         {/* Center play button saat jeda */}
         {!playing ? (
@@ -342,12 +439,49 @@ function ReelPlayerCard({
           </div>
         </div>
 
-        {/* Progress bar 2px monokrom halus */}
-        <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-white/20">
-          <div
-            className="h-full bg-white/95 transition-[width] duration-150 motion-reduce:transition-none"
-            style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-          />
+        {/* Scrubber durasi interaktif monokrom halus (klik / geser / keyboard) */}
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label="Durasi video Reels"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress)}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            scrubbingRef.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            seekFromPointer(e.clientX, e.currentTarget);
+          }}
+          onPointerMove={(e) => {
+            if (!scrubbingRef.current) return;
+            seekFromPointer(e.clientX, e.currentTarget);
+          }}
+          onPointerUp={() => {
+            scrubbingRef.current = false;
+          }}
+          onPointerCancel={() => {
+            scrubbingRef.current = false;
+          }}
+          onKeyDown={(e) => {
+            const v = videoRef.current;
+            if (!v || !v.duration) return;
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              v.currentTime = Math.max(0, v.currentTime - 5);
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              v.currentTime = Math.min(v.duration, v.currentTime + 5);
+            }
+          }}
+          className="group/scrub absolute inset-x-0 bottom-0 z-20 flex h-4 cursor-pointer touch-none items-end bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <div className="h-[3px] w-full bg-white/25 transition-[height] group-hover/scrub:h-[5px]">
+            <div
+              className="h-full bg-white/95"
+              style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+            />
+          </div>
         </div>
 
         {playing ? (

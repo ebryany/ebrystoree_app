@@ -38,7 +38,35 @@ export const THREAD_REACTIONS: ReadonlyArray<{
 export const THREAD_REACTION_KEY_SET = new Set<string>(THREAD_REACTIONS.map((r) => r.key));
 export const TERAS_NOTE_MOOD_SET = new Set<string>(TERAS_NOTE_MOODS.map((m) => m.id));
 
-export type ThreadFeedTab = "for_you" | "following" | "reels" | "commerce" | "bookmarks" | "mine";
+export const TERAS_TIP_AMOUNTS = [2000, 5000, 10000, 25000] as const;
+export type TerasTipAmount = (typeof TERAS_TIP_AMOUNTS)[number];
+export const TERAS_WEEKLY_HYPE_QUOTA = 3;
+
+export type TerasBountyCategory = "produk" | "jasa" | "akun" | "desain" | "lainnya";
+
+export const TERAS_BOUNTY_CATEGORIES: ReadonlyArray<{
+  id: TerasBountyCategory;
+  label: string;
+}> = [
+  { id: "produk", label: "Produk Digital" },
+  { id: "jasa", label: "Jasa & Pengerjaan" },
+  { id: "desain", label: "Desain & Presentasi" },
+  { id: "akun", label: "Akun & Aplikasi" },
+  { id: "lainnya", label: "Lainnya" },
+];
+
+export const TERAS_BOUNTY_CATEGORY_SET = new Set<string>(
+  TERAS_BOUNTY_CATEGORIES.map((c) => c.id),
+);
+
+export type ThreadFeedTab =
+  | "for_you"
+  | "following"
+  | "reels"
+  | "commerce"
+  | "bounty"
+  | "bookmarks"
+  | "mine";
 export type ThreadReplyPolicy = "everyone" | "followers" | "mentioned";
 export type ThreadReportReason = "spam" | "scam" | "harassment" | "inappropriate" | "other";
 export type ThreadPostKind = "thread" | "reel";
@@ -347,10 +375,64 @@ export type ThreadBeforeAfterPayload = {
   afterLabel?: string;
 };
 
+export type ThreadPhotoHotspotInput = {
+  /** Horizontal coordinate in percent (5..95) on image 0. */
+  x: number;
+  /** Vertical coordinate in percent (5..95) on image 0. */
+  y: number;
+  itemKind: "product" | "service";
+  itemId: string;
+  label?: string;
+};
+
+export type HydratedPhotoHotspot = {
+  x: number;
+  y: number;
+  label?: string;
+  item: AttachedCommerceItem;
+};
+
+export type ThreadBountyPayload = {
+  title: string;
+  budgetMin: number;
+  budgetMax: number;
+  category: TerasBountyCategory;
+  deadlineDays?: number;
+};
+
 export type ThreadInteractivePayload = {
   spoiler?: ThreadSpoilerPayload | null;
   scratchVoucher?: ThreadScratchVoucherPayload | null;
   beforeAfter?: ThreadBeforeAfterPayload | null;
+  photoHotspots?: ThreadPhotoHotspotInput[] | null;
+  bounty?: ThreadBountyPayload | null;
+};
+
+export type ThreadTipSummary = {
+  totalAmount: number;
+  count: number;
+  viewerTipped: boolean;
+};
+
+export type ThreadHypeSummary = {
+  count: number;
+  viewerHyped: boolean;
+};
+
+export type TerasStarterPack = {
+  id: string;
+  title: string;
+  description: string;
+  members: SocialAuthor[];
+};
+
+export type WeeklyHypeSpotlightItem = {
+  postId: string;
+  excerpt: string;
+  hypeCount: number;
+  authorHandle: string;
+  authorName: string;
+  authorAvatarUrl: string | null;
 };
 
 export type ThreadReactionSummary = {
@@ -409,7 +491,10 @@ export type ThreadPostItem = {
   autoDm: ThreadAutoDmData | null;
   freebie: ThreadFreebieData | null;
   interactive?: ThreadInteractivePayload | null;
+  hydratedHotspots?: HydratedPhotoHotspot[];
   reactions?: ThreadReactionSummary;
+  tips?: ThreadTipSummary;
+  hype?: ThreadHypeSummary;
   /** True when the reply author owns a verified digital entitlement for the thread's attached product. */
   isVerifiedBuyer: boolean;
   /** True when pinned at the top of Teras feed by Super Admin. */
@@ -641,7 +726,66 @@ export function parseInteractivePayload(raw: unknown): ThreadInteractivePayload 
     }
   }
 
-  return out.spoiler || out.scratchVoucher || out.beforeAfter ? out : null;
+  if (Array.isArray(obj.photoHotspots)) {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const cleaned: ThreadPhotoHotspotInput[] = [];
+    for (const rawPin of obj.photoHotspots.slice(0, 4)) {
+      if (!rawPin || typeof rawPin !== "object" || Array.isArray(rawPin)) continue;
+      const pin = rawPin as Record<string, unknown>;
+      const x = Number(pin.x);
+      const y = Number(pin.y);
+      const itemKind = pin.itemKind === "service" ? "service" : pin.itemKind === "product" ? "product" : null;
+      const itemId = typeof pin.itemId === "string" ? pin.itemId.trim() : "";
+      const label = typeof pin.label === "string" ? pin.label.trim().slice(0, 40) : "";
+      if (!itemKind || !uuidRe.test(itemId) || !Number.isFinite(x) || !Number.isFinite(y)) {
+        continue;
+      }
+      cleaned.push({
+        x: Math.round(Math.max(5, Math.min(95, x)) * 10) / 10,
+        y: Math.round(Math.max(5, Math.min(95, y)) * 10) / 10,
+        itemKind,
+        itemId,
+        ...(label ? { label } : {}),
+      });
+    }
+    if (cleaned.length > 0) out.photoHotspots = cleaned;
+  }
+
+  if (obj.bounty && typeof obj.bounty === "object" && !Array.isArray(obj.bounty)) {
+    const bn = obj.bounty as Record<string, unknown>;
+    const title = typeof bn.title === "string" ? bn.title.trim().slice(0, 100) : "";
+    const budgetMin = Math.round(Number(bn.budgetMin));
+    const budgetMax = Math.round(Number(bn.budgetMax));
+    const category =
+      typeof bn.category === "string" && TERAS_BOUNTY_CATEGORY_SET.has(bn.category)
+        ? (bn.category as TerasBountyCategory)
+        : "lainnya";
+    const deadlineRaw = bn.deadlineDays !== undefined && bn.deadlineDays !== null ? Math.round(Number(bn.deadlineDays)) : undefined;
+    const deadlineDays =
+      deadlineRaw && Number.isFinite(deadlineRaw) && deadlineRaw >= 1 && deadlineRaw <= 90
+        ? deadlineRaw
+        : undefined;
+    if (
+      title.length >= 4 &&
+      Number.isFinite(budgetMin) &&
+      Number.isFinite(budgetMax) &&
+      budgetMin >= 5_000 &&
+      budgetMax >= budgetMin &&
+      budgetMax <= 50_000_000
+    ) {
+      out.bounty = {
+        title,
+        budgetMin,
+        budgetMax,
+        category,
+        ...(deadlineDays ? { deadlineDays } : {}),
+      };
+    }
+  }
+
+  return out.spoiler || out.scratchVoucher || out.beforeAfter || out.photoHotspots?.length || out.bounty
+    ? out
+    : null;
 }
 
 /** Deterministic optimistic update helper for multi-emoji post reactions. */

@@ -1,11 +1,13 @@
 import { memo, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BadgeCheck,
   BarChart3,
   Bookmark,
   Check,
+  Coins,
   Copy,
   ExternalLink,
   Flag,
@@ -51,9 +53,11 @@ import {
 import {
   createThreadChain,
   getThreadReplies,
+  giveThreadHype,
   toggleThreadReaction,
   voteThreadPoll,
 } from "@/lib/social-threads.functions";
+import { formatRupiah } from "@/lib/format";
 import {
   THREADS_POST_DELETED_EVENT,
   THREADS_REPLIES_RESYNC_EVENT,
@@ -62,20 +66,30 @@ import {
   type ThreadsReplyLiveDetail,
 } from "@/lib/social-threads-realtime";
 import {
+  TERAS_WEEKLY_HYPE_QUOTA,
   applyOptimisticReaction,
   buildPublicThreadUrl,
   formatCompactCount,
   formatRelativeThreadTime,
   tokenizeThreadBody,
+  type HydratedPhotoHotspot,
   type SocialAuthor,
   type SocialMediaItem,
+  type ThreadHypeSummary,
   type ThreadPollData,
   type ThreadPostItem,
   type ThreadReactionKey,
   type ThreadReactionSummary,
   type ThreadReportReason,
+  type ThreadTipSummary,
 } from "@/lib/social-threads.shared";
 import { cn, isRenderableImageUrl, optimizedMediaUrl, safeExternalHref } from "@/lib/utils";
+import {
+  ThreadBountyCard,
+  ThreadPhotoHotspotsOverlay,
+  ThreadTipInlinePanel,
+} from "./teras-commerce-widgets";
+import { ThreadHypeButton } from "./teras-community-widgets";
 import {
   ThreadBeforeAfterCard,
   ThreadScratchVoucherCard,
@@ -254,48 +268,64 @@ function ThreadBodyText({
 
 function ThreadMediaStrip({
   media,
+  hotspots = [],
+  readOnly = false,
   onOpenLightbox,
 }: {
   media: SocialMediaItem[];
+  hotspots?: HydratedPhotoHotspot[];
+  readOnly?: boolean;
   onOpenLightbox?: (items: SocialMediaItem[], index: number) => void;
 }) {
   if (!media.length) return null;
   if (media.length === 1) {
     const first = media[0];
     return (
-      <button
-        type="button"
-        onClick={() => onOpenLightbox?.(media, 0)}
-        className="mt-2.5 block max-w-full overflow-hidden rounded-2xl border border-border/75 bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <img
-          src={optimizedMediaUrl(first.url, 800)}
-          alt={first.alt || "Foto utas"}
-          loading="lazy"
-          decoding="async"
-          className="max-h-[440px] w-auto max-w-full object-cover"
-        />
-      </button>
+      <div className="relative mt-2.5 inline-block max-w-full overflow-hidden rounded-2xl border border-border/75 bg-surface">
+        <button
+          type="button"
+          onClick={() => onOpenLightbox?.(media, 0)}
+          className="block max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <img
+            src={optimizedMediaUrl(first.url, 800)}
+            alt={first.alt || "Foto utas"}
+            loading="lazy"
+            decoding="async"
+            className="max-h-[440px] w-auto max-w-full object-cover"
+          />
+        </button>
+        {hotspots.length > 0 ? (
+          <ThreadPhotoHotspotsOverlay hotspots={hotspots} readOnly={readOnly} />
+        ) : null}
+      </div>
     );
   }
 
   return (
     <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {media.map((item, idx) => (
-        <button
+        <div
           key={`${item.url}-${idx}`}
-          type="button"
-          onClick={() => onOpenLightbox?.(media, idx)}
-          className="relative h-56 w-[224px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border/75 bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-64 sm:w-[252px]"
+          className="relative h-56 w-[224px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border/75 bg-surface sm:h-64 sm:w-[252px]"
         >
-          <img
-            src={optimizedMediaUrl(item.url, 640)}
-            alt={item.alt || `Foto ${idx + 1}`}
-            loading="lazy"
-            decoding="async"
-            className="size-full object-cover transition-transform duration-200 hover:scale-[1.02] motion-reduce:transition-none"
-          />
-        </button>
+          <button
+            type="button"
+            onClick={() => onOpenLightbox?.(media, idx)}
+            className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <img
+              src={optimizedMediaUrl(item.url, 640)}
+              alt={item.alt || `Foto ${idx + 1}`}
+              loading="lazy"
+              decoding="async"
+              className="size-full object-cover transition-transform duration-200 hover:scale-[1.02] motion-reduce:transition-none"
+            />
+          </button>
+          {idx === 0 && hotspots.length > 0 ? (
+            <ThreadPhotoHotspotsOverlay hotspots={hotspots} readOnly={readOnly} />
+          ) : null}
+        </div>
       ))}
     </div>
   );
@@ -486,6 +516,7 @@ export type ThreadCardActions = {
   onLike: (post: ThreadPostItem) => void;
   onReact?: (post: ThreadPostItem, reaction: ThreadReactionKey) => void;
   onReply: (post: ThreadPostItem) => void;
+  onPitchOffer?: (post: ThreadPostItem) => void;
   onRepost: (post: ThreadPostItem) => void;
   onQuote: (post: ThreadPostItem) => void;
   onBookmark: (post: ThreadPostItem) => void;
@@ -526,6 +557,7 @@ export const ThreadCard = memo(function ThreadCard({
   allowInlineReplies?: boolean;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   // Inline expandable thread-line replies state
@@ -538,6 +570,7 @@ export const ThreadCard = memo(function ThreadCard({
   const fetchRepliesFn = useServerFn(getThreadReplies);
   const createReplyFn = useServerFn(createThreadChain);
   const toggleReactionFn = useServerFn(toggleThreadReaction);
+  const giveHypeFn = useServerFn(giveThreadHype);
   const repliesRequest = useRef(0);
 
   // Multi-emoji reaction state + long-press trigger on Like button
@@ -545,12 +578,55 @@ export const ThreadCard = memo(function ThreadCard({
   const [localReactions, setLocalReactions] = useState<ThreadReactionSummary | undefined>(
     post.reactions,
   );
+  const [tipPanelOpen, setTipPanelOpen] = useState(false);
+  const [localTips, setLocalTips] = useState<ThreadTipSummary | undefined>(post.tips);
+  const [localHype, setLocalHype] = useState<ThreadHypeSummary | undefined>(post.hype);
+  const [hyping, setHyping] = useState(false);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = useRef(false);
 
   useEffect(() => {
     setLocalReactions(post.reactions);
   }, [post.reactions]);
+
+  useEffect(() => {
+    setLocalTips(post.tips);
+  }, [post.tips]);
+
+  useEffect(() => {
+    setLocalHype(post.hype);
+  }, [post.hype]);
+
+  const handleGiveHype = useCallback(async () => {
+    if (readOnly) {
+      void navigate({ to: "/auth" });
+      return;
+    }
+    if (hyping || localHype?.viewerHyped || post.author.isSelf) return;
+    setHyping(true);
+    const prev = localHype;
+    setLocalHype({ count: (prev?.count ?? 0) + 1, viewerHyped: true });
+    try {
+      const res = await giveHypeFn({ data: { postId: post.targetPostId } });
+      if (!res.ok) {
+        setLocalHype(prev);
+        toast.error(res.error);
+        return;
+      }
+      setLocalHype(res.hype);
+      void queryClient.invalidateQueries({ queryKey: ["teras-weekly-hype"] });
+      pushSocialToast({
+        id: `hype:${post.targetPostId}`,
+        kind: "info",
+        message: `Hype terkirim · sisa ${res.weeklyRemaining}/${TERAS_WEEKLY_HYPE_QUOTA} minggu ini`,
+      });
+    } catch {
+      setLocalHype(prev);
+      toast.error("Gagal mengirim Hype.");
+    } finally {
+      setHyping(false);
+    }
+  }, [giveHypeFn, hyping, localHype, navigate, post.author.isSelf, post.targetPostId, queryClient, readOnly]);
 
   useEffect(() => {
     return () => {
@@ -986,6 +1062,19 @@ export const ThreadCard = memo(function ThreadCard({
             </button>
           ) : null}
 
+          {/* Request / Bounty Board card ("Cari Produk/Jasa") */}
+          {post.interactive?.bounty ? (
+            <ThreadBountyCard
+              bounty={post.interactive.bounty}
+              isSelf={post.author.isSelf}
+              readOnly={readOnly}
+              onPitchOffer={() => {
+                if (actions.onPitchOffer) actions.onPitchOffer(post);
+                else actions.onReply(post);
+              }}
+            />
+          ) : null}
+
           {/* Spoiler hidden text card */}
           {post.interactive?.spoiler?.text ? (
             <ThreadSpoilerCard spoiler={post.interactive.spoiler} />
@@ -1004,12 +1093,17 @@ export const ThreadCard = memo(function ThreadCard({
           {/* Video Reel inline player */}
           {post.postKind === "reel" && post.videoUrl ? <InlineReelPreview post={post} /> : null}
 
-          {/* Photo gallery (dengan opsi buram spoiler bila diaktifkan penulis) */}
+          {/* Photo gallery (dengan opsi buram spoiler & titik Photo Hotspot produk) */}
           <ThreadSpoilerMediaGate
             enabled={Boolean(post.interactive?.spoiler?.blurMedia && post.media.length > 0)}
             label={post.interactive?.spoiler?.label}
           >
-            <ThreadMediaStrip media={post.media} onOpenLightbox={actions.onOpenLightbox} />
+            <ThreadMediaStrip
+              media={post.media}
+              hotspots={post.hydratedHotspots}
+              readOnly={readOnly}
+              onOpenLightbox={actions.onOpenLightbox}
+            />
           </ThreadSpoilerMediaGate>
 
           {/* Interactive Poll */}
@@ -1232,6 +1326,32 @@ export const ThreadCard = memo(function ThreadCard({
               <Send className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
             </button>
 
+            {!readOnly && !post.author.isSelf ? (
+              <>
+                <ThreadHypeButton
+                  hype={localHype}
+                  disabled={hyping}
+                  onHype={() => void handleGiveHype()}
+                />
+                <button
+                  type="button"
+                  onClick={() => setTipPanelOpen((v) => !v)}
+                  aria-expanded={tipPanelOpen}
+                  aria-label={`Traktir saldo untuk @${post.author.handle}`}
+                  title="Traktir Saldo Ebrystore"
+                  className={cn(
+                    "ios-press inline-flex h-9 items-center justify-center gap-1 rounded-full px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    tipPanelOpen || localTips?.viewerTipped
+                      ? "bg-foreground/[0.08] font-semibold text-foreground dark:bg-white/[0.12]"
+                      : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
+                  )}
+                >
+                  <Coins className="size-[17px]" strokeWidth={1.8} aria-hidden="true" />
+                  <span className="hidden sm:inline">Traktir</span>
+                </button>
+              </>
+            ) : null}
+
             <button
               type="button"
               onClick={() =>
@@ -1253,6 +1373,25 @@ export const ThreadCard = memo(function ThreadCard({
               />
             </button>
           </div>
+
+          {localTips && localTips.totalAmount > 0 ? (
+            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border/65 bg-foreground/[0.03] px-2.5 py-0.5 text-[11px] font-medium text-foreground/85 dark:bg-white/[0.04]">
+              <Coins className="size-3 text-primary" aria-hidden="true" />
+              <span className="tabular-nums">
+                {formatRupiah(localTips.totalAmount)} traktir ({localTips.count})
+              </span>
+            </div>
+          ) : null}
+
+          {!readOnly && !post.author.isSelf ? (
+            <ThreadTipInlinePanel
+              postId={post.targetPostId}
+              authorHandle={post.author.handle}
+              open={tipPanelOpen}
+              onClose={() => setTipPanelOpen(false)}
+              onTipped={(nextTips) => setLocalTips(nextTips)}
+            />
+          ) : null}
 
           <ThreadReactionSummaryPills
             summary={localReactions}

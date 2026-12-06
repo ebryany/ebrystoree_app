@@ -507,4 +507,90 @@ describe("Teras interactive micro-play contracts (Notes, Spoiler, Scratch, Befor
     expect(serverSrc).toContain("isOwnedSocialImageUrl(seg.interactive.beforeAfter.beforeUrl, userId)");
     expect(serverSrc).toContain("isOwnedSocialImageUrl(seg.interactive.beforeAfter.afterUrl, userId)");
   });
+
+  it("validates Photo Hotspots and Request/Bounty Board payloads strictly", () => {
+    const valid = parseInteractivePayload({
+      photoHotspots: [
+        {
+          x: 120,
+          y: -10,
+          itemKind: "product",
+          itemId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          label: "  CapCut Pro  ",
+        },
+        {
+          x: 40,
+          y: 50,
+          itemKind: "product",
+          itemId: "not-a-uuid",
+        },
+      ],
+      bounty: {
+        title: "  Butuh jasa desain pitch deck  ",
+        budgetMin: 50000,
+        budgetMax: 150000,
+        category: "desain",
+        deadlineDays: 3,
+      },
+    });
+    expect(valid).toEqual({
+      photoHotspots: [
+        {
+          x: 95,
+          y: 5,
+          itemKind: "product",
+          itemId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          label: "CapCut Pro",
+        },
+      ],
+      bounty: {
+        title: "Butuh jasa desain pitch deck",
+        budgetMin: 50000,
+        budgetMax: 150000,
+        category: "desain",
+        deadlineDays: 3,
+      },
+    });
+
+    // Reject inverted budget (max < min) and sub-minimum budget
+    expect(
+      parseInteractivePayload({
+        bounty: {
+          title: "Cari produk",
+          budgetMin: 100000,
+          budgetMax: 50000,
+          category: "produk",
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it("enforces financial ledger locks, idempotency, fail-closed rate limit, and service_role isolation on Tips and Hype", () => {
+    const p34Sql = readFileSync(
+      "supabase/migrations/20261207035500_teras_commerce_community_reels.sql",
+      "utf8",
+    );
+    const rateLimitSrc = readFileSync("src/lib/rate-limit.server.ts", "utf8");
+
+    expect(p34Sql).toContain("pg_advisory_xact_lock(710003, hashtext(v_first_lock::text))");
+    expect(p34Sql).toContain("pg_advisory_xact_lock(710003, hashtext(v_second_lock::text))");
+    expect(p34Sql).toContain("SELF_TIP_FORBIDDEN");
+    expect(p34Sql).toContain("INSUFFICIENT_BALANCE");
+    expect(p34Sql).toContain("social_tip_debit:");
+    expect(p34Sql).toContain("social_tip_credit:");
+    expect(p34Sql).toContain(
+      "REVOKE ALL ON FUNCTION public.send_social_post_tip(uuid, uuid, bigint, text, text) FROM PUBLIC, anon, authenticated",
+    );
+    expect(p34Sql).toContain("WEEKLY_HYPE_LIMIT_REACHED");
+    expect(p34Sql).toContain("SELF_HYPE_FORBIDDEN");
+    expect(p34Sql).toContain(
+      "REVOKE ALL ON FUNCTION public.give_social_post_hype(uuid, uuid) FROM PUBLIC, anon, authenticated",
+    );
+    expect(rateLimitSrc).toContain('"social.tip"');
+    const failClosedSlice = rateLimitSrc.slice(rateLimitSrc.indexOf("FAIL_CLOSED_BUCKETS"));
+    expect(failClosedSlice).toContain('"social.tip"');
+    expect(serverSrc).toContain('enforceRateLimit(userId, "social.tip")');
+    expect(serverSrc).toContain('enforceRateLimit(userId, "social.hype")');
+    expect(serverSrc).toContain('enforceRateLimit(userId, "social.starter_pack")');
+  });
 });

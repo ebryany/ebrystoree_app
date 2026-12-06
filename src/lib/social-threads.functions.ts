@@ -8,6 +8,7 @@ import {
   REEL_MAX_BYTES,
   REEL_MAX_DURATION_SEC,
   TERAS_NOTE_MAX_CHARS,
+  TERAS_WEEKLY_HYPE_QUOTA,
   THREAD_MAX_CHAIN,
   THREAD_MAX_CHARS,
   THREAD_MAX_MEDIA,
@@ -22,6 +23,7 @@ import {
   resolveEffectiveVerificationTier,
   type AttachedCommerceItem,
   type EmbeddedQuotedPost,
+  type HydratedPhotoHotspot,
   type SocialAuthor,
   type SocialCustomBadge,
   type SocialMediaItem,
@@ -29,13 +31,17 @@ import {
   type SuggestedCreator,
   type TerasNoteItem,
   type TerasNoteMood,
+  type TerasStarterPack,
   type ThreadFeedCursor,
+  type ThreadHypeSummary,
   type ThreadInteractivePayload,
   type ThreadPollData,
   type ThreadPostItem,
   type ThreadReactionKey,
   type ThreadReactionSummary,
+  type ThreadTipSummary,
   type TrendingHashtag,
+  type WeeklyHypeSpotlightItem,
 } from "./social-threads.shared";
 
 type Ctx = { supabase: any; userId: string };
@@ -109,6 +115,35 @@ const interactivePayloadSchema = z
       .strict()
       .nullable()
       .optional(),
+    photoHotspots: z
+      .array(
+        z
+          .object({
+            x: z.number().min(5).max(95),
+            y: z.number().min(5).max(95),
+            itemKind: z.enum(["product", "service"]),
+            itemId: z.string().uuid(),
+            label: z.string().trim().max(40).optional(),
+          })
+          .strict(),
+      )
+      .max(4)
+      .nullable()
+      .optional(),
+    bounty: z
+      .object({
+        title: z.string().trim().min(4).max(100),
+        budgetMin: z.number().int().min(5000).max(50_000_000),
+        budgetMax: z.number().int().min(5000).max(50_000_000),
+        category: z.enum(["produk", "jasa", "akun", "desain", "lainnya"]),
+        deadlineDays: z.number().int().min(1).max(90).optional(),
+      })
+      .strict()
+      .refine((b) => b.budgetMax >= b.budgetMin, {
+        message: "Anggaran maksimal harus lebih besar atau sama dengan anggaran minimal.",
+      })
+      .nullable()
+      .optional(),
   })
   .strict()
   .nullable()
@@ -164,7 +199,13 @@ const postSegmentSchema = z
       Boolean(s.videoUrl) ||
       Boolean(s.pollOptions?.length) ||
       Boolean(s.freebieUrl) ||
-      Boolean(s.interactive?.spoiler || s.interactive?.scratchVoucher || s.interactive?.beforeAfter) ||
+      Boolean(
+        s.interactive?.spoiler ||
+          s.interactive?.scratchVoucher ||
+          s.interactive?.beforeAfter ||
+          s.interactive?.photoHotspots?.length ||
+          s.interactive?.bounty,
+      ) ||
       Boolean(s.attachedProductId) ||
       Boolean(s.attachedServiceId),
     "Setiap kiriman harus berisi teks, foto, video Klip, polling, kartu interaktif, atau tautan produk/jasa.",
@@ -549,15 +590,24 @@ async function hydrateAuthors(
 }
 
 /** Hydrates authoritative commerce cards (products & approved services) in batch. */
-async function hydrateCommerceAttachments(posts: any[]): Promise<{
+async function hydrateCommerceAttachments(
+  posts: any[],
+  extra?: { productIds?: string[]; serviceIds?: string[] },
+): Promise<{
   products: Map<string, AttachedCommerceItem>;
   services: Map<string, AttachedCommerceItem>;
 }> {
   const productIds = Array.from(
-    new Set(posts.map((p) => p.attached_product_id).filter((x): x is string => Boolean(x))),
+    new Set([
+      ...posts.map((p) => p.attached_product_id).filter((x): x is string => Boolean(x)),
+      ...(extra?.productIds ?? []),
+    ]),
   );
   const serviceIds = Array.from(
-    new Set(posts.map((p) => p.attached_service_id).filter((x): x is string => Boolean(x))),
+    new Set([
+      ...posts.map((p) => p.attached_service_id).filter((x): x is string => Boolean(x)),
+      ...(extra?.serviceIds ?? []),
+    ]),
   );
   const products = new Map<string, AttachedCommerceItem>();
   const services = new Map<string, AttachedCommerceItem>();
@@ -676,6 +726,19 @@ async function hydrateThreadPosts(
     ...effectivePosts.map((e) => e.quoted).filter(Boolean),
   ];
 
+  // Pre-parse interactive payloads so photoHotspots commerce IDs join the single batch commerce query
+  const interactiveByPostId = new Map<string, ThreadInteractivePayload | null>();
+  const hotspotProductIds: string[] = [];
+  const hotspotServiceIds: string[] = [];
+  for (const e of effectivePosts) {
+    const parsed = parseInteractivePayload(e.target.interactive_payload);
+    interactiveByPostId.set(e.target.id, parsed);
+    for (const pin of parsed?.photoHotspots ?? []) {
+      if (pin.itemKind === "product") hotspotProductIds.push(pin.itemId);
+      else hotspotServiceIds.push(pin.itemId);
+    }
+  }
+
   // Collect preview replier user IDs for root posts with replies
   const replyPreviewMap = new Map<string, string[]>();
   const replyAuthorIds: string[] = [];
@@ -751,6 +814,24 @@ async function hydrateThreadPosts(
         .catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
 
+  const tipsPromise = allTargetIds.length
+    ? supabaseAdmin
+        .from("social_post_tips")
+        .select("post_id, sender_id, amount")
+        .in("post_id", allTargetIds)
+        .then((r: any) => r)
+        .catch(() => ({ data: [] }))
+    : Promise.resolve({ data: [] });
+
+  const hypesPromise = allTargetIds.length
+    ? supabaseAdmin
+        .from("social_post_hypes")
+        .select("post_id, user_id")
+        .in("post_id", allTargetIds)
+        .then((r: any) => r)
+        .catch(() => ({ data: [] }))
+    : Promise.resolve({ data: [] });
+
   const [
     authorMap,
     commerce,
@@ -761,9 +842,14 @@ async function hydrateThreadPosts(
     pollVotesRes,
     freebiesRes,
     reactionsRes,
+    tipsRes,
+    hypesRes,
   ] = await Promise.all([
     hydrateAuthors(allAuthorIds, viewerId),
-    hydrateCommerceAttachments(allPostsForCommerce),
+    hydrateCommerceAttachments(allPostsForCommerce, {
+      productIds: hotspotProductIds,
+      serviceIds: hotspotServiceIds,
+    }),
     viewerId
       ? supabaseAdmin
           .from("social_post_likes")
@@ -791,6 +877,8 @@ async function hydrateThreadPosts(
     pollVotesPromise,
     freebiesPromise,
     reactionsPromise,
+    tipsPromise,
+    hypesPromise,
   ]);
 
   const likedSet = new Set<string>((likesRes.data ?? []).map((x: any) => x.post_id));
@@ -819,6 +907,35 @@ async function hydrateThreadPosts(
     entry.counts[key] = (entry.counts[key] ?? 0) + 1;
     entry.total += 1;
     if (viewerId && r.user_id === viewerId) entry.viewerReaction = key;
+  }
+
+  // Aggregate Traktir Saldo tips per post
+  const tipsByPost = new Map<string, ThreadTipSummary>();
+  for (const t of (tipsRes.data ?? []) as Array<{
+    post_id: string;
+    sender_id: string;
+    amount: number | string;
+  }>) {
+    let entry = tipsByPost.get(t.post_id);
+    if (!entry) {
+      entry = { totalAmount: 0, count: 0, viewerTipped: false };
+      tipsByPost.set(t.post_id, entry);
+    }
+    entry.totalAmount += Number(t.amount ?? 0);
+    entry.count += 1;
+    if (viewerId && t.sender_id === viewerId) entry.viewerTipped = true;
+  }
+
+  // Aggregate Weekly Hype per post
+  const hypesByPost = new Map<string, ThreadHypeSummary>();
+  for (const h of (hypesRes.data ?? []) as Array<{ post_id: string; user_id: string }>) {
+    let entry = hypesByPost.get(h.post_id);
+    if (!entry) {
+      entry = { count: 0, viewerHyped: false };
+      hypesByPost.set(h.post_id, entry);
+    }
+    entry.count += 1;
+    if (viewerId && h.user_id === viewerId) entry.viewerHyped = true;
   }
 
   // Aggregate poll counts per post
@@ -925,6 +1042,23 @@ async function hydrateThreadPosts(
       };
     }
 
+    const interactive = interactiveByPostId.get(target.id) ?? null;
+    const hydratedHotspots: HydratedPhotoHotspot[] = [];
+    for (const pin of interactive?.photoHotspots ?? []) {
+      const resolvedItem =
+        pin.itemKind === "product"
+          ? commerce.products.get(pin.itemId)
+          : commerce.services.get(pin.itemId);
+      if (resolvedItem) {
+        hydratedHotspots.push({
+          x: pin.x,
+          y: pin.y,
+          ...(pin.label ? { label: pin.label } : {}),
+          item: resolvedItem,
+        });
+      }
+    }
+
     return {
       id: row.id,
       authorId: target.author_id,
@@ -955,11 +1089,21 @@ async function hydrateThreadPosts(
       poll,
       autoDm,
       freebie,
-      interactive: parseInteractivePayload(target.interactive_payload),
+      interactive,
+      hydratedHotspots,
       reactions: reactionsByPost.get(target.id) ?? {
         counts: {},
         total: 0,
         viewerReaction: null,
+      },
+      tips: tipsByPost.get(target.id) ?? {
+        totalAmount: 0,
+        count: 0,
+        viewerTipped: false,
+      },
+      hype: hypesByPost.get(target.id) ?? {
+        count: 0,
+        viewerHyped: false,
       },
       isVerifiedBuyer: verifiedBuyerSet.has(target.author_id),
       isPinned: Boolean(
@@ -1405,7 +1549,7 @@ export const listThreadsFeed = createServerFn({ method: "GET" })
     z
       .object({
         tab: z
-          .enum(["for_you", "following", "reels", "commerce", "bookmarks", "mine"])
+          .enum(["for_you", "following", "reels", "commerce", "bounty", "bookmarks", "mine"])
           .default("for_you"),
         tag: z.string().trim().max(40).optional(),
         q: z.string().trim().max(80).optional(),
@@ -1507,6 +1651,10 @@ export const listThreadsFeed = createServerFn({ method: "GET" })
           query = query
             .eq("is_repost_only", false)
             .or("attached_product_id.not.is.null,attached_service_id.not.is.null");
+        } else if (data.tab === "bounty") {
+          query = query
+            .eq("is_repost_only", false)
+            .not("interactive_payload->bounty", "is", null);
         }
 
         if (data.tag) {
@@ -2033,6 +2181,8 @@ export const createThreadChain = createServerFn({ method: "POST" })
         s.interactive?.scratchVoucher?.hint ?? "",
         s.interactive?.beforeAfter?.beforeLabel ?? "",
         s.interactive?.beforeAfter?.afterLabel ?? "",
+        s.interactive?.bounty?.title ?? "",
+        ...(s.interactive?.photoHotspots?.map((h) => h.label ?? "") ?? []),
         ...(s.pollOptions ?? []),
         ...s.media.map((m) => m.alt),
       ]),
@@ -2220,6 +2370,48 @@ export const createThreadChain = createServerFn({ method: "POST" })
           return {
             ok: false as const,
             error: "Gambar Sebelum/Sesudah harus berasal dari unggahan milik akun Anda.",
+          };
+        }
+      }
+      if (seg.interactive?.photoHotspots?.length) {
+        if (seg.media.length === 0) {
+          return {
+            ok: false as const,
+            error: "Tambahkan minimal 1 foto untuk memasang titik produk (Photo Hotspot).",
+          };
+        }
+        const hsProdIds = seg.interactive.photoHotspots
+          .filter((h) => h.itemKind === "product")
+          .map((h) => h.itemId);
+        const hsSvcIds = seg.interactive.photoHotspots
+          .filter((h) => h.itemKind === "service")
+          .map((h) => h.itemId);
+        const [hsProdRes, hsSvcRes] = await Promise.all([
+          hsProdIds.length
+            ? supabaseAdmin
+                .from("digital_products")
+                .select("id")
+                .in("id", hsProdIds)
+                .eq("status", "published")
+                .is("deleted_at", null)
+            : Promise.resolve({ data: [] }),
+          hsSvcIds.length
+            ? supabaseAdmin
+                .from("marketplace_services")
+                .select("id")
+                .in("id", hsSvcIds)
+                .eq("status", "approved")
+            : Promise.resolve({ data: [] }),
+        ]);
+        const validProdSet = new Set((hsProdRes.data ?? []).map((x: any) => String(x.id)));
+        const validSvcSet = new Set((hsSvcRes.data ?? []).map((x: any) => String(x.id)));
+        const allValid = seg.interactive.photoHotspots.every((h) =>
+          h.itemKind === "product" ? validProdSet.has(h.itemId) : validSvcSet.has(h.itemId),
+        );
+        if (!allValid) {
+          return {
+            ok: false as const,
+            error: "Salah satu produk atau jasa pada titik foto sudah tidak aktif.",
           };
         }
       }
@@ -3334,4 +3526,442 @@ export const toggleThreadReaction = createServerFn({ method: "POST" })
     };
 
     return { ok: true as const, reactions };
+  });
+
+// ============================================================================
+// Paket 3 & 4: Traktir Saldo 1-Ketuk, Weekly Hype, & Starter Packs
+// ============================================================================
+
+const TIP_AMOUNT_SCHEMA = z
+  .number()
+  .int()
+  .refine((v) => v === 2000 || v === 5000 || v === 10000 || v === 25000, {
+    message: "Nominal traktir tidak valid.",
+  });
+
+/** Send an atomic, idempotent Saldo Ebrystore tip to a Teras post author (fail-closed!). */
+export const sendThreadTip = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        postId: z.string().uuid(),
+        amount: TIP_AMOUNT_SCHEMA,
+        note: z.string().trim().max(100).optional(),
+        idempotencyKey: z.string().trim().min(8).max(120),
+      })
+      .strict()
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as Ctx;
+    // Fail-closed financial rate limiter
+    const limited = await enforceRateLimit(userId, "social.tip");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
+      action: "interact",
+      texts: data.note ? [data.note] : [],
+    });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    const { data: res, error } = await supabaseAdmin.rpc("send_social_post_tip", {
+      _sender_id: userId,
+      _post_id: data.postId,
+      _amount: data.amount,
+      _note: data.note?.trim() || null,
+      _idempotency_key: `${userId}:${data.idempotencyKey}`,
+    });
+
+    if (error || !res) {
+      const msg = String(error?.message ?? "");
+      if (msg.includes("INSUFFICIENT_BALANCE")) {
+        return {
+          ok: false as const,
+          error: "Saldo Ebrystore Anda belum mencukupi. Top up saldo terlebih dahulu.",
+        };
+      }
+      if (msg.includes("SELF_TIP_FORBIDDEN")) {
+        return {
+          ok: false as const,
+          error: "Anda tidak dapat mentraktir kiriman Anda sendiri.",
+        };
+      }
+      if (msg.includes("POST_NOT_FOUND")) {
+        return { ok: false as const, error: "Kiriman sudah tidak tersedia." };
+      }
+      return { ok: false as const, error: "Traktir saldo belum berhasil diproses. Coba lagi." };
+    }
+
+    const recipientId = String(res.recipient_id ?? "");
+    const duplicate = Boolean(res.duplicate);
+    if (!duplicate && recipientId && recipientId !== userId) {
+      try {
+        const { data: actorProf } = await supabaseAdmin
+          .from("social_profiles")
+          .select("handle, display_name, avatar_url, verification_tier")
+          .eq("user_id", userId)
+          .maybeSingle();
+        const actorName =
+          actorProf?.display_name || (actorProf?.handle ? `@${actorProf.handle}` : "Pengguna Teras");
+        const formatted = `Rp ${Number(res.amount ?? data.amount).toLocaleString("id-ID")}`;
+        await supabaseAdmin.from("notifications").insert({
+          recipient_id: recipientId,
+          type: "social.like",
+          title: `${actorName} mentraktir ${formatted}`,
+          message: data.note?.trim()
+            ? `Saldo ${formatted} masuk ke Saldo Ebrystore Anda: "${data.note.trim()}"`
+            : `Apresiasi ${formatted} untuk kiriman Teras Anda langsung masuk ke Saldo Ebrystore.`,
+          related_type: "social_post",
+          related_id: data.postId,
+          dedupe_key: `social.tip:${String(res.tip_id)}`,
+          metadata: {
+            actor_id: userId,
+            actor_handle: actorProf?.handle ?? null,
+            actor_name: actorName,
+            actor_avatar: actorProf?.avatar_url ?? null,
+            actor_verified_tier: actorProf?.verification_tier ?? null,
+            post_id: data.postId,
+            action: "tip",
+            tip_amount: Number(res.amount ?? data.amount),
+          },
+        });
+      } catch {
+        /* notifikasi opsional */
+      }
+    }
+
+    return {
+      ok: true as const,
+      tipId: String(res.tip_id),
+      amount: Number(res.amount ?? data.amount),
+      senderBalance: Number(res.sender_balance ?? 0),
+      duplicate,
+      tips: {
+        totalAmount: Number(res.post_tips_total ?? data.amount),
+        count: Number(res.post_tips_count ?? 1),
+        viewerTipped: true,
+      } satisfies ThreadTipSummary,
+    };
+  });
+
+/** Give 1 weekly Hype point to boost a rising Teras post (max 3 per user per ISO week WIB). */
+export const giveThreadHype = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => z.object({ postId: z.string().uuid() }).strict().parse(data))
+  .handler(async ({ data, context }) => {
+    const { userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.hype");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    const { data: res, error } = await supabaseAdmin.rpc("give_social_post_hype", {
+      _user_id: userId,
+      _post_id: data.postId,
+    });
+
+    if (error || !res) {
+      const msg = String(error?.message ?? "");
+      if (msg.includes("WEEKLY_HYPE_LIMIT_REACHED")) {
+        return {
+          ok: false as const,
+          error: `Kuota ${TERAS_WEEKLY_HYPE_QUOTA}x Hype Anda minggu ini sudah habis. Reset otomatis setiap Senin.`,
+        };
+      }
+      if (msg.includes("SELF_HYPE_FORBIDDEN")) {
+        return { ok: false as const, error: "Anda tidak dapat memberi Hype pada kiriman sendiri." };
+      }
+      if (msg.includes("POST_NOT_FOUND")) {
+        return { ok: false as const, error: "Kiriman sudah tidak tersedia." };
+      }
+      return { ok: false as const, error: "Gagal mengirim Hype. Coba lagi." };
+    }
+
+    const alreadyHyped = Boolean(res.already_hyped);
+    const authorId = String(res.author_id ?? "");
+    if (!alreadyHyped && authorId && authorId !== userId) {
+      try {
+        const { data: actorProf } = await supabaseAdmin
+          .from("social_profiles")
+          .select("handle, display_name, avatar_url, verification_tier")
+          .eq("user_id", userId)
+          .maybeSingle();
+        const actorName =
+          actorProf?.display_name || (actorProf?.handle ? `@${actorProf.handle}` : "Pengguna Teras");
+        await supabaseAdmin.from("notifications").insert({
+          recipient_id: authorId,
+          type: "social.like",
+          title: `${actorName} mendorong utas Anda dengan Hype`,
+          message: `Utas Anda kini mengumpulkan ${Number(res.post_hype_count ?? 1)} Hype di Teras.`,
+          related_type: "social_post",
+          related_id: data.postId,
+          dedupe_key: `social.hype:${data.postId}:${userId}`,
+          metadata: {
+            actor_id: userId,
+            actor_handle: actorProf?.handle ?? null,
+            actor_name: actorName,
+            actor_avatar: actorProf?.avatar_url ?? null,
+            actor_verified_tier: actorProf?.verification_tier ?? null,
+            post_id: data.postId,
+            action: "hype",
+          },
+        });
+      } catch {
+        /* notifikasi opsional */
+      }
+    }
+
+    return {
+      ok: true as const,
+      alreadyHyped,
+      weeklyUsed: Number(res.weekly_used ?? 0),
+      weeklyRemaining: Number(res.weekly_remaining ?? 0),
+      hype: {
+        count: Number(res.post_hype_count ?? 1),
+        viewerHyped: true,
+      } satisfies ThreadHypeSummary,
+    };
+  });
+
+/** Returns the viewer's remaining weekly Hype quota + top hyped posts this week (WIB). */
+export const getMyWeeklyHypeState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as Ctx;
+    try {
+      const supabaseAdmin = await getAdminDb();
+      // Compute current ISO week key matching Asia/Jakarta (UTC+7)
+      const nowJakarta = new Date(Date.now() + 7 * 3_600_000);
+      const tmp = new Date(
+        Date.UTC(nowJakarta.getUTCFullYear(), nowJakarta.getUTCMonth(), nowJakarta.getUTCDate()),
+      );
+      const dayNum = tmp.getUTCDay() || 7;
+      tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+      const weekNo = Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+      const weekKey = `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+
+      const [{ data: myHypes }, { data: weekRows }] = await Promise.all([
+        supabaseAdmin
+          .from("social_post_hypes")
+          .select("post_id")
+          .eq("user_id", userId)
+          .eq("week_key", weekKey),
+        supabaseAdmin
+          .from("social_post_hypes")
+          .select("post_id")
+          .eq("week_key", weekKey)
+          .limit(300),
+      ]);
+
+      const used = (myHypes ?? []).length;
+      const counts = new Map<string, number>();
+      for (const row of (weekRows ?? []) as Array<{ post_id: string }>) {
+        counts.set(row.post_id, (counts.get(row.post_id) ?? 0) + 1);
+      }
+
+      const topIds = Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([pid]) => pid);
+
+      const topPosts: WeeklyHypeSpotlightItem[] = [];
+      if (topIds.length > 0) {
+        const { data: postRows } = await supabaseAdmin
+          .from("social_posts")
+          .select("id, author_id, body, interactive_payload")
+          .in("id", topIds)
+          .is("deleted_at", null);
+
+        const authorIds = Array.from(
+          new Set<string>(((postRows ?? []) as any[]).map((p) => String(p.author_id))),
+        );
+        const authorMap = await hydrateAuthors(authorIds, userId);
+        const byId = new Map<string, any>((postRows ?? []).map((p: any) => [p.id, p]));
+
+        for (const pid of topIds) {
+          const p = byId.get(pid);
+          if (!p) continue;
+          const author = authorMap.get(p.author_id);
+          const interactive = parseInteractivePayload(p.interactive_payload);
+          const fallbackLabel =
+            interactive?.bounty?.title ||
+            interactive?.scratchVoucher?.title ||
+            "Kiriman interaktif di Teras";
+          topPosts.push({
+            postId: pid,
+            excerpt: (String(p.body ?? "").trim() || fallbackLabel).slice(0, 90),
+            hypeCount: counts.get(pid) ?? 1,
+            authorHandle: author?.handle ?? "pengguna",
+            authorName: author?.displayName ?? "Pengguna Teras",
+            authorAvatarUrl: author?.avatarUrl ?? null,
+          });
+        }
+      }
+
+      return {
+        weekKey,
+        quota: TERAS_WEEKLY_HYPE_QUOTA,
+        used,
+        remaining: Math.max(0, TERAS_WEEKLY_HYPE_QUOTA - used),
+        topPosts,
+      };
+    } catch {
+      return {
+        weekKey: "",
+        quota: TERAS_WEEKLY_HYPE_QUOTA,
+        used: 0,
+        remaining: TERAS_WEEKLY_HYPE_QUOTA,
+        topPosts: [] as WeeklyHypeSpotlightItem[],
+      };
+    }
+  });
+
+/** Dynamically curated live Starter Packs (Bluesky-style 1-click follow bundles). */
+export const listTerasStarterPacks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as Ctx;
+    try {
+      const supabaseAdmin = await getAdminDb();
+      const [storesRes, topProfilesRes, recentAuthorsRes] = await Promise.all([
+        supabaseAdmin
+          .from("stores")
+          .select("owner_id")
+          .eq("status", "active")
+          .eq("is_platform", false)
+          .neq("owner_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(8),
+        supabaseAdmin
+          .from("social_profiles")
+          .select("user_id")
+          .neq("user_id", userId)
+          .order("followers_count", { ascending: false })
+          .limit(10),
+        supabaseAdmin
+          .from("social_posts")
+          .select("author_id")
+          .is("deleted_at", null)
+          .is("parent_id", null)
+          .neq("author_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(30),
+      ]);
+
+      const storeOwnerIds = Array.from(
+        new Set<string>(
+          ((storesRes.data ?? []) as any[]).map((s) => String(s.owner_id ?? "")).filter(Boolean),
+        ),
+      ).slice(0, 6);
+      const topCreatorIds = Array.from(
+        new Set<string>(
+          ((topProfilesRes.data ?? []) as any[]).map((p) => String(p.user_id ?? "")).filter(Boolean),
+        ),
+      ).slice(0, 6);
+      const activeWriterIds = Array.from(
+        new Set<string>(
+          ((recentAuthorsRes.data ?? []) as any[])
+            .map((p) => String(p.author_id ?? ""))
+            .filter(Boolean),
+        ),
+      )
+        .filter((uid) => !storeOwnerIds.includes(uid))
+        .slice(0, 6);
+
+      const allIds = Array.from(
+        new Set<string>([...storeOwnerIds, ...topCreatorIds, ...activeWriterIds]),
+      );
+      if (!allIds.length) return { packs: [] as TerasStarterPack[] };
+
+      const authorMap = await hydrateAuthors(allIds, userId);
+      const resolveList = (ids: string[]) =>
+        ids.map((id) => authorMap.get(id)).filter((a): a is SocialAuthor => Boolean(a));
+
+      const packs: TerasStarterPack[] = [];
+      const storeMembers = resolveList(storeOwnerIds);
+      if (storeMembers.length >= 2) {
+        packs.push({
+          id: "toko-pilihan",
+          title: "Toko Terverifikasi Pilihan",
+          description: "Ikuti penjual aktif produk digital & jasa di Ebrystore.",
+          members: storeMembers,
+        });
+      }
+
+      const creatorMembers = resolveList(topCreatorIds);
+      if (creatorMembers.length >= 2) {
+        packs.push({
+          id: "kreator-teratas",
+          title: "Kreator Aktif Teras",
+          description: "Suara komunitas, ulasan jujur, dan katalog pilihan.",
+          members: creatorMembers,
+        });
+      }
+
+      const writerMembers = resolveList(activeWriterIds);
+      if (writerMembers.length >= 2) {
+        packs.push({
+          id: "suara-komunitas",
+          title: "Diskusi & Penulis Baru",
+          description: "Anggota yang aktif berbagi cerita dan tips terbaru.",
+          members: writerMembers,
+        });
+      }
+
+      return { packs };
+    } catch {
+      return { packs: [] as TerasStarterPack[] };
+    }
+  });
+
+/** 1-click follow all unfollowed accounts inside a Starter Pack. */
+export const followStarterPack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        userIds: z.array(z.string().uuid()).min(1).max(12),
+      })
+      .strict()
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as Ctx;
+    const limited = await enforceRateLimit(userId, "social.starter_pack");
+    if (limited) return { ok: false as const, error: limited.error };
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    await ensureMySocialProfile(userId);
+    const targetIds = Array.from(new Set(data.userIds)).filter((id) => id !== userId);
+    if (!targetIds.length) return { ok: true as const, followedCount: 0 };
+
+    // Filter out already-followed accounts so toggle_social_follow never unfollows existing ones
+    const { data: existing } = await supabaseAdmin
+      .from("social_follows")
+      .select("following_id")
+      .eq("follower_id", userId)
+      .in("following_id", targetIds);
+    const alreadySet = new Set((existing ?? []).map((r: any) => String(r.following_id)));
+    const toFollow = targetIds.filter((id) => !alreadySet.has(id));
+
+    let followedCount = 0;
+    for (const targetId of toFollow) {
+      const { data: res, error } = await supabase.rpc("toggle_social_follow", {
+        _target_user_id: targetId,
+      });
+      if (!error && res?.following) followedCount += 1;
+    }
+
+    return { ok: true as const, followedCount };
   });

@@ -63,6 +63,7 @@ import {
 import { cn } from "@/lib/utils";
 import { TerasActiveStrip } from "./teras-active-strip";
 import { TerasMark } from "./teras-brand";
+import { TerasStarterPacksPanel } from "./teras-community-widgets";
 import { TerasEtalaseShelf } from "./teras-etalase-shelf";
 import { TerasNotesStrip } from "./teras-notes-strip";
 import { ThreadCard, type ThreadCardActions } from "./thread-card";
@@ -78,6 +79,7 @@ const PRIMARY_TABS: Array<{ id: ThreadFeedTab; label: string }> = [
   { id: "following", label: "Mengikuti" },
   { id: "reels", label: "Reels" },
   { id: "commerce", label: "Etalase" },
+  { id: "bounty", label: "Dicari" },
 ];
 
 /**
@@ -717,6 +719,14 @@ export function ThreadsFeedView() {
         setComposeWithCommerce(false);
         setComposeOpen(true);
       },
+      onPitchOffer: (p) => {
+        setQuoteTarget(null);
+        setReplyTarget(p);
+        setComposeMode("thread");
+        setComposeWithCommerce(true);
+        setComposePrefillBody(`Halo @${p.author.handle}, saya punya penawaran yang cocok: `);
+        setComposeOpen(true);
+      },
       onRepost: (p) => void handleRepost(p),
       onQuote: (p) => {
         setReplyTarget(null);
@@ -1196,14 +1206,18 @@ export function ThreadsFeedView() {
                     ? "Belum ada kiriman dari akun yang diikuti"
                     : tab === "commerce"
                       ? "Belum ada ulasan atau showcase produk di Teras"
-                      : "Belum ada kiriman di Teras"}
+                      : tab === "bounty"
+                        ? "Belum ada permintaan Cari Produk atau Jasa"
+                        : "Belum ada kiriman di Teras"}
               </h2>
               <p className="mx-auto max-w-sm text-xs leading-relaxed text-muted-foreground">
                 {normalizedSearch
                   ? "Coba kata kunci lain atau bersihkan filter pencarian."
                   : tab === "following"
                     ? "Ikuti kreator dan toko pilihan agar pembaruan mereka tampil di sini."
-                    : "Bagikan catatan, ulasan produk digital, video Reels, atau polling komunitas."}
+                    : tab === "bounty"
+                      ? "Tuliskan kebutuhan produk atau jasa beserta anggaran Anda agar penjual terverifikasi dapat menawarkan solusi terbaik."
+                      : "Bagikan catatan, ulasan produk digital, video Reels, atau polling komunitas."}
               </p>
               {normalizedSearch ? (
                 <button
@@ -1246,10 +1260,13 @@ export function ThreadsFeedView() {
                   <div key={post.id} className={idx >= 4 ? "teras-feed-item-deferred" : undefined}>
                     <ThreadCard post={post} actions={cardActions} viewer={me} />
                     {showInlineSuggestions ? (
-                      <TerasActiveStrip
-                        creators={bootstrapQ.data?.suggestedCreators ?? []}
-                        onFollow={(uid) => void handleFollow(uid)}
-                      />
+                      <>
+                        <TerasActiveStrip
+                          creators={bootstrapQ.data?.suggestedCreators ?? []}
+                          onFollow={(uid) => void handleFollow(uid)}
+                        />
+                        <TerasStarterPacksPanel compact />
+                      </>
                     ) : null}
                   </div>
                 );
@@ -1314,26 +1331,31 @@ export function ThreadsFeedView() {
         }}
       />
 
-      {/* Reels Comments Modal */}
+      {/* Reels Comments Frosted Glass Bottom Sheet (mobile bottom sheet, desktop compact card) */}
       <Dialog
         open={Boolean(reelCommentsPost)}
         onOpenChange={(v) => !v && setReelCommentsPost(null)}
       >
-        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto rounded-2xl p-0">
-          <DialogHeader className="border-b border-border px-5 py-3.5">
+        <DialogContent className="bottom-0 left-0 right-0 top-auto flex max-h-[78dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[24px] rounded-b-none border-x-0 border-b-0 border-t border-border/60 bg-background/95 p-0 backdrop-blur-xl sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:max-h-[82dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[24px] sm:border">
+          <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
+            <span className="h-1 w-9 rounded-full bg-foreground/20" />
+          </div>
+          <DialogHeader className="border-b border-border/60 px-5 py-3.5 text-left">
             <DialogTitle className="font-display text-base">Balasan &amp; Diskusi Reels</DialogTitle>
             <DialogDescription className="text-xs">
               Tulis balasan langsung atau ketik kata kunci Auto-DM jika tersedia.
             </DialogDescription>
           </DialogHeader>
-          {activeReelCommentsPost ? (
-            <ThreadCard
-              post={activeReelCommentsPost}
-              actions={cardActions}
-              viewer={me}
-              allowInlineReplies
-            />
-          ) : null}
+          <div className="min-h-0 flex-1 overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+            {activeReelCommentsPost ? (
+              <ThreadCard
+                post={activeReelCommentsPost}
+                actions={cardActions}
+                viewer={me}
+                allowInlineReplies
+              />
+            ) : null}
+          </div>
         </DialogContent>
       </Dialog>
 

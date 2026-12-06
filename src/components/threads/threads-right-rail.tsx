@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { AuthorAvatar } from "./thread-card";
 import { pushSocialToast } from "./social-toast";
 import { SocialVerificationBadge } from "./social-verification-badge";
+import { TerasStarterPacksPanel, TerasWeeklyHypeSpotlight } from "./teras-community-widgets";
 
 /**
  * Panel kanan editorial untuk Teras Desktop (`xl+`):
@@ -318,7 +319,11 @@ export function ThreadsRightRail({
         </section>
       ) : null}
 
-      {/* 3. Panel Topik Aktif bergaya Teras x iOS Frosted Glass */}
+      {/* 3. Sorotan Hype Mingguan & Starter Packs 1-klik */}
+      <TerasWeeklyHypeSpotlight />
+      <TerasStarterPacksPanel />
+
+      {/* 4. Panel Topik Aktif bergaya Teras x iOS Frosted Glass */}
       {trendingTags.length > 0 ? (
         <section className="teras-ios-glass-card overflow-hidden">
           <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">

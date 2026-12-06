@@ -13,8 +13,10 @@ import {
   Loader2,
   MessagesSquare,
   Plus,
+  SearchCheck,
   ShoppingBag,
   SplitSquareHorizontal,
+  Tag,
   Ticket,
   Users,
   X,
@@ -43,12 +45,15 @@ import {
 } from "@/lib/social-threads.functions";
 import {
   REEL_MAX_BYTES,
+  TERAS_BOUNTY_CATEGORIES,
   THREAD_MAX_CHAIN,
   THREAD_MAX_CHARS,
   THREAD_MAX_MEDIA,
   type AttachedCommerceItem,
   type SocialAuthor,
   type SocialMediaItem,
+  type TerasBountyCategory,
+  type ThreadPhotoHotspotInput,
   type ThreadPostItem,
   type ThreadPostKind,
   type ThreadReplyPolicy,
@@ -265,6 +270,19 @@ export function ThreadComposerModal({
   const [beforeLabel, setBeforeLabel] = useState("Sebelum");
   const [afterLabel, setAfterLabel] = useState("Sesudah");
   const [uploadingBaSlot, setUploadingBaSlot] = useState<"before" | "after" | null>(null);
+  const [hotspotEditorOpen, setHotspotEditorOpen] = useState(false);
+  const [photoHotspots, setPhotoHotspots] = useState<
+    Array<ThreadPhotoHotspotInput & { itemName: string }>
+  >([]);
+  const [pendingHotspotCoord, setPendingHotspotCoord] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const [bountyOpen, setBountyOpen] = useState(false);
+  const [bountyTitle, setBountyTitle] = useState("");
+  const [bountyCategory, setBountyCategory] = useState<TerasBountyCategory>("produk");
+  const [bountyMin, setBountyMin] = useState("25000");
+  const [bountyMax, setBountyMax] = useState("100000");
+  const [bountyDeadline, setBountyDeadline] = useState("3");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -311,6 +329,15 @@ export function ThreadComposerModal({
       setAfterUrl(null);
       setBeforeLabel("Sebelum");
       setAfterLabel("Sesudah");
+      setHotspotEditorOpen(false);
+      setPhotoHotspots([]);
+      setPendingHotspotCoord(null);
+      setBountyOpen(false);
+      setBountyTitle("");
+      setBountyCategory("produk");
+      setBountyMin("25000");
+      setBountyMax("100000");
+      setBountyDeadline("3");
       if (initialOpenCommerce && !initialCommerceItem) {
         setCommercePickerKey(fresh.key);
       }
@@ -333,6 +360,16 @@ export function ThreadComposerModal({
     scratchOpen && scratchTitle.trim().length >= 2 && scratchCode.trim().length >= 2,
   );
   const hasBeforeAfterReady = Boolean(beforeAfterOpen && beforeUrl && afterUrl);
+  const parsedBountyMin = Math.round(Number(bountyMin));
+  const parsedBountyMax = Math.round(Number(bountyMax));
+  const hasBountyReady = Boolean(
+    bountyOpen &&
+      bountyTitle.trim().length >= 4 &&
+      Number.isFinite(parsedBountyMin) &&
+      Number.isFinite(parsedBountyMax) &&
+      parsedBountyMin >= 5000 &&
+      parsedBountyMax >= parsedBountyMin,
+  );
 
   const firstSegHasContent =
     segments[0].body.trim().length > 0 ||
@@ -343,6 +380,7 @@ export function ThreadComposerModal({
     hasSpoilerReady ||
     hasScratchReady ||
     hasBeforeAfterReady ||
+    hasBountyReady ||
     Boolean(segments[0].commerce) ||
     Boolean(quotePost);
 
@@ -494,9 +532,25 @@ export function ThreadComposerModal({
       toast.error("Unggah kedua foto Sebelum dan Sesudah untuk slider perbandingan.");
       return;
     }
+    if (bountyOpen && !hasBountyReady) {
+      toast.error("Lengkapi judul kebutuhan (min 4 karakter) dan kisaran anggaran minimal Rp 5.000.");
+      return;
+    }
 
+    const activeHotspots =
+      segments[0].media.length > 0 && photoHotspots.length > 0
+        ? photoHotspots.slice(0, 4).map(({ x, y, itemKind, itemId, label }) => ({
+            x,
+            y,
+            itemKind,
+            itemId,
+            ...(label ? { label } : {}),
+          }))
+        : null;
+
+    const parsedDeadline = Math.round(Number(bountyDeadline));
     const interactivePayload =
-      spoilerOpen || scratchOpen || beforeAfterOpen
+      spoilerOpen || scratchOpen || beforeAfterOpen || activeHotspots || bountyOpen
         ? {
             ...(spoilerOpen
               ? {
@@ -523,6 +577,20 @@ export function ThreadComposerModal({
                     afterUrl,
                     ...(beforeLabel.trim() ? { beforeLabel: beforeLabel.trim() } : {}),
                     ...(afterLabel.trim() ? { afterLabel: afterLabel.trim() } : {}),
+                  },
+                }
+              : {}),
+            ...(activeHotspots ? { photoHotspots: activeHotspots } : {}),
+            ...(bountyOpen && hasBountyReady
+              ? {
+                  bounty: {
+                    title: bountyTitle.trim(),
+                    budgetMin: parsedBountyMin,
+                    budgetMax: parsedBountyMax,
+                    category: bountyCategory,
+                    ...(Number.isFinite(parsedDeadline) && parsedDeadline >= 1 && parsedDeadline <= 90
+                      ? { deadlineDays: parsedDeadline }
+                      : {}),
                   },
                 }
               : {}),
@@ -1240,6 +1308,177 @@ export function ThreadComposerModal({
                         </div>
                       ) : null}
 
+                      {/* Photo Hotspot Product Tagging Builder (ala Xiaohongshu) */}
+                      {idx === 0 && !replyTo && hotspotEditorOpen && seg.media.length > 0 ? (
+                        <div className="mt-2.5 space-y-2.5 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                              Titik produk di foto ({photoHotspots.length}/4)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setHotspotEditorOpen(false)}
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              Selesai
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">
+                            Ketuk titik mana saja pada foto di bawah untuk menautkan produk/jasa
+                            Ebrystore.
+                          </p>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            aria-label="Ketuk foto untuk menandai posisi titik produk"
+                            onClick={(e) => {
+                              if (photoHotspots.length >= 4) {
+                                toast.info("Maksimal 4 titik produk pada satu foto.");
+                                return;
+                              }
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              const x = Math.max(
+                                8,
+                                Math.min(92, Math.round(((e.clientX - rect.left) / rect.width) * 100)),
+                              );
+                              const y = Math.max(
+                                8,
+                                Math.min(92, Math.round(((e.clientY - rect.top) / rect.height) * 100)),
+                              );
+                              setPendingHotspotCoord({ x, y });
+                              setCommercePickerKey("__hotspot__");
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                if (photoHotspots.length >= 4) return;
+                                setPendingHotspotCoord({ x: 50, y: 50 });
+                                setCommercePickerKey("__hotspot__");
+                              }
+                            }}
+                            className="relative cursor-crosshair overflow-hidden rounded-xl border border-border/70 bg-black/5"
+                          >
+                            <img
+                              src={optimizedMediaUrl(seg.media[0].url, 640)}
+                              alt="Pratinjau foto untuk titik produk"
+                              className="max-h-56 w-full object-cover"
+                            />
+                            {photoHotspots.map((pin, pIdx) => (
+                              <span
+                                key={`${pin.itemId}-${pIdx}`}
+                                style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
+                                className="pointer-events-none absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-black/75 text-[10px] font-bold text-white shadow"
+                              >
+                                {pIdx + 1}
+                              </span>
+                            ))}
+                          </div>
+                          {photoHotspots.length > 0 ? (
+                            <ul className="space-y-1">
+                              {photoHotspots.map((pin, pIdx) => (
+                                <li
+                                  key={`${pin.itemId}-${pIdx}`}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background px-2.5 py-1.5 text-xs"
+                                >
+                                  <span className="truncate font-medium text-foreground">
+                                    {pIdx + 1}. {pin.itemName}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={`Hapus titik ${pin.itemName}`}
+                                    onClick={() =>
+                                      setPhotoHotspots((prev) => prev.filter((_, i) => i !== pIdx))
+                                    }
+                                    className="text-muted-foreground hover:text-destructive"
+                                  >
+                                    <X className="size-3.5" aria-hidden="true" />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {/* Request / Bounty Board Builder ("Cari Produk / Jasa") */}
+                      {idx === 0 && !replyTo && bountyOpen ? (
+                        <div className="mt-2.5 space-y-2 rounded-2xl border border-border/60 bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <SearchCheck
+                                className="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              Cari Produk / Jasa (Bounty)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setBountyOpen(false)}
+                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={bountyTitle}
+                            onChange={(e) => setBountyTitle(e.target.value)}
+                            placeholder="Mis. Butuh jasa desain slide pitch deck 15 halaman"
+                            className="h-9 w-full rounded-xl border border-border/70 bg-white px-3 text-xs text-foreground outline-none focus-visible:border-foreground/50 dark:bg-[#0a0a0a]"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <select
+                              value={bountyCategory}
+                              onChange={(e) =>
+                                setBountyCategory(e.target.value as TerasBountyCategory)
+                              }
+                              aria-label="Kategori kebutuhan"
+                              className="h-9 rounded-xl border border-border/70 bg-white px-2.5 text-xs text-foreground outline-none focus-visible:border-foreground/50 dark:bg-[#0a0a0a]"
+                            >
+                              {TERAS_BOUNTY_CATEGORIES.map((cat) => (
+                                <option key={cat.id} value={cat.id}>
+                                  {cat.label}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min={1}
+                              max={90}
+                              value={bountyDeadline}
+                              onChange={(e) => setBountyDeadline(e.target.value)}
+                              placeholder="Target (hari)"
+                              aria-label="Target pengerjaan dalam hari"
+                              className="h-9 rounded-xl border border-border/70 bg-white px-3 text-xs tabular-nums text-foreground outline-none focus-visible:border-foreground/50 dark:bg-[#0a0a0a]"
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="number"
+                              min={5000}
+                              step={5000}
+                              value={bountyMin}
+                              onChange={(e) => setBountyMin(e.target.value)}
+                              placeholder="Budget min (Rp)"
+                              aria-label="Anggaran minimal Rupiah"
+                              className="h-9 rounded-xl border border-border/70 bg-white px-3 text-xs tabular-nums text-foreground outline-none focus-visible:border-foreground/50 dark:bg-[#0a0a0a]"
+                            />
+                            <input
+                              type="number"
+                              min={5000}
+                              step={5000}
+                              value={bountyMax}
+                              onChange={(e) => setBountyMax(e.target.value)}
+                              placeholder="Budget maks (Rp)"
+                              aria-label="Anggaran maksimal Rupiah"
+                              className="h-9 rounded-xl border border-border/70 bg-white px-3 text-xs tabular-nums text-foreground outline-none focus-visible:border-foreground/50 dark:bg-[#0a0a0a]"
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+
                       {/* Quote card preview */}
                       {idx === 0 && quotePost ? (
                         <div className="mt-2.5 rounded-2xl border border-border/60 bg-zinc-50/75 p-3 dark:bg-white/[0.03]">
@@ -1404,25 +1643,69 @@ export function ThreadComposerModal({
                             </button>
 
                             {postKind === "thread" ? (
-                              <button
-                                type="button"
-                                onClick={() => setBeforeAfterOpen((v) => !v)}
-                                aria-label="Tambah slider Sebelum dan Sesudah"
-                                aria-pressed={beforeAfterOpen}
-                                title="Sebelum / Sesudah"
-                                className={cn(
-                                  "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                  beforeAfterOpen
-                                    ? "bg-foreground/[0.08] text-foreground"
-                                    : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
-                                )}
-                              >
-                                <SplitSquareHorizontal
-                                  className="size-[19px]"
-                                  strokeWidth={1.8}
-                                  aria-hidden="true"
-                                />
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setBeforeAfterOpen((v) => !v)}
+                                  aria-label="Tambah slider Sebelum dan Sesudah"
+                                  aria-pressed={beforeAfterOpen}
+                                  title="Sebelum / Sesudah"
+                                  className={cn(
+                                    "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                    beforeAfterOpen
+                                      ? "bg-foreground/[0.08] text-foreground"
+                                      : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                                  )}
+                                >
+                                  <SplitSquareHorizontal
+                                    className="size-[19px]"
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (seg.media.length === 0) {
+                                      toast.info("Unggah minimal 1 foto terlebih dahulu untuk menandai titik produk.");
+                                      return;
+                                    }
+                                    setHotspotEditorOpen((v) => !v);
+                                  }}
+                                  aria-label="Tandai titik produk pada foto"
+                                  aria-pressed={hotspotEditorOpen || photoHotspots.length > 0}
+                                  title="Titik produk di foto"
+                                  className={cn(
+                                    "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                    hotspotEditorOpen || photoHotspots.length > 0
+                                      ? "bg-foreground/[0.08] text-foreground"
+                                      : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                                  )}
+                                >
+                                  <Tag className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setBountyOpen((v) => !v)}
+                                  aria-label="Buat permintaan Cari Produk atau Jasa"
+                                  aria-pressed={bountyOpen}
+                                  title="Cari Produk / Jasa (Bounty)"
+                                  className={cn(
+                                    "ios-press grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                    bountyOpen
+                                      ? "bg-foreground/[0.08] text-foreground"
+                                      : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
+                                  )}
+                                >
+                                  <SearchCheck
+                                    className="size-[19px]"
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              </>
                             ) : null}
                           </>
                         ) : null}
@@ -1521,10 +1804,30 @@ export function ThreadComposerModal({
       <ThreadCommercePickerDialog
         open={Boolean(commercePickerKey)}
         onOpenChange={(next) => {
-          if (!next) setCommercePickerKey(null);
+          if (!next) {
+            setCommercePickerKey(null);
+            setPendingHotspotCoord(null);
+          }
         }}
         onPick={(item) => {
           if (!commercePickerKey) return;
+          if (commercePickerKey === "__hotspot__" && pendingHotspotCoord) {
+            setPhotoHotspots((prev) =>
+              [
+                ...prev,
+                {
+                  x: pendingHotspotCoord.x,
+                  y: pendingHotspotCoord.y,
+                  itemKind: item.kind,
+                  itemId: item.id,
+                  label: item.name.slice(0, 40),
+                  itemName: item.name,
+                },
+              ].slice(0, 4),
+            );
+            setPendingHotspotCoord(null);
+            return;
+          }
           setSegments((prev) =>
             prev.map((s) => (s.key === commercePickerKey ? { ...s, commerce: item } : s)),
           );

@@ -2,6 +2,28 @@
 
 ## Belum dirilis
 
+### Paket 3 & 4 Teras: Traktir Saldo 1-Ketuk, Photo Hotspot Produk, Bounty Board, Hype Mingguan, Starter Packs, & Reels Interaktif
+
+- **Migrasi Finansial & Komunitas Aman Ber-RLS (`supabase/migrations/20261207035500_teras_commerce_community_reels.sql`)**:
+  - Menambahkan `public.social_post_tips` dan RPC atomik `public.send_social_post_tip` (`service_role` only, advisory lock terurut di namespace `710003` yang sama dengan `apply_credit_to_order` untuk mencegah deadlock & double-spend, idempotensi ketat, pencatatan debit & kredit berimbang di `public.credit_ledger`, larangan self-tip, serta nominal kurasi Rp 2.000 / Rp 5.000 / Rp 10.000 / Rp 25.000).
+  - Menambahkan `public.social_post_hypes` dan RPC atomik `public.give_social_post_hype` (`service_role` only, advisory lock `710009`, kuota ketat 3x Hype per pengguna per minggu ISO WIB, larangan self-hype), serta memperluas batas `social_posts_interactive_payload_check` menjadi 8192 byte via `NOT VALID` + `VALIDATE CONSTRAINT`.
+- **Backend, Validasi Ketat, & Rate Limit Fail-Closed ([rate-limit.server.ts](src/lib/rate-limit.server.ts), [social-threads.shared.ts](src/lib/social-threads.shared.ts), [social-threads.functions.ts](src/lib/social-threads.functions.ts))**:
+  - Menambahkan bucket rate limit baru `social.tip` (terdaftar di `FAIL_CLOSED_BUCKETS` karena menyentuh Saldo), `social.hype`, dan `social.starter_pack`.
+  - Menambahkan 5 server function (`sendThreadTip`, `giveThreadHype`, `getMyWeeklyHypeState`, `listTerasStarterPacks`, `followStarterPack`), tab feed `bounty` (`Dicari`), validasi eksistensi produk/jasa untuk `photoHotspots`, serta hidrasi batch harga resmi hotspot, total traktir, dan jumlah Hype tanpa N+1 query.
+- **Paket 3 Social-Commerce Kreatif ([teras-commerce-widgets.tsx](src/components/threads/teras-commerce-widgets.tsx), [thread-card.tsx](src/components/threads/thread-card.tsx), [thread-composer.tsx](src/components/threads/thread-composer.tsx))**:
+  - **Traktir Saldo Ebrystore 1-Ketuk**: panel inline kaca monokrom langsung di dalam kartu utas tanpa pop-up, lengkap dengan saldo aktif real-time, 4 pilihan nominal, catatan apresiasi opsional, idempotensi UUID, dan badge total traktir.
+  - **Photo Hotspot Product Tagging (ala Xiaohongshu)**: editor ketuk-pada-foto di komposer (maks 4 titik) dan titik produk interaktif pada foto utas dengan popover harga resmi serta tombol 1-ketuk `Beli` (`openQuickCheckout`).
+  - **Request / Bounty Board ("Cari Produk / Jasa")**: kartu permintaan kebutuhan + kisaran anggaran + target hari di tab `Dicari`, dilengkapi tombol 1-ketuk **Ajukan penawaran** bagi penjual yang langsung membuka balasan dengan pemilih katalog produk/jasa.
+- **Paket 4 Komunitas & Reels Interaktif ([teras-community-widgets.tsx](src/components/threads/teras-community-widgets.tsx), [threads-reels.tsx](src/components/threads/threads-reels.tsx), [threads-feed.tsx](src/components/threads/threads-feed.tsx), [threads-right-rail.tsx](src/components/threads/threads-right-rail.tsx))**:
+  - **Tombol Hype Mingguan & Sorotan Hype**: tombol dorongan Hype per kiriman dengan sisa kuota `X/3` mingguan dan kartu papan sorotan mingguan di panel kanan desktop.
+  - **Starter Packs 1-Klik**: paket kurasi real berbasis data aktif (Toko Terverifikasi, Kreator Aktif, Penulis Komunitas) dengan tombol **Ikuti semua** 1-klik di desktop maupun mobile.
+  - **Upgrade Reels Interaktif**: gestur **double-tap untuk Like** (dengan animasi hati singkat), **tekan-tahan untuk kecepatan 2x** (`2x kecepatan`), **scrubber durasi interaktif** (`role="slider"`), serta **bottom sheet komentar Reels** bergaya iOS frosted glass.
+- **Verifikasi lokal (7 Des 2026)**:
+  - Migrasi SQL `teras_commerce_community_reels` diterapkan pada Supabase produksi (`wcxaheqnnsbhifpgiedk`) dengan `0` temuan baru pada Supabase Security Advisor.
+  - ESLint `--quiet`: `0` error di 12 berkas; Vitest: `2/2` suite, `34/34` tes lulus (`social-threads.test.ts` `26/26`, `teras-superapp-ux.test.ts` `8/8`).
+  - TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`); Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-03`).
+
 ### Polish UI/UX Teras x iOS Frosted Glass, Inline Reply Detail Utas, Bookmark 1-Ketuk, & Ergonomi Mobile
 
 - **Inline Reply Tanpa Pop-up & Keselarasan Detail Utas ([dashboard.thread.$id.tsx](src/routes/_authenticated/dashboard.thread.$id.tsx))**:

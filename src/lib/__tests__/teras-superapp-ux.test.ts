@@ -245,6 +245,8 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     const interactiveCardsSrc = readFileSync("src/components/threads/teras-interactive-cards.tsx", "utf8");
     const reactionWheelSrc = readFileSync("src/components/threads/teras-reaction-wheel.tsx", "utf8");
     const threadDetailSrc = readFileSync("src/routes/_authenticated/dashboard.thread.$id.tsx", "utf8");
+    const commerceWidgetsSrc = readFileSync("src/components/threads/teras-commerce-widgets.tsx", "utf8");
+    const communityWidgetsSrc = readFileSync("src/components/threads/teras-community-widgets.tsx", "utf8");
 
     // Edit profil & pengaturan memakai tampilan inline iOS glass tanpa pop-up Dialog/Sheet dan bebas teks "Threads"
     expect(editorSrc).toContain("TerasProfileEditorInline");
@@ -289,6 +291,23 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(feedSrc).toContain('aria-label="Topik aktif Teras"');
     expect(feedSrc).toContain("Tarik untuk segarkan");
 
+    // Paket 3 & 4: Traktir Saldo inline, Photo Hotspot, Bounty Board, Hype Mingguan, Starter Packs, & Reels 2x/Double-Tap/Scrubber
+    expect(commerceWidgetsSrc).toContain("ThreadPhotoHotspotsOverlay");
+    expect(commerceWidgetsSrc).toContain("ThreadBountyCard");
+    expect(commerceWidgetsSrc).toContain("ThreadTipInlinePanel");
+    expect(commerceWidgetsSrc).toContain("openQuickCheckout");
+    expect(commerceWidgetsSrc).not.toContain("<Dialog");
+    expect(communityWidgetsSrc).toContain("ThreadHypeButton");
+    expect(communityWidgetsSrc).toContain("TerasWeeklyHypeSpotlight");
+    expect(communityWidgetsSrc).toContain("TerasStarterPacksPanel");
+    expect(reelsSrc).toContain("2x kecepatan");
+    expect(reelsSrc).toContain("playbackRate = 2");
+    expect(reelsSrc).toContain('role="slider"');
+    expect(feedSrc).toContain('{ id: "bounty", label: "Dicari" }');
+    expect(feedSrc).toContain("<TerasStarterPacksPanel compact />");
+    expect(rightRailSrc).toContain("<TerasWeeklyHypeSpotlight />");
+    expect(rightRailSrc).toContain("<TerasStarterPacksPanel />");
+
     for (const src of [
       utilityStripSrc,
       etalaseShelfSrc,
@@ -316,6 +335,8 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       interactiveCardsSrc,
       reactionWheelSrc,
       threadDetailSrc,
+      commerceWidgetsSrc,
+      communityWidgetsSrc,
     ]) {
       expect(src).not.toContain("\u2014");
     }
