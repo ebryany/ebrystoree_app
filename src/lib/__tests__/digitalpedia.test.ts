@@ -11,6 +11,7 @@ import {
   createDigitalpediaDeposit,
   digitalpediaConfigFromEnv,
   getDigitalpediaBalance,
+  verifyDigitalpediaConnection,
   isSafeDigitalpediaPublicUrl,
   maskDigitalpediaKey,
   normalizeDigitalpediaBaseUrl,
@@ -278,5 +279,50 @@ describe("DigitalPedia H2H QRIS: kontrak HTTP, cooldown 30 dtk, & error handling
       expect(limited.code).toBe("DIGITALPEDIA_RATE_LIMITED");
       expect(limited.retryable).toBe(true);
     }
+  });
+
+  it("verifyDigitalpediaConnection memakai /api/balance bila 200, fallback 404 /api/deposit/status saat /api/balance 401, dan tetap fail-closed untuk kunci salah", async () => {
+    const mockFetch = vi
+      .fn()
+      // 1. Sukses langsung dari /api/balance
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true, balance: 250_000 }), { status: 200 }),
+      )
+      // 2. /api/balance 401 + /api/deposit/status 404 Deposit not found -> valid via probe
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: false, error: "Deposit not found" }), { status: 404 }),
+      )
+      // 3. /api/balance 401 + /api/deposit/status 401 Invalid API Key -> tetap gagal 401
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: false, error: "Invalid API Key" }), { status: 401 }),
+      )
+      // 4. /api/balance 401 + /api/deposit/status 403 -> tetap gagal 403 (fail-closed)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: false, error: "Suspended" }), { status: 403 }),
+      );
+    globalThis.fetch = mockFetch as typeof fetch;
+
+    const viaBal = await verifyDigitalpediaConnection(SAMPLE_CFG);
+    expect(viaBal).toEqual({ ok: true, balance: 250_000, method: "balance" });
+
+    const viaProbe = await verifyDigitalpediaConnection(SAMPLE_CFG);
+    expect(viaProbe).toEqual({ ok: true, balance: null, method: "deposit_status_probe" });
+
+    const invalid = await verifyDigitalpediaConnection(SAMPLE_CFG);
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.code).toBe("DIGITALPEDIA_UNAUTHORIZED");
+
+    const suspended = await verifyDigitalpediaConnection(SAMPLE_CFG);
+    expect(suspended.ok).toBe(false);
+    if (!suspended.ok) expect(suspended.code).toBe("DIGITALPEDIA_FORBIDDEN");
   });
 });

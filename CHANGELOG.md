@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Perbaikan Verifikasi Koneksi DigitalPedia H2H QRIS (Fallback Read-Only Fail-Closed)
+
+- **Fallback Verifikasi `x-api-key` & Panel Admin ([digitalpedia.server.ts](src/lib/digitalpedia.server.ts), [digitalpedia-admin.functions.ts](src/lib/digitalpedia-admin.functions.ts), [digitalpedia-settings-panel.tsx](src/components/admin/digitalpedia-settings-panel.tsx), [digitalpedia.test.ts](src/lib/__tests__/digitalpedia.test.ts))**:
+  - Menambahkan `verifyDigitalpediaConnection()` yang tetap mencoba `GET /api/balance` terlebih dahulu, dan bila endpoint `/api/balance` di sisi `pay.digitalpedia.id` membalas `401 Unauthorized` untuk header `x-api-key`, otomatis melakukan verifikasi read-only `POST /api/deposit/status` (tanpa membuat deposit baru): `404 Deposit not found` mengonfirmasi API Key valid dan siap untuk deposit QRIS, sedangkan `401 Invalid API Key`, `403`, `429`, atau `5xx` tetap ditolak secara fail-closed.
+  - Memperbarui kartu status uji koneksi di panel Admin DigitalPedia agar menampilkan status **API Key valid** saat terverifikasi lewat probe fallback dan saldo Rupiah saat `/api/balance` tersedia.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 4 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`); Vitest (`digitalpedia.test.ts`): `9/9` tes lulus.
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-08`, tanpa migrasi SQL baru).
+
 ### Web Push Notification Standar (VAPID RFC 8291/8292) & Dukungan PWA
 
 - **Engine Web Push Native Tanpa Dependensi Tambahan ([web-push-client.server.ts](src/services/web-push/web-push-client.server.ts), [dispatcher.ts](src/services/firebase-push/dispatcher.ts), [worker.ts](src/services/firebase-push/worker.ts))**:

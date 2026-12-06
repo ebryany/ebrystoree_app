@@ -37,6 +37,7 @@ export function DigitalpediaSettingsPanel() {
   const [formOpen, setFormOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [lastBalance, setLastBalance] = useState<number | null>(null);
+  const [verifiedViaProbe, setVerifiedViaProbe] = useState(false);
   const [form, setForm] = useState({
     enabled: false,
     topupEnabled: true,
@@ -115,10 +116,12 @@ export function DigitalpediaSettingsPanel() {
     mutationFn: () => testFn({}),
     onSuccess: (res) => {
       if (!res.ok) {
+        setVerifiedViaProbe(false);
         toast.error(res.error);
         return;
       }
       setLastBalance(res.balance);
+      setVerifiedViaProbe(res.balance === null);
       toast.success(res.message);
     },
     onError: () => toast.error("Uji koneksi DigitalPedia gagal dijalankan."),
@@ -133,6 +136,7 @@ export function DigitalpediaSettingsPanel() {
       }
       setConfirmClear(false);
       setLastBalance(null);
+      setVerifiedViaProbe(false);
       setForm((prev) => ({ ...prev, apiKey: "" }));
       toast.success("Konfigurasi DigitalPedia di database dihapus.");
       await Promise.all([
@@ -256,13 +260,19 @@ export function DigitalpediaSettingsPanel() {
         <div className="rounded-lg border border-border bg-surface/60 p-3">
           <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <Wallet className="size-3" aria-hidden="true" />
-            Saldo aktif merchant
+            Status uji koneksi
           </dt>
           <dd className="mt-1 text-sm font-bold tabular-nums text-foreground">
-            {lastBalance !== null ? formatRupiah(lastBalance) : "Tekan Uji koneksi"}
+            {lastBalance !== null
+              ? formatRupiah(lastBalance)
+              : verifiedViaProbe
+                ? "API Key valid"
+                : "Tekan Uji koneksi"}
           </dd>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Dibaca read-only dari `GET /api/balance`
+            {verifiedViaProbe
+              ? "Endpoint deposit QRIS terverifikasi; /api/balance dibatasi penyedia"
+              : "Dibaca read-only dari /api/balance (fallback /api/deposit/status)"}
           </p>
         </div>
       </dl>

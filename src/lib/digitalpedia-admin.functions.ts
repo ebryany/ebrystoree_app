@@ -284,15 +284,26 @@ export const testDigitalpediaConnection = createServerFn({ method: "POST" })
       };
     }
 
-    const result = await dp.getDigitalpediaBalance(cfg);
+    const result = await dp.verifyDigitalpediaConnection(cfg);
     if (!result.ok) {
       return { ok: false as const, error: result.message };
     }
 
-    const { formatRupiah } = await import("./format");
+    if (result.balance !== null) {
+      const { formatRupiah } = await import("./format");
+      return {
+        ok: true as const,
+        balance: result.balance,
+        verificationMethod: result.method,
+        message: `Koneksi DigitalPedia berhasil. Saldo aktif merchant: ${formatRupiah(result.balance)}.`,
+      };
+    }
+
     return {
       ok: true as const,
-      balance: result.balance,
-      message: `Koneksi DigitalPedia berhasil. Saldo aktif merchant: ${formatRupiah(result.balance)}.`,
+      balance: null,
+      verificationMethod: result.method,
+      message:
+        "Koneksi & API Key DigitalPedia valid (siap untuk deposit QRIS; endpoint cek saldo /api/balance di sisi DigitalPedia sedang membatasi akses x-api-key).",
     };
   });

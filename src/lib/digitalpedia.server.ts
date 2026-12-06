@@ -656,6 +656,87 @@ export async function getDigitalpediaBalance(
   return { ok: true, balance: Math.round(balance) };
 }
 
+export type DigitalpediaConnectionResult =
+  | { ok: true; balance: number; method: "balance" }
+  | { ok: true; balance: null; method: "deposit_status_probe" }
+  | DigitalpediaApiError;
+
+/**
+ * Verifikasi koneksi & keaslian `x-api-key` DigitalPedia secara read-only (tanpa membuat deposit):
+ * 1. Coba `GET /api/balance` terlebih dahulu agar saldo tampil bila penyedia mengizinkan `x-api-key`.
+ * 2. Bila `/api/balance` membalas 401 (perilaku diketahui di `pay.digitalpedia.id` saat `/api/balance`
+ *    meminta sesi browser), fallback read-only ke `POST /api/deposit/status` memakai ID probe:
+ *    - HTTP 404 (`Deposit not found`) membuktikan `x-api-key` lolos autentikasi & valid.
+ *    - HTTP 401 (`Invalid API Key`), 403, 429, atau 5xx tetap ditolak secara fail-closed.
+ */
+export async function verifyDigitalpediaConnection(
+  cfg: DigitalpediaConfig,
+): Promise<DigitalpediaConnectionResult> {
+  const bal = await getDigitalpediaBalance(cfg);
+  if (bal.ok) {
+    return { ok: true, balance: bal.balance, method: "balance" };
+  }
+  if (bal.code !== "DIGITALPEDIA_UNAUTHORIZED") {
+    return bal;
+  }
+
+  const base = normalizeDigitalpediaBaseUrl(cfg.baseUrl);
+  if (!base) {
+    return {
+      ok: false,
+      code: "INVALID_BASE_URL",
+      message: "Konfigurasi Base URL DigitalPedia tidak valid.",
+      retryable: false,
+    };
+  }
+
+  try {
+    const res = await fetch(`${base}/api/deposit/status`, {
+      method: "POST",
+      headers: {
+        "x-api-key": cfg.apiKey,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ deposit_id: "ebry-conn-probe-nonexistent" }),
+      redirect: "error",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+
+    const rawText = await res.text();
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+    } catch {
+      parsed = null;
+    }
+
+    const bodyMsg =
+      typeof parsed?.message === "string"
+        ? parsed.message.slice(0, 180)
+        : typeof parsed?.error === "string"
+          ? parsed.error.slice(0, 180)
+          : undefined;
+
+    if (res.status === 404 && parsed?.success === false) {
+      return { ok: true, balance: null, method: "deposit_status_probe" };
+    }
+    if (res.ok && parsed?.success === true) {
+      return { ok: true, balance: null, method: "deposit_status_probe" };
+    }
+
+    return mapHttpError(res.status, bodyMsg);
+  } catch (err) {
+    const isTimeout = err instanceof Error && err.name === "TimeoutError";
+    return {
+      ok: false,
+      code: isTimeout ? "DIGITALPEDIA_TIMEOUT" : "DIGITALPEDIA_NETWORK_ERROR",
+      message: "Koneksi ke server DigitalPedia terputus atau timeout. Coba lagi sebentar lagi.",
+      retryable: true,
+    };
+  }
+}
+
 export function parseStoredDigitalpedia(
   value: string | null | undefined,
 ): DigitalpediaStoredPayment | null {
