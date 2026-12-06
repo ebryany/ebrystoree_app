@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### Redesain Dashboard & Navbar Security Monitoring Command Center (`/as/see/securityserv`)
+
+- **Shell Ink-Teal Command Rail & Navbar 1 Baris Ringkas ([route.tsx](src/routes/as/see/securityserv/route.tsx), [styles.css](src/styles.css))**:
+  - Mengadopsi token signature ink-teal Ebrystore (`bg-sidebar text-sidebar-foreground`) pada sidebar desktop & drawer mobile dengan kontras WCAG AA terverifikasi (`13.21:1` teks utama, `5.18:1` indikator aktif), indikator non-warna `aria-current="page"` (`::before` + `forced-colors: active`), **Live Posture Mini-Monitor** (`postureScore/100` + status koneksi channel Supabase Realtime aktual), footer identitas operator, dan mode **Collapsible Rail** (`256px` <-> `72px` tersimpan di `localStorage`).
+  - Merampingkan sticky navbar atas menjadi 1 baris (`56px`), menggabungkan 3 tombol portal (`Admin Cockpit`, `Scale Produk`, `Studio Promosi`, plus `Storefront Publik`) ke satu dropdown **Portal** agar tersedia di semua ukuran layar, menambahkan live breadcrumb, pill status alert/postur, pencarian cepat `Ctrl+K`, toggle tema yang menyinkronkan `<meta name="color-scheme">` & event `storage` lintas tab, serta tombol pembuka mobile berlabel eksplisit `Menu` dengan drawer lengkap + safe-area bawah.
+- **Command Center Utama Berbasis Prioritas Triage ([index.tsx](src/routes/as/see/securityserv/index.tsx))**:
+  - Menata ulang halaman utama dengan hero asimetris 12 kolom (`8` kolom **Real-Time Security & DDoS Radar** + `4` kolom **SVG Posture Ring `XX/100`** & daftar **Lapisan Pertahanan Aktif**), strip 4 metrik berbobot dengan indikator beban RPS, **Timeline Trafik 60 Detik interaktif** (garis ambang dashed + seleksi batang klik/tap/keyboard tanpa hover-only), bar burst per-IP 10 detik, 5 kartu domain interaktif yang langsung terhubung ke modul inspeksinya, bar intensitas Top Endpoint/IP, dan tabel Event Prioritas responsif berbasis `@container (width < 640px)`.
+- **Komponen Bersama, Subhalaman, & Tes Kontrak ([soc-ui.tsx](src/components/security-soc/soc-ui.tsx), [events.tsx](src/routes/as/see/securityserv/events.tsx), [alerts.tsx](src/routes/as/see/securityserv/alerts.tsx), [database.tsx](src/routes/as/see/securityserv/database.tsx), [security-soc-redesign.test.ts](src/lib/__tests__/security-soc-redesign.test.ts))**:
+  - Meningkatkan `SocCommandPalette` (`Ctrl+K`) dengan navigasi keyboard penuh (`ArrowUp`/`ArrowDown`/`Enter`), pengelompokan hasil (`Modul SOC`, `Pindah Portal`, `Aksi Cepat`), dan lencana jumlah alert; menambahkan `SocSectionCard`, `SocTableRegion`, dan `SocErrorState`; memperbarui badge severity/status dengan indikator titik non-warna; serta melengkapi aksesibilitas `<label htmlFor>`, `<caption>`, `<th scope="col">`, filter status cepat di Alerts, dan target sentuh `44px` (`pointer: coarse`).
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di seluruh 7 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `3/3` file, `17/17` tes lulus (`security-soc-redesign.test.ts` `5/5`, `security-soc-hardening.test.ts` `2/2`, `soc-realtime-paket-gratis.test.ts` `10/10`); kontras `11/11` pasangan warna lulus WCAG AA (`>= 4.78:1`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`, `styles-DpEu6EEz.css`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-04`, tanpa migrasi SQL baru).
+
 ### Audit & Hardening Keamanan Database Supabase v2 (RPC, RLS Helpers, Realtime, & Least Privilege)
 
 - **Migrasi Hardening Database Produksi ([20261206080000_supabase_security_hardening_v2.sql](supabase/migrations/20261206080000_supabase_security_hardening_v2.sql))**:
