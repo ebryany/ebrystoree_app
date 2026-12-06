@@ -1231,6 +1231,27 @@ export const ThreadCard = memo(function ThreadCard({
             >
               <Send className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
             </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                readOnly ? void navigate({ to: "/auth" }) : actions.onBookmark(post)
+              }
+              aria-label={post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
+              aria-pressed={post.viewerBookmarked}
+              className={cn(
+                "ios-press ml-auto inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                post.viewerBookmarked
+                  ? "text-foreground"
+                  : "text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground",
+              )}
+            >
+              <Bookmark
+                className={cn("size-[18px]", post.viewerBookmarked && "fill-current")}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </button>
           </div>
 
           <ThreadReactionSummaryPills

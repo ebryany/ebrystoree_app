@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type TouchEvent,
+} from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -91,6 +99,10 @@ export function ThreadsFeedView() {
   const [searchTerm, setSearchTerm] = useState("");
   const [authorFilter, setAuthorFilter] = useState<string | null>(null);
   const [liveNewCount, setLiveNewCount] = useState(0);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const pullStartYRef = useRef<number | null>(null);
+  const pullStartXRef = useRef<number | null>(null);
 
   // Composer states
   const [composeOpen, setComposeOpen] = useState(false);
@@ -267,6 +279,18 @@ export function ThreadsFeedView() {
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
+
+  // Tap ulang tab Beranda -> smooth-scroll ke atas & segarkan linimasa + Teras Notes
+  useEffect(() => {
+    const onScrollTop = () => {
+      setLiveNewCount(0);
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      void feedQ.refetch();
+      void queryClient.invalidateQueries({ queryKey: ["teras-notes"] });
+    };
+    window.addEventListener("ebry:teras-scroll-top", onScrollTop);
+    return () => window.removeEventListener("ebry:teras-scroll-top", onScrollTop);
+  }, [feedQ, queryClient, reducedMotion]);
 
   // Listen for global compose trigger dispatched by the desktop rail / mobile dock `+` button
   useEffect(() => {
@@ -739,10 +763,98 @@ export function ThreadsFeedView() {
     return base.avatarUrl || !sessionAvatar ? base : { ...base, avatarUrl: sessionAvatar };
   }, [bootstrapQ.data?.me, user]);
 
+  const trendingTags = bootstrapQ.data?.trendingTags ?? [];
+
+  function handleTouchStart(e: TouchEvent<HTMLDivElement>) {
+    if (pullRefreshing || window.scrollY > 2 || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (!t) return;
+    pullStartYRef.current = t.clientY;
+    pullStartXRef.current = t.clientX;
+  }
+
+  function handleTouchMove(e: TouchEvent<HTMLDivElement>) {
+    if (pullStartYRef.current === null || pullStartXRef.current === null || pullRefreshing) return;
+    if (window.scrollY > 2) {
+      pullStartYRef.current = null;
+      setPullDistance(0);
+      return;
+    }
+    const t = e.touches[0];
+    if (!t) return;
+    const dy = t.clientY - pullStartYRef.current;
+    const dx = Math.abs(t.clientX - pullStartXRef.current);
+    if (dx > Math.abs(dy) && dy < 16) {
+      pullStartYRef.current = null;
+      setPullDistance(0);
+      return;
+    }
+    if (dy > 8) {
+      const damped = Math.min(72, Math.round((dy - 8) * 0.48));
+      setPullDistance(damped);
+    } else {
+      setPullDistance(0);
+    }
+  }
+
+  function handleTouchEnd() {
+    if (pullStartYRef.current === null) return;
+    pullStartYRef.current = null;
+    pullStartXRef.current = null;
+    if (pullDistance >= 52 && !pullRefreshing) {
+      setPullRefreshing(true);
+      setPullDistance(44);
+      setLiveNewCount(0);
+      void Promise.all([
+        feedQ.refetch(),
+        bootstrapQ.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["teras-notes"] }),
+      ]).finally(() => {
+        setPullRefreshing(false);
+        setPullDistance(0);
+      });
+    } else {
+      setPullDistance(0);
+    }
+  }
+
   return (
     <div className="flex w-full items-start justify-center gap-7 lg:justify-start lg:gap-8">
       {/* Kolom Editorial Utama Teras: rata kiri sejajar dengan seluruh section /dashboard/* */}
-      <div className="w-full min-w-0 flex-1 max-w-[660px]">
+      <div
+        className="w-full min-w-0 flex-1 max-w-[660px]"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+      >
+        {/* Indikator Pull-to-Refresh native-feel (mobile) */}
+        {pullDistance > 6 || pullRefreshing ? (
+          <div
+            aria-live="polite"
+            style={{ height: `${Math.max(pullDistance, pullRefreshing ? 44 : 0)}px` }}
+            className="flex items-center justify-center overflow-hidden transition-[height] duration-150 motion-reduce:transition-none md:hidden"
+          >
+            <span className="teras-ios-glass-card inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11.5px] font-semibold text-foreground">
+              <RefreshCw
+                className={cn(
+                  "size-3.5 text-muted-foreground transition-transform",
+                  pullRefreshing && "animate-spin text-foreground",
+                  !pullRefreshing && pullDistance >= 52 && "rotate-180 text-foreground",
+                )}
+                aria-hidden="true"
+              />
+              <span>
+                {pullRefreshing
+                  ? "Menyegarkan Teras..."
+                  : pullDistance >= 52
+                    ? "Lepaskan untuk segarkan"
+                    : "Tarik untuk segarkan"}
+              </span>
+            </span>
+          </div>
+        ) : null}
+
         <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
           {/* State-aware sticky header editorial: tab monokrom flush ala Threads */}
           <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-[24px]">
@@ -797,12 +909,12 @@ export function ThreadsFeedView() {
                 })}
               </nav>
 
-              <div className="hidden shrink-0 items-center gap-0.5 self-center sm:flex">
+              <div className="flex shrink-0 items-center gap-0.5 self-center pr-1 sm:pr-0">
                 {realtimeStatusQ.data === "reconnecting" ? (
                   <span
                     role="status"
                     title="Menyambungkan pembaruan otomatis"
-                    className="inline-block rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                    className="hidden rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
                   >
                     Menyambung
                   </span>
@@ -827,9 +939,10 @@ export function ThreadsFeedView() {
                     setLiveNewCount(0);
                     void feedQ.refetch();
                     void bootstrapQ.refetch();
+                    void queryClient.invalidateQueries({ queryKey: ["teras-notes"] });
                   }}
                   aria-label="Segarkan linimasa Teras"
-                  className="ios-press grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.06]"
+                  className="ios-press hidden size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.06] sm:grid"
                 >
                   <RefreshCw
                     className={cn("size-4", feedQ.isFetching && "animate-spin")}
@@ -934,6 +1047,42 @@ export function ThreadsFeedView() {
                 setComposeOpen(true);
               }}
             />
+          ) : null}
+
+          {/* Strip Topik Aktif (Trending) khusus mobile & tablet (< xl) */}
+          {!setupRequired && tab !== "reels" && trendingTags.length > 0 ? (
+            <div
+              aria-label="Topik aktif Teras"
+              className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain border-b border-border/50 px-4 py-2 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 xl:hidden [&::-webkit-scrollbar]:hidden"
+            >
+              <span className="shrink-0 pr-0.5 text-[11px] font-semibold text-muted-foreground">
+                Topik aktif
+              </span>
+              {trendingTags.map((item) => {
+                const isSelected = activeTag === item.tag;
+                return (
+                  <button
+                    key={item.tag}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setActiveTag(isSelected ? null : item.tag);
+                      setAuthorFilter(null);
+                    }}
+                    className={cn(
+                      "ios-press inline-flex min-h-8 shrink-0 snap-start items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border/75 bg-foreground/[0.025] text-foreground/85 hover:bg-foreground/[0.06] dark:bg-white/[0.04]",
+                    )}
+                  >
+                    <Hash className="size-3 opacity-70" aria-hidden="true" />
+                    <span>{item.tag}</span>
+                    <span className="text-[10.5px] tabular-nums opacity-65">{item.count}</span>
+                  </button>
+                );
+              })}
+            </div>
           ) : null}
 
           {/* Inline composer bar */}

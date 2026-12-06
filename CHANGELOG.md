@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### Polish UI/UX Teras x iOS Frosted Glass, Inline Reply Detail Utas, Bookmark 1-Ketuk, & Ergonomi Mobile
+
+- **Inline Reply Tanpa Pop-up & Keselarasan Detail Utas ([dashboard.thread.$id.tsx](src/routes/_authenticated/dashboard.thread.$id.tsx))**:
+  - Mengganti tombol balas modal di halaman Detail Utas menjadi komposer balasan inline nyata dengan `<textarea>` auto-sizing (`.threads-textarea`, `16px` anti-zoom iOS, `Ctrl/Cmd+Enter`, dukungan Auto-DM dengan toast `Buka Chat`, plus tombol opsional `Lampirkan foto / produk`).
+  - Menyelaraskan lebar kolom (`max-w-[660px]`, `threads-stage-column`, `sm:rounded-t-[24px]`) dengan linimasa utama, memperbaiki header menjadi `.teras-ios-glass-bar sticky top-[56px]`, mengganti spinner polos dengan skeleton kartu utas, serta menerapkan Optimistic UI instan pada `onLike`, `onRepost`, dan `onBookmark`.
+- **Bookmark 1-Ketuk & Konsistensi Permukaan Teras x iOS Glass ([thread-card.tsx](src/components/threads/thread-card.tsx), [threads-right-rail.tsx](src/components/threads/threads-right-rail.tsx), [teras-active-strip.tsx](src/components/threads/teras-active-strip.tsx), [styles.css](src/styles.css))**:
+  - Menambahkan tombol **Bookmark 1-ketuk** langsung di sisi kanan action bar `ThreadCard` (`aria-pressed`, filled saat tersimpan) agar pengguna mudah mengoleksi promo/ulasan tanpa membuka menu `...`.
+  - Menyeragamkan material kaca monokrom `.teras-ios-glass-card` pada panel kanan desktop (`ThreadsRightRail`) & kartu saran kreator (`TerasActiveStrip`), serta memperhalus `.teras-mobile-dock` menjadi dock frosted glass monokrom ber-kontras tinggi dengan fallback `@supports not (backdrop-filter)`.
+- **Penemuan & Ergonomi Mobile ([threads-feed.tsx](src/components/threads/threads-feed.tsx), [threads-nav-rail.tsx](src/components/threads/threads-nav-rail.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
+  - Menampilkan ikon **Cari utas** langsung di header linimasa mobile, menambahkan **strip Topik Aktif (Trending) horizontal** untuk viewport `< xl`, **Pull-to-Refresh** ringan native-feel di puncak linimasa mobile, serta **tap ulang tab Beranda** (`ebry:teras-scroll-top`) untuk smooth-scroll ke atas sekaligus menyegarkan feed & Teras Notes.
+- **Verifikasi lokal (7 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 7 berkas; Vitest: `2/2` suite, `32/32` tes lulus (`teras-superapp-ux.test.ts` `8/8`, `social-threads.test.ts` `24/24`).
+  - TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`); Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-02`, tanpa migrasi SQL baru).
+
 ### Teras Interactive Micro-Play: Teras Notes 24 Jam, Spoiler & Kartu Gosok Voucher, Slider Sebelum/Sesudah, & Multi-Emoji Reaction Wheel
 
 - **Migrasi Database Aman Ber-RLS (`supabase/migrations/20261207031500_teras_interactive_microplay.sql`)**:

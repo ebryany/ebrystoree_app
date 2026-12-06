@@ -94,8 +94,8 @@ export function ThreadsRightRail({
       aria-label="Ringkasan akun, saldo, dan komunitas"
       className="sticky top-[80px] hidden w-[320px] shrink-0 space-y-4 pb-8 xl:block"
     >
-      {/* 1. Panel Akun & Saldo Ebrystore: satu bidang hairline tanpa nested box */}
-      <section className="overflow-hidden rounded-2xl border border-border/60 bg-white dark:bg-[#0a0a0a]">
+      {/* 1. Panel Akun & Saldo Ebrystore bergaya Teras x iOS Frosted Glass */}
+      <section className="teras-ios-glass-card overflow-hidden">
         {me ? (
           <div className="flex items-center gap-3 px-4 py-3.5">
             <Link
@@ -239,9 +239,9 @@ export function ThreadsRightRail({
         ) : null}
       </section>
 
-      {/* 2. Panel Kreator & Toko: daftar editorial bersih dengan tombol Ikuti monokrom */}
+      {/* 2. Panel Kreator & Toko bergaya Teras x iOS Frosted Glass */}
       {suggestedCreators.length > 0 ? (
-        <section className="overflow-hidden rounded-2xl border border-border/60 bg-white dark:bg-[#0a0a0a]">
+        <section className="teras-ios-glass-card overflow-hidden">
           <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
             <h2 className="font-display text-[13px] font-semibold tracking-[-0.01em] text-foreground">
               Kreator &amp; toko
@@ -318,9 +318,9 @@ export function ThreadsRightRail({
         </section>
       ) : null}
 
-      {/* 3. Panel Topik Aktif: daftar editorial bersih, bukan tag-cloud pil */}
+      {/* 3. Panel Topik Aktif bergaya Teras x iOS Frosted Glass */}
       {trendingTags.length > 0 ? (
-        <section className="overflow-hidden rounded-2xl border border-border/60 bg-white dark:bg-[#0a0a0a]">
+        <section className="teras-ios-glass-card overflow-hidden">
           <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
             <h2 className="font-display text-[13px] font-semibold tracking-[-0.01em] text-foreground">
               Topik aktif

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, MessageCircle } from "lucide-react";
+import { ArrowLeft, Loader2, Maximize2, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { pushSocialToast } from "@/components/threads/social-toast";
@@ -25,6 +25,7 @@ import {
   THREADS_REALTIME_SIGNALS,
 } from "@/lib/social-threads-realtime";
 import {
+  createThreadChain,
   deleteThreadPost,
   getSocialBootstrap,
   getThreadDetail,
@@ -36,6 +37,7 @@ import {
   toggleUserFollow,
 } from "@/lib/social-threads.functions";
 import {
+  THREAD_MAX_CHARS,
   applyOptimisticReaction,
   type SocialMediaItem,
   type ThreadPostItem,
@@ -63,9 +65,12 @@ function ThreadDetailPage() {
   const [quoteTarget, setQuoteTarget] = useState<ThreadPostItem | null>(null);
   const [sharePost, setSharePost] = useState<ThreadPostItem | null>(null);
   const [lightbox, setLightbox] = useState<{ items: SocialMediaItem[]; index: number } | null>(null);
+  const [inlineReplyDraft, setInlineReplyDraft] = useState("");
+  const [sendingInlineReply, setSendingInlineReply] = useState(false);
 
   const detailFn = useServerFn(getThreadDetail);
   const bootstrapFn = useServerFn(getSocialBootstrap);
+  const createReplyFn = useServerFn(createThreadChain);
   const likeFn = useServerFn(toggleThreadLike);
   const reactFn = useServerFn(toggleThreadReaction);
   const repostFn = useServerFn(toggleThreadRepost);
@@ -221,45 +226,53 @@ function ThreadDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ["threads-feed"] });
   }, [detailKey, queryClient]);
 
+  const patchDetailPosts = useCallback(
+    (updater: (item: ThreadPostItem) => ThreadPostItem) => {
+      queryClient.setQueryData(detailKey, (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          post: old.post ? updater(old.post) : null,
+          ancestors: (old.ancestors ?? []).map(updater),
+          replies: (old.replies ?? []).map(updater),
+        };
+      });
+    },
+    [detailKey, queryClient],
+  );
+
   const actions: ThreadCardActions = useMemo(
     () => ({
       onLike: (p) => {
+        const nextLiked = !p.viewerLiked;
+        const delta = nextLiked ? 1 : -1;
+        patchDetailPosts((item) =>
+          item.targetPostId === p.targetPostId
+            ? { ...item, viewerLiked: nextLiked, likesCount: Math.max(0, item.likesCount + delta) }
+            : item,
+        );
         void likeFn({ data: { postId: p.targetPostId } }).then((res) => {
-          if (!res.ok) toast.error(res.error);
-          invalidateAll();
+          if (!res.ok) {
+            toast.error(res.error);
+            invalidateAll();
+          }
         });
       },
       onReact: (p, reaction: ThreadReactionKey) => {
-        const patchPost = (item: ThreadPostItem): ThreadPostItem =>
+        patchDetailPosts((item) =>
           item.targetPostId === p.targetPostId
             ? { ...item, reactions: applyOptimisticReaction(item.reactions, reaction) }
-            : item;
-        queryClient.setQueryData(detailKey, (old: any) => {
-          if (!old) return old;
-          return {
-            ...old,
-            post: old.post ? patchPost(old.post) : null,
-            ancestors: (old.ancestors ?? []).map(patchPost),
-            replies: (old.replies ?? []).map(patchPost),
-          };
-        });
+            : item,
+        );
         void reactFn({ data: { postId: p.targetPostId, reaction } }).then((res) => {
           if (!res.ok) {
             toast.error(res.error);
             invalidateAll();
             return;
           }
-          const applyServer = (item: ThreadPostItem): ThreadPostItem =>
-            item.targetPostId === p.targetPostId ? { ...item, reactions: res.reactions } : item;
-          queryClient.setQueryData(detailKey, (old: any) => {
-            if (!old) return old;
-            return {
-              ...old,
-              post: old.post ? applyServer(old.post) : null,
-              ancestors: (old.ancestors ?? []).map(applyServer),
-              replies: (old.replies ?? []).map(applyServer),
-            };
-          });
+          patchDetailPosts((item) =>
+            item.targetPostId === p.targetPostId ? { ...item, reactions: res.reactions } : item,
+          );
         });
       },
       onReply: (p) => {
@@ -268,16 +281,28 @@ function ThreadDetailPage() {
         setComposeOpen(true);
       },
       onRepost: (p) => {
+        const nextReposted = !p.viewerReposted;
+        const delta = nextReposted ? 1 : -1;
+        patchDetailPosts((item) =>
+          item.targetPostId === p.targetPostId
+            ? {
+                ...item,
+                viewerReposted: nextReposted,
+                repostsCount: Math.max(0, item.repostsCount + delta),
+              }
+            : item,
+        );
         void repostFn({ data: { postId: p.targetPostId } }).then((res) => {
-          if (!res.ok) toast.error(res.error);
-          else {
-            pushSocialToast({
-              id: `repost:${p.targetPostId}`,
-              kind: res.reposted ? "repost" : "unrepost",
-              message: res.reposted ? "Diposting ulang" : "Posting ulang dibatalkan",
-            });
+          if (!res.ok) {
+            toast.error(res.error);
+            invalidateAll();
+            return;
           }
-          invalidateAll();
+          pushSocialToast({
+            id: `repost:${p.targetPostId}`,
+            kind: res.reposted ? "repost" : "unrepost",
+            message: res.reposted ? "Diposting ulang" : "Posting ulang dibatalkan",
+          });
         });
       },
       onQuote: (p) => {
@@ -286,16 +311,21 @@ function ThreadDetailPage() {
         setComposeOpen(true);
       },
       onBookmark: (p) => {
+        const nextSaved = !p.viewerBookmarked;
+        patchDetailPosts((item) =>
+          item.targetPostId === p.targetPostId ? { ...item, viewerBookmarked: nextSaved } : item,
+        );
         void bookmarkFn({ data: { postId: p.targetPostId } }).then((res) => {
-          if (!res.ok) toast.error(res.error);
-          else {
-            pushSocialToast({
-              id: `bookmark:${p.targetPostId}`,
-              kind: res.bookmarked ? "bookmark" : "unbookmark",
-              message: res.bookmarked ? "Utas disimpan" : "Dihapus dari tersimpan",
-            });
+          if (!res.ok) {
+            toast.error(res.error);
+            invalidateAll();
+            return;
           }
-          invalidateAll();
+          pushSocialToast({
+            id: `bookmark:${p.targetPostId}`,
+            kind: res.bookmarked ? "bookmark" : "unbookmark",
+            message: res.bookmarked ? "Utas disimpan" : "Dihapus dari tersimpan",
+          });
         });
       },
       onFollow: (uid) => {
@@ -375,6 +405,7 @@ function ThreadDetailPage() {
       invalidateAll,
       likeFn,
       navigate,
+      patchDetailPosts,
       queryClient,
       reactFn,
       reportFn,
@@ -387,24 +418,73 @@ function ThreadDetailPage() {
   const ancestors = detailQ.data?.ancestors ?? [];
   const replies = detailQ.data?.replies ?? [];
 
+  async function handleInlineReplySubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cleaned = inlineReplyDraft.trim();
+    if (!post || !cleaned || sendingInlineReply) return;
+    setSendingInlineReply(true);
+    try {
+      const res = await createReplyFn({
+        data: {
+          segments: [{ body: cleaned, media: [], postKind: "thread" }],
+          parentId: post.targetPostId,
+          quotePostId: null,
+          replyPolicy: "everyone",
+        },
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setInlineReplyDraft("");
+      if (res.autoDmTriggered) {
+        const { inquiryId, keyword, storeName } = res.autoDmTriggered;
+        pushSocialToast({
+          id: `autodm:${inquiryId}`,
+          kind: "reply",
+          message: `Auto-DM "${keyword}" dari ${storeName} terkirim`,
+          duration: 6000,
+          action: {
+            label: "Buka Chat",
+            to: "/dashboard/chat/$id",
+            params: { id: inquiryId },
+          },
+        });
+      } else {
+        pushSocialToast({
+          id: `inline-reply:${res.firstPost?.id ?? Date.now()}`,
+          kind: "reply",
+          message: "Balasan dikirim",
+        });
+      }
+      invalidateAll();
+    } catch {
+      toast.error("Balasan gagal dikirim. Coba lagi.");
+    } finally {
+      setSendingInlineReply(false);
+    }
+  }
+
   return (
-    <div className="mx-auto w-full max-w-[640px]">
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[var(--elev-1)]">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border/80 bg-card/95 px-4 py-3 backdrop-blur-md">
+    <div className="mx-auto w-full max-w-[660px] lg:mx-0">
+      <div className="threads-stage-column min-h-[calc(100dvh-5rem)] overflow-hidden sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
+        <header className="teras-ios-glass-bar sticky top-[56px] z-20 flex items-center justify-between gap-3 px-4 py-3 sm:rounded-t-[24px] sm:px-5">
           <div className="flex items-center gap-3">
             <Link
               to="/dashboard"
               aria-label="Kembali ke Teras"
-              className="grid size-9 place-items-center rounded-full text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press grid size-9 place-items-center rounded-full border border-border/70 bg-card/85 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>
-            <h1 className="font-display text-base font-bold text-foreground">Kiriman Teras</h1>
+            <h1 className="font-display text-base font-bold tracking-[-0.02em] text-foreground">
+              Kiriman Teras
+            </h1>
           </div>
           {realtimeStatusQ.data === "subscribed" ? (
             <span
               title="Pembaruan langsung aktif"
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card/80 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground/80"
             >
               <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
               Live
@@ -413,9 +493,33 @@ function ThreadDetailPage() {
         </header>
 
         {detailQ.isPending ? (
-          <div className="flex items-center justify-center py-16 text-xs text-muted-foreground">
-            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-            Memuat utas...
+          <div aria-label="Memuat detail utas" className="divide-y divide-border/55">
+            <div className="space-y-3.5 px-4 py-5 sm:px-5">
+              <div className="flex items-center gap-3">
+                <div className="size-10 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
+                <div className="space-y-1.5">
+                  <div className="h-3.5 w-32 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  <div className="h-3 w-20 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                </div>
+              </div>
+              <div className="space-y-2 pt-1">
+                <div className="h-4 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                <div className="h-4 w-5/6 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                <div className="h-4 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+              </div>
+            </div>
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-4 py-4 sm:px-5"
+              >
+                <div className="size-9 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
+                <div className="space-y-2">
+                  <div className="h-3 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : !post ? (
           <div className="space-y-3 p-8 text-center">
@@ -451,31 +555,81 @@ function ThreadDetailPage() {
               connectTop={ancestors.length > 0}
             />
 
-            {/* Quick inline reply trigger */}
-            <div className="border-b border-border/80 bg-surface/35 px-4 py-3 sm:px-5">
-              <button
-                type="button"
-                onClick={() => {
-                  setQuoteTarget(null);
-                  setReplyTarget(post);
-                  setComposeOpen(true);
-                }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-xl text-left transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <AuthorAvatar
-                  displayName={me?.displayName ?? "Anda"}
-                  avatarUrl={me?.avatarUrl ?? null}
-                  size="sm"
-                />
-                <span className="flex-1 text-sm text-muted-foreground">
-                  Balas @{post.author.handle}...
-                </span>
-                <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-foreground px-3.5 text-xs font-bold text-background">
-                  <MessageCircle className="size-3.5" aria-hidden="true" />
-                  Balas
-                </span>
-              </button>
-            </div>
+            {/* Komposer Balasan Inline Nyata (tanpa pop-up, dengan tombol opsional komposer lengkap) */}
+            <form
+              onSubmit={(e) => void handleInlineReplySubmit(e)}
+              aria-label={`Balas @${post.author.handle}`}
+              aria-busy={sendingInlineReply}
+              className="border-b border-border/70 bg-foreground/[0.018] px-4 py-3.5 dark:bg-white/[0.02] sm:px-5"
+            >
+              <div className="flex items-start gap-3">
+                <div className="pt-0.5">
+                  <AuthorAvatar
+                    displayName={me?.displayName ?? "Anda"}
+                    avatarUrl={me?.avatarUrl ?? null}
+                    size="sm"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <textarea
+                    rows={1}
+                    maxLength={THREAD_MAX_CHARS}
+                    value={inlineReplyDraft}
+                    onChange={(e) => setInlineReplyDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                        e.preventDefault();
+                        if (inlineReplyDraft.trim() && !sendingInlineReply) {
+                          e.currentTarget.form?.requestSubmit();
+                        }
+                      }
+                    }}
+                    placeholder={
+                      post.autoDm
+                        ? `Ketik "${post.autoDm.keyword}" atau balas @${post.author.handle}...`
+                        : `Tulis balasan untuk @${post.author.handle}...`
+                    }
+                    aria-label={`Tulis balasan untuk @${post.author.handle}`}
+                    className="threads-textarea w-full resize-none rounded-xl border border-border/75 bg-background px-3.5 py-2.5 text-base leading-snug text-foreground outline-none placeholder:text-muted-foreground/75 focus:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring sm:text-[14.5px]"
+                  />
+
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuoteTarget(null);
+                        setReplyTarget(post);
+                        setComposeOpen(true);
+                      }}
+                      className="ios-press inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Maximize2 className="size-3.5" aria-hidden="true" />
+                      <span>Lampirkan foto / produk</span>
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      {inlineReplyDraft.length > 0 ? (
+                        <span className="text-[11px] tabular-nums text-muted-foreground">
+                          {inlineReplyDraft.length}/{THREAD_MAX_CHARS}
+                        </span>
+                      ) : null}
+                      <button
+                        type="submit"
+                        disabled={sendingInlineReply || inlineReplyDraft.trim().length === 0}
+                        className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {sendingInlineReply ? (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Send className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span>Balas</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </form>
 
             {/* Chronological replies */}
             <section aria-label="Balasan utas">

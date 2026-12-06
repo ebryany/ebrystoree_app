@@ -324,6 +324,12 @@ export function ThreadsDesktopRail({
           title="Beranda Teras"
           aria-label="Beranda Teras"
           aria-current={isHome ? "page" : undefined}
+          onClick={(e) => {
+            if (pathname === "/dashboard" || pathname === "/dashboard/") {
+              e.preventDefault();
+              window.dispatchEvent(new CustomEvent("ebry:teras-scroll-top"));
+            }
+          }}
           className={navItemClass(isHome)}
         >
           {isHome ? activeHalo : null}
@@ -588,6 +594,12 @@ export function ThreadsMobileDock({
           to="/dashboard"
           aria-label="Beranda Teras"
           aria-current={isHome ? "page" : undefined}
+          onClick={(e) => {
+            if (pathname === "/dashboard" || pathname === "/dashboard/") {
+              e.preventDefault();
+              window.dispatchEvent(new CustomEvent("ebry:teras-scroll-top"));
+            }
+          }}
           className={slotClass(isHome)}
         >
           <DockHomeIcon active={isHome} />

@@ -40,7 +40,7 @@ export function TerasActiveStrip({
           return (
             <div
               key={creator.id}
-              className="flex w-[142px] shrink-0 flex-col items-center rounded-2xl border border-border/55 bg-zinc-50/75 px-3 pb-3 pt-3.5 text-center dark:bg-white/[0.03]"
+              className="teras-ios-glass-card flex w-[142px] shrink-0 flex-col items-center px-3 pb-3 pt-3.5 text-center"
             >
               <Link
                 to="/u/$handle"

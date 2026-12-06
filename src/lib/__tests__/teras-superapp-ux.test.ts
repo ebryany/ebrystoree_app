@@ -244,6 +244,7 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     const notesStripSrc = readFileSync("src/components/threads/teras-notes-strip.tsx", "utf8");
     const interactiveCardsSrc = readFileSync("src/components/threads/teras-interactive-cards.tsx", "utf8");
     const reactionWheelSrc = readFileSync("src/components/threads/teras-reaction-wheel.tsx", "utf8");
+    const threadDetailSrc = readFileSync("src/routes/_authenticated/dashboard.thread.$id.tsx", "utf8");
 
     // Edit profil & pengaturan memakai tampilan inline iOS glass tanpa pop-up Dialog/Sheet dan bebas teks "Threads"
     expect(editorSrc).toContain("TerasProfileEditorInline");
@@ -276,6 +277,18 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(composerSrc).toContain("Kartu gosok voucher");
     expect(composerSrc).toContain("Slider Sebelum / Sesudah");
 
+    // Paket 2 Polish UI/UX Teras x iOS Glass & Mobile
+    expect(threadDetailSrc).toContain("teras-ios-glass-bar sticky top-[56px]");
+    expect(threadDetailSrc).toContain("handleInlineReplySubmit");
+    expect(threadDetailSrc).toContain('aria-label="Memuat detail utas"');
+    expect(cardSrc).toContain('aria-label={post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}');
+    expect(rightRailSrc).toContain("teras-ios-glass-card");
+    expect(activeStripSrc).toContain("teras-ios-glass-card");
+    expect(navRailSrc).toContain("ebry:teras-scroll-top");
+    expect(feedSrc).toContain("ebry:teras-scroll-top");
+    expect(feedSrc).toContain('aria-label="Topik aktif Teras"');
+    expect(feedSrc).toContain("Tarik untuk segarkan");
+
     for (const src of [
       utilityStripSrc,
       etalaseShelfSrc,
@@ -302,6 +315,7 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       notesStripSrc,
       interactiveCardsSrc,
       reactionWheelSrc,
+      threadDetailSrc,
     ]) {
       expect(src).not.toContain("\u2014");
     }
