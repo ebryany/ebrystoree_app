@@ -736,7 +736,7 @@ function Notifikasi() {
             {/* Panel Kanan: Kanvas Struk Tiket Marketplace */}
             <aside
               aria-label="Detail struk pesanan terpilih"
-              className="flex min-w-0 items-start justify-center overflow-y-auto border-l border-border/75 bg-[#F4F6F9] p-6 dark:bg-[#080B0F]"
+              className="flex min-w-0 items-start justify-center overflow-y-auto border-l border-border/75 bg-[#F5F5F5] p-6 dark:bg-[#0A0A0A]"
             >
               {activeOrderItem ? (
                 <OrderReceiptNotificationCard
@@ -965,7 +965,7 @@ function Notifikasi() {
             <Sheet open={mobileSheetOpen && Boolean(activeOrderItem)} onOpenChange={setMobileSheetOpen}>
               <SheetContent
                 side="bottom"
-                className="max-h-[92dvh] overflow-y-auto rounded-t-[26px] border-t border-border/80 bg-[#F4F6F9] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-10 dark:bg-[#080B0F]"
+                className="max-h-[92dvh] overflow-y-auto rounded-t-[24px] border-t border-border/80 bg-[#F5F5F5] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-10 dark:bg-[#0A0A0A]"
               >
                 <SheetHeader className="sr-only">
                   <SheetTitle>Detail Struk Transaksi</SheetTitle>

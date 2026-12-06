@@ -808,7 +808,7 @@ function DetailPesanan() {
           <aside
             aria-label="Struk resmi pesanan dan data produk"
             className={cn(
-              "order-1 min-w-0 rounded-[24px] border border-border/75 bg-[#F4F6F9] p-4 dark:bg-[#080B0F] sm:p-5 lg:sticky lg:top-20",
+              "order-1 min-w-0 rounded-[22px] border border-border/65 bg-[#F5F5F5] p-4 dark:bg-[#0A0A0A] sm:p-5 lg:sticky lg:top-20",
               order.order_type === "digital_product" ? "lg:order-1" : "lg:order-2",
             )}
           >

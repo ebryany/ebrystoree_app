@@ -169,6 +169,15 @@ describe("Kontrak aksesibilitas & keamanan notifikasi terpisah", () => {
     expect(ticketSrc).toContain("aria-describedby={codeId}");
     expect(ticketSrc).toContain("escapeHtml(");
     expect(ticketSrc).toContain("noopener,noreferrer");
+    expect(ticketSrc).toContain("/brand/ebrystore-logo-mark.png");
+    expect(receiptSrc).toContain("/brand/ebrystore-logo-mark.png");
+    for (const src of [ticketSrc, receiptSrc, orderDetailSrc, quickCheckoutSrc]) {
+      expect(src).not.toContain("#F4F6F9");
+      expect(src).not.toContain("#EEF2FF");
+      expect(src).not.toContain("#080B0F");
+      expect(src).not.toContain("ring-8");
+      expect(src).not.toContain("bg-emerald-700");
+    }
     expect(orderDetailSrc).toContain("<OrderReceiptTicket");
     expect(quickCheckoutSrc).toContain("<OrderReceiptTicket");
     expect(saldoSrc).toContain("<TopupBottomSheet");

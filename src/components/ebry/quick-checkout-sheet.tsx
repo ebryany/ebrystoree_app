@@ -570,7 +570,7 @@ function QuickCheckoutSheetBody({
         ) : isSettled && activeOrder ? (
           /* Step C: Paid & Live Receipt Ticket with Embedded Product Data inside the same sheet! */
           <div className="space-y-3.5">
-            <div className="rounded-2xl bg-[#F4F6F9] p-3 dark:bg-[#080B0F]">
+            <div className="rounded-[20px] bg-[#F5F5F5] p-3.5 dark:bg-[#0A0A0A]">
               <OrderReceiptTicket
                 compact
                 orderNumber={activeOrder.order_number}

@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Redesain Struk Transaksi Bergaya Apple Wallet / iPhone dengan Logo E Resmi
+
+- **Tampilan Struk iOS Inset & Penghapusan Warna Biru Langit AI Slop ([order-receipt-ticket.tsx](src/components/ebry/order-receipt-ticket.tsx), [order-receipt-notification-card.tsx](src/components/ebry/order-receipt-notification-card.tsx), [dashboard.pesanan.$id.tsx](src/routes/_authenticated/dashboard.pesanan.$id.tsx), [quick-checkout-sheet.tsx](src/components/ebry/quick-checkout-sheet.tsx), [dashboard.notifikasi.tsx](src/routes/_authenticated/dashboard.notifikasi.tsx), [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts))**:
+  - Meredesain `OrderReceiptTicket`, `TopUpReceiptTicket`, dan `OrderReceiptNotificationCard` ke gaya Apple Wallet / iPhone dengan header terpusat berupa squircle ikon aplikasi logo `E` resmi (`/brand/ebrystore-logo-mark.png` + `site_logo_url` dari pengaturan website), nominal hero `tabular-nums`, nama merchant, serta waktu transaksi WIB.
+  - Menghapus seluruh warna kebiruan/indigo (`#F4F6F9`, `#EEF2FF`, `#080B0F`, `#11161C`), 4 batang progress bar palsu tanpa label, kotak hero berlapis dengan lingkaran `ring-8`, duplikasi badge status 3 kali, takik lingkaran samping, gerigi SVG bawah, kapsul metode mengambang, ikon kubus 3D `Package`, panah dekoratif, dan tombol `bg-emerald-700` hardcoded; menggantinya dengan grup kartu inset netral murni (`#F5F5F5`/`#FFFFFF` light dan `#0A0A0A`/`#161616` dark) serta tombol monokrom crisp `rounded-[13px]`.
+  - Memperbarui tampilan cetak PDF struk pesanan, top-up, dan notifikasi ke gaya monokrom bersih dengan URL logo absolut aman (`toPrintableLogoUrl`) agar logo `E` selalu tampil tajam di jendela cetak.
+  - Menambahkan asserksi kontrak anti-slop pada `notifications-separation.test.ts` (nol `#F4F6F9`, `#EEF2FF`, `#080B0F`, `ring-8`, `bg-emerald-700`, serta menjaga kontrak `copy-button` dan `escapeHtml`).
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 6 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`); Vitest (`notifications-separation.test.ts` `12/12`, `teras-superapp-ux.test.ts` `8/8`, `order-notification-dedup.test.ts` `6/6`): `26/26` tes lulus (`VITEST_EXIT=0`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-12`, tanpa migrasi SQL baru).
+
 ### Perbaikan Anti-Spam & Deduplikasi Notifikasi Saat Order Produk
 
 - **Deduplikasi Lintas Lapisan Checkout, Realtime, Inbox, & Push ([order-notification-dedup.ts](src/lib/order-notification-dedup.ts), [notification-bell.tsx](src/components/ebry/notification-bell.tsx), [notification-toast.tsx](src/components/ebry/notification-toast.tsx), [use-notification-sound.ts](src/hooks/use-notification-sound.ts), [notifications.functions.ts](src/lib/notifications.functions.ts), [orders.functions.ts](src/lib/orders.functions.ts), [payment-reconciliation.server.ts](src/lib/payment-reconciliation.server.ts))**:
