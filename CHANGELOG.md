@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Penyederhanaan Strip Teras Notes 24 Jam (Opsi 1 Minimalis)
+
+- **Pembersihan UI/UX Strip Catatan 24 Jam ([teras-notes-strip.tsx](src/components/threads/teras-notes-strip.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
+  - Menghapus kotak keterangan bergaris putus-putus (`border-dashed`) di samping avatar saat belum ada catatan komunitas agar strip tidak memakan ruang feed, tidak menampilkan sinyal ruang kosong, dan tidak bentrok dengan estetika Teras / iOS.
+  - Mengaktifkan efek fade tepi kanan `.teras-avatar-rail` secara kondisional hanya saat terdapat minimal 4 catatan komunitas (`showRailFade`), menyembunyikan badge `+` ketika catatan pengguna sudah aktif, memendekkan placeholder gelembung menjadi `Catatan...`, serta menampilkan sisa waktu aktif (`Aktif · ...`) langsung di dalam komposer inline.
+- **Verifikasi lokal (7 Des 2026)**:
+  - ESLint: `0` error pada berkas diubah (`0` warning pada `teras-notes-strip.tsx`); Vitest (`teras-superapp-ux.test.ts`): `8/8` lulus; TypeScript (`tsc --noEmit`): `0` error; Build produksi Nitro (`node-server`): lulus (`BUILD_EXIT=0`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-05`, tanpa migrasi SQL).
+
 ### Penggantian Ikon Reels & Produk Kustom di Teras (Anti-Slop)
 
 - **Ikon Kustom SVG Teras ([teras-brand.tsx](src/components/threads/teras-brand.tsx), [thread-composer.tsx](src/components/threads/thread-composer.tsx), [threads-reels.tsx](src/components/threads/threads-reels.tsx), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx))**:

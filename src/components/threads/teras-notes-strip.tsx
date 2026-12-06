@@ -148,12 +148,19 @@ export function TerasNotesStrip({
 
   if (!me) return null;
 
+  const showRailFade = communityNotes.length >= 4;
+
   return (
     <section
       aria-label="Catatan Teras 24 jam"
       className="border-b border-border/55 bg-background/60"
     >
-      <div className="teras-avatar-rail flex items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3.5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden">
+      <div
+        className={cn(
+          "flex items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3.5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden",
+          showRailFade && "teras-avatar-rail",
+        )}
+      >
         {/* Slot 1: Catatan pengguna sendiri */}
         <button
           type="button"
@@ -178,7 +185,7 @@ export function TerasNotesStrip({
                 </span>
               ) : null}
               <span className="line-clamp-2 break-words">
-                {myNote ? myNote.body : "Catatan 24j..."}
+                {myNote ? myNote.body : "Catatan..."}
               </span>
             </div>
           </div>
@@ -190,17 +197,14 @@ export function TerasNotesStrip({
               avatarUrl={me.avatarUrl}
               size="rail"
             />
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full border-2 border-background shadow-xs transition-colors",
-                myNote
-                  ? "bg-foreground text-background"
-                  : "bg-foreground text-background group-hover:opacity-90",
-              )}
-            >
-              <Plus className="size-3" strokeWidth={2.5} />
-            </span>
+            {!myNote ? (
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full border-2 border-background bg-foreground text-background shadow-xs transition-opacity group-hover:opacity-90"
+              >
+                <Plus className="size-3" strokeWidth={2.5} />
+              </span>
+            ) : null}
           </div>
           <span className="mt-1.5 w-full truncate text-[11.5px] font-semibold text-foreground">
             Catatan Anda
@@ -266,19 +270,6 @@ export function TerasNotesStrip({
             </button>
           );
         })}
-
-        {/* Ajakan halus bila belum ada catatan komunitas lain */}
-        {!notesQ.isPending && communityNotes.length === 0 ? (
-          <div className="flex min-h-[96px] min-w-[200px] flex-1 items-center rounded-2xl border border-dashed border-border/65 bg-surface/40 px-3.5 py-2.5 text-left">
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold text-foreground">Teras Notes 24 Jam</p>
-              <p className="text-[11.5px] leading-snug text-muted-foreground">
-                Bagikan status singkat, info promo, atau buka slot jasa. Otomatis hilang dalam 24
-                jam.
-              </p>
-            </div>
-          </div>
-        ) : null}
       </div>
 
       {/* Komposer Catatan Inline (Tanpa Pop-up) bergaya iOS Frosted Glass */}
@@ -356,9 +347,11 @@ export function TerasNotesStrip({
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
                 <Clock className="size-3" aria-hidden="true" />
-                Otomatis terhapus dalam 24 jam
+                {myNote
+                  ? `Aktif · ${formatNoteRemainingTime(myNote.expiresAt)}`
+                  : "Otomatis terhapus dalam 24 jam"}
               </span>
 
               <div className="flex items-center gap-2">

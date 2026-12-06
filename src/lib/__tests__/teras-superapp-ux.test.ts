@@ -267,6 +267,9 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(notesStripSrc).toContain("teras-note-bubble");
     expect(notesStripSrc).toContain("teras-ios-glass-card");
     expect(notesStripSrc).not.toContain("<Dialog");
+    expect(notesStripSrc).not.toContain("border-dashed");
+    expect(notesStripSrc).not.toContain("Bagikan status singkat, info promo");
+    expect(notesStripSrc).toContain("showRailFade");
     expect(interactiveCardsSrc).toContain("ThreadSpoilerCard");
     expect(interactiveCardsSrc).toContain("ThreadScratchVoucherCard");
     expect(interactiveCardsSrc).toContain("Buka langsung");
