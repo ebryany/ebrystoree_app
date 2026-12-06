@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   Banknote,
   BarChart3,
   BellRing,
@@ -199,6 +200,14 @@ export const adminNav: AdminNavGroup[] = [
         permission: "articles.view",
         available: true,
         keywords: ["blog", "panduan", "konten"],
+      },
+      {
+        to: "/admin/testimoni",
+        label: "Bukti Testimoni",
+        icon: BadgeCheck,
+        permission: "settings.website.view",
+        available: true,
+        keywords: ["testimoni", "bukti", "screenshot", "ulasan", "home", "social proof"],
       },
       {
         to: "/admin/seller",

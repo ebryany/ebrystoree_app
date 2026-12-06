@@ -57,6 +57,7 @@ import { Route as AuthenticatedAdminPenggunaRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminProdukRouteImport } from './routes/_authenticated/admin/produk'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin/reports'
 import { Route as AuthenticatedAdminResellerRouteImport } from './routes/_authenticated/admin/reseller'
+import { Route as AuthenticatedAdminTestimoniRouteImport } from './routes/_authenticated/admin/testimoni'
 import { Route as AuthenticatedAdminTopupsRouteImport } from './routes/_authenticated/admin/topups'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardChatRouteImport } from './routes/_authenticated/dashboard.chat'
@@ -451,6 +452,12 @@ const AuthenticatedAdminResellerRoute =
   AuthenticatedAdminResellerRouteImport.update({
     id: '/reseller',
     path: '/reseller',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminTestimoniRoute =
+  AuthenticatedAdminTestimoniRouteImport.update({
+    id: '/testimoni',
+    path: '/testimoni',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminTopupsRoute =
@@ -1321,6 +1328,7 @@ export interface FileRoutesByFullPath {
   '/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/reseller': typeof AuthenticatedAdminResellerRoute
+  '/admin/testimoni': typeof AuthenticatedAdminTestimoniRoute
   '/admin/topups': typeof AuthenticatedAdminTopupsRoute
   '/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
   '/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
@@ -1507,6 +1515,7 @@ export interface FileRoutesByTo {
   '/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/reseller': typeof AuthenticatedAdminResellerRoute
+  '/admin/testimoni': typeof AuthenticatedAdminTestimoniRoute
   '/admin/topups': typeof AuthenticatedAdminTopupsRoute
   '/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
   '/dashboard/notifikasi': typeof AuthenticatedDashboardNotifikasiRoute
@@ -1701,6 +1710,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/reseller': typeof AuthenticatedAdminResellerRoute
+  '/_authenticated/admin/testimoni': typeof AuthenticatedAdminTestimoniRoute
   '/_authenticated/admin/topups': typeof AuthenticatedAdminTopupsRoute
   '/_authenticated/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
   '/_authenticated/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
@@ -1897,6 +1907,7 @@ export interface FileRouteTypes {
     | '/admin/produk'
     | '/admin/reports'
     | '/admin/reseller'
+    | '/admin/testimoni'
     | '/admin/topups'
     | '/dashboard/chat'
     | '/dashboard/disukai'
@@ -2083,6 +2094,7 @@ export interface FileRouteTypes {
     | '/admin/produk'
     | '/admin/reports'
     | '/admin/reseller'
+    | '/admin/testimoni'
     | '/admin/topups'
     | '/dashboard/disukai'
     | '/dashboard/notifikasi'
@@ -2276,6 +2288,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/produk'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/reseller'
+    | '/_authenticated/admin/testimoni'
     | '/_authenticated/admin/topups'
     | '/_authenticated/dashboard/chat'
     | '/_authenticated/dashboard/disukai'
@@ -2815,6 +2828,13 @@ declare module '@tanstack/react-router' {
       path: '/reseller'
       fullPath: '/admin/reseller'
       preLoaderRoute: typeof AuthenticatedAdminResellerRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/testimoni': {
+      id: '/_authenticated/admin/testimoni'
+      path: '/testimoni'
+      fullPath: '/admin/testimoni'
+      preLoaderRoute: typeof AuthenticatedAdminTestimoniRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/topups': {
@@ -3846,6 +3866,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminProdukRoute: typeof AuthenticatedAdminProdukRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminResellerRoute: typeof AuthenticatedAdminResellerRoute
+  AuthenticatedAdminTestimoniRoute: typeof AuthenticatedAdminTestimoniRoute
   AuthenticatedAdminTopupsRoute: typeof AuthenticatedAdminTopupsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminChatIdRoute: typeof AuthenticatedAdminChatIdRoute
@@ -3888,6 +3909,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminProdukRoute: AuthenticatedAdminProdukRoute,
     AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
     AuthenticatedAdminResellerRoute: AuthenticatedAdminResellerRoute,
+    AuthenticatedAdminTestimoniRoute: AuthenticatedAdminTestimoniRoute,
     AuthenticatedAdminTopupsRoute: AuthenticatedAdminTopupsRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
     AuthenticatedAdminChatIdRoute: AuthenticatedAdminChatIdRoute,

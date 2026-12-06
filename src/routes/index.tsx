@@ -13,6 +13,10 @@ import { SaasEtalaseHeader } from "@/components/home/saas-etalase-header";
 import { SellerJoinSection } from "@/components/home/home-hero";
 import { FaqSection, TrackingPreviewSection } from "@/components/home/sections";
 import { ReviewMarqueeSection } from "@/components/home/review-marquee-section";
+import {
+  homeTestimonialProofsQuery,
+  TestimonialProofSection,
+} from "@/components/home/testimonial-proof-section";
 import { ServiceTile } from "@/components/home/service-tile";
 import { PlatformServiceCard, type PlatformServiceItem } from "@/components/home/catalog-cards";
 import { CardsSkeleton, SectionEmpty, SectionError } from "@/components/home/section-states";
@@ -129,6 +133,7 @@ export const Route = createFileRoute("/")({
       context.queryClient.ensureQueryData(shelvesQuery),
       context.queryClient.ensureQueryData(servicesQuery),
       context.queryClient.ensureQueryData(sellerServicesQuery),
+      context.queryClient.ensureQueryData(homeTestimonialProofsQuery),
     ]);
   },
   pendingMs: 200,
@@ -241,6 +246,7 @@ function Beranda() {
       <div className="w-full px-3 pb-12 pt-9 sm:px-6 sm:pb-16 sm:pt-12 lg:px-8">
         <div className="defer-render mx-auto w-full max-w-7xl space-y-9 sm:space-y-12 2xl:max-w-[88rem]">
           <FeaturedSellers />
+          <TestimonialProofSection />
           <ReviewMarqueeSection />
           {settings.feature_home_tracking_preview !== false ? <TrackingPreviewSection /> : null}
           {settings.feature_home_faq !== false ? <FaqSection /> : null}

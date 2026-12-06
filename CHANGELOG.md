@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Fitur Bukti Testimoni Ebrystore (Manajemen Dashboard Admin & Showcase Halaman Home)
+
+- **Backend, Validasi Ketat, & Penyimpanan Bukti Testimoni ([testimonial-proofs.ts](src/lib/testimonial-proofs.ts), [testimonial-proofs.server.ts](src/lib/testimonial-proofs.server.ts), [testimonial-proofs.functions.ts](src/lib/testimonial-proofs.functions.ts), [rate-limit.server.ts](src/lib/rate-limit.server.ts))**:
+  - Menambahkan modul manajemen bukti testimoni resmi dengan validasi Zod `.strict()`, penyimpanan privat (`is_public: false`) di `system_settings` kunci `ebrystore_testimonial_proofs` (tanpa migrasi SQL produksi), cache publik 30 detik dengan singleflight anti-stampede, serta pembersihan file yatim terbatas pada prefix `testimonials/proofs/<uuid>.<ext>`.
+  - Mengamankan seluruh operasi admin dengan `requireSupabaseAuth`, `assertPermission` (`settings.website.view` / `settings.website.update`), rate limit server-side (`admin.testimonial.write` & `admin.testimonial.upload` fail-closed), audit log (`testimonial_proof_*`), serta unggah gambar lewat `persistCatalogImage` (validasi magic-byte JPG/PNG/WEBP/AVIF dan hapus penuh metadata EXIF/GPS via `sharp`).
+- **Halaman Admin Bukti Testimoni ([admin/testimoni.tsx](src/routes/_authenticated/admin/testimoni.tsx), [admin-nav.ts](src/lib/admin-nav.ts), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Menambahkan menu **Bukti Testimoni** (`/admin/testimoni`) di grup **Marketplace & Katalog** Dashboard Admin lengkap dengan ringkasan metrik (Total, Tayang, Pilihan), pencarian, filter kategori/status, grid pratinjau screenshot, toggle cepat **Sorot (Pilihan)** dan **Tayang/Sembunyikan**, dialog tambah/edit dengan unggahan gambar aman & pemilih bintang 1-5, pratinjau penuh, serta konfirmasi hapus `AlertDialog`.
+- **Showcase Bukti Testimoni Ebrystore di Halaman Home ([testimonial-proof-section.tsx](src/components/home/testimonial-proof-section.tsx), [routes/index.tsx](src/routes/index.tsx), [styles.css](src/styles.css), [testimonial-proofs.test.ts](src/lib/__tests__/testimonial-proofs.test.ts))**:
+  - Menampilkan galeri **Bukti Testimoni Ebrystore** di Halaman Home (diprefetch di loader SSR dan otomatis tersembunyi bila belum ada bukti aktif) dengan header terverifikasi + rata-rata rating real, filter kategori dinamis, carousel native scroll-snap saat >= 4 bukti (grid adaptif saat 1-3 bukti), lencana sumber bukti (`Chat WhatsApp`, `Chat Toko`, `Bukti Transaksi`, `Ulasan Pembeli`), serta lightbox native modal `<dialog>` (`showModal()`) untuk membaca screenshot penuh tanpa terpotong dengan navigasi Sebelumnya/Berikutnya dan keyboard `ArrowLeft`/`ArrowRight`/`Esc`.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 9 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`); Vitest ([testimonial-proofs.test.ts](src/lib/__tests__/testimonial-proofs.test.ts)): `4/4` lulus (`TEST_EXIT=0`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-15`, tanpa migrasi SQL baru).
+
 ### Full Redesain Dashboard Seller Interaktif & Bottom Navbar Seller Modern
 
 - **Bottom Navbar Seller Modern & Sheet `+ Jual` Cepat ([seller-bottom-nav.tsx](src/components/seller/seller-bottom-nav.tsx), [seller.tsx](src/routes/_authenticated/seller.tsx), [seller-sidebar.tsx](src/components/seller/seller-sidebar.tsx), [styles.css](src/styles.css))**:

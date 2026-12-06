@@ -1354,6 +1354,28 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+.testimonial-proof-track {
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .testimonial-proof-track {
+    scroll-behavior: smooth;
+  }
+}
+
+.testimonial-lightbox::backdrop {
+  background: oklch(0.12 0.02 205 / 72%);
+  backdrop-filter: blur(6px);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* Auto-sizing textarea for Threads & Chat composers (modern-web-guidance: field-sizing) */
 .threads-textarea {
   field-sizing: content;
