@@ -383,14 +383,14 @@ export function WebPushSettingsItem() {
               : "Terima notifikasi pesanan & chat langsung ke HP/laptop meski browser ditutup (Gratis)";
 
   return (
-    <li className="border-b border-border/80 last:border-b-0">
-      <div className="py-3.5 sm:px-2">
+    <li className="border-b border-border/55 last:border-b-0">
+      <div className="px-4 py-3.5">
         <div className="flex min-h-11 items-center gap-3.5">
-          <span className="grid size-5 shrink-0 place-items-center text-muted-foreground">
+          <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-foreground/[0.055] text-foreground/80 dark:bg-white/[0.08] dark:text-foreground/90">
             {isEnabledOnThisDevice ? (
-              <Bell className="size-[18px] text-primary" aria-hidden="true" />
+              <Bell className="size-[17px] text-primary" strokeWidth={1.9} aria-hidden="true" />
             ) : (
-              <BellOff className="size-[18px]" aria-hidden="true" />
+              <BellOff className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
             )}
           </span>
           <label htmlFor="web-push-notif" className="min-w-0 flex-1 cursor-pointer">

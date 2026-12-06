@@ -1,12 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  ArrowUpRight,
   BellRing,
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
+  EyeOff,
   Heart,
   KeyRound,
   LifeBuoy,
@@ -15,8 +18,8 @@ import {
   Mail,
   MessageSquarePlus,
   MessagesSquare,
-  Phone,
   Pencil,
+  Phone,
   ReceiptText,
   UserRound,
   Wallet,
@@ -26,19 +29,9 @@ import { toast } from "sonner";
 
 import { AuthorAvatar } from "@/components/threads/thread-card";
 import { ThreadsOnlineSetting } from "@/components/threads/threads-online";
-import { ThreadsProfileEditor } from "@/components/threads/threads-profile-editor";
+import { TerasProfileEditorInline } from "@/components/threads/threads-profile-editor";
 import { WebPushSettingsItem } from "@/components/ebry/web-push-panel";
 import { CardSkeleton, ErrorState } from "@/components/ebry/states";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,50 +51,89 @@ import {
   toSafeUiErrorMessage,
 } from "@/lib/utils";
 
+type EditSection = "profil" | "name" | "phone" | "password";
+
+function parseEditSearch(raw: unknown): EditSection | undefined {
+  if (raw === "profil" || raw === "name" || raw === "phone" || raw === "password") {
+    return raw;
+  }
+  return undefined;
+}
+
 export const Route = createFileRoute("/_authenticated/dashboard/pengaturan")({
+  validateSearch: (search: Record<string, unknown>): { edit?: EditSection } => {
+    const edit = parseEditSearch(search.edit);
+    return edit ? { edit } : {};
+  },
   head: () => ({
     meta: [
       { title: "Pengaturan Teras | Ebrystore" },
       {
         name: "description",
-        content: "Kelola nama, nomor telepon, dan keamanan akun Ebrystore Anda.",
+        content: "Kelola profil Teras, privasi, nomor telepon, dan keamanan akun Ebrystore Anda.",
       },
       { property: "og:title", content: "Pengaturan Teras | Ebrystore" },
-      { property: "og:description", content: "Perbarui data profil dan kata sandi akun Anda." },
+      { property: "og:description", content: "Perbarui data profil Teras dan kata sandi akun Anda." },
       { property: "og:type", content: "website" },
       { property: "twitter:card", content: "summary" },
       { property: "robots", content: "noindex" },
     ],
   }),
-  component: ProfilSaya,
+  component: PengaturanTerasPage,
 });
 
-type EditTarget = "name" | "phone" | "password" | null;
-
-/** Ikon monokrom tipis di kiri baris pengaturan tanpa kotak warna berulang. */
-function IconTile({
+/** Wadah ikon monokrom iOS squircle tanpa gradasi neon. */
+function IosIconChip({
   icon: Icon,
-  tone = "accent",
+  tone = "neutral",
 }: {
   icon: LucideIcon;
-  tone?: "accent" | "danger";
+  tone?: "neutral" | "danger";
 }) {
   return (
     <span
       className={cn(
-        "grid size-5 shrink-0 place-items-center",
-        tone === "danger" ? "text-destructive" : "text-muted-foreground",
+        "grid size-8 shrink-0 place-items-center rounded-[10px]",
+        tone === "danger"
+          ? "bg-destructive/10 text-destructive"
+          : "bg-foreground/[0.055] text-foreground/80 dark:bg-white/[0.08] dark:text-foreground/90",
       )}
     >
-      <Icon className="size-[18px]" aria-hidden="true" />
+      <Icon className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
     </span>
   );
 }
 
-const ROW =
-  "flex min-h-14 w-full items-center gap-3.5 py-3.5 text-left transition-colors hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-2";
+const IOS_ROW =
+  "ios-press flex min-h-[56px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05] dark:hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
-/** Baris info: label abu kecil di atas, nilai di bawah. */
+function SettingsGroup({
+  id,
+  label,
+  trailing,
+  children,
+}: {
+  id: string;
+  label: string;
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="space-y-2">
+      <div className="flex items-center justify-between gap-3 px-2">
+        <h2
+          id={id}
+          className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/85"
+        >
+          {label}
+        </h2>
+        {trailing}
+      </div>
+      <div className="teras-ios-glass-card overflow-hidden">{children}</div>
+    </section>
+  );
+}
+
 function InfoRow({
   icon,
   label,
@@ -119,13 +151,13 @@ function InfoRow({
 }) {
   const body = (
     <>
-      <IconTile icon={icon} />
+      <IosIconChip icon={icon} />
       <span className="min-w-0 flex-1">
-        <span className="block text-xs text-muted-foreground">{label}</span>
+        <span className="block text-[11.5px] font-medium text-muted-foreground">{label}</span>
         <span
           className={cn(
-            "block truncate text-sm font-semibold",
-            value ? "text-foreground" : "font-normal text-muted-foreground",
+            "block truncate text-[14px] leading-snug",
+            value ? "font-semibold text-foreground" : "font-normal text-muted-foreground",
           )}
         >
           {value || placeholder || "-"}
@@ -133,29 +165,32 @@ function InfoRow({
       </span>
       {trailing ??
         (onEdit ? (
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground/70"
+            aria-hidden="true"
+          />
         ) : null)}
     </>
   );
+
   return (
-    <li className="border-b border-border/80 last:border-b-0">
+    <li className="border-b border-border/55 last:border-b-0">
       {onEdit ? (
         <button
           type="button"
           onClick={onEdit}
-          className={ROW}
+          className={IOS_ROW}
           aria-label={`Ubah ${label.toLowerCase()}`}
         >
           {body}
         </button>
       ) : (
-        <div className={cn(ROW, "hover:bg-transparent")}>{body}</div>
+        <div className={cn(IOS_ROW, "hover:bg-transparent active:scale-100")}>{body}</div>
       )}
     </li>
   );
 }
 
-/** Baris menu: ikon, label, chevron. Bisa tautan, tombol, atau kontrol di kanan. */
 function MenuRow({
   icon,
   label,
@@ -175,51 +210,88 @@ function MenuRow({
 }) {
   const body = (
     <>
-      <IconTile icon={icon} tone={tone === "danger" ? "danger" : "accent"} />
+      <IosIconChip icon={icon} tone={tone === "danger" ? "danger" : "neutral"} />
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            "block text-sm font-semibold",
+            "block text-[14px] font-semibold leading-snug",
             tone === "danger" ? "text-destructive" : "text-foreground",
           )}
         >
           {label}
         </span>
-        {hint ? <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span> : null}
+        {hint ? (
+          <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{hint}</span>
+        ) : null}
       </span>
       {trailing ?? (
-        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
       )}
     </>
   );
+
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li className="border-b border-border/55 last:border-b-0">
       {to ? (
-        <Link to={to} className={ROW}>
+        <Link to={to} className={IOS_ROW}>
           {body}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} className={ROW}>
+        <button type="button" onClick={onClick} className={IOS_ROW}>
           {body}
         </button>
       ) : (
-        <div className={cn(ROW, "hover:bg-transparent")}>{body}</div>
+        <div className={cn(IOS_ROW, "hover:bg-transparent active:scale-100")}>{body}</div>
       )}
     </li>
   );
 }
 
-function ProfilSaya() {
+const SECTION_TITLE: Record<EditSection, { title: string; subtitle: string }> = {
+  profil: {
+    title: "Edit Profil Teras",
+    subtitle: "Ubah foto, sampul, nama tampilan, username, dan bio langsung di halaman ini.",
+  },
+  name: {
+    title: "Nama Transaksi",
+    subtitle: "Nama yang digunakan pada pesanan, struk, dan chat toko Ebrystore.",
+  },
+  phone: {
+    title: "Nomor WhatsApp",
+    subtitle: "Digunakan untuk notifikasi transaksi dan koordinasi pesanan Anda.",
+  },
+  password: {
+    title: "Ubah Kata Sandi",
+    subtitle: "Gunakan minimal 8 karakter unik agar akun Anda tetap aman.",
+  },
+};
+
+function PengaturanTerasPage() {
   const { user } = useSession();
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const queryClient = useQueryClient();
+
   const fetchProfile = useServerFn(getMyProfile);
   const fetchSummary = useServerFn(getCustomerSummary);
   const fetchCredit = useServerFn(getMyCredit);
   const saveProfile = useServerFn(updateMyProfile);
   const fetchSocial = useServerFn(getSocialBootstrap);
   const fetchCreator = useServerFn(getPublicCreatorProfile);
-  const [editorOpen, setEditorOpen] = useState(false);
+
+  const [activeEdit, setActiveEdit] = useState<EditSection | null>(search.edit ?? null);
+  const [cameFromProfile] = useState(() => search.edit === "profil");
+  const [draft, setDraft] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+
+  useEffect(() => {
+    if (search.edit) setActiveEdit(search.edit);
+  }, [search.edit]);
+
   const socialQ = useQuery({
     queryKey: ["social-bootstrap"],
     queryFn: () => fetchSocial({}),
@@ -244,12 +316,6 @@ function ProfilSaya() {
     queryFn: () => fetchSummary({}),
   });
   const { data: credit } = useQuery({ queryKey: ["my-credit"], queryFn: () => fetchCredit({}) });
-
-  const [editing, setEditing] = useState<EditTarget>(null);
-  const [draft, setDraft] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
 
   const profile = (data as any)?.profile;
   const fullName: string = profile?.full_name ?? "";
@@ -278,8 +344,8 @@ function ProfilSaya() {
         toast.error(res?.error ?? "Profil gagal disimpan.");
         return;
       }
-      toast.success("Profil tersimpan.");
-      setEditing(null);
+      toast.success("Pengaturan akun tersimpan.");
+      closeInlineEditor();
       await queryClient.invalidateQueries({ queryKey: ["my-profile"] });
     },
     onError: () => toast.error("Nama minimal 2 karakter dan nomor telepon harus valid."),
@@ -306,7 +372,7 @@ function ProfilSaya() {
       setCurrentPassword("");
       setPassword("");
       setConfirm("");
-      setEditing(null);
+      closeInlineEditor();
       toast.success("Kata sandi diperbarui. Sesi di perangkat lain telah dikeluarkan.");
     },
     onError: (err: unknown) =>
@@ -322,17 +388,35 @@ function ProfilSaya() {
     navigate({ to: "/auth", replace: true });
   }
 
-  function openEdit(target: Exclude<EditTarget, null>) {
-    setDraft(target === "name" ? fullName : target === "phone" ? phone : "");
-    if (target === "password") {
+  function openInlineEditor(target: EditSection) {
+    if (target === "name") setDraft(fullName);
+    else if (target === "phone") setDraft(phone);
+    else if (target === "password") {
       setCurrentPassword("");
       setPassword("");
       setConfirm("");
+      setShowCurrentPw(false);
+      setShowNewPw(false);
     }
-    setEditing(target);
+    setActiveEdit(target);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // Pintasan akun: ditampilkan sebagai kartu kecil geser horizontal (angka hanya bila ada datanya).
+  function closeInlineEditor() {
+    setActiveEdit(null);
+    if (search.edit) {
+      void navigate({ to: "/dashboard/pengaturan", search: {}, replace: true });
+    }
+  }
+
+  function handleBackFromEdit() {
+    if (activeEdit === "profil" && cameFromProfile) {
+      void navigate({ to: "/dashboard/profil" });
+      return;
+    }
+    closeInlineEditor();
+  }
+
   const shortcuts: { to: string; icon: LucideIcon; label: string; meta?: string }[] = [
     {
       to: "/dashboard/pesanan",
@@ -357,388 +441,513 @@ function ProfilSaya() {
     { to: "/dashboard/po", icon: MessageSquarePlus, label: "PO Custom" },
   ];
 
+  const activeMeta = activeEdit ? SECTION_TITLE[activeEdit] : null;
+
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-8">
-      <header className="flex items-start gap-3 border-b border-border/80 pb-5 sm:gap-4">
-        <Link
-          to="/dashboard/profil"
-          aria-label="Kembali ke profil Teras"
-          className="grid size-11 shrink-0 place-items-center rounded-xl border border-border/90 bg-transparent text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ChevronLeft className="size-5" aria-hidden="true" />
-        </Link>
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
-            Pengaturan
+    <div className="mx-auto w-full max-w-[660px] space-y-6 pb-8">
+      {/* Sticky iOS Liquid Glass Header Bar */}
+      <header className="teras-ios-glass-bar sticky top-[56px] z-20 -mx-4 flex items-center gap-3 px-4 py-3 md:static md:mx-0 md:rounded-[20px] md:border md:border-border/60 md:px-4 md:py-3.5">
+        {activeEdit ? (
+          <button
+            type="button"
+            onClick={handleBackFromEdit}
+            aria-label={
+              activeEdit === "profil" && cameFromProfile
+                ? "Kembali ke profil Teras"
+                : "Kembali ke Pengaturan"
+            }
+            className="ios-press grid size-10 shrink-0 place-items-center rounded-full border border-border/75 bg-card/85 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </button>
+        ) : (
+          <Link
+            to="/dashboard/profil"
+            aria-label="Kembali ke profil Teras"
+            className="ios-press grid size-10 shrink-0 place-items-center rounded-full border border-border/75 bg-card/85 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </Link>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-xl font-bold tracking-[-0.03em] text-foreground sm:text-2xl [text-wrap:balance]">
+            {activeMeta ? activeMeta.title : "Pengaturan"}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Kelola profil Teras, privasi, dan akun Ebrystore.
+          <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-[13px]">
+            {activeMeta ? activeMeta.subtitle : "Profil Teras, privasi, dan akun Ebrystore."}
           </p>
         </div>
       </header>
 
-      <section aria-labelledby="threads-profile-heading" className="border-b border-border/80 pb-7">
-        <div className="relative h-28 overflow-hidden rounded-2xl border border-border/80 bg-surface sm:h-36">
-          {isRenderableImageUrl(banner) ? (
-            <img
-              src={banner}
-              alt=""
-              className="size-full object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="ebry-saas-hero-wash size-full bg-surface" />
-          )}
-        </div>
-        <div className="px-1 sm:px-2">
-          {creator ? (
-            <div className="relative -mt-6 flex flex-wrap items-end justify-between gap-3">
-              <div className="min-w-0">
-                <AuthorAvatar
-                  displayName={creator.displayName}
-                  avatarUrl={creator.avatarUrl}
-                  size="lg"
-                />
-                <h2
-                  id="threads-profile-heading"
-                  className="mt-2 font-display text-lg font-semibold tracking-tight wrap-anywhere"
-                >
-                  {creator.displayName}
-                </h2>
-                <p className="text-sm text-muted-foreground wrap-anywhere">@{creator.handle}</p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                data-profile-editor-trigger
-                className="min-h-11"
-                onClick={() => setEditorOpen(true)}
-                disabled={creatorQ.isPending}
-              >
-                <Pencil aria-hidden="true" /> Edit profil
-              </Button>
-            </div>
-          ) : (
-            <div className="pt-4">
-              <h2 id="threads-profile-heading" className="font-semibold">
-                Profil Teras
-              </h2>
-              {socialQ.isPending ? (
-                <p role="status" className="mt-1 text-sm text-muted-foreground">
-                  Memuat profil...
-                </p>
-              ) : (
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-muted-foreground">Profil Teras belum bisa dimuat.</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => void socialQ.refetch()}
-                  >
-                    Coba lagi
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
-      {creator ? (
-        <ThreadsProfileEditor creator={creator} open={editorOpen} onOpenChange={setEditorOpen} />
-      ) : null}
-
-      <section aria-labelledby="privacy-heading" className="border-b border-border/80 pb-6">
-        <h2
-          id="privacy-heading"
-          className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
-        >
-          Privasi Teras
-        </h2>
-        <div className="border-t border-border/70">
-          <ThreadsOnlineSetting />
-        </div>
-      </section>
-
-      {isPending ? <CardSkeleton rows={3} /> : null}
-      {error ? <ErrorState onRetry={() => refetch()} /> : null}
-
-      {data ? (
-        <>
-          <section aria-labelledby="info-heading" className="border-b border-border/80 pb-6">
-            <h2
-              id="info-heading"
-              className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
-            >
-              Akun Ebrystore
-            </h2>
-            <ul className="border-t border-border/70">
-              <InfoRow
-                icon={UserRound}
-                label="Nama untuk transaksi"
-                value={fullName}
-                placeholder="Tambahkan nama"
-                onEdit={() => openEdit("name")}
-              />
-              <InfoRow
-                icon={Phone}
-                label="Nomor WhatsApp"
-                value={phone}
-                placeholder="Tambahkan nomor"
-                onEdit={() => openEdit("phone")}
-              />
-              <InfoRow
-                icon={Mail}
-                label="Email"
-                value={email}
-                trailing={
-                  <Lock
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-label="Email login tidak dapat diubah sendiri"
-                  />
-                }
-              />
-            </ul>
-          </section>
-
-          <section aria-labelledby="shortcut-heading" className="border-b border-border/80 pb-7">
-            <div className="mb-3 flex items-center justify-between">
-              <h2
-                id="shortcut-heading"
-                className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
-              >
-                Aktivitas saya
-              </h2>
-              <Link
-                to="/dashboard"
-                className="inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Beranda
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </Link>
-            </div>
-            <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 sm:grid-cols-3">
-              {shortcuts.map((s) => (
-                <li key={s.to} className="bg-background">
-                  <Link
-                    to={s.to}
-                    className="flex h-full min-h-20 flex-col justify-between gap-2.5 p-3.5 transition-colors hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <s.icon className="size-4 text-primary" aria-hidden="true" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-foreground">
-                        {s.label}
-                      </span>
-                      {s.meta ? (
-                        <span className="block truncate text-[11px] tabular-nums text-muted-foreground">
-                          {s.meta}
-                        </span>
-                      ) : null}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="security-heading" className="border-b border-border/80 pb-6">
-            <h2
-              id="security-heading"
-              className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
-            >
-              Keamanan &amp; preferensi
-            </h2>
-            <ul className="border-t border-border/70">
-              <MenuRow
-                icon={KeyRound}
-                label="Ubah kata sandi"
-                hint="Minimal 8 karakter yang unik"
-                onClick={() => openEdit("password")}
-              />
-              <li className="border-b border-border/80 last:border-b-0">
-                <label htmlFor="email-notif" className={cn(ROW, "cursor-pointer")}>
-                  <IconTile icon={BellRing} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">Email transaksi</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      Pembayaran diterima, pesanan selesai, refund
-                    </span>
-                  </span>
-                  <Switch
-                    id="email-notif"
-                    checked={emailNotifications}
-                    disabled={profileMutation.isPending}
-                    onCheckedChange={(v) =>
-                      profileMutation.mutate({ emailNotificationsEnabled: v })
-                    }
-                  />
-                </label>
-              </li>
-              <li className="border-b border-border/80 last:border-b-0">
-                <label htmlFor="wa-notif" className={cn(ROW, "cursor-pointer")}>
-                  <IconTile icon={Phone} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">WhatsApp transaksi &amp; produk</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      Kirim status bayar dan produk digital ke Nomor WhatsApp profil
-                    </span>
-                  </span>
-                  <Switch
-                    id="wa-notif"
-                    checked={whatsappNotifications}
-                    disabled={profileMutation.isPending}
-                    onCheckedChange={(v) =>
-                      profileMutation.mutate({ whatsappNotificationsEnabled: v })
-                    }
-                  />
-                </label>
-              </li>
-              <WebPushSettingsItem />
-              <MenuRow
-                icon={LifeBuoy}
-                label="Bantuan"
-                hint="Panduan dan kontak tim"
-                to="/bantuan"
-              />
-            </ul>
-          </section>
-
-          <ul className="border-b border-border/80 pb-2">
-            <MenuRow
-              icon={LogOut}
-              label="Keluar dari akun"
-              tone="danger"
-              onClick={() => void handleSignOut()}
-              trailing={<span />}
-            />
-          </ul>
-        </>
-      ) : null}
-
-      {/* Lembar edit dari bawah: satu bidang per lembar supaya fokus di HP. */}
-      <Sheet
-        open={editing !== null}
-        onOpenChange={(o) => {
-          if (!o) {
-            setCurrentPassword("");
-            setPassword("");
-            setConfirm("");
-            setEditing(null);
-          }
-        }}
-      >
-        <SheetContent
-          side="bottom"
-          className="mx-auto max-w-lg rounded-t-3xl pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-        >
-          <span
-            aria-hidden="true"
-            className="mx-auto -mt-2 mb-1 block h-1.5 w-10 rounded-full bg-border"
+      {/* Mode edit inline (tanpa pop-up/modal) bergaya iOS Settings push view */}
+      {activeEdit === "profil" ? (
+        creator ? (
+          <TerasProfileEditorInline
+            creator={creator}
+            onCancel={handleBackFromEdit}
+            onSaved={() => {
+              if (cameFromProfile) {
+                void navigate({ to: "/dashboard/profil" });
+              } else {
+                closeInlineEditor();
+              }
+            }}
           />
-          {editing === "password" ? (
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!currentPassword) return toast.error("Masukkan kata sandi saat ini.");
-                if (password.length < 8) return toast.error("Kata sandi minimal 8 karakter.");
-                if (password !== confirm) return toast.error("Konfirmasi kata sandi tidak sama.");
-                passwordMutation.mutate();
-              }}
+        ) : (
+          <div className="teras-ios-glass-card p-6 text-center">
+            {socialQ.isPending || creatorQ.isPending ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Memuat editor profil Teras...
+              </p>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Profil Teras belum dapat dimuat saat ini.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void socialQ.refetch()}
+                  className="ios-press inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Coba lagi
+                </button>
+              </div>
+            )}
+          </div>
+        )
+      ) : activeEdit === "name" || activeEdit === "phone" ? (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            profileMutation.mutate(
+              activeEdit === "name" ? { fullName: draft } : { phone: draft },
+            );
+          }}
+        >
+          <div className="teras-ios-glass-card p-4 sm:p-5">
+            <label
+              htmlFor="inline-profile-field"
+              className="block text-xs font-semibold text-muted-foreground"
             >
-              <SheetHeader className="text-left">
-                <SheetTitle>Ubah kata sandi</SheetTitle>
-                <SheetDescription>
-                  Verifikasi kata sandi saat ini lalu masukkan kata sandi baru minimal 8 karakter.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="space-y-1.5">
-                <Label htmlFor="current-password">Kata sandi saat ini</Label>
-                <Input
+              {activeEdit === "name" ? "Nama untuk transaksi" : "Nomor WhatsApp"}
+            </label>
+            <p id="inline-profile-hint" className="mt-0.5 text-xs text-muted-foreground">
+              {activeEdit === "name"
+                ? "Tampil pada invoice pesanan dan chat dengan penjual."
+                : "Contoh format: 08xxxxxxxxxx untuk notifikasi dan pengiriman produk."}
+            </p>
+            <input
+              id="inline-profile-field"
+              autoFocus
+              required={activeEdit === "name"}
+              minLength={activeEdit === "name" ? 2 : undefined}
+              maxLength={activeEdit === "name" ? 120 : 20}
+              inputMode={activeEdit === "phone" ? "tel" : undefined}
+              autoComplete={activeEdit === "name" ? "name" : "tel"}
+              aria-describedby="inline-profile-hint"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={activeEdit === "name" ? "Nama sesuai identitas" : "08xxxxxxxxxx"}
+              className="mt-2.5 min-h-12 w-full rounded-xl border border-border/80 bg-background px-3.5 text-base font-medium text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={closeInlineEditor}
+              disabled={profileMutation.isPending}
+              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl border border-border/80 bg-card/85 px-5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={profileMutation.isPending}
+              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white dark:text-black"
+            >
+              {profileMutation.isPending ? "Menyimpan..." : "Simpan perubahan"}
+            </button>
+          </div>
+        </form>
+      ) : activeEdit === "password" ? (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!currentPassword) return toast.error("Masukkan kata sandi saat ini.");
+            if (password.length < 8) return toast.error("Kata sandi minimal 8 karakter.");
+            if (password !== confirm) return toast.error("Konfirmasi kata sandi tidak sama.");
+            passwordMutation.mutate();
+          }}
+        >
+          <div className="teras-ios-glass-card divide-y divide-border/55 overflow-hidden">
+            <div className="px-4 py-3.5 sm:px-5">
+              <label
+                htmlFor="current-password"
+                className="block text-xs font-semibold text-muted-foreground"
+              >
+                Kata sandi saat ini
+              </label>
+              <div className="relative mt-1.5">
+                <input
                   id="current-password"
-                  type="password"
-                  className="min-h-11"
+                  type={showCurrentPw ? "text" : "password"}
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   autoComplete="current-password"
                   required
+                  className="min-h-12 w-full rounded-xl border border-border/80 bg-background pl-3.5 pr-12 text-base text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
+                <button
+                  type="button"
+                  aria-pressed={showCurrentPw}
+                  aria-label={showCurrentPw ? "Sembunyikan kata sandi saat ini" : "Tampilkan kata sandi saat ini"}
+                  onClick={() => setShowCurrentPw((v) => !v)}
+                  className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {showCurrentPw ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-password">Kata sandi baru</Label>
-                <Input
+            </div>
+
+            <div className="px-4 py-3.5 sm:px-5">
+              <label
+                htmlFor="new-password"
+                className="block text-xs font-semibold text-muted-foreground"
+              >
+                Kata sandi baru
+              </label>
+              <p id="new-pw-hint" className="mt-0.5 text-[11.5px] text-muted-foreground">
+                Minimal 8 karakter. Sesi login di perangkat lain akan otomatis keluar.
+              </p>
+              <div className="relative mt-1.5">
+                <input
                   id="new-password"
-                  type="password"
-                  className="min-h-11"
+                  type={showNewPw ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="new-password"
+                  minLength={8}
+                  aria-describedby="new-pw-hint"
                   required
+                  className="min-h-12 w-full rounded-xl border border-border/80 bg-background pl-3.5 pr-12 text-base text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
+                <button
+                  type="button"
+                  aria-pressed={showNewPw}
+                  aria-label={showNewPw ? "Sembunyikan kata sandi baru" : "Tampilkan kata sandi baru"}
+                  onClick={() => setShowNewPw((v) => !v)}
+                  className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {showNewPw ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="confirm-password">Ulangi kata sandi</Label>
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  className="min-h-11"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                />
-              </div>
-              <Button
-                type="submit"
-                className="min-h-11 w-full"
-                disabled={passwordMutation.isPending}
+            </div>
+
+            <div className="px-4 py-3.5 sm:px-5">
+              <label
+                htmlFor="confirm-password"
+                className="block text-xs font-semibold text-muted-foreground"
               >
-                {passwordMutation.isPending ? "Memperbarui…" : "Perbarui kata sandi"}
-              </Button>
-            </form>
-          ) : editing ? (
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                profileMutation.mutate(editing === "name" ? { fullName: draft } : { phone: draft });
-              }}
+                Ulangi kata sandi baru
+              </label>
+              <input
+                id="confirm-password"
+                type={showNewPw ? "text" : "password"}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                autoComplete="new-password"
+                minLength={8}
+                required
+                className="mt-1.5 min-h-12 w-full rounded-xl border border-border/80 bg-background px-3.5 text-base text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={closeInlineEditor}
+              disabled={passwordMutation.isPending}
+              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl border border-border/80 bg-card/85 px-5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <SheetHeader className="text-left">
-                <SheetTitle>{editing === "name" ? "Nama lengkap" : "Nomor WhatsApp"}</SheetTitle>
-                <SheetDescription>
-                  {editing === "name"
-                    ? "Nama yang tampil di pesanan dan chat."
-                    : "Dipakai tim dan penjual untuk menghubungi soal pesanan."}
-                </SheetDescription>
-              </SheetHeader>
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-field" className="sr-only">
-                  {editing === "name" ? "Nama lengkap" : "Nomor WhatsApp"}
-                </Label>
-                <Input
-                  id="profile-field"
-                  autoFocus
-                  className="min-h-11"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder={editing === "name" ? "Nama sesuai identitas" : "08xxxxxxxxxx"}
-                  inputMode={editing === "phone" ? "tel" : undefined}
-                  autoComplete={editing === "name" ? "name" : "tel"}
-                  maxLength={editing === "name" ? 120 : 20}
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={passwordMutation.isPending}
+              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white dark:text-black"
+            >
+              {passwordMutation.isPending ? "Memperbarui..." : "Perbarui kata sandi"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        /* Tampilan utama Pengaturan bergaya Teras x Apple iOS Settings Frosted Glass */
+        <>
+          {/* Kartu Identitas Teras bergaya Apple Account di iPhone Settings */}
+          <section aria-labelledby="teras-profile-card-heading" className="teras-ios-glass-card overflow-hidden">
+            {isRenderableImageUrl(banner) ? (
+              <div className="h-24 w-full overflow-hidden border-b border-border/55 bg-surface sm:h-28">
+                <img
+                  src={banner}
+                  alt=""
+                  className="size-full object-cover object-center"
+                  referrerPolicy="no-referrer"
                 />
               </div>
-              <Button
-                type="submit"
-                className="min-h-11 w-full"
-                disabled={profileMutation.isPending}
+            ) : null}
+
+            <div className="p-4 sm:p-5">
+              {creator ? (
+                <div className="flex items-center gap-3.5">
+                  <AuthorAvatar
+                    displayName={creator.displayName}
+                    avatarUrl={creator.avatarUrl}
+                    size="lg"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h2
+                      id="teras-profile-card-heading"
+                      className="truncate font-display text-[17px] font-bold leading-snug tracking-[-0.02em] text-foreground"
+                    >
+                      {creator.displayName}
+                    </h2>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-[13px] font-medium text-muted-foreground">
+                        @{creator.handle}
+                      </span>
+                      <span className="inline-flex items-center rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground dark:bg-white/[0.08]">
+                        teras
+                      </span>
+                    </div>
+                    {creator.bio ? (
+                      <p className="mt-1 line-clamp-1 text-xs text-muted-foreground/90">
+                        {creator.bio}
+                      </p>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    data-profile-editor-trigger
+                    onClick={() => openInlineEditor("profil")}
+                    disabled={creatorQ.isPending}
+                    className="ios-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-foreground/[0.05] px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.09] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.08] dark:hover:bg-white/[0.13]"
+                  >
+                    <Pencil className="size-3.5" aria-hidden="true" />
+                    <span>Edit profil</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 id="teras-profile-card-heading" className="text-sm font-semibold text-foreground">
+                      Profil Teras
+                    </h2>
+                    <p role="status" className="mt-0.5 text-xs text-muted-foreground">
+                      {socialQ.isPending
+                        ? "Memuat profil Teras..."
+                        : "Profil Teras belum dapat dimuat."}
+                    </p>
+                  </div>
+                  {!socialQ.isPending ? (
+                    <button
+                      type="button"
+                      onClick={() => void socialQ.refetch()}
+                      className="ios-press inline-flex min-h-10 items-center rounded-full border border-border/80 px-3.5 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Coba lagi
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-border/55 border-t border-border/55 bg-foreground/[0.018] dark:bg-white/[0.02]">
+              <Link
+                to="/dashboard/profil"
+                className="ios-press flex min-h-11 items-center justify-between gap-2 px-4 text-xs font-semibold text-foreground/85 transition-colors hover:bg-foreground/[0.03] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                {profileMutation.isPending ? "Menyimpan…" : "Simpan"}
-              </Button>
-            </form>
+                <span className="truncate">Lihat profil Teras</span>
+                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/dashboard/saldo"
+                className="ios-press flex min-h-11 items-center justify-between gap-2 px-4 text-xs font-semibold text-foreground/85 transition-colors hover:bg-foreground/[0.03] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <span className="truncate tabular-nums">
+                  {credit ? formatRupiah(credit.balance ?? 0) : "Saldo Ebrystore"}
+                </span>
+                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+            </div>
+          </section>
+
+          <SettingsGroup id="privacy-heading" label="Privasi Teras">
+            <ThreadsOnlineSetting />
+          </SettingsGroup>
+
+          {isPending ? <CardSkeleton rows={3} /> : null}
+          {error ? <ErrorState onRetry={() => refetch()} /> : null}
+
+          {data ? (
+            <>
+              <SettingsGroup id="info-heading" label="Akun Ebrystore">
+                <ul>
+                  <InfoRow
+                    icon={UserRound}
+                    label="Nama untuk transaksi"
+                    value={fullName}
+                    placeholder="Tambahkan nama"
+                    onEdit={() => openInlineEditor("name")}
+                  />
+                  <InfoRow
+                    icon={Phone}
+                    label="Nomor WhatsApp"
+                    value={phone}
+                    placeholder="Tambahkan nomor"
+                    onEdit={() => openInlineEditor("phone")}
+                  />
+                  <InfoRow
+                    icon={Mail}
+                    label="Email login"
+                    value={email}
+                    trailing={
+                      <Lock
+                        className="size-4 shrink-0 text-muted-foreground/75"
+                        aria-label="Email login tidak dapat diubah sendiri"
+                      />
+                    }
+                  />
+                </ul>
+              </SettingsGroup>
+
+              <section aria-labelledby="shortcut-heading" className="space-y-2">
+                <div className="flex items-center justify-between gap-3 px-2">
+                  <h2
+                    id="shortcut-heading"
+                    className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/85"
+                  >
+                    Aktivitas saya
+                  </h2>
+                  <Link
+                    to="/dashboard"
+                    className="inline-flex min-h-9 items-center gap-0.5 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Beranda Teras
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+                <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {shortcuts.map((s) => (
+                    <li key={s.to} className="min-w-0">
+                      <Link
+                        to={s.to}
+                        className="teras-ios-glass-card ios-press flex h-full min-h-[82px] flex-col justify-between gap-2.5 p-3.5 transition-colors hover:bg-white/95 dark:hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <IosIconChip icon={s.icon} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13.5px] font-semibold text-foreground">
+                            {s.label}
+                          </span>
+                          {s.meta ? (
+                            <span className="block truncate text-[11px] tabular-nums text-muted-foreground">
+                              {s.meta}
+                            </span>
+                          ) : null}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <SettingsGroup id="security-heading" label="Keamanan & preferensi">
+                <ul>
+                  <MenuRow
+                    icon={KeyRound}
+                    label="Ubah kata sandi"
+                    hint="Minimal 8 karakter yang unik"
+                    onClick={() => openInlineEditor("password")}
+                  />
+                  <li className="border-b border-border/55 last:border-b-0">
+                    <label htmlFor="email-notif" className={cn(IOS_ROW, "cursor-pointer")}>
+                      <IosIconChip icon={BellRing} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-semibold text-foreground">
+                          Email transaksi
+                        </span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          Pembayaran diterima, pesanan selesai, refund
+                        </span>
+                      </span>
+                      <Switch
+                        id="email-notif"
+                        checked={emailNotifications}
+                        disabled={profileMutation.isPending}
+                        onCheckedChange={(v) =>
+                          profileMutation.mutate({ emailNotificationsEnabled: v })
+                        }
+                      />
+                    </label>
+                  </li>
+                  <li className="border-b border-border/55 last:border-b-0">
+                    <label htmlFor="wa-notif" className={cn(IOS_ROW, "cursor-pointer")}>
+                      <IosIconChip icon={Phone} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-semibold text-foreground">
+                          WhatsApp transaksi &amp; produk
+                        </span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          Kirim status bayar dan produk digital ke Nomor WhatsApp
+                        </span>
+                      </span>
+                      <Switch
+                        id="wa-notif"
+                        checked={whatsappNotifications}
+                        disabled={profileMutation.isPending}
+                        onCheckedChange={(v) =>
+                          profileMutation.mutate({ whatsappNotificationsEnabled: v })
+                        }
+                      />
+                    </label>
+                  </li>
+                  <WebPushSettingsItem />
+                  <MenuRow
+                    icon={LifeBuoy}
+                    label="Bantuan"
+                    hint="Panduan dan kontak tim Ebrystore"
+                    to="/bantuan"
+                  />
+                </ul>
+              </SettingsGroup>
+
+              <div className="teras-ios-glass-card overflow-hidden">
+                <ul>
+                  <MenuRow
+                    icon={LogOut}
+                    label="Keluar dari akun"
+                    tone="danger"
+                    onClick={() => void handleSignOut()}
+                    trailing={<span />}
+                  />
+                </ul>
+              </div>
+            </>
           ) : null}
-        </SheetContent>
-      </Sheet>
+        </>
+      )}
     </div>
   );
 }

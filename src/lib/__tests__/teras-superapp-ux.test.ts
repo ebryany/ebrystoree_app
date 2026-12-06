@@ -238,6 +238,25 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     const myProfileRouteSrc = readFileSync("src/routes/_authenticated/dashboard.profil.tsx", "utf8");
     expect(myProductsSrc).toContain('role="tablist"');
     expect(myProductsSrc).toContain("Produk &amp; masa berlaku");
+    const settingsSrc = readFileSync("src/routes/_authenticated/dashboard.pengaturan.tsx", "utf8");
+    const editorSrc = readFileSync("src/components/threads/threads-profile-editor.tsx", "utf8");
+    const onlineSrc = readFileSync("src/components/threads/threads-online.tsx", "utf8");
+
+    // Edit profil & pengaturan memakai tampilan inline iOS glass tanpa pop-up Dialog/Sheet dan bebas teks "Threads"
+    expect(editorSrc).toContain("TerasProfileEditorInline");
+    expect(editorSrc).not.toContain("<Dialog");
+    expect(editorSrc).not.toContain("Edit profil Threads");
+    expect(onlineSrc).not.toContain("Anggota Threads");
+    expect(onlineSrc).not.toContain("di Threads");
+    expect(profileViewSrc).not.toContain("<ThreadsProfileEditor");
+    expect(profileViewSrc).toContain('search: { edit: "profil" }');
+    expect(settingsSrc).toContain("TerasProfileEditorInline");
+    expect(settingsSrc).toContain("teras-ios-glass-card");
+    expect(settingsSrc).toContain("teras-ios-glass-bar");
+    expect(settingsSrc).not.toContain("<Sheet");
+    expect(settingsSrc).not.toContain("<Dialog");
+    expect(settingsSrc).not.toContain("ebry-saas-hero-wash");
+
     for (const src of [
       utilityStripSrc,
       etalaseShelfSrc,
@@ -259,6 +278,8 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       myProfileRouteSrc,
       myProductsSrc,
       notifPageSrc,
+      settingsSrc,
+      editorSrc,
     ]) {
       expect(src).not.toContain("\u2014");
     }

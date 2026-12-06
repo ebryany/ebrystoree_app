@@ -93,7 +93,7 @@ function renderShareCardToCanvas(
   ctx.textAlign = "left";
   ctx.fillStyle = "#F4F8F7";
   ctx.font = "700 28px system-ui, -apple-system, sans-serif";
-  ctx.fillText("EBRYSTORE THREADS", 154, 107);
+  ctx.fillText("EBRYSTORE TERAS", 154, 107);
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#8BB2AA";

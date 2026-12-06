@@ -2,6 +2,22 @@
 
 ## Belum dirilis
 
+### Edit Profil Teras Inline Tanpa Pop-up, Pembersihan Label Threads, & Redesain Pengaturan Gaya Teras x iOS Glass
+
+- **Edit Profil Inline Tanpa Pop-up & Pembersihan Sisa Teks "Threads" ([threads-profile-editor.tsx](src/components/threads/threads-profile-editor.tsx), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [threads-online.tsx](src/components/threads/threads-online.tsx), [thread-share-card.tsx](src/components/threads/thread-share-card.tsx))**:
+  - Mengganti modal `<Dialog>` `ThreadsProfileEditor` (yang sebelumnya bertajuk `"Edit profil Threads"`) menjadi komponen inline `TerasProfileEditorInline` langsung di dalam halaman Pengaturan (`/dashboard/pengaturan?edit=profil`) tanpa pop-up, lengkap dengan pemilih foto profil & sampul, kontrol 16px anti-zoom iOS, penghitung karakter, dan umpan balik validasi pasca-interaksi (`:user-invalid`).
+  - Mempertahankan desain visual halaman Profil Teras yang sudah disukai pengguna (`threads-profile-view.tsx`), dan mengarahkan seluruh pemicu edit (`Edit profil`, tombol kamera avatar, tambah bio, ganti sampul) ke editor inline `/dashboard/pengaturan?edit=profil`.
+  - Membersihkan sisa teks merek `"Threads"` yang masih terlihat pengguna menjadi `"Teras"` di pengaturan status aktif (`threads-online.tsx`) dan watermark kartu bagikan (`thread-share-card.tsx`: `"EBRYSTORE TERAS"`).
+- **Redesain Halaman Pengaturan Pengguna Bergaya Teras x iOS Frosted Glass ([dashboard.pengaturan.tsx](src/routes/_authenticated/dashboard.pengaturan.tsx), [web-push-panel.tsx](src/components/ebry/web-push-panel.tsx), [styles.css](src/styles.css), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
+  - Menghapus seluruh pop-up `<Sheet>` dan modal edit di `/dashboard/pengaturan`; penyuntingan **Profil Teras**, **Nama Transaksi**, **Nomor WhatsApp**, dan **Ubah Kata Sandi** (dengan tombol lihat/sembunyikan sandi `aria-pressed`) berjalan inline bergaya push-view iOS dengan bilah atas sticky frosted glass (`.teras-ios-glass-bar`) dan tombol kembali kontekstual.
+  - Menerapkan kartu grup inset bergaya iPhone Settings dengan efek frosted glass monokrom bersih (`.teras-ios-glass-card`, specular edge halus, fallback `@supports not (backdrop-filter)`), ikon squircle monokrom, dan bebas gradien/efek AI slop (`ebry-saas-hero-wash` dihapus).
+  - Menambahkan uji regresi di `teras-superapp-ux.test.ts` untuk memastikan tidak ada `<Dialog>`, `<Sheet>`, gradien AI slop, maupun teks `"Threads"` di editor/pengaturan Teras.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 7 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `4/4` suite, `47/47` tes lulus (`teras-superapp-ux.test.ts` `8/8`, `web-push-pwa.test.ts` `6/6`, `social-threads.test.ts` `20/20`, `notifications-separation.test.ts` `13/13`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-17`, tanpa migrasi SQL baru).
+
 ### Redesain Pop-up Notifikasi Admin & Toast Live Bergaya SaaS Modern
 
 - **Pop-up Pengumuman Admin Gaya SaaS 2026 & Pratinjau WYSIWYG ([announcement-popup.tsx](src/components/ebry/announcement-popup.tsx), [admin/notifikasi.tsx](src/routes/_authenticated/admin/notifikasi.tsx), [seller.tsx](src/routes/_authenticated/seller.tsx))**:

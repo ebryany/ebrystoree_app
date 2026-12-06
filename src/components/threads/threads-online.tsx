@@ -258,14 +258,14 @@ export function ThreadsOnlineSetting() {
   if (!context) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5">
       <div className="min-w-0 basis-48 flex-1">
         <label htmlFor={switchId} className="text-sm font-semibold text-foreground">
           Tampilkan status Online
         </label>
         <p id={descId} className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-          Anggota Threads yang login akan melihat lingkaran hijau di foto profilmu saat kamu aktif
-          di Threads.
+          Anggota Teras yang masuk akan melihat indikator hijau di foto profil Anda saat aktif di
+          Teras.
         </p>
       </div>
       {context.preferenceError ? (

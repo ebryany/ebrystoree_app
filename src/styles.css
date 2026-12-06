@@ -1519,6 +1519,51 @@ dialog.teras-sheet-dialog[open]::backdrop {
   background-color: #0a0a0a;
 }
 
+/* Permukaan iOS / iPhone Liquid Glass monokrom untuk Pengaturan Teras (tanpa gradien neon AI) */
+.teras-ios-glass-card {
+  border-radius: 1.375rem;
+  border: 1px solid oklch(0.2 0.01 205 / 9%);
+  background-color: oklch(1 0 0 / 82%);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 72%),
+    0 1px 2px oklch(0.15 0.01 205 / 4%),
+    0 10px 28px -18px oklch(0.15 0.01 205 / 14%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+.dark .teras-ios-glass-card {
+  border-color: oklch(1 0 0 / 10%);
+  background-color: oklch(0.19 0.012 205 / 76%);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 8%),
+    0 1px 2px oklch(0 0 0 / 28%),
+    0 12px 32px -18px oklch(0 0 0 / 50%);
+}
+
+.teras-ios-glass-bar {
+  background-color: oklch(0.99 0.002 95 / 80%);
+  border-bottom: 1px solid oklch(0.2 0.01 205 / 7%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.dark .teras-ios-glass-bar {
+  background-color: oklch(0.12 0.008 205 / 80%);
+  border-bottom-color: oklch(1 0 0 / 8%);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .teras-ios-glass-card,
+  .teras-ios-glass-bar {
+    background-color: color-mix(in oklab, var(--card) 97%, transparent);
+  }
+}
+
+.teras-ios-glass-card :is(input, textarea):user-invalid {
+  border-color: var(--color-destructive);
+}
+
 /* Horizontal avatar rail soft right-edge fade hinting scrollability */
 .teras-avatar-rail {
   mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);

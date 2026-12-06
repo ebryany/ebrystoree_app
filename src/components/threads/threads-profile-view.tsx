@@ -60,7 +60,6 @@ import { ThreadImageLightbox } from "./thread-lightbox";
 import { ThreadShareModal } from "./thread-share-card";
 import { SocialCustomBadgeChips, SocialVerificationBadge } from "./social-verification-badge";
 import { SocialVerificationRequestDialog } from "./social-verification-request-dialog";
-import { ThreadsProfileEditor } from "./threads-profile-editor";
 
 type ProfileTab = "threads" | "replies" | "reels" | "catalog" | "bookmarks";
 
@@ -95,7 +94,6 @@ export function ThreadsProfileView({
   const [tab, setTab] = useState<ProfileTab>("threads");
   const [isFollowed, setIsFollowed] = useState(creator.isFollowedByMe);
   const [followersCount, setFollowersCount] = useState(creator.followersCount);
-  const [editOpen, setEditOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [topupOpen, setTopupOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -461,6 +459,10 @@ export function ThreadsProfileView({
   const activeOrders = summaryQ.data?.activeOrders ?? 0;
   const pendingOrderDisplay = awaitingOrders > 0 ? awaitingOrders : activeOrders;
 
+  function openInlineProfileEditor() {
+    void navigate({ to: "/dashboard/pengaturan", search: { edit: "profil" } });
+  }
+
   const avatarNode = creator.isSelf ? (
     <button
       type="button"
@@ -469,7 +471,7 @@ export function ThreadsProfileView({
         "ios-press relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         banner && "z-10 ring-4 ring-white dark:ring-[#0a0a0a]",
       )}
-      onClick={() => setEditOpen(true)}
+      onClick={openInlineProfileEditor}
     >
       <AuthorAvatar
         authorId={creator.id}
@@ -595,7 +597,7 @@ export function ThreadsProfileView({
             {creator.isSelf ? (
               <button
                 type="button"
-                onClick={() => setEditOpen(true)}
+                onClick={openInlineProfileEditor}
                 className="ios-press absolute right-3 top-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-black/60 px-3 text-xs font-semibold text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ImagePlus className="size-3.5" aria-hidden="true" />
@@ -629,7 +631,7 @@ export function ThreadsProfileView({
           ) : creator.isSelf ? (
             <button
               type="button"
-              onClick={() => setEditOpen(true)}
+              onClick={openInlineProfileEditor}
               className="mt-3 inline-flex min-h-9 items-center rounded-lg text-left text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               + Tambahkan bio singkat profil Anda
@@ -674,7 +676,7 @@ export function ThreadsProfileView({
               <>
                 <button
                   type="button"
-                  onClick={() => setEditOpen(true)}
+                  onClick={openInlineProfileEditor}
                   className="ios-press inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-border/80 bg-transparent px-2.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:px-3.5 sm:text-[13.5px]"
                 >
                   Edit profil
@@ -1015,12 +1017,9 @@ export function ThreadsProfileView({
         )}
       </div>
 
-      {/* Edit Profile & Verification Request Modals (own profile) */}
+      {/* Verification Request Dialog (own profile) */}
       {creator.isSelf ? (
-        <>
-          <ThreadsProfileEditor open={editOpen} onOpenChange={setEditOpen} creator={creator} />
-          <SocialVerificationRequestDialog open={verifyOpen} onOpenChange={setVerifyOpen} />
-        </>
+        <SocialVerificationRequestDialog open={verifyOpen} onOpenChange={setVerifyOpen} />
       ) : null}
 
       {/* Topup Bottom Sheet (own profile) */}
