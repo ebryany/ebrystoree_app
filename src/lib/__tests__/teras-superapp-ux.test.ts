@@ -177,6 +177,10 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(profileViewSrc).not.toContain("bg-sky-50/85");
     expect(profileViewSrc).not.toContain("ebry-saas-hero-wash");
     expect(profileViewSrc).toContain('layoutId="teras-profile-active-tab-line"');
+    // Header profil modern: tanpa pil ganda "Terverifikasi" di baris atas; @handle rapat di bawah nama + Settings sejajar tombol aksi
+    expect(profileViewSrc).not.toContain('? "Terverifikasi" : "Verifikasi"');
+    expect(profileViewSrc).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]");
+    expect(profileViewSrc).toContain("identityLockup");
     expect(activeStripSrc).toContain("xl:hidden");
     expect(activeStripSrc).not.toContain("ring-2 ring-primary/45");
   });

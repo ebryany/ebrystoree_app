@@ -467,7 +467,7 @@ export function ThreadsProfileView({
       aria-label="Edit foto profil"
       className={cn(
         "ios-press relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        banner && "ring-4 ring-white dark:ring-[#0a0a0a]",
+        banner && "z-10 ring-4 ring-white dark:ring-[#0a0a0a]",
       )}
       onClick={() => setEditOpen(true)}
     >
@@ -477,15 +477,15 @@ export function ThreadsProfileView({
         avatarUrl={creator.avatarUrl}
         size="profile"
       />
-      <span className="absolute bottom-0 right-0 grid size-7 place-items-center rounded-full border-2 border-white bg-foreground text-background dark:border-[#0a0a0a]">
-        <Pencil className="size-3.5" aria-hidden="true" />
+      <span className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full border-2 border-white bg-foreground/95 text-background shadow-xs dark:border-[#0a0a0a] sm:size-7">
+        <Pencil className="size-3 sm:size-3.5" aria-hidden="true" />
       </span>
     </button>
   ) : (
     <span
       className={cn(
-        "shrink-0 rounded-full",
-        banner && "ring-4 ring-white dark:ring-[#0a0a0a]",
+        "relative shrink-0 rounded-full",
+        banner && "z-10 ring-4 ring-white dark:ring-[#0a0a0a]",
       )}
     >
       <AuthorAvatar
@@ -495,6 +495,77 @@ export function ThreadsProfileView({
         size="profile"
       />
     </span>
+  );
+
+  const identityLockup = (
+    <div className="min-w-0 flex-1 pt-0.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <h1 className="break-words font-display text-[23px] font-bold leading-[1.18] tracking-[-0.03em] text-foreground [text-wrap:balance] sm:text-[26px]">
+          {creator.displayName}
+        </h1>
+        {isVerifiedTier ? (
+          creator.isSelf ? (
+            <button
+              type="button"
+              onClick={() => setVerifyOpen(true)}
+              aria-label="Status verifikasi akun"
+              title="Lihat status verifikasi akun"
+              className="ios-press inline-flex size-7 items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <SocialVerificationBadge
+                tier={creator.verificationTier}
+                label={creator.verificationLabel}
+                size="lg"
+              />
+            </button>
+          ) : (
+            <SocialVerificationBadge
+              tier={creator.verificationTier}
+              label={creator.verificationLabel}
+              size="lg"
+            />
+          )
+        ) : creator.verifiedStore ? (
+          <BadgeCheck
+            className="size-5 shrink-0 text-primary"
+            aria-label="Kreator dan toko terverifikasi"
+          />
+        ) : null}
+      </div>
+
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <span className="max-w-full truncate text-[14.5px] font-medium text-foreground/80">
+          @{creator.handle}
+        </span>
+        <span className="inline-flex items-center rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:bg-white/[0.08]">
+          teras
+        </span>
+        {creator.isSelf && !isVerifiedTier ? (
+          <button
+            type="button"
+            onClick={() => setVerifyOpen(true)}
+            aria-label="Ajukan verifikasi akun"
+            className="ios-press inline-flex items-center gap-1 rounded-full border border-border/75 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BadgeCheck className="size-3 shrink-0" aria-hidden="true" />
+            <span>Verifikasi</span>
+          </button>
+        ) : null}
+      </div>
+
+      {creator.verificationTier === "ebrystore_official" ||
+      creator.verificationTier === "official_brand" ? (
+        <div className="mt-2">
+          <SocialVerificationBadge
+            tier={creator.verificationTier}
+            label={creator.verificationLabel}
+            size="xs"
+            showLabel
+          />
+        </div>
+      ) : null}
+      <SocialCustomBadgeChips badges={creator.customBadges} className="mt-2" />
+    </div>
   );
 
   return (
@@ -536,146 +607,16 @@ export function ThreadsProfileView({
 
         {/* Header Profil Editorial (Meta Threads signature split di desktop & mobile Android) */}
         <header className="px-4 pb-5 sm:px-6">
-          {/* Baris utilitas pemilik saat tanpa banner */}
-          {creator.isSelf && !banner ? (
-            <div className="flex items-center justify-between gap-2 pt-3.5 sm:pt-4">
-              <span className="text-xs font-medium text-muted-foreground">@{creator.handle}</span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setVerifyOpen(true)}
-                  aria-label={isVerifiedTier ? "Status verifikasi akun" : "Ajukan verifikasi akun"}
-                  className="ios-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/75 bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
-                >
-                  <BadgeCheck
-                    className={cn(
-                      "size-4 shrink-0",
-                      isVerifiedTier ? "text-sky-500" : "text-muted-foreground",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span>{isVerifiedTier ? "Terverifikasi" : "Verifikasi"}</span>
-                </button>
-                <Link
-                  to="/dashboard/pengaturan"
-                  aria-label="Pengaturan akun"
-                  className="ios-press grid size-11 place-items-center rounded-xl border border-border/75 bg-transparent text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
-                >
-                  <Settings className="size-4" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          ) : null}
-
           {banner ? (
             <>
               <div className="-mt-10 flex items-end justify-between gap-4 sm:-mt-11">
                 {avatarNode}
-                {creator.isSelf ? (
-                  <div className="flex items-center gap-1.5 pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setVerifyOpen(true)}
-                      aria-label={
-                        isVerifiedTier ? "Status verifikasi akun" : "Ajukan verifikasi akun"
-                      }
-                      className="ios-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/75 bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
-                    >
-                      <BadgeCheck
-                        className={cn(
-                          "size-4 shrink-0",
-                          isVerifiedTier ? "text-sky-500" : "text-muted-foreground",
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span className="hidden sm:inline">
-                        {isVerifiedTier ? "Terverifikasi" : "Verifikasi"}
-                      </span>
-                    </button>
-                    <Link
-                      to="/dashboard/pengaturan"
-                      aria-label="Pengaturan akun"
-                      className="ios-press grid size-11 place-items-center rounded-xl border border-border/75 bg-transparent text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
-                    >
-                      <Settings className="size-4" aria-hidden="true" />
-                    </Link>
-                  </div>
-                ) : null}
               </div>
-
-              <div className="mt-3.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="font-display text-[22px] font-bold leading-tight tracking-[-0.025em] text-foreground [text-wrap:balance] sm:text-[26px]">
-                    {creator.displayName}
-                  </h1>
-                  <SocialVerificationBadge
-                    tier={creator.verificationTier}
-                    label={creator.verificationLabel}
-                    size="lg"
-                  />
-                  {creator.verifiedStore && !isVerifiedTier ? (
-                    <BadgeCheck
-                      className="size-5 shrink-0 text-primary"
-                      aria-label="Kreator dan toko terverifikasi"
-                    />
-                  ) : null}
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="text-[14px] text-muted-foreground">@{creator.handle}</span>
-                  {creator.verificationTier === "ebrystore_official" ||
-                  creator.verificationTier === "official_brand" ? (
-                    <SocialVerificationBadge
-                      tier={creator.verificationTier}
-                      label={creator.verificationLabel}
-                      size="xs"
-                      showLabel
-                    />
-                  ) : null}
-                </div>
-                <SocialCustomBadgeChips badges={creator.customBadges} className="mt-2" />
-              </div>
+              <div className="mt-3.5">{identityLockup}</div>
             </>
           ) : (
-            <div
-              className={cn(
-                "flex items-start justify-between gap-4",
-                creator.isSelf ? "mt-3" : "pt-5 sm:pt-6",
-              )}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="font-display text-[22px] font-bold leading-tight tracking-[-0.025em] text-foreground [text-wrap:balance] sm:text-[26px]">
-                    {creator.displayName}
-                  </h1>
-                  <SocialVerificationBadge
-                    tier={creator.verificationTier}
-                    label={creator.verificationLabel}
-                    size="lg"
-                  />
-                  {creator.verifiedStore && !isVerifiedTier ? (
-                    <BadgeCheck
-                      className="size-5 shrink-0 text-primary"
-                      aria-label="Kreator dan toko terverifikasi"
-                    />
-                  ) : null}
-                </div>
-                {!creator.isSelf ? (
-                  <p className="mt-0.5 text-[14px] text-muted-foreground">@{creator.handle}</p>
-                ) : null}
-                {creator.verificationTier === "ebrystore_official" ||
-                creator.verificationTier === "official_brand" ? (
-                  <div className="mt-1.5">
-                    <SocialVerificationBadge
-                      tier={creator.verificationTier}
-                      label={creator.verificationLabel}
-                      size="xs"
-                      showLabel
-                    />
-                  </div>
-                ) : null}
-                <SocialCustomBadgeChips badges={creator.customBadges} className="mt-2" />
-              </div>
-
+            <div className="flex items-start justify-between gap-4 pt-5 sm:pt-6">
+              {identityLockup}
               {avatarNode}
             </div>
           )}
@@ -689,14 +630,14 @@ export function ThreadsProfileView({
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="mt-3 inline-flex min-h-9 items-center text-left text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+              className="mt-3 inline-flex min-h-9 items-center rounded-lg text-left text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               + Tambahkan bio singkat profil Anda
             </button>
           ) : null}
 
           {/* Statistik pengikut & tautan toko */}
-          <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-muted-foreground">
             <span className="tabular-nums">
               <strong className="font-semibold text-foreground">{followersCount}</strong> pengikut
             </span>
@@ -720,21 +661,28 @@ export function ThreadsProfileView({
             ) : null}
           </div>
 
-          {/* 2 Tombol Aksi Seimbang (min-h-11 penuh di Android mobile, rounded-xl crisp) */}
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
+          {/* Baris Aksi Utama (Edit profil + Bagikan profil + Pengaturan sejajar rapi) */}
+          <div
+            className={cn(
+              "mt-4 grid gap-2",
+              creator.isSelf
+                ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                : "grid-cols-2 gap-2.5",
+            )}
+          >
             {creator.isSelf ? (
               <>
                 <button
                   type="button"
                   onClick={() => setEditOpen(true)}
-                  className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl border border-border/80 bg-transparent px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
+                  className="ios-press inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-border/80 bg-transparent px-2.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:px-3.5 sm:text-[13.5px]"
                 >
                   Edit profil
                 </button>
                 <button
                   type="button"
                   onClick={handleShareProfile}
-                  className="ios-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-transparent px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
+                  className="ios-press inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-border/80 bg-transparent px-2.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:px-3.5 sm:text-[13.5px]"
                 >
                   {copiedBio ? (
                     <>
@@ -748,6 +696,14 @@ export function ThreadsProfileView({
                     </>
                   )}
                 </button>
+                <Link
+                  to="/dashboard/pengaturan"
+                  aria-label="Pengaturan akun"
+                  title="Pengaturan akun"
+                  className="ios-press grid size-11 shrink-0 place-items-center rounded-xl border border-border/80 bg-transparent text-foreground/80 transition-colors hover:bg-foreground/[0.045] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-10"
+                >
+                  <Settings className="size-[18px]" aria-hidden="true" />
+                </Link>
               </>
             ) : (
               <>

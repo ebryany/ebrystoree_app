@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Redesain Header Profil Teras Standar Media Sosial Modern
+
+- **Hierarki Identitas & Baris Aksi Profil ([threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
+  - Menghapus baris utilitas atas yang redundan (`@handle` terpisah, pil ganda `Terverifikasi`, dan tombol pengaturan mengambang di atas avatar) lalu menggantinya dengan blok identitas terpadu (`identityLockup`) untuk mode tanpa banner maupun dengan banner: `<h1>` nama tampilan dengan centang verifikasi tunggal (dapat diklik pemilik terverifikasi untuk membuka dialog status verifikasi), diikuti `@handle`, pil mikro `teras`, dan tombol ringkas `Verifikasi` khusus pemilik yang belum terverifikasi.
+  - Menyatukan tombol Pengaturan akun (`/dashboard/pengaturan`) sejajar dengan tombol `Edit profil` dan `Bagikan profil` di baris aksi utama (`grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]`), menyempurnakan proporsi lencana pensil edit avatar, `z-10` avatar pada mode banner, proteksi overflow layar sempit (`break-words`, `max-w-full truncate`, `whitespace-nowrap`), serta tipografi progresif `[text-wrap:balance]` pada nama dan `[text-wrap:pretty]` pada bio.
+  - Menambahkan uji kontrak regresi header profil modern pada `teras-superapp-ux.test.ts`.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 2 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`); Vitest (`teras-superapp-ux.test.ts` `8/8`, `social-threads.test.ts` `20/20`): `28/28` tes lulus (`VITEST_EXIT=0`).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-09`, tanpa migrasi SQL baru).
+
 ### Perbaikan Verifikasi Koneksi DigitalPedia H2H QRIS (Fallback Read-Only Fail-Closed)
 
 - **Fallback Verifikasi `x-api-key` & Panel Admin ([digitalpedia.server.ts](src/lib/digitalpedia.server.ts), [digitalpedia-admin.functions.ts](src/lib/digitalpedia-admin.functions.ts), [digitalpedia-settings-panel.tsx](src/components/admin/digitalpedia-settings-panel.tsx), [digitalpedia.test.ts](src/lib/__tests__/digitalpedia.test.ts))**:
