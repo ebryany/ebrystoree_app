@@ -137,4 +137,34 @@ describe("Seller finances schema compatibility & reseller-only product gating", 
     expect(threadsRail).toContain("storeResellerEnabled");
     expect(threadsRail).toContain("{storeResellerEnabled ? (");
   });
+
+  it("delivers modern labeled SellerBottomNav, QuickCreateSheet reseller gating, and engaging Seller overview interactions", () => {
+    const bottomNav = readFileSync("src/components/seller/seller-bottom-nav.tsx", "utf8");
+    const layout = readFileSync("src/routes/_authenticated/seller.tsx", "utf8");
+    const overview = readFileSync("src/routes/_authenticated/seller.index.tsx", "utf8");
+    const css = readFileSync("src/styles.css", "utf8");
+
+    expect(bottomNav).toContain("SellerBottomNav");
+    expect(bottomNav).toContain("SellerQuickCreateSheet");
+    expect(bottomNav).toContain("seller-bottom-active-pill");
+    expect(bottomNav).toContain("useReducedMotion");
+    expect(bottomNav).toContain("{isReseller ? (");
+    expect(bottomNav).toContain('to="/seller/produk/reseller"');
+    expect(bottomNav).not.toContain("\u2014");
+    expect(bottomNav.toLowerCase()).not.toContain("lhie");
+
+    expect(layout).toContain("<SellerBottomNav");
+    expect(layout).toContain("<SellerQuickCreateSheet");
+
+    expect(overview).toContain("seller-vault-surface");
+    expect(overview).toContain("toggleHideBalance");
+    expect(overview).toContain("StoreReadinessCard");
+    expect(overview).toContain("seller-trend-range-pill");
+    expect(overview).toContain("Aktivitas pesanan terbaru");
+    expect(overview).toContain("handleCopyStoreLink");
+
+    expect(css).toContain(".seller-bottom-dock");
+    expect(css).toContain(".seller-vault-surface");
+    expect(css).toContain(".seller-interactive-card");
+  });
 });

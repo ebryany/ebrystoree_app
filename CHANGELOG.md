@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Full Redesain Dashboard Seller Interaktif & Bottom Navbar Seller Modern
+
+- **Bottom Navbar Seller Modern & Sheet `+ Jual` Cepat ([seller-bottom-nav.tsx](src/components/seller/seller-bottom-nav.tsx), [seller.tsx](src/routes/_authenticated/seller.tsx), [seller-sidebar.tsx](src/components/seller/seller-sidebar.tsx), [styles.css](src/styles.css))**:
+  - Mengganti pil mengambang lama pada mobile Seller dengan `SellerBottomNav` bergaya dock modern frosted-glass berlabel penuh di bawah 5 tab (`Toko`, `Pesanan`, `Produk`, `Chat`, `Saldo`) tanpa lompatan lebar, lengkap dengan ikon SVG dual-state (outline idle / solid filled aktif), indikator pil geser pegas halus (`layoutId="seller-bottom-active-pill"`, patuh `prefers-reduced-motion`), badge jumlah antrean, dan safe-area inset bawah.
+  - Menambahkan `SellerQuickCreateSheet` yang dipicu tombol `+ Jual` di bilah toko mobile sticky (`seller.tsx`) agar seller dapat menambah Produk Digital Manual, Layanan & Jasa, maupun Tambah Produk Otomatis (khusus reseller aktif) dalam satu sentuhan, serta memperkaya kartu identitas toko dan status aktif pada `SellerSidebar` desktop.
+- **Full Redesain Halaman Utama Dashboard Seller yang Interaktif & Ramah ([seller.index.tsx](src/routes/_authenticated/seller.index.tsx), [seller-trend-chart.tsx](src/components/seller/seller-trend-chart.tsx), [seller-dashboard-finances-and-reseller-gate.test.ts](src/lib/__tests__/seller-dashboard-finances-and-reseller-gate.test.ts))**:
+  - Menambahkan sapaan kontekstual berbasis waktu dan narasi status toko dinamis, tombol 1-ketuk **Salin link toko** serta **Segarkan**, dan kartu jangkar **Saldo siap tarik** bernuansa ink-teal gelap Ebrystore (`seller-vault-surface`, kontras > 11:1 di mode terang & gelap) dengan tombol privasi sembunyikan/tampilkan saldo (`Eye`/`EyeOff`, tersimpan per akun di `sessionStorage`).
+  - Memperkaya 3 kartu metrik interaktif (`Pendapatan dilepas` dengan indikator 7 hari aktif, `Katalog aktif` dengan progress bar rasio tayang, `Reputasi toko` dengan deret 5 bintang visual), menambahkan **Checklist kesiapan toko** interaktif dengan progress bar, filter **Yang perlu dikerjakan** (`Semua` vs `Butuh aksi`), pengalih rentang grafik **7 Hari / 14 Hari / 30 Hari** lengkap dengan sorotan hari tertinggi, serta feed **Aktivitas pesanan terbaru** dari data monitoring real tanpa RPC tambahan.
+- **Verifikasi lokal (6 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 6 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: [seller-dashboard-finances-and-reseller-gate.test.ts](src/lib/__tests__/seller-dashboard-finances-and-reseller-gate.test.ts) `7/7`, `seller-system-design.test.ts` `6/6`, `dashboard-perf-optimizations.test.ts` `8/8`, `use-realtime-refresh.test.ts` `9/9`, `reseller-auto-products.test.ts` `23/23` (`53/53` lulus).
+  - Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-14`, tanpa migrasi SQL baru).
+
 ### Perbaikan Ringkasan Toko Seller, Redesain Dashboard Seller (Mobile & Desktop), & Pembatasan Produk Otomatis Khusus Reseller
 
 - **Perbaikan Error "Ringkasan tidak dapat dimuat." & Kompatibilitas Skema Keuangan Toko ([seller-finances.ts](src/lib/seller-finances.ts), [seller.functions.ts](src/lib/seller.functions.ts), [admin/seller.$id.tsx](src/routes/_authenticated/admin/seller.$id.tsx))**:

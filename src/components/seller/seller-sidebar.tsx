@@ -97,12 +97,12 @@ export function SellerSidebar({
 }) {
   return (
     <div className="flex flex-col">
-      {storeCard ? <div className="border-b border-border/80 pb-4">{storeCard}</div> : null}
+      {storeCard ? <div className="pb-4">{storeCard}</div> : null}
       {canSell ? (
-        <div className="space-y-2 border-b border-border/80 py-3.5">
+        <div className="space-y-2 border-y border-border/75 py-3.5">
           <Link
             to="/seller/produk/baru"
-            className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="ios-press flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <PackagePlus className="size-4" aria-hidden="true" />
             Tambah produk
@@ -110,13 +110,13 @@ export function SellerSidebar({
           {isReseller ? (
             <Link
               to="/seller/produk/reseller"
-              className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-border/90 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="ios-press flex min-h-10 items-center justify-between gap-2 rounded-xl border border-border/90 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Repeat className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="truncate">Produk otomatis</span>
               </span>
-              <span className="shrink-0 rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              <span className="shrink-0 rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-primary">
                 Reseller
               </span>
             </Link>
@@ -126,7 +126,7 @@ export function SellerSidebar({
       <nav aria-label="Navigasi seller" className="space-y-5 py-4">
         {SELLER_NAV_GROUPS.map((g) => (
           <div key={g.label}>
-            <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.11em] text-muted-foreground/85">
+            <p className="px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.11em] text-muted-foreground/80">
               {g.label}
             </p>
             <ul className="mt-1.5 space-y-0.5">
@@ -136,16 +136,17 @@ export function SellerSidebar({
                     to={item.to}
                     activeOptions={{ exact: item.exact ?? false }}
                     className={cn(
-                      "group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors",
+                      "ios-press group flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 text-sm font-medium text-muted-foreground transition-colors",
                       "hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     )}
                     activeProps={{
-                      className: "bg-surface-selected font-semibold text-foreground",
+                      className:
+                        "bg-primary/[0.09] font-semibold text-foreground dark:bg-primary/[0.15]",
                       "aria-current": "page",
                     }}
                   >
                     <item.icon
-                      className="size-4 shrink-0 text-current opacity-80 group-hover:opacity-100"
+                      className="size-4 shrink-0 text-current opacity-80 group-hover:opacity-100 group-aria-[current=page]:text-primary group-aria-[current=page]:opacity-100"
                       aria-hidden="true"
                       strokeWidth={1.9}
                     />
