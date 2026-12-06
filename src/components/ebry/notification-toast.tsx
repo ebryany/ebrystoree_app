@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ChevronRight, X } from "lucide-react";
 
 import { notificationDomain, notificationTone } from "@/components/ebry/notification-meta";
+import { resolveNotificationToastSlotId } from "@/lib/order-notification-dedup";
 import { cn } from "@/lib/utils";
 
 export type PushNotificationInput = {
@@ -12,6 +13,8 @@ export type PushNotificationInput = {
   message?: string | null;
   type?: string | null;
   relatedType?: string | null;
+  /** Id entitas terkait (mis. order_id) untuk menggabungkan update beruntun pada 1 kartu. */
+  relatedId?: string | null;
   /** Tautan opsional saat kartu ditekan. */
   href?: string;
   /** Label aksi opsional di bagian bawah kartu toast. */
@@ -172,9 +175,15 @@ export function pushNotificationToast({ id: notificationId, ...input }: PushNoti
     return;
   }
 
+  const toastSlotId = resolveNotificationToastSlotId({
+    id: notificationId,
+    relatedType: input.relatedType,
+    relatedId: input.relatedId,
+  });
+
   announceNotification(input.title, input.message, Boolean(input.href));
   toast.custom((id) => <NotificationToastCard id={id} {...input} />, {
-    ...(notificationId ? { id: `notif:${notificationId}` } : {}),
+    ...(toastSlotId ? { id: toastSlotId } : {}),
     duration: 6500,
     className: "!bg-transparent !border-0 !p-0 !shadow-none",
   });

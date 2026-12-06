@@ -19,6 +19,12 @@ import {
   sendWebPushNotification,
   type WebPushVapidConfig,
 } from "../web-push/web-push-client.server";
+import {
+  collapseRedundantOrderNotifications,
+  isSelfInitiatedOrderCreatedNotification,
+  resolvePushCollapseKey,
+  shouldRenotifyPush,
+} from "../../lib/order-notification-dedup";
 
 export type NotificationPushRow = {
   id: string;
@@ -234,6 +240,7 @@ async function sendToUserDevices(
     body: string;
     channelId: string;
     collapseKey?: string;
+    renotify?: boolean;
     data: Record<string, string>;
   },
 ): Promise<{ sent: number; failed: number; skipped: number }> {
@@ -283,6 +290,7 @@ async function sendToUserDevices(
         body: params.body,
         url: resolveWebPushTargetUrl(params.data),
         tag: params.collapseKey,
+        renotify: params.renotify,
         data: params.data,
       });
     } else {
@@ -356,7 +364,11 @@ export async function dispatchSingleNotification(
   const webPushCfg = deps?.webPushCfg !== undefined ? deps.webPushCfg : readWebPushConfig();
   if (!fcmCfg && !webPushCfg) return { configured: false, sent: 0, failed: 0, skipped: 0 };
 
-  if (notif.related_type === "product_inquiry" || notif.type === "product_inquiry") {
+  if (
+    notif.related_type === "product_inquiry" ||
+    notif.type === "product_inquiry" ||
+    isSelfInitiatedOrderCreatedNotification(notif.type)
+  ) {
     return { configured: true, sent: 0, failed: 0, skipped: 1 };
   }
 
@@ -373,7 +385,8 @@ export async function dispatchSingleNotification(
     title: notif.title || "Ebrystore",
     body: notif.message || "Ada pembaruan baru di akun kamu.",
     channelId,
-    collapseKey: notif.related_id ? `${channelId}_${notif.related_id}` : channelId,
+    collapseKey: resolvePushCollapseKey(notif.related_type, notif.related_id, channelId),
+    renotify: shouldRenotifyPush(notif.related_type),
     data: {
       kind: "notification",
       notificationId: notif.id,
@@ -484,6 +497,7 @@ export async function dispatchChatMessagePush(
       body: preview,
       channelId: "ebry_chat",
       collapseKey: `ebry_chat_${inquiry.id}`,
+      renotify: true,
       data: {
         kind: "chat",
         actionStyle: "chat_reply",
@@ -569,7 +583,16 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
   let failed = 0;
   let skipped = 0;
 
-  for (const notif of notifications as NotificationPushRow[]) {
+  const dedupedNotifications = collapseRedundantOrderNotifications(
+    (notifications as NotificationPushRow[]).filter(
+      (n) =>
+        n.related_type !== "product_inquiry" &&
+        n.type !== "product_inquiry" &&
+        !isSelfInitiatedOrderCreatedNotification(n.type),
+    ),
+  );
+
+  for (const notif of dedupedNotifications) {
     const userTokens = tokensByUser.get(notif.recipient_id) ?? [];
     if (userTokens.length === 0) {
       skipped += 1;
@@ -593,7 +616,8 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
       title: notif.title || "Ebrystore",
       body: notif.message || "Ada pembaruan baru di akun kamu.",
       channelId,
-      collapseKey: notif.related_id ? `${channelId}_${notif.related_id}` : channelId,
+      collapseKey: resolvePushCollapseKey(notif.related_type, notif.related_id, channelId),
+      renotify: shouldRenotifyPush(notif.related_type),
       data: {
         kind: notif.related_type === "product_inquiry" ? "chat" : "notification",
         notificationId: notif.id,

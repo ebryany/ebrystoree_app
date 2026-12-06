@@ -172,7 +172,8 @@ function CheckoutProduk() {
     }
 
     setSubmitting(false);
-    toast.success(`Pesanan ${result.order_number} dibuat. Lanjutkan pembayaran.`);
+    // Tanpa toast sukses redundan: halaman langsung pindah ke detail pesanan,
+    // dan bila lunas dengan saldo kartu notifikasi `order.paid` dari server sudah muncul.
     navigate({ to: "/dashboard/pesanan/$id", params: { id: result.order_id } });
   }
 

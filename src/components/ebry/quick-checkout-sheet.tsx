@@ -348,9 +348,8 @@ function QuickCheckoutSheetBody({
         const applied = await applyCreditFn({ data: { orderId: newOrderId } });
         if (!applied.ok) {
           toast.error(applied.error);
-        } else if (applied.settled || Number(applied.amount_due) === 0) {
-          toast.success("Pembayaran saldo berhasil. Produk sedang disiapkan.");
-        } else {
+        } else if (!applied.settled && Number(applied.amount_due) > 0) {
+          // Hanya tampilkan toast saat saldo parsial; saat lunas penuh struk langsung tampil + notifikasi `order.paid` server aktif.
           toast.success(
             `Saldo ${formatRupiah(Number(applied.credit_used))} diterapkan. Lanjutkan sisa tagihan.`,
           );
@@ -377,9 +376,7 @@ function QuickCheckoutSheetBody({
         setErrorMsg(applied.error);
         return;
       }
-      if (applied.settled || Number(applied.amount_due) === 0) {
-        toast.success("Pesanan lunas dengan saldo Ebrystore.");
-      } else {
+      if (!applied.settled && Number(applied.amount_due) > 0) {
         toast.success(`Saldo ${formatRupiah(Number(applied.credit_used))} diterapkan.`);
       }
       await refreshAfterPayment();

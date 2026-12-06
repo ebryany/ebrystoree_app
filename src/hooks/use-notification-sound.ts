@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_KEY = "ebry:notification-sound";
+const SOUND_COOLDOWN_MS = 4000;
+let lastChimeAt = 0;
+
+/** Reset jeda cooldown suara (khusus pengujian unit). */
+export function resetNotificationSoundCooldown() {
+  lastChimeAt = 0;
+}
 
 /** Sintesis nada lonceng lembut memakai Web Audio (tanpa file audio eksternal). */
 function playChime() {
@@ -72,9 +79,9 @@ export function useNotificationSound() {
 
   const play = useCallback(() => {
     if (!enabled) return;
-    if (typeof document !== "undefined" && document.hidden === false) {
-      // tetap bunyikan; sekadar penjelas bahwa suara juga jalan saat tab aktif
-    }
+    const now = Date.now();
+    if (now - lastChimeAt < SOUND_COOLDOWN_MS) return;
+    lastChimeAt = now;
     try {
       playChime();
     } catch {

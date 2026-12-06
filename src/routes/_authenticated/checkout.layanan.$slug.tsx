@@ -294,7 +294,7 @@ function GeneralCheckout({ service: s }: { service: any }) {
       toast.error(result.error);
       return;
     }
-    toast.success(`Pesanan ${result.order_number} dibuat. Lanjutkan pembayaran.`);
+    // Tanpa toast sukses redundan: halaman langsung berpindah ke instruksi pembayaran pesanan.
     navigate({ to: "/dashboard/pesanan/$id", params: { id: result.order_id } });
   }
 
@@ -762,7 +762,7 @@ function AcademicCheckout({ service }: { service: any }) {
       toast.error(result.error);
       return;
     }
-    toast.success(`Pesanan ${result.order_number} dibuat. Lanjutkan pembayaran.`);
+    // Tanpa toast sukses redundan: halaman langsung berpindah ke instruksi pembayaran pesanan.
     navigate({ to: "/dashboard/pesanan/$id", params: { id: result.order_id } });
   }
 

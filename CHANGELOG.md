@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Perbaikan Anti-Spam & Deduplikasi Notifikasi Saat Order Produk
+
+- **Deduplikasi Lintas Lapisan Checkout, Realtime, Inbox, & Push ([order-notification-dedup.ts](src/lib/order-notification-dedup.ts), [notification-bell.tsx](src/components/ebry/notification-bell.tsx), [notification-toast.tsx](src/components/ebry/notification-toast.tsx), [use-notification-sound.ts](src/hooks/use-notification-sound.ts), [notifications.functions.ts](src/lib/notifications.functions.ts), [orders.functions.ts](src/lib/orders.functions.ts), [payment-reconciliation.server.ts](src/lib/payment-reconciliation.server.ts))**:
+  - Menambahkan modul bersama `order-notification-dedup.ts` untuk menyaring popup/lonceng/push self-initiated `order.created` dan `academic.order_created`, menyatukan slot kartu toast per entitas order (`notif:entity:order:<id>`) agar update beruntun (`order.paid` -> `order.digital_ready`) mengganti kartu di tempat alih-alih menumpuk, serta mengkolaps tonggak progres pesanan lama di daftar notifikasi tanpa menyembunyikan peringatan penting (refund, tolak bukti, komplain, saldo masuk, atau notifikasi pihak lain).
+  - Menambahkan jeda cooldown suara lonceng 4 detik (`SOUND_COOLDOWN_MS`) agar event cepat dalam 1 transaksi tidak membunyikan lonceng bertumpuk, serta menandai otomatis `order.created` usang sebagai terbaca saat pesanan lunas lewat `runPostOrderSettlementHooks`.
+- **Pembersihan Toast Ganda Klien & Anti-Spam Push Worker ([checkout.produk.$slug.tsx](src/routes/_authenticated/checkout.produk.$slug.tsx), [checkout.layanan.$slug.tsx](src/routes/_authenticated/checkout.layanan.$slug.tsx), [quick-checkout-sheet.tsx](src/components/ebry/quick-checkout-sheet.tsx), [dashboard.pesanan.$id.tsx](src/routes/_authenticated/dashboard.pesanan.$id.tsx), [qris-payment.tsx](src/components/ebry/qris-payment.tsx), [manual-payment.tsx](src/components/ebry/manual-payment.tsx), [dispatcher.ts](src/services/firebase-push/dispatcher.ts), [web-push-client.server.ts](src/services/web-push/web-push-client.server.ts), [sw.js](public/sw.js), [order-notification-dedup.test.ts](src/lib/__tests__/order-notification-dedup.test.ts))**:
+  - Menghapus `toast.success(...)` ganda di halaman checkout produk/layanan, Quick Checkout lunas saldo, detail pesanan lunas saldo, QRIS lunas, dan unggah bukti manual karena notifikasi realtime server & tampilan struk langsung sudah muncul.
+  - Memperbarui `ebrystore-push-worker` (`dispatchSingleNotification` & sweep `dispatchPendingPushNotifications`) agar melewati `order.created`/`academic.order_created` (dan `product_inquiry` di sweep), menyatukan `collapseKey` order menjadi `order_<id>`, serta mengatur `renotify: false` di `public/sw.js` untuk pembaruan tag order yang sama agar ponsel tidak bergetar berulang kali.
+- **Verifikasi lokal (6 Des 2026)**:
+  - `node --check public/sw.js`: lulus (`0`); ESLint `--quiet`: `0` error di 16 berkas; TypeScript (`tsc --noEmit`): `0` error (`TSC_EXIT=0`).
+  - Vitest: `6/6` suite, `47/47` tes lulus ([order-notification-dedup.test.ts](src/lib/__tests__/order-notification-dedup.test.ts) `6/6`, `notifications-separation.test.ts` `12/12`, `web-push-pwa.test.ts` `6/6`, `firebase-push-and-chat.test.ts` `6/6`, `teras-superapp-ux.test.ts` `8/8`, `use-realtime-refresh.test.ts` `9/9`).
+  - Build: `npm run build:push-worker` (`PUSH_WORKER_BUILD_EXIT=0`, `dist/push-worker/firebase-push-worker.mjs`) & `NITRO_PRESET='node-server' npm run build` (`BUILD_EXIT=0`, `.output/nitro.json`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261206-11` + pembaruan `ebrystore-push-worker`, tanpa migrasi SQL baru).
+
 ### Redesain Rail Navigasi Desktop Teras & Set Ikon Sosial Dual-State
 
 - **Ikon Sosial Dual-State & Pengelompokan Rail ([threads-nav-rail.tsx](src/components/threads/threads-nav-rail.tsx), [dashboard.tsx](src/routes/_authenticated/dashboard.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:

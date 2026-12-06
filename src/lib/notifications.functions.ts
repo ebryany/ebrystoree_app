@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { notificationDomain } from "@/components/ebry/notification-meta";
+import { collapseRedundantOrderNotifications } from "@/lib/order-notification-dedup";
 
 type Ctx = { supabase: any; userId: string };
 
@@ -137,17 +138,19 @@ export const listMyEnrichedNotifications = createServerFn({ method: "GET" })
       };
     }
 
-    const rawRows = (data ?? []) as Array<{
-      id: string;
-      type: string;
-      title: string;
-      message: string;
-      related_type: string | null;
-      related_id: string | null;
-      metadata: unknown;
-      read_at: string | null;
-      created_at: string;
-    }>;
+    const rawRows = collapseRedundantOrderNotifications(
+      (data ?? []) as Array<{
+        id: string;
+        type: string;
+        title: string;
+        message: string;
+        related_type: string | null;
+        related_id: string | null;
+        metadata: unknown;
+        read_at: string | null;
+        created_at: string;
+      }>,
+    );
 
     const orderIds = Array.from(
       new Set(

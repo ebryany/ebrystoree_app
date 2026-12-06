@@ -40,6 +40,7 @@ import {
   type NotificationHref,
 } from "@/components/ebry/notification-meta";
 import { claimNotificationToast, formatUnreadBadge } from "@/lib/admin-seller-notifications";
+import { isSelfInitiatedOrderCreatedNotification } from "@/lib/order-notification-dedup";
 import { pushNotificationToast } from "@/components/ebry/notification-toast";
 import { cn } from "@/lib/utils";
 
@@ -166,6 +167,8 @@ export function NotificationBell({ className }: { className?: string }) {
     enabled: Boolean(user),
     onEvent: (payload) => {
       if (payload.eventType === "INSERT" && payload.new?.title) {
+        // Lewati popup & suara untuk `order.created` yang dipicu klik checkout pengguna sendiri.
+        if (isSelfInitiatedOrderCreatedNotification(payload.new.type)) return;
         setPulse(true);
         window.setTimeout(() => setPulse(false), 1600);
         // Lonceng dipasang lebih dari sekali (header desktop + mobile); hanya
@@ -180,6 +183,7 @@ export function NotificationBell({ className }: { className?: string }) {
           message: payload.new.message,
           type: payload.new.type,
           relatedType: payload.new.related_type,
+          relatedId: payload.new.related_id,
           href: resolved,
           actionLabel: domain === "pesanan" ? "Lihat struk" : "Buka Teras",
         });

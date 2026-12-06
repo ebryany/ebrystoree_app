@@ -246,7 +246,7 @@ export function QrisPayment({
       if (result.message) setNotice(result.message);
       if (result.status === "paid") {
         settled.current = true;
-        toast.success("Pembayaran diterima. Terima kasih!");
+        // Tanpa toast sukses redundan: kartu notifikasi `order.paid` dari server dan panel struk lunas sudah tampil.
         await onPaid();
       } else if (result.status === "failed") {
         settled.current = true;

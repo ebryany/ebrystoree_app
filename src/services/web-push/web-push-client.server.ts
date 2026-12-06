@@ -47,6 +47,7 @@ export type WebPushPayloadInput = {
   body: string;
   url: string;
   tag?: string;
+  renotify?: boolean;
   data?: Record<string, string>;
 };
 
@@ -330,6 +331,7 @@ export async function sendWebPushNotification(
         ? payload.url
         : "/dashboard/notifikasi",
       tag: payload.tag ? payload.tag.slice(0, 64) : "ebrystore",
+      renotify: typeof payload.renotify === "boolean" ? payload.renotify : false,
       data: payload.data ?? {},
     });
     encryptedBody = encryptWebPushPayload(sub, wirePayload);

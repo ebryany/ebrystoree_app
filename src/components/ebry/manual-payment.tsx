@@ -165,7 +165,7 @@ export function ManualPayment({
         },
       });
       if (!result.ok) return setError(result.error);
-      toast.success("Bukti terkirim. Pembayaran menunggu pemeriksaan Finance.");
+      // Tanpa toast sukses redundan: kartu notifikasi `payment.proof_submitted` dari server sudah muncul.
       await onSubmitted();
     } catch {
       setError(

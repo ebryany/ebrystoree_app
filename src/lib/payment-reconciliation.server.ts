@@ -109,6 +109,23 @@ export async function runPostOrderSettlementHooks(opts: {
       orderId = (pay?.order_id as string | null) ?? null;
     }
     if (orderId) {
+      // Tandai notifikasi `order.created` / `academic.order_created` yang sudah usang sebagai terbaca
+      // agar tidak tersisa sebagai badge unread ganda setelah pesanan lunas.
+      try {
+        await supabaseAdmin
+          .from("notifications")
+          .update({ read_at: new Date().toISOString() })
+          .eq("related_type", "order")
+          .eq("related_id", orderId)
+          .in("type", ["order.created", "academic.order_created"])
+          .is("read_at", null);
+      } catch (err) {
+        console.error(
+          "[post-settle] gagal menandai notif order.created usang:",
+          (err as Error)?.message,
+        );
+      }
+
       const { recordServerEvent } = await import("./analytics.server");
       await recordServerEvent({
         event: "payment_success",

@@ -228,13 +228,15 @@ function DetailPesanan() {
     const result = await applyCredit({ data: { orderId: order.id } });
     setApplyingCredit(false);
     if (!result.ok) return toast.error(result.error);
-    toast.success(
-      result.settled || Number(result.amount_due) === 0
-        ? `Pesanan lunas dibayar saldo ${formatRupiah(result.credit_used)}.`
-        : `Saldo terpakai ${formatRupiah(result.credit_used)}. Sisa: ${formatRupiah(result.amount_due)}.`,
-    );
+    const settledNow = Boolean(result.settled || Number(result.amount_due) === 0);
+    // Saat lunas penuh, kartu notifikasi `order.paid` dari server sudah muncul (hindari toast ganda).
+    if (!settledNow) {
+      toast.success(
+        `Saldo terpakai ${formatRupiah(result.credit_used)}. Sisa: ${formatRupiah(result.amount_due)}.`,
+      );
+    }
     await refresh();
-    if (result.settled || Number(result.amount_due) === 0) {
+    if (settledNow) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }

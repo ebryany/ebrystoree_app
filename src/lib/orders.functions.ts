@@ -6,6 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { DigitalReceipt } from "./digital-receipt";
 import { serviceMediaUrl } from "./marketplace-service";
 import { BUYER_ORDER_FILTER_STATUSES } from "./transaction-labels";
+import { collapseRedundantOrderNotifications } from "./order-notification-dedup";
 import { sanitizeSearchTerm } from "./utils";
 
 const tx = () => import("./transaction.server");
@@ -858,7 +859,21 @@ export const listMyNotifications = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) return { items: [], error: "Notifikasi tidak dapat dimuat." as const };
-    return { items: data ?? [], error: null };
+    return {
+      items: collapseRedundantOrderNotifications(
+        (data ?? []) as Array<{
+          id: string;
+          type: string;
+          title: string;
+          message: string;
+          related_type: string | null;
+          related_id: string | null;
+          read_at: string | null;
+          created_at: string;
+        }>,
+      ),
+      error: null,
+    };
   });
 
 export const markNotificationRead = createServerFn({ method: "POST" })

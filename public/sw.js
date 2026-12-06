@@ -43,6 +43,7 @@ self.addEventListener("push", (event) => {
     body: "Ada pembaruan baru di akun Anda.",
     url: "/dashboard/notifikasi",
     tag: "ebrystore-general",
+    renotify: false,
   };
 
   if (event.data) {
@@ -63,6 +64,7 @@ self.addEventListener("push", (event) => {
             typeof parsed.tag === "string" && parsed.tag.trim()
               ? parsed.tag.trim().slice(0, 64)
               : payload.tag,
+          renotify: typeof parsed.renotify === "boolean" ? parsed.renotify : false,
         };
       }
     } catch {
@@ -85,7 +87,7 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: payload.tag,
-      renotify: Boolean(payload.tag),
+      renotify: Boolean(payload.tag && payload.renotify),
       data: { url: targetUrl },
     }),
   );
