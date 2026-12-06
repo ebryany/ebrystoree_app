@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { enforceRateLimit } from "./rate-limit.server";
+import { buildDailySalesTrend, normalizeStoreFinances, type RawStoreFinances } from "./seller-finances";
 import { isRenderableImageUrl } from "./utils";
 
 type Ctx = { supabase: any; userId: string };
@@ -118,7 +119,7 @@ export const getMyStore = createServerFn({ method: "GET" })
     const { data, error } = await (supabaseAdmin as any)
       .from("stores")
       .select(
-        "id, name, slug, description, logo_url, banner_url, banner_position, status, verification_note, suspended_reason, created_at",
+        "id, name, slug, description, logo_url, banner_url, banner_position, status, verification_note, suspended_reason, reseller_enabled, created_at",
       )
       .eq("owner_id", (context as Ctx).userId)
       .maybeSingle();
@@ -522,40 +523,52 @@ export const getSellerSummary = createServerFn({ method: "GET" })
         .is("deleted_at", null),
     ]);
 
-    if (balance.error || !balance.data || products.error || rating.error)
+    if (balance.error || !balance.data || products.error)
       return { summary: null, error: "Ringkasan toko tidak dapat dimuat." };
-    const finances = balance.data as {
-      available_balance: number;
-      held_receipt: number;
-      refund_reserved: number;
-      released_total: number;
-      released_trend: { date: string; total: number }[];
-    };
+    const finances = balance.data as RawStoreFinances;
+    const normalized = normalizeStoreFinances(finances);
     const prods: any[] = products.data ?? [];
+    const ratingData = rating.error
+      ? null
+      : (rating.data as { average?: number; total?: number } | null);
 
-    // Tren penjualan 30 hari terakhir (dari ledger 'sale').
-    const days: { date: string; total: number }[] = [];
+    // Tren penjualan 30 hari terakhir (dari payload RPC jika ada, atau agregasi ledger 'sale').
     const today = new Date();
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today);
-      d.setUTCDate(d.getUTCDate() - i);
-      days.push({ date: d.toISOString().slice(0, 10), total: 0 });
-    }
-    const byDate = new Map(days.map((d) => [d.date, d]));
-    for (const entry of finances.released_trend) {
-      const row = byDate.get(entry.date);
-      if (row) row.total = Number(entry.total);
+    let days: { date: string; total: number }[];
+    if (Array.isArray(finances.released_trend)) {
+      days = buildDailySalesTrend([], today);
+      const byDate = new Map(days.map((d) => [d.date, d]));
+      for (const entry of finances.released_trend) {
+        const key = typeof entry?.date === "string" ? entry.date.slice(0, 10) : "";
+        const row = byDate.get(key);
+        if (row) row.total = Number(entry?.total) || 0;
+      }
+    } else {
+      const start = new Date(today);
+      start.setUTCDate(start.getUTCDate() - 29);
+      const sinceIso = `${start.toISOString().slice(0, 10)}T00:00:00.000Z`;
+      const trendRows = await sb
+        .from("seller_ledger")
+        .select("amount, created_at")
+        .eq("store_id", storeId)
+        .eq("direction", "credit")
+        .eq("source_type", "sale")
+        .gte("created_at", sinceIso);
+      days = buildDailySalesTrend(
+        !trendRows.error && Array.isArray(trendRows.data) ? trendRows.data : [],
+        today,
+      );
     }
 
-    const salesTotal = Number(finances.released_total);
+    const salesTotal = Number(finances.released_total) || normalized.releasedTotal;
 
     return {
       summary: {
-        balance: Number(finances.available_balance),
-        held: Number(finances.held_receipt),
-        reserved: Number(finances.refund_reserved),
-        rating: Number((rating.data as any)?.average ?? 0),
-        ratingCount: Number((rating.data as any)?.total ?? 0),
+        balance: normalized.available,
+        held: normalized.held,
+        reserved: normalized.reserved,
+        rating: Number(ratingData?.average ?? 0) || 0,
+        ratingCount: Number(ratingData?.total ?? 0) || 0,
         productTotal: prods.length,
         productPublished: prods.filter((p) => p.status === "published").length,
         productPending: prods.filter((p) => p.moderation_status === "pending").length,
@@ -669,21 +682,14 @@ export const listSellerLedger = createServerFn({ method: "GET" })
         items: [],
         error: "Saldo toko tidak dapat dimuat.",
       };
-    const finances = balance.data as {
-      available_balance: number;
-      held_receipt: number;
-      held_digital?: number;
-      held_service?: number;
-      refund_reserved: number;
-      released_total: number;
-    };
+    const finances = normalizeStoreFinances(balance.data);
     return {
-      balance: Number(finances.available_balance),
-      held: Number(finances.held_receipt),
-      heldDigital: Number(finances.held_digital ?? 0),
-      heldService: Number(finances.held_service ?? 0),
-      reserved: Number(finances.refund_reserved),
-      releasedTotal: Number(finances.released_total ?? 0),
+      balance: finances.available,
+      held: finances.held,
+      heldDigital: finances.heldDigital,
+      heldService: finances.heldService,
+      reserved: finances.reserved,
+      releasedTotal: finances.releasedTotal,
       items: ledger.data ?? [],
       error: null,
     };

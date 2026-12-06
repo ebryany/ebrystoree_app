@@ -17,7 +17,7 @@ import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatRupiah, priceDetails } from "@/lib/format";
-import { listMyStoreProducts, getMyInventorySummary } from "@/lib/seller.functions";
+import { getMyInventorySummary, getMyStore, listMyStoreProducts } from "@/lib/seller.functions";
 import { getResellerCatalog } from "@/lib/lhie-reseller.functions";
 import { cn, optimizedMediaUrl } from "@/lib/utils";
 
@@ -93,6 +93,7 @@ function stockLabel(p: Product) {
 function SellerProducts() {
   const fetchProducts = useServerFn(listMyStoreProducts);
   const fetchInventory = useServerFn(getMyInventorySummary);
+  const fetchStore = useServerFn(getMyStore);
   const fetchResellerCatalog = useServerFn(getResellerCatalog);
   const [tab, setTab] = useState<TabKey>("all");
   const [q, setQ] = useState("");
@@ -102,16 +103,28 @@ function SellerProducts() {
     queryKey: ["my-store-products"],
     queryFn: () => fetchProducts({}),
   });
+  const storeQ = useQuery({
+    queryKey: ["my-store"],
+    queryFn: () => fetchStore({}),
+    staleTime: 5 * 60_000,
+  });
   const inventoryQ = useQuery({
     queryKey: ["my-inventory-summary"],
     queryFn: () => fetchInventory({}),
   });
+  const storeRecord = storeQ.data?.store as
+    | { status?: string; reseller_enabled?: boolean }
+    | null
+    | undefined;
+  const isResellerStore =
+    storeRecord?.status === "active" && Boolean(storeRecord?.reseller_enabled);
   const resellerQ = useQuery({
     queryKey: ["reseller-catalog"],
     queryFn: () => fetchResellerCatalog({}),
     staleTime: 60_000,
+    enabled: isResellerStore,
   });
-  const resellerEnabled = Boolean(resellerQ.data?.catalog.enabled);
+  const resellerEnabled = isResellerStore && resellerQ.data?.catalog.enabled !== false;
   // RLS digital_products mengirim hanya baris milik toko sendiri, termasuk keputusan moderasi.
   useRealtimeRefresh({
     channel: "seller-products",
@@ -229,9 +242,19 @@ function SellerProducts() {
               }
               action={
                 items.length === 0 ? (
-                  <Button asChild className="min-h-11 rounded-lg">
-                    <Link to="/seller/produk/baru">Tambah produk</Link>
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button asChild className="min-h-11 rounded-lg">
+                      <Link to="/seller/produk/baru">Tambah produk</Link>
+                    </Button>
+                    {resellerEnabled ? (
+                      <Button asChild variant="outline" className="min-h-11 rounded-lg">
+                        <Link to="/seller/produk/reseller">
+                          <Repeat className="size-4" aria-hidden="true" />
+                          Produk otomatis
+                        </Link>
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : (
                   <Button
                     variant="outline"

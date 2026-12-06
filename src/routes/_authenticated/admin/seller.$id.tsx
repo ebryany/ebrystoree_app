@@ -640,13 +640,13 @@ function AdminSellerDetail() {
             <div className="rounded-xl border border-border bg-card px-4 py-3">
               <dt className="text-xs text-muted-foreground">Dana menunggu penerimaan pembeli</dt>
               <dd className="mt-0.5 font-display text-lg font-bold tabular-nums">
-                {formatRupiah(Number(s.finances?.held_receipt ?? 0))}
+                {formatRupiah(Number(s.finances?.held_receipt ?? s.finances?.held ?? 0))}
               </dd>
             </div>
             <div className="rounded-xl border border-border bg-card px-4 py-3">
               <dt className="text-xs text-muted-foreground">Cadangan refund tertahan</dt>
               <dd className="mt-0.5 font-display text-lg font-bold tabular-nums">
-                {formatRupiah(Number(s.finances?.refund_reserved ?? 0))}
+                {formatRupiah(Number(s.finances?.refund_reserved ?? s.finances?.reserved ?? 0))}
               </dd>
             </div>
           </dl>

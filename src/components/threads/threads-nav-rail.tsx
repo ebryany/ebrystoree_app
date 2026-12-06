@@ -8,6 +8,7 @@ import {
   Heart,
   MessageSquarePlus,
   Plus,
+  Repeat,
   Search,
   Settings,
   Store,
@@ -246,7 +247,12 @@ export function ThreadsDesktopRail({
     queryFn: () => fetchBootstrap(),
     staleTime: 60_000,
   });
-  const storeActive = (storeData?.store as { status?: string } | null)?.status === "active";
+  const storeRecord = storeData?.store as
+    | { status?: string; reseller_enabled?: boolean }
+    | null
+    | undefined;
+  const storeActive = storeRecord?.status === "active";
+  const storeResellerEnabled = storeActive && Boolean(storeRecord?.reseller_enabled);
   const resolvedName = bootstrap?.me?.displayName || userDisplayName;
   const resolvedAvatar = bootstrap?.me?.avatarUrl || userAvatarUrl;
 
@@ -511,6 +517,13 @@ export function ThreadsDesktopRail({
                     <Wallet className="size-4" /> Keuangan Toko
                   </Link>
                 </DropdownMenuItem>
+                {storeResellerEnabled ? (
+                  <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                    <Link to="/seller/produk/reseller">
+                      <Repeat className="size-4" /> Tambah Produk Otomatis
+                    </Link>
+                  </DropdownMenuItem>
+                ) : null}
               </>
             ) : null}
           </DropdownMenuContent>

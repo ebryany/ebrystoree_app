@@ -162,6 +162,7 @@ function SellerLayout() {
   const store = data.store as any;
   const meta = STORE_STATUS[store.status] ?? { label: store.status, tone: "neutral" };
   const isActive = store.status === "active";
+  const isReseller = isActive && Boolean(store.reseller_enabled);
 
   const logo = isRenderableImageUrl(store.logo_url)
     ? optimizedMediaUrl(store.logo_url as string, 128)
@@ -257,6 +258,7 @@ function SellerLayout() {
             storeSlug={store.slug}
             badges={badges}
             canSell={isActive}
+            isReseller={isReseller}
             onClose={close}
             onSignOut={signOut}
           />
@@ -306,7 +308,12 @@ function SellerLayout() {
         )}
       >
         <aside className="sticky top-20 hidden max-h-[calc(100dvh-5.5rem)] w-60 shrink-0 overflow-y-auto border-r border-border/80 pr-6 lg:block">
-          <SellerSidebar storeCard={storeCard} badges={badges} canSell={isActive} />
+          <SellerSidebar
+            storeCard={storeCard}
+            badges={badges}
+            canSell={isActive}
+            isReseller={isReseller}
+          />
         </aside>
         <main className="seller-workspace-main min-w-0 flex-1">
           <div className="mx-auto w-full max-w-5xl lg:mx-0">

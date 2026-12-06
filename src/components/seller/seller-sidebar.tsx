@@ -12,6 +12,7 @@ import {
   Package,
   PackagePlus,
   ReceiptText,
+  Repeat,
   Settings,
   Wallet,
   type LucideIcon,
@@ -87,16 +88,18 @@ export function SellerSidebar({
   storeCard,
   badges,
   canSell,
+  isReseller,
 }: {
   storeCard?: ReactNode;
   badges?: SellerBadges;
   canSell?: boolean;
+  isReseller?: boolean;
 }) {
   return (
     <div className="flex flex-col">
       {storeCard ? <div className="border-b border-border/80 pb-4">{storeCard}</div> : null}
       {canSell ? (
-        <div className="border-b border-border/80 py-3.5">
+        <div className="space-y-2 border-b border-border/80 py-3.5">
           <Link
             to="/seller/produk/baru"
             className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -104,6 +107,20 @@ export function SellerSidebar({
             <PackagePlus className="size-4" aria-hidden="true" />
             Tambah produk
           </Link>
+          {isReseller ? (
+            <Link
+              to="/seller/produk/reseller"
+              className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-border/90 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Repeat className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">Produk otomatis</span>
+              </span>
+              <span className="shrink-0 rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                Reseller
+              </span>
+            </Link>
+          ) : null}
         </div>
       ) : null}
       <nav aria-label="Navigasi seller" className="space-y-5 py-4">
@@ -170,6 +187,7 @@ export function SellerNavbarDrawerContent({
   storeSlug,
   badges,
   canSell,
+  isReseller,
   onClose,
   onSignOut,
 }: {
@@ -177,6 +195,7 @@ export function SellerNavbarDrawerContent({
   storeSlug?: string;
   badges?: SellerBadges;
   canSell?: boolean;
+  isReseller?: boolean;
   onClose: () => void;
   onSignOut: () => void;
 }) {
@@ -185,7 +204,7 @@ export function SellerNavbarDrawerContent({
       <div className="border-b border-border/80 px-4 py-4">{storeHeader}</div>
 
       {canSell ? (
-        <div className="border-b border-border/80 px-4 py-3">
+        <div className="space-y-2 border-b border-border/80 px-4 py-3">
           <Link
             to="/seller/produk/baru"
             onClick={onClose}
@@ -194,6 +213,21 @@ export function SellerNavbarDrawerContent({
             <PackagePlus className="size-4" aria-hidden="true" />
             Tambah produk baru
           </Link>
+          {isReseller ? (
+            <Link
+              to="/seller/produk/reseller"
+              onClick={onClose}
+              className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border/90 bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Repeat className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">Tambah produk otomatis</span>
+              </span>
+              <span className="shrink-0 rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                Reseller
+              </span>
+            </Link>
+          ) : null}
         </div>
       ) : null}
 

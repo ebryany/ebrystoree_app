@@ -3,7 +3,16 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, ImageOff, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import {
+  Check,
+  ImageOff,
+  PackagePlus,
+  Repeat,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "lucide-react";
 
 import {
   SellerAlertBanner,
@@ -321,6 +330,47 @@ function ResellerProductPage() {
         />
       ) : (
         <>
+          <nav
+            aria-label="Metode tambah produk"
+            className="grid grid-cols-1 gap-2 rounded-2xl border border-border/80 bg-surface/60 p-1.5 sm:grid-cols-2"
+          >
+            <Link
+              to="/seller/produk/baru"
+              className="group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground ring-1 ring-border/70 transition-colors group-hover:text-foreground">
+                <PackagePlus className="size-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold leading-tight text-foreground">
+                  Tambah Manual
+                </span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Unggah berkas atau stok kode sendiri
+                </span>
+              </span>
+            </Link>
+            <span
+              aria-current="page"
+              className="flex min-h-11 items-center gap-3 rounded-xl bg-background px-3.5 py-2.5 text-left shadow-xs ring-1 ring-border/70"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <Repeat className="size-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold leading-tight text-foreground">
+                  <span>Tambah Produk Otomatis</span>
+                  <span className="rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    Reseller
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Impor katalog reseller dengan pengiriman otomatis
+                </span>
+              </span>
+            </span>
+          </nav>
+
           <section aria-labelledby="how-reseller-works" className="border-y border-border/80 py-4">
             <h2 id="how-reseller-works" className="text-sm font-semibold text-foreground">
               Cara kerja produk reseller di toko Anda
