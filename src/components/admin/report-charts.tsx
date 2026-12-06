@@ -91,11 +91,16 @@ export function RevenueTrendChart({
       <AreaChart data={daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.45} />
-            <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.02} />
+            <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.18} />
+            <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.01} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+        <CartesianGrid
+          strokeDasharray="2 4"
+          stroke="var(--border)"
+          strokeOpacity={0.65}
+          vertical={false}
+        />
         <XAxis dataKey="date" tickFormatter={shortDate} {...axisProps} minTickGap={16} />
         <YAxis yAxisId="left" tickFormatter={compactRupiah} width={54} {...axisProps} />
         <YAxis

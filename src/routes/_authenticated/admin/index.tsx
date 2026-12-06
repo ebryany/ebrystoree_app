@@ -1,17 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowUpRight,
-  CheckCircle2,
-  ChevronRight,
-  RefreshCw,
-} from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 
 import { AdminError, AdminLoading, ForbiddenState, useAccess } from "@/components/admin/admin-ui";
 import { StatusBadge, formatDateTime } from "@/components/admin/tx-ui";
 import { RevenueTrendChart } from "@/components/admin/report-charts";
+import { OrderMonitoringList } from "@/components/ebry/order-monitoring";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -22,7 +18,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getAdminOverview } from "@/lib/admin.functions";
-import { OrderMonitoringList } from "@/components/ebry/order-monitoring";
 import { getTransactionReport, listOrders } from "@/lib/admin-transaction.functions";
 import { formatRupiah } from "@/lib/format";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
@@ -31,61 +26,131 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({
     meta: [
-      { title: "Dashboard Admin | Ebrystore" },
+      { title: "Dashboard Operasional | Admin Ebrystore" },
       {
         name: "description",
-        content: "Pantau transaksi, tinjau seller, dan kelola operasional marketplace Ebrystore.",
+        content:
+          "Pantau antrean tindakan, arus transaksi, kesehatan layanan, dan operasional marketplace Ebrystore.",
       },
     ],
   }),
   component: AdminOverview,
 });
 
-const HEALTH_DOT: Record<"ok" | "warn" | "error" | "muted", string> = {
-  ok: "bg-success",
-  warn: "bg-warning",
-  error: "bg-destructive",
-  muted: "bg-muted-foreground/60",
+type HealthStatus = "ok" | "warn" | "error" | "muted";
+
+type AdminRecentOrder = {
+  id: string;
+  order_number: string;
+  status: string;
+  total: number | string;
+  created_at: string;
+  customer?: { full_name?: string | null; email?: string | null } | null;
 };
 
-function SectionShell({
+const HEALTH_STYLE: Record<HealthStatus, { dot: string; text: string }> = {
+  ok: { dot: "bg-success", text: "text-foreground" },
+  warn: { dot: "bg-warning", text: "text-warning-foreground dark:text-warning" },
+  error: { dot: "bg-destructive", text: "text-destructive" },
+  muted: { dot: "bg-muted-foreground/50", text: "text-muted-foreground" },
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  "order.status_change": "Perubahan status pesanan",
+  "order.cancel": "Pembatalan pesanan",
+  "payment.verify": "Verifikasi pembayaran",
+  "payment.reject": "Penolakan pembayaran",
+  "refund.approve": "Persetujuan refund",
+  "refund.reject": "Penolakan refund",
+  "refund.complete": "Penyelesaian refund",
+  "payout.approve": "Persetujuan pencairan",
+  "payout.complete": "Pencairan selesai",
+  "payout.reject": "Penolakan pencairan",
+  "settings.update": "Pembaruan pengaturan",
+  "article.create": "Artikel baru dibuat",
+  "article.update": "Artikel diperbarui",
+  "article.status": "Status artikel diubah",
+  "article.delete": "Artikel dihapus",
+  "product.create": "Produk ditambahkan",
+  "product.update": "Produk diperbarui",
+  "product.moderate": "Moderasi produk seller",
+  "service.moderate": "Moderasi jasa seller",
+  "store.approve": "Persetujuan toko seller",
+  "store.suspend": "Penangguhan toko seller",
+  "user.role_update": "Perubahan peran pengguna",
+  "notification.broadcast": "Kirim notifikasi pengguna",
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  orders: "Pesanan",
+  payments: "Pembayaran",
+  refunds: "Refund",
+  withdrawals: "Pencairan",
+  stores: "Toko",
+  digital_products: "Produk digital",
+  marketplace_services: "Jasa seller",
+  services: "Layanan",
+  articles: "Artikel",
+  system_settings: "Pengaturan",
+  profiles: "Pengguna",
+  user_roles: "Hak akses",
+  notifications: "Notifikasi",
+  credit_topups: "Top up saldo",
+};
+
+function formatAuditAction(action: string): string {
+  const mapped = ACTION_LABELS[action];
+  if (mapped) return mapped;
+  return action.replace(/[._-]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function formatAuditEntity(entity: string): string {
+  return ENTITY_LABELS[entity] ?? entity.replace(/_/g, " ");
+}
+
+function Panel({
+  id,
   title,
   description,
   action,
   children,
-  noBodyPadding = false,
+  flush = false,
 }: {
+  id?: string;
   title: string;
   description?: string;
   action?: ReactNode;
   children: ReactNode;
-  noBodyPadding?: boolean;
+  flush?: boolean;
 }) {
   return (
-    <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3.5 sm:px-5">
+    <section
+      aria-labelledby={id}
+      className="min-w-0 overflow-hidden rounded-xl border border-border bg-card"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
-          <h2 className="font-display text-sm font-semibold tracking-tight text-foreground">
+          <h2 id={id} className="font-display text-sm font-semibold tracking-tight text-foreground">
             {title}
           </h2>
           {description ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
           ) : null}
         </div>
         {action}
       </header>
-      <div className={noBodyPadding ? undefined : "p-4 sm:p-5"}>{children}</div>
+      <div className={flush ? undefined : "p-4 sm:p-5"}>{children}</div>
     </section>
   );
 }
 
-function SectionLink({ to, children }: { to: string; children: ReactNode }) {
+function PanelLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link
       to={to}
-      className="inline-flex min-h-9 items-center gap-0.5 rounded-md px-1.5 text-xs font-semibold text-accent transition-colors hover:bg-surface-selected/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex min-h-11 items-center gap-0.5 rounded-control px-2 text-xs font-semibold text-primary underline-offset-4 transition-colors hover:bg-surface hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {children}
+      <span>{children}</span>
       <ChevronRight className="size-3.5" aria-hidden="true" />
     </Link>
   );
@@ -102,12 +167,11 @@ function relativeTime(iso: string, now: number) {
   return d < 7 ? `${d} hari lalu` : formatDateTime(iso);
 }
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 11) return "Selamat pagi";
-  if (h < 15) return "Selamat siang";
-  if (h < 18) return "Selamat sore";
-  return "Selamat malam";
+function formatClockWib(ts: number): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ts));
 }
 
 function AdminOverview() {
@@ -115,9 +179,14 @@ function AdminOverview() {
   const can = (permission: string) =>
     access.isSuperAdmin || access.permissions.includes(permission);
   const [days, setDays] = useState(30);
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const fetchOverview = useServerFn(getAdminOverview);
   const fetchReport = useServerFn(getTransactionReport);
   const fetchOrders = useServerFn(listOrders);
+
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
 
   const overviewQ = useQuery({ queryKey: ["admin-overview"], queryFn: () => fetchOverview({}) });
   const reportQ = useQuery({
@@ -149,6 +218,7 @@ function AdminOverview() {
   });
 
   const refresh = () => {
+    setNowMs(Date.now());
     void overviewQ.refetch();
     if (can("reports.view")) void reportQ.refetch();
     if (can("orders.view")) void ordersQ.refetch();
@@ -158,176 +228,229 @@ function AdminOverview() {
   const overview = overviewQ.data;
   const report = reportQ.data && !("forbidden" in reportQ.data) ? reportQ.data : null;
   const orders = ordersQ.data && !("forbidden" in ordersQ.data) ? ordersQ.data : null;
-  const now = Date.now();
 
-  const queues = overview && !overview.forbidden ? overview.queues : [];
-  const systemHealth =
-    overview && !overview.forbidden && Array.isArray(overview.systemHealth)
-      ? overview.systemHealth
-      : [];
-  const pendingTotal = queues.reduce((s, q) => s + (q.count ?? 0), 0);
+  const queues = useMemo(
+    () => (overview && !overview.forbidden ? overview.queues : []),
+    [overview],
+  );
+  const systemHealth = useMemo(
+    () =>
+      overview && !overview.forbidden && Array.isArray(overview.systemHealth)
+        ? overview.systemHealth
+        : [],
+    [overview],
+  );
+
+  const hotQueues = useMemo(
+    () =>
+      queues
+        .filter((q) => (q.count ?? 0) > 0 || Boolean(q.error))
+        .sort((a, b) => (b.count ?? -1) - (a.count ?? -1)),
+    [queues],
+  );
+  const clearQueues = useMemo(
+    () => queues.filter((q) => (q.count ?? 0) === 0 && !q.error),
+    [queues],
+  );
+  const degradedServices = useMemo(
+    () => systemHealth.filter((s) => s.status === "error" || s.status === "warn"),
+    [systemHealth],
+  );
+
+  const pendingTotal = queues.reduce((sum, q) => sum + (q.count ?? 0), 0);
+  const avgPaidOrderValue =
+    report && report.paidOrders > 0 ? Math.round(report.revenue / report.paidOrders) : 0;
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-4">
+    <div className="space-y-6">
+      {/* Header operasional fokus pada status kerja aktual, tanpa sapaan generik */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/80 pb-4">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{greeting()}</p>
-          <h1 className="mt-0.5 font-display text-2xl font-bold tracking-tight sm:text-2xl">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-[1.7rem]">
             Dashboard Operasional
           </h1>
           {overview && !overview.forbidden ? (
-            <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
+            <p
+              className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+              aria-live="polite"
+            >
               {pendingTotal > 0 ? (
-                <>
+                <span>
                   <strong className="font-semibold text-foreground tabular-nums">
                     {pendingTotal.toLocaleString("id-ID")} antrean
                   </strong>{" "}
-                  menunggu tindakan Anda.
-                </>
+                  perlu ditangani pada {hotQueues.length} bagian
+                </span>
               ) : (
-                "Semua antrean operasional bersih."
+                <span>Semua antrean operasional bersih</span>
               )}
+              {degradedServices.length > 0 ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-medium text-warning-foreground dark:text-warning">
+                    {degradedServices.length} layanan perlu diperiksa
+                  </span>
+                </>
+              ) : null}
+              {nowMs && overviewQ.dataUpdatedAt ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-xs tabular-nums">
+                    Sinkron {formatClockWib(overviewQ.dataUpdatedAt)}
+                  </span>
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>
+
         <Button
           variant="outline"
-          size="sm"
-          className="min-h-11 bg-card shadow-none"
+          className="min-h-11 rounded-control bg-card px-4 text-xs font-semibold shadow-none"
           onClick={refresh}
           disabled={busy}
         >
           <RefreshCw
-            className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
+            className={cn("mr-1.5 size-3.5", busy && "animate-spin motion-reduce:animate-none")}
             aria-hidden="true"
           />
-          {busy ? "Memperbarui…" : "Perbarui"}
+          {busy ? "Memperbarui..." : "Perbarui data"}
         </Button>
       </header>
 
       {overviewQ.isPending ? (
-        <AdminLoading label="Memuat antrean dan ringkasan marketplace…" />
+        <AdminLoading label="Memuat antrean operasional dan ringkasan marketplace..." />
       ) : overviewQ.error ? (
-        <AdminError message="Ringkasan belum dapat dimuat. Gunakan Perbarui untuk mencoba kembali." />
+        <AdminError message="Ringkasan operasional belum dapat dimuat. Tekan Perbarui data untuk mencoba kembali." />
       ) : overview?.forbidden ? (
         <ForbiddenState permission={overview.permission} />
       ) : overview ? (
         <>
-          {/* System Health Strip 1 baris */}
-          {systemHealth.length > 0 ? (
-            <section aria-label="Status kesehatan sistem">
-              <ul className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs">
-                <li className="mr-1 font-semibold text-muted-foreground">Sistem:</li>
-                {systemHealth.map((item) => (
-                  <li key={item.key}>
-                    <Link
-                      to={item.to}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border/80 bg-background px-2.5 py-1 transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn("size-2 shrink-0 rounded-full", HEALTH_DOT[item.status])}
-                      />
-                      <span className="font-medium text-foreground">{item.label}</span>
-                      <span className="text-muted-foreground">{item.detail}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {/* Antrean kerja kritis: padat & menyala hanya saat > 0 */}
+          {/* ZONA 1: Triase Antrean (fokus penuh hanya pada antrean aktif > 0) */}
           {queues.length > 0 ? (
-            <section aria-labelledby="queue-title">
-              <div className="mb-2 flex items-center justify-between">
-                <h2 id="queue-title" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Antrean tindakan
-                </h2>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {queues.filter((q) => (q.count ?? 0) > 0).length} dari {queues.length} aktif
-                </span>
-              </div>
-              <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-                {queues.map((queue) => {
-                  const hot = (queue.count ?? 0) > 0;
-                  return (
-                    <li key={queue.to}>
-                      <Link
-                        to={queue.to}
-                        className={cn(
-                          "group flex h-full min-h-[84px] flex-col justify-between rounded-xl border px-3.5 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          hot
-                            ? "border-warning/50 bg-warning/10 hover:bg-warning/15"
-                            : "border-border bg-card hover:border-foreground/25 hover:bg-muted/40",
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-medium text-muted-foreground">
+            <section aria-labelledby="queue-title" className="space-y-3">
+              {hotQueues.length > 0 ? (
+                <div className="overflow-hidden rounded-xl border border-warning/45 bg-card">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2.5 sm:px-5">
+                    <h2
+                      id="queue-title"
+                      className="text-xs font-semibold uppercase tracking-[0.06em] text-warning-foreground dark:text-warning"
+                    >
+                      Perlu ditangani sekarang
+                    </h2>
+                    <span className="font-mono text-xs font-semibold tabular-nums text-warning-foreground dark:text-warning">
+                      {pendingTotal.toLocaleString("id-ID")} total
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-border/75">
+                    {hotQueues.map((queue) => (
+                      <li key={queue.to}>
+                        <Link
+                          to={queue.to}
+                          className="group flex min-h-12 flex-wrap items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-surface/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-sm font-semibold text-foreground group-hover:text-primary">
+                              {queue.label}
+                            </span>
+                            {queue.error ? (
+                              <span className="ml-2 text-xs text-destructive">{queue.error}</span>
+                            ) : null}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-3">
+                            <span className="font-mono text-base font-bold tabular-nums text-warning-foreground dark:text-warning">
+                              {queue.count === null ? "-" : queue.count.toLocaleString("id-ID")}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                              Tinjau
+                              <ChevronRight className="size-3.5" aria-hidden="true" />
+                            </span>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface/65 px-4 py-3 sm:px-5">
+                  <div className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+                    <h2 id="queue-title" className="text-sm font-semibold text-foreground">
+                      Tidak ada antrean tertunda
+                    </h2>
+                  </div>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    0 dari {queues.length} kanal aktif
+                  </span>
+                </div>
+              )}
+
+              {/* Kanal antrean bersih (count === 0): ringkas 1 baris horizontal/terlipat, tidak boros 8 kartu */}
+              {clearQueues.length > 0 ? (
+                <details
+                  open={hotQueues.length === 0}
+                  className="ebry-faq-details rounded-xl border border-border/80 bg-card"
+                >
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5">
+                    <span className="flex items-center gap-2">
+                      <ChevronRight
+                        className="ebry-faq-chevron size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {hotQueues.length > 0
+                          ? `${clearQueues.length} kanal antrean lain bersih (0)`
+                          : `Pintasan cepat ke ${clearQueues.length} kanal operasional`}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums">Semua 0</span>
+                  </summary>
+                  <ul className="grid grid-cols-1 gap-px border-t border-border/70 bg-border/65 sm:grid-cols-2 lg:grid-cols-4">
+                    {clearQueues.map((queue) => (
+                      <li key={queue.to} className="bg-card">
+                        <Link
+                          to={queue.to}
+                          className="flex min-h-11 items-center justify-between gap-2 px-4 py-2 text-xs transition-colors hover:bg-surface/80 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        >
+                          <span className="truncate font-medium text-foreground/85">
                             {queue.label}
                           </span>
-                          {hot ? (
-                            <ArrowUpRight
-                              className="size-3.5 shrink-0 text-warning-foreground dark:text-warning"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <CheckCircle2
-                              className="size-3.5 shrink-0 text-success/80"
-                              aria-label="Bersih"
-                            />
-                          )}
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between gap-2">
-                          <p
-                            className={cn(
-                              "font-display text-2xl font-bold leading-none tabular-nums",
-                              hot
-                                ? "text-warning-foreground dark:text-warning"
-                                : "text-foreground",
-                            )}
-                          >
-                            {queue.count === null ? "-" : queue.count.toLocaleString("id-ID")}
-                          </p>
-                          {queue.error ? (
-                            <span className="truncate text-[11px] text-destructive">
-                              {queue.error}
-                            </span>
-                          ) : null}
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            0
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
             </section>
           ) : null}
 
-          {can("orders.view") ? <OrderMonitoringList scope="admin" /> : null}
-
-          {/* Mercury/Stripe Financial Anchor: 1 panel terpadu */}
+          {/* ZONA 2: Ledger Keuangan Asimetris + Grafik Berbasis Pertanyaan */}
           {can("reports.view") ? (
             <section
               aria-labelledby="business-title"
               className="overflow-hidden rounded-xl border border-border bg-card"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3.5 sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-4 py-3.5 sm:px-5">
                 <div className="min-w-0">
                   <h2
                     id="business-title"
                     className="font-display text-sm font-semibold tracking-tight text-foreground"
                   >
-                    Ringkasan transaksi ({days} hari terakhir)
+                    Arus pendapatan &amp; volume pesanan ({days} hari terakhir)
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Pesanan nyata berdasarkan tanggal dibuat, tanpa pesanan uji.
+                    Transaksi nyata berdasarkan tanggal pembuatan pesanan, tanpa data uji.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex flex-wrap items-center gap-2">
                   <div
-                    className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5"
+                    className="inline-flex rounded-control border border-border bg-surface p-0.5"
                     role="radiogroup"
-                    aria-label="Periode ringkasan"
+                    aria-label="Rentang waktu ringkasan"
                   >
                     {[7, 30, 90].map((period) => (
                       <button
@@ -337,9 +460,9 @@ function AdminOverview() {
                         aria-checked={days === period}
                         onClick={() => setDays(period)}
                         className={cn(
-                          "min-h-9 rounded-md px-2.5 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "min-h-11 rounded-md px-3 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           days === period
-                            ? "bg-card font-semibold text-foreground shadow-xs"
+                            ? "bg-primary text-primary-foreground"
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
@@ -347,72 +470,73 @@ function AdminOverview() {
                       </button>
                     ))}
                   </div>
-                  <SectionLink to="/admin/reports">Laporan</SectionLink>
+                  <PanelLink to="/admin/reports">Laporan lengkap</PanelLink>
                 </div>
               </div>
 
               {reportQ.isPending ? (
                 <div className="p-4 sm:p-5">
-                  <AdminLoading label="Memuat ringkasan transaksi…" />
+                  <AdminLoading label="Memuat data pendapatan dan volume pesanan..." />
                 </div>
               ) : reportQ.error || !report ? (
                 <div className="p-4 sm:p-5">
-                  <AdminError message="Ringkasan transaksi belum dapat dimuat. Gunakan Perbarui untuk mencoba kembali." />
+                  <AdminError message="Ringkasan transaksi belum dapat dimuat. Tekan Perbarui data untuk mencoba kembali." />
                 </div>
               ) : (
                 <>
-                  <dl className="grid grid-cols-2 divide-y divide-border/70 border-b border-border/70 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                    <div className="min-w-0 px-4 py-4 sm:px-5">
-                      <dt className="truncate text-xs font-medium text-muted-foreground">
-                        Nilai pesanan dibayar
-                      </dt>
-                      <dd className="mt-1.5 truncate font-display text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
-                        {formatRupiah(report.revenue)}
-                      </dd>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        Pembayaran tercatat
+                  {/* Hierarki metrik asimetris: 1 angka utama + 3 metrik pendukung */}
+                  <div className="grid border-b border-border/75 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.75fr)]">
+                    <div className="border-b border-border/75 px-4 py-5 sm:px-5 lg:border-b-0 lg:border-r">
+                      <p className="text-xs font-medium text-muted-foreground">
+                        Pendapatan bersih setelah refund
                       </p>
-                    </div>
-                    <div className="min-w-0 px-4 py-4 sm:px-5">
-                      <dt className="truncate text-xs font-medium text-muted-foreground">
-                        Bersih setelah refund
-                      </dt>
-                      <dd className="mt-1.5 truncate font-display text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
+                      <p className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-foreground tabular-nums sm:text-[2rem] sm:leading-none">
                         {formatRupiah(report.netRevenue)}
-                      </dd>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        Dikurangi refund selesai
+                      </p>
+                      <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                        Nilai dibayar kotor{" "}
+                        <span className="font-semibold text-foreground/85">
+                          {formatRupiah(report.revenue)}
+                        </span>
                       </p>
                     </div>
-                    <div className="min-w-0 px-4 py-4 sm:px-5">
-                      <dt className="truncate text-xs font-medium text-muted-foreground">
-                        Pesanan masuk
-                      </dt>
-                      <dd className="mt-1.5 truncate font-display text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
-                        {report.totalOrders.toLocaleString("id-ID")}
-                      </dd>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        {report.paidOrders.toLocaleString("id-ID")} sudah dibayar
-                      </p>
-                    </div>
-                    <div className="min-w-0 px-4 py-4 sm:px-5">
-                      <dt className="truncate text-xs font-medium text-muted-foreground">
-                        Rasio dibayar
-                      </dt>
-                      <dd className="mt-1.5 truncate font-display text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
-                        {report.conversion}%
-                      </dd>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        Dibayar dibanding total
-                      </p>
-                    </div>
-                  </dl>
+
+                    <dl className="grid grid-cols-1 divide-y divide-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                      <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
+                        <dt className="text-xs font-medium text-muted-foreground">Pesanan masuk</dt>
+                        <dd className="mt-1.5 font-display text-xl font-bold tracking-tight text-foreground tabular-nums">
+                          {report.totalOrders.toLocaleString("id-ID")}
+                        </dd>
+                        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                          {report.paidOrders.toLocaleString("id-ID")} sudah dibayar
+                        </p>
+                      </div>
+                      <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
+                        <dt className="text-xs font-medium text-muted-foreground">Rasio lunas</dt>
+                        <dd className="mt-1.5 font-display text-xl font-bold tracking-tight text-foreground tabular-nums">
+                          {report.conversion}%
+                        </dd>
+                        <p className="mt-1 text-xs text-muted-foreground">Lunas dibanding masuk</p>
+                      </div>
+                      <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          Rata-rata per order
+                        </dt>
+                        <dd className="mt-1.5 truncate font-display text-xl font-bold tracking-tight text-foreground tabular-nums">
+                          {formatRupiah(avgPaidOrderValue)}
+                        </dd>
+                        <p className="mt-1 text-xs text-muted-foreground">Dari pesanan dibayar</p>
+                      </div>
+                    </dl>
+                  </div>
+
                   <div className="p-4 sm:p-5">
                     {report.daily.length ? (
                       <RevenueTrendChart daily={report.daily} />
                     ) : (
                       <p className="py-10 text-center text-sm text-muted-foreground">
-                        Belum ada pesanan pada periode ini. Pilih periode yang lebih panjang.
+                        Belum ada pesanan pada rentang {days} hari ini. Pilih periode lebih panjang
+                        (30H atau 90H) untuk melihat tren historis.
                       </p>
                     )}
                   </div>
@@ -421,94 +545,123 @@ function AdminOverview() {
             </section>
           ) : null}
 
-          {/* Split 2 kolom operasional */}
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="min-w-0">
+          {/* ZONA 3: Split Operasional 2 Kolom (Pesanan + Monitoring | Kesehatan + Katalog + Audit) */}
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
+            <div className="min-w-0 space-y-6">
               {can("orders.view") ? (
-                <SectionShell
+                <Panel
+                  id="recent-orders-title"
                   title="Pesanan terbaru"
-                  description="8 pesanan terakhir masuk ke marketplace."
-                  action={<SectionLink to="/admin/orders">Semua order</SectionLink>}
-                  noBodyPadding
+                  description="8 transaksi terakhir masuk ke marketplace. Ketuk nomor pesanan untuk membuka detail."
+                  action={<PanelLink to="/admin/orders">Semua pesanan</PanelLink>}
+                  flush
                 >
                   {ordersQ.isPending ? (
-                    <div className="p-4">
-                      <AdminLoading label="Memuat pesanan terbaru…" />
+                    <div className="p-4 sm:p-5">
+                      <AdminLoading label="Memuat daftar pesanan terbaru..." />
                     </div>
                   ) : ordersQ.error || !orders || orders.error ? (
-                    <div className="p-4">
+                    <div className="p-4 sm:p-5">
                       <AdminError message={orders?.error ?? "Pesanan belum dapat dimuat."} />
                     </div>
                   ) : !orders.items.length ? (
-                    <p className="p-6 text-center text-sm text-muted-foreground">
-                      Belum ada pesanan masuk. Pesanan pelanggan akan muncul di sini.
-                    </p>
+                    <div className="px-5 py-10 text-center">
+                      <p className="text-sm font-medium text-foreground">Belum ada pesanan masuk</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Transaksi pelanggan baru akan muncul otomatis di tabel ini.
+                      </p>
+                    </div>
                   ) : (
                     <>
-                      {/* Mobile list */}
-                      <ul className="divide-y divide-border/70 md:hidden">
-                        {orders.items.slice(0, 8).map((order: any) => (
+                      {/* Mobile stacked rows */}
+                      <ul className="divide-y divide-border/75 md:hidden">
+                        {(orders.items as AdminRecentOrder[]).slice(0, 8).map((order) => (
                           <li key={order.id}>
                             <Link
                               to="/admin/orders/$id"
                               params={{ id: order.id }}
-                              className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-muted/50"
+                              className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-surface/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             >
                               <div className="min-w-0">
-                                <p className="font-mono text-xs font-semibold text-foreground">
-                                  {order.order_number}
-                                </p>
-                                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                                  {order.customer?.full_name ?? order.customer?.email ?? "Pembeli"} ·{" "}
-                                  {relativeTime(order.created_at, now)}
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-xs font-semibold text-foreground">
+                                    {order.order_number}
+                                  </span>
+                                  <StatusBadge value={order.status} />
+                                </div>
+                                <p className="mt-1 truncate text-xs text-muted-foreground">
+                                  {order.customer?.full_name ?? order.customer?.email ?? "Pembeli"}{" "}
+                                  ·{" "}
+                                  {nowMs
+                                    ? relativeTime(order.created_at, nowMs)
+                                    : formatDateTime(order.created_at)}
                                 </p>
                               </div>
-                              <div className="flex shrink-0 items-center gap-2">
-                                <StatusBadge value={order.status} />
-                                <span className="font-mono text-xs font-semibold tabular-nums">
-                                  {formatRupiah(Number(order.total))}
-                                </span>
-                              </div>
+                              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-foreground">
+                                {formatRupiah(Number(order.total))}
+                              </span>
                             </Link>
                           </li>
                         ))}
                       </ul>
 
-                      {/* Desktop high-density table */}
-                      <div className="hidden overflow-x-auto md:block">
+                      {/* Desktop semantic scrollable table (kolom penentu keputusan di depan) */}
+                      <div
+                        tabIndex={0}
+                        role="region"
+                        aria-labelledby="recent-orders-title"
+                        className="hidden overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:block"
+                      >
                         <Table>
-                          <TableHeader>
+                          <TableHeader className="sticky top-0 z-10 bg-surface/90">
                             <TableRow className="hover:bg-transparent">
-                              <TableHead className="pl-5 text-xs">Order</TableHead>
-                              <TableHead className="text-xs">Pembeli</TableHead>
-                              <TableHead className="text-xs">Status</TableHead>
-                              <TableHead className="text-right text-xs">Total</TableHead>
-                              <TableHead className="pr-5 text-right text-xs">Waktu</TableHead>
+                              <TableHead className="pl-5 text-xs font-semibold text-foreground">
+                                Nomor pesanan
+                              </TableHead>
+                              <TableHead className="text-xs font-semibold text-foreground">
+                                Status
+                              </TableHead>
+                              <TableHead className="text-xs font-semibold text-foreground">
+                                Pembeli
+                              </TableHead>
+                              <TableHead className="text-right text-xs font-semibold text-foreground">
+                                Total
+                              </TableHead>
+                              <TableHead className="pr-5 text-right text-xs font-semibold text-foreground">
+                                Waktu
+                              </TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {orders.items.slice(0, 8).map((order: any) => (
+                            {(orders.items as AdminRecentOrder[]).slice(0, 8).map((order) => (
                               <TableRow key={order.id} className="group">
-                                <TableCell className="py-2.5 pl-5 font-mono text-xs font-semibold">
+                                <TableCell className="py-3 pl-5 font-mono text-xs font-semibold">
                                   <Link
                                     to="/admin/orders/$id"
                                     params={{ id: order.id }}
-                                    className="text-foreground underline-offset-4 hover:text-primary hover:underline"
+                                    className="inline-flex min-h-8 items-center text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   >
                                     {order.order_number}
                                   </Link>
                                 </TableCell>
-                                <TableCell className="max-w-48 truncate py-2.5 text-xs text-muted-foreground">
-                                  {order.customer?.full_name ?? order.customer?.email ?? "Pembeli"}
-                                </TableCell>
-                                <TableCell className="py-2.5">
+                                <TableCell className="py-3">
                                   <StatusBadge value={order.status} />
                                 </TableCell>
-                                <TableCell className="py-2.5 text-right font-mono text-xs font-semibold tabular-nums">
+                                <TableCell className="max-w-44 truncate py-3 text-xs text-muted-foreground">
+                                  {order.customer?.full_name ?? order.customer?.email ?? "Pembeli"}
+                                </TableCell>
+                                <TableCell className="py-3 text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                                   {formatRupiah(Number(order.total))}
                                 </TableCell>
-                                <TableCell className="py-2.5 pr-5 text-right text-xs text-muted-foreground tabular-nums">
-                                  {relativeTime(order.created_at, now)}
+                                <TableCell className="py-3 pr-5 text-right text-xs text-muted-foreground tabular-nums">
+                                  <time
+                                    dateTime={order.created_at}
+                                    title={formatDateTime(order.created_at)}
+                                  >
+                                    {nowMs
+                                      ? relativeTime(order.created_at, nowMs)
+                                      : formatDateTime(order.created_at)}
+                                  </time>
                                 </TableCell>
                               </TableRow>
                             ))}
@@ -517,14 +670,47 @@ function AdminOverview() {
                       </div>
                     </>
                   )}
-                </SectionShell>
+                </Panel>
               ) : null}
+
+              {can("orders.view") ? <OrderMonitoringList scope="admin" /> : null}
             </div>
 
-            <div className="min-w-0 space-y-5">
-              {/* Ringkasan katalog & pengguna flat tanpa nested boxes */}
-              <SectionShell title="Katalog & pengguna" noBodyPadding>
-                <dl className="divide-y divide-border/70">
+            {/* Rail Konteks Kanan: Kesehatan Layanan, Katalog & Akun, Aktivitas Admin */}
+            <aside aria-label="Ringkasan sistem dan aktivitas" className="min-w-0 space-y-6">
+              {systemHealth.length > 0 ? (
+                <Panel id="health-title" title="Kesehatan layanan" flush>
+                  <ul className="divide-y divide-border/75">
+                    {systemHealth.map((item) => {
+                      const style = HEALTH_STYLE[item.status];
+                      return (
+                        <li key={item.key}>
+                          <Link
+                            to={item.to}
+                            className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-surface/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                aria-hidden="true"
+                                className={cn("size-2 shrink-0 rounded-full", style.dot)}
+                              />
+                              <span className="truncate font-medium text-foreground">
+                                {item.label}
+                              </span>
+                            </span>
+                            <span className={cn("shrink-0 font-medium tabular-nums", style.text)}>
+                              {item.detail}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Panel>
+              ) : null}
+
+              <Panel id="catalog-summary-title" title="Katalog & akun" flush>
+                <dl className="divide-y divide-border/75">
                   {[
                     {
                       label: "Produk digital",
@@ -536,7 +722,7 @@ function AdminOverview() {
                       to: can("products.view") ? "/admin/produk" : undefined,
                     },
                     {
-                      label: "Layanan akademik",
+                      label: "Layanan",
                       value: overview.counts.services,
                       hint:
                         overview.counts.publishedServices === null
@@ -558,7 +744,7 @@ function AdminOverview() {
                     },
                   ].map((metric) => {
                     const rowInner = (
-                      <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                      <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
                         <div className="min-w-0">
                           <dt className="truncate text-sm font-medium text-foreground">
                             {metric.label}
@@ -567,7 +753,7 @@ function AdminOverview() {
                             <p className="truncate text-xs text-muted-foreground">{metric.hint}</p>
                           ) : null}
                         </div>
-                        <dd className="shrink-0 font-display text-lg font-bold tabular-nums text-foreground">
+                        <dd className="shrink-0 font-mono text-base font-bold tabular-nums text-foreground">
                           {metric.value === null ? "-" : metric.value.toLocaleString("id-ID")}
                         </dd>
                       </div>
@@ -576,7 +762,7 @@ function AdminOverview() {
                       <Link
                         key={metric.label}
                         to={metric.to}
-                        className="block transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        className="block transition-colors hover:bg-surface/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       >
                         {rowInner}
                       </Link>
@@ -585,24 +771,28 @@ function AdminOverview() {
                     );
                   })}
                 </dl>
-              </SectionShell>
+              </Panel>
 
-              <SectionShell
-                title="Aktivitas admin"
+              <Panel
+                id="audit-title"
+                title="Aktivitas admin terkini"
                 action={
                   can("audit_logs.view") ? (
-                    <SectionLink to="/admin/audit">Audit log</SectionLink>
+                    <PanelLink to="/admin/audit">Audit log</PanelLink>
                   ) : undefined
                 }
+                flush
               >
                 {overview.auditError ? (
-                  <AdminError message={overview.auditError} />
+                  <div className="p-4">
+                    <AdminError message={overview.auditError} />
+                  </div>
                 ) : !overview.recentAudits.length ? (
-                  <p className="py-3 text-sm text-muted-foreground">
-                    Belum ada aktivitas tercatat untuk akses akun ini.
+                  <p className="px-4 py-6 text-sm text-muted-foreground sm:px-5">
+                    Belum ada aktivitas tercatat untuk hak akses akun ini.
                   </p>
                 ) : (
-                  <ol className="relative space-y-3 before:absolute before:bottom-1 before:left-[5px] before:top-1 before:w-px before:bg-border">
+                  <ol className="divide-y divide-border/75">
                     {overview.recentAudits.map(
                       (audit: {
                         id: string;
@@ -610,34 +800,33 @@ function AdminOverview() {
                         entity_type: string;
                         created_at: string;
                       }) => (
-                        <li key={audit.id} className="relative flex gap-3">
-                          <span
-                            className="relative z-10 mt-1.5 size-2.5 shrink-0 rounded-full border border-border bg-card ring-2 ring-card"
-                            aria-hidden="true"
+                        <li key={audit.id} className="px-4 py-3 sm:px-5">
+                          <p
+                            title={audit.action}
+                            className="break-words text-xs font-semibold text-foreground"
                           >
-                            <span className="block size-full rounded-full bg-accent/80" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="break-words font-mono text-xs font-medium text-foreground">
-                              {audit.action}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-muted-foreground">
-                              {audit.entity_type} ·{" "}
-                              <time
-                                dateTime={audit.created_at}
-                                title={formatDateTime(audit.created_at)}
-                              >
-                                {relativeTime(audit.created_at, now)}
-                              </time>
-                            </p>
-                          </div>
+                            {formatAuditAction(audit.action)}
+                          </p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+                            <span>{formatAuditEntity(audit.entity_type)}</span>
+                            <span aria-hidden="true">·</span>
+                            <time
+                              dateTime={audit.created_at}
+                              title={formatDateTime(audit.created_at)}
+                              className="tabular-nums"
+                            >
+                              {nowMs
+                                ? relativeTime(audit.created_at, nowMs)
+                                : formatDateTime(audit.created_at)}
+                            </time>
+                          </p>
                         </li>
                       ),
                     )}
                   </ol>
                 )}
-              </SectionShell>
-            </div>
+              </Panel>
+            </aside>
           </div>
         </>
       ) : null}

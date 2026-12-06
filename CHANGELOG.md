@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Redesain Halaman Dashboard Operasional Admin (`/admin`, Anti-Slop)
+
+- **Triase Operasional & Hierarki Data ([admin/index.tsx](src/routes/_authenticated/admin/index.tsx))**:
+  - Menghapus sapaan generik `"Selamat pagi"` (yang juga berisiko SSR timezone mismatch) dan menggantinya dengan ringkasan status operasional langsung (total antrean aktif, peringatan layanan terdegradasi, dan waktu sinkron terakhir client-side).
+  - Memecah dinding 8 kartu antrean seragam `0 ✓` menjadi sistem triase berbasis prioritas: daftar **Perlu ditangani sekarang** yang hanya menyorot kanal aktif (`count > 0` atau error, urut terbanyak) dan daftar ringkas terlipat (`<details>`/`<summary>`) untuk kanal bersih (`0`) dengan pembatas garis tipis `gap-px`.
+  - Merancang ulang panel keuangan menjadi ledger asimetris (1 angka utama **Pendapatan bersih setelah refund** berukuran besar + 3 metrik pendukung **Pesanan masuk**, **Rasio lunas**, dan **Rata-rata per order** yang dihitung dari data transaksi nyata), tombol periode `min-h-11`, tabel **Pesanan terbaru** dengan kolom penentu keputusan di depan (`Nomor pesanan` -> `Status` -> `Pembeli` -> `Total` -> `Waktu`) di dalam container `role="region" tabIndex={0}` ber-header sticky, serta memindahkan **Kesehatan layanan** ke rail kanan dan menerjemahkan kode aksi mentah **Aktivitas admin terkini** ke label Bahasa Indonesia yang mudah dibaca.
+- **Monitoring Pengiriman Digital & Grafik ([order-monitoring.tsx](src/components/ebry/order-monitoring.tsx), [report-charts.tsx](src/components/admin/report-charts.tsx), [admin-dashboard-antislop.test.ts](src/lib/__tests__/admin-dashboard-antislop.test.ts))**:
+  - Merapikan `OrderMonitoringList` menjadi panel sejajar di bawah tabel pesanan terbaru dengan toolbar filter inline, strip 3 angka `tabular-nums` (`Belum siap`, `Menunggu terima`, `Refund aktif`), serta mempertahankan seluruh kontrak keamanan & aksesibilitas.
+  - Meredam gradien area pada `RevenueTrendChart` (`stopOpacity` `0.45 -> 0.18`) agar lebih bersih dan mudah dibaca pada halaman data.
+- **Verifikasi lokal (7 Des 2026)**:
+  - ESLint: `0` error (`0` warning) di 4 berkas; Vitest (`admin-dashboard-antislop.test.ts` + `order-monitoring.test.tsx`): `6/6` lulus; TypeScript (`tsc --noEmit`): `0` error; Build produksi Nitro (`node-server`): lulus (`BUILD_EXIT=0`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-07`, tanpa migrasi SQL).
+
 ### Redesain Penuh Halaman `/bantuan` dan `/artikel` (Anti-Slop & Editorial Reference)
 
 - **Pusat Bantuan ([bantuan.tsx](src/routes/bantuan.tsx), [styles.css](src/styles.css))**:

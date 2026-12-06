@@ -180,64 +180,114 @@ export function OrderMonitoringList({ scope }: { scope: "seller" | "admin" }) {
     refetchOnWindowFocus: "always",
   });
   const data = query.isError ? undefined : query.data;
+  const blockedCount = data?.counts.delivery_blocked ?? 0;
+  const awaitingCount = data?.counts.awaiting_receipt ?? 0;
+  const refundCount = data?.counts.refund_active ?? 0;
+
   return (
     <section
-      className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5"
+      className="min-w-0 overflow-hidden rounded-xl border border-border bg-card"
       aria-label="Monitoring pesanan digital"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Monitoring pesanan digital</h2>
-        <Button
-          variant="outline"
-          className="min-h-11"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          Muat ulang
-        </Button>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-4 py-3.5 sm:px-5">
+        <div className="min-w-0">
+          <h2 className="font-display text-sm font-semibold tracking-tight text-foreground">
+            Monitoring pengiriman digital
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Akses berkas bermasalah, menunggu penerimaan pembeli, dan refund aktif.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor={`monitoring-filter-${scope}`}>
+            Filter antrean pengiriman digital
+          </label>
+          <select
+            id={`monitoring-filter-${scope}`}
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value as typeof filter);
+              setPage(1);
+            }}
+            className="min-h-11 rounded-control border border-border bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <option value="actions">Dalam antrean</option>
+            <option value="delivery_blocked">Pengiriman belum siap</option>
+            <option value="awaiting_receipt">Menunggu penerimaan</option>
+            <option value="refund_active">Refund aktif</option>
+            <option value="all">Semua pesanan digital</option>
+          </select>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 rounded-control bg-background px-3 text-xs font-semibold shadow-none"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Muat ulang
+          </Button>
+        </div>
       </header>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Pengiriman bermasalah, penerimaan pembeli, dan refund. Umur tunggu bukan batas otomatis
-        pelepasan dana.
-      </p>
-      <label className="mt-4 block text-sm">
-        Tampilkan
-        <select
-          value={filter}
-          onChange={(event) => {
-            setFilter(event.target.value as typeof filter);
-            setPage(1);
-          }}
-          className="mt-1 block min-h-11 w-full rounded-md border border-input bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 sm:max-w-xs"
-        >
-          <option value="actions">Dalam antrean</option>
-          <option value="delivery_blocked">Pengiriman belum siap</option>
-          <option value="awaiting_receipt">Menunggu penerimaan</option>
-          <option value="refund_active">Refund aktif</option>
-          <option value="all">Semua pesanan digital</option>
-        </select>
-      </label>
+
       {query.isPending ? (
-        <p className="mt-4" role="status">
-          Memuat monitoring pesanan…
+        <p className="px-4 py-6 text-xs text-muted-foreground sm:px-5" role="status">
+          Memuat monitoring pesanan...
         </p>
       ) : query.isError ? (
-        <p className="mt-4 text-sm" role="alert">
+        <p className="px-4 py-5 text-sm text-destructive sm:px-5" role="alert">
           {query.error.message}
         </p>
       ) : data ? (
         <>
-          <p className="my-4 text-xs text-muted-foreground">
-            Pengiriman belum siap: {data.counts.delivery_blocked ?? 0}. Menunggu penerimaan:{" "}
-            {data.counts.awaiting_receipt ?? 0}. Refund aktif: {data.counts.refund_active ?? 0}.
-          </p>
+          <dl className="grid grid-cols-3 divide-x divide-border/75 border-b border-border/75 bg-surface/55 text-xs">
+            <div className="px-3.5 py-2.5 sm:px-5">
+              <dt className="truncate text-[11px] text-muted-foreground">Belum siap</dt>
+              <dd
+                className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
+                  blockedCount > 0 ? "text-destructive" : "text-foreground"
+                }`}
+              >
+                {blockedCount}
+              </dd>
+            </div>
+            <div className="px-3.5 py-2.5 sm:px-5">
+              <dt className="truncate text-[11px] text-muted-foreground">Menunggu terima</dt>
+              <dd
+                className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
+                  awaitingCount > 0
+                    ? "text-warning-foreground dark:text-warning"
+                    : "text-foreground"
+                }`}
+              >
+                {awaitingCount}
+              </dd>
+            </div>
+            <div className="px-3.5 py-2.5 sm:px-5">
+              <dt className="truncate text-[11px] text-muted-foreground">Refund aktif</dt>
+              <dd
+                className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
+                  refundCount > 0 ? "text-warning-foreground dark:text-warning" : "text-foreground"
+                }`}
+              >
+                {refundCount}
+              </dd>
+            </div>
+          </dl>
+
           {!data.items.length ? (
-            <p className="text-sm">
-              Tidak ada pesanan pada filter ini. Gunakan Semua pesanan digital untuk melihat
-              riwayat.
-            </p>
+            <div className="px-4 py-7 text-center sm:px-5">
+              <p className="text-sm font-medium text-foreground">
+                Tidak ada pesanan pada filter ini.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Pilih Semua pesanan digital untuk meninjau riwayat lengkap. Umur tunggu bukan batas
+                otomatis pelepasan dana.
+              </p>
+            </div>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/75">
               {data.items.map((row) => {
                 const hours = row.waiting_since
                   ? Math.max(
@@ -248,61 +298,73 @@ export function OrderMonitoringList({ scope }: { scope: "seller" | "admin" }) {
                     )
                   : null;
                 return (
-                  <li key={row.order_id} className="py-4">
+                  <li key={row.order_id} className="px-4 py-3.5 sm:px-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="break-all font-semibold">{row.order_number}</span>
-                      <StatusPill value={row.order_status} kind="order" />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="break-all font-mono text-xs font-semibold text-foreground">
+                            {row.order_number}
+                          </span>
+                          <StatusPill value={row.order_status} kind="order" />
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                          {QUEUES[row.queue]}
+                          {hours !== null ? ` (${hours} jam)` : ""}
+                        </p>
+                      </div>
+                      {scope === "admin" ? (
+                        <Link
+                          to="/admin/orders/$id"
+                          params={{ id: row.order_id }}
+                          className="inline-flex min-h-11 items-center rounded-control px-2.5 text-xs font-semibold text-primary underline-offset-4 hover:bg-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          Detail pesanan
+                        </Link>
+                      ) : null}
                     </div>
-                    <p className="mt-1 text-sm">
-                      {QUEUES[row.queue]}
-                      {hours !== null ? ` (${hours} jam)` : ""}
-                    </p>
-                    {scope === "admin" ? (
-                      <Link
-                        to="/admin/orders/$id"
-                        params={{ id: row.order_id }}
-                        className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-                      >
-                        Detail pesanan
-                      </Link>
-                    ) : (
-                      <details className="mt-3">
-                        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2">
+                    {scope !== "admin" ? (
+                      <details className="mt-2">
+                        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                           Lihat produk, penerimaan, dan dana
                         </summary>
                         <div className="pt-3">
                           <MonitoringBody row={row} seller />
                         </div>
                       </details>
-                    )}
+                    ) : null}
                   </li>
                 );
               })}
             </ul>
           )}
-          <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <p className="text-xs text-muted-foreground">
-              {data.total} pesanan. Halaman {page} dari {Math.max(1, Math.ceil(data.total / 15))}.
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="min-h-11"
-                disabled={page === 1 || query.isFetching}
-                onClick={() => setPage(page - 1)}
-              >
-                Sebelumnya
-              </Button>
-              <Button
-                variant="outline"
-                className="min-h-11"
-                disabled={page * 15 >= data.total || query.isFetching}
-                onClick={() => setPage(page + 1)}
-              >
-                Berikutnya
-              </Button>
-            </div>
-          </footer>
+
+          {data.total > 15 ? (
+            <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border/75 px-4 py-3 sm:px-5">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {data.total} pesanan · Halaman {page} dari {Math.max(1, Math.ceil(data.total / 15))}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 rounded-control"
+                  disabled={page === 1 || query.isFetching}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 rounded-control"
+                  disabled={page * 15 >= data.total || query.isFetching}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Berikutnya
+                </Button>
+              </div>
+            </footer>
+          ) : null}
         </>
       ) : null}
     </section>
