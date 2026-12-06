@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   BadgeCheck,
   Bookmark,
-  Film,
   Heart,
   MessageCircle,
   Pause,
@@ -26,6 +25,7 @@ import {
 } from "@/lib/social-threads.shared";
 import { cn } from "@/lib/utils";
 import { AuthorAvatar, type ThreadCardActions } from "./thread-card";
+import { TerasReelsIcon } from "./teras-brand";
 import { ThreadCommerceCard } from "./thread-commerce-card";
 import { SocialVerificationBadge } from "./social-verification-badge";
 
@@ -144,7 +144,7 @@ function ReelPlayerCard({
       void video
         .play()
         .then(() => setPlaying(true))
-        .catch(() => {});
+        .catch(() => { });
     } else {
       setUserPaused(true);
       video.pause();
@@ -617,7 +617,7 @@ export function ThreadsReelsFeed({
     return (
       <div className="px-6 py-16 text-center">
         <span className="mx-auto grid size-12 place-items-center rounded-full border border-border/70 bg-foreground/[0.03] text-foreground dark:bg-white/[0.05]">
-          <Film className="size-5" strokeWidth={1.8} aria-hidden="true" />
+          <TerasReelsIcon className="size-5" />
         </span>
         <h2 className="mt-4 font-display text-[15px] font-semibold tracking-tight text-foreground">
           Belum ada Video Reels
@@ -689,7 +689,7 @@ export function InlineReelPreview({ post }: { post: ThreadPostItem }) {
         className="max-h-[460px] w-full object-cover"
       />
       <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">
-        <Film className="size-3" aria-hidden="true" />
+        <TerasReelsIcon className="size-3.5" />
         <span>Reels</span>
         {post.videoDurationSec ? (
           <span className="tabular-nums opacity-85">

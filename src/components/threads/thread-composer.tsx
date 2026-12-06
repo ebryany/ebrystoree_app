@@ -6,7 +6,6 @@ import {
   BarChart3,
   Check,
   EyeOff,
-  Film,
   Gift,
   Globe,
   ImagePlus,
@@ -14,7 +13,6 @@ import {
   MessagesSquare,
   Plus,
   SearchCheck,
-  ShoppingBag,
   SplitSquareHorizontal,
   Tag,
   Ticket,
@@ -23,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { pushSocialToast } from "./social-toast";
+import { TerasProductIcon, TerasReelsIcon } from "./teras-brand";
 
 import {
   Dialog,
@@ -169,24 +168,24 @@ export function InlineThreadPrompt({
             type="button"
             onClick={onOpenReel}
             aria-label="Buat Video Reels"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
-            <Film className="size-3.5" aria-hidden="true" />
+            <TerasReelsIcon className="size-[16px]" />
             <span>Reels</span>
           </button>
           <button
             type="button"
             onClick={onOpenWithCommerce}
             aria-label="Posting dengan produk atau jasa"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
           >
-            <ShoppingBag className="size-3.5" aria-hidden="true" />
+            <TerasProductIcon className="size-[16px]" />
             <span>Produk</span>
           </button>
           <button
             type="button"
             onClick={onOpenCompose}
-            className="ios-press ml-1 inline-flex h-9 shrink-0 items-center rounded-xl bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press ml-1 inline-flex h-9 shrink-0 items-center rounded-full bg-foreground px-4 text-[12.5px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Posting
           </button>
@@ -736,7 +735,7 @@ export function ThreadComposerModal({
                         : "bg-foreground/[0.06] text-foreground/85 hover:bg-foreground/[0.11] hover:text-foreground dark:bg-white/[0.09]",
                     )}
                   >
-                    <Film className="size-3.5" aria-hidden="true" />
+                    <TerasReelsIcon className="size-3.5" />
                     <span>{postKind === "reel" ? "Utas" : "Reels"}</span>
                   </button>
                 ) : null}
@@ -931,7 +930,7 @@ export function ThreadComposerModal({
                                 </>
                               ) : (
                                 <>
-                                  <Film className="size-5 text-foreground/75" aria-hidden="true" />
+                                  <TerasReelsIcon className="size-5 text-foreground/75" />
                                   <span className="text-[13px] font-semibold text-foreground">
                                     Pilih video pendek (MP4 / WebM)
                                   </span>
@@ -1545,11 +1544,7 @@ export function ThreadComposerModal({
                               : "text-muted-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground",
                           )}
                         >
-                          <ShoppingBag
-                            className="size-[19px]"
-                            strokeWidth={1.8}
-                            aria-hidden="true"
-                          />
+                          <TerasProductIcon className="size-[19px]" />
                         </button>
 
                         {idx === 0 && !replyTo ? (

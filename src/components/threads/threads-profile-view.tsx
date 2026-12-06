@@ -10,7 +10,6 @@ import {
   Check,
   ChevronRight,
   Copy,
-  Film,
   ImagePlus,
   Loader2,
   MessageCircle,
@@ -25,6 +24,7 @@ import { toast } from "sonner";
 
 import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
 import { pushSocialToast } from "./social-toast";
+import { TerasReelsIcon } from "./teras-brand";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -914,7 +914,7 @@ export function ThreadsProfileView({
         ) : tab === "reels" ? (
           reels.length === 0 ? (
             <div className="py-14 text-center">
-              <Film className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
+              <TerasReelsIcon className="mx-auto size-6 text-muted-foreground/60" />
               <p className="mt-2.5 text-sm font-semibold text-foreground">Belum ada video Reels</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Video demo produk atau jasa pendek akan muncul di tab ini.

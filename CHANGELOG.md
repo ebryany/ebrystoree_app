@@ -2,6 +2,14 @@
 
 ## Belum dirilis
 
+### Penggantian Ikon Reels & Produk Kustom di Teras (Anti-Slop)
+
+- **Ikon Kustom SVG Teras ([teras-brand.tsx](src/components/threads/teras-brand.tsx), [thread-composer.tsx](src/components/threads/thread-composer.tsx), [threads-reels.tsx](src/components/threads/threads-reels.tsx), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx))**:
+  - Mengganti ikon generik Lucide `<Film />` (strip film lama) dan `<ShoppingBag />` pada baris komposer inline (`Reels` / `Produk` / `Posting`), modal komposer, pemutar Reels, dan tab Reels profil dengan ikon SVG kustom `TerasReelsIcon` (squircle clapperboard + segitiga play ala Instagram Reels / iOS) dan `TerasProductIcon` (siluet tas belanja monokrom bersih ala Apple Store), serta menyelaraskan tombol `Reels`, `Produk`, dan `Posting` menjadi pil `rounded-full` yang konsisten.
+- **Verifikasi lokal (7 Des 2026)**:
+  - ESLint `--quiet`: `0` error di 4 berkas; Vitest (`teras-superapp-ux.test.ts` + `social-threads.test.ts`): `34/34` lulus; TypeScript (`tsc --noEmit`): `0` error; Build produksi Nitro (`node-server`): lulus (`BUILD_EXIT=0`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-04`, tanpa migrasi SQL).
+
 ### Paket 3 & 4 Teras: Traktir Saldo 1-Ketuk, Photo Hotspot Produk, Bounty Board, Hype Mingguan, Starter Packs, & Reels Interaktif
 
 - **Migrasi Finansial & Komunitas Aman Ber-RLS (`supabase/migrations/20261207035500_teras_commerce_community_reels.sql`)**:
