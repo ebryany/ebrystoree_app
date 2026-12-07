@@ -60,12 +60,13 @@ function RowLink({
   active: boolean;
   children: ReactNode;
 }) {
+  const modern = mode === "customer" || mode === "seller";
   const className = cn(
-    mode === "customer"
+    modern
       ? "block min-w-0 flex-1 px-4 py-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       : ROW_CLASS,
     active &&
-      (mode === "customer"
+      (modern
         ? "bg-primary/8"
         : "bg-[var(--wa-panel-active)] hover:bg-[var(--wa-panel-active)]"),
   );
@@ -84,7 +85,13 @@ function RowLink({
     );
   if (mode === "seller")
     return (
-      <Link to="/seller/chat/$id" params={{ id }} className={className} aria-current={current}>
+      <Link
+        to="/seller/chat/$id"
+        params={{ id }}
+        className={className}
+        aria-current={current}
+        data-chat-id={id}
+      >
         {children}
       </Link>
     );
@@ -97,6 +104,7 @@ function RowLink({
 
 function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null }) {
   const buyer = mode === "customer";
+  const modern = mode === "customer" || mode === "seller";
   const { user } = useSession();
   const queryClient = useQueryClient();
   const [term, setTerm] = useState("");
@@ -106,10 +114,10 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
   const listOffset = useRef(0);
   const { pinnedIds, isPinned, togglePin } = usePinnedChats(user?.id);
 
-  // The buyer inbox stays mounted while the mobile thread is open.
+  // The buyer & seller inbox stays mounted while the mobile thread is open.
   useLayoutEffect(() => {
-    if (buyer && !activeId && listRef.current) listRef.current.scrollTop = listOffset.current;
-  }, [buyer, activeId]);
+    if (modern && !activeId && listRef.current) listRef.current.scrollTop = listOffset.current;
+  }, [modern, activeId]);
 
   useEffect(() => {
     // Di portal admin (`mode === "staff"`), Ctrl+K dicadangkan untuk Admin Command Palette.
@@ -221,6 +229,9 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
           { id: "unread", label: "Belum dibaca", count: unreadTotal },
           { id: "open", label: "Terbuka", count: openTotal },
           { id: "closed", label: "Ditutup" },
+          ...(pinnedTotal > 0
+            ? [{ id: "pinned" as const, label: "Disematkan", count: pinnedTotal }]
+            : []),
         ]
       : mode === "customer"
         ? [
@@ -235,9 +246,9 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             { id: "all", label: "Semua" },
             { id: "unread", label: "Belum dibaca", count: unreadTotal },
           ];
-  const waiting = listQ.isPending || (buyer && filter === "unread" && unreadQ.isPending);
+  const waiting = listQ.isPending || (modern && filter === "unread" && unreadQ.isPending);
   const failed =
-    buyer && (listQ.isError || listQ.data?.error || (filter === "unread" && unreadQ.isError));
+    modern && (listQ.isError || listQ.data?.error || (filter === "unread" && unreadQ.isError));
 
   function resetListPosition() {
     listOffset.current = 0;
@@ -248,32 +259,42 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
     <aside
       className={cn(
         "shrink-0 flex-col",
-        buyer
+        modern
           ? "min-h-0 w-full bg-card lg:flex lg:w-80 lg:border-r lg:border-border xl:w-[22rem]"
           : "hidden w-[340px] border-r border-[var(--wa-border)] bg-[var(--wa-panel)] lg:flex xl:w-[390px]",
-        buyer && (activeId ? "hidden" : "flex"),
+        modern && (activeId ? "hidden" : "flex"),
       )}
     >
-      {buyer ? (
+      {modern ? (
         <header className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4 lg:min-h-[3.75rem] lg:px-5">
           <div className="flex min-w-0 items-center gap-2">
-            <Link
-              to="/dashboard"
-              aria-label="Kembali ke Teras"
-              className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-            >
-              <ChevronLeft className="size-5" aria-hidden="true" />
-            </Link>
+            {buyer ? (
+              <Link
+                to="/dashboard"
+                aria-label="Kembali ke Teras"
+                className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+              >
+                <ChevronLeft className="size-5" aria-hidden="true" />
+              </Link>
+            ) : (
+              <Link
+                to="/seller"
+                aria-label="Kembali ke Ringkasan Toko"
+                className="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+              >
+                <ChevronLeft className="size-5" aria-hidden="true" />
+              </Link>
+            )}
             <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary lg:grid">
               <MessageSquare className="size-4" aria-hidden="true" />
             </span>
             {activeId ? (
               <h2 className="font-display text-lg font-bold tracking-tight text-foreground">
-                Pesan
+                {buyer ? "Pesan" : "Chat Pelanggan"}
               </h2>
             ) : (
               <h1 className="font-display text-lg font-bold tracking-tight text-foreground">
-                Pesan
+                {buyer ? "Pesan" : "Chat Pelanggan"}
               </h1>
             )}
           </div>
@@ -290,7 +311,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                 void unreadQ.refetch();
               }}
               aria-label="Muat ulang daftar percakapan"
-              className="grid size-10 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <RefreshCw
                 className={cn("size-4", listQ.isFetching && "animate-spin")}
@@ -306,7 +327,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
               <MessageSquare className="size-[18px]" aria-hidden="true" />
             </span>
             <h2 className="font-display text-[17px] font-bold tracking-tight text-[var(--wa-in-fg)]">
-              {mode === "seller" ? "Chat Pelanggan" : "Chat"}
+              Chat
             </h2>
           </div>
 
@@ -336,7 +357,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
 
       <div
         className={
-          buyer
+          modern
             ? "shrink-0 border-b border-border px-4 pt-2 lg:px-5"
             : "border-b border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-2"
         }
@@ -351,27 +372,27 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             type="search"
             value={term}
             onChange={(e) => {
-              if (buyer) resetListPosition();
+              if (modern) resetListPosition();
               setTerm(e.target.value);
             }}
             placeholder={
               buyer
                 ? "Cari toko, produk, atau pesan"
                 : mode === "seller"
-                  ? "Cari pembeli atau topik..."
+                  ? "Cari pembeli, produk, atau pesan"
                   : "Cari atau mulai chat..."
             }
             aria-label="Cari percakapan"
-            data-chat-search={buyer ? "" : undefined}
+            data-chat-search={modern ? "" : undefined}
             className={cn(
               "w-full rounded-lg pl-9 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden",
-              buyer
+              modern
                 ? "h-11 border border-border bg-muted/45 text-base text-foreground placeholder:text-muted-foreground lg:text-sm"
                 : "h-9 bg-[var(--wa-search)] pr-14 text-sm text-[var(--wa-in-fg)] placeholder:text-[var(--wa-in-meta)]",
-              buyer && (term ? "pr-11" : "pr-3"),
+              modern && (term ? "pr-11" : "pr-3"),
             )}
           />
-          {!buyer && !term ? (
+          {!modern && !term ? (
             <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--wa-border)] bg-[var(--wa-panel)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wa-in-meta)] xl:inline-block">
               Ctrl K
             </kbd>
@@ -380,7 +401,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             <button
               type="button"
               onClick={() => {
-                if (buyer) {
+                if (modern) {
                   resetListPosition();
                   searchInputRef.current?.focus();
                 }
@@ -389,7 +410,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
               aria-label="Hapus pencarian"
               className={cn(
                 "absolute right-0 top-1/2 grid -translate-y-1/2 place-items-center rounded-lg text-[var(--wa-in-meta)] hover:text-[var(--wa-in-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                buyer ? "size-11" : "size-8",
+                modern ? "size-11" : "size-8",
               )}
             >
               <X className="size-4" aria-hidden="true" />
@@ -398,10 +419,10 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
         </div>
 
         <div
-          role={buyer ? "group" : "tablist"}
+          role={modern ? "group" : "tablist"}
           aria-label="Filter percakapan"
           className={
-            buyer
+            modern
               ? "mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               : "mt-2 flex flex-wrap gap-1.5"
           }
@@ -410,20 +431,20 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             <button
               key={t.id}
               type="button"
-              role={buyer ? undefined : "tab"}
-              aria-pressed={buyer ? filter === t.id : undefined}
-              aria-selected={buyer ? undefined : filter === t.id}
+              role={modern ? undefined : "tab"}
+              aria-pressed={modern ? filter === t.id : undefined}
+              aria-selected={modern ? undefined : filter === t.id}
               onClick={() => {
                 if (filter === t.id) return;
-                if (buyer) resetListPosition();
+                if (modern) resetListPosition();
                 setFilter(t.id);
               }}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                buyer
-                  ? "min-h-9 rounded-full border px-3 text-xs"
+                modern
+                  ? "min-h-9 rounded-full border px-3 text-xs [@media(pointer:coarse)]:min-h-11"
                   : "min-h-8 rounded-full px-3 text-xs",
-                buyer
+                modern
                   ? filter === t.id
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-surface text-muted-foreground hover:text-foreground"
@@ -437,13 +458,13 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                 <span
                   className={cn(
                     "tabular-nums",
-                    buyer &&
+                    modern &&
                       (filter === t.id
                         ? "text-[11px] opacity-90"
                         : "text-[11px] text-muted-foreground"),
                   )}
                 >
-                  {buyer && t.count > 99 ? "99+" : t.count}
+                  {modern && t.count > 99 ? "99+" : t.count}
                 </span>
               ) : null}
             </button>
@@ -454,7 +475,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
       <ul
         ref={listRef}
         onScroll={
-          buyer
+          modern
             ? (event) => {
                 const list = event.currentTarget;
                 if (list.clientHeight) listOffset.current = list.scrollTop;
@@ -462,11 +483,11 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
             : undefined
         }
         className={cn(
-          "chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain",
-          buyer ? "bg-card" : "bg-[var(--wa-panel)]",
+          "chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-4",
+          modern ? "bg-card" : "bg-[var(--wa-panel)]",
         )}
         aria-label="Daftar percakapan"
-        aria-busy={buyer && waiting ? true : undefined}
+        aria-busy={modern && waiting ? true : undefined}
       >
         {failed ? (
           <li className="px-5 py-8 text-center text-sm">
@@ -488,37 +509,64 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
           </li>
         ) : waiting ? (
           <li className="p-4 text-sm text-[var(--wa-in-meta)]">Memuat percakapan...</li>
-        ) : buyer && allItems.length === 0 ? (
+        ) : modern && allItems.length === 0 ? (
           <li className="px-6 py-9 text-center text-sm">
-            <p className="font-semibold">Belum ada percakapan</p>
+            <p className="font-semibold">
+              {buyer ? "Belum ada percakapan" : "Belum ada chat pelanggan"}
+            </p>
             <p className="mt-1 text-muted-foreground">
-              Untuk menghubungi toko, buka produk atau jasa lalu pilih Chat.
+              {buyer
+                ? "Untuk menghubungi toko, buka produk atau jasa lalu pilih Chat."
+                : "Pertanyaan pembeli tentang produk atau jasa Anda akan tampil di sini."}
             </p>
             <div className="mt-2 flex flex-wrap justify-center gap-x-1">
-              <Link
-                to="/produk"
-                className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Lihat katalog produk
-              </Link>
-              <Link
-                to="/layanan"
-                className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Lihat jasa
-              </Link>
+              {buyer ? (
+                <>
+                  <Link
+                    to="/produk"
+                    className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Lihat katalog produk
+                  </Link>
+                  <Link
+                    to="/layanan"
+                    className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Lihat jasa
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/seller/produk"
+                    className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Kelola produk
+                  </Link>
+                  <Link
+                    to="/seller/jasa"
+                    className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Kelola jasa
+                  </Link>
+                </>
+              )}
             </div>
           </li>
         ) : items.length === 0 ? (
           <li className="px-5 py-8 text-center text-sm text-[var(--wa-in-meta)]">
-            {buyer
+            {modern
               ? term.trim()
                 ? "Tidak ada percakapan yang cocok."
                 : filter === "pinned"
                   ? "Belum ada percakapan yang disematkan."
-                  : filter === "open"
-                    ? "Belum ada percakapan aktif."
-                    : "Semua pesan sudah dibaca."
+                  : filter === "closed"
+                    ? "Belum ada percakapan yang ditutup."
+                    : filter === "open"
+                      ? buyer
+                        ? "Belum ada percakapan aktif."
+                        : "Tidak ada pertanyaan terbuka."
+                      : "Semua pesan sudah dibaca."
               : term
                 ? "Percakapan tidak ditemukan."
                 : "Belum ada percakapan."}
@@ -542,14 +590,14 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                 key={item.id}
                 className={cn(
                   "group relative flex items-center",
-                  buyer
+                  modern
                     ? "border-b border-border/70 last:border-0"
                     : "after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:h-px after:bg-[var(--wa-border)] last:after:hidden",
                 )}
               >
                 <RowLink mode={mode} id={item.id} active={item.id === activeId}>
                   <ChatListItemContent
-                    buyer={buyer}
+                    buyer={modern}
                     title={
                       mode === "customer"
                         ? item.store_name || item.subject
@@ -579,12 +627,12 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
                       type="button"
                       aria-label={`Opsi percakapan ${item.subject}`}
                       className={
-                        buyer
+                        modern
                           ? "mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           : "absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-[var(--wa-panel)]/90 text-[var(--wa-in-meta)] opacity-0 shadow-xs transition-opacity hover:text-[var(--wa-in-fg)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
                       }
                     >
-                      {buyer ? (
+                      {modern ? (
                         <MoreVertical className="size-4" aria-hidden="true" />
                       ) : (
                         <ChevronDown className="size-4" aria-hidden="true" />
@@ -627,7 +675,7 @@ export function ChatSplit({
   activeId?: string | null;
   children: ReactNode;
 }) {
-  const buyer = mode === "customer";
+  const modern = mode === "customer" || mode === "seller";
   const splitRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const lastActiveId = useRef(activeId);
@@ -635,7 +683,7 @@ export function ChatSplit({
   useLayoutEffect(() => {
     const previous = lastActiveId.current;
     lastActiveId.current = activeId;
-    if (!buyer || previous === activeId || window.matchMedia("(min-width: 64rem)").matches) return;
+    if (!modern || previous === activeId || window.matchMedia("(min-width: 64rem)").matches) return;
 
     if (activeId) {
       detailRef.current?.focus({ preventScroll: true });
@@ -645,18 +693,20 @@ export function ChatSplit({
       const search = split?.querySelector<HTMLElement>("[data-chat-search]");
       (row ?? search)?.focus({ preventScroll: true });
     }
-  }, [activeId, buyer]);
+  }, [activeId, modern]);
 
   return (
     <div
       ref={splitRef}
       className={
-        buyer
+        modern
           ? cn(
-              "buyer-chat mx-auto max-w-2xl border-border/80 bg-card sm:rounded-[28px] sm:border lg:flex lg:h-[calc(100dvh-7rem)] lg:min-h-[26rem] lg:max-w-none lg:overflow-hidden",
+              "buyer-chat mx-auto max-w-2xl border-border/80 bg-card sm:rounded-[28px] sm:border md:overflow-hidden lg:flex lg:h-[calc(100dvh-7rem)] lg:min-h-[26rem] lg:max-w-none lg:overflow-hidden",
               activeId
                 ? "max-md:border-0"
-                : "flex h-[calc(100dvh-9.5rem)] min-h-[18rem] overflow-hidden md:h-[calc(100dvh-13rem)]",
+                : mode === "seller"
+                  ? "flex h-[calc(100dvh-7.75rem-env(safe-area-inset-bottom,0px))] min-h-[18rem] overflow-hidden md:h-[calc(100dvh-13rem)]"
+                  : "flex h-[calc(100dvh-9.5rem)] min-h-[18rem] overflow-hidden md:h-[calc(100dvh-13rem)]",
             )
           : "lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[36rem] lg:overflow-hidden lg:rounded-xl lg:border lg:border-[var(--wa-border)] lg:bg-[var(--wa-panel)] lg:shadow-[var(--elev-2)]"
       }
@@ -664,10 +714,10 @@ export function ChatSplit({
       <ChatSidebar mode={mode} activeId={activeId} />
       <div
         ref={detailRef}
-        role={buyer && activeId ? "region" : undefined}
-        aria-label={buyer && activeId ? "Percakapan" : undefined}
-        tabIndex={buyer && activeId ? -1 : undefined}
-        className={cn("min-w-0 flex-1", buyer && (activeId ? "outline-none" : "hidden lg:block"))}
+        role={modern && activeId ? "region" : undefined}
+        aria-label={modern && activeId ? "Percakapan" : undefined}
+        tabIndex={modern && activeId ? -1 : undefined}
+        className={cn("min-w-0 flex-1", modern && (activeId ? "outline-none" : "hidden lg:block"))}
       >
         {children}
       </div>

@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Penyelarasan UI/UX Chat Seller (`/seller/chat`) dengan Sistem Desain Chat Modern
+
+- **Rute Layout Persisten & Shell Chat Seller ([seller.chat.tsx](src/routes/_authenticated/seller.chat.tsx), [seller.chat.index.tsx](src/routes/_authenticated/seller.chat.index.tsx), [seller.chat.$id.tsx](src/routes/_authenticated/seller.chat.$id.tsx), [seller.tsx](src/routes/_authenticated/seller.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Menambahkan layout rute persisten `seller.chat.tsx` yang memasang satu `<ChatSplit mode="seller">` bersama `<Outlet />` sehingga pencarian, filter, posisi gulir `scrollTop`, dan fokus keyboard kembali ke baris `[data-chat-id]` tetap terjaga saat berpindah antara inbox `/seller/chat` dan percakapan `/seller/chat/$id` di mobile maupun desktop.
+  - Menghapus duplikasi halaman inbox mobile lama (366 baris dengan header hijau `--wa-brand` dan `chat-wallpaper`) di `seller.chat.index.tsx`, menggantinya dengan placeholder kanvas bersih `bg-background` lengkap dengan panduan template cepat `/` serta tautan produk/pesanan, dan menghapus pembungkus `<ChatSplit>` ganda di `seller.chat.$id.tsx`.
+  - Menambahkan deteksi `isChatSurface` di `seller.tsx` agar mobile `/seller/chat` tampil full-bleed tanpa bar identitas toko bertumpuk dan menyembunyikan `<SiteFooter />` pada rute chat desktop.
+- **Sistem Desain Chat Bersama & Tes Regresi ([chat-split.tsx](src/components/chat/chat-split.tsx), [chat-window.tsx](src/components/chat/chat-window.tsx), [inquiry-thread.tsx](src/components/inquiry/inquiry-thread.tsx), [styles.css](src/styles.css), [chat-realtime.test.ts](src/lib/__tests__/chat-realtime.test.ts))**:
+  - Memperluas mode desain modern (`.buyer-chat`, bingkai `sm:rounded-[28px]`, header netral tanpa bar hijau/badge teknis `Live`, kanvas `bg-background`, tombol menu `MoreVertical` `44px`, filter chip `[@media(pointer:coarse)]:min-h-11` termasuk `Disematkan`, jarak timestamp bubble, `scroll-pb-4`, serta safe-area bottom + `text-base` pada composer mobile) ke `mode === "seller"` tanpa menyentuh guard baseline `if (mode === "staff") return;` untuk `Ctrl+K` di admin dan tetap mengisolasi **Beli cepat** serta panel konteks toko khusus untuk `buyer`.
+  - Memperbarui dan menambah kontrak tes regresi Seller Chat & guard admin di `chat-realtime.test.ts`.
+- **Verifikasi lokal (7 Des 2026)**:
+  - Vitest 7 suite (`chat-realtime`, `firebase-push-and-chat`, `dashboard-perf-optimizations`, `social-threads`, `teras-superapp-ux`, `seller-dashboard-finances-and-reseller-gate`, `e2e-marketplace-rekber-notif-admin`): `7/7` file (`94/94` tes) lulus.
+  - ESLint `--quiet`: `0` error; TypeScript (`tsc --noEmit`): `0` error; Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus; `git diff --check`: bersih.
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-10`, tanpa migrasi SQL).
+
 ### Perapian Layout Desktop & Mobile Dashboard Seller (`/seller`) serta Penguncian Baseline Proteksi E2E
 
 - **Dashboard Seller Desktop & Mobile ([seller.index.tsx](src/routes/_authenticated/seller.index.tsx), [seller.tsx](src/routes/_authenticated/seller.tsx), [styles.css](src/styles.css), [seller-dashboard-finances-and-reseller-gate.test.ts](src/lib/__tests__/seller-dashboard-finances-and-reseller-gate.test.ts))**:

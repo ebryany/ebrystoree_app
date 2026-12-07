@@ -593,18 +593,19 @@ export function ChatWindow({
           .filter((m) => isCounterparty(m.sender_role, viewerRole) && !m.deleted_at).length;
 
   const buyer = viewerRole === "customer";
+  const modern = viewerRole === "customer" || viewerRole === "seller";
   const [reconnectDelayed, setReconnectDelayed] = useState(false);
-  const buyerReconnecting = buyer && realtimeStatus === "reconnecting" && !isOffline;
+  const modernReconnecting = modern && realtimeStatus === "reconnecting" && !isOffline;
   useEffect(() => {
-    if (!buyerReconnecting) {
+    if (!modernReconnecting) {
       setReconnectDelayed(false);
       return;
     }
     const timer = window.setTimeout(() => setReconnectDelayed(true), 5000);
     return () => window.clearTimeout(timer);
-  }, [buyerReconnecting]);
-  const connectionProblem = realtimeStatus === "error" || (buyerReconnecting && reconnectDelayed);
-  const headerActionClass = buyer
+  }, [modernReconnecting]);
+  const connectionProblem = realtimeStatus === "error" || (modernReconnecting && reconnectDelayed);
+  const headerActionClass = modern
     ? "grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     : "grid size-11 shrink-0 place-items-center rounded-full text-[var(--wa-brand-fg)] transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:text-[var(--wa-in-meta)] md:hover:bg-black/5 md:hover:text-[var(--wa-in-fg)] md:focus-visible:ring-ring dark:md:hover:bg-white/10";
   const presence = partnerRecording
@@ -630,7 +631,9 @@ export function ChatWindow({
       style={mobileViewportHeight ? { height: `${mobileViewportHeight}px` } : undefined}
       className={cn(
         "fixed inset-x-0 top-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-[var(--wa-panel)]",
-        "md:relative md:inset-auto md:z-auto md:mx-auto md:h-[calc(100dvh-8.5rem)] md:min-h-[30rem] md:w-full md:max-w-4xl md:rounded-xl md:border md:border-[var(--wa-border)]",
+        modern && embedded
+          ? "md:relative md:inset-auto md:z-auto md:mx-0 md:h-[calc(100dvh-13rem)] md:min-h-[26rem] md:w-full md:max-w-none md:rounded-none md:border-0"
+          : "md:relative md:inset-auto md:z-auto md:mx-auto md:h-[calc(100dvh-8.5rem)] md:min-h-[30rem] md:w-full md:max-w-4xl md:rounded-xl md:border md:border-[var(--wa-border)]",
         embedded
           ? "lg:mx-0 lg:h-full lg:min-h-0 lg:max-w-none lg:rounded-none lg:border-0"
           : "lg:h-[calc(100dvh-7.5rem)]",
@@ -649,7 +652,7 @@ export function ChatWindow({
         </div>
       ) : null}
 
-      <header className={cn("pt-safe z-10 shrink-0 border-b border-[var(--wa-border)]", buyer
+      <header className={cn("pt-safe z-10 shrink-0 border-b border-[var(--wa-border)]", modern
         ? "bg-card text-foreground"
         : "bg-[var(--wa-brand)] text-[var(--wa-brand-fg)] md:bg-[var(--wa-chrome)] md:text-[var(--wa-in-fg)]")}>
         <div className="flex min-h-[60px] items-center gap-1 px-1.5 sm:gap-1.5 sm:px-3">
@@ -657,13 +660,13 @@ export function ChatWindow({
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            aria-label={buyer ? `Info dan media percakapan dengan ${partnerName}` : undefined}
-            className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2", buyer
+            aria-label={modern ? `Info dan media percakapan dengan ${partnerName}` : undefined}
+            className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2", modern
               ? "hover:bg-muted focus-visible:ring-ring"
               : "hover:bg-white/10 focus-visible:ring-white md:hover:bg-black/5 md:focus-visible:ring-ring dark:md:hover:bg-white/10")}
           >
             <span className="relative shrink-0" aria-hidden="true">
-              <span className={cn("grid size-10 place-items-center overflow-hidden rounded-full text-[15px] font-semibold", buyer
+              <span className={cn("grid size-10 place-items-center overflow-hidden rounded-full text-[15px] font-semibold", modern
                 ? "bg-muted text-primary"
                 : "bg-white/20 text-[var(--wa-brand-fg)] ring-1 ring-white/25 md:bg-[var(--wa-pill-active)] md:text-[var(--wa-pill-active-fg)] md:ring-black/5 dark:md:ring-white/10")}>
                 {partnerImg ? (
@@ -678,32 +681,42 @@ export function ChatWindow({
                   initial
                 )}
               </span>
-              {!buyer && partnerOnline ? (
+              {!modern && partnerOnline ? (
                 <span className="absolute bottom-0 right-0 size-3 rounded-full bg-[var(--wa-unread)] ring-2 ring-[var(--wa-brand)] md:ring-[var(--wa-chrome)]" />
               ) : null}
             </span>
             <span className="min-w-0 flex-1">
-              <span className={cn("block truncate text-[15.5px] font-semibold leading-tight", buyer ? "text-foreground" : "text-[var(--wa-brand-fg)] md:text-[var(--wa-in-fg)]")}>
+              <span className={cn("block truncate text-[15.5px] font-semibold leading-tight", modern ? "text-foreground" : "text-[var(--wa-brand-fg)] md:text-[var(--wa-in-fg)]")}>
                 {partnerName}
               </span>
               <span
                 aria-live="polite"
                 className={cn(
                   "block truncate text-[12px] leading-tight",
-                   buyer ? (partnerTyping || partnerRecording ? "font-semibold text-primary" : "text-muted-foreground") : partnerTyping || partnerRecording
-                    ? "font-semibold text-[#D9FDD3] md:text-[var(--wa-action)]"
-                    : partnerOnline
-                      ? "text-[#E2F8F3] md:text-[var(--wa-action)]"
-                      : "text-[#E2F8F3]/90 md:text-[var(--wa-in-meta)]",
+                  modern
+                    ? partnerTyping || partnerRecording
+                      ? "font-semibold text-primary"
+                      : "text-muted-foreground"
+                    : partnerTyping || partnerRecording
+                      ? "font-semibold text-[#D9FDD3] md:text-[var(--wa-action)]"
+                      : partnerOnline
+                        ? "text-[#E2F8F3] md:text-[var(--wa-action)]"
+                        : "text-[#E2F8F3]/90 md:text-[var(--wa-in-meta)]",
                 )}
               >
-                {buyer && !partnerTyping && !partnerRecording && !partnerOnline && roleLabel.startsWith("Toko · ") ? "Toko" : presence}
+                {modern && !partnerTyping && !partnerRecording && !partnerOnline
+                  ? roleLabel.startsWith("Toko · ")
+                    ? "Toko"
+                    : roleLabel.startsWith("Pembeli · ")
+                      ? "Pembeli"
+                      : presence
+                  : presence}
               </span>
             </span>
           </button>
 
           {/* Realtime sync telemetry chip (desktop) */}
-          {!buyer && !isOffline && realtimeStatus ? (
+          {!modern && !isOffline && realtimeStatus ? (
             <button
               type="button"
               onClick={onManualSync}
@@ -743,7 +756,7 @@ export function ChatWindow({
             <Search className="size-5" aria-hidden="true" />
           </button>
 
-          {!buyer ? <button
+          {!modern ? <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Info dan media percakapan"
@@ -807,7 +820,7 @@ export function ChatWindow({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari teks di percakapan ini..."
               aria-label="Kata kunci pencarian pesan"
-              className={cn("h-9 min-w-0 flex-1 bg-transparent text-sm text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)]", buyer && "rounded-md px-1 focus-visible:ring-2 focus-visible:ring-ring")}
+              className={cn("h-9 min-w-0 flex-1 bg-transparent text-sm text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)]", modern && "rounded-md px-1 focus-visible:ring-2 focus-visible:ring-ring")}
             />
             {searchTerm.trim() ? (
               <span className="shrink-0 text-xs tabular-nums text-[var(--wa-in-meta)]">
@@ -867,11 +880,11 @@ export function ChatWindow({
               <span>
                 {isOffline
                   ? queuedCount > 0
-                    ? buyer ? `${queuedCount} pesan akan dikirim saat internet tersambung.` : `Offline. ${queuedCount} pesan berada di antrean kirim otomatis.`
+                    ? modern ? `${queuedCount} pesan akan dikirim saat internet tersambung.` : `Offline. ${queuedCount} pesan berada di antrean kirim otomatis.`
                     : "Koneksi terputus. Pesan yang dikirim akan masuk antrean otomatis."
                   : queuedCount > 0
                     ? `${queuedCount} pesan menunggu pengiriman ulang.`
-                     : buyer ? "Pesan terbaru belum dapat dimuat." : "Kanal realtime terputus sementara."}
+                    : modern ? "Pesan terbaru belum dapat dimuat." : "Kanal realtime terputus sementara."}
               </span>
             </span>
             {onManualSync && !isOffline ? (
@@ -881,7 +894,7 @@ export function ChatWindow({
                 className="inline-flex min-h-7 items-center gap-1 rounded-full bg-background/80 px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <RefreshCw className="size-3" aria-hidden="true" />
-                 {buyer ? "Coba lagi" : "Sinkronkan"}
+                {modern ? "Coba lagi" : "Sinkronkan"}
               </button>
             ) : null}
           </div>
@@ -910,7 +923,7 @@ export function ChatWindow({
           </div>
         ) : null}
       </header>
-      {buyer ? <h1 className="sr-only">Percakapan: {partnerName}</h1> : <span className="sr-only">{title}</span>}
+      {modern ? <h1 className="sr-only">Percakapan: {partnerName}</h1> : <span className="sr-only">{title}</span>}
 
       {/* Area daftar pesan + tombol lompat ke bawah melayang */}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -919,19 +932,23 @@ export function ChatWindow({
           onScroll={handleScroll}
           role="log"
           aria-label="Riwayat pesan"
-           className={cn("chat-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-[7%]", buyer ? "bg-background" : "chat-wallpaper")}
+          className={cn("chat-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-[7%]", modern ? "bg-background" : "chat-wallpaper")}
         >
           {/* Pil pengingat keamanan khas WhatsApp di atas riwayat percakapan */}
-           {!buyer ? <div className="mb-2 flex justify-center">
+          {!modern ? <div className="mb-2 flex justify-center">
             <p className="inline-flex max-w-md items-center gap-1.5 rounded-lg bg-[var(--wa-notice)] px-3 py-1.5 text-center text-[11.5px] leading-snug text-[var(--wa-notice-fg)] shadow-[0_1px_0.5px_rgba(11,20,26,0.12)]">
               <Lock className="size-3 shrink-0" aria-hidden="true" />
               <span>
                 Percakapan & transaksi dilindungi sistem Ebrystore. Hindari transfer di luar platform.
               </span>
             </p>
-           </div> : messages.length === 0 && pending.length === 0 ? (
-             <p className="py-8 text-center text-sm text-muted-foreground">Belum ada pesan. Gunakan kolom di bawah untuk memulai percakapan.</p>
-           ) : null}
+          </div> : messages.length === 0 && pending.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              {buyer
+                ? "Belum ada pesan. Gunakan kolom di bawah untuk memulai percakapan."
+                : "Belum ada pesan. Balas dari kolom di bawah atau ketik / untuk balasan cepat."}
+            </p>
+          ) : null}
 
           {hasMore ? (
             <div className="pb-2 pt-1 text-center">
@@ -998,6 +1015,7 @@ export function ChatWindow({
                   <Bubble
                     message={message}
                     buyer={buyer}
+                    modern={modern}
                     quoted={quoted}
                     partnerName={partnerName}
                     selfId={selfId}
@@ -1250,6 +1268,7 @@ export function ChatWindow({
 const Bubble = memo(function Bubble({
   message,
   buyer,
+  modern,
   quoted,
   partnerName,
   selfId,
@@ -1274,6 +1293,7 @@ const Bubble = memo(function Bubble({
 }: {
   message: ChatMessage;
   buyer: boolean;
+  modern: boolean;
   quoted?: Partial<ChatMessage>;
   partnerName: string;
   selfId: string | null | undefined;
@@ -1377,7 +1397,7 @@ const Bubble = memo(function Bubble({
       ) : null}
 
       <div
-        className={cn("flex max-w-[85%] flex-col sm:max-w-[66%]", buyer && "min-w-0")}
+        className={cn("flex max-w-[85%] flex-col sm:max-w-[66%]", modern && "min-w-0")}
         style={swipeX ? { transform: `translateX(${swipeX}px)` } : undefined}
       >
         <div
@@ -1466,12 +1486,12 @@ const Bubble = memo(function Bubble({
                 <p
                   className={cn(
                     "whitespace-pre-line",
-                    buyer ? "flex flex-wrap items-baseline gap-x-2 wrap-anywhere" : "break-words",
+                    modern ? "flex flex-wrap items-baseline gap-x-2 wrap-anywhere" : "break-words",
                     isFlushCard && !quoted && "px-2 pb-1 pt-1.5",
                   )}
                 >
-                  <span className={buyer ? "min-w-0" : undefined}>{renderFormattedChatText(body, searchTerm)}</span>
-                  {!buyer ? (
+                  <span className={modern ? "min-w-0" : undefined}>{renderFormattedChatText(body, searchTerm)}</span>
+                  {!modern ? (
                     <span className="invisible ml-2 inline-block align-bottom" aria-hidden="true">
                       <BubbleMeta
                         time={time}
@@ -1481,7 +1501,7 @@ const Bubble = memo(function Bubble({
                       />
                     </span>
                   ) : null}
-                  <span className={buyer ? "ml-auto inline-flex shrink-0" : "absolute bottom-1.5 right-2.5"}>
+                  <span className={modern ? "ml-auto inline-flex shrink-0" : "absolute bottom-1.5 right-2.5"}>
                     <BubbleMeta
                       time={time}
                       mine={mine}
@@ -2287,7 +2307,9 @@ function Composer({
         onSubmit={submit}
         className={cn(
           "flex items-end gap-1.5 px-2 pt-2 sm:px-3",
-          viewerRole === "customer" ? "pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]" : "pb-safe py-2",
+          viewerRole === "customer" || viewerRole === "seller"
+            ? "pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"
+            : "pb-safe py-2",
         )}
       >
         {onAttach ? (
@@ -2401,7 +2423,9 @@ function Composer({
             aria-label="Tulis pesan"
             className={cn(
               "max-h-32 min-h-[40px] w-full min-w-0 flex-1 resize-none bg-transparent py-2.5 leading-snug text-[var(--wa-in-fg)] outline-none placeholder:text-[var(--wa-in-meta)] [field-sizing:content]",
-              viewerRole === "customer" ? "text-base lg:text-[15px]" : "text-[15px]",
+              viewerRole === "customer" || viewerRole === "seller"
+                ? "text-base lg:text-[15px]"
+                : "text-[15px]",
             )}
           />
           {draft.length >= 1400 ? (

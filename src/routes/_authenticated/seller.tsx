@@ -50,6 +50,7 @@ const STORE_STATUS: Record<string, { label: string; tone: string }> = {
 function SellerLayout() {
   const { user } = useSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isChatSurface = pathname === "/seller/chat" || pathname.startsWith("/seller/chat/");
   const isMobileChatThread = /^\/seller\/chat\/[^/]+$/.test(pathname);
   const [openedAt] = useState(() => new Date().toISOString());
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
@@ -241,7 +242,12 @@ function SellerLayout() {
 
       {/* Mobile (< md): gulir alami agar tidak memakan ruang baca vertikal; tablet (md..lg): sticky */}
       {!isMobileChatThread ? (
-        <div className="relative z-20 border-b border-border/70 bg-background/95 backdrop-blur-md md:sticky md:top-[56px] md:z-30 lg:hidden">
+        <div
+          className={cn(
+            "relative z-20 border-b border-border/70 bg-background/95 backdrop-blur-md md:sticky md:top-[56px] md:z-30 lg:hidden",
+            isChatSurface && "hidden md:block",
+          )}
+        >
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-2 sm:py-2.5">
             <div className="flex items-center gap-2.5">
               {avatar("sm")}
@@ -304,8 +310,20 @@ function SellerLayout() {
 
       <div
         className={cn(
-          "mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-6 px-4 pt-4 sm:px-6 sm:pt-5 md:pb-14 md:pt-7 lg:gap-9 lg:px-8 lg:pt-8",
-          isMobileChatThread ? "pb-3" : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]",
+          "mx-auto flex w-full max-w-[1440px] flex-1 items-start",
+          isChatSurface
+            ? cn(
+                "gap-6 px-0 pt-0 md:px-6 md:pb-6 md:pt-4 lg:gap-9 lg:px-8 lg:pb-6 lg:pt-6",
+                isMobileChatThread
+                  ? "pb-0"
+                  : "pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))]",
+              )
+            : cn(
+                "gap-6 px-4 pt-4 sm:px-6 sm:pt-5 md:pb-14 md:pt-7 lg:gap-9 lg:px-8 lg:pt-8",
+                isMobileChatThread
+                  ? "pb-3"
+                  : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]",
+              ),
         )}
       >
         <aside className="sticky top-20 hidden max-h-[calc(100dvh-5.5rem)] w-60 shrink-0 overflow-y-auto border-r border-border/80 pr-6 lg:block">
@@ -323,9 +341,11 @@ function SellerLayout() {
           </div>
         </main>
       </div>
-      <div className="hidden md:block">
-        <SiteFooter />
-      </div>
+      {!isChatSurface ? (
+        <div className="hidden md:block">
+          <SiteFooter />
+        </div>
+      ) : null}
       {!isMobileChatThread ? (
         <SellerBottomNav hasActiveStore={isActive} badges={badges} />
       ) : null}

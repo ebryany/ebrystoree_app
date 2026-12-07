@@ -71,6 +71,7 @@ import { Route as AuthenticatedDashboardSaldoRouteImport } from './routes/_authe
 import { Route as AuthenticatedOperatorIndexRouteImport } from './routes/_authenticated/operator.index'
 import { Route as AuthenticatedOperatorIdRouteImport } from './routes/_authenticated/operator.$id'
 import { Route as AuthenticatedSellerIndexRouteImport } from './routes/_authenticated/seller.index'
+import { Route as AuthenticatedSellerChatRouteImport } from './routes/_authenticated/seller.chat'
 import { Route as AuthenticatedSellerJasaRouteImport } from './routes/_authenticated/seller.jasa'
 import { Route as AuthenticatedSellerJasaPesananRouteImport } from './routes/_authenticated/seller.jasa-pesanan'
 import { Route as AuthenticatedSellerKeuanganRouteImport } from './routes/_authenticated/seller.keuangan'
@@ -537,6 +538,11 @@ const AuthenticatedSellerIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedSellerRoute,
   } as any)
+const AuthenticatedSellerChatRoute = AuthenticatedSellerChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => AuthenticatedSellerRoute,
+} as any)
 const AuthenticatedSellerJasaRoute = AuthenticatedSellerJasaRouteImport.update({
   id: '/jasa',
   path: '/jasa',
@@ -891,15 +897,15 @@ const AuthenticatedDashboardThreadIdRoute =
   } as any)
 const AuthenticatedSellerChatIndexRoute =
   AuthenticatedSellerChatIndexRouteImport.update({
-    id: '/chat/',
-    path: '/chat/',
-    getParentRoute: () => AuthenticatedSellerRoute,
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSellerChatRoute,
   } as any)
 const AuthenticatedSellerChatIdRoute =
   AuthenticatedSellerChatIdRouteImport.update({
-    id: '/chat/$id',
-    path: '/chat/$id',
-    getParentRoute: () => AuthenticatedSellerRoute,
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedSellerChatRoute,
   } as any)
 const AuthenticatedSellerProdukIndexRoute =
   AuthenticatedSellerProdukIndexRouteImport.update({
@@ -1339,6 +1345,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/profil': typeof AuthenticatedDashboardProfilRoute
   '/dashboard/saldo': typeof AuthenticatedDashboardSaldoRoute
   '/operator/$id': typeof AuthenticatedOperatorIdRoute
+  '/seller/chat': typeof AuthenticatedSellerChatRouteWithChildren
   '/seller/jasa': typeof AuthenticatedSellerJasaRoute
   '/seller/jasa-pesanan': typeof AuthenticatedSellerJasaPesananRoute
   '/seller/keuangan': typeof AuthenticatedSellerKeuanganRoute
@@ -1721,6 +1728,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/profil': typeof AuthenticatedDashboardProfilRoute
   '/_authenticated/dashboard/saldo': typeof AuthenticatedDashboardSaldoRoute
   '/_authenticated/operator/$id': typeof AuthenticatedOperatorIdRoute
+  '/_authenticated/seller/chat': typeof AuthenticatedSellerChatRouteWithChildren
   '/_authenticated/seller/jasa': typeof AuthenticatedSellerJasaRoute
   '/_authenticated/seller/jasa-pesanan': typeof AuthenticatedSellerJasaPesananRoute
   '/_authenticated/seller/keuangan': typeof AuthenticatedSellerKeuanganRoute
@@ -1918,6 +1926,7 @@ export interface FileRouteTypes {
     | '/dashboard/profil'
     | '/dashboard/saldo'
     | '/operator/$id'
+    | '/seller/chat'
     | '/seller/jasa'
     | '/seller/jasa-pesanan'
     | '/seller/keuangan'
@@ -2299,6 +2308,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/profil'
     | '/_authenticated/dashboard/saldo'
     | '/_authenticated/operator/$id'
+    | '/_authenticated/seller/chat'
     | '/_authenticated/seller/jasa'
     | '/_authenticated/seller/jasa-pesanan'
     | '/_authenticated/seller/keuangan'
@@ -2928,6 +2938,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSellerIndexRouteImport
       parentRoute: typeof AuthenticatedSellerRoute
     }
+    '/_authenticated/seller/chat': {
+      id: '/_authenticated/seller/chat'
+      path: '/chat'
+      fullPath: '/seller/chat'
+      preLoaderRoute: typeof AuthenticatedSellerChatRouteImport
+      parentRoute: typeof AuthenticatedSellerRoute
+    }
     '/_authenticated/seller/jasa': {
       id: '/_authenticated/seller/jasa'
       path: '/jasa'
@@ -3364,17 +3381,17 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/seller/chat/': {
       id: '/_authenticated/seller/chat/'
-      path: '/chat'
+      path: '/'
       fullPath: '/seller/chat/'
       preLoaderRoute: typeof AuthenticatedSellerChatIndexRouteImport
-      parentRoute: typeof AuthenticatedSellerRoute
+      parentRoute: typeof AuthenticatedSellerChatRoute
     }
     '/_authenticated/seller/chat/$id': {
       id: '/_authenticated/seller/chat/$id'
-      path: '/chat/$id'
+      path: '/$id'
       fullPath: '/seller/chat/$id'
       preLoaderRoute: typeof AuthenticatedSellerChatIdRouteImport
-      parentRoute: typeof AuthenticatedSellerRoute
+      parentRoute: typeof AuthenticatedSellerChatRoute
     }
     '/_authenticated/seller/produk/': {
       id: '/_authenticated/seller/produk/'
@@ -4029,6 +4046,22 @@ const AuthenticatedOperatorRouteWithChildren =
     AuthenticatedOperatorRouteChildren,
   )
 
+interface AuthenticatedSellerChatRouteChildren {
+  AuthenticatedSellerChatIdRoute: typeof AuthenticatedSellerChatIdRoute
+  AuthenticatedSellerChatIndexRoute: typeof AuthenticatedSellerChatIndexRoute
+}
+
+const AuthenticatedSellerChatRouteChildren: AuthenticatedSellerChatRouteChildren =
+  {
+    AuthenticatedSellerChatIdRoute: AuthenticatedSellerChatIdRoute,
+    AuthenticatedSellerChatIndexRoute: AuthenticatedSellerChatIndexRoute,
+  }
+
+const AuthenticatedSellerChatRouteWithChildren =
+  AuthenticatedSellerChatRoute._addFileChildren(
+    AuthenticatedSellerChatRouteChildren,
+  )
+
 interface AuthenticatedSellerProdukRouteChildren {
   AuthenticatedSellerProdukIdRoute: typeof AuthenticatedSellerProdukIdRoute
   AuthenticatedSellerProdukBaruRoute: typeof AuthenticatedSellerProdukBaruRoute
@@ -4051,6 +4084,7 @@ const AuthenticatedSellerProdukRouteWithChildren =
   )
 
 interface AuthenticatedSellerRouteChildren {
+  AuthenticatedSellerChatRoute: typeof AuthenticatedSellerChatRouteWithChildren
   AuthenticatedSellerJasaRoute: typeof AuthenticatedSellerJasaRoute
   AuthenticatedSellerJasaPesananRoute: typeof AuthenticatedSellerJasaPesananRoute
   AuthenticatedSellerKeuanganRoute: typeof AuthenticatedSellerKeuanganRoute
@@ -4059,11 +4093,10 @@ interface AuthenticatedSellerRouteChildren {
   AuthenticatedSellerPesananRoute: typeof AuthenticatedSellerPesananRoute
   AuthenticatedSellerProdukRoute: typeof AuthenticatedSellerProdukRouteWithChildren
   AuthenticatedSellerIndexRoute: typeof AuthenticatedSellerIndexRoute
-  AuthenticatedSellerChatIdRoute: typeof AuthenticatedSellerChatIdRoute
-  AuthenticatedSellerChatIndexRoute: typeof AuthenticatedSellerChatIndexRoute
 }
 
 const AuthenticatedSellerRouteChildren: AuthenticatedSellerRouteChildren = {
+  AuthenticatedSellerChatRoute: AuthenticatedSellerChatRouteWithChildren,
   AuthenticatedSellerJasaRoute: AuthenticatedSellerJasaRoute,
   AuthenticatedSellerJasaPesananRoute: AuthenticatedSellerJasaPesananRoute,
   AuthenticatedSellerKeuanganRoute: AuthenticatedSellerKeuanganRoute,
@@ -4072,8 +4105,6 @@ const AuthenticatedSellerRouteChildren: AuthenticatedSellerRouteChildren = {
   AuthenticatedSellerPesananRoute: AuthenticatedSellerPesananRoute,
   AuthenticatedSellerProdukRoute: AuthenticatedSellerProdukRouteWithChildren,
   AuthenticatedSellerIndexRoute: AuthenticatedSellerIndexRoute,
-  AuthenticatedSellerChatIdRoute: AuthenticatedSellerChatIdRoute,
-  AuthenticatedSellerChatIndexRoute: AuthenticatedSellerChatIndexRoute,
 }
 
 const AuthenticatedSellerRouteWithChildren =

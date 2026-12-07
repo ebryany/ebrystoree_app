@@ -280,16 +280,66 @@ describe("chat source contracts (static)", () => {
   });
   it("list pages surface unread badges, last message preview, and no double avatar in seller chat", () => {
     const buyerLayout = readFileSync("src/routes/_authenticated/dashboard.chat.tsx", "utf8");
-    const buyer = readFileSync("src/components/chat/chat-split.tsx", "utf8");
-    const seller = readFileSync("src/routes/_authenticated/seller.chat.index.tsx", "utf8");
+    const sellerLayout = readFileSync("src/routes/_authenticated/seller.chat.tsx", "utf8");
+    const split = readFileSync("src/components/chat/chat-split.tsx", "utf8");
+    const sellerIndex = readFileSync("src/routes/_authenticated/seller.chat.index.tsx", "utf8");
     const admin = readFileSync("src/routes/_authenticated/admin/chat.index.tsx", "utf8");
     expect(buyerLayout).toContain('<ChatSplit mode="customer"');
-    expect(buyer).toContain("ChatListItemContent");
-    expect(buyer).toContain("last_message_body");
-    expect(buyer).toContain('"inquiry-unread"');
-    expect(seller).toContain("unreadById.get(item.id)");
-    expect(seller).not.toContain("name.trim().charAt(0)");
+    expect(sellerLayout).toContain('<ChatSplit mode="seller"');
+    expect(split).toContain("ChatListItemContent");
+    expect(split).toContain("last_message_body");
+    expect(split).toContain('"inquiry-unread"');
+    expect(split).toContain("unreadById.get(item.id)");
+    expect(split).not.toContain("name.trim().charAt(0)");
+    expect(sellerIndex).not.toContain("name.trim().charAt(0)");
     expect(admin).toContain("listInquiryUnreadCounts");
+  });
+
+  it("aligns Seller Chat UI/UX with the modernized Buyer Chat design system while preserving seller workflows and admin guards", () => {
+    const sellerLayout = readFileSync("src/routes/_authenticated/seller.chat.tsx", "utf8");
+    const sellerIndex = readFileSync("src/routes/_authenticated/seller.chat.index.tsx", "utf8");
+    const sellerDetail = readFileSync("src/routes/_authenticated/seller.chat.$id.tsx", "utf8");
+    const sellerShell = readFileSync("src/routes/_authenticated/seller.tsx", "utf8");
+    const split = readFileSync("src/components/chat/chat-split.tsx", "utf8");
+    const css = readFileSync("src/styles.css", "utf8");
+
+    // Persistent split layout route matching Buyer Chat (no duplicate ChatSplit in detail route)
+    expect(sellerLayout).toContain('<ChatSplit mode="seller" activeId={detail?.params.id}>');
+    expect(sellerDetail).toContain('<InquiryThread key={id} id={id} mode="seller" embedded />');
+    expect(sellerDetail).not.toContain("<ChatSplit");
+
+    // Clean Ebrystore placeholder without legacy WhatsApp green header or doodle wallpaper
+    expect(sellerIndex).toContain("bg-background");
+    expect(sellerIndex).not.toContain("--wa-brand");
+    expect(sellerIndex).not.toContain("chat-wallpaper");
+
+    // Shared modern mode covers both customer & seller, preserves Admin Ctrl+K baseline guard
+    expect(split).toContain('const modern = mode === "customer" || mode === "seller";');
+    expect(split).toContain('if (mode === "staff") return;');
+    expect(split).toContain('to="/seller/chat/$id"');
+    expect(split).toContain("[@media(pointer:coarse)]:min-h-11");
+    expect(split).toContain('label: "Terbuka"');
+    expect(split).toContain('label: "Ditutup"');
+
+    // ChatWindow applies modern header/canvas/composer ergonomics to seller while keeping quick-checkout buyer-only
+    expect(windowSrc).toContain('const modern = viewerRole === "customer" || viewerRole === "seller";');
+    expect(windowSrc).toContain('roleLabel.startsWith("Pembeli · ")');
+    expect(windowSrc).toContain("Ketik balasan atau / untuk cepat...");
+    expect(windowSrc).toContain("{buyer && attachment.slug ? (");
+
+    // InquiryThread gives seller mobile back bar on error/loading and neutral context strip while keeping quick-checkout buyer-only
+    expect(thread).toContain('if (mode !== "customer" && mode !== "seller") return state;');
+    expect(thread).toContain('const modern = mode === "customer" || mode === "seller";');
+    expect(thread).toContain("{buyer && inquiry.product_id ? (");
+
+    // Seller shell provides full-bleed mobile inbox & hides footer on chat routes
+    expect(sellerShell).toContain('const isChatSurface = pathname === "/seller/chat" || pathname.startsWith("/seller/chat/");');
+    expect(css).toContain("--wa-panel-active: var(--surface-selected);");
+
+    // Zero em dashes in newly aligned Seller Chat route files
+    for (const src of [sellerLayout, sellerIndex, sellerDetail]) {
+      expect(src).not.toContain("\u2014");
+    }
   });
 });
 

@@ -631,10 +631,10 @@ export function InquiryThread({
         description="Percakapan mungkin sudah dihapus atau Anda tidak memiliki akses."
       />
     );
-    if (mode !== "customer") return state;
+    if (mode !== "customer" && mode !== "seller") return state;
     return (
       <div className="h-full bg-card">
-        <Link to="/dashboard/chat" className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:hidden">
+        <Link to={BACK_ROUTES[mode]} className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:hidden">
           <ChevronLeft className="size-5" aria-hidden="true" /> Kembali ke daftar chat
         </Link>
         {state}
@@ -679,7 +679,8 @@ export function InquiryThread({
       : null;
 
   const buyer = mode === "customer";
-  const contextLinkClass = buyer
+  const modern = mode === "customer" || mode === "seller";
+  const contextLinkClass = modern
     ? "flex min-h-11 items-center gap-2.5 border-t border-border bg-muted/30 px-3 py-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
     : "flex min-h-11 items-center gap-2.5 border-t border-[var(--wa-border)] bg-[var(--wa-panel)] px-3 py-1.5 transition-colors hover:bg-[var(--wa-panel-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const contextSlot = product ? (
@@ -700,7 +701,7 @@ export function InquiryThread({
           <span className="block truncate text-xs font-semibold text-[var(--wa-in-fg)]">
             {product.name}
           </span>
-          <span className={cn("block text-[11px] font-semibold tabular-nums", buyer ? "text-muted-foreground" : "text-price")}>
+          <span className={cn("block text-[11px] font-semibold tabular-nums", modern ? "text-muted-foreground" : "text-price")}>
             {formatRupiah(finalPrice)}
           </span>
         </span>
@@ -729,7 +730,7 @@ export function InquiryThread({
         <Link
           to="/produk/$slug"
           params={{ slug: product.slug }}
-          className="shrink-0 text-xs font-semibold text-[var(--wa-action)]"
+          className="inline-flex min-h-9 shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-[var(--wa-action)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Lihat produk
         </Link>
@@ -749,7 +750,7 @@ export function InquiryThread({
           {service.name}
         </span>
         <span className="block text-[11px] tabular-nums text-[var(--wa-in-meta)]">
-          <strong className={buyer ? "text-muted-foreground" : "text-price"}>{formatRupiah(Number(service.price))}</strong>
+          <strong className={modern ? "text-muted-foreground" : "text-price"}>{formatRupiah(Number(service.price))}</strong>
           {service.duration_days ? ` · ${service.duration_days} hari` : ""}
           {service.revision_limit != null ? ` · ${service.revision_limit} revisi` : ""}
         </span>
@@ -825,7 +826,7 @@ export function InquiryThread({
           aria-label="Kembali ke daftar chat"
           className={cn(
             "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2",
-            buyer ? "rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring" :
+            modern ? "rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring" :
               "rounded-full text-[var(--wa-brand-fg)] hover:bg-white/15 focus-visible:ring-white md:text-[var(--wa-in-meta)] md:hover:bg-black/5 md:hover:text-[var(--wa-in-fg)] md:focus-visible:ring-ring dark:md:hover:bg-white/10",
             embedded && "lg:hidden",
           )}
