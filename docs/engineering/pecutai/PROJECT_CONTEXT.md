@@ -1,38 +1,34 @@
-# EBRYSTORE — Project Context Register
+# EBRYSTORE - Project Context Register
 
-**Status:** konteks awal; repository belum diperiksa oleh pembuat paket. Informasi historis tidak boleh dianggap sebagai fakta implementasi saat ini.
+**Terakhir diverifikasi:** 2026-12-07 (commit `105aece`, rilis VPS `ebrystore-20261207-08`).
+**Prinsip:** setiap entri berstatus `VERIFIED` didukung bukti repository, output pengujian, atau inspeksi read-only aktual. Jangan menyimpan credential, token, password, atau data pribadi.
 
 ## Identitas
 - Nama: EBRYSTORE.
-- Konteks bisnis dari pemilik: marketplace dengan customer, seller, administrator, katalog, pesanan, pembayaran, dan produk/layanan digital.
-
-## Konteks historis dari pemilik — wajib diverifikasi
-
-| Area | Informasi historis | Status |
-|---|---|---|
-| Frontend | Pernah dibahas TanStack Start, React, TypeScript, Tailwind CSS | Belum diverifikasi |
-| Backend/data | Pernah dibahas Supabase, PostgreSQL, Supabase Auth, Storage | Belum diverifikasi |
-| Testing | Pernah dibahas Vitest dan Playwright | Belum diverifikasi |
-| Payment | SumoPod QRIS pernah disebut aktif; ShopeePay Dynamic QR pernah disebut sebagai rencana | Status terkini belum diverifikasi |
-| Design direction | Cream, Deep Teal, Soft Mint, Charcoal | Verifikasi tokens dan UI aktual |
-| Mobile client | Pernah dibahas parity fitur website dan Flutter | Status implementasi belum diverifikasi |
-| Infrastructure | Pernah dibahas VPS dan Cloudflare sebagai opsi | Infrastruktur production belum diverifikasi |
+- Domain bisnis: marketplace produk digital, jasa marketplace (rekber/escrow), layanan akademik/custom PO, komunitas sosial (Teras), saldo/topup, penarikan dana seller, dan portal administrasi multi-role.
+- Register baseline terproteksi: [HARDENED_BASELINE_20261207.md](HARDENED_BASELINE_20261207.md).
 
 ## Repository discovery register
 
-| Area | Hasil | Bukti | Tanggal | Status |
+| Area | Hasil Aktual | Bukti | Tanggal | Status |
 |---|---|---|---|---|
-| Root/package manager | Belum diperiksa | — | — | UNKNOWN |
-| Framework/runtime | Belum diperiksa | — | — | UNKNOWN |
-| Frontend routes | Belum diperiksa | — | — | UNKNOWN |
-| Backend/API/server functions | Belum diperiksa | — | — | UNKNOWN |
-| Database/migrations | Belum diperiksa | — | — | UNKNOWN |
-| Authentication/authorization | Belum diperiksa | — | — | UNKNOWN |
-| Payment/webhooks | Belum diperiksa | — | — | UNKNOWN |
-| Tests/CI | Belum diperiksa | — | — | UNKNOWN |
-| Deployment/observability | Belum diperiksa | — | — | UNKNOWN |
+| Root / package manager | Node.js ESM (`"type": "module"`), npm (`package.json`, `package-lock.json`) | `package.json` | 2026-12-07 | VERIFIED |
+| Framework / runtime | TanStack Start + React + TypeScript + Vite 8 (Rolldown) + Nitro (`node-server`) + Tailwind CSS v4 | `package.json`, `.output/nitro.json` | 2026-12-07 | VERIFIED |
+| Frontend routes | File-based TanStack Router di `src/routes/` (publik, `_authenticated/dashboard`, `_authenticated/seller`, `_authenticated/operator`, 40 rute `_authenticated/admin/`) | `src/routes/` | 2026-12-07 | VERIFIED |
+| Backend / API / server functions | TanStack Start `createServerFn` di `src/lib/*.functions.ts`, public/cron/webhook routes di `src/routes/api/public/`, mobile API v1 di `src/lib/mobile-*.server.ts`, MCP tools di `src/lib/mcp/tools/` | `src/lib/`, `src/routes/api/` | 2026-12-07 | VERIFIED |
+| Database / migrations | Supabase PostgreSQL (`wcxaheqnnsbhifpgiedk`), migrasi di `supabase/migrations/`, 8 `pg_cron` aktif; migrasi hardening terbaru live `20261207011514`, `20261207011655`, `20261207011825` | `supabase/migrations/20261207100000_e2e_marketplace_rekber_notifications_hardening.sql`, `schema_migrations` live | 2026-12-07 | VERIFIED |
+| Authentication / authorization | Supabase Auth + portal cookie isolation (`admin` vs `see` vs publik) + RBAC `assertPermission` + DB `has_permission`/`is_super_admin` + dual-control anti self-approval | `src/lib/admin.functions.ts`, `src/lib/authz*.ts`, live `public.permissions` | 2026-12-07 | VERIFIED |
+| Payment / webhooks / rekber | Manual DANA, Saldo/Credit, SumoPod QRIS, SennPayy QRIS, ShopeePay QRIS, DigitalPedia QRIS; reconcile cron & webhook idempoten; escrow digital (`digital_order_receipts`) & jasa (`marketplace_service_orders`), ledger seller (`seller_ledger`), withdrawal dual-control | `src/lib/payments.functions.ts`, `src/routes/api/public/jobs/*`, `src/routes/api/public/payments/*`, migrasi `20261207100000` | 2026-12-07 | VERIFIED |
+| Notifications & push worker | In-app `public.notifications` (`action_url`, `metadata`, Realtime, `GRANT UPDATE (read_at)`), Email SMTP (`email-dispatch.server.ts`), OpenWA (`wa-dispatch.server.ts`), Web Push + FCM worker terisolasi (`npm run build:push-worker` -> `/srv/ebrystore/push-worker/firebase-push-worker.mjs`) | `src/components/ebry/notification-meta.tsx`, `src/services/web-push/`, `src/services/firebase-push/`, `scripts/build-push-worker.mjs` | 2026-12-07 | VERIFIED |
+| Tests / verification | Vitest (`npx.cmd vitest run`), TypeScript (`npx.cmd tsc --noEmit`), ESLint (`npx.cmd eslint`), Playwright E2E; 21 suite domain (278 test) termasuk `e2e-marketplace-rekber-notif-admin.test.ts` lulus pada 2026-12-07 | Output Vitest/tsc/ESLint pada `CHANGELOG.md` | 2026-12-07 | VERIFIED |
+| Deployment / observability | GitHub `main` (`105aece`), VPS produksi `43.156.83.235` (SSH `ubuntu` publickey-only), `/srv/ebrystore/releases/ebrystore-20261207-08/.output`; systemd `ebrystore` (port 3000), `ebrystore-worker2` (`PartOf=ebrystore`, port 3001), `ebrystore-push-worker`, serta timer reconcile/email/WA/Lhie; domain publik `https://app.ebrystore.my.id` & portal admin `https://dash-sysadmin.ebrystore.my.id/admin` | Output SSH/systemd/HTTP smoke check 2026-12-07 | 2026-12-07 | VERIFIED |
+| Mobile client (Android native) | Repo terpisah `ebrystore-android` (Kotlin/Compose) mengonsumsi `/api/mobile/v1/*`; belum diaudit ulang di sesi 2026-12-07 kecuali endpoint backend `/api/mobile/v1/*` | `ANTIGRAVITY_HANDOFF.md`, `src/lib/mobile-*.server.ts` | 2026-12-07 | OWNER_CONTEXT |
+
+## Catatan Operasional Penting
+- `ebrystore-worker2.service` terikat `PartOf=ebrystore.service` sehingga restart `ebrystore` ikut me-restart Worker 2.
+- Jika ada perubahan di `src/services/firebase-push/` atau `src/services/web-push/`, wajib jalankan `npm run build:push-worker` dan perbarui `/srv/ebrystore/push-worker/firebase-push-worker.mjs` lalu restart `ebrystore-push-worker.service` (terpisah dari `.output` Nitro).
+- VPS produksi hanya menerima autentikasi SSH `publickey` (password SSH ditolak); gunakan kunci SSH resmi (`scp`/`ssh -o BatchMode=yes`).
+- `20261104090000_general_service_checkout.sql` (`categories.service_flow`, `create_general_service_order`) tidak terpasang di produksi; jangan mengasumsikan kolom tersebut ada pada migrasi baru.
 
 ## Status informasi
 `VERIFIED`, `OWNER_CONTEXT`, `INFERRED`, `UNKNOWN`, `CONFLICT`, `BLOCKED`.
-
-Jangan menyimpan credential, token, password, atau data pribadi. Saat memperbarui, catat tanggal dan bukti.

@@ -84,13 +84,6 @@ const QUEUE_META: Record<
   other: { label: "Diproses", tone: "neutral" },
 };
 
-function getTimeGreeting(hour: number): string {
-  if (hour >= 4 && hour < 11) return "Selamat pagi";
-  if (hour >= 11 && hour < 15) return "Selamat siang";
-  if (hour >= 15 && hour < 18) return "Selamat sore";
-  return "Selamat malam";
-}
-
 function shortDayLabel(isoDate: string): string {
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
@@ -134,30 +127,30 @@ function TrendChart({
 
 function SellerOverviewSkeleton() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Memuat ringkasan toko">
-      <div className="space-y-2.5 border-b border-border/75 pb-5">
+    <div className="space-y-5 lg:space-y-6" aria-busy="true" aria-label="Memuat ringkasan toko">
+      <div className="space-y-2.5 border-b border-border/75 pb-4 sm:pb-5">
         <Skeleton className="h-7 w-56 rounded-lg" />
         <Skeleton className="h-4 w-80 max-w-full rounded-md" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(18.5rem,1.15fr)_minmax(0,1.85fr)]">
-        <Skeleton className="h-48 rounded-2xl" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Skeleton className="h-36 rounded-2xl" />
-          <Skeleton className="h-36 rounded-2xl" />
-          <Skeleton className="col-span-2 h-24 rounded-2xl sm:col-span-1 sm:h-36" />
+      <div className="space-y-3 sm:space-y-4">
+        <Skeleton className="h-36 rounded-2xl sm:h-32" />
+        <div className="seller-metrics-row">
+          <Skeleton className="h-32 rounded-2xl" />
+          <Skeleton className="h-32 rounded-2xl" />
+          <Skeleton className="seller-metric-wide-mobile h-24 rounded-2xl sm:h-32" />
         </div>
       </div>
-      <div className="rounded-2xl border border-border/80 bg-card p-5">
+      <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
         <Skeleton className="h-4 w-44 rounded-md" />
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="seller-queue-grid mt-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-20 rounded-xl" />
           ))}
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="seller-lower-split">
         <Skeleton className="h-[360px] rounded-2xl" />
-        <div className="space-y-6">
+        <div className="space-y-5">
           <Skeleton className="h-64 rounded-2xl" />
           <Skeleton className="h-52 rounded-2xl" />
         </div>
@@ -256,7 +249,7 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
                 aria-pressed={selected}
                 onClick={() => setFilter(opt.key)}
                 className={cn(
-                  "ios-press min-h-9 rounded-[10px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "ios-press seller-touch-target min-h-11 rounded-[10px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9",
                   selected
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
@@ -282,7 +275,7 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
           </p>
         </div>
       ) : (
-        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <ul className="seller-queue-grid mt-4">
           {visibleItems.map((t) => {
             const active = t.urgent && (t.value ?? 0) > 0;
             return (
@@ -290,7 +283,7 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
                 <Link
                   to={t.to}
                   className={cn(
-                    "seller-interactive-card group flex h-full min-h-[92px] flex-col justify-between gap-2.5 rounded-xl border p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "seller-interactive-card group flex h-full min-h-[84px] flex-col justify-between gap-2.5 rounded-xl border p-3.5 sm:px-4 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active
                       ? "border-destructive/35 bg-destructive/[0.04] hover:border-destructive/55"
                       : "border-border/75 bg-background hover:border-foreground/20 hover:bg-surface/40",
@@ -316,12 +309,12 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
                       {t.value ?? "-"}
                     </span>
                   </div>
-                  <div className="flex items-end justify-between gap-1.5">
-                    <span className="break-words text-xs font-medium leading-snug text-muted-foreground transition-colors group-hover:text-foreground">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 break-words text-xs font-medium leading-snug text-muted-foreground transition-colors group-hover:text-foreground sm:text-[13px]">
                       {t.label}
                     </span>
                     <ArrowUpRight
-                      className="size-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+                      className="size-3.5 shrink-0 text-muted-foreground/55 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
                       aria-hidden="true"
                     />
                   </div>
@@ -385,7 +378,7 @@ function StoreReadinessCard({
           type="button"
           onClick={onToggle}
           aria-expanded={!collapsed}
-          className="ios-press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press seller-touch-target inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
         >
           <span>{collapsed ? "Lihat langkah" : "Sembunyikan"}</span>
           <ChevronDown
@@ -399,7 +392,7 @@ function StoreReadinessCard({
       </div>
 
       {!collapsed ? (
-        <ul className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="seller-readiness-grid mt-4">
           {steps.map((step) => {
             const inner = (
               <>
@@ -480,7 +473,6 @@ function SellerOverview() {
   const fetchInquiries = useServerFn(listSellerInquiries);
   const fetchInventory = useServerFn(getMyInventorySummary);
 
-  const [greetingPrefix, setGreetingPrefix] = useState("Halo");
   const [rangeDays, setRangeDays] = useState<TrendRange>(30);
   const [hideBalance, setHideBalance] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -491,7 +483,6 @@ function SellerOverview() {
   const privacyKey = `ebry:seller-hide-balance:${user?.id ?? "anon"}`;
 
   useEffect(() => {
-    setGreetingPrefix(getTimeGreeting(new Date().getHours()));
     try {
       setHideBalance(window.sessionStorage.getItem(privacyKey) === "1");
     } catch {
@@ -783,10 +774,10 @@ function SellerOverview() {
   ];
 
   return (
-    <div className="space-y-6 lg:space-y-7">
-      {/* Header ramah dengan sapaan personal, status toko, dan utilitas 1 ketukan */}
-      <header className="space-y-4 border-b border-border/75 pb-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <div className="space-y-5 sm:space-y-6 lg:space-y-7">
+      {/* Header ringkas operasional dengan status toko dan utilitas 1 ketukan */}
+      <header className="space-y-3.5 border-b border-border/75 pb-4 sm:pb-5">
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {isActiveStore ? (
@@ -802,10 +793,10 @@ function SellerOverview() {
                 </span>
               ) : null}
             </div>
-            <h1 className="seller-heading mt-2 font-display text-[clamp(1.45rem,1.2rem+0.9vw,2rem)] font-semibold leading-tight tracking-[-0.03em] text-foreground">
-              {store?.name ? `${greetingPrefix}, ${store.name}` : "Ringkasan Toko"}
+            <h1 className="seller-heading mt-2 font-display text-[clamp(1.35rem,1.15rem+0.8vw,1.9rem)] font-semibold leading-tight tracking-[-0.03em] text-foreground">
+              {store?.name ? `Dashboard ${store.name}` : "Ringkasan Toko"}
             </h1>
-            <p className="seller-prose mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            <p className="seller-prose mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
               {statusNarrative}
             </p>
           </div>
@@ -815,7 +806,7 @@ function SellerOverview() {
               <button
                 type="button"
                 onClick={() => void handleCopyStoreLink()}
-                className="ios-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/80 bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
               >
                 {copiedLink ? (
                   <Check className="size-3.5 text-success" aria-hidden="true" />
@@ -832,7 +823,7 @@ function SellerOverview() {
               disabled={refreshing}
               aria-label="Segarkan data ringkasan toko"
               title="Segarkan data"
-              className="ios-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <RefreshCw
                 className={cn("size-4", refreshing && "animate-spin motion-reduce:animate-none")}
@@ -863,55 +854,58 @@ function SellerOverview() {
         </div>
       </header>
 
-      {/* Kartu Saldo Utama (Signature Ink-Teal Vault) + 3 Metrik Interaktif */}
-      <section aria-label="Ringkasan keuangan dan katalog" className="grid gap-4 xl:grid-cols-[minmax(20rem,1.15fr)_minmax(0,1.85fr)]">
+      {/* Kartu Saldo Utama (Band Horisontal Penuh) + 3 Metrik Sekunder Subgrid Proporsional */}
+      <section aria-label="Ringkasan keuangan dan katalog" className="space-y-3 sm:space-y-4">
         {/* Balance Vault: kontras tinggi (> 11:1) di mode terang maupun gelap */}
-        <div className="seller-vault-surface flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-sidebar-border/80 p-5 shadow-xs sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+        <article className="seller-vault-surface seller-vault-layout min-w-0 rounded-2xl border border-sidebar-border/80 p-4 shadow-xs sm:p-6">
+          <div className="min-w-0 space-y-3.5">
+            <div className="flex items-center justify-between gap-3">
               <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.09em] text-sidebar-foreground/80">
                 <Wallet className="size-3.5 shrink-0" aria-hidden="true" />
                 Saldo siap tarik
               </p>
-              <p className="mt-2.5 break-words font-display text-[clamp(1.75rem,1.35rem+1.2vw,2.4rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums text-sidebar-foreground">
+              <button
+                type="button"
+                onClick={toggleHideBalance}
+                aria-pressed={hideBalance}
+                aria-label={hideBalance ? "Tampilkan nominal saldo" : "Sembunyikan nominal saldo"}
+                title={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
+                className="ios-press seller-touch-target grid size-11 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-sidebar-foreground transition-colors hover:bg-white/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring sm:size-9"
+              >
+                {hideBalance ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-5 sm:gap-y-2.5">
+              <p className="break-words font-display text-[clamp(1.75rem,1.4rem+1.1vw,2.35rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums text-sidebar-foreground">
                 {formatMoney(s.balance)}
               </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/14 bg-white/10 px-2.5 py-1 text-xs tabular-nums text-sidebar-foreground/90">
+                  <span className="text-sidebar-foreground/75">Ditahan</span>
+                  <strong className="font-semibold text-sidebar-foreground">
+                    {formatMoney(s.held)}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/14 bg-white/10 px-2.5 py-1 text-xs tabular-nums text-sidebar-foreground/90">
+                  <span className="text-sidebar-foreground/75">Refund</span>
+                  <strong className="font-semibold text-sidebar-foreground">
+                    {formatMoney(s.reserved)}
+                  </strong>
+                </span>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={toggleHideBalance}
-              aria-pressed={hideBalance}
-              aria-label={hideBalance ? "Tampilkan nominal saldo" : "Sembunyikan nominal saldo"}
-              title={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
-              className="ios-press grid size-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-sidebar-foreground transition-colors hover:bg-white/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            >
-              {hideBalance ? (
-                <EyeOff className="size-4" aria-hidden="true" />
-              ) : (
-                <Eye className="size-4" aria-hidden="true" />
-              )}
-            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/10 px-2.5 py-1 text-xs tabular-nums text-sidebar-foreground/90">
-              <span className="text-sidebar-foreground/75">Ditahan</span>
-              <strong className="font-semibold text-sidebar-foreground">
-                {formatMoney(s.held)}
-              </strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/10 px-2.5 py-1 text-xs tabular-nums text-sidebar-foreground/90">
-              <span className="text-sidebar-foreground/75">Refund</span>
-              <strong className="font-semibold text-sidebar-foreground">
-                {formatMoney(s.reserved)}
-              </strong>
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               to="/seller/keuangan"
-              className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sidebar-foreground px-4 text-xs font-semibold text-sidebar transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring sm:flex-none"
+              className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sidebar-foreground px-4 text-xs font-semibold text-sidebar transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring sm:flex-none sm:px-5"
             >
               Tarik saldo
               <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -920,107 +914,117 @@ function SellerOverview() {
               <Link
                 to="/toko/$slug"
                 params={{ slug: store.slug }}
-                className="ios-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/18 bg-white/10 px-3.5 text-xs font-semibold text-sidebar-foreground transition-colors hover:bg-white/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/18 bg-white/10 px-3.5 text-xs font-semibold text-sidebar-foreground transition-colors hover:bg-white/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring sm:flex-none sm:px-4"
               >
                 Lihat etalase
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
             ) : null}
           </div>
-        </div>
+        </article>
 
-        {/* 3 kartu metrik sekunder yang interaktif */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
+        {/* 3 kartu metrik sekunder: lebar lega, sejajar subgrid, tanpa ruang kosong berlebihan */}
+        <div className="seller-metrics-row">
+          <article className="seller-metric-card-wrap flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="grid size-9 place-items-center rounded-xl bg-success/12 text-success">
-                <ShoppingBag className="size-4" aria-hidden="true" />
-              </span>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-success/12 text-success">
+                  <ShoppingBag className="size-4" aria-hidden="true" />
+                </span>
+                <p className="truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
+                  Pendapatan dilepas
+                </p>
+              </div>
               {recent7dTotal > 0 ? (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-success/12 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-foreground">
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-success/12 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-foreground">
                   <TrendingUp className="size-3 text-success" aria-hidden="true" />
                   7H aktif
                 </span>
               ) : null}
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-muted-foreground">Pendapatan dilepas</p>
-              <p className="mt-1 break-words font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-xl">
-                {formatMoney(s.salesTotal)}
-              </p>
-              <p className="mt-1.5 text-[11.5px] text-muted-foreground tabular-nums">
-                {recent7dTotal > 0
-                  ? `7 hari: ${formatMoney(recent7dTotal)}`
-                  : `${s.soldCount.toLocaleString("id-ID")} transaksi terjual`}
-              </p>
-            </div>
-          </div>
+            <p className="break-words font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
+              {formatMoney(s.salesTotal)}
+            </p>
+            <p className="self-end text-[11.5px] leading-snug text-muted-foreground tabular-nums sm:text-xs">
+              {recent7dTotal > 0
+                ? `7 hari terakhir: ${formatMoney(recent7dTotal)}`
+                : `${s.soldCount.toLocaleString("id-ID")} transaksi terjual`}
+            </p>
+          </article>
 
           <Link
             to="/seller/produk"
-            className="seller-interactive-card group flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-card p-4 sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="seller-interactive-card seller-metric-card-wrap group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
-                <Package className="size-4" aria-hidden="true" />
-              </span>
-              <ArrowUpRight
-                className="size-4 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-muted-foreground">Katalog aktif</p>
-              <p className="mt-1 font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-xl">
+            <article className="contents">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <Package className="size-4" aria-hidden="true" />
+                  </span>
+                  <p className="truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
+                    Katalog aktif
+                  </p>
+                </div>
+                <ArrowUpRight
+                  className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
                 {s.productPublished}
-                <span className="text-sm font-normal text-muted-foreground">
+                <span className="text-sm font-normal text-muted-foreground sm:text-base">
                   {" "}
                   / {s.productTotal}
                 </span>
               </p>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface">
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-                  style={{ width: `${catalogRatio}%` }}
-                />
+              <div className="space-y-1.5 self-end">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
+                  <div
+                    className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+                    style={{ width: `${catalogRatio}%` }}
+                  />
+                </div>
+                <p className="text-[11.5px] leading-snug text-muted-foreground sm:text-xs">
+                  {s.productPending > 0
+                    ? `${s.productPending} menunggu moderasi`
+                    : s.productTotal > 0
+                      ? `${catalogRatio}% tayang di etalase`
+                      : "Belum ada produk"}
+                </p>
               </div>
-              <p className="mt-1.5 text-[11.5px] text-muted-foreground">
-                {s.productPending > 0
-                  ? `${s.productPending} menunggu moderasi`
-                  : s.productTotal > 0
-                    ? `${catalogRatio}% tayang di etalase`
-                    : "Belum ada produk"}
-              </p>
-            </div>
+            </article>
           </Link>
 
           <Link
             to="/seller/performa"
-            className="seller-interactive-card group col-span-2 flex min-w-0 flex-row items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-4 sm:col-span-1 sm:flex-col sm:items-stretch sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="seller-interactive-card seller-metric-wide-mobile seller-metric-card-wrap group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="grid size-9 place-items-center rounded-xl bg-warning/20 text-warning-foreground">
-                <Star className="size-4 fill-current" aria-hidden="true" />
-              </span>
-              <ArrowUpRight
-                className="hidden size-4 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none sm:block"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="min-w-0 flex-1 sm:flex-none">
-              <p className="text-xs font-medium text-muted-foreground">Reputasi toko</p>
-              <div className="mt-1 flex items-baseline gap-2">
-                <p className="font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-xl">
-                  {s.ratingCount > 0 ? `${s.rating} / 5` : "Belum ada"}
-                </p>
+            <article className="contents">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-warning/20 text-warning-foreground dark:text-warning">
+                    <Star className="size-4 fill-current" aria-hidden="true" />
+                  </span>
+                  <p className="truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
+                    Reputasi toko
+                  </p>
+                </div>
+                <ArrowUpRight
+                  className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
               </div>
-              <div className="mt-1.5 flex items-center gap-2">
-                <span className="flex items-center gap-0.5" aria-hidden="true">
+              <p className="font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
+                {s.ratingCount > 0 ? `${s.rating} / 5` : "Belum ada"}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 self-end">
+                <span className="flex shrink-0 items-center gap-0.5" aria-hidden="true">
                   {[1, 2, 3, 4, 5].map((starIdx) => (
                     <Star
                       key={starIdx}
                       className={cn(
-                        "size-3",
+                        "size-3.5",
                         s.ratingCount > 0 && starIdx <= Math.round(s.rating)
                           ? "fill-warning text-warning"
                           : "text-muted-foreground/30",
@@ -1028,17 +1032,13 @@ function SellerOverview() {
                     />
                   ))}
                 </span>
-                <span className="text-[11.5px] text-muted-foreground">
+                <span className="text-[11.5px] leading-snug text-muted-foreground sm:text-xs">
                   {s.ratingCount > 0
                     ? `${s.ratingCount.toLocaleString("id-ID")} ulasan`
                     : "Menunggu ulasan"}
                 </span>
               </div>
-            </div>
-            <ArrowUpRight
-              className="size-4 shrink-0 text-muted-foreground/60 sm:hidden"
-              aria-hidden="true"
-            />
+            </article>
           </Link>
         </div>
       </section>
@@ -1048,7 +1048,7 @@ function SellerOverview() {
         <div className="grid grid-cols-2 gap-2.5 lg:hidden">
           <Link
             to="/seller/produk/baru"
-            className="ios-press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-xs hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-xs hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
           >
             <PackagePlus className="size-4 shrink-0" aria-hidden="true" />
             <span className="truncate">Tambah produk</span>
@@ -1056,7 +1056,7 @@ function SellerOverview() {
           {isReseller ? (
             <Link
               to="/seller/produk/reseller"
-              className="ios-press flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-primary/30 bg-primary/[0.06] px-3.5 text-sm font-semibold text-foreground hover:bg-primary/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-3.5 text-xs font-semibold text-foreground hover:bg-primary/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
             >
               <Repeat className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span className="truncate">Produk otomatis</span>
@@ -1064,7 +1064,7 @@ function SellerOverview() {
           ) : (
             <Link
               to="/seller/pesanan"
-              className="ios-press flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-border/90 bg-card px-3.5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border/90 bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
             >
               <ReceiptText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="truncate">Pesanan</span>
@@ -1089,8 +1089,8 @@ function SellerOverview() {
 
       <OperationalQueue items={todos} urgentTotal={urgentTotal} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="min-w-0 space-y-6">
+      <div className="seller-lower-split">
+        <div className="min-w-0 space-y-5 sm:space-y-6">
           {/* Grafik interaktif dengan pengalih rentang 7H / 14H / 30H */}
           <section
             aria-labelledby="tren-heading"
@@ -1124,7 +1124,7 @@ function SellerOverview() {
                       aria-pressed={selected}
                       onClick={() => setRangeDays(opt.days)}
                       className={cn(
-                        "relative min-h-9 rounded-[10px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "seller-touch-target relative min-h-11 rounded-[10px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9",
                         selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                       )}
                     >
@@ -1280,7 +1280,7 @@ function SellerOverview() {
           </section>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6">
           <section
             aria-labelledby="aksi-heading"
             className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5"

@@ -239,10 +239,10 @@ function SellerLayout() {
         )}
       />
 
-      {/* Mobile & tablet (< lg): 1 baris identitas toko ringkas + tombol cepat + Jual */}
+      {/* Mobile (< md): gulir alami agar tidak memakan ruang baca vertikal; tablet (md..lg): sticky */}
       {!isMobileChatThread ? (
-        <div className="sticky top-[56px] z-30 border-b border-border/70 bg-background/92 backdrop-blur-md lg:hidden">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-2.5">
+        <div className="relative z-20 border-b border-border/70 bg-background/95 backdrop-blur-md md:sticky md:top-[56px] md:z-30 lg:hidden">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-2 sm:py-2.5">
             <div className="flex items-center gap-2.5">
               {avatar("sm")}
               <div className="min-w-0 flex-1">
@@ -304,7 +304,7 @@ function SellerLayout() {
 
       <div
         className={cn(
-          "mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-6 px-4 pt-5 sm:px-6 md:pb-14 md:pt-7 lg:gap-10 lg:px-8 lg:pt-8",
+          "mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-6 px-4 pt-4 sm:px-6 sm:pt-5 md:pb-14 md:pt-7 lg:gap-9 lg:px-8 lg:pt-8",
           isMobileChatThread ? "pb-3" : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]",
         )}
       >
@@ -317,7 +317,7 @@ function SellerLayout() {
           />
         </aside>
         <main className="seller-workspace-main min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-5xl lg:mx-0">
+          <div className="mx-auto w-full max-w-6xl lg:mx-0">
             {!isActive ? <StoreStatusBanner store={store} /> : null}
             <Outlet />
           </div>

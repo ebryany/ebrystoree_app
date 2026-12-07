@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Perapian Layout Desktop & Mobile Dashboard Seller (`/seller`) serta Penguncian Baseline Proteksi E2E
+
+- **Dashboard Seller Desktop & Mobile ([seller.index.tsx](src/routes/_authenticated/seller.index.tsx), [seller.tsx](src/routes/_authenticated/seller.tsx), [styles.css](src/styles.css), [seller-dashboard-finances-and-reseller-gate.test.ts](src/lib/__tests__/seller-dashboard-finances-and-reseller-gate.test.ts))**:
+  - Mengubah kartu **Saldo siap tarik** menjadi pita horisontal penuh (`.seller-vault-layout`) di atas baris 3 kartu metrik (`.seller-metrics-row` berbasis `@container seller-main` + CSS `subgrid` dengan fallback `grid-template-rows: auto auto 1fr`) agar kartu **Pendapatan dilepas**, **Katalog aktif**, dan **Reputasi toko** tidak lagi berdempet atau menyisakan ruang vertikal kosong di desktop dan teks `"Menunggu ulasan"` tampil utuh satu baris; menambahkan `dark:text-warning` pada ikon bintang reputasi.
+  - Mengganti grid sempit `xl:grid-cols-6` pada `Yang perlu dikerjakan` menjadi `.seller-queue-grid` (2 kolom mobile -> 3x2 desktop), `xl:grid-cols-4` pada `Langkah biar toko makin ramai` menjadi `.seller-readiness-grid` (1 kolom mobile -> 2x2 desktop), serta split bawah menjadi `.seller-lower-split` (`@container seller-main (min-width: 56rem)`).
+  - Memperlebar kanvas kerja desktop (`max-w-5xl` -> `max-w-6xl`), menghapus posisi sticky bar identitas toko pada ponsel (`relative md:sticky md:top-[56px]`) untuk memulihkan ~`64px` ruang baca vertikal, menghapus sapaan berbasis jam client untuk mencegah loncatan SSR/hydration, serta menaikkan target sentuh tombol filter/rentang/toggle ke minimum `44px` (`min-h-11` + `@media (pointer: coarse)`).
+- **Proteksi Baseline E2E & Register Pengetahuan ([AGENTS.md](AGENTS.md), [protected-e2e-baseline.md](.agents/rules/protected-e2e-baseline.md), [HARDENED_BASELINE_20261207.md](docs/engineering/pecutai/HARDENED_BASELINE_20261207.md), [PROJECT_CONTEXT.md](docs/engineering/pecutai/PROJECT_CONTEXT.md), [E2E_ASSESSMENT_20261207.md](docs/engineering/pecutai/qa/E2E_ASSESSMENT_20261207.md), [README.md](docs/engineering/pecutai/README.md))**:
+  - Mengunci baseline 4 domain E2E (`105aece` / `ebrystore-20261207-08`) ke rule always-on `AGENTS.md`, workspace rule `.agents/rules/protected-e2e-baseline.md`, serta register konteks & penilaian kualitas (`8.9 / 10`).
+- **Verifikasi lokal (7 Des 2026)**:
+  - ESLint `--quiet`: `0` error (3 berkas TS/TSX); Vitest 5 suite Seller + baseline E2E: `5/5` file (`50/50` tes) lulus; kontras WCAG AA (`contrast-check.py`): `5.82:1` hingga `16.70:1` lulus; TypeScript (`tsc --noEmit`): `0` error; Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus (`BUILD_EXIT=0`).
+- **Status deploy**: rilis VPS `43.156.83.235` (`ebrystore-20261207-09`, tanpa migrasi SQL).
+
 ### Validasi E2E & Hardening Logika Bisnis Marketplace, Rekber, Notifikasi Multi-User, & Dashboard Admin
 
 - **Migrasi SQL Hardening Produksi ([20261207100000_e2e_marketplace_rekber_notifications_hardening.sql](supabase/migrations/20261207100000_e2e_marketplace_rekber_notifications_hardening.sql), diterapkan ke Supabase `wcxaheqnnsbhifpgiedk` via `20261207011514`, `20261207011655`, `20261207011825`)**:

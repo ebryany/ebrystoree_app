@@ -96,6 +96,19 @@ Alur: Discover → Define → Impact map → Plan → Implement → Verify → I
 - Periksa isolasi antar-user dan antar-seller pada server/database sesuai desain aktual.
 - Jangan mengirim secret ke client, log, screenshot, atau laporan.
 
+### Protected Hardened Baseline (Wajib Dijaga)
+
+Baseline E2E lintas 4 domain berikut **sudah selesai diperbaiki, terverifikasi, dan aktif di produksi** (commit `105aece`, rilis VPS `ebrystore-20261207-08`, migrasi Supabase live `20261207011514`, `20261207011655`, `20261207011825`, termasuk bundle `ebrystore-push-worker`, serta redesain `/admin` di `1dac392` dan `/bantuan` + `/artikel` di `8c60e28`):
+1. **Logika Bisnis Marketplace E2E** (reconcile gateway anti-starvation, retry webhook SennPayy, pembatalan QR lama, `runPostOrderSettlementHooks`, validasi akademik, guard file/stok seller, `QuickCheckoutSheet`, keranjang varian).
+2. **Rekber, Escrow, & Financial Ledger** (`get_store_balance` key `'available'`, fail-closed `request_withdrawal`, `fee_flat_amount`, dual-control rekonsiliasi/refund, `cancel_overdue_service_order`, `digital_receipt`, `expire_topups`).
+3. **Notifikasi Multi-User Marketplace** (Buyer, Seller, Admin/Finance, Operator; explicit `action_url`/`metadata` & validasi path internal; `NotificationBell` + `useSellerBadges` Realtime; `ebrystore-push-worker` Web Push/FCM; deduplikasi email/WA `latest_delivery_id`; least-privilege `GRANT UPDATE (read_at)` pada `public.notifications`; `digital_order_receipts` di `supabase_realtime`).
+4. **Dashboard Admin** (anti-wipe `description` `/admin/produk`, blokir status produk seller di `/admin/produk`, `/admin/chat` `marketplace_services` + `Ctrl+K`, `/admin/tasks` `"completed"` + `tasks.update`, filter server-side payments/refunds/tasks/pengguna, audit actor & RBAC fulfillment/monitoring, `try/catch/finally` workspace/PO, pratinjau PDF topup, `getPublicWebsiteHref`).
+
+Aturan wajib untuk setiap tugas lanjutan:
+- **Baca [docs/engineering/pecutai/HARDENED_BASELINE_20261207.md](docs/engineering/pecutai/HARDENED_BASELINE_20261207.md) dan [docs/engineering/pecutai/PROJECT_CONTEXT.md](docs/engineering/pecutai/PROJECT_CONTEXT.md)** sebelum mengubah area yang bersinggungan dengan 4 domain di atas.
+- **Jangan menyentuh, mengembalikan (revert), me-refactor ulang, atau melemahkan** perbaikan dan invariant yang sudah selesai pada 4 domain tersebut kecuali diminta secara eksplisit oleh pemilik.
+- Jika tugas baru memang harus berinteraksi dengan salah satu file/RPC baseline, wajib gunakan `ebrystore-orchestrator` + skill spesialis domain terkait, pertahankan seluruh kontrak & keamanan baseline, dan jalankan regression gate (`src/lib/__tests__/e2e-marketplace-rekber-notif-admin.test.ts` beserta suite domain terdampak).
+
 ### Production safety
 
 Tanpa persetujuan eksplisit, jangan menghapus/mengubah data production, menjalankan migrasi production, deploy, mengubah DNS/firewall/IAM/permission production, merotasi credential, commit/push, atau menjalankan stress test production.

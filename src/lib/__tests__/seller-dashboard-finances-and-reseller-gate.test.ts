@@ -166,5 +166,23 @@ describe("Seller finances schema compatibility & reseller-only product gating", 
     expect(css).toContain(".seller-bottom-dock");
     expect(css).toContain(".seller-vault-surface");
     expect(css).toContain(".seller-interactive-card");
+    expect(css).toContain(".seller-vault-layout");
+    expect(css).toContain(".seller-metrics-row");
+    expect(css).toContain("grid-template-rows: subgrid;");
+    expect(css).toContain(".seller-queue-grid");
+    expect(css).toContain(".seller-readiness-grid");
+    expect(css).toContain(".seller-lower-split");
+    expect(css).toContain("@media (pointer: coarse)");
+
+    expect(overview).toContain("seller-vault-layout");
+    expect(overview).toContain("seller-metrics-row");
+    expect(overview).toContain("seller-queue-grid");
+    expect(overview).toContain("seller-readiness-grid");
+    expect(overview).toContain("seller-lower-split");
+    expect(overview).toContain("dark:text-warning");
+    expect(overview).not.toContain("xl:grid-cols-6");
+    expect(overview).not.toContain("xl:grid-cols-[minmax(20rem,1.15fr)_minmax(0,1.85fr)]");
+    expect(layout).toContain("max-w-6xl");
+    expect(layout).toContain("md:sticky md:top-[56px]");
   });
 });
