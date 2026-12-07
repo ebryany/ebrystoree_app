@@ -14,6 +14,7 @@ export default tseslint.config(
       ".nitro",
       ".tanstack/**",
       "node_modules",
+      "mobile-app/**",
       // File generated — jangan di-lint.
       "src/routeTree.gen.ts",
       "src/integrations/supabase/types.ts",

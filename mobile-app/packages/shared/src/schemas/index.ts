@@ -1,0 +1,296 @@
+import { z } from "zod";
+
+export const uuidSchema = z.string().uuid();
+
+export const cursorQuerySchema = z.object({
+  cursor: z.string().max(128).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const updateProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(100),
+    bio: z.string().trim().max(300).optional(),
+    handle: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9._]{3,30}$/i, "Username hanya boleh huruf, angka, titik, atau garis bawah.")
+      .optional(),
+  })
+  .strict();
+
+export const registerPushTokenSchema = z
+  .object({
+    token: z.string().trim().min(20).max(512),
+    platform: z.enum(["android", "ios"]),
+  })
+  .strict();
+
+export const revokePushTokenSchema = z
+  .object({
+    token: z.string().trim().min(20).max(512),
+  })
+  .strict();
+
+export const applySellerSchema = z
+  .object({
+    name: z.string().trim().min(3).max(80),
+    slug: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{3,60}$/, "Slug toko hanya boleh huruf kecil, angka, dan tanda hubung.")
+      .optional(),
+    description: z.string().trim().max(1000).optional(),
+    contactPhone: z.string().trim().max(30).optional(),
+    contactEmail: z.string().trim().email().max(160).optional(),
+  })
+  .strict();
+
+export const catalogQuerySchema = cursorQuerySchema.extend({
+  q: z.string().trim().max(100).optional(),
+  category: z.string().trim().max(80).optional(),
+  sort: z.enum(["newest", "popular", "price_asc", "price_desc"]).default("newest"),
+});
+
+export const createDigitalOrderSchema = z
+  .object({
+    productId: uuidSchema,
+    variantId: uuidSchema.nullable().optional(),
+    quantity: z.number().int().min(1).max(20).default(1),
+    idempotencyKey: z.string().trim().min(8).max(64),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const applyCreditPaymentSchema = z
+  .object({
+    orderId: uuidSchema,
+  })
+  .strict();
+
+export const cancelOrderSchema = z
+  .object({
+    reason: z.string().trim().min(5).max(300),
+  })
+  .strict();
+
+export const requestRefundSchema = z
+  .object({
+    reason: z.string().trim().min(10).max(500),
+  })
+  .strict();
+
+export const createReviewSchema = z
+  .object({
+    productId: uuidSchema,
+    orderId: uuidSchema,
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().trim().min(3).max(1000),
+  })
+  .strict();
+
+export const createPoRequestSchema = z
+  .object({
+    title: z.string().trim().min(5).max(150),
+    description: z.string().trim().min(15).max(2000),
+    budgetEstimate: z.number().int().min(10_000).max(500_000_000).optional(),
+    deadlineDays: z.number().int().min(1).max(180).optional(),
+  })
+  .strict();
+
+export const CHAT_REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "🙏", "🔥"] as const;
+
+export const CHAT_MAX_BYTES = 10 * 1024 * 1024;
+export const CHAT_AUDIO_MAX_BYTES = 5 * 1024 * 1024;
+
+export const chatFileEntrySchema = z.object({
+  path: z.string().min(10).max(300),
+  name: z.string().trim().min(1).max(160),
+  mime: z.string().max(120),
+  size: z.number().int().min(1).max(CHAT_MAX_BYTES),
+});
+
+export const chatAttachmentSchema = z.discriminatedUnion("kind", [
+  chatFileEntrySchema.extend({ kind: z.enum(["image", "file"]) }),
+  z.object({
+    kind: z.literal("gallery"),
+    items: z.array(chatFileEntrySchema).min(2).max(4),
+  }),
+  z.object({
+    kind: z.literal("audio"),
+    path: z.string().min(10).max(300),
+    name: z.string().trim().min(1).max(160),
+    mime: z.string().max(120),
+    size: z.number().int().min(1).max(CHAT_AUDIO_MAX_BYTES),
+    durationSec: z.number().int().min(1).max(300),
+    waveform: z.array(z.number().int().min(0).max(100)).max(40).optional(),
+  }),
+  z.object({
+    kind: z.literal("location"),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    label: z.string().trim().max(120).optional(),
+    address: z.string().trim().max(260).optional(),
+  }),
+  z.object({
+    kind: z.literal("product"),
+    productId: uuidSchema,
+    slug: z.string().max(160).optional(),
+    name: z.string().max(200).optional(),
+    price: z.number().optional(),
+    discountPrice: z.number().nullable().optional(),
+    thumbnailUrl: z.string().nullable().optional(),
+    storeName: z.string().nullable().optional(),
+  }),
+  z.object({
+    kind: z.literal("service"),
+    serviceId: uuidSchema,
+    name: z.string().max(200).optional(),
+    price: z.number().optional(),
+    durationDays: z.number().optional(),
+    revisionLimit: z.number().optional(),
+    storeName: z.string().nullable().optional(),
+  }),
+]);
+
+export type ChatAttachmentDTO = z.infer<typeof chatAttachmentSchema>;
+
+export const prepareChatUploadSchema = z
+  .object({
+    mimeType: z.string().trim().min(3).max(160),
+    sizeBytes: z.number().int().min(1).max(CHAT_MAX_BYTES),
+  })
+  .strict();
+
+export const signChatAttachmentsSchema = z
+  .object({
+    paths: z.array(z.string().min(10).max(300)).min(1).max(120),
+  })
+  .strict();
+
+export const startChatSchema = z
+  .object({
+    storeId: uuidSchema,
+    productId: uuidSchema.optional(),
+    serviceId: uuidSchema.optional(),
+    subject: z.string().trim().min(2).max(160),
+    initialMessage: z.string().trim().min(1).max(2000),
+    clientMessageId: z.string().trim().min(8).max(64).optional(),
+  })
+  .strict();
+
+export const sendChatMessageSchema = z
+  .object({
+    body: z.string().trim().max(2000).default(""),
+    attachment: chatAttachmentSchema.nullable().optional(),
+    replyToId: uuidSchema.nullable().optional(),
+    clientMessageId: z.string().trim().min(8).max(64).optional(),
+  })
+  .strict()
+  .refine((v) => v.body.length > 0 || Boolean(v.attachment), {
+    message: "Pesan atau lampiran tidak boleh kosong.",
+  });
+
+export const startOrderQrisSchema = z
+  .object({
+    provider: z.enum(["digitalpedia", "sumopod", "sennpayy"]).default("digitalpedia"),
+    refresh: z.boolean().optional(),
+  })
+  .strict();
+
+export const createManualTopupSchema = z
+  .object({
+    amount: z.number().int().min(10_000).max(1_000_000),
+    methodId: z.string().trim().min(1).max(40),
+  })
+  .strict();
+
+export const createQrisTopupSchema = z
+  .object({
+    amount: z.number().int().min(10_000).max(1_000_000),
+  })
+  .strict();
+
+export const prepareTopupProofSchema = z
+  .object({
+    mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+    sizeBytes: z.number().int().min(1).max(5 * 1024 * 1024),
+  })
+  .strict();
+
+export const submitTopupProofSchema = z
+  .object({
+    filePath: z.string().trim().min(10).max(300),
+    senderName: z.string().trim().min(2).max(100),
+  })
+  .strict();
+
+export const editChatMessageSchema = z
+  .object({
+    body: z.string().trim().min(1).max(2000),
+  })
+  .strict();
+
+export const reactChatMessageSchema = z
+  .object({
+    emoji: z.enum(CHAT_REACTION_EMOJIS),
+  })
+  .strict();
+
+export const updateChatStatusSchema = z
+  .object({
+    status: z.enum(["open", "closed"]),
+  })
+  .strict();
+
+export const createTerasPostSchema = z
+  .object({
+    body: z.string().trim().min(1).max(1000),
+    parentId: uuidSchema.nullable().optional(),
+    attachedProductId: uuidSchema.nullable().optional(),
+    attachedServiceId: uuidSchema.nullable().optional(),
+  })
+  .strict();
+
+export const terasEngageSchema = z
+  .object({
+    action: z.enum(["like", "bookmark"]),
+  })
+  .strict();
+
+export const createTerasNoteSchema = z
+  .object({
+    body: z.string().trim().min(1).max(120),
+  })
+  .strict();
+
+export const saveBankAccountSchema = z
+  .object({
+    bankName: z.string().trim().min(2).max(60),
+    accountNumber: z
+      .string()
+      .trim()
+      .regex(/^[0-9][0-9 -]{4,28}[0-9]$/, "Nomor rekening harus 6-25 digit."),
+    accountHolderName: z.string().trim().min(2).max(100),
+  })
+  .strict();
+
+export const requestWithdrawalSchema = z
+  .object({
+    grossAmount: z.number().int().min(1).max(2_000_000_000_000),
+    idempotencyKey: z.string().trim().min(8).max(80),
+  })
+  .strict();
+
+export const ingestStockCodesSchema = z
+  .object({
+    codes: z.array(z.string().trim().min(1).max(500)).min(1).max(500),
+  })
+  .strict();
+
+export const updateSellerStoreSchema = z
+  .object({
+    name: z.string().trim().min(3).max(80),
+    description: z.string().trim().max(1000).optional(),
+  })
+  .strict();

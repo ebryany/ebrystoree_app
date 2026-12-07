@@ -1,0 +1,17 @@
+{
+  "name": "ebrystore-mobile-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.14.0",
+  "scripts": {
+    "dev:api": "pnpm --filter @ebrystore/api dev",
+    "dev:mobile": "pnpm --filter @ebrystore/mobile start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @ebrystore/shared test && pnpm --filter @ebrystore/api test",
+    "build:api": "pnpm --filter @ebrystore/api build"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

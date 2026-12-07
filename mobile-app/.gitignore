@@ -1,0 +1,12 @@
+.expo/
+web-build/
+*.jks
+*.keystore
+*.p8
+*.mobileprovision
+*.orig.*
+GoogleService-Info.plist
+google-services.json
+.env
+.env.*
+!.env.example

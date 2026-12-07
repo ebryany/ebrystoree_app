@@ -1,0 +1,494 @@
+import crypto from "node:crypto";
+import { Hono } from "hono";
+import {
+  CHAT_AUDIO_MAX_BYTES,
+  editChatMessageSchema,
+  prepareChatUploadSchema,
+  reactChatMessageSchema,
+  sendChatMessageSchema,
+  signChatAttachmentsSchema,
+  startChatSchema,
+  updateChatStatusSchema,
+  uuidSchema,
+  type ChatAttachmentDTO,
+  type ChatMessageDTO,
+  type ChatThreadSummaryDTO,
+} from "@ebrystore/shared";
+import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { fail, ok, parseJsonBody } from "../lib/response.js";
+
+const MESSAGE_PAGE_SIZE = 50;
+const CHAT_BUCKET = "chat-attachments";
+
+const CHAT_AUDIO_MIME_EXT: Record<string, string> = {
+  "audio/webm": "webm",
+  "audio/ogg": "ogg",
+  "audio/mp4": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/aac": "aac",
+  "audio/x-m4a": "m4a",
+  "audio/wav": "wav",
+};
+
+const CHAT_MIME_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
+  "application/zip": "zip",
+  "text/plain": "txt",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  ...CHAT_AUDIO_MIME_EXT,
+};
+
+const CHAT_FILE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{2,5}$/i;
+const CHAT_INLINE_RE = /\.(?:jpg|jpeg|png|webp|gif|avif|mp3|wav|ogg|webm|m4a|mp4)$/i;
+
+function normalizeChatMime(raw: string): string {
+  return raw.split(";")[0]?.trim().toLowerCase() ?? "";
+}
+
+function isValidChatPath(inquiryId: string, rawPath: string): boolean {
+  if (!rawPath || rawPath.includes("..") || rawPath.includes("\\")) return false;
+  const prefix = `${inquiryId}/`;
+  if (!rawPath.startsWith(prefix)) return false;
+  return CHAT_FILE_RE.test(rawPath.slice(prefix.length));
+}
+
+function hasValidAttachmentPaths(inquiryId: string, att?: ChatAttachmentDTO | null): boolean {
+  if (!att) return true;
+  if (att.kind === "location" || att.kind === "product" || att.kind === "service") return true;
+  if (att.kind === "gallery") return att.items.every((it) => isValidChatPath(inquiryId, it.path));
+  return isValidChatPath(inquiryId, att.path);
+}
+
+export function chatRoutes() {
+  const app = new Hono<ApiAppEnv>();
+  app.use("*", requireAuth());
+
+  app.get("/", async (c) => {
+    const sb = c.get("sb");
+    const userId = c.get("userId");
+    const role = c.req.query("role") === "seller" ? "seller" : "customer";
+    const status = c.req.query("status") ?? "all";
+
+    let storeId: string | null = null;
+    if (role === "seller") {
+      const storeRes = await sb.rpc("my_store_id");
+      storeId = (storeRes.data as string | null) ?? null;
+      if (!storeId) return ok(c, [] as ChatThreadSummaryDTO[]);
+    }
+
+    let query = sb
+      .from("product_inquiries")
+      .select(
+        "id, subject, status, user_id, store_id, product_id, service_id, last_message_body, last_message_role, last_message_at, customer_read_at, merchant_read_at, stores(name, logo_url), profiles(full_name)",
+      )
+      .order("last_message_at", { ascending: false })
+      .limit(50);
+
+    if (role === "seller") query = query.eq("store_id", storeId);
+    else query = query.eq("user_id", userId);
+
+    if (status === "open" || status === "answered" || status === "closed") {
+      query = query.eq("status", status);
+    }
+
+    const [listRes, unreadRes] = await Promise.all([query, sb.rpc("unread_inquiry_counts")]);
+    if (listRes.error) return fail(c, "CHATS_LOAD_FAILED", listRes.error.message, 500);
+
+    const unreadMap = new Map<string, number>(
+      ((unreadRes.data ?? []) as Array<{ inquiry_id: string; unread: number }>).map((r) => [
+        String(r.inquiry_id),
+        Number(r.unread ?? 0),
+      ]),
+    );
+
+    const items: ChatThreadSummaryDTO[] = ((listRes.data ?? []) as any[]).map((row) => {
+      const lastMine =
+        role === "customer"
+          ? row.last_message_role === "customer"
+          : row.last_message_role === "seller" || row.last_message_role === "staff";
+      const partnerReadAt = role === "customer" ? row.merchant_read_at : row.customer_read_at;
+      const lastRead =
+        lastMine &&
+        Boolean(partnerReadAt) &&
+        new Date(row.last_message_at).getTime() <= new Date(partnerReadAt).getTime();
+
+      return {
+        id: String(row.id),
+        subject: String(row.subject ?? "Percakapan"),
+        status: (row.status as "open" | "answered" | "closed") ?? "open",
+        partnerName:
+          role === "customer"
+            ? String(row.stores?.name ?? row.subject ?? "Toko")
+            : String(row.profiles?.full_name ?? "Pelanggan"),
+        partnerAvatarUrl: role === "customer" ? ((row.stores?.logo_url as string | null) ?? null) : null,
+        lastMessageBody: (row.last_message_body as string | null) ?? null,
+        lastMessageRole: (row.last_message_role as string | null) ?? null,
+        lastMessageAt: String(row.last_message_at),
+        lastMessageMine: lastMine,
+        lastMessageRead: lastRead,
+        unreadCount: unreadMap.get(String(row.id)) ?? 0,
+        productId: (row.product_id as string | null) ?? null,
+        serviceId: (row.service_id as string | null) ?? null,
+      };
+    });
+
+    return ok(c, items);
+  });
+
+  app.post("/start", rateLimit("chat.start", 12, 60_000), async (c) => {
+    const body = await parseJsonBody(c, startChatSchema);
+    if (!body.ok) return body.response;
+
+    const sb = c.get("sb");
+    const userId = c.get("userId");
+
+    const { data: inquiry, error: inqErr } = await sb
+      .from("product_inquiries")
+      .insert({
+        user_id: userId,
+        store_id: body.data.storeId,
+        product_id: body.data.productId ?? null,
+        service_id: body.data.serviceId ?? null,
+        subject: body.data.subject,
+      })
+      .select("id")
+      .single();
+
+    if (inqErr || !inquiry) return fail(c, "CHAT_START_FAILED", inqErr?.message ?? "Gagal memulai chat.", 400);
+
+    const { error: msgErr } = await sb.from("product_inquiry_messages").insert({
+      inquiry_id: inquiry.id,
+      sender_id: userId,
+      sender_role: "customer",
+      body: body.data.initialMessage,
+    });
+
+    if (msgErr) return fail(c, "CHAT_SEND_FAILED", msgErr.message, 400);
+    return ok(c, { inquiryId: String(inquiry.id) }, undefined, 201);
+  });
+
+  /** Siapkan signed upload URL untuk foto, dokumen, atau Voice Note ke bucket `chat-attachments`. */
+  app.post("/:id/attachments/prepare", rateLimit("chat.upload", 25, 60_000), async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const body = await parseJsonBody(c, prepareChatUploadSchema);
+    if (!body.ok) return body.response;
+
+    const normalizedMime = normalizeChatMime(body.data.mimeType);
+    const ext = CHAT_MIME_EXT[normalizedMime];
+    if (!ext) {
+      return fail(c, "UNSUPPORTED_MIME", "Jenis berkas ini tidak didukung.", 400);
+    }
+    if (CHAT_AUDIO_MIME_EXT[normalizedMime] && body.data.sizeBytes > CHAT_AUDIO_MAX_BYTES) {
+      return fail(c, "AUDIO_TOO_LARGE", "Ukuran pesan suara maksimal 5 MB.", 400);
+    }
+
+    const sb = c.get("sb");
+    const { data: thread } = await sb
+      .from("product_inquiries")
+      .select("id, status")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!thread) return fail(c, "NOT_FOUND", "Percakapan tidak ditemukan.", 404);
+    if (thread.status === "closed") {
+      return fail(c, "CHAT_CLOSED", "Percakapan sudah ditutup.", 400);
+    }
+
+    const path = `${id}/${crypto.randomUUID()}.${ext}`;
+    const signer = c.get("supabaseFactory").admin() ?? sb;
+    const { data: signed, error } = await signer.storage
+      .from(CHAT_BUCKET)
+      .createSignedUploadUrl(path);
+
+    if (error || !signed) {
+      return fail(c, "UPLOAD_PREPARE_FAILED", "Gagal menyiapkan unggahan lampiran.", 500);
+    }
+
+    return ok(c, {
+      bucket: CHAT_BUCKET,
+      path,
+      token: String(signed.token),
+      signedUrl: (signed as any).signedUrl ? String((signed as any).signedUrl) : null,
+      mimeType: normalizedMime,
+    });
+  });
+
+  /**
+   * SEC-007: Signed URL baca (1 jam) khusus lampiran aktif (`deleted_at IS NULL`)
+   * milik thread yang benar-benar boleh diakses pengguna.
+   */
+  app.post("/:id/attachments/sign", rateLimit("chat.sign", 40, 60_000), async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const body = await parseJsonBody(c, signChatAttachmentsSchema);
+    if (!body.ok) return body.response;
+
+    const sb = c.get("sb");
+    const { data: thread } = await sb
+      .from("product_inquiries")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
+
+    const validPaths = Array.from(new Set(body.data.paths.filter((p) => isValidChatPath(id, p))));
+    if (!thread || validPaths.length === 0) return ok(c, { urls: {} as Record<string, string> });
+
+    const reader = c.get("supabaseFactory").admin() ?? sb;
+    const { data: liveMsgs } = await reader
+      .from("product_inquiry_messages")
+      .select("attachment")
+      .eq("inquiry_id", id)
+      .is("deleted_at", null)
+      .not("attachment", "is", null)
+      .limit(500);
+
+    const allowedLivePaths = new Set<string>();
+    for (const row of (liveMsgs ?? []) as Array<{ attachment?: Record<string, any> | null }>) {
+      const att = row.attachment;
+      if (!att || typeof att !== "object") continue;
+      if (typeof att.path === "string") allowedLivePaths.add(att.path);
+      if (Array.isArray(att.items)) {
+        for (const item of att.items) {
+          if (item && typeof item.path === "string") allowedLivePaths.add(item.path);
+        }
+      }
+    }
+
+    const authorizedPaths = validPaths.filter((p) => allowedLivePaths.has(p));
+    if (authorizedPaths.length === 0) return ok(c, { urls: {} as Record<string, string> });
+
+    const inlinePaths = authorizedPaths.filter((p) => CHAT_INLINE_RE.test(p));
+    const downloadPaths = authorizedPaths.filter((p) => !CHAT_INLINE_RE.test(p));
+    const urls: Record<string, string> = {};
+
+    if (inlinePaths.length > 0) {
+      const { data: signed } = await reader.storage.from(CHAT_BUCKET).createSignedUrls(inlinePaths, 3600);
+      for (const s of (signed ?? []) as Array<{ path: string; signedUrl: string }>) {
+        if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+      }
+    }
+    if (downloadPaths.length > 0) {
+      const { data: signedDocs } = await reader.storage
+        .from(CHAT_BUCKET)
+        .createSignedUrls(downloadPaths, 3600, { download: true });
+      for (const s of (signedDocs ?? []) as Array<{ path: string; signedUrl: string }>) {
+        if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+      }
+    }
+
+    return ok(c, { urls });
+  });
+
+  app.get("/:id/messages", async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const before = c.req.query("before");
+    const sb = c.get("sb");
+
+    const { data: inquiry, error: inqErr } = await sb
+      .from("product_inquiries")
+      .select(
+        "id, subject, status, user_id, store_id, product_id, service_id, customer_read_at, merchant_read_at, stores(name, logo_url), profiles(full_name)",
+      )
+      .eq("id", id)
+      .maybeSingle();
+
+    if (inqErr || !inquiry) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+
+    let msgQuery = sb
+      .from("product_inquiry_messages")
+      .select(
+        "id, inquiry_id, sender_id, sender_role, body, attachment, reply_to_id, reactions, is_system, edited_at, deleted_at, created_at",
+      )
+      .eq("inquiry_id", id)
+      .order("created_at", { ascending: false })
+      .limit(MESSAGE_PAGE_SIZE + 1);
+
+    if (before) msgQuery = msgQuery.lt("created_at", before);
+
+    const { data: rawMessages, error: msgErr } = await msgQuery;
+    if (msgErr) return fail(c, "MESSAGES_LOAD_FAILED", msgErr.message, 500);
+
+    const rows = (rawMessages ?? []) as any[];
+    const hasMore = rows.length > MESSAGE_PAGE_SIZE;
+    const page = (hasMore ? rows.slice(0, MESSAGE_PAGE_SIZE) : rows).reverse();
+
+    const messages: ChatMessageDTO[] = page.map((m) => ({
+      id: String(m.id),
+      inquiryId: String(m.inquiry_id),
+      senderId: String(m.sender_id),
+      senderRole: m.sender_role as "customer" | "seller" | "staff",
+      body: String(m.body ?? ""),
+      attachment: (m.attachment as ChatAttachmentDTO | null) ?? null,
+      replyToId: (m.reply_to_id as string | null) ?? null,
+      reactions: (m.reactions ?? {}) as Record<string, string[]>,
+      isSystem: Boolean(m.is_system),
+      editedAt: (m.edited_at as string | null) ?? null,
+      deletedAt: (m.deleted_at as string | null) ?? null,
+      createdAt: String(m.created_at),
+    }));
+
+    return ok(c, { inquiry, messages }, { hasMore });
+  });
+
+  app.post("/:id/messages", rateLimit("chat.send", 40, 60_000), async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const body = await parseJsonBody(c, sendChatMessageSchema);
+    if (!body.ok) return body.response;
+
+    if (!hasValidAttachmentPaths(id, body.data.attachment)) {
+      return fail(c, "INVALID_ATTACHMENT", "Path lampiran tidak valid untuk percakapan ini.", 400);
+    }
+
+    const sb = c.get("sb");
+    const userId = c.get("userId");
+
+    const { data: inquiry, error: inqErr } = await sb
+      .from("product_inquiries")
+      .select("id, user_id, store_id, status")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (inqErr || !inquiry) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    if (inquiry.status === "closed") {
+      return fail(c, "CHAT_CLOSED", "Percakapan ini sudah ditutup.", 400);
+    }
+
+    const isCustomer = inquiry.user_id === userId;
+    let senderRole: "customer" | "seller" = "customer";
+    if (!isCustomer) {
+      const storeRes = await sb.rpc("my_store_id");
+      if (!storeRes.data || storeRes.data !== inquiry.store_id) {
+        return fail(c, "FORBIDDEN", "FORBIDDEN", 403);
+      }
+      senderRole = "seller";
+    }
+
+    const { data: inserted, error } = await sb
+      .from("product_inquiry_messages")
+      .insert({
+        inquiry_id: id,
+        sender_id: userId,
+        sender_role: senderRole,
+        body: body.data.body,
+        attachment: body.data.attachment ?? null,
+        reply_to_id: body.data.replyToId ?? null,
+      })
+      .select(
+        "id, inquiry_id, sender_id, sender_role, body, attachment, reply_to_id, reactions, is_system, edited_at, deleted_at, created_at",
+      )
+      .single();
+
+    if (error || !inserted) return fail(c, "CHAT_SEND_FAILED", error?.message ?? "Pesan gagal dikirim.", 400);
+
+    return ok(
+      c,
+      {
+        id: String(inserted.id),
+        inquiryId: String(inserted.inquiry_id),
+        senderId: String(inserted.sender_id),
+        senderRole: inserted.sender_role,
+        body: String(inserted.body ?? ""),
+        attachment: (inserted.attachment as ChatAttachmentDTO | null) ?? null,
+        replyToId: inserted.reply_to_id ?? null,
+        reactions: inserted.reactions ?? {},
+        isSystem: Boolean(inserted.is_system),
+        editedAt: inserted.edited_at ?? null,
+        deletedAt: inserted.deleted_at ?? null,
+        createdAt: String(inserted.created_at),
+      },
+      undefined,
+      201,
+    );
+  });
+
+  app.patch("/:id/messages/:msgId", rateLimit("chat.action", 30, 60_000), async (c) => {
+    const msgId = c.req.param("msgId");
+    if (!uuidSchema.safeParse(msgId).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const body = await parseJsonBody(c, editChatMessageSchema);
+    if (!body.ok) return body.response;
+
+    const sb = c.get("sb");
+    const { error } = await sb.rpc("edit_inquiry_message", {
+      _message_id: msgId,
+      _body: body.data.body,
+    });
+    if (error) return fail(c, "CHAT_EDIT_FAILED", error.message, 400);
+    return ok(c, { edited: true });
+  });
+
+  app.delete("/:id/messages/:msgId", rateLimit("chat.action", 30, 60_000), async (c) => {
+    const msgId = c.req.param("msgId");
+    if (!uuidSchema.safeParse(msgId).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+
+    const sb = c.get("sb");
+    const { error } = await sb.rpc("soft_delete_inquiry_message", { _message_id: msgId });
+    if (error) return fail(c, "CHAT_DELETE_FAILED", error.message, 400);
+    return ok(c, { deleted: true });
+  });
+
+  app.post("/:id/messages/:msgId/react", rateLimit("chat.action", 40, 60_000), async (c) => {
+    const msgId = c.req.param("msgId");
+    if (!uuidSchema.safeParse(msgId).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const body = await parseJsonBody(c, reactChatMessageSchema);
+    if (!body.ok) return body.response;
+
+    const sb = c.get("sb");
+    const { data, error } = await sb.rpc("toggle_inquiry_message_reaction", {
+      _message_id: msgId,
+      _emoji: body.data.emoji,
+    });
+    if (error) return fail(c, "CHAT_REACT_FAILED", error.message, 400);
+    return ok(c, { reactions: data ?? {} });
+  });
+
+  app.post("/:id/read", async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const sb = c.get("sb");
+    const { error } = await sb.rpc("mark_inquiry_read", { _inquiry_id: id });
+    if (error) return fail(c, "CHAT_READ_FAILED", error.message, 400);
+    return ok(c, { read: true });
+  });
+
+  app.post("/:id/unread", rateLimit("chat.action", 30, 60_000), async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const sb = c.get("sb");
+    const { error } = await sb.rpc("mark_inquiry_unread", { _inquiry_id: id });
+    if (error) return fail(c, "CHAT_UNREAD_FAILED", error.message, 400);
+    return ok(c, { unread: true });
+  });
+
+  app.patch("/:id/status", rateLimit("chat.action", 20, 60_000), async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const body = await parseJsonBody(c, updateChatStatusSchema);
+    if (!body.ok) return body.response;
+
+    const sb = c.get("sb");
+    const storeRes = await sb.rpc("my_store_id");
+    if (!storeRes.data) return fail(c, "FORBIDDEN", "FORBIDDEN", 403);
+
+    const { error } = await sb
+      .from("product_inquiries")
+      .update({ status: body.data.status })
+      .eq("id", id)
+      .eq("store_id", storeRes.data);
+
+    if (error) return fail(c, "CHAT_STATUS_FAILED", error.message, 400);
+    return ok(c, { status: body.data.status });
+  });
+
+  return app;
+}

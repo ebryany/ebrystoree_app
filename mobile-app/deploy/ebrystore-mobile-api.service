@@ -1,0 +1,26 @@
+[Unit]
+Description=Ebrystore Mobile Backend API (Hono / Node.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ebrystore
+Group=ebrystore
+WorkingDirectory=/srv/ebrystore/mobile-api/current
+EnvironmentFile=/etc/ebrystore/mobile-api.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3100
+Environment=NODE_OPTIONS=--max-old-space-size=192
+ExecStart=/usr/bin/node /srv/ebrystore/mobile-api/current/dist/index.cjs
+Restart=on-failure
+RestartSec=3
+MemoryMax=256M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/ebrystore/mobile-api
+
+[Install]
+WantedBy=multi-user.target

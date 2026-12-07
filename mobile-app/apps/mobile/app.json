@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Ebrystore",
+    "slug": "ebrystore-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "ebrystore",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "id.my.ebrystore.mobile"
+    },
+    "android": {
+      "package": "id.my.ebrystore.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#003F42"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "root": "./src/app"
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#003F42"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
