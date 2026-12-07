@@ -1,72 +1,206 @@
 import React from "react";
-import { Tabs } from "expo-router";
-import { Compass, Flame, MessageSquare, ShoppingBag, User } from "lucide-react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router, Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Plus, Search } from "lucide-react-native";
+import { FONTS, RADIUS, TYPOGRAPHY } from "../../theme/tokens";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
+import {
+  DockChatIcon,
+  DockHomeIcon,
+  DockProfileIcon,
+} from "../../components/BrandMarks";
 
-export default function BuyerTabsLayout() {
-  const { colors } = useTheme();
+/**
+ * Porting 1:1 dari `ThreadsMobileDock` (`src/components/threads/threads-nav-rail.tsx` lines 546-671):
+ * - 5 slot ikon monokrom tanpa label teks (`height: 52px` + safe area bottom)
+ * - Slot: [Home Teras] | [Search] | [Center + Compose Pill] | [Chat + badge] | [Profile + dot]
+ * - Tanpa garis indikator atas dan tanpa FAB mengambang di kanan bawah.
+ */
+function ThreadsMobileDock({
+  activeRouteName,
+}: {
+  activeRouteName: string;
+}) {
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const badges = useSessionStore((s) => s.bootstrap?.badges);
+  const userId = useSessionStore((s) => s.userId);
+  const unreadChats = useSessionStore((s) => s.bootstrap?.badges.unreadBuyerChats ?? 0);
+  const pendingOrders = useSessionStore((s) => s.bootstrap?.badges.pendingBuyerOrders ?? 0);
+
+  const monoFg = isDark ? "#F5F5F5" : "#0A0A0A";
+  const monoMuted = isDark ? "#77777C" : "#8E8E93";
+  const monoBorder = isDark ? "rgba(255,255,255,0.10)" : "#EBEBEB";
+
+  const isTeras = activeRouteName === "teras";
+  const isChat = activeRouteName === "chat";
+  const isProfile = activeRouteName === "account" || activeRouteName === "orders";
 
   return (
+    <View
+      style={[
+        styles.dock,
+        {
+          backgroundColor: colors.terasCanvas,
+          borderTopColor: monoBorder,
+          paddingBottom: Math.max(insets.bottom, 4),
+        },
+      ]}
+    >
+      {/* 1. Home Teras (`/dashboard`) */}
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityLabel="Teras"
+        accessibilityState={{ selected: isTeras }}
+        onPress={() => router.navigate("/(buyer)/teras")}
+        style={styles.slot}
+      >
+        <DockHomeIcon active={isTeras} size={23} color={isTeras ? monoFg : monoMuted} />
+      </Pressable>
+
+      {/* 2. OmniSearch */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Cari produk, jasa, toko, atau utas"
+        onPress={() => router.push("/modals/omni-search")}
+        style={styles.slot}
+      >
+        <Search size={22} color={monoMuted} strokeWidth={1.95} />
+      </Pressable>
+
+      {/* 3. Tombol Tengah `+` Compose Utas (`48x38` rounded-xl) */}
+      <View style={styles.slot}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Buat utas baru"
+          onPress={() =>
+            router.push(userId ? "/modals/compose-thread" : "/(auth)/login")
+          }
+          style={({ pressed }) => [
+            styles.composePill,
+            {
+              backgroundColor: colors.terasComposeBg,
+              opacity: pressed ? 0.75 : 1,
+            },
+          ]}
+        >
+          <Plus size={21} color={monoFg} strokeWidth={2.2} />
+        </Pressable>
+      </View>
+
+      {/* 4. Chat (`/dashboard/chat`) */}
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityLabel="Chat toko"
+        accessibilityState={{ selected: isChat }}
+        onPress={() => router.navigate("/(buyer)/chat")}
+        style={styles.slot}
+      >
+        <View>
+          <DockChatIcon active={isChat} size={23} color={isChat ? monoFg : monoMuted} />
+          {unreadChats > 0 ? (
+            <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
+              <Text style={[styles.badgeText, TYPOGRAPHY.tabular]}>
+                {unreadChats > 9 ? "9+" : unreadChats}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </Pressable>
+
+      {/* 5. Profil (`/dashboard/profil`) */}
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityLabel="Profil"
+        accessibilityState={{ selected: isProfile }}
+        onPress={() => router.navigate("/(buyer)/account")}
+        style={styles.slot}
+      >
+        <View>
+          <DockProfileIcon active={isProfile} size={23} color={isProfile ? monoFg : monoMuted} />
+          {pendingOrders > 0 ? (
+            <View
+              style={[
+                styles.orderDot,
+                {
+                  backgroundColor: colors.primary,
+                  borderColor: colors.terasCanvas,
+                },
+              ]}
+            />
+          ) : null}
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function BuyerTabLayout() {
+  return (
     <Tabs
+      initialRouteName="teras"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
-        tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-          height: 58 + Math.max(insets.bottom, 6),
-          paddingBottom: Math.max(insets.bottom, 6),
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: "600",
-        },
+      }}
+      tabBar={({ state }) => {
+        const current = state.routes[state.index]?.name ?? "teras";
+        return <ThreadsMobileDock activeRouteName={current} />;
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Jelajah",
-          tabBarIcon: ({ color, size }) => <Compass size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="teras"
-        options={{
-          title: "Teras",
-          tabBarIcon: ({ color, size }) => <Flame size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="orders"
-        options={{
-          title: "Pesanan",
-          tabBarBadge: badges?.pendingBuyerOrders ? badges.pendingBuyerOrders : undefined,
-          tabBarIcon: ({ color, size }) => <ShoppingBag size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="chat"
-        options={{
-          title: "Chat",
-          tabBarBadge: badges?.unreadBuyerChats ? badges.unreadBuyerChats : undefined,
-          tabBarIcon: ({ color, size }) => <MessageSquare size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="account"
-        options={{
-          title: "Akun",
-          tabBarBadge: badges?.unreadNotifications ? badges.unreadNotifications : undefined,
-          tabBarIcon: ({ color, size }) => <User size={size - 2} color={color} />,
-        }}
-      />
+      <Tabs.Screen name="index" options={{ href: null }} />
+      <Tabs.Screen name="teras" options={{ title: "Teras" }} />
+      <Tabs.Screen name="chat" options={{ title: "Chat" }} />
+      <Tabs.Screen name="account" options={{ title: "Profil" }} />
+      <Tabs.Screen name="orders" options={{ href: null, title: "Pesanan" }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  dock: {
+    minHeight: 52,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 4,
+  },
+  slot: {
+    flex: 1,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  composePill: {
+    width: 48,
+    height: 38,
+    borderRadius: RADIUS.panel,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    top: -5,
+    right: -8,
+    minWidth: 16,
+    height: 16,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontFamily: FONTS.bodyBold,
+    fontSize: 9.5,
+  },
+  orderDot: {
+    position: "absolute",
+    top: -2,
+    right: -3,
+    width: 9,
+    height: 9,
+    borderRadius: RADIUS.full,
+    borderWidth: 1.5,
+  },
+});

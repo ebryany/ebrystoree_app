@@ -2,11 +2,11 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import { formatIDR, type OrderSummaryDTO } from "@ebrystore/shared";
-import { RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
+import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeProvider";
 import { StatusPill } from "./StatusPill";
 
-export function OrderCard({
+export const OrderCard = React.memo(function OrderCard({
   order,
   onPress,
 }: {
@@ -51,7 +51,7 @@ export function OrderCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   },
   orderNo: {
     fontSize: 11.5,
-    fontFamily: "monospace",
+    fontFamily: FONTS.mono,
   },
   midRow: {
     flexDirection: "row",
@@ -80,11 +80,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
+    fontFamily: FONTS.bodySemi,
     fontSize: 14.5,
-    fontWeight: "600",
     lineHeight: 20,
   },
   meta: {
+    fontFamily: FONTS.body,
     fontSize: 12.5,
   },
 });

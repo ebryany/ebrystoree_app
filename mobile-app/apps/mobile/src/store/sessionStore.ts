@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { UserBootstrapDTO } from "@ebrystore/shared";
+import { useCartStore } from "./cartStore";
 
 interface SessionState {
   initialized: boolean;
@@ -12,19 +13,25 @@ interface SessionState {
   clearSession: () => void;
 }
 
-export const useSessionStore = create<SessionState>((set) => ({
+export const useSessionStore = create<SessionState>((set, get) => ({
   initialized: false,
   userId: null,
   bootstrap: null,
   hideSellerBalance: false,
-  setAuth: (userId) => set({ initialized: true, userId }),
+  setAuth: (userId) => {
+    set({ initialized: true, userId });
+    void useCartStore.getState().syncOwner(userId);
+  },
   setBootstrap: (bootstrap) => set({ bootstrap }),
   toggleHideSellerBalance: () => set((s) => ({ hideSellerBalance: !s.hideSellerBalance })),
-  clearSession: () =>
+  clearSession: () => {
+    const prevUserId = get().userId;
     set({
       initialized: true,
       userId: null,
       bootstrap: null,
       hideSellerBalance: false,
-    }),
+    });
+    void useCartStore.getState().purgeOnLogout(prevUserId);
+  },
 }));

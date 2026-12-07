@@ -10,6 +10,32 @@ export interface AuthVariables {
   activeStoreId?: string;
 }
 
+/**
+ * Middleware baca publik dengan konteks sesi opsional:
+ * Jika ada Bearer JWT yang valid, memuat identitas & klien RLS user;
+ * jika tidak ada atau kedaluwarsa, jatuh ke mode tamu (`anon` client) tanpa membocorkan data privat.
+ */
+export function optionalAuth(): MiddlewareHandler<ApiAppEnv> {
+  return async (c, next) => {
+    const factory = c.get("supabaseFactory");
+    const authHeader = c.req.header("authorization") ?? "";
+    if (authHeader.toLowerCase().startsWith("bearer ")) {
+      const token = authHeader.slice(7).trim();
+      const verified = token ? await factory.verifyToken(token) : null;
+      if (verified) {
+        c.set("userId", verified.id);
+        c.set("userEmail", verified.email);
+        c.set("accessToken", token);
+        c.set("sb", factory.forUser(token));
+        await next();
+        return;
+      }
+    }
+    c.set("sb", factory.anon());
+    await next();
+  };
+}
+
 export interface ApiAppEnv {
   Variables: AuthVariables & {
     supabaseFactory: SupabaseFactory;
@@ -43,15 +69,39 @@ export function requireAuth(): MiddlewareHandler<ApiAppEnv> {
 
 /**
  * Middleware otorisasi Seller: wajib memiliki toko dengan `status === 'active'`.
+ * Membaca `owner_id` melalui `admin` (service_role) setelah `requireAuth()` karena
+ * kolom `owner_id` dicabut (`REVOKE`) dari role `authenticated` demi privasi pemilik toko.
  */
 export function requireActiveStore(): MiddlewareHandler<ApiAppEnv> {
   return async (c, next) => {
     const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
     const userId = c.get("userId");
+
+    if (admin) {
+      const { data: store, error } = await admin
+        .from("stores")
+        .select("id, status")
+        .eq("owner_id", userId)
+        .maybeSingle();
+
+      if (error || !store || store.status !== "active") {
+        return fail(c, "STORE_NOT_ACTIVE", "STORE_NOT_ACTIVE", 403);
+      }
+      c.set("activeStoreId", String(store.id));
+      await next();
+      return;
+    }
+
+    const storeIdRes = await sb.rpc("my_store_id");
+    const myStoreId = (storeIdRes.data as string | null) ?? null;
+    if (storeIdRes.error || !myStoreId) {
+      return fail(c, "STORE_NOT_ACTIVE", "STORE_NOT_ACTIVE", 403);
+    }
     const { data: store, error } = await sb
       .from("stores")
       .select("id, status")
-      .eq("owner_id", userId)
+      .eq("id", myStoreId)
       .maybeSingle();
 
     if (error || !store || store.status !== "active") {

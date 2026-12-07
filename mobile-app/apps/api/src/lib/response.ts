@@ -19,6 +19,15 @@ export function fail(
   status: ContentfulStatusCode = 400,
   fallback?: string,
 ) {
+  const raw =
+    typeof err === "string"
+      ? err
+      : err && typeof err === "object" && "message" in err && typeof (err as any).message === "string"
+        ? String((err as any).message)
+        : "";
+  if (raw && /(permission denied|PGRST|SQLSTATE|violates|does not exist)/i.test(raw)) {
+    console.error(`[ebrystore-mobile-api] ${code} (${status}):`, raw);
+  }
   const payload: ApiFailure = {
     ok: false,
     error: {

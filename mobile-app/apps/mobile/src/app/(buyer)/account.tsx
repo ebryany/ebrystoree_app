@@ -1,197 +1,582 @@
-import React from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
 import {
-  Bell,
-  ChevronRight,
-  LogOut,
-  MessageSquarePlus,
-  Moon,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router, useLocalSearchParams } from "expo-router";
+import * as Clipboard from "expo-clipboard";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Image } from "expo-image";
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  ReceiptText,
+  Settings,
   Store,
-  Sun,
-  Wallet,
 } from "lucide-react-native";
-import { formatIDR } from "@ebrystore/shared";
-import { supabase } from "../../services/supabase";
-import { revokeDevicePushToken } from "../../services/push";
+import {
+  toSafeUiErrorMessage,
+  type ProductCardDTO,
+  type ServiceCardDTO,
+  type TerasPostDTO,
+  type TerasProfileDTO,
+} from "@ebrystore/shared";
+import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
-import { RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
-import { SurfaceCard } from "../../components/SurfaceCard";
-import { StatusPill } from "../../components/StatusPill";
+import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
+import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
+import { TerasUtilityStrip } from "../../components/TerasUtilityStrip";
+import { TerasPostCard } from "../../components/TerasPostCard";
+import { ProductCard } from "../../components/ProductCard";
+import { ServiceCard } from "../../components/ServiceCard";
+import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { AuthScreenContent } from "../(auth)/login";
+import { appAlert } from "../../components/FeedbackHost";
 
-export default function BuyerAccountScreen() {
-  const { colors, isDark, toggleTheme } = useTheme();
+type ProfileTabKey = "threads" | "replies" | "reels" | "etalase" | "bookmarks";
+
+const PROFILE_TABS: Array<{ id: ProfileTabKey; label: string }> = [
+  { id: "threads", label: "Utas" },
+  { id: "replies", label: "Balasan" },
+  { id: "reels", label: "Reels" },
+  { id: "etalase", label: "Etalase" },
+  { id: "bookmarks", label: "Tersimpan" },
+];
+
+/**
+ * Porting 1:1 dari `ThreadsProfileView` (`src/components/threads/threads-profile-view.tsx`):
+ * - Header sosial 3 kolom (`TerasHeaderAndDrawer`)
+ * - Nama besar di kiri + Avatar 72px di kanan + `@handle` + Bio + `X pengikut · Y mengikuti`
+ * - Baris 2 tombol: `Edit profil` & `Bagikan profil`
+ * - `TerasUtilityStrip` + pintasan Pesanan & Dashboard Toko
+ * - 5 Tab Profil: `Utas`, `Balasan`, `Reels`, `Etalase`, `Tersimpan`.
+ */
+export default function ThreadsProfileScreen() {
+  const { colors, isDark } = useTheme();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
-  const clearSession = useSessionStore((s) => s.clearSession);
+  const queryClient = useQueryClient();
 
+  const [tab, setTab] = useState<ProfileTabKey>(
+    params.tab === "bookmarks" ? "bookmarks" : "threads",
+  );
+
+  useEffect(() => {
+    if (params.tab === "bookmarks") setTab("bookmarks");
+  }, [params.tab]);
+
+  const profileQ = useQuery({
+    queryKey: ["teras-profile", userId],
+    queryFn: async () => (await apiRequest<TerasProfileDTO>("/v1/teras/profile")).data,
+    enabled: Boolean(userId),
+  });
+
+  const engageMut = useMutation({
+    mutationFn: ({
+      postId,
+      action,
+    }: {
+      postId: string;
+      action: "like" | "bookmark" | "repost";
+    }) =>
+      apiRequest<{ active: boolean }>(`/v1/teras/posts/${postId}/engage`, {
+        method: "POST",
+        body: { action },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["teras-profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
+    },
+    onError: (err) => appAlert("Gagal memproses", toSafeUiErrorMessage(err)),
+  });
+
+  const deletePostMut = useMutation({
+    mutationFn: (postId: string) =>
+      apiRequest(`/v1/teras/posts/${postId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["teras-profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
+    },
+    onError: (err) => appAlert("Gagal menghapus utas", toSafeUiErrorMessage(err)),
+  });
+
+  if (!userId) {
+    return <AuthScreenContent initialMode="masuk" />;
+  }
+
+  const monoFg = colors.foreground;
+  const monoMuted = colors.mutedForeground;
+  const monoBorder = colors.border;
+  const surfaceBg = colors.surface;
+
+  const prof = profileQ.data?.profile;
+  const displayName = prof?.displayName ?? bootstrap?.user.fullName ?? "Pengguna";
+  const handle =
+    prof?.handle ?? bootstrap?.user.handle ?? bootstrap?.user.email?.split("@")[0] ?? "pengguna";
+  const avatarUrl = prof?.avatarUrl ?? bootstrap?.user.avatarUrl;
+  const bio = prof?.bio ?? bootstrap?.social?.bio ?? "";
+  const followersCount = prof?.followersCount ?? bootstrap?.social?.followersCount ?? 0;
+  const followingCount = prof?.followingCount ?? bootstrap?.social?.followingCount ?? 0;
   const hasActiveStore = bootstrap?.store?.status === "active";
 
-  async function handleLogout() {
-    Alert.alert("Keluar akun?", "Sesi login Anda pada perangkat ini akan dibersihkan.", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Keluar",
-        style: "destructive",
-        onPress: async () => {
-          await revokeDevicePushToken();
-          await supabase.auth.signOut();
-          clearSession();
-          router.replace("/(auth)/login");
-        },
-      },
-    ]);
+  const activePosts: TerasPostDTO[] =
+    tab === "threads"
+      ? (profileQ.data?.threads ?? [])
+      : tab === "replies"
+        ? (profileQ.data?.replies ?? [])
+        : tab === "reels"
+          ? (profileQ.data?.reels ?? [])
+          : tab === "bookmarks"
+            ? (profileQ.data?.bookmarks ?? [])
+            : [];
+
+  const etalaseProducts: ProductCardDTO[] = profileQ.data?.products ?? [];
+  const etalaseServices: ServiceCardDTO[] = profileQ.data?.services ?? [];
+
+  async function handleShareProfile() {
+    const url = prof?.storeSlug
+      ? `https://app.ebrystore.my.id/toko/${prof.storeSlug}`
+      : `https://app.ebrystore.my.id/dashboard/profil`;
+    await Clipboard.setStringAsync(url);
+    appAlert("Tautan disalin", `Link profil (${url}) berhasil disalin ke clipboard.`);
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <SurfaceCard style={styles.profileCard}>
-          <View style={[styles.avatar, { backgroundColor: colors.surfaceSelected }]}>
-            <Text style={[styles.avatarTxt, { color: colors.primary }]}>
-              {(bootstrap?.user.fullName?.[0] ?? "E").toUpperCase()}
-            </Text>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[styles.name, { color: colors.foreground }]}>
-              {bootstrap?.user.fullName ?? "Pengguna Ebrystore"}
-            </Text>
-            <Text style={[styles.email, { color: colors.mutedForeground }]} numberOfLines={1}>
-              {bootstrap?.user.email ?? ""}
-            </Text>
-          </View>
-        </SurfaceCard>
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <TerasHeaderAndDrawer />
 
-        {/* Saldo MyPay */}
-        <Pressable onPress={() => router.push("/wallet")}>
-          <SurfaceCard style={styles.walletCard}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View style={[styles.iconPill, { backgroundColor: colors.surfaceSelected }]}>
-                <Wallet size={18} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, color: colors.mutedForeground }}>Saldo MyPay</Text>
-                <Text style={[styles.walletVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                  {formatIDR(bootstrap?.wallet.creditBalance ?? 0)}
+      <ScrollView
+        refreshControl={
+          <RefreshControl
+            refreshing={profileQ.isRefetching}
+            onRefresh={() => void profileQ.refetch()}
+            tintColor={monoFg}
+          />
+        }
+        contentContainerStyle={{ paddingBottom: 32 }}
+      >
+        {/* Header Identitas Profil gaya Meta Threads */}
+        <View style={styles.profileHeader}>
+          <View style={styles.identityTop}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={styles.nameRow}>
+                <Text style={[styles.displayName, { color: monoFg }]} numberOfLines={2}>
+                  {displayName}
                 </Text>
+                {prof?.isVerified || hasActiveStore ? (
+                  <BadgeCheck size={17} color={colors.info} />
+                ) : null}
               </View>
-              <ChevronRight size={18} color={colors.mutedForeground} />
+
+              <View style={styles.handleRow}>
+                <Text style={[styles.handleText, { color: monoFg }]}>@{handle}</Text>
+                {prof?.storeSlug ? (
+                  <Pressable
+                    onPress={() => router.push(`/store/${prof.storeSlug}`)}
+                    style={[styles.storeChip, { backgroundColor: surfaceBg, borderColor: monoBorder }]}
+                  >
+                    <Store size={11} color={colors.primary} />
+                    <Text style={{ fontFamily: FONTS.bodyMedium, fontSize: 11, color: monoMuted }}>
+                      {prof.storeName ?? "Toko aktif"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
-          </SurfaceCard>
-        </Pressable>
 
-        {/* Masuk Dashboard Seller / Buka Toko */}
-        <Pressable
-          onPress={() =>
-            router.push(hasActiveStore ? "/(seller)" : "/onboarding-store")
-          }
-        >
-          <SurfaceCard style={{ borderColor: colors.primary }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={[styles.iconPill, { backgroundColor: colors.primary }]}>
-                <Store size={18} color={colors.primaryForeground} />
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 15, fontWeight: "700", color: colors.foreground }}>
-                  {hasActiveStore ? `Dashboard ${bootstrap?.store?.name}` : "Buka Toko Seller"}
-                </Text>
-                {bootstrap?.store && !hasActiveStore ? (
-                  <StatusPill value={bootstrap.store.status} kind="store" />
+            <View style={styles.avatarCol}>
+              <View style={[styles.avatar, { backgroundColor: surfaceBg, borderColor: monoBorder }]}>
+                {avatarUrl ? (
+                  <Image
+                    source={{ uri: avatarUrl }}
+                    style={{ width: "100%", height: "100%" }}
+                    contentFit="cover"
+                  />
                 ) : (
-                  <Text style={{ fontSize: 12.5, color: colors.mutedForeground }}>
-                    {hasActiveStore
-                      ? "Kelola pesanan, katalog, chat pelanggan, & penarikan saldo."
-                      : "Jual produk digital dan jasa dengan sistem rekber otomatis."}
+                  <Text style={[styles.avatarInit, { color: monoFg }]}>
+                    {(displayName[0] ?? "E").toUpperCase()}
                   </Text>
                 )}
               </View>
-              <ChevronRight size={18} color={colors.primary} />
             </View>
-          </SurfaceCard>
-        </Pressable>
+          </View>
 
-        {/* Menu Akun */}
-        <SurfaceCard padded={false}>
-          <MenuRow
-            icon={<Bell size={18} color={colors.foreground} />}
-            label="Notifikasi"
-            onPress={() => router.push("/notifications")}
-          />
-          <MenuRow
-            icon={<MessageSquarePlus size={18} color={colors.foreground} />}
-            label="PO Custom"
-            onPress={() => router.push("/po")}
-          />
-          <MenuRow
-            icon={isDark ? <Sun size={18} color={colors.foreground} /> : <Moon size={18} color={colors.foreground} />}
-            label={isDark ? "Ubah ke Mode Terang" : "Ubah ke Mode Gelap"}
-            onPress={toggleTheme}
-          />
-          <MenuRow
-            icon={<LogOut size={18} color={colors.destructive} />}
-            label="Keluar"
-            danger
-            last
-            onPress={() => void handleLogout()}
-          />
-        </SurfaceCard>
+          {bio ? (
+            <Text style={[styles.bioText, { color: monoFg }]}>{bio}</Text>
+          ) : (
+            <Text style={[styles.bioPlaceholder, { color: monoMuted }]}>
+              Belum ada bio. Tambahkan deskripsi singkat profil Anda.
+            </Text>
+          )}
+
+          <View style={styles.metaBar}>
+            <View style={styles.followRow}>
+              <Text style={[styles.followText, TYPOGRAPHY.tabular, { color: monoMuted }]}>
+                <Text style={{ fontFamily: FONTS.bodySemi, color: monoFg }}>{followersCount}</Text>{" "}
+                pengikut
+              </Text>
+              <Text style={{ color: monoMuted }}>·</Text>
+              <Text style={[styles.followText, TYPOGRAPHY.tabular, { color: monoMuted }]}>
+                <Text style={{ fontFamily: FONTS.bodySemi, color: monoFg }}>{followingCount}</Text>{" "}
+                mengikuti
+              </Text>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Pengaturan akun"
+              onPress={() => router.push("/settings" as never)}
+              style={[styles.gearBtn, { backgroundColor: surfaceBg, borderColor: monoBorder }]}
+            >
+              <Settings size={15} color={monoFg} />
+            </Pressable>
+          </View>
+
+          {/* Baris 2 Tombol: Edit profil & Bagikan profil */}
+          <View style={styles.actionsGrid}>
+            <Pressable
+              onPress={() => router.push("/settings?edit=profil" as never)}
+              style={[styles.outlineActionBtn, { borderColor: monoBorder }]}
+            >
+              <Text style={[styles.outlineActionText, { color: monoFg }]}>Edit profil</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleShareProfile()}
+              style={[styles.outlineActionBtn, { borderColor: monoBorder }]}
+            >
+              <Text style={[styles.outlineActionText, { color: monoFg }]}>Bagikan profil</Text>
+            </Pressable>
+          </View>
+
+          {/* Baris Utilitas Commerce Ringkas (Dompet + Pesanan + Dashboard Seller) */}
+          <View style={[styles.commerceBox, { backgroundColor: surfaceBg, borderColor: monoBorder }]}>
+            <TerasUtilityStrip compact />
+            <View style={[styles.commerceSubRow, { borderTopColor: monoBorder }]}>
+              <Pressable
+                onPress={() => router.push("/(buyer)/orders")}
+                style={styles.commerceLink}
+              >
+                <ReceiptText size={14} color={monoFg} />
+                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: monoFg }}>
+                  Pesanan saya
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() =>
+                  router.push(hasActiveStore ? "/(seller)" : "/onboarding-store")
+                }
+                style={styles.commerceLink}
+              >
+                <Store size={14} color={colors.primary} />
+                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary }}>
+                  {hasActiveStore ? `Dashboard ${bootstrap?.store?.name}` : "Buka Toko Seller"}
+                </Text>
+                <ArrowUpRight size={13} color={colors.primary} />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        {/* 5 Tab Profil Teras (`Utas`, `Balasan`, `Reels`, `Etalase`, `Tersimpan`) */}
+        <View style={[styles.tabsBar, { borderBottomColor: monoBorder }]}>
+          {PROFILE_TABS.map((t) => {
+            const active = tab === t.id;
+            return (
+              <Pressable
+                key={t.id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => setTab(t.id)}
+                style={[
+                  styles.tabItem,
+                  { borderBottomColor: active ? monoFg : "transparent" },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
+                    fontSize: 13,
+                    color: active ? monoFg : monoMuted,
+                  }}
+                >
+                  {t.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Konten Tab */}
+        {profileQ.isPending ? (
+          <View style={{ padding: 16 }}>
+            <CardSkeleton rows={2} />
+          </View>
+        ) : profileQ.isError ? (
+          <View style={{ padding: 16 }}>
+            <ErrorState
+              title="Profil belum dapat dimuat"
+              onRetry={() => void profileQ.refetch()}
+            />
+          </View>
+        ) : tab === "etalase" ? (
+          etalaseProducts.length === 0 && etalaseServices.length === 0 ? (
+            <View style={{ padding: 20 }}>
+              <EmptyState
+                title={hasActiveStore ? "Etalase toko masih kosong" : "Belum membuka etalase toko"}
+                description={
+                  hasActiveStore
+                    ? "Tambahkan produk digital atau layanan jasa agar tampil di tab Etalase profil Anda."
+                    : "Buka toko gratis untuk menjual produk digital dan jasa ber-escrow langsung dari profil Teras."
+                }
+                actionLabel={hasActiveStore ? "Kelola Katalog Toko" : "Buka Toko Seller"}
+                onAction={() =>
+                  router.push(hasActiveStore ? "/(seller)/catalog" : "/onboarding-store")
+                }
+              />
+            </View>
+          ) : (
+            <View style={styles.etalaseWrap}>
+              {etalaseProducts.length > 0 ? (
+                <View style={styles.twoColGrid}>
+                  {etalaseProducts.map((p) => (
+                    <View key={p.id} style={styles.gridCol}>
+                      <ProductCard
+                        item={p}
+                        onPress={() => router.push(`/product/${p.slug}`)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              {etalaseServices.length > 0 ? (
+                <View style={styles.twoColGrid}>
+                  {etalaseServices.map((s) => (
+                    <View key={s.id} style={styles.gridCol}>
+                      <ServiceCard
+                        item={s}
+                        onPress={() => router.push(`/service/${s.id}`)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          )
+        ) : activePosts.length === 0 ? (
+          <View style={{ padding: 20 }}>
+            <EmptyState
+              title={
+                tab === "bookmarks"
+                  ? "Belum ada utas tersimpan"
+                  : tab === "replies"
+                    ? "Belum ada balasan"
+                    : tab === "reels"
+                      ? "Belum ada klip Reels"
+                      : "Belum ada utas"
+              }
+              description={
+                tab === "bookmarks"
+                  ? "Simpan utas atau katalog favorit di Teras agar mudah ditemukan kembali di sini."
+                  : "Mulai bagikan pemikiran, karya, atau produk digital Anda ke komunitas Teras."
+              }
+              actionLabel={tab === "bookmarks" ? "Jelajahi Teras" : "Tulis utas baru"}
+              onAction={() =>
+                router.push(
+                  tab === "bookmarks" ? "/(buyer)/teras" : "/modals/compose-thread",
+                )
+              }
+            />
+          </View>
+        ) : (
+          <View>
+            {activePosts.map((post) => (
+              <TerasPostCard
+                key={post.id}
+                item={post}
+                currentUserId={userId}
+                currentUserName={bootstrap?.user.fullName}
+                currentUserAvatarUrl={bootstrap?.user.avatarUrl}
+                enableInlineReplies
+                onOpenThread={(id) => router.push(`/thread/${id}`)}
+                onEngage={(postId, action) => engageMut.mutate({ postId, action })}
+                onFollow={() => {}}
+                onSelectTag={() => router.push("/(buyer)/teras")}
+                onDelete={(postId) =>
+                  appAlert("Hapus kiriman?", "Kiriman ini akan dihapus dari Teras.", [
+                    { text: "Batal", style: "cancel" },
+                    {
+                      text: "Hapus",
+                      style: "destructive",
+                      onPress: () => deletePostMut.mutate(postId),
+                    },
+                  ])
+                }
+              />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function MenuRow({
-  icon,
-  label,
-  onPress,
-  danger,
-  last,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onPress: () => void;
-  danger?: boolean;
-  last?: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.menuRow,
-        {
-          backgroundColor: pressed ? colors.muted : "transparent",
-          borderBottomColor: colors.border,
-          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-        },
-      ]}
-    >
-      {icon}
-      <Text style={{ flex: 1, fontSize: 14.5, fontWeight: "600", color: danger ? colors.destructive : colors.foreground }}>
-        {label}
-      </Text>
-      <ChevronRight size={17} color={colors.mutedForeground} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: SPACING.block, gap: 14, paddingBottom: 32 },
-  profileCard: { flexDirection: "row", alignItems: "center", gap: 14 },
-  avatar: { width: 52, height: 52, borderRadius: RADIUS.full, alignItems: "center", justifyContent: "center" },
-  avatarTxt: { fontSize: 20, fontWeight: "800" },
-  name: { fontSize: 17, fontWeight: "700" },
-  email: { fontSize: 13 },
-  walletCard: {},
-  iconPill: { width: 42, height: 42, borderRadius: RADIUS.panel, alignItems: "center", justifyContent: "center" },
-  walletVal: { fontSize: 18, fontWeight: "800", marginTop: 2 },
-  menuRow: {
-    minHeight: 54,
+  profileHeader: {
+    paddingHorizontal: SPACING.block,
+    paddingTop: 14,
+    paddingBottom: 14,
+    gap: 12,
+  },
+  identityTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 14,
+  },
+  nameRow: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  displayName: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 23,
+    letterSpacing: -0.6,
+  },
+  handleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  handleText: {
+    fontFamily: FONTS.body,
+    fontSize: 14,
+  },
+  storeChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  avatarCol: {
+    alignItems: "center",
+  },
+  avatar: {
+    width: 70,
+    height: 70,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarInit: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 26,
+  },
+  bioText: {
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  bioPlaceholder: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+  },
+  metaBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  followRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  followText: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+  },
+  gearBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionsGrid: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  outlineActionBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  outlineActionText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13,
+  },
+  commerceBox: {
+    borderRadius: RADIUS.panel,
+    borderWidth: 1,
+    padding: 10,
+    gap: 8,
+  },
+  commerceSubRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  commerceLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  tabsBar: {
+    flexDirection: "row",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tabItem: {
+    flex: 1,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderBottomWidth: 2,
+  },
+  etalaseWrap: {
+    paddingTop: 14,
     gap: 12,
+  },
+  twoColGrid: {
     paddingHorizontal: SPACING.block,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 12,
+  },
+  gridCol: {
+    width: "48.3%",
   },
 });

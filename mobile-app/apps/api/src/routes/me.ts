@@ -4,9 +4,12 @@ import {
   registerPushTokenSchema,
   revokePushTokenSchema,
   updateProfileSchema,
+  uploadBase64ImageSchema,
   type UserBootstrapDTO,
 } from "@ebrystore/shared";
 import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
+import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 
 export function meRoutes() {
@@ -16,31 +19,71 @@ export function meRoutes() {
   /** 1 panggilan ringan saat startup aplikasi: profil, saldo, toko, & badge dock. */
   app.get("/bootstrap", async (c) => {
     const sb = c.get("sb");
+    const reader = c.get("supabaseFactory").admin() ?? sb;
     const userId = c.get("userId");
     const userEmail = c.get("userEmail");
 
-    const [profileRes, socialRes, storeRes, creditRes, notifRes, unreadChatRes, buyerOrdersRes] =
-      await Promise.all([
-        sb.from("profiles").select("full_name, avatar_url").eq("id", userId).maybeSingle(),
-        sb.from("social_profiles").select("handle, display_name").eq("user_id", userId).maybeSingle(),
-        sb
-          .from("stores")
-          .select("id, name, slug, status, logo_url, reseller_enabled")
-          .eq("owner_id", userId)
-          .maybeSingle(),
-        sb.rpc("get_my_credit_balance"),
-        sb
-          .from("notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("recipient_id", userId)
-          .is("read_at", null),
-        sb.rpc("unread_inquiry_counts"),
-        sb
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", userId)
-          .in("status", ["awaiting_payment", "payment_under_review", "waiting_customer_review"]),
-      ]);
+    const [
+      profileRes,
+      socialRes,
+      storeRes,
+      creditRes,
+      notifRes,
+      unreadChatRes,
+      awaitingOrdersRes,
+      activeOrdersRes,
+      entitlementsRes,
+      followersRes,
+      followingRes,
+    ] = await Promise.all([
+      sb
+        .from("profiles")
+        .select(
+          "full_name, phone, avatar_url, email_notifications_enabled, whatsapp_notifications_enabled",
+        )
+        .eq("id", userId)
+        .maybeSingle(),
+      sb
+        .from("social_profiles")
+        .select("handle, display_name, bio, verification_tier")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      reader
+        .from("stores")
+        .select("id, name, slug, status, logo_url, reseller_enabled, verification_note, suspended_reason, created_at")
+        .eq("owner_id", userId)
+        .maybeSingle(),
+      sb.rpc("get_my_credit_balance"),
+      sb
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("recipient_id", userId)
+        .is("read_at", null),
+      sb.rpc("unread_inquiry_counts"),
+      sb
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("status", "awaiting_payment"),
+      sb
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .in("status", ["payment_under_review", "paid", "in_progress", "waiting_customer_review"]),
+      sb
+        .from("digital_entitlements")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .is("revoked_at", null),
+      sb
+        .from("social_follows")
+        .select("follower_id", { count: "exact", head: true })
+        .eq("following_id", userId),
+      sb
+        .from("social_follows")
+        .select("following_id", { count: "exact", head: true })
+        .eq("follower_id", userId),
+    ]);
 
     const store = storeRes.data
       ? {
@@ -48,8 +91,17 @@ export function meRoutes() {
           name: String(storeRes.data.name),
           slug: String(storeRes.data.slug),
           status: storeRes.data.status as "pending" | "active" | "suspended" | "rejected",
-          logoUrl: (storeRes.data.logo_url as string | null) ?? null,
+          logoUrl: resolvePublicMediaUrl(storeRes.data.logo_url),
           resellerEnabled: Boolean(storeRes.data.reseller_enabled),
+          verificationNote: (storeRes.data as any).verification_note
+            ? String((storeRes.data as any).verification_note)
+            : null,
+          suspendedReason: (storeRes.data as any).suspended_reason
+            ? String((storeRes.data as any).suspended_reason)
+            : null,
+          createdAt: (storeRes.data as any).created_at
+            ? String((storeRes.data as any).created_at)
+            : null,
         }
       : null;
 
@@ -66,16 +118,24 @@ export function meRoutes() {
       : [];
     const unreadChatThreads = unreadRows.filter((r) => Number(r.unread) > 0).length;
 
+    const awaitingPayment = awaitingOrdersRes.count ?? 0;
+    const activeOrders = activeOrdersRes.count ?? 0;
+    const entitlements = entitlementsRes.count ?? 0;
+
     const dto: UserBootstrapDTO = {
       user: {
         id: userId,
         email: userEmail,
         fullName:
           (profileRes.data?.full_name as string | undefined) ||
+          (socialRes.data?.display_name as string | undefined) ||
           userEmail?.split("@")[0] ||
           "Pengguna",
-        avatarUrl: (profileRes.data?.avatar_url as string | null) ?? null,
+        phone: (profileRes.data?.phone as string | null) ?? null,
+        avatarUrl: resolvePublicMediaUrl(profileRes.data?.avatar_url),
         handle: (socialRes.data?.handle as string | null) ?? null,
+        emailNotificationsEnabled: profileRes.data?.email_notifications_enabled !== false,
+        whatsappNotificationsEnabled: profileRes.data?.whatsapp_notifications_enabled !== false,
       },
       wallet: {
         creditBalance: Math.max(0, Number(creditRes.data ?? 0) || 0),
@@ -85,8 +145,19 @@ export function meRoutes() {
         unreadNotifications: notifRes.count ?? 0,
         unreadBuyerChats: unreadChatThreads,
         unreadSellerChats: store?.status === "active" ? unreadChatThreads : 0,
-        pendingBuyerOrders: buyerOrdersRes.count ?? 0,
+        pendingBuyerOrders: awaitingPayment + activeOrders,
         pendingSellerOrders,
+      },
+      summary: {
+        awaitingPayment,
+        activeOrders,
+        entitlements,
+      },
+      social: {
+        followersCount: followersRes.count ?? 0,
+        followingCount: followingRes.count ?? 0,
+        bio: (socialRes.data?.bio as string | null) ?? null,
+        verificationTier: (socialRes.data?.verification_tier as string | null) ?? null,
       },
     };
 
@@ -98,22 +169,139 @@ export function meRoutes() {
     if (!body.ok) return body.response;
 
     const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin() ?? sb;
     const userId = c.get("userId");
 
-    const { error: profErr } = await sb
-      .from("profiles")
-      .update({ full_name: body.data.fullName })
-      .eq("id", userId);
-    if (profErr) return fail(c, "PROFILE_UPDATE_FAILED", profErr.message, 400);
+    const profilePatch: Record<string, unknown> = {};
+    if (body.data.fullName !== undefined) profilePatch.full_name = body.data.fullName;
+    if (body.data.phone !== undefined) profilePatch.phone = body.data.phone;
+    if (body.data.emailNotificationsEnabled !== undefined) {
+      profilePatch.email_notifications_enabled = body.data.emailNotificationsEnabled;
+    }
+    if (body.data.whatsappNotificationsEnabled !== undefined) {
+      profilePatch.whatsapp_notifications_enabled = body.data.whatsappNotificationsEnabled;
+    }
 
-    if (body.data.bio !== undefined || body.data.handle !== undefined) {
-      const socialPatch: Record<string, string> = {};
+    if (Object.keys(profilePatch).length > 0) {
+      const { error: profErr } = await admin.from("profiles").update(profilePatch).eq("id", userId);
+      if (profErr) {
+        return fail(c, "PROFILE_UPDATE_FAILED", profErr, 400, "Profil akun gagal diperbarui.");
+      }
+    }
+
+    if (
+      body.data.bio !== undefined ||
+      body.data.handle !== undefined ||
+      body.data.fullName !== undefined
+    ) {
+      const RESERVED_HANDLES = new Set([
+        "admin",
+        "superadmin",
+        "ebrystore",
+        "official",
+        "support",
+        "moderator",
+        "cs_ebrystore",
+      ]);
+      const requestedHandle = body.data.handle?.trim().toLowerCase();
+      if (requestedHandle && RESERVED_HANDLES.has(requestedHandle)) {
+        return fail(
+          c,
+          "HANDLE_RESERVED",
+          "Username ini dicadangkan oleh sistem Ebrystore.",
+          400,
+        );
+      }
+
+      const { data: existingSoc } = await admin
+        .from("social_profiles")
+        .select("user_id, handle, verification_lock_handle")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (
+        existingSoc &&
+        requestedHandle &&
+        requestedHandle !== String((existingSoc as any).handle ?? "").toLowerCase() &&
+        Boolean((existingSoc as any).verification_lock_handle)
+      ) {
+        return fail(
+          c,
+          "HANDLE_LOCKED",
+          "Username akun terverifikasi tidak dapat diubah.",
+          400,
+        );
+      }
+
+      const socialPatch: Record<string, unknown> = {};
+      if (body.data.fullName !== undefined) socialPatch.display_name = body.data.fullName;
       if (body.data.bio !== undefined) socialPatch.bio = body.data.bio;
       if (body.data.handle !== undefined) socialPatch.handle = body.data.handle.toLowerCase();
-      await sb.from("social_profiles").update(socialPatch).eq("user_id", userId);
+
+      if (existingSoc) {
+        const { error: socErr } = await admin
+          .from("social_profiles")
+          .update(socialPatch)
+          .eq("user_id", userId);
+        if (socErr) {
+          const msg = socErr.message.includes("duplicate")
+            ? "Username @handle sudah dipakai pengguna lain."
+            : "Profil Teras gagal diperbarui.";
+          return fail(c, "SOCIAL_PROFILE_UPDATE_FAILED", msg, 400);
+        }
+      } else {
+        const fallbackHandle =
+          body.data.handle?.toLowerCase() ??
+          `user_${userId.replace(/-/g, "").slice(0, 10)}`;
+        const { error: insErr } = await admin.from("social_profiles").insert({
+          user_id: userId,
+          handle: fallbackHandle,
+          display_name: body.data.fullName ?? "Pengguna",
+          bio: body.data.bio ?? "",
+        });
+        if (insErr) {
+          return fail(c, "SOCIAL_PROFILE_CREATE_FAILED", "Username @handle sudah dipakai.", 400);
+        }
+      }
     }
 
     return ok(c, { updated: true });
+  });
+
+  /** Unggah foto profil (avatar) dengan validasi magic-byte & strip EXIF (maks 2 MB). */
+  app.post("/avatar", rateLimit("profile.avatar", 8, 60_000), async (c) => {
+    const body = await parseJsonBody(c, uploadBase64ImageSchema);
+    if (!body.ok) return body.response;
+
+    const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
+    const userId = c.get("userId");
+
+    const uploaded = await uploadValidatedImageToBucket({
+      adminClient: admin,
+      bucket: "avatars",
+      pathPrefix: userId,
+      rawBase64: body.data.base64,
+      maxBytes: 2 * 1024 * 1024,
+    });
+    if (!uploaded.ok) {
+      return fail(c, "AVATAR_UPLOAD_FAILED", uploaded.error, 400);
+    }
+
+    const avatarProxyPath = `/api/public/avatar/${uploaded.path}`;
+    const writer = admin ?? sb;
+    const { error } = await writer
+      .from("profiles")
+      .update({ avatar_url: avatarProxyPath })
+      .eq("id", userId);
+    if (error) {
+      return fail(c, "AVATAR_SAVE_FAILED", "Foto profil gagal disimpan.", 400);
+    }
+
+    return ok(c, {
+      path: avatarProxyPath,
+      avatarUrl: resolvePublicMediaUrl(avatarProxyPath),
+    });
   });
 
   app.get("/wallet", async (c) => {
@@ -150,21 +338,12 @@ export function meRoutes() {
     if (!body.ok) return body.response;
 
     const sb = c.get("sb");
-    const userId = c.get("userId");
-    const now = new Date().toISOString();
+    const { error } = await sb.rpc("register_user_push_token", {
+      _token: body.data.token,
+      _platform: body.data.platform,
+    });
 
-    const { error } = await sb.from("user_push_tokens").upsert(
-      {
-        user_id: userId,
-        token: body.data.token,
-        platform: body.data.platform,
-        last_seen_at: now,
-        revoked_at: null,
-      },
-      { onConflict: "user_id,token" },
-    );
-
-    if (error) return fail(c, "PUSH_REGISTER_FAILED", error.message, 400);
+    if (error) return fail(c, "PUSH_REGISTER_FAILED", error, 400, "Registrasi push token gagal.");
     return ok(c, { registered: true });
   });
 
@@ -173,9 +352,10 @@ export function meRoutes() {
     if (!body.ok) return body.response;
 
     const sb = c.get("sb");
+    const writer = c.get("supabaseFactory").admin() ?? sb;
     const userId = c.get("userId");
 
-    await sb
+    await writer
       .from("user_push_tokens")
       .update({ revoked_at: new Date().toISOString() })
       .eq("user_id", userId)

@@ -12,7 +12,7 @@ let activePushToken: string | null = null;
 let handlerConfigured = false;
 
 function ensureForegroundHandler() {
-  if (handlerConfigured) return;
+  if (Platform.OS === "web" || handlerConfigured) return;
   handlerConfigured = true;
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -50,6 +50,7 @@ async function ensureAndroidChannels() {
  * ke `user_push_tokens` agar worker push live dapat mengirim notifikasi.
  */
 export async function registerDevicePushToken(): Promise<string | null> {
+  if (Platform.OS === "web") return null;
   try {
     ensureForegroundHandler();
     await ensureAndroidChannels();
@@ -83,6 +84,7 @@ export async function registerDevicePushToken(): Promise<string | null> {
 
 /** Cabut device push token saat pengguna keluar agar tidak menerima notifikasi lintas akun. */
 export async function revokeDevicePushToken(): Promise<void> {
+  if (Platform.OS === "web") return;
   try {
     const token = activePushToken ?? (await SecureStore.getItemAsync(PUSH_TOKEN_KEY));
     if (token && token.length >= 20) {
@@ -134,7 +136,7 @@ export function usePushNotifications(userId: string | null | undefined) {
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || Platform.OS === "web") return;
     void registerDevicePushToken();
 
     function handleResponse(response: Notifications.NotificationResponse | null) {

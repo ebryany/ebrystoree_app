@@ -68,6 +68,9 @@ describe("@ebrystore/shared utils & security guards", () => {
       "Terjadi kendala sementara. Periksa koneksi lalu coba lagi.",
     );
     expect(toSafeUiErrorMessage("OUT_OF_STOCK")).toBe("Stok produk sedang habis.");
+    expect(toSafeUiErrorMessage("USER_ORDER_PENDING")).toContain("pesanan belum dibayar");
+    expect(toSafeUiErrorMessage("MANUAL_PAYMENT_UNAVAILABLE")).toContain("transfer manual");
+    expect(toSafeUiErrorMessage("OVERDUE_NOT_REACHED")).toContain("Tenggat pengerjaan");
   });
 
   it("matches seller and buyer slash quick replies", () => {

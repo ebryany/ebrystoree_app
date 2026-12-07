@@ -9,7 +9,10 @@ export const cursorQuerySchema = z.object({
 
 export const updateProfileSchema = z
   .object({
-    fullName: z.string().trim().min(2).max(100),
+    fullName: z.string().trim().min(2).max(120).optional(),
+    phone: z.string().trim().max(30).optional(),
+    emailNotificationsEnabled: z.boolean().optional(),
+    whatsappNotificationsEnabled: z.boolean().optional(),
     bio: z.string().trim().max(300).optional(),
     handle: z
       .string()
@@ -50,6 +53,8 @@ export const catalogQuerySchema = cursorQuerySchema.extend({
   q: z.string().trim().max(100).optional(),
   category: z.string().trim().max(80).optional(),
   sort: z.enum(["newest", "popular", "price_asc", "price_desc"]).default("newest"),
+  official: z.enum(["true", "false"]).optional(),
+  discount: z.enum(["true", "false"]).optional(),
 });
 
 export const createDigitalOrderSchema = z
@@ -65,6 +70,7 @@ export const createDigitalOrderSchema = z
 export const applyCreditPaymentSchema = z
   .object({
     orderId: uuidSchema,
+    maxCredit: z.number().int().min(0).optional(),
   })
   .strict();
 
@@ -208,6 +214,32 @@ export const createManualTopupSchema = z
 export const createQrisTopupSchema = z
   .object({
     amount: z.number().int().min(10_000).max(1_000_000),
+    provider: z.enum(["digitalpedia", "sennpayy"]).optional(),
+  })
+  .strict();
+
+export const prepareOrderProofSchema = z
+  .object({
+    mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+    sizeBytes: z.number().int().min(1).max(5 * 1024 * 1024),
+  })
+  .strict();
+
+export const submitOrderProofSchema = z
+  .object({
+    filePath: z.string().trim().min(10).max(300),
+    originalFilename: z.string().trim().min(1).max(200),
+    mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+    sizeBytes: z.number().int().min(1).max(5 * 1024 * 1024),
+    senderName: z.string().trim().min(2).max(100),
+    amountClaimed: z.number().int().min(0),
+    note: z.string().trim().max(300).optional(),
+  })
+  .strict();
+
+export const cancelOverdueServiceOrderSchema = z
+  .object({
+    reason: z.string().trim().max(300).optional(),
   })
   .strict();
 
@@ -243,24 +275,79 @@ export const updateChatStatusSchema = z
   })
   .strict();
 
+export const terasPostMediaInputSchema = z
+  .object({
+    url: z.string().trim().min(5).max(500),
+    alt: z.string().trim().max(160).default(""),
+  })
+  .strict();
+
 export const createTerasPostSchema = z
   .object({
     body: z.string().trim().min(1).max(1000),
     parentId: uuidSchema.nullable().optional(),
     attachedProductId: uuidSchema.nullable().optional(),
     attachedServiceId: uuidSchema.nullable().optional(),
+    media: z.array(terasPostMediaInputSchema).max(4).optional(),
+  })
+  .strict();
+
+export const updateTerasPostSchema = z
+  .object({
+    body: z.string().trim().min(1).max(1000),
   })
   .strict();
 
 export const terasEngageSchema = z
   .object({
-    action: z.enum(["like", "bookmark"]),
+    action: z.enum(["like", "bookmark", "repost"]),
   })
   .strict();
 
+export const TERAS_NOTE_MOOD_IDS = [
+  "promo",
+  "open_slot",
+  "fast_respon",
+  "kerja",
+  "santai",
+  "tanya",
+] as const;
+
 export const createTerasNoteSchema = z
   .object({
-    body: z.string().trim().min(1).max(120),
+    body: z.string().trim().min(1).max(60),
+    mood: z.enum(TERAS_NOTE_MOOD_IDS).nullable().optional(),
+  })
+  .strict();
+
+export const createServiceOrderSchema = z
+  .object({
+    serviceId: uuidSchema,
+    idempotencyKey: z.string().trim().min(8).max(80),
+    expectedVersion: z.number().int().min(1),
+    expectedTotal: z.number().int().min(0),
+    requirements: z.string().trim().min(10).max(4000),
+    agreementAccepted: z.literal(true),
+  })
+  .strict();
+
+export const acceptServiceDeliveryMobileSchema = z
+  .object({
+    deliveryId: uuidSchema,
+  })
+  .strict();
+
+export const requestServiceRevisionMobileSchema = z
+  .object({
+    deliveryId: uuidSchema,
+    reason: z.string().trim().min(10).max(1000),
+  })
+  .strict();
+
+export const openServiceComplaintMobileSchema = z
+  .object({
+    deliveryId: uuidSchema.nullable().optional(),
+    reason: z.string().trim().min(10).max(1000),
   })
   .strict();
 
@@ -288,9 +375,101 @@ export const ingestStockCodesSchema = z
   })
   .strict();
 
+export const uploadBase64ImageSchema = z
+  .object({
+    base64: z.string().trim().min(32).max(7_000_000),
+    alt: z.string().trim().max(160).optional(),
+  })
+  .strict();
+
 export const updateSellerStoreSchema = z
   .object({
     name: z.string().trim().min(3).max(80),
     description: z.string().trim().max(1000).optional(),
+    logoUrl: z.string().trim().max(500).optional(),
+    bannerUrl: z.string().trim().max(500).optional(),
+    contactPhone: z.string().trim().max(30).optional(),
+  })
+  .strict();
+
+export const saveSellerProductSchema = z
+  .object({
+    name: z.string().trim().min(3).max(160),
+    shortDescription: z.string().trim().max(300).optional(),
+    description: z.string().trim().max(5000).optional(),
+    price: z.number().int().min(0).max(1_000_000_000),
+    discountPrice: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+    thumbnailUrl: z.string().trim().max(500).nullable().optional(),
+    deliveryMode: z.enum(["file", "code"]).optional(),
+    downloadLimit: z.number().int().min(1).max(100).default(5),
+    validityDays: z.number().int().min(1).max(3650).default(365),
+    categoryId: uuidSchema.nullable().optional(),
+    submitForReview: z.boolean().optional(),
+  })
+  .strict();
+
+export const sellerServiceMediaItemSchema = z
+  .object({
+    kind: z.enum(["image", "video"]),
+    path: z
+      .string()
+      .trim()
+      .min(5)
+      .max(400)
+      .startsWith("service-media/")
+      .refine((v) => !v.includes(".."), "Path media tidak valid."),
+    alt: z.string().trim().min(1).max(160),
+    mime: z.enum([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/avif",
+      "video/mp4",
+      "video/webm",
+    ]),
+    size: z.number().int().min(1).max(26_214_400),
+  })
+  .strict();
+
+export const saveSellerServiceSchema = z
+  .object({
+    id: uuidSchema.optional(),
+    expectedVersion: z.number().int().min(1).optional(),
+    name: z.string().trim().min(3).max(160),
+    categoryId: uuidSchema,
+    price: z.number().int().min(1).max(1_000_000_000),
+    agreement: z
+      .object({
+        scope: z.string().trim().min(10).max(5000),
+        deliverable: z.string().trim().min(3).max(5000),
+        exclusions: z.string().trim().min(3).max(5000),
+        requirements: z.string().trim().min(3).max(5000),
+        durationDays: z.number().int().min(1).max(365),
+        revisionLimit: z.number().int().min(0).max(50),
+      })
+      .strict(),
+    media: z.array(sellerServiceMediaItemSchema).max(5).default([]),
+    submitForReview: z.boolean().optional(),
+  })
+  .strict();
+
+export const transitionSellerServiceSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    action: z.enum(["submit", "archive"]),
+  })
+  .strict();
+
+export const sellerRejectServiceOrderSchema = z
+  .object({
+    reason: z.string().trim().min(10).max(1000),
+  })
+  .strict();
+
+export const sellerDeliverServiceOrderSchema = z
+  .object({
+    summary: z.string().trim().min(5).max(2000),
+    note: z.string().trim().max(2000).optional(),
+    url: z.string().trim().url().max(1000).optional(),
   })
   .strict();

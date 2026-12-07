@@ -39,12 +39,21 @@ export async function apiRequest<T>(
     }
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: options?.method ?? "GET",
-    headers,
-    body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
-    signal: options?.signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: options?.method ?? "GET",
+      headers,
+      body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: options?.signal,
+    });
+  } catch {
+    throw new ApiClientError(
+      "NETWORK_ERROR",
+      "Tidak dapat terhubung ke server API Ebrystore. Pastikan koneksi atau server API aktif.",
+      0,
+    );
+  }
 
   let payload: ApiResponse<T> | null = null;
   try {
@@ -56,9 +65,11 @@ export async function apiRequest<T>(
   if (!res.ok || !payload || !payload.ok) {
     const code = payload && !payload.ok ? payload.error.code : "HTTP_ERROR";
     const msg =
-      payload && !payload.ok
-        ? payload.error.message
-        : toSafeUiErrorMessage(null, "Permintaan ke server gagal. Coba lagi.");
+      res.status === 401
+        ? "Sesi login diperlukan. Silakan masuk ke akun Ebrystore Anda terlebih dahulu."
+        : payload && !payload.ok
+          ? payload.error.message
+          : toSafeUiErrorMessage(null, "Permintaan ke server gagal. Coba lagi.");
     throw new ApiClientError(code, msg, res.status);
   }
 

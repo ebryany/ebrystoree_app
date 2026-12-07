@@ -10,6 +10,8 @@ import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
 import { SPACING } from "../theme/tokens";
 import { CardSkeleton, EmptyState, ErrorState } from "../components/States";
+import { SiteHeader } from "../components/SiteHeader";
+import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 
 export default function NotificationsScreen() {
   const { colors } = useTheme();
@@ -41,8 +43,9 @@ export default function NotificationsScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
+      <SiteHeader variant="dashboard" />
+      <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
         <Pressable accessibilityLabel="Kembali" onPress={() => router.back()} style={styles.backBtn}>
           <ArrowLeft size={20} color={colors.foreground} />
         </Pressable>
@@ -94,6 +97,7 @@ export default function NotificationsScreen() {
           </View>
         }
       />
+      <ThreadsMobileDockStandalone active="none" />
     </SafeAreaView>
   );
 }

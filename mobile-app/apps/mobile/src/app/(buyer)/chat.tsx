@@ -1,68 +1,88 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
-import { Search, X } from "lucide-react-native";
+import { MessageCircle, Search } from "lucide-react-native";
 import type { ChatThreadSummaryDTO } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
-import { RADIUS, SPACING } from "../../theme/tokens";
+import { useSessionStore } from "../../store/sessionStore";
+import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
 import { ChatListItem } from "../../components/ChatComponents";
 import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
+import { SignInGate } from "../../components/SignInGate";
 
+/**
+ * Inbox Chat Pembeli (register `.buyer-chat` modern: header netral bersih tanpa bar hijau,
+ * pencarian lokal cepat, chip filter Semua / Belum dibaca).
+ */
 export default function BuyerChatInboxScreen() {
   const { colors } = useTheme();
-  const [term, setTerm] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread" | "open">("all");
+  const userId = useSessionStore((s) => s.userId);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "unread">("all");
 
-  const listQ = useQuery({
-    queryKey: ["chat-list", "customer"],
+  const chatsQ = useQuery({
+    queryKey: ["chat-list", "customer", userId],
     queryFn: async () => (await apiRequest<ChatThreadSummaryDTO[]>("/v1/chats?role=customer")).data,
+    enabled: Boolean(userId),
   });
 
-  const filtered = useMemo(() => {
-    const q = term.trim().toLowerCase();
-    return (listQ.data ?? []).filter((item) => {
-      if (filter === "unread" && item.unreadCount <= 0) return false;
-      if (filter === "open" && item.status === "closed") return false;
+  const rows = useMemo(() => {
+    const list = chatsQ.data ?? [];
+    const q = search.trim().toLowerCase();
+    return list.filter((c) => {
+      if (filter === "unread" && c.unreadCount <= 0) return false;
       if (!q) return true;
-      return `${item.partnerName} ${item.subject} ${item.lastMessageBody ?? ""}`
-        .toLowerCase()
-        .includes(q);
+      return (
+        c.partnerName.toLowerCase().includes(q) ||
+        c.subject.toLowerCase().includes(q) ||
+        (c.lastMessageBody ?? "").toLowerCase().includes(q)
+      );
     });
-  }, [listQ.data, term, filter]);
+  }, [chatsQ.data, filter, search]);
+
+  if (!userId) {
+    return (
+      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+        <TerasHeaderAndDrawer scrolled />
+        <SignInGate
+          icon={<MessageCircle size={26} color={colors.foreground} />}
+          title="Chat langsung dengan toko"
+          description="Masuk untuk bertanya soal produk digital, mengirim lampiran, dan membahas pesanan jasa secara real-time."
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <TerasHeaderAndDrawer scrolled />
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
         <Text style={[styles.title, { color: colors.foreground }]}>Pesan</Text>
-      </View>
-
-      <View style={[styles.controls, { borderBottomColor: colors.border }]}>
-        <View style={[styles.searchRow, { backgroundColor: colors.muted, borderColor: colors.border }]}>
-          <Search size={17} color={colors.mutedForeground} />
+        <View style={[styles.searchBox, { backgroundColor: colors.surface }]}>
+          <Search size={16} color={colors.mutedForeground} />
           <TextInput
-            value={term}
-            onChangeText={setTerm}
-            placeholder="Cari toko, produk, atau pesan"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Cari percakapan atau nama toko..."
             placeholderTextColor={colors.mutedForeground}
             style={[styles.searchInput, { color: colors.foreground }]}
           />
-          {term ? (
-            <Pressable accessibilityLabel="Hapus pencarian" onPress={() => setTerm("")} style={styles.clearBtn}>
-              <X size={17} color={colors.mutedForeground} />
-            </Pressable>
-          ) : null}
         </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <View style={styles.filterRow}>
           {(
             [
               { key: "all", label: "Semua" },
               { key: "unread", label: "Belum dibaca" },
-              { key: "open", label: "Aktif" },
             ] as const
           ).map((f) => {
             const active = filter === f.key;
@@ -78,68 +98,87 @@ export default function BuyerChatInboxScreen() {
                   },
                 ]}
               >
-                <Text style={{ color: active ? colors.primaryForeground : colors.mutedForeground, fontSize: 12.5, fontWeight: "600" }}>
+                <Text
+                  style={{
+                    color: active ? colors.primaryForeground : colors.foreground,
+                    fontFamily: FONTS.bodySemi,
+                    fontSize: 12.5,
+                  }}
+                >
                   {f.label}
                 </Text>
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       </View>
 
-      <FlashList
-        data={filtered}
-        estimatedItemSize={76}
-        keyExtractor={(item) => item.id}
-        refreshControl={
-          <RefreshControl refreshing={listQ.isRefetching} onRefresh={() => void listQ.refetch()} tintColor={colors.primary} />
-        }
-        renderItem={({ item }) => (
-          <ChatListItem
-            item={item}
-            onPress={() => router.push(`/chat/${item.id}?mode=customer`)}
-          />
-        )}
-        ListEmptyComponent={
-          <View style={{ padding: SPACING.block }}>
-            {listQ.isPending ? (
-              <CardSkeleton rows={3} />
-            ) : listQ.isError ? (
-              <ErrorState title="Percakapan tidak dapat dimuat" onRetry={() => void listQ.refetch()} />
-            ) : (
-              <EmptyState
-                title={term ? "Tidak ada percakapan yang cocok" : "Belum ada percakapan"}
-                description="Untuk menghubungi toko, buka produk atau jasa lalu pilih Chat."
-                actionLabel="Jelajahi katalog"
-                onAction={() => router.push("/(buyer)")}
-              />
-            )}
-          </View>
-        }
-      />
+      <View style={{ flex: 1, backgroundColor: colors.terasCanvas }}>
+        <FlashList
+          data={rows}
+          estimatedItemSize={78}
+          keyExtractor={(item) => item.id}
+          refreshControl={
+            <RefreshControl
+              refreshing={chatsQ.isRefetching}
+              onRefresh={() => void chatsQ.refetch()}
+              tintColor={colors.primary}
+            />
+          }
+          renderItem={({ item }) => (
+            <ChatListItem
+              item={item}
+              onPress={() => router.push(`/chat/${item.id}?mode=customer`)}
+            />
+          )}
+          ListEmptyComponent={
+            <View style={{ padding: SPACING.block }}>
+              {chatsQ.isPending ? (
+                <CardSkeleton rows={3} />
+              ) : chatsQ.isError ? (
+                <ErrorState title="Daftar pesan gagal dimuat" onRetry={() => void chatsQ.refetch()} />
+              ) : (
+                <EmptyState
+                  title={filter === "unread" ? "Semua pesan sudah dibaca" : "Belum ada percakapan"}
+                  description="Mulai chat langsung dari halaman produk atau layanan jasa yang Anda minati."
+                  actionLabel="Jelajahi katalog"
+                  onAction={() => router.push("/(buyer)")}
+                />
+              )}
+            </View>
+          }
+        />
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { paddingHorizontal: SPACING.block, paddingVertical: 14, borderBottomWidth: 1 },
-  title: { fontSize: 20, fontWeight: "800" },
-  controls: { paddingHorizontal: SPACING.block, paddingTop: 10, paddingBottom: 10, borderBottomWidth: 1, gap: 10 },
-  searchRow: {
-    minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.panel,
-    borderWidth: 1,
+  header: {
+    paddingHorizontal: SPACING.block,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  title: { fontFamily: FONTS.displayBold, fontSize: 21, letterSpacing: -0.4 },
+  searchBox: {
+    minHeight: 40,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 16, minHeight: SPACING.tapMin },
-  clearBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  chips: { gap: 8 },
+  searchInput: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 14,
+    paddingVertical: 6,
+  },
+  filterRow: { flexDirection: "row", gap: 8 },
   chip: {
-    minHeight: SPACING.tapMin,
+    minHeight: 36,
     paddingHorizontal: 14,
     borderRadius: RADIUS.full,
     borderWidth: 1,

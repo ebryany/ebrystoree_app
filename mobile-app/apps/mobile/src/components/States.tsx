@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Inbox, RotateCcw, TriangleAlert } from "lucide-react-native";
-import { RADIUS, SPACING } from "../theme/tokens";
+import { FONTS, RADIUS, SPACING } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./Button";
 
@@ -116,12 +116,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   title: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontFamily: FONTS.displayBold,
+    fontSize: 15.5,
     textAlign: "center",
   },
   desc: {
-    marginTop: 4,
+    marginTop: 5,
+    fontFamily: FONTS.body,
     fontSize: 13,
     lineHeight: 19,
     textAlign: "center",

@@ -8,8 +8,9 @@ import { Search, X } from "lucide-react-native";
 import type { ChatThreadSummaryDTO } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
-import { RADIUS, SPACING } from "../../theme/tokens";
+import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { ChatListItem } from "../../components/ChatComponents";
+import { SiteHeader } from "../../components/SiteHeader";
 import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
 
 export default function SellerChatInboxScreen() {
@@ -21,6 +22,11 @@ export default function SellerChatInboxScreen() {
     queryKey: ["chat-list", "seller"],
     queryFn: async () => (await apiRequest<ChatThreadSummaryDTO[]>("/v1/chats?role=seller")).data,
   });
+
+  const unreadTotal = useMemo(
+    () => (listQ.data ?? []).filter((it) => it.unreadCount > 0).length,
+    [listQ.data],
+  );
 
   const filtered = useMemo(() => {
     const q = term.trim().toLowerCase();
@@ -37,22 +43,32 @@ export default function SellerChatInboxScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
+      <SiteHeader variant="seller" />
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Chat Pelanggan</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: colors.foreground }]}>Chat Pelanggan</Text>
+          <Text style={{ fontFamily: FONTS.body, fontSize: 12, color: colors.mutedForeground }}>
+            Ketik / di ruang chat untuk balasan cepat seller
+          </Text>
+        </View>
       </View>
 
       <View style={[styles.controls, { borderBottomColor: colors.border }]}>
-        <View style={[styles.searchRow, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+        <View style={[styles.searchRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Search size={17} color={colors.mutedForeground} />
           <TextInput
             value={term}
             onChangeText={setTerm}
-            placeholder="Cari pembeli, produk, atau pesan"
+            placeholder="Cari pembeli, subjek produk, atau pesan..."
             placeholderTextColor={colors.mutedForeground}
             style={[styles.searchInput, { color: colors.foreground }]}
           />
           {term ? (
-            <Pressable accessibilityLabel="Hapus pencarian" onPress={() => setTerm("")} style={styles.clearBtn}>
+            <Pressable
+              accessibilityLabel="Hapus pencarian"
+              onPress={() => setTerm("")}
+              style={styles.clearBtn}
+            >
               <X size={17} color={colors.mutedForeground} />
             </Pressable>
           ) : null}
@@ -62,7 +78,10 @@ export default function SellerChatInboxScreen() {
           {(
             [
               { key: "all", label: "Semua" },
-              { key: "unread", label: "Belum dibaca" },
+              {
+                key: "unread",
+                label: unreadTotal > 0 ? `Belum dibaca (${unreadTotal})` : "Belum dibaca",
+              },
               { key: "open", label: "Terbuka" },
               { key: "closed", label: "Ditutup" },
             ] as const
@@ -80,7 +99,16 @@ export default function SellerChatInboxScreen() {
                   },
                 ]}
               >
-                <Text style={{ color: active ? colors.primaryForeground : colors.mutedForeground, fontSize: 12.5, fontWeight: "600" }}>
+                <Text
+                  style={[
+                    TYPOGRAPHY.tabular,
+                    {
+                      color: active ? colors.primaryForeground : colors.mutedForeground,
+                      fontFamily: FONTS.bodySemi,
+                      fontSize: 12.5,
+                    },
+                  ]}
+                >
                   {f.label}
                 </Text>
               </Pressable>
@@ -94,7 +122,11 @@ export default function SellerChatInboxScreen() {
         estimatedItemSize={76}
         keyExtractor={(item) => item.id}
         refreshControl={
-          <RefreshControl refreshing={listQ.isRefetching} onRefresh={() => void listQ.refetch()} tintColor={colors.primary} />
+          <RefreshControl
+            refreshing={listQ.isRefetching}
+            onRefresh={() => void listQ.refetch()}
+            tintColor={colors.primary}
+          />
         }
         renderItem={({ item }) => (
           <ChatListItem
@@ -123,9 +155,21 @@ export default function SellerChatInboxScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { paddingHorizontal: SPACING.block, paddingVertical: 14, borderBottomWidth: 1 },
-  title: { fontSize: 20, fontWeight: "800" },
-  controls: { paddingHorizontal: SPACING.block, paddingTop: 10, paddingBottom: 10, borderBottomWidth: 1, gap: 10 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: SPACING.block,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  title: { fontFamily: FONTS.displayBold, fontSize: 20, letterSpacing: -0.3 },
+  controls: {
+    paddingHorizontal: SPACING.block,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
   searchRow: {
     minHeight: SPACING.tapMin,
     borderRadius: RADIUS.panel,
@@ -135,11 +179,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 16, minHeight: SPACING.tapMin },
+  searchInput: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 14,
+    minHeight: SPACING.tapMin,
+  },
   clearBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   chips: { gap: 8 },
   chip: {
-    minHeight: SPACING.tapMin,
+    minHeight: 38,
     paddingHorizontal: 14,
     borderRadius: RADIUS.full,
     borderWidth: 1,

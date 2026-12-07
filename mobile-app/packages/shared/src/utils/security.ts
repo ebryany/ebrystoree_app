@@ -100,6 +100,51 @@ export function detectOffPlatformRisk(text: string): boolean {
 }
 
 const RPC_ERROR_MAP: Record<string, string> = {
+  USER_ORDER_PENDING:
+    "Anda masih memiliki pesanan belum dibayar untuk produk ini. Selesaikan atau batalkan pesanan sebelumnya di menu Pesanan terlebih dahulu.",
+  SUPPLIER_UNAVAILABLE: "Produk ini belum bisa dipesan saat ini. Coba beberapa saat lagi.",
+  INVALID_SUPPLIER_QUANTITY: "Produk ini hanya bisa dipesan 1 unit per pesanan.",
+  PRODUCT_UNAVAILABLE: "Produk tidak tersedia atau sudah tidak diterbitkan.",
+  VARIANT_UNAVAILABLE: "Variasi yang dipilih sudah tidak tersedia. Pilih variasi lain.",
+  VARIANT_REQUIRED: "Pilih variasi produk terlebih dahulu.",
+  VARIANT_UNSUPPORTED: "Variasi tidak didukung untuk tipe produk ini.",
+  STORE_SUSPENDED: "Toko penjual sedang ditangguhkan. Pesanan belum dapat diproses saat ini.",
+  STORE_INACTIVE: "Toko sedang tidak aktif.",
+  ORDER_BELOW_MINIMUM: "Nominal pesanan belum mencapai batas minimum transaksi.",
+  SERVICE_UNAVAILABLE: "Layanan tidak tersedia atau sudah tidak diterbitkan.",
+  PACKAGE_UNAVAILABLE: "Paket layanan sudah tidak tersedia.",
+  PAYMENT_EXPIRED: "Batas waktu pembayaran sudah lewat.",
+  REUPLOAD_LIMIT_REACHED: "Batas unggah ulang bukti pembayaran sudah tercapai.",
+  MANUAL_PAYMENT_UNAVAILABLE: "Pembayaran transfer manual sedang tidak tersedia.",
+  MANUAL_ONLY: "Tagihan ini memakai QRIS, bukan transfer manual.",
+  INVALID_PROOF: "Bukti pembayaran tidak valid. Unggah JPG, PNG, WEBP, atau PDF maksimal 5 MB.",
+  PROOF_REQUIRED: "Bukti pembayaran yang diajukan belum tersedia.",
+  PROOF_ALREADY_SUBMITTED: "Bukti transfer sudah dikirim dan sedang menunggu verifikasi.",
+  AMOUNT_MISMATCH: "Nominal bukti berbeda dari tagihan. Periksa kembali nominal transfer Anda.",
+  REASON_REQUIRED: "Alasan wajib diisi.",
+  REFUND_WINDOW_CLOSED: "Masa pengajuan refund untuk pesanan ini sudah lewat.",
+  INVALID_REFUND_AMOUNT: "Nominal refund tidak valid.",
+  SERVICE_POST_ACCEPTANCE_REFUND_UNAVAILABLE:
+    "Pesanan jasa yang sudah diterima tidak dapat diajukan refund.",
+  DIGITAL_POST_ACCEPTANCE_REFUND_UNAVAILABLE:
+    "Pesanan produk digital yang sudah dikonfirmasi diterima tidak dapat diajukan refund.",
+  USE_SERVICE_COMPLAINT:
+    "Gunakan fitur komplain di detail pesanan jasa untuk mengajukan sengketa atau refund.",
+  NO_PAID_PAYMENT: "Belum ada pembayaran lunas pada pesanan ini.",
+  ORDER_NOT_PAYABLE: "Pesanan ini sudah dibatalkan atau sudah selesai sehingga tidak dapat dibayar.",
+  CREDIT_SETTLE_FAILED: "Saldo belum berhasil melunasi pesanan. Muat ulang lalu coba lagi.",
+  CHECKOUT_DISABLED: "Checkout sedang dinonaktifkan sementara oleh admin.",
+  FEATURE_DISABLED: "Fitur ini sedang dinonaktifkan sementara oleh admin.",
+  DELIVERY_NOT_READY: "Produk belum sepenuhnya tersedia. Konfirmasi setelah produk dapat diakses.",
+  REFUND_ACTIVE:
+    "Pengajuan refund sedang diproses. Akses unduhan, kode, atau konfirmasi ditangguhkan sementara.",
+  RECEIPT_REQUIRED: "Dana belum dapat dilepas sebelum pembeli mengonfirmasi penerimaan.",
+  REVOKED: "Hak akses produk ini sudah dicabut.",
+  EXPIRED: "Masa berlaku akses ini sudah habis.",
+  LIMIT_REACHED: "Kuota unduhan berkas ini sudah habis.",
+  FILE_UNAVAILABLE: "Berkas produk belum tersedia. Hubungi admin atau penjual.",
+  OVERDUE_NOT_REACHED: "Tenggat pengerjaan belum terlewati sehingga pesanan belum dapat dibatalkan.",
+  SELF_APPROVAL_FORBIDDEN: "Anda tidak dapat memproses atau menyetujui transaksi milik sendiri.",
   UNAUTHENTICATED: "Sesi login Anda sudah berakhir. Silakan masuk kembali.",
   FORBIDDEN: "Anda tidak memiliki izin untuk melakukan tindakan ini.",
   NOT_FOUND: "Data yang dicari tidak ditemukan.",
@@ -112,7 +157,11 @@ const RPC_ERROR_MAP: Record<string, string> = {
   INVALID_STATE: "Status transaksi saat ini tidak mengizinkan tindakan tersebut.",
   DOWNLOAD_LIMIT_REACHED: "Kuota unduhan berkas ini sudah habis.",
   RATE_LIMITED: "Terlalu banyak permintaan. Coba lagi sebentar.",
+  PRICE_CHANGED: "Harga layanan baru saja diperbarui. Muat ulang halaman sebelum melanjutkan.",
+  VERSION_CONFLICT: "Data telah diperbarui pihak lain. Muat ulang halaman sebelum menyimpan.",
 };
+
+const RPC_ERROR_ENTRIES = Object.entries(RPC_ERROR_MAP).sort((a, b) => b[0].length - a[0].length);
 
 /**
  * Jangan pernah membocorkan pesan error mentah SQL/PostgREST/SDK ke UI mobile.
@@ -129,13 +178,13 @@ export function toSafeUiErrorMessage(
         : "";
   if (!raw) return fallback;
 
-  for (const [code, friendly] of Object.entries(RPC_ERROR_MAP)) {
+  for (const [code, friendly] of RPC_ERROR_ENTRIES) {
     if (raw.includes(code)) return friendly;
   }
 
-  // Blokir kebocoran pesan teknis Postgres / PostgREST / HTTP stack
+  // Blokir kebocoran pesan teknis Postgres / PostgREST / RLS / HTTP stack
   if (
-    /(PGRST|SQLSTATE|relation\s+"|column\s+"|violates\s+|JWT|ECONNREFUSED|fetch failed|SyntaxError|TypeError|stack|\b(column|relation|table|schema|function|operator)\b[\s\S]*does not exist|syntax error at or near)/i.test(
+    /(PGRST|SQLSTATE|permission denied|row-level security|insufficient_privilege|duplicate key value|check constraint|relation\s+"|column\s+"|violates\s+|JWT|ECONNREFUSED|fetch failed|SyntaxError|TypeError|stack|\b(column|relation|table|schema|function|operator)\b[\s\S]*does not exist|syntax error at or near)/i.test(
       raw,
     )
   ) {

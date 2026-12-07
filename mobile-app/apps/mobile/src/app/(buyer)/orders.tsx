@@ -8,10 +8,14 @@ import { Download } from "lucide-react-native";
 import type { BuyerOrderFilterKey, EntitlementDTO, OrderSummaryDTO } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
-import { RADIUS, SPACING } from "../../theme/tokens";
+import { useSessionStore } from "../../store/sessionStore";
+import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
 import { OrderCard } from "../../components/OrderCard";
 import { SurfaceCard } from "../../components/SurfaceCard";
 import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { TerasProductIcon } from "../../components/BrandMarks";
+import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
+import { SignInGate } from "../../components/SignInGate";
 
 const FILTERS: Array<{ key: BuyerOrderFilterKey; label: string }> = [
   { key: "all", label: "Semua" },
@@ -24,57 +28,102 @@ const FILTERS: Array<{ key: BuyerOrderFilterKey; label: string }> = [
 export default function BuyerOrdersScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { colors } = useTheme();
-  const [section, setSection] = useState<"orders" | "library">(tab === "library" ? "library" : "orders");
+  const userId = useSessionStore((s) => s.userId);
+  const [section, setSection] = useState<"orders" | "services" | "library">(
+    tab === "library" || tab === "entitlements"
+      ? "library"
+      : tab === "services"
+        ? "services"
+        : "orders",
+  );
   const [filter, setFilter] = useState<BuyerOrderFilterKey>("all");
 
   useEffect(() => {
-    if (tab === "library") setSection("library");
+    if (tab === "library" || tab === "entitlements") setSection("library");
+    else if (tab === "services") setSection("services");
     else if (tab === "orders") setSection("orders");
   }, [tab]);
 
   const ordersQ = useQuery({
-    queryKey: ["buyer-orders", filter],
+    queryKey: ["buyer-orders", filter, userId],
     queryFn: async () => (await apiRequest<OrderSummaryDTO[]>(`/v1/orders?filter=${filter}`)).data,
-    enabled: section === "orders",
+    enabled: Boolean(userId) && section === "orders",
+  });
+
+  const svcOrdersQ = useQuery({
+    queryKey: ["buyer-service-orders", userId],
+    queryFn: async () => (await apiRequest<any[]>("/v1/orders/service-orders")).data,
+    enabled: Boolean(userId) && section === "services",
   });
 
   const libQ = useQuery({
-    queryKey: ["buyer-entitlements"],
+    queryKey: ["buyer-entitlements", userId],
     queryFn: async () => (await apiRequest<EntitlementDTO[]>("/v1/orders/entitlements")).data,
-    enabled: section === "library",
+    enabled: Boolean(userId) && section === "library",
   });
 
+  if (!userId) {
+    return (
+      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.background }]}>
+        <TerasHeaderAndDrawer scrolled />
+        <SignInGate
+          icon={<TerasProductIcon size={26} color={colors.primary} />}
+          title="Pantau pesanan & produk dibeli"
+          description="Masuk untuk melihat status pembayaran QRIS/Saldo Ebrystore, unduh produk digital, dan konfirmasi penerimaan rekber."
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Pesanan & Pustaka</Text>
-        <View style={styles.segmentRow}>
-          {(
-            [
-              { key: "orders", label: "Pesanan Saya" },
-              { key: "library", label: "Produk Saya" },
-            ] as const
-          ).map((s) => {
-            const active = section === s.key;
-            return (
-              <Pressable
-                key={s.key}
-                onPress={() => setSection(s.key)}
-                style={[
-                  styles.segBtn,
-                  {
-                    backgroundColor: active ? colors.primary : colors.surface,
-                    borderColor: active ? colors.primary : colors.border,
-                  },
-                ]}
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <TerasHeaderAndDrawer scrolled />
+      <View style={[styles.header, { backgroundColor: colors.terasCanvas }]}>
+        <Text style={[styles.title, { color: colors.foreground }]}>Pesanan</Text>
+      </View>
+
+      {/* Flush Threads Underline Tabs: Produk | Jasa | Pustaka */}
+      <View
+        style={{
+          flexDirection: "row",
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.border,
+          backgroundColor: colors.terasCanvas,
+        }}
+      >
+        {(
+          [
+            { key: "orders", label: "Produk" },
+            { key: "services", label: "Jasa" },
+            { key: "library", label: "Pustaka" },
+          ] as const
+        ).map((s) => {
+          const active = section === s.key;
+          return (
+            <Pressable
+              key={s.key}
+              onPress={() => setSection(s.key)}
+              style={{
+                flex: 1,
+                height: 42,
+                alignItems: "center",
+                justifyContent: "center",
+                borderBottomWidth: 2,
+                borderBottomColor: active ? colors.foreground : "transparent",
+              }}
+            >
+              <Text
+                style={{
+                  color: active ? colors.foreground : colors.mutedForeground,
+                  fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
+                  fontSize: 13.5,
+                }}
               >
-                <Text style={{ color: active ? colors.primaryForeground : colors.foreground, fontWeight: "700", fontSize: 13 }}>
-                  {s.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                {s.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {section === "orders" ? (
@@ -94,12 +143,18 @@ export default function BuyerOrdersScreen() {
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: active ? colors.primary : colors.card,
+                      backgroundColor: active ? colors.primary : colors.surface,
                       borderColor: active ? colors.primary : colors.border,
                     },
                   ]}
                 >
-                  <Text style={{ color: active ? colors.primaryForeground : colors.mutedForeground, fontSize: 12.5, fontWeight: "600" }}>
+                  <Text
+                    style={{
+                      color: active ? colors.primaryForeground : colors.foreground,
+                      fontFamily: FONTS.bodySemi,
+                      fontSize: 12.5,
+                    }}
+                  >
                     {f.label}
                   </Text>
                 </Pressable>
@@ -114,10 +169,23 @@ export default function BuyerOrdersScreen() {
             contentContainerStyle={styles.listContent}
             ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
             refreshControl={
-              <RefreshControl refreshing={ordersQ.isRefetching} onRefresh={() => void ordersQ.refetch()} tintColor={colors.primary} />
+              <RefreshControl
+                refreshing={ordersQ.isRefetching}
+                onRefresh={() => void ordersQ.refetch()}
+                tintColor={colors.primary}
+              />
             }
             renderItem={({ item }) => (
-              <OrderCard order={item} onPress={() => router.push(`/order/${item.id}`)} />
+              <OrderCard
+                order={item}
+                onPress={() =>
+                  router.push(
+                    item.orderType === "marketplace_service" && item.status !== "awaiting_payment"
+                      ? `/service-order/${item.id}`
+                      : `/order/${item.id}`,
+                  )
+                }
+              />
             )}
             ListEmptyComponent={
               ordersQ.isPending ? (
@@ -135,6 +203,50 @@ export default function BuyerOrdersScreen() {
             }
           />
         </>
+      ) : section === "services" ? (
+        <FlashList
+          data={svcOrdersQ.data ?? []}
+          estimatedItemSize={110}
+          keyExtractor={(item: any) => item.id}
+          contentContainerStyle={styles.listContent}
+          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={svcOrdersQ.isRefetching}
+              onRefresh={() => void svcOrdersQ.refetch()}
+              tintColor={colors.primary}
+            />
+          }
+          renderItem={({ item }) => (
+            <OrderCard
+              order={{
+                id: String(item.id),
+                orderNumber: String(item.order_number ?? ""),
+                orderType: "marketplace_service",
+                status: String(item.status ?? "paid"),
+                paymentStatus: "paid",
+                totalAmount: Number(item.total_amount ?? 0),
+                title: String(item.service_name ?? "Pesanan Jasa"),
+                createdAt: String(item.created_at),
+              }}
+              onPress={() => router.push(`/service-order/${item.id}`)}
+            />
+          )}
+          ListEmptyComponent={
+            svcOrdersQ.isPending ? (
+              <CardSkeleton rows={3} />
+            ) : svcOrdersQ.isError ? (
+              <ErrorState onRetry={() => void svcOrdersQ.refetch()} />
+            ) : (
+              <EmptyState
+                title="Belum ada pesanan jasa"
+                description="Pesan jasa desain, website, atau konsultasi seller dengan perlindungan Rekber."
+                actionLabel="Lihat katalog jasa"
+                onAction={() => router.push("/(buyer)")}
+              />
+            )
+          }
+        />
       ) : (
         <FlashList
           data={libQ.data ?? []}
@@ -143,16 +255,23 @@ export default function BuyerOrdersScreen() {
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
           refreshControl={
-            <RefreshControl refreshing={libQ.isRefetching} onRefresh={() => void libQ.refetch()} tintColor={colors.primary} />
+            <RefreshControl
+              refreshing={libQ.isRefetching}
+              onRefresh={() => void libQ.refetch()}
+              tintColor={colors.primary}
+            />
           }
           renderItem={({ item }) => (
             <Pressable onPress={() => router.push(`/order/${item.orderId}`)}>
               <SurfaceCard style={styles.libRow}>
                 <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={{ color: colors.foreground, fontSize: 14.5, fontWeight: "700" }} numberOfLines={2}>
+                  <Text
+                    style={{ color: colors.foreground, fontFamily: FONTS.bodySemi, fontSize: 14.5 }}
+                    numberOfLines={2}
+                  >
                     {item.productName}
                   </Text>
-                  <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ color: colors.mutedForeground, fontFamily: FONTS.body, fontSize: 12 }}>
                     {item.deliveryMode === "code"
                       ? "Akses kode stok / lisensi"
                       : `Unduhan: ${item.downloadCount}${item.downloadLimit ? `/${item.downloadLimit}` : ""}`}
@@ -184,16 +303,16 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: {
     paddingHorizontal: SPACING.block,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    gap: 10,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
   },
-  title: { fontSize: 20, fontWeight: "800" },
+  title: { fontFamily: FONTS.displayBold, fontSize: 21, letterSpacing: -0.4 },
   segmentRow: { flexDirection: "row", gap: 8 },
   segBtn: {
     flex: 1,
     minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.control,
+    borderRadius: RADIUS.panel,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -204,7 +323,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    minHeight: SPACING.tapMin,
+    minHeight: 38,
     paddingHorizontal: 14,
     borderRadius: RADIUS.full,
     borderWidth: 1,

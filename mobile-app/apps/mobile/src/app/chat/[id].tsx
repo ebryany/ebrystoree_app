@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -36,6 +35,7 @@ import { useSessionStore } from "../../store/sessionStore";
 import { RADIUS, SPACING } from "../../theme/tokens";
 import { ChatBubble } from "../../components/ChatComponents";
 import { CardSkeleton, ErrorState } from "../../components/States";
+import { appAlert } from "../../components/FeedbackHost";
 
 /**
  * Layar Ruang Chat Universal (Buyer & Seller):
@@ -120,7 +120,7 @@ export default function ChatThreadScreen() {
       void queryClient.invalidateQueries({ queryKey: ["chat-list"] });
     },
     onError: (err) => {
-      Alert.alert("Pesan gagal dikirim", toSafeUiErrorMessage(err));
+      appAlert("Pesan gagal dikirim", toSafeUiErrorMessage(err));
     },
   });
 
@@ -135,7 +135,7 @@ export default function ChatThreadScreen() {
     if (!id || closed || uploading) return;
     const maxBytes = file.kind === "audio" ? CHAT_AUDIO_MAX_BYTES : CHAT_MAX_BYTES;
     if (file.sizeBytes > maxBytes) {
-      Alert.alert(
+      appAlert(
         "Berkas terlalu besar",
         file.kind === "audio" ? "Ukuran pesan suara maksimal 5 MB." : "Ukuran lampiran maksimal 10 MB.",
       );
@@ -184,7 +184,7 @@ export default function ChatThreadScreen() {
 
       await sendMut.mutateAsync({ body: draft.trim(), attachment });
     } catch (err) {
-      Alert.alert("Gagal mengirim lampiran", toSafeUiErrorMessage(err));
+      appAlert("Gagal mengirim lampiran", toSafeUiErrorMessage(err));
     } finally {
       setUploading(false);
     }
@@ -193,7 +193,7 @@ export default function ChatThreadScreen() {
   async function handlePickImage() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (perm.status !== "granted") {
-      Alert.alert("Izin galeri dibutuhkan", "Aktifkan izin galeri untuk melampirkan foto.");
+      appAlert("Izin galeri dibutuhkan", "Aktifkan izin galeri untuk melampirkan foto.");
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -236,7 +236,7 @@ export default function ChatThreadScreen() {
 
   function handleAttachmentMenu() {
     if (closed || uploading) return;
-    Alert.alert("Kirim Lampiran", "Pilih jenis berkas yang ingin dikirim.", [
+    appAlert("Kirim Lampiran", "Pilih jenis berkas yang ingin dikirim.", [
       { text: "Foto dari Galeri", onPress: () => void handlePickImage() },
       { text: "Dokumen / Audio", onPress: () => void handlePickDocument() },
       { text: "Batal", style: "cancel" },

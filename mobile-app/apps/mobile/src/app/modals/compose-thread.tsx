@@ -1,69 +1,931 @@
-import React, { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react-native";
-import { toSafeUiErrorMessage } from "@ebrystore/shared";
+import { router, useLocalSearchParams } from "expo-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Image } from "expo-image";
+import {
+  Briefcase,
+  Globe,
+  Hash,
+  ImagePlus,
+  MessageSquarePlus,
+  Package,
+  Search,
+  ShoppingBag,
+  Users,
+  X,
+} from "lucide-react-native";
+import {
+  formatIDR,
+  toSafeUiErrorMessage,
+  type ProductCardDTO,
+  type ServiceCardDTO,
+} from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
-import { SPACING } from "../../theme/tokens";
-import { Button } from "../../components/Button";
+import { useSessionStore } from "../../store/sessionStore";
+import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
+import { SignInGate } from "../../components/SignInGate";
+import { showToast } from "../../components/FeedbackHost";
+import { pickImageAsBase64 } from "../../utils/pickImageBase64";
 
+type AttachedChoice =
+  | { kind: "product"; item: ProductCardDTO }
+  | { kind: "service"; item: ServiceCardDTO };
+
+interface UploadedMediaItem {
+  path: string;
+  previewUrl: string;
+}
+
+interface DraftSegment {
+  key: string;
+  body: string;
+  media: UploadedMediaItem[];
+  attached: AttachedChoice | null;
+}
+
+const MAX_SEGMENTS = 5;
+
+function makeSegment(prefill = ""): DraftSegment {
+  return {
+    key: `seg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    body: prefill,
+    media: [],
+    attached: null,
+  };
+}
+
+/**
+ * Komposer Utas Teras bergaya Meta Threads:
+ * - Top bar bersih: Batal | Utas baru
+ * - Rel avatar kiri dengan garis vertikal penghubung yang menyambung hingga "Tambahkan ke utas"
+ * - Dukungan utas berantai multi-segmen (hingga 5 segmen terhubung berurutan via parentId)
+ * - Input teks tanpa kotak, bilah ikon monokrom (Foto, Produk/Jasa, #dicari), dan footer sticky di atas keyboard.
+ */
 export default function ComposeThreadModal() {
+  const params = useLocalSearchParams<{
+    attach?: string;
+    prefill?: string;
+    editId?: string;
+  }>();
+  const isEdit = Boolean(params.editId);
   const { colors } = useTheme();
   const queryClient = useQueryClient();
-  const [body, setBody] = useState("");
+  const userId = useSessionStore((s) => s.userId);
+  const bootstrap = useSessionStore((s) => s.bootstrap);
+
+  const [segments, setSegments] = useState<DraftSegment[]>(() => [
+    makeSegment(params.prefill ? String(params.prefill) : ""),
+  ]);
+  const [activeSegIdx, setActiveSegIdx] = useState(0);
+  const [pickerSegIdx, setPickerSegIdx] = useState<number | null>(
+    params.attach === "1" && !isEdit ? 0 : null,
+  );
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [replyPolicy, setReplyPolicy] = useState<"everyone" | "followers">("everyone");
+
+  const monoFg = colors.foreground;
+  const monoMuted = colors.mutedForeground;
+  const monoBorder = colors.border;
+  const surfaceBg = colors.surface;
+  const railColor = colors.threadRail;
+
+  const homeCatalogQ = useQuery({
+    queryKey: ["compose-catalog-default"],
+    queryFn: async () =>
+      (
+        await apiRequest<{
+          featuredProducts: ProductCardDTO[];
+          featuredServices: ServiceCardDTO[];
+        }>("/v1/catalog/home", { auth: false })
+      ).data,
+    enabled: pickerSegIdx !== null && Boolean(userId),
+  });
+
+  const searchCatalogQ = useQuery({
+    queryKey: ["compose-catalog-search", catalogQuery.trim()],
+    queryFn: async () =>
+      (
+        await apiRequest<{
+          products: ProductCardDTO[];
+          services: ServiceCardDTO[];
+        }>(`/v1/catalog/search?q=${encodeURIComponent(catalogQuery.trim())}`, { auth: false })
+      ).data,
+    enabled: pickerSegIdx !== null && catalogQuery.trim().length >= 2 && Boolean(userId),
+  });
+
+  const uploadImgMut = useMutation({
+    mutationFn: async (segIdx: number) => {
+      const target = segments[segIdx];
+      if (!target) return null;
+      if (target.media.length >= 4) {
+        throw new Error("Maksimal 4 foto per segmen utas.");
+      }
+      const picked = await pickImageAsBase64(3 * 1024 * 1024);
+      if (!picked) return null;
+      const uploaded = (
+        await apiRequest<{ path: string; url: string | null }>("/v1/teras/upload-image", {
+          method: "POST",
+          body: { base64: picked.base64 },
+        })
+      ).data;
+      if (!uploaded.url) return null;
+      return { segIdx, item: { path: uploaded.path, previewUrl: uploaded.url } };
+    },
+    onSuccess: (res) => {
+      if (!res) return;
+      setSegments((prev) =>
+        prev.map((seg, i) =>
+          i === res.segIdx ? { ...seg, media: [...seg.media, res.item] } : seg,
+        ),
+      );
+    },
+    onError: (err) => {
+      showToast({
+        title: "Gagal mengunggah foto",
+        message: toSafeUiErrorMessage(err),
+        kind: "error",
+      });
+    },
+  });
 
   const postMut = useMutation({
-    mutationFn: () => apiRequest("/v1/teras/posts", { method: "POST", body: { body: body.trim() } }),
+    mutationFn: async () => {
+      if (isEdit && params.editId) {
+        const firstBody = segments[0]?.body.trim() ?? "";
+        return apiRequest(`/v1/teras/posts/${params.editId}`, {
+          method: "PATCH",
+          body: { body: firstBody },
+        });
+      }
+
+      const validSegments = segments.filter((s) => s.body.trim().length > 0);
+      if (validSegments.length === 0) {
+        throw new Error("Tuliskan isi utas terlebih dahulu.");
+      }
+
+      // Terbitkan segmen berurutan agar utas berantai (thread chain) benar-benar tersambung via parentId
+      let prevPostId: string | null = null;
+      for (const seg of validSegments) {
+        const created: { id: string } = (
+          await apiRequest<{ id: string }>("/v1/teras/posts", {
+            method: "POST",
+            body: {
+              body: seg.body.trim(),
+              ...(prevPostId ? { parentId: prevPostId } : {}),
+              attachedProductId: seg.attached?.kind === "product" ? seg.attached.item.id : null,
+              attachedServiceId: seg.attached?.kind === "service" ? seg.attached.item.id : null,
+              ...(seg.media.length > 0
+                ? {
+                    media: seg.media.map((m) => ({
+                      url: m.path,
+                      alt: "",
+                    })),
+                  }
+                : {}),
+            },
+          })
+        ).data;
+        prevPostId = created.id;
+      }
+      return { count: validSegments.length };
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
+      void queryClient.invalidateQueries({ queryKey: ["teras-profile"] });
+      if (params.editId) {
+        void queryClient.invalidateQueries({ queryKey: ["teras-thread", params.editId] });
+      }
+      showToast({
+        title: isEdit ? "Utas diperbarui" : "Utas diterbitkan",
+        message: isEdit
+          ? "Perubahan utas Anda telah disimpan."
+          : segments.filter((s) => s.body.trim()).length > 1
+            ? "Rangkaian utas Anda sudah tayang di Teras."
+            : "Utas Anda sudah tayang di lini masa Teras.",
+        kind: "success",
+      });
       router.back();
     },
-    onError: (err) => Alert.alert("Gagal mengirim utas", toSafeUiErrorMessage(err)),
+    onError: (err) => {
+      showToast({
+        title: isEdit ? "Gagal memperbarui utas" : "Gagal mengirim utas",
+        message: toSafeUiErrorMessage(err),
+        kind: "error",
+      });
+    },
   });
+
+  const updateSegmentBody = useCallback((idx: number, nextBody: string) => {
+    setSegments((prev) => prev.map((s, i) => (i === idx ? { ...s, body: nextBody } : s)));
+  }, []);
+
+  const handleAddSegment = useCallback(() => {
+    if (isEdit || segments.length >= MAX_SEGMENTS) return;
+    const last = segments[segments.length - 1];
+    if (!last || !last.body.trim()) return;
+    setSegments((prev) => [...prev, makeSegment("")]);
+    setActiveSegIdx(segments.length);
+  }, [isEdit, segments]);
+
+  const handleRemoveSegment = useCallback((idx: number) => {
+    setSegments((prev) => prev.filter((_, i) => i !== idx));
+    setPickerSegIdx((cur) => (cur === idx ? null : cur));
+    setActiveSegIdx((cur) => Math.max(0, cur - 1));
+  }, []);
+
+  if (!userId) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+        <View style={[styles.topBar, { borderBottomColor: monoBorder }]}>
+          <Pressable accessibilityLabel="Batal" onPress={() => router.back()} style={styles.cancelBtn}>
+            <Text style={[styles.cancelText, { color: monoFg }]}>Batal</Text>
+          </Pressable>
+          <Text style={[styles.topTitle, { color: monoFg }]}>Utas baru</Text>
+          <View style={styles.cancelBtn} />
+        </View>
+        <SignInGate
+          icon={<MessageSquarePlus size={26} color={colors.primary} />}
+          title="Masuk untuk Menulis di Teras"
+          description="Masuk ke akun Ebrystore Anda untuk membagikan utas, foto karya, atau melampirkan produk dan jasa."
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const displayAuthor =
+    bootstrap?.user.handle || bootstrap?.user.fullName || "akun_saya";
+  const authorInitial = ((bootstrap?.user.fullName ?? displayAuthor)[0] ?? "E").toUpperCase();
+  const hasPublishableBody = segments.some((s) => s.body.trim().length > 0);
+  const canAppendSegment =
+    !isEdit &&
+    segments.length < MAX_SEGMENTS &&
+    Boolean(segments[segments.length - 1]?.body.trim());
+
+  const products =
+    catalogQuery.trim().length >= 2
+      ? (searchCatalogQ.data?.products ?? [])
+      : (homeCatalogQ.data?.featuredProducts ?? []);
+  const services =
+    catalogQuery.trim().length >= 2
+      ? (searchCatalogQ.data?.services ?? [])
+      : (homeCatalogQ.data?.featuredServices ?? []);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable accessibilityLabel="Tutup" onPress={() => router.back()} style={styles.closeBtn}>
-          <X size={20} color={colors.foreground} />
-        </Pressable>
-        <Text style={[styles.title, { color: colors.foreground }]}>Utas Baru</Text>
-        <Button
-          label="Kirim"
-          disabled={!body.trim()}
-          loading={postMut.isPending}
-          onPress={() => postMut.mutate()}
-        />
-      </View>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
+        {/* Header Bergaya Meta Threads: Batal | Utas baru */}
+        <View style={[styles.topBar, { borderBottomColor: monoBorder }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Batal membuat utas"
+            onPress={() => router.back()}
+            style={styles.cancelBtn}
+          >
+            <Text style={[styles.cancelText, { color: monoFg }]}>Batal</Text>
+          </Pressable>
+          <Text style={[styles.topTitle, { color: monoFg }]}>
+            {isEdit ? "Edit utas" : "Utas baru"}
+          </Text>
+          <View style={styles.cancelBtn} />
+        </View>
 
-      <TextInput
-        autoFocus
-        multiline
-        maxLength={1000}
-        value={body}
-        onChangeText={setBody}
-        placeholder="Bagikan pembaruan, rekomendasi produk, atau pertanyaan ke Teras..."
-        placeholderTextColor={colors.mutedForeground}
-        style={[styles.input, { color: colors.foreground }]}
-      />
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {segments.map((seg, idx) => {
+            const isUploadingThis = uploadImgMut.isPending && uploadImgMut.variables === idx;
+            const showRailDown = !isEdit || idx < segments.length - 1;
+
+            return (
+              <View key={seg.key} style={styles.segmentRow}>
+                {/* Rel Kiri: Avatar + Garis Penghubung Vertikal */}
+                <View style={styles.railCol}>
+                  <View
+                    style={[
+                      styles.avatar,
+                      { backgroundColor: colors.terasComposeBg, borderColor: monoBorder },
+                    ]}
+                  >
+                    {bootstrap?.user.avatarUrl ? (
+                      <Image
+                        source={{ uri: bootstrap.user.avatarUrl }}
+                        style={styles.fillImg}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                      />
+                    ) : (
+                      <Text style={[styles.avatarInit, { color: monoFg }]}>{authorInitial}</Text>
+                    )}
+                  </View>
+                  {showRailDown ? (
+                    <View style={[styles.railLine, { backgroundColor: railColor }]} />
+                  ) : null}
+                </View>
+
+                {/* Konten Segmen Kanan */}
+                <View style={styles.segmentBodyCol}>
+                  <View style={styles.segmentHead}>
+                    <Text style={[styles.username, { color: monoFg }]} numberOfLines={1}>
+                      {displayAuthor}
+                    </Text>
+                    {idx > 0 ? (
+                      <Pressable
+                        accessibilityLabel="Hapus segmen utas"
+                        hitSlop={8}
+                        onPress={() => handleRemoveSegment(idx)}
+                      >
+                        <X size={16} color={monoMuted} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+
+                  <TextInput
+                    autoFocus={idx === activeSegIdx && pickerSegIdx === null}
+                    multiline
+                    maxLength={1000}
+                    value={seg.body}
+                    onFocus={() => setActiveSegIdx(idx)}
+                    onChangeText={(txt) => updateSegmentBody(idx, txt)}
+                    placeholder={
+                      idx === 0
+                        ? "Apa yang baru?"
+                        : "Tambahkan lanjutan utas..."
+                    }
+                    placeholderTextColor={monoMuted}
+                    style={[styles.borderlessInput, { color: monoFg }]}
+                  />
+
+                  {/* Pratinjau Foto Segmen */}
+                  {seg.media.length > 0 ? (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.mediaRow}
+                    >
+                      {seg.media.map((m, mIdx) => (
+                        <View
+                          key={m.path}
+                          style={[styles.mediaPreviewWrap, { borderColor: monoBorder }]}
+                        >
+                          <Image
+                            source={{ uri: m.previewUrl }}
+                            style={styles.fillImg}
+                            contentFit="cover"
+                          />
+                          <Pressable
+                            accessibilityLabel="Hapus foto"
+                            onPress={() =>
+                              setSegments((prev) =>
+                                prev.map((s, i) =>
+                                  i === idx
+                                    ? { ...s, media: s.media.filter((_, k) => k !== mIdx) }
+                                    : s,
+                                ),
+                              )
+                            }
+                            style={styles.mediaRemoveBtn}
+                          >
+                            <X size={12} color="#FFFFFF" />
+                          </Pressable>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  ) : null}
+
+                  {/* Pratinjau Produk / Jasa Terlampir */}
+                  {seg.attached ? (
+                    <View
+                      style={[
+                        styles.attachedCard,
+                        { backgroundColor: surfaceBg, borderColor: monoBorder },
+                      ]}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={{ fontFamily: FONTS.bodyMedium, fontSize: 11, color: monoMuted }}>
+                          {seg.attached.kind === "product" ? "Produk digital" : "Jasa seller"} ·{" "}
+                          {seg.attached.item.storeName}
+                        </Text>
+                        <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: monoFg }}>
+                          {seg.attached.item.name}
+                        </Text>
+                        <Text
+                          style={[
+                            TYPOGRAPHY.tabular,
+                            { fontFamily: FONTS.bodyBold, fontSize: 13, color: monoFg },
+                          ]}
+                        >
+                          {formatIDR(
+                            seg.attached.kind === "product"
+                              ? (seg.attached.item.discountPrice ?? seg.attached.item.price)
+                              : seg.attached.item.price,
+                          )}
+                        </Text>
+                      </View>
+                      <Pressable
+                        accessibilityLabel="Lepas lampiran"
+                        onPress={() =>
+                          setSegments((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, attached: null } : s)),
+                          )
+                        }
+                        style={styles.removeBtn}
+                      >
+                        <X size={16} color={monoMuted} />
+                      </Pressable>
+                    </View>
+                  ) : null}
+
+                  {/* Bilah Ikon Ringkas Monokrom ala Meta Threads */}
+                  <View style={styles.iconToolbar}>
+                    {!isEdit ? (
+                      <>
+                        <Pressable
+                          accessibilityLabel="Unggah foto"
+                          disabled={isUploadingThis || seg.media.length >= 4}
+                          onPress={() => uploadImgMut.mutate(idx)}
+                          style={[styles.iconAction, seg.media.length >= 4 && { opacity: 0.4 }]}
+                        >
+                          {isUploadingThis ? (
+                            <ActivityIndicator size="small" color={monoMuted} />
+                          ) : (
+                            <ImagePlus size={19} color={monoMuted} strokeWidth={1.8} />
+                          )}
+                        </Pressable>
+
+                        <Pressable
+                          accessibilityLabel="Lampirkan produk atau jasa"
+                          onPress={() =>
+                            setPickerSegIdx((cur) => (cur === idx ? null : idx))
+                          }
+                          style={styles.iconAction}
+                        >
+                          <ShoppingBag
+                            size={19}
+                            color={pickerSegIdx === idx || seg.attached ? monoFg : monoMuted}
+                            strokeWidth={pickerSegIdx === idx || seg.attached ? 2.15 : 1.8}
+                          />
+                        </Pressable>
+                      </>
+                    ) : null}
+
+                    <Pressable
+                      accessibilityLabel="Tambahkan tagar dicari"
+                      onPress={() =>
+                        updateSegmentBody(
+                          idx,
+                          seg.body.includes("#dicari")
+                            ? seg.body
+                            : `${seg.body}${seg.body && !seg.body.endsWith(" ") ? " " : ""}#dicari `,
+                        )
+                      }
+                      style={styles.iconAction}
+                    >
+                      <Hash size={18} color={monoMuted} strokeWidth={1.85} />
+                    </Pressable>
+
+                    {seg.body.length > 0 ? (
+                      <Text
+                        style={[
+                          styles.charCount,
+                          TYPOGRAPHY.tabular,
+                          {
+                            color:
+                              seg.body.length > 900 ? colors.destructive : monoMuted,
+                          },
+                        ]}
+                      >
+                        {1000 - seg.body.length}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {/* Picker Katalog Inline Monokrom */}
+                  {pickerSegIdx === idx && !isEdit ? (
+                    <View
+                      style={[
+                        styles.pickerBox,
+                        { backgroundColor: surfaceBg, borderColor: monoBorder },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.pickerSearch,
+                          { backgroundColor: colors.terasCanvas, borderColor: monoBorder },
+                        ]}
+                      >
+                        <Search size={15} color={monoMuted} />
+                        <TextInput
+                          value={catalogQuery}
+                          onChangeText={setCatalogQuery}
+                          placeholder="Cari produk atau jasa untuk dilampirkan..."
+                          placeholderTextColor={monoMuted}
+                          style={[styles.pickerSearchInput, { color: monoFg }]}
+                        />
+                        <Pressable onPress={() => setPickerSegIdx(null)} hitSlop={6}>
+                          <X size={15} color={monoMuted} />
+                        </Pressable>
+                      </View>
+
+                      {products.slice(0, 5).map((p) => (
+                        <Pressable
+                          key={`p-${p.id}`}
+                          onPress={() => {
+                            setSegments((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, attached: { kind: "product", item: p } } : s,
+                              ),
+                            );
+                            setPickerSegIdx(null);
+                          }}
+                          style={[styles.pickerRow, { borderTopColor: monoBorder }]}
+                        >
+                          <Package size={15} color={monoMuted} />
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={{ fontFamily: FONTS.bodySemi, fontSize: 13, color: monoFg }}
+                              numberOfLines={1}
+                            >
+                              {p.name}
+                            </Text>
+                            <Text
+                              style={[
+                                TYPOGRAPHY.tabular,
+                                { fontFamily: FONTS.body, fontSize: 11.5, color: monoMuted },
+                              ]}
+                            >
+                              {p.storeName} · {formatIDR(p.discountPrice ?? p.price)}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      ))}
+
+                      {services.slice(0, 3).map((sv) => (
+                        <Pressable
+                          key={`s-${sv.id}`}
+                          onPress={() => {
+                            setSegments((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, attached: { kind: "service", item: sv } } : s,
+                              ),
+                            );
+                            setPickerSegIdx(null);
+                          }}
+                          style={[styles.pickerRow, { borderTopColor: monoBorder }]}
+                        >
+                          <Briefcase size={15} color={monoMuted} />
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={{ fontFamily: FONTS.bodySemi, fontSize: 13, color: monoFg }}
+                              numberOfLines={1}
+                            >
+                              {sv.name}
+                            </Text>
+                            <Text
+                              style={[
+                                TYPOGRAPHY.tabular,
+                                { fontFamily: FONTS.body, fontSize: 11.5, color: monoMuted },
+                              ]}
+                            >
+                              Jasa · {sv.storeName} · {formatIDR(sv.price)}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+
+          {/* Baris "Tambahkan ke utas" dengan Mini-Avatar Pudar khas Meta Threads */}
+          {!isEdit && segments.length < MAX_SEGMENTS ? (
+            <Pressable
+              disabled={!canAppendSegment}
+              onPress={handleAddSegment}
+              style={[styles.addChainRow, { opacity: canAppendSegment ? 1 : 0.42 }]}
+            >
+              <View style={styles.railCol}>
+                <View
+                  style={[
+                    styles.miniAvatar,
+                    { backgroundColor: colors.terasComposeBg, borderColor: monoBorder },
+                  ]}
+                >
+                  {bootstrap?.user.avatarUrl ? (
+                    <Image
+                      source={{ uri: bootstrap.user.avatarUrl }}
+                      style={styles.fillImg}
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
+                    />
+                  ) : (
+                    <Text style={[styles.miniAvatarInit, { color: monoFg }]}>{authorInitial}</Text>
+                  )}
+                </View>
+              </View>
+              <Text style={[styles.addChainLabel, { color: monoMuted }]}>
+                Tambahkan ke utas
+              </Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+
+        {/* Footer Sticky di Atas Keyboard: Kebijakan Balasan + Tombol Pill Posting */}
+        <View
+          style={[
+            styles.bottomBar,
+            {
+              backgroundColor: colors.terasCanvas,
+              borderTopColor: monoBorder,
+            },
+          ]}
+        >
+          <Pressable
+            onPress={() =>
+              setReplyPolicy((p) => (p === "everyone" ? "followers" : "everyone"))
+            }
+            style={styles.policyBtn}
+          >
+            {replyPolicy === "everyone" ? (
+              <Globe size={14} color={monoMuted} />
+            ) : (
+              <Users size={14} color={monoMuted} />
+            )}
+            <Text style={[styles.policyText, { color: monoMuted }]}>
+              {replyPolicy === "everyone"
+                ? "Siapa saja dapat membalas"
+                : "Pengikut Anda dapat membalas"}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEdit ? "Simpan perubahan" : "Posting utas"}
+            disabled={!hasPublishableBody || uploadImgMut.isPending || postMut.isPending}
+            onPress={() => postMut.mutate()}
+            style={({ pressed }) => [
+              styles.postPillBtn,
+              {
+                backgroundColor: colors.primary,
+                opacity:
+                  !hasPublishableBody || uploadImgMut.isPending || postMut.isPending
+                    ? 0.35
+                    : pressed
+                      ? 0.88
+                      : 1,
+              },
+            ]}
+          >
+            {postMut.isPending ? (
+              <ActivityIndicator size="small" color={colors.primaryForeground} />
+            ) : (
+              <Text style={[styles.postPillText, { color: colors.primaryForeground }]}>
+                {isEdit ? "Simpan" : "Posting"}
+              </Text>
+            )}
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
+  topBar: {
+    height: 52,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: SPACING.block,
-    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  closeBtn: { width: SPACING.tapMin, height: SPACING.tapMin, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 16, fontWeight: "700" },
-  input: { flex: 1, padding: SPACING.block, fontSize: 16, lineHeight: 23, textAlignVertical: "top" },
+  cancelBtn: {
+    minWidth: 56,
+    height: 40,
+    justifyContent: "center",
+  },
+  cancelText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 15,
+  },
+  topTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 16,
+  },
+  scrollContent: {
+    paddingHorizontal: SPACING.block,
+    paddingTop: 16,
+    paddingBottom: 28,
+  },
+  segmentRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  railCol: {
+    width: 40,
+    alignItems: "center",
+  },
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  fillImg: { width: "100%", height: "100%" },
+  avatarInit: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15,
+  },
+  railLine: {
+    width: 2,
+    flex: 1,
+    minHeight: 28,
+    marginVertical: 7,
+    borderRadius: 1,
+  },
+  segmentBodyCol: {
+    flex: 1,
+    paddingBottom: 16,
+    gap: 6,
+  },
+  segmentHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  username: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 14.5,
+  },
+  borderlessInput: {
+    minHeight: 46,
+    fontFamily: FONTS.body,
+    fontSize: 15.5,
+    lineHeight: 22,
+    textAlignVertical: "top",
+    paddingVertical: 2,
+  },
+  mediaRow: {
+    gap: 8,
+    paddingVertical: 4,
+  },
+  mediaPreviewWrap: {
+    width: 108,
+    height: 108,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+    position: "relative",
+  },
+  mediaRemoveBtn: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(0,0,0,0.68)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  attachedCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 11,
+    marginTop: 2,
+  },
+  removeBtn: {
+    width: 30,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconToolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingTop: 4,
+  },
+  iconAction: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  charCount: {
+    marginLeft: "auto",
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12,
+  },
+  pickerBox: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: "hidden",
+    marginTop: 4,
+  },
+  pickerSearch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    margin: 9,
+    paddingHorizontal: 11,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    minHeight: 36,
+    fontFamily: FONTS.body,
+    fontSize: 13,
+  },
+  pickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  addChainRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 4,
+  },
+  miniAvatar: {
+    width: 20,
+    height: 20,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  miniAvatarInit: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 9,
+  },
+  addChainLabel: {
+    fontFamily: FONTS.body,
+    fontSize: 14,
+  },
+  bottomBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: SPACING.block,
+    paddingVertical: 11,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  policyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 1,
+    paddingVertical: 6,
+  },
+  policyText: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+  },
+  postPillBtn: {
+    minWidth: 88,
+    height: 36,
+    paddingHorizontal: 18,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  postPillText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14,
+  },
 });

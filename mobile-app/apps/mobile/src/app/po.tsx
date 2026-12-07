@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,9 +9,12 @@ import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
 import { RADIUS, SPACING } from "../theme/tokens";
 import { SurfaceCard } from "../components/SurfaceCard";
+import { SiteHeader } from "../components/SiteHeader";
+import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 import { StatusPill } from "../components/StatusPill";
 import { Button } from "../components/Button";
 import { CardSkeleton, EmptyState } from "../components/States";
+import { appAlert } from "../components/FeedbackHost";
 
 export default function PoCustomScreen() {
   const { colors } = useTheme();
@@ -31,24 +34,25 @@ export default function PoCustomScreen() {
         body: { title: title.trim(), description: desc.trim() },
       }),
     onSuccess: () => {
-      Alert.alert("PO dikirim", "Permintaan PO Custom Anda sudah dicatat.");
+      appAlert("PO dikirim", "Permintaan PO Custom Anda sudah dicatat.");
       setTitle("");
       setDesc("");
       void queryClient.invalidateQueries({ queryKey: ["buyer-po"] });
     },
-    onError: (err) => Alert.alert("Gagal membuat PO", toSafeUiErrorMessage(err)),
+    onError: (err) => appAlert("Gagal membuat PO", toSafeUiErrorMessage(err)),
   });
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
+      <SiteHeader variant="dashboard" />
+      <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
         <Pressable accessibilityLabel="Kembali" onPress={() => router.back()} style={styles.backBtn}>
           <ArrowLeft size={20} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.title, { color: colors.foreground }]}>PO Custom</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content}>
         <SurfaceCard style={{ gap: 12 }}>
           <Text style={{ fontSize: 15.5, fontWeight: "700", color: colors.foreground }}>
             Ajukan Permintaan PO Custom
@@ -92,6 +96,7 @@ export default function PoCustomScreen() {
           ))
         )}
       </ScrollView>
+      <ThreadsMobileDockStandalone active="none" />
     </SafeAreaView>
   );
 }

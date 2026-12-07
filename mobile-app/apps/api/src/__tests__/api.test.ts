@@ -1,5 +1,16 @@
+import crypto from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { toSafeUiErrorMessage } from "@ebrystore/shared";
 import { createApp } from "../app.js";
+import { decryptSettingSecret } from "../lib/crypto.js";
+import { loadApiEnv } from "../lib/env.js";
+import { validateAndStripImageBase64 } from "../lib/image-upload.js";
+import {
+  clearPaymentGatewayCache,
+  isSafePublicHttpsUrl,
+  normalizeDigitalpediaExpiredAt,
+  normalizeDigitalpediaStatus,
+} from "../lib/payment-gateways.js";
 import type { SupabaseFactory } from "../lib/supabase.js";
 
 function createChain(result: { data?: unknown; error?: { message: string } | null; count?: number | null }) {
@@ -13,6 +24,8 @@ function createChain(result: { data?: unknown; error?: { message: string } | nul
     in: () => chain,
     is: () => chain,
     not: () => chain,
+    or: () => chain,
+    gt: () => chain,
     lt: () => chain,
     gte: () => chain,
     ilike: () => chain,
@@ -85,6 +98,16 @@ describe("@ebrystore/api security & business logic contracts", () => {
       headers: { Authorization: "Bearer invalid-token" },
     });
     expect(resBad.status).toBe(401);
+
+    const terasFeedGuest = await app.request("/v1/teras/feed?tab=for_you");
+    expect(terasFeedGuest.status).toBe(200);
+
+    const terasPostGuest = await app.request("/v1/teras/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: "Halo Teras" }),
+    });
+    expect(terasPostGuest.status).toBe(401);
   });
 
   it("rejects checkout quantity > 1 for code/unique digital products (baseline invariant)", async () => {
@@ -423,9 +446,10 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect(getJson.data.payUrl).toBeNull();
     expect(getJson.data.total).toBe(50623);
 
+    clearPaymentGatewayCache();
     const prevKey = process.env.DIGITALPEDIA_API_KEY;
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: "success" }), {
+      new Response(JSON.stringify({ success: true, status: "success" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -442,9 +466,517 @@ describe("@ebrystore/api security & business logic contracts", () => {
       const settleCall = rpcCalls.find((c) => c.name === "settle_gateway_payment");
       expect(settleCall?.args?._paid_amount).toBe(50000);
     } finally {
+      clearPaymentGatewayCache();
       fetchSpy.mockRestore();
       if (prevKey === undefined) delete process.env.DIGITALPEDIA_API_KEY;
       else process.env.DIGITALPEDIA_API_KEY = prevKey;
     }
+  });
+
+  it("fails closed with 409 SETTLE_FAILED (never false paid) when settle_gateway_payment returns ORDER_NOT_PAYABLE", async () => {
+    clearPaymentGatewayCache();
+    const paymentId = "550e8400-e29b-41d4-a716-446655440066";
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          payments: {
+            data: {
+              id: paymentId,
+              payment_number: "PAY-LATE-001",
+              status: "waiting_payment",
+              provider: "digitalpedia",
+              expected_amount: 30000,
+              external_transaction_id: "dp-late-1",
+              qr_reference: JSON.stringify({
+                provider: "digitalpedia",
+                depositId: "dp-late-1",
+                amount: 30000,
+                totalPayment: 30123,
+              }),
+            },
+          },
+        },
+        rpcMap: {
+          settle_gateway_payment: { data: null, error: { message: "ORDER_NOT_PAYABLE" } },
+        },
+      }),
+    });
+
+    const prevKey = process.env.DIGITALPEDIA_API_KEY;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, status: "paid" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    process.env.DIGITALPEDIA_API_KEY = "test-dp-key";
+    try {
+      const checkRes = await app.request(`/v1/payments/${paymentId}/check`, {
+        method: "POST",
+        headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+      });
+      expect(checkRes.status).toBe(409);
+      const checkJson = await checkRes.json();
+      expect(checkJson.ok).toBe(false);
+      expect(checkJson.error.code).toBe("SETTLE_FAILED");
+    } finally {
+      clearPaymentGatewayCache();
+      fetchSpy.mockRestore();
+      if (prevKey === undefined) delete process.env.DIGITALPEDIA_API_KEY;
+      else process.env.DIGITALPEDIA_API_KEY = prevKey;
+    }
+  });
+
+  it("allows localhost Expo preview CORS preflight for mutations while blocking untrusted origins", async () => {
+    const env = loadApiEnv({
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_ANON_KEY: "anon-key",
+      HOST: "127.0.0.1",
+    });
+    const app = createApp({
+      supabaseFactory: makeFactory(),
+      allowedOrigins: env.allowedOrigins,
+    });
+
+    const okPreflight = await app.request("/v1/seller/products", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:8081",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "Authorization, Content-Type",
+      },
+    });
+    expect(okPreflight.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:8081");
+
+    const evilPreflight = await app.request("/v1/seller/products", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://evil.example",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "Authorization, Content-Type",
+      },
+    });
+    expect(evilPreflight.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+
+  it("validates image magic bytes, strips JPEG EXIF APP1 + trailing polyglot bytes, and rejects HTML/SVG spoofing", () => {
+    const spoofedHtml = Buffer.from("<script>alert(1)</script>").toString("base64");
+    const bad = validateAndStripImageBase64(spoofedHtml);
+    expect(bad.ok).toBe(false);
+
+    // Minimal JPEG with APP1 EXIF segment (FF E1 00 08 'E' 'x' 'i' 'f' 00 00), SOS (FF DA 00 02 99), EOI (FF D9), + trailing polyglot
+    const jpegWithExif = Buffer.from([
+      0xff, 0xd8, // SOI
+      0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, // APP0 kept
+      0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // APP1 EXIF stripped
+      0xff, 0xda, 0x00, 0x02, 0x99, // SOS + 1 scan byte
+      0xff, 0xd9, // EOI
+      0x3c, 0x73, 0x76, 0x67, // trailing '<svg' polyglot stripped
+    ]);
+    const cleaned = validateAndStripImageBase64(jpegWithExif.toString("base64"));
+    expect(cleaned.ok).toBe(true);
+    if (cleaned.ok) {
+      expect(cleaned.value.mime).toBe("image/jpeg");
+      expect(cleaned.value.bytes.includes(Buffer.from("Exif"))).toBe(false);
+      expect(cleaned.value.bytes.includes(Buffer.from("<svg"))).toBe(false);
+      expect(cleaned.value.bytes.subarray(-2)).toEqual(Buffer.from([0xff, 0xd9]));
+    }
+  });
+
+  it("enforces seller product discount validation and blocks cross-user Teras post edits & media spoofing", async () => {
+    const postId = "550e8400-e29b-41d4-a716-446655440010";
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        user: { id: "user-1", email: "u@ebry.id" },
+        fromMap: {
+          stores: { data: { id: "store-1", status: "active" } },
+          digital_products: {
+            data: {
+              id: "550e8400-e29b-41d4-a716-446655440011",
+              slug: "template-baru-1234",
+              status: "draft",
+              moderation_status: "pending",
+            },
+          },
+          social_posts: {
+            data: { id: postId, author_id: "other-user-999" },
+          },
+        },
+      }),
+    });
+
+    // 1. Reject invalid discount (>= price)
+    const badDisc = await app.request("/v1/seller/products", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "Produk Uji Seller",
+        price: 50000,
+        discountPrice: 60000,
+      }),
+    });
+    expect(badDisc.status).toBe(400);
+    expect((await badDisc.json()).error.code).toBe("INVALID_DISCOUNT");
+
+    // 2. Create valid seller product
+    const okProd = await app.request("/v1/seller/products", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "Produk Uji Seller",
+        price: 50000,
+        discountPrice: 35000,
+        deliveryMode: "file",
+      }),
+    });
+    expect(okProd.status).toBe(201);
+
+    // 3. Block editing another user's Teras post (IDOR/BOLA check)
+    const crossEdit = await app.request(`/v1/teras/posts/${postId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ body: "Bajak utas orang lain" }),
+    });
+    expect(crossEdit.status).toBe(403);
+
+    // 4. Block attaching foreign/external image URL to Teras post
+    const spoofMedia = await app.request("/v1/teras/posts", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        body: "Tes foto palsu",
+        media: [{ url: "/api/public/catalog-image/social/other-user-999/evil.jpg", alt: "" }],
+      }),
+    });
+    expect(spoofMedia.status).toBe(403);
+    expect((await spoofMedia.json()).error.code).toBe("FORBIDDEN_MEDIA_URL");
+  });
+
+  it("never leaks raw PostgREST permission denied or RLS messages to UI and routes Teras writes via admin/RPC", async () => {
+    expect(toSafeUiErrorMessage("permission denied for table social_posts")).toBe(
+      "Terjadi kendala sementara. Periksa koneksi lalu coba lagi.",
+    );
+    expect(
+      toSafeUiErrorMessage('new row violates row-level security policy for table "stores"'),
+    ).toBe("Terjadi kendala sementara. Periksa koneksi lalu coba lagi.");
+
+    const rpcCalls: string[] = [];
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        user: { id: "user-1", email: "u@ebry.id" },
+        fromMap: {
+          social_user_sanctions: { data: [] },
+          social_posts: {
+            data: { id: "550e8400-e29b-41d4-a716-446655440077", body: "Halo Teras!", created_at: "2026-12-07T12:00:00Z" },
+          },
+          social_notes: {
+            data: { user_id: "user-1", body: "Open slot desain!", mood: "open_slot", created_at: "2026-12-07T12:00:00Z" },
+          },
+        },
+        rpcMap: {
+          toggle_social_post_like: { data: { liked: true, likes_count: 5 } },
+          register_user_push_token: { data: { ok: true } },
+        },
+        rpcSpy: (name) => rpcCalls.push(name),
+      }),
+    });
+
+    const postRes = await app.request("/v1/teras/posts", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ body: "Halo Teras! #review" }),
+    });
+    expect(postRes.status).toBe(201);
+
+    const noteRes = await app.request("/v1/teras/notes", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ body: "Open slot desain!", mood: "open_slot" }),
+    });
+    expect(noteRes.status).toBe(201);
+
+    const likeRes = await app.request("/v1/teras/posts/550e8400-e29b-41d4-a716-446655440077/engage", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "like" }),
+    });
+    expect(likeRes.status).toBe(200);
+    expect(rpcCalls).toContain("toggle_social_post_like");
+  });
+
+  it("resolves LHIE reseller/supplier code products as ready with live supplierStock even when available_stock is 0", async () => {
+    const prodId = "550e8400-e29b-41d4-a716-446655440088";
+    const rpcCalls: string[] = [];
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          digital_products: {
+            data: {
+              id: prodId,
+              slug: "canva-pro-reseller",
+              name: "Canva Pro 1 Bulan (Reseller)",
+              short_description: "Akses resmi otomatis",
+              description: "Aktif otomatis setelah bayar",
+              usage_notes: null,
+              download_limit: 5,
+              validity_days: 30,
+              price: 15000,
+              discount_price: null,
+              thumbnail_url: null,
+              delivery_mode: "code",
+              code_kind: "account",
+              reseller_catalog_id: "reseller-cat-1",
+              available_stock: 0,
+              sold_count: 14,
+              store_id: "store-reseller-1",
+              stores: { id: "store-reseller-1", name: "Toko Reseller", slug: "toko-reseller", logo_url: null, created_at: "2026-01-01T00:00:00Z" },
+              categories: { name: "Akun Digital", slug: "akun-digital" },
+              product_variants: [],
+            },
+          },
+          product_reviews: { data: [] },
+          product_likes: { data: null, count: 3 },
+        },
+        rpcMap: {
+          lhie_product_available: { data: true },
+          lhie_product_stock: { data: 42 },
+          store_rating_summary: { data: { average_rating: 5, review_count: 2 } },
+        },
+        rpcSpy: (name) => rpcCalls.push(name),
+      }),
+    });
+
+    const res = await app.request("/v1/catalog/products/canva-pro-reseller");
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.ok).toBe(true);
+    expect(json.data.isResellerProduct).toBe(true);
+    expect(json.data.supplierAvailable).toBe(true);
+    expect(json.data.supplierStock).toBe(42);
+    expect(json.data.stockCount).toBe(42);
+    expect(rpcCalls).toContain("lhie_product_available");
+    expect(rpcCalls).toContain("lhie_product_stock");
+  });
+
+  it("serves GET /v1/teras/posts/:id/replies for inline home-feed threading", async () => {
+    const parentId = "550e8400-e29b-41d4-a716-446655440077";
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          social_posts: {
+            data: [
+              {
+                id: "550e8400-e29b-41d4-a716-446655440078",
+                author_id: "user-2",
+                parent_id: parentId,
+                repost_of_id: null,
+                is_repost_only: false,
+                post_kind: "thread",
+                body: "Siap kak, minat!",
+                media: [],
+                hashtags: [],
+                likes_count: 1,
+                replies_count: 0,
+                reposts_count: 0,
+                created_at: "2026-12-07T12:05:00Z",
+              },
+            ],
+          },
+          social_profiles: { data: [{ user_id: "user-2", display_name: "Raka", handle: "raka_id", verification_tier: "none" }] },
+          profiles: { data: [{ id: "user-2", full_name: "Raka Pratama", avatar_url: null }] },
+          stores: { data: [] },
+        },
+      }),
+    });
+
+    const res = await app.request(`/v1/teras/posts/${parentId}/replies`);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.ok).toBe(true);
+    expect(json.data).toHaveLength(1);
+    expect(json.data[0].parentId).toBe(parentId);
+    expect(json.data[0].authorHandle).toBe("raka_id");
+    expect(json.data[0].body).toBe("Siap kak, minat!");
+  });
+
+  it("decrypts AES-256-GCM system_settings secrets compatibly and fails closed on tampered payloads", () => {
+    const fakeServiceKey = "test-service-role-key-0123456789abcdef";
+    const key = crypto
+      .createHash("sha256")
+      .update(`ebrystore:settings:v1:${fakeServiceKey}`)
+      .digest();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+    const enc = Buffer.concat([cipher.update("dp_live_secret_123", "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    const payload = `v1:${iv.toString("base64")}:${tag.toString("base64")}:${enc.toString("base64")}`;
+
+    expect(decryptSettingSecret(payload, { supabaseServiceRoleKey: fakeServiceKey })).toBe(
+      "dp_live_secret_123",
+    );
+    // Tampered tag -> fail-closed null
+    expect(
+      decryptSettingSecret(`v1:${iv.toString("base64")}:${crypto.randomBytes(16).toString("base64")}:${enc.toString("base64")}`, {
+        supabaseServiceRoleKey: fakeServiceKey,
+      }),
+    ).toBeNull();
+    // Wrong key -> fail-closed null
+    expect(decryptSettingSecret(payload, { supabaseServiceRoleKey: "wrong-key" })).toBeNull();
+    // Wrong version -> fail-closed null
+    expect(decryptSettingSecret(`v2:${iv.toString("base64")}:${tag.toString("base64")}:${enc.toString("base64")}`, {
+      supabaseServiceRoleKey: fakeServiceKey,
+    })).toBeNull();
+  });
+
+  it("enforces SSRF URL guards and DigitalPedia status/expiry normalizers", () => {
+    expect(isSafePublicHttpsUrl("https://pay.digitalpedia.id/api/deposit/create")).toBe(true);
+    expect(isSafePublicHttpsUrl("http://pay.digitalpedia.id")).toBe(false);
+    expect(isSafePublicHttpsUrl("https://127.0.0.1/admin")).toBe(false);
+    expect(isSafePublicHttpsUrl("https://192.168.1.1/internal")).toBe(false);
+    expect(isSafePublicHttpsUrl("https://user:pass@pay.digitalpedia.id")).toBe(false);
+
+    expect(normalizeDigitalpediaStatus("paid")).toBe("success");
+    expect(normalizeDigitalpediaStatus("COMPLETED")).toBe("success");
+    expect(normalizeDigitalpediaStatus("cancelled")).toBe("canceled");
+    expect(normalizeDigitalpediaStatus("expired")).toBe("expired");
+    expect(normalizeDigitalpediaStatus("waiting")).toBe("pending");
+
+    const fromSec = normalizeDigitalpediaExpiredAt(1800000000);
+    expect(Date.parse(fromSec)).toBe(1800000000 * 1000);
+    const fromMs = normalizeDigitalpediaExpiredAt(1800000000000);
+    expect(Date.parse(fromMs)).toBe(1800000000000);
+  });
+
+  it("reads encrypted gateway keys from system_settings on GET /v1/payments/methods", async () => {
+    clearPaymentGatewayCache();
+    const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const prevDpEnv = process.env.DIGITALPEDIA_API_KEY;
+    const fakeServiceKey = "unit-test-service-role-key-abcdef012345";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = fakeServiceKey;
+    delete process.env.DIGITALPEDIA_API_KEY;
+
+    const encrypt = (plain: string) => {
+      const k = crypto.createHash("sha256").update(`ebrystore:settings:v1:${fakeServiceKey}`).digest();
+      const iv = crypto.randomBytes(12);
+      const c = crypto.createCipheriv("aes-256-gcm", k, iv);
+      const out = Buffer.concat([c.update(plain, "utf8"), c.final()]);
+      return `v1:${iv.toString("base64")}:${c.getAuthTag().toString("base64")}:${out.toString("base64")}`;
+    };
+
+    try {
+      const app = createApp({
+        supabaseFactory: makeFactory({
+          fromMap: {
+            system_settings: {
+              data: [
+                { key: "digitalpedia_enabled", value: true },
+                { key: "digitalpedia_topup_enabled", value: true },
+                { key: "digitalpedia_api_key_enc", value: encrypt("dp_key_xyz") },
+                { key: "sennpayy_enabled", value: false },
+                { key: "sennpayy_topup_enabled", value: true },
+                { key: "sennpayy_api_key_enc", value: encrypt("sp_live_abc") },
+                { key: "manual_payment_active", value: true },
+                { key: "manual_payment_method", value: "DANA" },
+                { key: "manual_payment_number", value: "081234567890" },
+                { key: "manual_payment_holder", value: "Ebrystore" },
+              ],
+            },
+          },
+        }),
+      });
+
+      const res = await app.request("/v1/payments/methods", {
+        headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+      });
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.ok).toBe(true);
+      expect(json.data.qris).toBe(true);
+      expect(json.data.digitalpedia).toBe(true);
+      expect(json.data.digitalpediaTopup).toBe(true);
+      expect(json.data.sennpayy).toBe(false);
+      expect(json.data.sennpayyTopup).toBe(true);
+      expect(json.data.manual).toBe(true);
+      expect(json.data.manualAccount.method).toBe("DANA");
+    } finally {
+      clearPaymentGatewayCache();
+      if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+      if (prevDpEnv !== undefined) process.env.DIGITALPEDIA_API_KEY = prevDpEnv;
+    }
+  });
+
+  it("blocks checkout with 403 CHECKOUT_DISABLED when feature_checkout flag is false", async () => {
+    clearPaymentGatewayCache();
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          system_settings: {
+            data: [{ key: "feature_checkout", value: false }],
+          },
+        },
+      }),
+    });
+
+    const res = await app.request("/v1/orders/checkout", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        productId: "550e8400-e29b-41d4-a716-446655440000",
+        quantity: 1,
+        idempotencyKey: "checkout-flag-test-1",
+      }),
+    });
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error.code).toBe("CHECKOUT_DISABLED");
+    clearPaymentGatewayCache();
+  });
+
+  it("handles POST /v1/orders/service-orders/:id/cancel-overdue with sanitized RPC errors", async () => {
+    const orderId = "550e8400-e29b-41d4-a716-446655440099";
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        rpcMap: {
+          cancel_overdue_service_order: { data: null, error: { message: "OVERDUE_NOT_REACHED" } },
+        },
+      }),
+    });
+
+    const res = await app.request(`/v1/orders/service-orders/${orderId}/cancel-overdue`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ reason: "Lewat tenggat" }),
+    });
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.message).toContain("Tenggat pengerjaan belum terlewati");
   });
 });

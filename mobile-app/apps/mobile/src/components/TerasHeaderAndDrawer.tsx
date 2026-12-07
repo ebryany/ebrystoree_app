@@ -1,0 +1,761 @@
+import React, { useMemo, useState } from "react";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { router } from "expo-router";
+import { Image } from "expo-image";
+import {
+  BadgeCheck,
+  Bell,
+  Bookmark,
+  Briefcase,
+  Download,
+  HelpCircle,
+  Home,
+  LogOut,
+  MessageSquarePlus,
+  Moon,
+  Package,
+  Plus,
+  ReceiptText,
+  Settings,
+  ShoppingBag,
+  Store,
+  Sun,
+  UserRound,
+  Wallet,
+  X,
+} from "lucide-react-native";
+import { formatIDR } from "@ebrystore/shared";
+import { supabase } from "../services/supabase";
+import { revokeDevicePushToken } from "../services/push";
+import { useTheme } from "../theme/ThemeProvider";
+import { useSessionStore } from "../store/sessionStore";
+import { useCartStore } from "../store/cartStore";
+import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
+import { SocialMenuIcon, TerasWordmark } from "./BrandMarks";
+import { TerasUtilityStrip } from "./TerasUtilityStrip";
+import { openTopupSheet } from "./TopupBottomSheet";
+import { appAlert } from "./FeedbackHost";
+
+/**
+ * Header Teras bergaya Meta Threads (52px bersih, logo Teras di tengah,
+ * akses 1-ketuk Top Up Saldo & Notifikasi di kanan, serta Social Drawer slide kiri).
+ */
+export function TerasHeaderAndDrawer({
+  scrolled = false,
+  onBrandPress,
+  showWalletAction = true,
+}: {
+  scrolled?: boolean;
+  onBrandPress?: () => void;
+  showWalletAction?: boolean;
+}) {
+  const { colors, isDark, preference, setPreference } = useTheme();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const userId = useSessionStore((s) => s.userId);
+  const bootstrap = useSessionStore((s) => s.bootstrap);
+  const clearSession = useSessionStore((s) => s.clearSession);
+
+  const cartItems = useCartStore((s) => s.items);
+  const cartCount = useMemo(
+    () => cartItems.reduce((sum, it) => sum + it.quantity, 0),
+    [cartItems],
+  );
+
+  const monoFg = colors.foreground;
+  const monoMuted = colors.mutedForeground;
+  const monoBorder = colors.border;
+  const surfaceBg = colors.surface;
+
+  const balance = bootstrap?.wallet.creditBalance ?? 0;
+  const unreadNotif = bootstrap?.badges.unreadNotifications ?? 0;
+  const pendingBuyerOrders = bootstrap?.badges.pendingBuyerOrders ?? 0;
+  const entitlements = bootstrap?.summary?.entitlements ?? 0;
+  const followingCount = bootstrap?.social?.followingCount ?? 0;
+  const followersCount = bootstrap?.social?.followersCount ?? 0;
+  const isVerified = Boolean(
+    (bootstrap?.social?.verificationTier && bootstrap.social.verificationTier !== "none") ||
+      bootstrap?.store?.status === "active",
+  );
+  const hasActiveStore = bootstrap?.store?.status === "active";
+
+  function go(href: string) {
+    setDrawerOpen(false);
+    router.push(href as never);
+  }
+
+  function handleLogout() {
+    appAlert("Keluar akun?", "Sesi login Anda pada perangkat ini akan dibersihkan.", [
+      { text: "Batal", style: "cancel" },
+      {
+        text: "Keluar",
+        style: "destructive",
+        onPress: async () => {
+          setDrawerOpen(false);
+          await revokeDevicePushToken();
+          await supabase.auth.signOut();
+          clearSession();
+          router.replace("/home" as never);
+        },
+      },
+    ]);
+  }
+
+  return (
+    <>
+      {/* Top Bar 52px Bergaya Threads: [Menu | Teras Logo Centered | Top-Up Pill + Bell] */}
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.terasCanvas,
+            borderBottomColor: scrolled ? monoBorder : "transparent",
+          },
+        ]}
+      >
+        <View style={styles.sideLeft}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka menu Teras"
+            onPress={() => setDrawerOpen(true)}
+            style={styles.slotBtn}
+          >
+            <SocialMenuIcon size={21} color={monoFg} />
+          </Pressable>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Teras"
+          onPress={onBrandPress}
+          disabled={!onBrandPress}
+          style={styles.centerBrand}
+        >
+          <TerasWordmark color={monoFg} />
+        </Pressable>
+
+        <View style={styles.sideRight}>
+          {userId ? (
+            <>
+              {showWalletAction ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Top up saldo"
+                  onPress={openTopupSheet}
+                  style={({ pressed }) => [
+                    styles.miniWalletPill,
+                    {
+                      backgroundColor: surfaceBg,
+                      borderColor: monoBorder,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <Wallet size={13} color={monoFg} strokeWidth={2} />
+                  <Plus size={11} color={monoFg} strokeWidth={2.6} />
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Notifikasi"
+                onPress={() => router.push("/notifications")}
+                style={styles.slotBtn}
+              >
+                <Bell size={20} color={monoFg} strokeWidth={1.9} />
+                {unreadNotif > 0 ? (
+                  <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
+                    <Text style={[styles.badgeText, TYPOGRAPHY.tabular]}>
+                      {unreadNotif > 9 ? "9+" : unreadNotif}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Masuk akun"
+              onPress={() => router.push("/(auth)/login")}
+              style={[styles.loginPill, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[styles.loginPillText, { color: colors.primaryForeground }]}>Masuk</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {/* Left-hand Teras Social Drawer */}
+      <Modal
+        visible={drawerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDrawerOpen(false)}
+      >
+        <View style={styles.backdrop}>
+          <View
+            style={[
+              styles.drawerSheet,
+              {
+                backgroundColor: colors.terasCanvas,
+                borderRightColor: monoBorder,
+              },
+            ]}
+          >
+            <ScrollView contentContainerStyle={styles.drawerScroll} showsVerticalScrollIndicator={false}>
+              {/* Header Identitas Sosial */}
+              <View style={styles.identitySection}>
+                <View style={styles.identityTopRow}>
+                  <Pressable
+                    onPress={() => go(userId ? "/(buyer)/account" : "/(auth)/login")}
+                    style={[styles.avatar, { backgroundColor: surfaceBg, borderColor: monoBorder }]}
+                  >
+                    {bootstrap?.user.avatarUrl ? (
+                      <Image
+                        source={{ uri: bootstrap.user.avatarUrl }}
+                        style={styles.fillImg}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                      />
+                    ) : (
+                      <Text style={[styles.avatarInit, { color: monoFg }]}>
+                        {(bootstrap?.user.fullName?.[0] ?? "E").toUpperCase()}
+                      </Text>
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Tutup menu Teras"
+                    onPress={() => setDrawerOpen(false)}
+                    style={[styles.closeBtn, { backgroundColor: surfaceBg }]}
+                  >
+                    <X size={17} color={monoFg} />
+                  </Pressable>
+                </View>
+
+                {userId ? (
+                  <>
+                    <View style={{ gap: 2 }}>
+                      <View style={styles.nameRow}>
+                        <Text style={[styles.displayName, { color: monoFg }]} numberOfLines={1}>
+                          {bootstrap?.user.fullName ?? "Pengguna"}
+                        </Text>
+                        {isVerified ? <BadgeCheck size={15} color={colors.info} /> : null}
+                      </View>
+                      <Text style={[styles.handle, { color: monoMuted }]} numberOfLines={1}>
+                        @{bootstrap?.user.handle ?? bootstrap?.user.email?.split("@")[0] ?? "pengguna"}
+                      </Text>
+                    </View>
+
+                    <View style={styles.followRow}>
+                      <Text style={[styles.followStat, TYPOGRAPHY.tabular, { color: monoMuted }]}>
+                        <Text style={{ fontFamily: FONTS.bodyBold, color: monoFg }}>
+                          {followingCount}
+                        </Text>{" "}
+                        Mengikuti
+                      </Text>
+                      <Text style={{ color: monoMuted }}>·</Text>
+                      <Text style={[styles.followStat, TYPOGRAPHY.tabular, { color: monoMuted }]}>
+                        <Text style={{ fontFamily: FONTS.bodyBold, color: monoFg }}>
+                          {followersCount}
+                        </Text>{" "}
+                        Pengikut
+                      </Text>
+                    </View>
+                  </>
+                ) : (
+                  <View style={{ gap: 10 }}>
+                    <Text style={[styles.displayName, { color: monoFg }]}>
+                      Selamat datang di Teras
+                    </Text>
+                    <Text style={[styles.handle, { color: monoMuted, lineHeight: 19 }]}>
+                      Masuk untuk membagikan utas, berdiskusi, dan berbelanja produk digital & jasa.
+                    </Text>
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <Pressable
+                        onPress={() => go("/(auth)/login")}
+                        style={[styles.guestAuthBtn, { backgroundColor: colors.primary }]}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: FONTS.bodySemi,
+                            fontSize: 13,
+                            color: colors.primaryForeground,
+                          }}
+                        >
+                          Masuk
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => go("/(auth)/register")}
+                        style={[
+                          styles.guestAuthBtn,
+                          { borderColor: monoBorder, borderWidth: 1, backgroundColor: surfaceBg },
+                        ]}
+                      >
+                        <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13, color: monoFg }}>
+                          Daftar
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
+
+              {/* Strip Dompet & Status di Dalam Drawer */}
+              {userId ? (
+                <View
+                  style={[
+                    styles.utilityEmbed,
+                    { borderTopColor: monoBorder, borderBottomColor: monoBorder },
+                  ]}
+                >
+                  <TerasUtilityStrip compact onNavigate={() => setDrawerOpen(false)} />
+                </View>
+              ) : null}
+
+              {/* Menu Vertikal Sosial & Transaksi */}
+              <View style={styles.menuGroup}>
+                <SocialMenuItem
+                  icon={<UserRound size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Profil"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go(userId ? "/(buyer)/account" : "/(auth)/login")}
+                />
+                {userId ? (
+                  <SocialMenuItem
+                    icon={<Wallet size={19} color={monoFg} strokeWidth={1.9} />}
+                    label={`Saldo (${formatIDR(balance)})`}
+                    fg={monoFg}
+                    hoverBg={surfaceBg}
+                    onPress={() => go("/wallet")}
+                  />
+                ) : null}
+                <SocialMenuItem
+                  icon={<Bookmark size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Tersimpan"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go(userId ? "/(buyer)/account?tab=bookmarks" : "/(auth)/login")}
+                />
+                <SocialMenuItem
+                  icon={<ReceiptText size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Pesanan"
+                  count={pendingBuyerOrders}
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/(buyer)/orders")}
+                />
+                <SocialMenuItem
+                  icon={<Download size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Produk dibeli"
+                  count={entitlements}
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/(buyer)/orders?tab=entitlements")}
+                />
+                <SocialMenuItem
+                  icon={<ShoppingBag size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Keranjang"
+                  count={cartCount}
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/cart")}
+                />
+                <SocialMenuItem
+                  icon={<Store size={19} color={monoFg} strokeWidth={1.9} />}
+                  label={hasActiveStore ? "Kelola Toko" : "Buka Toko"}
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go(hasActiveStore ? "/(seller)" : "/onboarding-store")}
+                />
+                <SocialMenuItem
+                  icon={<MessageSquarePlus size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="PO Custom"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/po")}
+                />
+              </View>
+
+              <View style={[styles.divider, { backgroundColor: monoBorder }]} />
+
+              <View style={styles.menuGroup}>
+                <SocialMenuItem
+                  icon={<Home size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Marketplace"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/home")}
+                />
+                <SocialMenuItem
+                  icon={<Package size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Katalog Produk"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/catalog?tab=products")}
+                />
+                <SocialMenuItem
+                  icon={<Briefcase size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Jasa Seller"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/catalog?tab=services")}
+                />
+                <SocialMenuItem
+                  icon={<HelpCircle size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Bantuan & Kebijakan"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/help")}
+                />
+                <SocialMenuItem
+                  icon={<Settings size={19} color={monoFg} strokeWidth={1.9} />}
+                  label="Pengaturan & Privasi"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/settings")}
+                />
+              </View>
+            </ScrollView>
+
+            {/* Footer Drawer: 3-way Theme Selector Monokrom + Keluar */}
+            <View style={[styles.bottomBar, { borderTopColor: monoBorder }]}>
+              <View style={[styles.themeTrack, { backgroundColor: surfaceBg, borderColor: monoBorder }]}>
+                {(
+                  [
+                    { key: "light", label: "Terang", icon: Sun },
+                    { key: "dark", label: "Gelap", icon: Moon },
+                    { key: "system", label: "Auto", icon: null },
+                  ] as const
+                ).map((opt) => {
+                  const active = preference === opt.key;
+                  const Icon = opt.icon;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => setPreference(opt.key)}
+                      style={[
+                        styles.themeOpt,
+                        active && { backgroundColor: colors.primary },
+                      ]}
+                    >
+                      {Icon ? (
+                        <Icon
+                          size={12.5}
+                          color={active ? colors.primaryForeground : monoMuted}
+                        />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.themeOptText,
+                          { color: active ? colors.primaryForeground : monoMuted },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {userId ? (
+                <Pressable
+                  accessibilityLabel="Keluar akun"
+                  onPress={handleLogout}
+                  style={[styles.logoutIconBtn, { backgroundColor: surfaceBg }]}
+                >
+                  <LogOut size={16} color={colors.destructive} />
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+
+          <Pressable
+            accessibilityLabel="Tutup menu Teras"
+            onPress={() => setDrawerOpen(false)}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+function SocialMenuItem({
+  icon,
+  label,
+  count = 0,
+  fg,
+  hoverBg,
+  onPress,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  count?: number;
+  fg: string;
+  hoverBg: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.menuItem,
+        pressed && { backgroundColor: hoverBg },
+      ]}
+    >
+      <View style={styles.menuIconWrap}>{icon}</View>
+      <Text style={[styles.menuLabel, { color: fg }]} numberOfLines={1}>
+        {label}
+      </Text>
+      {count > 0 ? (
+        <View style={[styles.menuBadge, { backgroundColor: colors.primary }]}>
+          <Text style={[styles.menuBadgeText, TYPOGRAPHY.tabular, { color: colors.primaryForeground }]}>
+            {count > 99 ? "99+" : count}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sideLeft: {
+    minWidth: 88,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start",
+  },
+  sideRight: {
+    minWidth: 88,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 2,
+  },
+  slotBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  miniWalletPill: {
+    height: 30,
+    paddingHorizontal: 9,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  centerBrand: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    height: 40,
+  },
+  badge: {
+    position: "absolute",
+    top: 5,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontFamily: FONTS.bodyBold,
+    fontSize: 9.5,
+  },
+  loginPill: {
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loginPillText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12.5,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.52)",
+    flexDirection: "row",
+  },
+  drawerSheet: {
+    width: "84%",
+    maxWidth: 328,
+    height: "100%",
+    borderRightWidth: StyleSheet.hairlineWidth,
+  },
+  drawerScroll: {
+    paddingBottom: 24,
+  },
+  identitySection: {
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
+    gap: 10,
+  },
+  identityTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fillImg: { width: "100%", height: "100%" },
+  avatarInit: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 18,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  displayName: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 17,
+  },
+  handle: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+  },
+  followRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  followStat: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+  },
+  guestAuthBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  utilityEmbed: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  menuGroup: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  menuItem: {
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.panel,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  menuIconWrap: {
+    width: 24,
+    alignItems: "center",
+  },
+  menuLabel: {
+    flex: 1,
+    fontFamily: FONTS.bodySemi,
+    fontSize: 14.5,
+  },
+  menuBadge: {
+    minWidth: 22,
+    height: 20,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuBadgeText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 11,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 18,
+    marginVertical: 4,
+  },
+  bottomBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  themeTrack: {
+    flex: 1,
+    height: 36,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    padding: 3,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  themeOpt: {
+    flex: 1,
+    height: "100%",
+    borderRadius: RADIUS.full,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  themeOptText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
+  },
+  logoutIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

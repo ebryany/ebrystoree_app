@@ -1,4 +1,4 @@
-import type { ChatAttachmentDTO } from "../schemas/index.js";
+import type { ChatAttachmentDTO } from "../schemas";
 
 export interface ApiSuccess<T, M = Record<string, unknown>> {
   ok: true;
@@ -21,8 +21,11 @@ export interface UserBootstrapDTO {
     id: string;
     email: string | null;
     fullName: string;
+    phone?: string | null;
     avatarUrl: string | null;
     handle: string | null;
+    emailNotificationsEnabled?: boolean;
+    whatsappNotificationsEnabled?: boolean;
   };
   wallet: {
     creditBalance: number;
@@ -34,6 +37,9 @@ export interface UserBootstrapDTO {
     status: "pending" | "active" | "suspended" | "rejected";
     logoUrl: string | null;
     resellerEnabled: boolean;
+    verificationNote?: string | null;
+    suspendedReason?: string | null;
+    createdAt?: string | null;
   } | null;
   badges: {
     unreadNotifications: number;
@@ -42,6 +48,25 @@ export interface UserBootstrapDTO {
     pendingBuyerOrders: number;
     pendingSellerOrders: number;
   };
+  summary?: {
+    awaitingPayment: number;
+    activeOrders: number;
+    entitlements: number;
+  };
+  social?: {
+    followersCount: number;
+    followingCount: number;
+    bio: string | null;
+    verificationTier: string | null;
+  };
+}
+
+export interface ProductVariantDTO {
+  id: string;
+  name: string;
+  price: number;
+  discountPrice: number | null;
+  sortOrder: number;
 }
 
 export interface ProductCardDTO {
@@ -51,12 +76,29 @@ export interface ProductCardDTO {
   price: number;
   discountPrice: number | null;
   thumbnailUrl: string | null;
-  deliveryMode: "file" | "code" | "unique" | string;
+  deliveryMode: "file" | "code" | "unique" | "shared" | string;
   stockCount: number | null;
+  /** null = bukan produk supplier LHIE; true = siap dipesan; false = supplier belum siap */
+  supplierAvailable?: boolean | null;
+  /** Stok live supplier saat supplierAvailable === true */
+  supplierStock?: number | null;
+  codeKind?: string | null;
+  isResellerProduct?: boolean;
   ratingAvg: number;
   soldCount: number;
   storeName: string;
   storeSlug: string | null;
+  storeLogoUrl?: string | null;
+  isOfficial?: boolean;
+}
+
+export interface CatalogStoreSummaryDTO {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  logoUrl: string | null;
+  productCount: number;
 }
 
 export interface ServiceCardDTO {
@@ -66,8 +108,12 @@ export interface ServiceCardDTO {
   durationDays: number | null;
   revisionLimit: number | null;
   thumbnailUrl: string | null;
+  storeId?: string | null;
   storeName: string;
   storeSlug: string | null;
+  storeLogoUrl?: string | null;
+  categoryName?: string | null;
+  isOfficial?: boolean;
 }
 
 export interface OrderSummaryDTO {
@@ -128,6 +174,7 @@ export interface QrisInvoiceDTO {
   paymentId: string;
   paymentNumber: string;
   provider: string;
+  method?: string;
   status: string;
   amount: number;
   fee: number;
@@ -137,6 +184,28 @@ export interface QrisInvoiceDTO {
   qrString: string | null;
   payUrl: string | null;
   expiredAt: string | null;
+  isSandbox?: boolean;
+  reuploadCount?: number;
+}
+
+export interface ManualPaymentAccountDTO {
+  method: string;
+  number: string;
+  holder: string;
+  active: boolean;
+  reuploadLimit: number;
+  instruction: string;
+}
+
+export interface PaymentMethodsDTO {
+  qris: boolean;
+  digitalpedia: boolean;
+  digitalpediaTopup: boolean;
+  sennpayy: boolean;
+  sennpayyTopup: boolean;
+  manual: boolean;
+  manualAccount: ManualPaymentAccountDTO;
+  manualTopupMethods: TopupMethodDTO[];
 }
 
 export interface TopupMethodDTO {
@@ -162,23 +231,107 @@ export interface PendingTopupDTO {
     payUrl: string | null;
     total: number;
     fee: number;
+    uniqueCode?: number;
+    isSandbox?: boolean;
+    reference?: string | null;
   } | null;
+}
+
+export interface TerasMediaDTO {
+  url: string;
+  alt: string;
+}
+
+export interface TerasBountyDTO {
+  title: string;
+  budgetMin: number;
+  budgetMax: number;
+  category: string;
+  deadlineDays: number | null;
+}
+
+export interface TerasNoteDTO {
+  id: string;
+  userId: string;
+  body: string;
+  mood: string | null;
+  authorName: string;
+  authorHandle: string | null;
+  authorAvatarUrl: string | null;
+  isMine?: boolean;
+  createdAt: string;
+  expiresAt?: string;
+}
+
+export interface SuggestedCreatorDTO {
+  id: string;
+  displayName: string;
+  handle: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+  followedByMe: boolean;
+  storeSlug: string | null;
+  storeName: string | null;
+}
+
+export interface TerasReplyPreviewAuthorDTO {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
 }
 
 export interface TerasPostDTO {
   id: string;
+  parentId?: string | null;
   authorId: string;
   authorName: string;
   authorHandle: string | null;
   authorAvatarUrl: string | null;
+  authorStoreSlug?: string | null;
+  authorStoreName?: string | null;
   isVerified: boolean;
+  followedByMe?: boolean;
+  postKind?: "thread" | "reel";
   body: string;
+  media?: TerasMediaDTO[];
+  hashtags?: string[];
+  videoUrl?: string | null;
+  videoPosterUrl?: string | null;
+  videoDurationSec?: number | null;
+  bounty?: TerasBountyDTO | null;
   likesCount: number;
   repliesCount: number;
+  repostsCount?: number;
   likedByMe: boolean;
   bookmarkedByMe: boolean;
+  repostedByMe?: boolean;
+  replyPreviewAuthors?: TerasReplyPreviewAuthorDTO[];
   attachedProduct: ProductCardDTO | null;
+  attachedService?: ServiceCardDTO | null;
   createdAt: string;
+}
+
+export interface TerasProfileDTO {
+  profile: {
+    userId: string;
+    displayName: string;
+    handle: string | null;
+    avatarUrl: string | null;
+    bio: string;
+    isVerified: boolean;
+    followersCount: number;
+    followingCount: number;
+    followedByMe: boolean;
+    isMe: boolean;
+    storeSlug: string | null;
+    storeName: string | null;
+  };
+  threads: TerasPostDTO[];
+  replies: TerasPostDTO[];
+  reels: TerasPostDTO[];
+  bookmarks: TerasPostDTO[];
+  products: ProductCardDTO[];
+  services: ServiceCardDTO[];
 }
 
 export interface SellerOverviewDTO {
@@ -186,6 +339,7 @@ export interface SellerOverviewDTO {
     id: string;
     name: string;
     slug: string;
+    description?: string;
     status: string;
     logoUrl: string | null;
     resellerEnabled: boolean;
@@ -200,6 +354,7 @@ export interface SellerOverviewDTO {
   catalog: {
     activeProducts: number;
     totalProducts: number;
+    pendingModeration?: number;
     outOfStock: number;
     lowStock: number;
   };
@@ -216,6 +371,16 @@ export interface SellerOverviewDTO {
     awaitingReceipt: number;
   };
   trend: Array<{ date: string; total: number }>;
+  recentOrders?: Array<{
+    id: string;
+    orderNumber: string;
+    title: string;
+    status: string;
+    totalAmount: number;
+    buyerName: string;
+    orderType: string;
+    createdAt: string;
+  }>;
 }
 
 export interface WithdrawalPolicyDTO {

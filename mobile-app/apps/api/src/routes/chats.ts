@@ -161,31 +161,74 @@ export function chatRoutes() {
     if (!body.ok) return body.response;
 
     const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
+    const writer = admin ?? sb;
     const userId = c.get("userId");
 
-    const { data: inquiry, error: inqErr } = await sb
+    if (admin) {
+      const { data: targetStore } = await admin
+        .from("stores")
+        .select("id, owner_id, status, is_platform")
+        .eq("id", body.data.storeId)
+        .maybeSingle();
+      if (!targetStore || targetStore.status !== "active") {
+        return fail(c, "STORE_NOT_FOUND", "Toko tidak ditemukan atau sedang tidak aktif.", 404);
+      }
+      if (String(targetStore.owner_id ?? "") === userId) {
+        return fail(c, "SELF_CHAT_FORBIDDEN", "Anda tidak dapat memulai chat ke toko sendiri.", 400);
+      }
+    }
+
+    // Gunakan ulang thread terbuka yang sudah ada dengan toko yang sama agar tidak duplikat.
+    const { data: existingRows } = await sb
       .from("product_inquiries")
-      .insert({
-        user_id: userId,
-        store_id: body.data.storeId,
-        product_id: body.data.productId ?? null,
-        service_id: body.data.serviceId ?? null,
-        subject: body.data.subject,
-      })
-      .select("id")
-      .single();
+      .select("id, product_id, service_id")
+      .eq("user_id", userId)
+      .eq("store_id", body.data.storeId)
+      .neq("status", "closed")
+      .order("last_message_at", { ascending: false })
+      .limit(10);
 
-    if (inqErr || !inquiry) return fail(c, "CHAT_START_FAILED", inqErr?.message ?? "Gagal memulai chat.", 400);
+    const candidates = (existingRows ?? []) as Array<{
+      id: string;
+      product_id: string | null;
+      service_id: string | null;
+    }>;
+    const reused =
+      (body.data.serviceId && candidates.find((r) => r.service_id === body.data.serviceId)) ||
+      (body.data.productId && candidates.find((r) => r.product_id === body.data.productId)) ||
+      candidates[0];
 
-    const { error: msgErr } = await sb.from("product_inquiry_messages").insert({
-      inquiry_id: inquiry.id,
+    let inquiryId = reused?.id ? String(reused.id) : "";
+    if (!inquiryId) {
+      const { data: inquiry, error: inqErr } = await writer
+        .from("product_inquiries")
+        .insert({
+          user_id: userId,
+          store_id: body.data.storeId,
+          product_id: body.data.productId ?? null,
+          service_id: body.data.serviceId ?? null,
+          subject: body.data.subject,
+        })
+        .select("id")
+        .single();
+
+      if (inqErr || !inquiry) {
+        return fail(c, "CHAT_START_FAILED", inqErr, 400, "Gagal memulai percakapan.");
+      }
+      inquiryId = String(inquiry.id);
+    }
+
+    const { error: msgErr } = await writer.from("product_inquiry_messages").insert({
+      inquiry_id: inquiryId,
       sender_id: userId,
       sender_role: "customer",
+      is_system: false,
       body: body.data.initialMessage,
     });
 
-    if (msgErr) return fail(c, "CHAT_SEND_FAILED", msgErr.message, 400);
-    return ok(c, { inquiryId: String(inquiry.id) }, undefined, 201);
+    if (msgErr) return fail(c, "CHAT_SEND_FAILED", msgErr, 400, "Pesan gagal dikirim.");
+    return ok(c, { inquiryId }, undefined, reused ? 200 : 201);
   });
 
   /** Siapkan signed upload URL untuk foto, dokumen, atau Voice Note ke bucket `chat-attachments`. */
@@ -328,7 +371,8 @@ export function chatRoutes() {
       if (prof?.full_name) customerName = String(prof.full_name);
     }
 
-    let msgQuery = sb
+    const reader = c.get("supabaseFactory").admin() ?? sb;
+    let msgQuery = reader
       .from("product_inquiry_messages")
       .select(
         "id, inquiry_id, sender_id, sender_role, body, attachment, reply_to_id, reactions, is_system, edited_at, deleted_at, created_at",
@@ -402,12 +446,26 @@ export function chatRoutes() {
       senderRole = "seller";
     }
 
-    const { data: inserted, error } = await sb
+    const writer = c.get("supabaseFactory").admin() ?? sb;
+    if (body.data.replyToId) {
+      const { data: replyTarget } = await writer
+        .from("product_inquiry_messages")
+        .select("id")
+        .eq("id", body.data.replyToId)
+        .eq("inquiry_id", id)
+        .maybeSingle();
+      if (!replyTarget) {
+        return fail(c, "INVALID_REPLY_TARGET", "Pesan yang dibalas tidak ditemukan di percakapan ini.", 400);
+      }
+    }
+
+    const { data: inserted, error } = await writer
       .from("product_inquiry_messages")
       .insert({
         inquiry_id: id,
         sender_id: userId,
         sender_role: senderRole,
+        is_system: false,
         body: body.data.body,
         attachment: body.data.attachment ?? null,
         reply_to_id: body.data.replyToId ?? null,
@@ -417,7 +475,9 @@ export function chatRoutes() {
       )
       .single();
 
-    if (error || !inserted) return fail(c, "CHAT_SEND_FAILED", error?.message ?? "Pesan gagal dikirim.", 400);
+    if (error || !inserted) {
+      return fail(c, "CHAT_SEND_FAILED", error, 400, "Pesan gagal dikirim.");
+    }
 
     return ok(
       c,
@@ -505,16 +565,17 @@ export function chatRoutes() {
     if (!body.ok) return body.response;
 
     const sb = c.get("sb");
+    const writer = c.get("supabaseFactory").admin() ?? sb;
     const storeRes = await sb.rpc("my_store_id");
     if (!storeRes.data) return fail(c, "FORBIDDEN", "FORBIDDEN", 403);
 
-    const { error } = await sb
+    const { error } = await writer
       .from("product_inquiries")
       .update({ status: body.data.status })
       .eq("id", id)
       .eq("store_id", storeRes.data);
 
-    if (error) return fail(c, "CHAT_STATUS_FAILED", error.message, 400);
+    if (error) return fail(c, "CHAT_STATUS_FAILED", error, 400, "Status chat gagal diperbarui.");
     return ok(c, { status: body.data.status });
   });
 

@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AlertTriangle, CheckCircle2, Clock, Info, Loader2, XCircle } from "lucide-react-native";
 import { statusLabel, statusTone, type StatusTone } from "@ebrystore/shared";
-import { RADIUS } from "../theme/tokens";
+import { FONTS, RADIUS } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeProvider";
 
 export function StatusPill({
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   text: {
+    fontFamily: FONTS.bodySemi,
     fontSize: 11.5,
-    fontWeight: "600",
   },
 });

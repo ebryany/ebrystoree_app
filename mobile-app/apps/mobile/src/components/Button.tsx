@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { RADIUS, SPACING } from "../theme/tokens";
+import { FONTS, RADIUS, SPACING } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeProvider";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
@@ -19,6 +19,7 @@ export function Button({
   disabled = false,
   loading = false,
   icon,
+  trailingIcon,
   style,
 }: {
   label: string;
@@ -27,6 +28,7 @@ export function Button({
   disabled?: boolean;
   loading?: boolean;
   icon?: React.ReactNode;
+  trailingIcon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
@@ -64,6 +66,7 @@ export function Button({
           <Text style={[styles.label, { color: palette.fg }]} numberOfLines={1}>
             {label}
           </Text>
+          {trailingIcon}
         </>
       )}
     </Pressable>
@@ -82,7 +85,7 @@ const styles = StyleSheet.create({
     gap: SPACING.tight,
   },
   label: {
+    fontFamily: FONTS.bodySemi,
     fontSize: 14,
-    fontWeight: "600",
   },
 });
