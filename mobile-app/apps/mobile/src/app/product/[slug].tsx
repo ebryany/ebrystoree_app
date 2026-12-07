@@ -38,7 +38,13 @@ import { useCartStore } from "../../store/cartStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { openQuickCheckout } from "../../components/QuickCheckoutSheet";
 import { CardSkeleton, ErrorState } from "../../components/States";
-import { appAlert } from "../../components/FeedbackHost";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  flashCheckPill,
+  startActionPill,
+} from "../../components/FeedbackHost";
 
 function formatFullDateId(daysFromNow: number): string {
   const d = new Date();
@@ -125,14 +131,23 @@ export default function ProductDetailScreen() {
         return null;
       }
       if (!p?.id) return null;
-      return apiRequest<{ liked: boolean; likes: number }>(`/v1/catalog/products/${p.id}/like`, {
-        method: "POST",
-      });
+      const pillId = startActionPill("Menyimpan favorit...");
+      try {
+        const res = await apiRequest<{ liked: boolean; likes: number }>(
+          `/v1/catalog/products/${p.id}/like`,
+          { method: "POST" },
+        );
+        return { ...res.data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
     onSuccess: (res) => {
-      if (res) void queryClient.invalidateQueries({ queryKey: ["product-detail", slug] });
+      if (!res) return;
+      completeActionPill(res.pillId, res.liked ? "Disukai" : "Batal menyukai");
+      void queryClient.invalidateQueries({ queryKey: ["product-detail", slug] });
     },
-    onError: (err) => appAlert("Gagal memperbarui suka", toSafeUiErrorMessage(err)),
   });
 
   const startChatMut = useMutation({
@@ -190,10 +205,11 @@ export default function ProductDetailScreen() {
       storeName: p.storeName,
       storeSlug: p.storeSlug,
     });
-    appAlert("Ditambahkan ke keranjang", `${p.name} tersimpan di keranjang belanja.`, [
-      { text: "Lanjut", style: "cancel" },
-      { text: "Lihat Keranjang", onPress: () => router.push("/cart") },
-    ]);
+    flashCheckPill("Masuk keranjang", {
+      loadingLabel: "Menambahkan ke keranjang...",
+      actionLabel: "Lihat",
+      onAction: () => router.push("/cart"),
+    });
   }
 
   const downloadLimit = Number(p?.downloadLimit ?? 5);

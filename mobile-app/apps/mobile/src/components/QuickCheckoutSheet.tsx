@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -13,8 +15,10 @@ import {
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
 import { create } from "zustand";
 import {
+  BadgeCheck,
   Briefcase,
   Check,
   Minus,
@@ -26,6 +30,7 @@ import {
   Store,
   Wallet,
   X,
+  Zap,
 } from "lucide-react-native";
 import {
   formatIDR,
@@ -38,9 +43,14 @@ import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { useSessionStore } from "../store/sessionStore";
 import { useCartStore } from "../store/cartStore";
-import { Button } from "./Button";
 import { openTopupSheet } from "./TopupBottomSheet";
-import { appAlert } from "./FeedbackHost";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  flashCheckPill,
+  startActionPill,
+} from "./FeedbackHost";
 
 export type QuickCheckoutTarget =
   | {
@@ -87,9 +97,10 @@ export function openQuickCheckout(target: QuickCheckoutTarget): void {
 }
 
 /**
- * Host Bottom-Sheet Quick Checkout native React Native:
- * Memungkinkan pembeli memilih varian, jumlah, brief jasa, lalu membayar instan
- * memakai Saldo MyPay atau QRIS tanpa meninggalkan posisi gulir di Katalog atau Teras.
+ * Host Bottom-Sheet Checkout native (selaras 1:1 dengan alur checkout Website):
+ * 1. Konfirmasi item, variasi, jumlah, catatan/brief, & toggle Pakai Saldo MyPay (penuh atau parsial)
+ * 2. Pembayaran (langsung lunas via MyPay -> Struk + Checklist, atau QRIS/Transfer di detail pesanan)
+ * 3. Struk Digital Resmi & Akses Produk.
  */
 export function QuickCheckoutSheetHost() {
   const target = useQuickCheckoutStore((s) => s.target);
@@ -100,6 +111,7 @@ export function QuickCheckoutSheetHost() {
       visible={Boolean(target)}
       transparent
       animationType="slide"
+      statusBarTranslucent
       onRequestClose={close}
     >
       <KeyboardAvoidingView
@@ -107,7 +119,7 @@ export function QuickCheckoutSheetHost() {
         style={styles.overlay}
       >
         <Pressable
-          accessibilityLabel="Tutup panel beli cepat"
+          accessibilityLabel="Tutup panel checkout"
           onPress={close}
           style={styles.backdrop}
         />
@@ -135,6 +147,7 @@ function QuickCheckoutBody({
   const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
   const addItem = useCartStore((s) => s.addItem);
+  const removeItem = useCartStore((s) => s.removeItem);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     target.kind === "product" ? (target.initialVariantId ?? null) : null,
@@ -148,6 +161,7 @@ function QuickCheckoutBody({
 
   const isProduct = target.kind === "product";
   const balance = bootstrap?.wallet.creditBalance ?? 0;
+  const [useCredit, setUseCredit] = useState(() => Boolean(userId) && balance > 0);
 
   const paymentMethodsQ = useQuery({
     queryKey: ["payment-methods"],
@@ -224,10 +238,13 @@ function QuickCheckoutBody({
     ? unitPricing.effectivePrice * quantity
     : Number(serviceQuoteQ.data?.total ?? serviceQ.data?.price ?? target.price);
 
-  const canPayWithMyPay = balance >= estimatedTotal && estimatedTotal > 0;
+  const creditWillApply = Boolean(userId) && useCredit && balance > 0;
+  const estimatedCreditUsed = creditWillApply ? Math.min(balance, estimatedTotal) : 0;
+  const estimatedRemaining = Math.max(0, estimatedTotal - estimatedCreditUsed);
+  const creditCoversAll = creditWillApply && estimatedRemaining === 0 && estimatedTotal > 0;
 
   const checkoutMut = useMutation({
-    mutationFn: async (payMode: "mypay" | "qris") => {
+    mutationFn: async () => {
       if (!userId) {
         onClose();
         router.push("/(auth)/login");
@@ -235,82 +252,98 @@ function QuickCheckoutBody({
       }
 
       const idempotencyKey = `qco-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+      const pillId = startActionPill(
+        creditCoversAll ? "Memproses pembayaran Saldo MyPay..." : "Membuat pesanan...",
+      );
 
-      if (isProduct) {
-        const created = (
-          await apiRequest<{ order_id: string }>("/v1/orders/checkout", {
+      try {
+        if (isProduct) {
+          const created = (
+            await apiRequest<{ order_id: string }>("/v1/orders/checkout", {
+              method: "POST",
+              body: {
+                productId: target.id,
+                variantId: activeVariant?.id ?? null,
+                quantity,
+                idempotencyKey,
+                note: buyerNote.trim() ? buyerNote.trim() : undefined,
+              },
+            })
+          ).data;
+
+          // Bersihkan item yang sama dari keranjang persis seperti Website (`removeFromCart`)
+          removeItem(`${target.id}::${activeVariant?.id ?? "base"}`);
+
+          let settled = false;
+          if (creditWillApply) {
+            const payRes = (
+              await apiRequest<{ settled?: boolean; amount_due?: number }>("/v1/orders/pay-credit", {
+                method: "POST",
+                body: { orderId: created.order_id },
+              })
+            ).data;
+            settled = Boolean(payRes?.settled) || Number(payRes?.amount_due ?? 1) === 0;
+          }
+
+          return { kind: "product" as const, orderId: created.order_id, settled, pillId };
+        }
+
+        const cleanReq = requirements.trim();
+        if (cleanReq.length < 10) {
+          throw new Error("Tuliskan kebutuhan pengerjaan minimal 10 karakter.");
+        }
+        if (!agreementAccepted) {
+          throw new Error("Centang persetujuan ruang lingkup & ketentuan jasa terlebih dahulu.");
+        }
+
+        const quote = serviceQuoteQ.data;
+        const expectedVersion = Number(quote?.version ?? serviceQ.data?.version ?? 1);
+        const expectedTotal = Number(quote?.total ?? serviceQ.data?.price ?? target.price);
+
+        const createdSvc = (
+          await apiRequest<{ order_id: string }>("/v1/orders/service-checkout", {
             method: "POST",
             body: {
-              productId: target.id,
-              variantId: activeVariant?.id ?? null,
-              quantity,
+              serviceId: target.id,
               idempotencyKey,
-              note: buyerNote.trim() ? buyerNote.trim() : undefined,
+              expectedVersion,
+              expectedTotal,
+              requirements: cleanReq,
+              agreementAccepted: true,
             },
           })
         ).data;
 
-        if (payMode === "mypay") {
-          await apiRequest("/v1/orders/pay-credit", {
-            method: "POST",
-            body: { orderId: created.order_id },
-          });
+        let settled = false;
+        if (creditWillApply) {
+          const payRes = (
+            await apiRequest<{ settled?: boolean; amount_due?: number }>("/v1/orders/pay-credit", {
+              method: "POST",
+              body: { orderId: createdSvc.order_id },
+            })
+          ).data;
+          settled = Boolean(payRes?.settled) || Number(payRes?.amount_due ?? 1) === 0;
         }
-        return { kind: "product" as const, orderId: created.order_id, payMode };
+        return { kind: "service" as const, orderId: createdSvc.order_id, settled, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
       }
-
-      const cleanReq = requirements.trim();
-      if (cleanReq.length < 10) {
-        throw new Error("Tuliskan kebutuhan pengerjaan minimal 10 karakter.");
-      }
-      if (!agreementAccepted) {
-        throw new Error("Centang persetujuan ruang lingkup & ketentuan jasa terlebih dahulu.");
-      }
-
-      const quote = serviceQuoteQ.data;
-      const expectedVersion = Number(quote?.version ?? serviceQ.data?.version ?? 1);
-      const expectedTotal = Number(quote?.total ?? serviceQ.data?.price ?? target.price);
-
-      const createdSvc = (
-        await apiRequest<{ order_id: string }>("/v1/orders/service-checkout", {
-          method: "POST",
-          body: {
-            serviceId: target.id,
-            idempotencyKey,
-            expectedVersion,
-            expectedTotal,
-            requirements: cleanReq,
-            agreementAccepted: true,
-          },
-        })
-      ).data;
-
-      if (payMode === "mypay") {
-        await apiRequest("/v1/orders/pay-credit", {
-          method: "POST",
-          body: { orderId: createdSvc.order_id },
-        });
-      }
-      return { kind: "service" as const, orderId: createdSvc.order_id, payMode };
     },
     onSuccess: (res) => {
       if (!res) return;
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-service-orders"] });
+      completeActionPill(
+        res.pillId,
+        res.settled ? "Pembayaran berhasil" : "Pesanan dibuat · lanjut bayar",
+      );
       onClose();
-      if (res.kind === "service") {
-        router.push(
-          res.payMode === "qris"
-            ? `/order/${res.orderId}${qrisAvailable ? "?autostartQris=1" : ""}`
-            : `/service-order/${res.orderId}`,
-        );
+      if (res.settled) {
+        router.push(`/order/${res.orderId}?justPaid=1` as never);
       } else {
-        router.push(
-          res.payMode === "qris"
-            ? `/order/${res.orderId}${qrisAvailable ? "?autostartQris=1" : ""}`
-            : `/order/${res.orderId}`,
-        );
+        router.push(`/order/${res.orderId}${qrisAvailable ? "?autostartQris=1" : ""}` as never);
       }
     },
     onError: (err) => {
@@ -327,9 +360,7 @@ function QuickCheckoutBody({
             },
           },
         ]);
-        return;
       }
-      appAlert("Checkout belum berhasil", msg);
     },
   });
 
@@ -350,10 +381,11 @@ function QuickCheckoutBody({
       storeSlug: productQ.data?.storeSlug ?? target.storeSlug ?? null,
     });
     onClose();
-    appAlert("Masuk Keranjang", `${target.name} ditambahkan ke keranjang belanja.`, [
-      { text: "Lanjut Belanja", style: "cancel" },
-      { text: "Lihat Keranjang", onPress: () => router.push("/cart") },
-    ]);
+    flashCheckPill("Masuk keranjang", {
+      loadingLabel: "Menambahkan ke keranjang...",
+      actionLabel: "Lihat",
+      onAction: () => router.push("/cart"),
+    });
   }
 
   const thumbUrl = isProduct
@@ -370,45 +402,51 @@ function QuickCheckoutBody({
         <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
       </View>
 
+      {/* Header + 3-Tahap Checkout ala Website */}
       <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
-        <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
-          {isProduct ? "Beli Cepat" : "Pesan Jasa Ber-Escrow"}
-        </Text>
+        <View style={{ gap: 2, flex: 1 }}>
+          <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
+            {isProduct ? "Checkout Produk Digital" : "Checkout Jasa Ber-Escrow"}
+          </Text>
+          <View style={styles.stepRow}>
+            <Text style={[styles.stepActive, { color: colors.foreground }]}>1. Konfirmasi</Text>
+            <Text style={{ color: colors.border, fontSize: 11 }}>·</Text>
+            <Text style={[styles.stepMuted, { color: colors.mutedForeground }]}>2. Pembayaran</Text>
+            <Text style={{ color: colors.border, fontSize: 11 }}>·</Text>
+            <Text style={[styles.stepMuted, { color: colors.mutedForeground }]}>3. Struk & Akses</Text>
+          </View>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Tutup"
           onPress={onClose}
-          style={styles.closeBtn}
+          style={[styles.closeBtn, { backgroundColor: colors.surface }]}
         >
-          <X size={20} color={colors.mutedForeground} />
+          <X size={17} color={colors.foreground} />
         </Pressable>
       </View>
 
       <ScrollView
-        style={{ maxHeight: 440 }}
+        style={{ maxHeight: 480 }}
         contentContainerStyle={styles.sheetContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         {/* Ringkasan Item */}
-        <View style={styles.itemSummary}>
-          <View
-            style={[
-              styles.thumbBox,
-              { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
-            ]}
-          >
+        <View style={[styles.itemCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.thumbBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {thumbUrl ? (
               <Image source={{ uri: thumbUrl }} style={styles.thumbImg} contentFit="cover" />
             ) : isProduct ? (
-              <Package size={22} color={colors.primary} />
+              <Package size={22} color={colors.mutedForeground} />
             ) : (
-              <Briefcase size={22} color={colors.primary} />
+              <Briefcase size={22} color={colors.mutedForeground} />
             )}
           </View>
           <View style={{ flex: 1, gap: 3 }}>
             <View style={styles.storeRow}>
-              <Store size={12} color={colors.primary} />
-              <Text style={[styles.storeText, { color: colors.primary }]} numberOfLines={1}>
+              <Store size={11.5} color={colors.mutedForeground} />
+              <Text style={[styles.storeText, { color: colors.mutedForeground }]} numberOfLines={1}>
                 {storeName}
               </Text>
             </View>
@@ -416,16 +454,24 @@ function QuickCheckoutBody({
               {target.name}
             </Text>
             <View style={styles.priceRow}>
-              <Text style={[styles.priceMain, TYPOGRAPHY.tabular, { color: colors.price }]}>
+              <Text style={[styles.priceMain, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
                 {formatIDR(unitPricing.effectivePrice)}
               </Text>
               {unitPricing.hasDiscount ? (
-                <Text
-                  style={[styles.priceOrig, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
-                >
+                <Text style={[styles.priceOrig, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
                   {formatIDR(unitPricing.originalPrice)}
                 </Text>
               ) : null}
+            </View>
+            <View style={styles.deliveryTagRow}>
+              <Zap size={11} color="#16A34A" />
+              <Text style={styles.deliveryTagText}>
+                {!isProduct
+                  ? "Dilindungi Escrow Rekber"
+                  : isSupplier
+                    ? "Diproses otomatis setelah bayar"
+                    : "Akses instan setelah bayar"}
+              </Text>
             </View>
           </View>
         </View>
@@ -441,20 +487,23 @@ function QuickCheckoutBody({
                 return (
                   <Pressable
                     key={v.id}
-                    onPress={() => setSelectedVariantId(v.id)}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setSelectedVariantId(v.id);
+                    }}
                     style={[
                       styles.variantChip,
                       {
-                        backgroundColor: active ? colors.surfaceSelected : colors.surface,
+                        backgroundColor: active ? colors.primary : colors.surface,
                         borderColor: active ? colors.primary : colors.border,
                       },
                     ]}
                   >
                     <Text
                       style={{
-                        fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
-                        fontSize: 13,
-                        color: active ? colors.primary : colors.foreground,
+                        fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
+                        fontSize: 12.5,
+                        color: active ? colors.primaryForeground : colors.foreground,
                       }}
                     >
                       {v.name}
@@ -465,7 +514,8 @@ function QuickCheckoutBody({
                         {
                           fontFamily: FONTS.body,
                           fontSize: 11.5,
-                          color: colors.mutedForeground,
+                          color: active ? colors.primaryForeground : colors.mutedForeground,
+                          opacity: active ? 0.85 : 1,
                         },
                       ]}
                     >
@@ -478,61 +528,69 @@ function QuickCheckoutBody({
           </View>
         ) : null}
 
-        {/* Stepper Jumlah Pembelian atau Info Stok Kode */}
+        {/* Stepper Jumlah Pembelian */}
         {isProduct ? (
           <View style={[styles.qtyBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Jumlah unit</Text>
-              {maxQty === 1 ? (
-                <Text style={[styles.qtyHint, { color: colors.mutedForeground }]}>
-                  Produk kode/file unik dibatasi 1 unit per pesanan
-                </Text>
-              ) : null}
+              <Text style={[styles.qtyHint, { color: colors.mutedForeground }]}>
+                {maxQty === 1
+                  ? "Produk kode/file unik dibatasi 1 unit per pesanan"
+                  : "Maksimal 10 unit per pesanan"}
+              </Text>
             </View>
             <View style={styles.stepper}>
               <Pressable
                 disabled={quantity <= 1}
-                onPress={() => setQuantity((q) => Math.max(1, q - 1))}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setQuantity((q) => Math.max(1, q - 1));
+                }}
                 style={[
                   styles.stepBtn,
                   {
                     backgroundColor: colors.card,
                     borderColor: colors.border,
-                    opacity: quantity <= 1 ? 0.45 : 1,
+                    opacity: quantity <= 1 ? 0.4 : 1,
                   },
                 ]}
               >
-                <Minus size={15} color={colors.foreground} />
+                <Minus size={14} color={colors.foreground} />
               </Pressable>
               <Text style={[styles.qtyValue, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
                 {quantity}
               </Text>
               <Pressable
                 disabled={quantity >= maxQty}
-                onPress={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setQuantity((q) => Math.min(maxQty, q + 1));
+                }}
                 style={[
                   styles.stepBtn,
                   {
                     backgroundColor: colors.card,
                     borderColor: colors.border,
-                    opacity: quantity >= maxQty ? 0.45 : 1,
+                    opacity: quantity >= maxQty ? 0.4 : 1,
                   },
                 ]}
               >
-                <Plus size={15} color={colors.foreground} />
+                <Plus size={14} color={colors.foreground} />
               </Pressable>
             </View>
           </View>
         ) : null}
 
+        {/* Catatan / Brief Jasa */}
         {isProduct ? (
           <View style={styles.fieldGroup}>
             <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-              Catatan pesanan (opsional)
+              Catatan untuk penjual (opsional)
             </Text>
             <TextInput
               value={buyerNote}
               onChangeText={setBuyerNote}
+              maxLength={500}
               placeholder="Contoh: email akun atau catatan tambahan..."
               placeholderTextColor={colors.mutedForeground}
               style={[
@@ -546,14 +604,13 @@ function QuickCheckoutBody({
             />
           </View>
         ) : (
-          /* Form Kebutuhan & Persetujuan Jasa */
           <>
-            <View style={[styles.escrowNote, { backgroundColor: colors.surfaceSelected, borderColor: colors.border }]}>
-              <ShieldCheck size={16} color={colors.primary} />
+            <View style={[styles.escrowNote, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <ShieldCheck size={16} color={colors.foreground} />
               <Text style={[styles.escrowText, { color: colors.foreground }]}>
                 Estimasi {serviceQ.data?.durationDays ?? target.durationDays ?? 3} hari kerja ·{" "}
-                {serviceQ.data?.revisionLimit ?? target.revisionLimit ?? 1}x revisi · Dana ditahan
-                Rekber hingga hasil Anda terima.
+                {serviceQ.data?.revisionLimit ?? target.revisionLimit ?? 1}x revisi · Dana aman di
+                Rekber hingga hasil diterima.
               </Text>
             </View>
 
@@ -565,7 +622,7 @@ function QuickCheckoutBody({
                 value={requirements}
                 onChangeText={setRequirements}
                 multiline
-                placeholder="Jelaskan detail pekerjaan, referensi, atau target hasil (minimal 10 karakter)..."
+                placeholder="Jelaskan detail pekerjaan, referensi, atau target hasil (min. 10 karakter)..."
                 placeholderTextColor={colors.mutedForeground}
                 style={[
                   styles.textArea,
@@ -578,10 +635,7 @@ function QuickCheckoutBody({
               />
             </View>
 
-            <Pressable
-              onPress={() => setAgreementAccepted((v) => !v)}
-              style={styles.agreeRow}
-            >
+            <Pressable onPress={() => setAgreementAccepted((v) => !v)} style={styles.agreeRow}>
               <View
                 style={[
                   styles.checkbox,
@@ -600,54 +654,104 @@ function QuickCheckoutBody({
           </>
         )}
 
-        {/* Kartu Saldo MyPay */}
+        {/* Opsi Pakai Saldo MyPay (1:1 Website CreditUseOption: Penuh atau Parsial) */}
         {userId ? (
           <View
             style={[
-              styles.walletBox,
+              styles.walletCard,
               {
-                backgroundColor: canPayWithMyPay ? colors.surfaceSelected : colors.surface,
-                borderColor: canPayWithMyPay ? colors.primary : colors.border,
+                backgroundColor: colors.surface,
+                borderColor: creditWillApply ? colors.foreground : colors.border,
               },
             ]}
           >
-            <View style={styles.walletLeft}>
-              <Wallet size={17} color={colors.primary} />
-              <View>
-                <Text style={[styles.walletLabel, { color: colors.mutedForeground }]}>
-                  Saldo MyPay tersedia
+            <View style={styles.walletTop}>
+              <View style={[styles.walletIconBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Wallet size={16} color={colors.foreground} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={[styles.walletTitle, { color: colors.foreground }]}>
+                  Pakai Saldo MyPay
                 </Text>
-                <Text style={[styles.walletAmount, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                  {formatIDR(balance)}
+                <Text style={[styles.walletSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
+                  Tersedia {formatIDR(balance)}
+                  {balance > 0 && creditWillApply
+                    ? creditCoversAll
+                      ? " · melunasi penuh"
+                      : ` · potong ${formatIDR(estimatedCreditUsed)}`
+                    : ""}
                 </Text>
               </View>
+              {balance > 0 ? (
+                <Switch
+                  value={useCredit}
+                  onValueChange={(v) => {
+                    void Haptics.selectionAsync();
+                    setUseCredit(v);
+                  }}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                  thumbColor={colors.card}
+                />
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    openTopupSheet();
+                  }}
+                  style={[styles.topupMiniBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Text style={[styles.topupMiniText, { color: colors.primaryForeground }]}>
+                    + Isi Saldo
+                  </Text>
+                </Pressable>
+              )}
             </View>
-            {!canPayWithMyPay ? (
-              <Pressable
-                onPress={() => {
-                  onClose();
-                  openTopupSheet();
-                }}
-                style={[styles.topupMiniBtn, { backgroundColor: colors.primary }]}
-              >
-                <Text style={[styles.topupMiniText, { color: colors.primaryForeground }]}>
-                  + Isi Saldo
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
         ) : null}
-      </ScrollView>
 
-      {/* Footer Aksi Pembayaran */}
-      <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.card }]}>
-        <View style={styles.totalRow}>
-          <Text style={[styles.totalLabel, { color: colors.mutedForeground }]}>Estimasi total</Text>
-          <Text style={[styles.totalValue, TYPOGRAPHY.tabular, { color: colors.price }]}>
-            {formatIDR(estimatedTotal)}
-          </Text>
+        {/* Ringkasan Pesanan (1:1 Website) */}
+        <View style={[styles.summaryBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.sumRow}>
+            <Text style={[styles.sumKey, { color: colors.mutedForeground }]}>
+              Harga satuan x {quantity}
+            </Text>
+            <Text style={[styles.sumVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
+              {formatIDR(estimatedTotal)}
+            </Text>
+          </View>
+          {creditWillApply && estimatedCreditUsed > 0 ? (
+            <View style={styles.sumRow}>
+              <Text style={[styles.sumKey, { color: "#16A34A" }]}>Potongan Saldo MyPay</Text>
+              <Text style={[styles.sumVal, TYPOGRAPHY.tabular, { color: "#16A34A" }]}>
+                -{formatIDR(estimatedCreditUsed)}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.sumRow}>
+            <Text style={[styles.sumKey, { color: colors.mutedForeground }]}>Biaya layanan</Text>
+            <Text style={[styles.sumKey, { color: colors.mutedForeground }]}>Dihitung server</Text>
+          </View>
+          <View style={[styles.sumDivider, { backgroundColor: colors.border }]} />
+          <View style={styles.sumRow}>
+            <Text style={[styles.sumTotalKey, { color: colors.foreground }]}>
+              {creditCoversAll ? "Dibayar via MyPay" : "Perkiraan bayar"}
+            </Text>
+            <Text style={[styles.sumTotalVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
+              {formatIDR(creditCoversAll ? estimatedTotal : estimatedRemaining)}
+            </Text>
+          </View>
         </View>
 
+        <View style={styles.trustRow}>
+          <BadgeCheck size={13} color={colors.mutedForeground} />
+          <Text style={[styles.trustText, { color: colors.mutedForeground }]}>
+            Harga final & stok diverifikasi server · Struk digital resmi otomatis diterbitkan.
+          </Text>
+        </View>
+      </ScrollView>
+
+      {/* Footer Aksi */}
+      <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.card }]}>
         <View style={styles.actionRow}>
           {isProduct ? (
             <Pressable
@@ -668,38 +772,43 @@ function QuickCheckoutBody({
             </Pressable>
           ) : null}
 
-          <Button
-            label={qrisAvailable ? "QRIS" : "Bayar"}
-            variant="outline"
-            icon={<QrCode size={16} color={colors.foreground} />}
-            disabled={productSoldOut}
-            loading={checkoutMut.isPending}
-            onPress={() => checkoutMut.mutate("qris")}
-            style={{ flex: 1, borderRadius: RADIUS.panel }}
-          />
-
-          <Button
-            label={
-              productSoldOut
-                ? isSupplier
-                  ? "Belum bisa dipesan"
-                  : "Stok habis"
-                : !userId
-                  ? "Masuk & Beli"
-                  : canPayWithMyPay
-                    ? "Bayar MyPay"
-                    : "Checkout"
-            }
-            icon={
-              !productSoldOut && userId && canPayWithMyPay ? (
-                <Wallet size={16} color={colors.primaryForeground} />
-              ) : undefined
-            }
-            disabled={productSoldOut}
-            loading={checkoutMut.isPending}
-            onPress={() => checkoutMut.mutate(userId && canPayWithMyPay ? "mypay" : "qris")}
-            style={{ flex: 1.35, borderRadius: RADIUS.panel }}
-          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={productSoldOut || checkoutMut.isPending}
+            onPress={() => checkoutMut.mutate()}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              {
+                backgroundColor: colors.primary,
+                opacity: productSoldOut || checkoutMut.isPending ? 0.45 : pressed ? 0.88 : 1,
+              },
+            ]}
+          >
+            {checkoutMut.isPending ? (
+              <ActivityIndicator size="small" color={colors.primaryForeground} />
+            ) : (
+              <>
+                {!productSoldOut && userId ? (
+                  creditCoversAll ? (
+                    <Wallet size={16} color={colors.primaryForeground} />
+                  ) : (
+                    <QrCode size={16} color={colors.primaryForeground} />
+                  )
+                ) : null}
+                <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
+                  {productSoldOut
+                    ? isSupplier
+                      ? "Belum bisa dipesan"
+                      : "Stok habis"
+                    : !userId
+                      ? "Masuk & Checkout"
+                      : creditCoversAll
+                        ? `Bayar Instan · ${formatIDR(estimatedTotal)}`
+                        : `Lanjut Pembayaran · ${formatIDR(estimatedRemaining)}`}
+                </Text>
+              </>
+            )}
+          </Pressable>
         </View>
       </View>
     </View>
@@ -707,189 +816,129 @@ function QuickCheckoutBody({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
+  overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(5, 12, 14, 0.52)",
+    backgroundColor: "rgba(0, 0, 0, 0.56)",
   },
   sheet: {
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: 1,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
-  handleWrap: {
-    alignItems: "center",
-    paddingTop: 10,
-    paddingBottom: 4,
-  },
-  handleBar: {
-    width: 40,
-    height: 4,
-    borderRadius: RADIUS.full,
-  },
+  handleWrap: { alignItems: "center", paddingTop: 10, paddingBottom: 4 },
+  handleBar: { width: 38, height: 4, borderRadius: 99 },
   sheetHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 18,
+    paddingHorizontal: SPACING.block,
+    paddingTop: 6,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
-  sheetTitle: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 18,
-  },
+  sheetTitle: { fontFamily: FONTS.displayBold, fontSize: 16.5, letterSpacing: -0.2 },
+  stepRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  stepActive: { fontFamily: FONTS.bodyBold, fontSize: 11.5 },
+  stepMuted: { fontFamily: FONTS.bodyMedium, fontSize: 11.5 },
   closeBtn: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
   },
   sheetContent: {
-    padding: 18,
+    padding: SPACING.block,
     gap: 14,
+    paddingBottom: 20,
   },
-  itemSummary: {
+  itemCard: {
     flexDirection: "row",
     gap: 12,
-    alignItems: "center",
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   thumbBox: {
-    width: 64,
-    height: 64,
-    borderRadius: RADIUS.panel,
-    borderWidth: 1,
-    overflow: "hidden",
+    width: 66,
+    height: 66,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  thumbImg: {
-    width: "100%",
-    height: "100%",
-  },
-  storeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  storeText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
-  },
-  itemName: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 15,
-    lineHeight: 20,
-  },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 8,
-  },
-  priceMain: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 17,
-  },
-  priceOrig: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    textDecorationLine: "line-through",
-  },
-  fieldGroup: {
-    gap: 6,
-  },
-  fieldLabel: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13,
-  },
-  variantGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
+  thumbImg: { width: "100%", height: "100%" },
+  storeRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  storeText: { fontFamily: FONTS.bodyMedium, fontSize: 11.5 },
+  itemName: { fontFamily: FONTS.displayBold, fontSize: 14.5, lineHeight: 19.5 },
+  priceRow: { flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 1 },
+  priceMain: { fontFamily: FONTS.displayBold, fontSize: 16.5 },
+  priceOrig: { fontFamily: FONTS.body, fontSize: 12, textDecorationLine: "line-through" },
+  deliveryTagRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  deliveryTagText: { fontFamily: FONTS.bodySemi, fontSize: 11.5, color: "#16A34A" },
+  fieldGroup: { gap: 7 },
+  fieldLabel: { fontFamily: FONTS.bodyBold, fontSize: 13 },
+  variantGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   variantChip: {
     borderWidth: 1,
-    borderRadius: RADIUS.panel,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    gap: 2,
+    minWidth: 100,
+    gap: 1,
   },
   qtyBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderWidth: 1,
-    borderRadius: RADIUS.panel,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 12,
-  },
-  qtyHint: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-    marginTop: 2,
-  },
-  stepper: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
+  qtyHint: { fontFamily: FONTS.body, fontSize: 11.5, marginTop: 1 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 8 },
   stepBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
-  qtyValue: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 16,
-    minWidth: 22,
-    textAlign: "center",
-  },
+  qtyValue: { fontFamily: FONTS.bodyBold, fontSize: 15, minWidth: 22, textAlign: "center" },
   input: {
     minHeight: 44,
-    borderWidth: 1,
-    borderRadius: RADIUS.panel,
-    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 13,
     fontFamily: FONTS.body,
-    fontSize: 13.5,
-  },
-  textArea: {
-    minHeight: 92,
-    borderWidth: 1,
-    borderRadius: RADIUS.panel,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: FONTS.body,
-    fontSize: 13.5,
-    textAlignVertical: "top",
+    fontSize: 14,
   },
   escrowNote: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
-    borderWidth: 1,
-    borderRadius: RADIUS.panel,
     padding: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  escrowText: {
-    flex: 1,
+  escrowText: { flex: 1, fontFamily: FONTS.bodyMedium, fontSize: 12.5, lineHeight: 18 },
+  textArea: {
+    minHeight: 88,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     fontFamily: FONTS.body,
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: 14,
+    textAlignVertical: "top",
   },
-  agreeRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    paddingVertical: 2,
-  },
+  agreeRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   checkbox: {
     width: 20,
     height: 20,
@@ -899,74 +948,68 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 1,
   },
-  agreeText: {
-    flex: 1,
-    fontFamily: FONTS.body,
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  walletBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  agreeText: { flex: 1, fontFamily: FONTS.body, fontSize: 12.5, lineHeight: 18 },
+  walletCard: {
+    borderRadius: 14,
     borderWidth: 1,
-    borderRadius: RADIUS.panel,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 11,
   },
-  walletLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  walletLabel: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-  },
-  walletAmount: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 15,
-  },
-  topupMiniBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADIUS.full,
-  },
-  topupMiniText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
-  },
-  footer: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: SPACING.block + 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 10,
-  },
-  totalRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  totalLabel: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 13,
-  },
-  totalValue: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 20,
-  },
-  actionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  cartBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: RADIUS.panel,
-    borderWidth: 1,
+  walletTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  walletIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
+  walletTitle: { fontFamily: FONTS.bodyBold, fontSize: 13.5 },
+  walletSub: { fontFamily: FONTS.body, fontSize: 12 },
+  topupMiniBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+  },
+  topupMiniText: { fontFamily: FONTS.bodyBold, fontSize: 12 },
+  summaryBox: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 13,
+    gap: 7,
+  },
+  sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  sumKey: { fontFamily: FONTS.body, fontSize: 12.5 },
+  sumVal: { fontFamily: FONTS.bodySemi, fontSize: 13 },
+  sumDivider: { height: StyleSheet.hairlineWidth, marginVertical: 2 },
+  sumTotalKey: { fontFamily: FONTS.displayBold, fontSize: 14 },
+  sumTotalVal: { fontFamily: FONTS.displayBold, fontSize: 16.5 },
+  trustRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  trustText: { flex: 1, fontFamily: FONTS.body, fontSize: 11.5, lineHeight: 16 },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACING.block,
+    paddingTop: 12,
+    paddingBottom: 22,
+  },
+  actionRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  cartBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADIUS.full,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  primaryBtnText: { fontFamily: FONTS.bodyBold, fontSize: 14.5 },
 });

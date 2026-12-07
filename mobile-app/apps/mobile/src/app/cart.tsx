@@ -30,7 +30,13 @@ import { PublicBottomNav } from "../components/PublicBottomNav";
 import { openQuickCheckout } from "../components/QuickCheckoutSheet";
 import { openTopupSheet } from "../components/TopupBottomSheet";
 import { Button } from "../components/Button";
-import { appAlert } from "../components/FeedbackHost";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  flashCheckPill,
+  startActionPill,
+} from "../components/FeedbackHost";
 
 /**
  * Porting 1:1 Halaman Keranjang Belanja (`src/routes/keranjang.tsx`):
@@ -89,6 +95,9 @@ export default function CartScreen() {
       let succeeded = 0;
       const failedNames: string[] = [];
       let lastError: unknown = null;
+      const pillId = startActionPill(
+        canPayAllWithBalance ? "Memproses pembayaran Saldo MyPay..." : "Membuat pesanan...",
+      );
 
       for (const item of items) {
         try {
@@ -121,14 +130,19 @@ export default function CartScreen() {
       }
 
       if (succeeded === 0 && lastError) {
+        failActionPill(pillId, toSafeUiErrorMessage(lastError));
         throw lastError;
       }
-      return { count: succeeded, totalAttempted: items.length, failedNames, lastOrderId };
+      return { count: succeeded, totalAttempted: items.length, failedNames, lastOrderId, pillId };
     },
     onSuccess: (res) => {
       if (!res) return;
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+      completeActionPill(
+        res.pillId,
+        canPayAllWithBalance ? "Pembayaran berhasil" : `${res.count} pesanan dibuat`,
+      );
       if (res.failedNames.length > 0) {
         appAlert(
           `${res.count} dari ${res.totalAttempted} item berhasil`,
@@ -138,8 +152,8 @@ export default function CartScreen() {
       if (res.count === 1 && res.lastOrderId && res.failedNames.length === 0) {
         router.replace(
           canPayAllWithBalance
-            ? `/order/${res.lastOrderId}`
-            : `/order/${res.lastOrderId}?autostartQris=1`,
+            ? (`/order/${res.lastOrderId}?justPaid=1` as never)
+            : (`/order/${res.lastOrderId}?autostartQris=1` as never),
         );
       } else {
         router.replace("/(buyer)/orders");
@@ -192,7 +206,14 @@ export default function CartScreen() {
             onPress={() =>
               appAlert("Kosongkan keranjang?", "Semua item di keranjang akan dihapus.", [
                 { text: "Batal", style: "cancel" },
-                { text: "Kosongkan", style: "destructive", onPress: clearCart },
+                {
+                  text: "Kosongkan",
+                  style: "destructive",
+                  onPress: () => {
+                    clearCart();
+                    flashCheckPill("Keranjang dikosongkan", { loadingLabel: "Menghapus..." });
+                  },
+                },
               ])
             }
             style={styles.topActionBtn}
@@ -352,7 +373,10 @@ export default function CartScreen() {
 
                         <Pressable
                           accessibilityLabel={`Hapus ${item.name}`}
-                          onPress={() => removeItem(item.key)}
+                          onPress={() => {
+                            removeItem(item.key);
+                            flashCheckPill("Dihapus dari keranjang", { loadingLabel: "Menghapus..." });
+                          }}
                           style={styles.trashBtn}
                         >
                           <Trash2 size={16} color={colors.mutedForeground} />
@@ -399,10 +423,16 @@ export default function CartScreen() {
                           onPress={() => handleQuickBuySingle(item)}
                           style={[
                             styles.checkoutSingleBtn,
-                            { backgroundColor: colors.card, borderColor: colors.border },
+                            { backgroundColor: colors.primary, borderColor: colors.primary },
                           ]}
                         >
-                          <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
+                          <Text
+                            style={{
+                              fontFamily: FONTS.bodySemi,
+                              fontSize: 12.5,
+                              color: colors.primaryForeground,
+                            }}
+                          >
                             Checkout item
                           </Text>
                         </Pressable>
@@ -411,88 +441,75 @@ export default function CartScreen() {
                   ))}
                 </View>
               ))}
-
-              {/* Ringkasan Belanja */}
-              <View
-                style={[
-                  styles.summaryCard,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={{ fontFamily: FONTS.displayBold, fontSize: 16.5, color: colors.foreground }}>
-                  Ringkasan belanja
-                </Text>
-
-                <View style={styles.sumRow}>
-                  <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: colors.mutedForeground }}>
-                    Subtotal ({totalUnits} item)
-                  </Text>
-                  <Text
-                    style={[
-                      TYPOGRAPHY.tabular,
-                      { fontFamily: FONTS.bodyBold, fontSize: 15, color: colors.price },
-                    ]}
-                  >
-                    {formatIDR(totalAmount)}
-                  </Text>
-                </View>
-
-                {totalSavings > 0 ? (
-                  <View style={styles.sumRow}>
-                    <Text style={{ fontFamily: FONTS.body, fontSize: 12.5, color: colors.success }}>
-                      Potongan diskon
-                    </Text>
-                    <Text
-                      style={[
-                        TYPOGRAPHY.tabular,
-                        { fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.success },
-                      ]}
-                    >
-                      -{formatIDR(totalSavings)}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {userId ? (
-                  <Pressable
-                    onPress={openTopupSheet}
-                    style={[
-                      styles.walletBar,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
-                    <Wallet size={14} color={colors.primary} />
-                    <Text style={{ flex: 1, fontFamily: FONTS.bodyMedium, fontSize: 12.5, color: colors.foreground }}>
-                      Saldo Ebrystore
-                    </Text>
-                    <Text
-                      style={[
-                        TYPOGRAPHY.tabular,
-                        { fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary },
-                      ]}
-                    >
-                      {formatIDR(balance)}
-                    </Text>
-                  </Pressable>
-                ) : null}
-
-                <Button
-                  label={
-                    !userId
-                      ? "Masuk untuk Checkout"
-                      : canPayAllWithBalance
-                        ? `Bayar semua pakai Saldo (${formatIDR(totalAmount)})`
-                        : `Buat pesanan (${items.length} produk)`
-                  }
-                  loading={checkoutAllMut.isPending}
-                  onPress={() => checkoutAllMut.mutate()}
-                  style={{ borderRadius: RADIUS.control }}
-                />
-              </View>
             </View>
           )}
         </View>
       </ScrollView>
+
+      {/* Sticky Bottom Checkout Summary Bar */}
+      {items.length > 0 ? (
+        <View
+          style={[
+            styles.stickySummary,
+            { backgroundColor: colors.card, borderTopColor: colors.border },
+          ]}
+        >
+          {userId ? (
+            <Pressable
+              onPress={openTopupSheet}
+              style={[
+                styles.walletBar,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Wallet size={14} color={colors.foreground} />
+              <Text style={{ flex: 1, fontFamily: FONTS.bodyMedium, fontSize: 12.5, color: colors.foreground }}>
+                Saldo MyPay
+              </Text>
+              <Text
+                style={[
+                  TYPOGRAPHY.tabular,
+                  { fontFamily: FONTS.bodyBold, fontSize: 12.5, color: colors.foreground },
+                ]}
+              >
+                {formatIDR(balance)}
+              </Text>
+              <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 11.5, color: colors.mutedForeground }}>
+                · Top Up
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <View style={styles.stickyBottomRow}>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: colors.mutedForeground }}>
+                Total ({totalUnits} item){totalSavings > 0 ? ` · Hemat ${formatIDR(totalSavings)}` : ""}
+              </Text>
+              <Text
+                style={[
+                  TYPOGRAPHY.tabular,
+                  { fontFamily: FONTS.displayBold, fontSize: 19, color: colors.foreground },
+                ]}
+              >
+                {formatIDR(totalAmount)}
+              </Text>
+            </View>
+
+            <Button
+              label={
+                !userId
+                  ? "Masuk & Beli"
+                  : canPayAllWithBalance
+                    ? "Bayar MyPay"
+                    : `Checkout (${items.length})`
+              }
+              loading={checkoutAllMut.isPending}
+              onPress={() => checkoutAllMut.mutate()}
+              style={{ minHeight: 46, paddingHorizontal: 18, borderRadius: RADIUS.full }}
+            />
+          </View>
+        </View>
+      ) : null}
 
       <PublicBottomNav active="cart" />
     </SafeAreaView>
@@ -658,20 +675,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  summaryCard: {
-    borderRadius: RADIUS.modal,
-    borderWidth: 1,
-    padding: 16,
-    gap: 12,
+  stickySummary: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACING.block,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 10,
   },
-  sumRow: {
+  stickyBottomRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
   },
   walletBar: {
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 11,
     paddingVertical: 8,
     flexDirection: "row",

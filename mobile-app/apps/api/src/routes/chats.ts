@@ -15,6 +15,7 @@ import {
   type ChatThreadSummaryDTO,
 } from "@ebrystore/shared";
 import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 
 const MESSAGE_PAGE_SIZE = 50;
@@ -141,7 +142,8 @@ export function chatRoutes() {
           role === "customer"
             ? String(row.stores?.name ?? row.subject ?? "Toko")
             : String(customerNameMap.get(String(row.user_id)) ?? "Pelanggan"),
-        partnerAvatarUrl: role === "customer" ? ((row.stores?.logo_url as string | null) ?? null) : null,
+        partnerAvatarUrl:
+          role === "customer" ? resolvePublicMediaUrl(row.stores?.logo_url) : null,
         lastMessageBody: (row.last_message_body as string | null) ?? null,
         lastMessageRole: (row.last_message_role as string | null) ?? null,
         lastMessageAt: String(row.last_message_at),

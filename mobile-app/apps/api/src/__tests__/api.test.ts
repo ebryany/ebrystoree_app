@@ -2,6 +2,11 @@ import crypto from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { toSafeUiErrorMessage } from "@ebrystore/shared";
 import { createApp } from "../app.js";
+import {
+  clearAvatarCaches,
+  isOwnedAvatarPath,
+  resolveUserAvatarMap,
+} from "../lib/avatars.js";
 import { decryptSettingSecret } from "../lib/crypto.js";
 import { loadApiEnv } from "../lib/env.js";
 import { clearHotCache } from "../lib/hot-cache.js";
@@ -1007,5 +1012,48 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect(authed.status).toBe(200);
     expect(authed.headers.get("X-Cache")).toBeNull();
     clearHotCache();
+  });
+
+  it("signs private avatars bucket URLs, enforces SEC-004 ownership, and falls back to OAuth/store logo", async () => {
+    clearAvatarCaches();
+    expect(isOwnedAvatarPath("u1/photo_1.png", "u1")).toBe(true);
+    expect(isOwnedAvatarPath("u2/photo_1.png", "u1")).toBe(false);
+    expect(isOwnedAvatarPath("u1/../u2/photo.png", "u1")).toBe(false);
+
+    const mockAdmin = {
+      storage: {
+        from: () => ({
+          createSignedUrls: async (paths: string[]) => ({
+            data: paths.map((p) => ({
+              path: p,
+              signedUrl: `https://storage.supabase.co/sign/avatars/${p}?token=ok`,
+            })),
+          }),
+        }),
+      },
+      auth: {
+        admin: {
+          getUserById: async (uid: string) => ({
+            data:
+              uid === "u2"
+                ? { user: { user_metadata: { picture: "https://lh3.googleusercontent.com/a/u2" } } }
+                : { user: { user_metadata: {} } },
+          }),
+        },
+      },
+    };
+
+    const resolved = await resolveUserAvatarMap(mockAdmin, [
+      { userId: "u1", rawAvatarUrl: "/api/public/avatar/u1/avatar-1.png" },
+      { userId: "u2", rawAvatarUrl: null },
+      { userId: "u3", rawAvatarUrl: "/api/public/avatar/u1/spoofed.png", storeLogoUrl: "/api/public/catalog-image/store-3.webp" },
+      { userId: "u4", rawAvatarUrl: "https://evil-tracker.example/pixel.png" },
+    ]);
+
+    expect(resolved.get("u1")).toBe("https://storage.supabase.co/sign/avatars/u1/avatar-1.png?token=ok");
+    expect(resolved.get("u2")).toBe("https://lh3.googleusercontent.com/a/u2");
+    expect(resolved.get("u3")).toBe("https://app.ebrystore.my.id/api/public/catalog-image/store-3.webp");
+    expect(resolved.get("u4")).toBeNull();
+    clearAvatarCaches();
   });
 });

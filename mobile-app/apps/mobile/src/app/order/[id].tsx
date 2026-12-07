@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -54,9 +54,21 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { StatusPill } from "../../components/StatusPill";
-import { CardSkeleton, ErrorState } from "../../components/States";
+import { ErrorState, ListRowSkeleton } from "../../components/States";
 import { openTopupSheet } from "../../components/TopupBottomSheet";
-import { appAlert, showToast } from "../../components/FeedbackHost";
+import {
+  OrderReceiptCard,
+  OrderReceiptModal,
+  type OrderReceiptData,
+} from "../../components/OrderReceiptModal";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  flashCheckPill,
+  showToast,
+  startActionPill,
+} from "../../components/FeedbackHost";
 
 const ALLOWED_PROOF_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const CANCEL_PRESETS = [
@@ -129,12 +141,21 @@ function statusTitle(status: string): string {
 }
 
 export default function OrderDetailScreen() {
-  const { id, autostartQris } = useLocalSearchParams<{ id: string; autostartQris?: string }>();
+  const { id, autostartQris, justPaid } = useLocalSearchParams<{
+    id: string;
+    autostartQris?: string;
+    justPaid?: string;
+  }>();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const walletBalance = useSessionStore((s) => s.bootstrap?.wallet.creditBalance ?? 0);
+  const buyerName = useSessionStore((s) => s.bootstrap?.user.fullName ?? null);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [receiptCelebrate, setReceiptCelebrate] = useState(false);
+  const prevOrderStatusRef = useRef<string | null>(null);
+  const justPaidHandledRef = useRef(false);
   const [qrisInvoice, setQrisInvoice] = useState<QrisInvoiceDTO | null>(null);
   const [selectedChannel, setSelectedChannel] = useState<"qris" | "manual">("qris");
   const [selectedProvider, setSelectedProvider] = useState<"digitalpedia" | "sennpayy">(
@@ -167,6 +188,7 @@ export default function OrderDetailScreen() {
   const order = orderQ.data?.order;
   const receipt = orderQ.data?.receipt;
   const entitlements = orderQ.data?.entitlements ?? [];
+  const payments = orderQ.data?.payments ?? [];
   const histories = orderQ.data?.histories ?? [];
   const refunds = orderQ.data?.refunds ?? [];
   const store = orderQ.data?.store ?? null;
@@ -180,12 +202,83 @@ export default function OrderDetailScreen() {
   };
 
   const canPay = order?.status === "awaiting_payment";
+  const isPaidOrLater = Boolean(
+    order?.status &&
+      ["paid", "processing", "in_progress", "delivered", "waiting_customer_review", "completed"].includes(
+        String(order.status),
+      ),
+  );
   const amountDue = Number(order?.amount_due ?? order?.total_amount ?? 0);
   const creditUsed = Number(order?.credit_used ?? 0);
   const subtotal = Number(order?.subtotal ?? order?.total_amount ?? 0);
   const discountTotal = Number(order?.discount_total ?? 0);
   const adminFee = Number(order?.admin_fee ?? 0);
   const totalAmount = Number(order?.total_amount ?? order?.total ?? 0);
+
+  const latestPayment = payments[0] ?? null;
+  const receiptTicketData = useMemo<OrderReceiptData | null>(() => {
+    if (!order) return null;
+    return {
+      orderNumber: String(order.order_number ?? ""),
+      status: String(order.status ?? "awaiting_payment"),
+      createdAt: String(order.created_at ?? ""),
+      paidAt: order.paid_at ? String(order.paid_at) : null,
+      subtotal,
+      discountTotal,
+      adminFee,
+      creditUsed,
+      amountDue,
+      total: totalAmount,
+      storeName: store?.name ?? "Ebrystore",
+      buyerName,
+      paymentNumber: latestPayment?.payment_number ? String(latestPayment.payment_number) : null,
+      paymentMethod: latestPayment?.method ? String(latestPayment.method) : null,
+      paymentProvider: latestPayment?.provider ? String(latestPayment.provider) : null,
+      paymentStatus: latestPayment?.status ? String(latestPayment.status) : null,
+      items: (order.order_items ?? []).map((it: any) => ({
+        id: it.id ? String(it.id) : undefined,
+        title: String(it.title ?? it.name_snapshot ?? "Produk"),
+        quantity: Number(it.quantity ?? 1),
+        unitPrice: Number(it.unit_price ?? 0),
+        total: Number(it.total ?? 0),
+      })),
+    };
+  }, [
+    order,
+    subtotal,
+    discountTotal,
+    adminFee,
+    creditUsed,
+    amountDue,
+    totalAmount,
+    store?.name,
+    buyerName,
+    latestPayment?.payment_number,
+    latestPayment?.method,
+    latestPayment?.provider,
+    latestPayment?.status,
+  ]);
+
+  // Buka Struk + Animasi After-Payment Checklist otomatis saat baru selesai bayar (?justPaid=1 atau transisi Realtime)
+  useEffect(() => {
+    const curStatus = order?.status ? String(order.status) : null;
+    if (!curStatus) return;
+
+    if (justPaid === "1" && isPaidOrLater && !justPaidHandledRef.current) {
+      justPaidHandledRef.current = true;
+      setReceiptCelebrate(true);
+      setReceiptModalOpen(true);
+    } else if (
+      prevOrderStatusRef.current &&
+      (prevOrderStatusRef.current === "awaiting_payment" ||
+        prevOrderStatusRef.current === "payment_under_review") &&
+      isPaidOrLater
+    ) {
+      setReceiptCelebrate(true);
+      setReceiptModalOpen(true);
+    }
+    prevOrderStatusRef.current = curStatus;
+  }, [order?.status, isPaidOrLater, justPaid]);
 
   const enabledQrisProviders = useMemo(() => {
     const out: Array<{ key: "digitalpedia" | "sennpayy"; label: string }> = [];
@@ -338,25 +431,38 @@ export default function OrderDetailScreen() {
   }, [checkCooldown]);
 
   const payCreditMut = useMutation({
-    mutationFn: () => apiRequest<any>("/v1/orders/pay-credit", { method: "POST", body: { orderId: id } }),
-    onSuccess: (res) => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const settled = Boolean(res.data?.settled) || Number(res.data?.amount_due ?? 0) === 0;
-      showToast({
-        title: settled ? "Pembayaran lunas" : "Saldo MyPay diterapkan",
-        message: settled
-          ? "Pesanan dibayar penuh memakai Saldo MyPay."
-          : `Sisa tagihan ${formatIDR(Number(res.data?.amount_due ?? 0))} dapat dibayar lewat QRIS.`,
-        kind: "success",
-      });
+    mutationFn: async () => {
+      const pillId = startActionPill("Memproses pembayaran Saldo MyPay...");
+      try {
+        const res = await apiRequest<any>("/v1/orders/pay-credit", {
+          method: "POST",
+          body: { orderId: id },
+        });
+        return { data: res.data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: ({ data, pillId }) => {
+      const settled = Boolean(data?.settled) || Number(data?.amount_due ?? 0) === 0;
+      completeActionPill(
+        pillId,
+        settled
+          ? "Pembayaran lunas"
+          : `Saldo diterapkan · sisa ${formatIDR(Number(data?.amount_due ?? 0))}`,
+      );
       setQrisInvoice(null);
+      if (settled) {
+        setReceiptCelebrate(true);
+        setReceiptModalOpen(true);
+      }
       void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
       void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
-    onError: (err) => appAlert("Pembayaran saldo gagal", toSafeUiErrorMessage(err)),
   });
 
   const switchManualMut = useMutation({
@@ -373,45 +479,44 @@ export default function OrderDetailScreen() {
   });
 
   const checkQrisMut = useMutation({
-    mutationFn: (paymentId: string) =>
-      apiRequest<{ status: string; cooldownSecondsLeft: number }>(`/v1/payments/${paymentId}/check`, {
-        method: "POST",
-      }),
-    onSuccess: (res) => {
-      if (res.data.cooldownSecondsLeft > 0) {
-        setCheckCooldown(res.data.cooldownSecondsLeft);
+    mutationFn: async (paymentId: string) => {
+      const pillId = startActionPill("Memeriksa status pembayaran...");
+      try {
+        const res = await apiRequest<{ status: string; cooldownSecondsLeft: number }>(
+          `/v1/payments/${paymentId}/check`,
+          { method: "POST" },
+        );
+        return { data: res.data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
       }
-      if (res.data.status === "paid") {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        showToast({
-          title: "Pembayaran diterima",
-          message: "Pesanan Anda sudah lunas dan siap diakses.",
-          kind: "success",
-        });
+    },
+    onSuccess: ({ data, pillId }) => {
+      if (data.cooldownSecondsLeft > 0) {
+        setCheckCooldown(data.cooldownSecondsLeft);
+      }
+      if (data.status === "paid") {
+        completeActionPill(pillId, "Pembayaran terkonfirmasi lunas");
+        setReceiptCelebrate(true);
+        setReceiptModalOpen(true);
         void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
         void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
         void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
         void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
         void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
-      } else if (res.data.status === "expired") {
-        showToast({
-          title: "Kode QRIS kedaluwarsa",
-          message: "Buat kode QRIS baru untuk melanjutkan pembayaran.",
-          kind: "info",
-        });
+      } else if (data.status === "expired") {
+        failActionPill(pillId, "Kode QRIS kedaluwarsa, buat kode baru");
         void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
       } else {
-        showToast({
-          title: "Pembayaran belum masuk",
-          message:
-            res.data.cooldownSecondsLeft > 0
-              ? `Coba periksa kembali dalam ${res.data.cooldownSecondsLeft} detik.`
-              : "Scan QRIS terlebih dahulu lalu periksa kembali sebentar lagi.",
-          kind: "info",
-        });
+        failActionPill(
+          pillId,
+          data.cooldownSecondsLeft > 0
+            ? `Belum terdeteksi, cek lagi dalam ${data.cooldownSecondsLeft} dtk`
+            : "Pembayaran belum masuk, coba sebentar lagi",
+        );
       }
     },
-    onError: (err) => appAlert("Cek status gagal", toSafeUiErrorMessage(err)),
   });
 
   const uploadManualProofMut = useMutation({
@@ -501,22 +606,22 @@ export default function OrderDetailScreen() {
 
   const revealCodeMut = useMutation({
     mutationFn: async (entitlementId: string) => {
-      const res = await apiRequest<{ code: string }>(`/v1/orders/entitlements/${entitlementId}/code`, {
-        method: "POST",
-      });
-      return { entitlementId, code: res.data.code };
+      const pillId = startActionPill("Membuka kode lisensi...");
+      try {
+        const res = await apiRequest<{ code: string }>(`/v1/orders/entitlements/${entitlementId}/code`, {
+          method: "POST",
+        });
+        return { entitlementId, code: res.data.code, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
-    onSuccess: async ({ entitlementId, code }) => {
+    onSuccess: async ({ entitlementId, code, pillId }) => {
       setRevealedCodes((prev) => ({ ...prev, [entitlementId]: code }));
       await Clipboard.setStringAsync(code);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast({
-        title: "Kode disalin",
-        message: "Kode lisensi sudah ditampilkan dan disalin ke clipboard.",
-        kind: "success",
-      });
+      completeActionPill(pillId, "Kode dibuka & disalin");
     },
-    onError: (err) => appAlert("Kode tidak tersedia", toSafeUiErrorMessage(err)),
   });
 
   const downloadMut = useMutation({
@@ -541,18 +646,21 @@ export default function OrderDetailScreen() {
   });
 
   const confirmMut = useMutation({
-    mutationFn: () => apiRequest(`/v1/orders/${id}/confirm-receipt`, { method: "POST" }),
-    onSuccess: () => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast({
-        title: "Pesanan selesai",
-        message: "Dana rekber telah dilepaskan ke penjual.",
-        kind: "success",
-      });
+    mutationFn: async () => {
+      const pillId = startActionPill("Mengonfirmasi penerimaan...");
+      try {
+        await apiRequest(`/v1/orders/${id}/confirm-receipt`, { method: "POST" });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
+      completeActionPill(res.pillId, "Pesanan selesai · dana dilepas");
       void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
     },
-    onError: (err) => appAlert("Konfirmasi gagal", toSafeUiErrorMessage(err)),
   });
 
   const refundMut = useMutation({
@@ -576,24 +684,27 @@ export default function OrderDetailScreen() {
   });
 
   const cancelMut = useMutation({
-    mutationFn: (reason: string) =>
-      apiRequest(`/v1/orders/${id}/cancel`, {
-        method: "POST",
-        body: { reason },
-      }),
-    onSuccess: () => {
+    mutationFn: async (reason: string) => {
+      const pillId = startActionPill("Membatalkan pesanan...");
+      try {
+        await apiRequest(`/v1/orders/${id}/cancel`, {
+          method: "POST",
+          body: { reason },
+        });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
       setShowCancelPanel(false);
       setCancelReason("");
-      showToast({
-        title: "Pesanan dibatalkan",
-        message: "Tagihan dan kode QRIS aktif telah dibatalkan.",
-        kind: "info",
-      });
+      completeActionPill(res.pillId, "Pesanan dibatalkan");
       void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
-    onError: (err) => appAlert("Pembatalan gagal", toSafeUiErrorMessage(err)),
   });
 
   async function pickProofImage() {
@@ -665,8 +776,7 @@ export default function OrderDetailScreen() {
             <Pressable
               onPress={async () => {
                 await Clipboard.setStringAsync(String(order.order_number));
-                void Haptics.selectionAsync();
-                showToast({ title: "Nomor pesanan disalin", kind: "success" });
+                flashCheckPill("Nomor pesanan disalin", { loadingLabel: "Menyalin..." });
               }}
               style={styles.orderNoCopyRow}
             >
@@ -695,9 +805,7 @@ export default function OrderDetailScreen() {
         }
       >
         {orderQ.isPending ? (
-          <View style={{ padding: 16 }}>
-            <CardSkeleton rows={4} />
-          </View>
+          <ListRowSkeleton rows={4} />
         ) : orderQ.isError || !order ? (
           <View style={{ padding: 16 }}>
             <ErrorState onRetry={() => void orderQ.refetch()} />
@@ -776,6 +884,18 @@ export default function OrderDetailScreen() {
                   <Text style={[styles.noticeText, { color: colors.mutedForeground }]}>
                     Alasan pembatalan: {String(order.cancellation_reason)}
                   </Text>
+                </View>
+              ) : null}
+
+              {isPaidOrLater && receiptTicketData ? (
+                <View style={{ marginTop: 12 }}>
+                  <OrderReceiptCard
+                    data={receiptTicketData}
+                    onOpenReceipt={() => {
+                      setReceiptCelebrate(false);
+                      setReceiptModalOpen(true);
+                    }}
+                  />
                 </View>
               ) : null}
             </View>
@@ -1791,6 +1911,13 @@ export default function OrderDetailScreen() {
           </>
         )}
       </ScrollView>
+
+      <OrderReceiptModal
+        visible={receiptModalOpen}
+        data={receiptTicketData}
+        celebrateAfterPayment={receiptCelebrate}
+        onClose={() => setReceiptModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }

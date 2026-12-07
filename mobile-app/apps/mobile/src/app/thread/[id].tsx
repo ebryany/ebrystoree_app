@@ -24,7 +24,13 @@ import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { TerasPostCard } from "../../components/TerasPostCard";
 import { EmptyState, ErrorState, ThreadFeedSkeleton } from "../../components/States";
-import { appAlert, showToast } from "../../components/FeedbackHost";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  showToast,
+  startActionPill,
+} from "../../components/FeedbackHost";
 
 interface ThreadDetailResponse {
   post: TerasPostDTO;
@@ -73,11 +79,19 @@ export default function ThreadDetailScreen() {
         body: { action },
       });
     },
-    onSuccess: () => {
+    onSuccess: (res, vars) => {
+      if (res) {
+        const active = Boolean(res.data?.active);
+        if (vars.action === "bookmark") {
+          completeActionPill(null, active ? "Tersimpan di markah" : "Dihapus dari markah");
+        } else if (vars.action === "repost") {
+          completeActionPill(null, active ? "Utas di-repost" : "Repost dibatalkan");
+        }
+      }
       void threadQ.refetch();
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
     },
-    onError: (err) => appAlert("Gagal memproses", toSafeUiErrorMessage(err)),
+    onError: (err) => failActionPill(null, toSafeUiErrorMessage(err)),
   });
 
   const followMut = useMutation({
@@ -86,15 +100,23 @@ export default function ThreadDetailScreen() {
         router.push("/(auth)/login");
         return null;
       }
-      return apiRequest<{ following: boolean }>(`/v1/teras/users/${authorId}/follow`, {
-        method: "POST",
-      });
+      const pillId = startActionPill("Memperbarui ikuti...");
+      try {
+        const res = await apiRequest<{ following: boolean }>(`/v1/teras/users/${authorId}/follow`, {
+          method: "POST",
+        });
+        return { ...res.data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res) return;
+      completeActionPill(res.pillId, res.following ? "Sekarang mengikuti" : "Berhenti mengikuti");
       void threadQ.refetch();
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
     },
-    onError: (err) => appAlert("Gagal mengikuti", toSafeUiErrorMessage(err)),
   });
 
   const replyMut = useMutation({
@@ -105,37 +127,50 @@ export default function ThreadDetailScreen() {
       }
       const cleaned = replyDraft.trim();
       if (!cleaned) return null;
-      return (
-        await apiRequest<{ id: string; body: string; created_at: string; post?: TerasPostDTO | null }>(
-          "/v1/teras/posts",
-          {
-            method: "POST",
-            body: { body: cleaned, parentId: id },
-          },
-        )
-      ).data;
+      const pillId = startActionPill("Mengirim balasan...");
+      try {
+        const data = (
+          await apiRequest<{ id: string; body: string; created_at: string; post?: TerasPostDTO | null }>(
+            "/v1/teras/posts",
+            {
+              method: "POST",
+              body: { body: cleaned, parentId: id },
+            },
+          )
+        ).data;
+        return { data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
     onSuccess: (res) => {
       if (!res) return;
       setReplyDraft("");
-      showToast({ title: "Balasan terkirim", kind: "success" });
+      completeActionPill(res.pillId, "Balasan terkirim");
       void threadQ.refetch();
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
       void queryClient.invalidateQueries({ queryKey: ["teras-inline-replies", id] });
     },
-    onError: (err) => appAlert("Gagal mengirim balasan", toSafeUiErrorMessage(err)),
   });
 
   const deleteMut = useMutation({
-    mutationFn: (postId: string) =>
-      apiRequest(`/v1/teras/posts/${postId}`, { method: "DELETE" }),
-    onSuccess: (_res, deletedId) => {
-      showToast({ title: "Utas dihapus", kind: "info" });
+    mutationFn: async (postId: string) => {
+      const pillId = startActionPill("Menghapus utas...");
+      try {
+        await apiRequest(`/v1/teras/posts/${postId}`, { method: "DELETE" });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: (res, deletedId) => {
+      completeActionPill(res.pillId, "Utas dihapus");
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
       if (deletedId === id) router.back();
       else void threadQ.refetch();
     },
-    onError: (err) => appAlert("Gagal menghapus", toSafeUiErrorMessage(err)),
   });
 
   const post = threadQ.data?.post ?? null;

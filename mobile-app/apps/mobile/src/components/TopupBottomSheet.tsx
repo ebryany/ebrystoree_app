@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -20,13 +21,17 @@ import * as Haptics from "expo-haptics";
 import { create } from "zustand";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   ImagePlus,
   QrCode,
   RefreshCw,
+  ShieldCheck,
   Upload,
   Wallet,
   X,
@@ -44,15 +49,23 @@ import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { TerasMark } from "./BrandMarks";
-import { CardSkeleton } from "./States";
-import { appAlert, showToast } from "./FeedbackHost";
+import { ListRowSkeleton } from "./States";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  flashCheckPill,
+  showToast,
+  startActionPill,
+} from "./FeedbackHost";
 
 const PRESET_AMOUNTS = [
-  { value: 25_000, short: "25rb" },
-  { value: 50_000, short: "50rb" },
-  { value: 100_000, short: "100rb" },
-  { value: 250_000, short: "250rb" },
-  { value: 500_000, short: "500rb" },
+  { value: 10_000, label: "Rp 10rb", popular: false },
+  { value: 25_000, label: "Rp 25rb", popular: false },
+  { value: 50_000, label: "Rp 50rb", popular: true },
+  { value: 100_000, label: "Rp 100rb", popular: true },
+  { value: 250_000, label: "Rp 250rb", popular: false },
+  { value: 500_000, label: "Rp 500rb", popular: false },
 ] as const;
 
 const ALLOWED_PROOF_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -102,8 +115,21 @@ function formatGroupedDigits(raw: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
+function formatCountdownShort(iso: string | null | undefined, nowMs: number): string | null {
+  if (!iso) return null;
+  const target = Date.parse(iso);
+  if (!Number.isFinite(target)) return null;
+  const diffSec = Math.floor((target - nowMs) / 1000);
+  if (diffSec <= 0) return "Waktu habis";
+  const h = Math.floor(diffSec / 3600);
+  const m = Math.floor((diffSec % 3600) / 60);
+  const s = diffSec % 60;
+  if (h > 0) return `${h}j ${String(m).padStart(2, "0")}m`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 /**
- * Host global Bottom Sheet Top-Up Saldo bergaya Meta Threads / native payment sheet.
+ * Host global Bottom Sheet Top-Up Saldo bergaya GoPay / Threads.
  */
 export function TopupBottomSheetHost() {
   const visible = useTopupSheetStore((s) => s.visible);
@@ -133,10 +159,12 @@ export function TopupBottomSheetHost() {
 }
 
 /**
- * Full Redesign Konten Bottom Sheet Top-Up Saldo bergaya Meta Threads:
- * - Grabber bar + header ber-logo Teras + pil saldo saat ini
- * - Input nominal hero besar di tengah (`Rp 50.000`) + preset pil snap monokrom
- * - Segmented pill track (`QRIS Instan | Transfer Manual`) + CTA pill penuh di bawah.
+ * Bottom Sheet Top-Up Saldo 3-Tahap yang terpandu dan jernih:
+ * - Tahap 1 (Pilih Nominal & Metode): Pratinjau saldo sebelum & sesudah, grid preset 2x3,
+ *   radio pilihan metode (QRIS Instan / Transfer Manual) tanpa jargon teknis membingungkan.
+ * - Tahap 2 (Selesaikan Pembayaran): Countdown live, QRIS berbingkai bersih, 1-ketuk salin nominal persis,
+ *   panduan 3 langkah ringkas, & tombol Cek Status.
+ * - Tahap 3 (Berhasil): Transisi loading singkat ke animasi checklist setelah pembayaran terkonfirmasi.
  */
 export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
@@ -149,12 +177,20 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
   const [checkCooldown, setCheckCooldown] = useState(0);
   const [selectedMethodId, setSelectedMethodId] = useState<string>("");
   const [senderName, setSenderName] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [paidCelebration, setPaidCelebration] = useState<{
+    phase: "verifying" | "done";
+    amount: number;
+    topupNumber: string;
+  } | null>(null);
   const [pickedProof, setPickedProof] = useState<{
     uri: string;
     mimeType: "image/jpeg" | "image/png" | "image/webp";
     sizeBytes: number;
     fileName: string;
   } | null>(null);
+
+  const checkScale = useRef(new Animated.Value(0.4)).current;
 
   const methodsQ = useQuery({
     queryKey: ["payment-methods"],
@@ -167,12 +203,17 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
       (await apiRequest<PendingTopupDTO | null>("/v1/payments/topup/pending")).data,
   });
 
+  const pending = pendingQ.data;
   const methods = methodsQ.data;
   const manualMethods = methods?.manualTopupMethods ?? [];
   const qrisProviders = useMemo(() => {
-    const list: Array<{ key: "digitalpedia" | "sennpayy"; label: string }> = [];
-    if (methods?.digitalpediaTopup) list.push({ key: "digitalpedia", label: "QRIS DigitalPedia" });
-    if (methods?.sennpayyTopup) list.push({ key: "sennpayy", label: "QRIS SennPayy" });
+    const list: Array<{ key: "digitalpedia" | "sennpayy"; label: string; hint: string }> = [];
+    if (methods?.digitalpediaTopup) {
+      list.push({ key: "digitalpedia", label: "Jalur 1 (DigitalPedia)", hint: "Disarankan" });
+    }
+    if (methods?.sennpayyTopup) {
+      list.push({ key: "sennpayy", label: "Jalur 2 (SennPayy)", hint: "Alternatif" });
+    }
     return list;
   }, [methods?.digitalpediaTopup, methods?.sennpayyTopup]);
   const qrisAvailable = qrisProviders.length > 0;
@@ -182,6 +223,12 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
   const resolvedMethodId = selectedMethodId || manualMethods[0]?.id || "";
 
   useEffect(() => {
+    if (!pending?.expiresAt) return;
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [pending?.expiresAt]);
+
+  useEffect(() => {
     if (checkCooldown <= 0) return;
     const t = setInterval(() => {
       setCheckCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
@@ -189,7 +236,25 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
     return () => clearInterval(t);
   }, [checkCooldown]);
 
-  const pendingId = pendingQ.data?.id ?? null;
+  function triggerPaidCelebration(amount: number, topupNumber: string) {
+    setPaidCelebration({ phase: "verifying", amount, topupNumber });
+    setTimeout(() => {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      checkScale.setValue(0.4);
+      setPaidCelebration({ phase: "done", amount, topupNumber });
+      Animated.spring(checkScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 170,
+        useNativeDriver: true,
+      }).start();
+      completeActionPill(null, `Saldo +${formatIDR(amount)} berhasil masuk`);
+    }, 480);
+  }
+
+  const pendingId = pending?.id ?? null;
+  const pendingAmountSnap = pending?.amount ?? 0;
+  const pendingNumberSnap = pending?.topupNumber ?? "";
   useEffect(() => {
     if (!pendingId) return;
     const ch = supabase
@@ -197,7 +262,11 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "credit_topups", filter: `id=eq.${pendingId}` },
-        () => {
+        (payload) => {
+          const nextStatus = String((payload.new as { status?: string } | null)?.status ?? "");
+          if (nextStatus === "paid") {
+            triggerPaidCelebration(pendingAmountSnap, pendingNumberSnap);
+          }
           void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
           void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
           void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
@@ -207,7 +276,8 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [pendingId, queryClient]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingId, pendingAmountSnap, pendingNumberSnap, queryClient]);
 
   const parsedAmount = useMemo(() => {
     const digits = amountInput.replace(/[^0-9]/g, "");
@@ -219,81 +289,98 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
       if (parsedAmount < 10_000 || parsedAmount > 1_000_000) {
         throw new Error("Nominal isi saldo harus antara Rp 10.000 hingga Rp 1.000.000.");
       }
-      if (activeChannel === "qris") {
-        return (
-          await apiRequest<PendingTopupDTO>("/v1/payments/topup/qris", {
+      const pillId = startActionPill(
+        activeChannel === "qris" ? "Membuat kode QRIS..." : "Menyiapkan instruksi transfer...",
+      );
+      try {
+        if (activeChannel === "qris") {
+          const data = (
+            await apiRequest<PendingTopupDTO>("/v1/payments/topup/qris", {
+              method: "POST",
+              body: { amount: parsedAmount, provider: resolvedQrisProvider },
+            })
+          ).data;
+          return { data, pillId };
+        }
+        if (!resolvedMethodId) {
+          throw new Error("Pilih rekening tujuan terlebih dahulu.");
+        }
+        const data = (
+          await apiRequest<PendingTopupDTO>("/v1/payments/topup/manual", {
             method: "POST",
-            body: { amount: parsedAmount, provider: resolvedQrisProvider },
+            body: { amount: parsedAmount, methodId: resolvedMethodId },
           })
         ).data;
+        return { data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
       }
-      if (!resolvedMethodId) {
-        throw new Error("Pilih metode rekening tujuan terlebih dahulu.");
-      }
-      return (
-        await apiRequest<PendingTopupDTO>("/v1/payments/topup/manual", {
-          method: "POST",
-          body: { amount: parsedAmount, methodId: resolvedMethodId },
-        })
-      ).data;
     },
-    onSuccess: () => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onSuccess: (res) => {
+      completeActionPill(
+        res.pillId,
+        activeChannel === "qris" ? "QRIS siap dipindai" : "Instruksi transfer siap",
+      );
       void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
     },
-    onError: (err) => appAlert("Isi saldo gagal", toSafeUiErrorMessage(err)),
   });
 
   const checkTopupMut = useMutation({
-    mutationFn: (topupId: string) =>
-      apiRequest<{ status: string; cooldownSecondsLeft: number }>(
-        `/v1/payments/topup/${topupId}/check`,
-        { method: "POST" },
-      ),
-    onSuccess: (res) => {
-      if (res.data.cooldownSecondsLeft > 0) {
-        setCheckCooldown(res.data.cooldownSecondsLeft);
+    mutationFn: async (target: PendingTopupDTO) => {
+      const pillId = startActionPill("Memeriksa pembayaran...");
+      try {
+        const res = (
+          await apiRequest<{ status: string; cooldownSecondsLeft: number }>(
+            `/v1/payments/topup/${target.id}/check`,
+            { method: "POST" },
+          )
+        ).data;
+        return { res, target, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
       }
-      if (res.data.status === "paid") {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        showToast({
-          title: "Saldo berhasil masuk",
-          message: "Pembayaran QRIS terverifikasi dan saldo MyPay sudah bertambah.",
-          kind: "success",
-        });
+    },
+    onSuccess: ({ res, target, pillId }) => {
+      if (res.cooldownSecondsLeft > 0) {
+        setCheckCooldown(res.cooldownSecondsLeft);
+      }
+      if (res.status === "paid") {
+        completeActionPill(pillId, "Pembayaran terverifikasi");
+        triggerPaidCelebration(target.amount, target.topupNumber);
         void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
         void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
         void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
-      } else if (res.data.status === "expired") {
-        showToast({
-          title: "Tagihan QRIS kedaluwarsa",
-          message: "Batalkan tagihan ini lalu buat permintaan top-up baru.",
-          kind: "info",
-        });
+      } else if (res.status === "expired") {
+        failActionPill(pillId, "Tagihan QRIS kedaluwarsa");
         void pendingQ.refetch();
       } else {
-        showToast({
-          title: "Belum terdeteksi",
-          message:
-            res.data.cooldownSecondsLeft > 0
-              ? `Coba cek kembali dalam ${res.data.cooldownSecondsLeft} detik.`
-              : "Scan QRIS terlebih dahulu lalu periksa kembali sebentar lagi.",
-          kind: "info",
-        });
+        failActionPill(
+          pillId,
+          res.cooldownSecondsLeft > 0
+            ? `Belum masuk, cek lagi dalam ${res.cooldownSecondsLeft} dtk`
+            : "Pembayaran belum terdeteksi, coba sebentar lagi",
+        );
       }
     },
-    onError: (err) => appAlert("Cek status top-up gagal", toSafeUiErrorMessage(err)),
   });
 
   const cancelTopupMut = useMutation({
-    mutationFn: (topupId: string) =>
-      apiRequest(`/v1/payments/topup/${topupId}/cancel`, { method: "POST" }),
-    onSuccess: () => {
-      void Haptics.selectionAsync();
-      showToast({ title: "Permintaan top-up dibatalkan", kind: "info" });
+    mutationFn: async (topupId: string) => {
+      const pillId = startActionPill("Membatalkan tagihan...");
+      try {
+        await apiRequest(`/v1/payments/topup/${topupId}/cancel`, { method: "POST" });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
+      completeActionPill(res.pillId, "Tagihan dibatalkan");
       void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
     },
-    onError: (err) => appAlert("Pembatalan gagal", toSafeUiErrorMessage(err)),
   });
 
   const uploadProofMut = useMutation({
@@ -302,49 +389,50 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
       const cleanSender = senderName.trim();
       if (cleanSender.length < 2) throw new Error("Isi nama pengirim minimal 2 karakter.");
 
-      const prep = (
-        await apiRequest<{
-          bucket: string;
-          path: string;
-          token: string;
-          signedUrl: string | null;
-        }>(`/v1/payments/topup/${topupId}/proof/prepare`, {
+      const pillId = startActionPill("Mengunggah bukti transfer...");
+      try {
+        const prep = (
+          await apiRequest<{
+            bucket: string;
+            path: string;
+            token: string;
+            signedUrl: string | null;
+          }>(`/v1/payments/topup/${topupId}/proof/prepare`, {
+            method: "POST",
+            body: {
+              mimeType: pickedProof.mimeType,
+              sizeBytes: pickedProof.sizeBytes,
+            },
+          })
+        ).data;
+
+        const fileRes = await fetch(pickedProof.uri);
+        const buffer = await fileRes.arrayBuffer();
+        const { error: upErr } = await supabase.storage
+          .from("payment-proofs")
+          .uploadToSignedUrl(prep.path, prep.token, buffer, {
+            contentType: pickedProof.mimeType,
+          });
+        if (upErr) throw new Error("Unggahan foto bukti gagal. Coba lagi.");
+
+        await apiRequest(`/v1/payments/topup/${topupId}/proof/submit`, {
           method: "POST",
-          body: {
-            mimeType: pickedProof.mimeType,
-            sizeBytes: pickedProof.sizeBytes,
-          },
-        })
-      ).data;
-
-      const fileRes = await fetch(pickedProof.uri);
-      const buffer = await fileRes.arrayBuffer();
-      const { error: upErr } = await supabase.storage
-        .from("payment-proofs")
-        .uploadToSignedUrl(prep.path, prep.token, buffer, {
-          contentType: pickedProof.mimeType,
+          body: { filePath: prep.path, senderName: cleanSender },
         });
-      if (upErr) throw new Error("Unggahan foto bukti gagal. Coba lagi.");
-
-      await apiRequest(`/v1/payments/topup/${topupId}/proof/submit`, {
-        method: "POST",
-        body: { filePath: prep.path, senderName: cleanSender },
-      });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       setPickedProof(null);
       setSenderName("");
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast({
-        title: "Bukti transfer terkirim",
-        message: "Saldo otomatis bertambah setelah diverifikasi.",
-        kind: "success",
-      });
+      completeActionPill(res.pillId, "Bukti transfer terkirim");
       void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
-    onError: (err) => appAlert("Gagal mengirim bukti", toSafeUiErrorMessage(err)),
   });
 
   async function pickProofImage() {
@@ -381,9 +469,11 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
     });
   }
 
-  const pending = pendingQ.data;
   const qrImageUrl = safeExternalHref(pending?.qris?.qrImageUrl ?? null);
   const amountValid = parsedAmount >= 10_000 && parsedAmount <= 1_000_000;
+  const projectedBalance = currentBalance + (amountValid ? parsedAmount : 0);
+  const countdownText = formatCountdownShort(pending?.expiresAt, nowMs);
+  const currentStep = paidCelebration ? 3 : pending ? 2 : 1;
 
   return (
     <View
@@ -395,17 +485,55 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
         },
       ]}
     >
-      {/* Grabber Handle */}
+      {/* Grabber */}
       <View style={styles.handleWrap}>
         <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
       </View>
 
-      {/* Header Bersih ala Threads Payment Sheet */}
+      {/* Header + 3-Step Indicator */}
       <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
-        <View style={styles.headerBrandRow}>
-          <TerasMark size={18} color={colors.foreground} />
-          <Text style={[styles.sheetTitle, { color: colors.foreground }]}>Top Up Saldo</Text>
+        <View style={{ gap: 2 }}>
+          <View style={styles.headerBrandRow}>
+            <TerasMark size={17} color={colors.foreground} />
+            <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
+              {currentStep === 3
+                ? "Top Up Berhasil"
+                : currentStep === 2
+                  ? "Selesaikan Top Up"
+                  : "Isi Saldo MyPay"}
+            </Text>
+          </View>
+          <View style={styles.stepDotsRow}>
+            {[
+              { n: 1, label: "Nominal" },
+              { n: 2, label: "Bayar" },
+              { n: 3, label: "Selesai" },
+            ].map((st, idx) => {
+              const active = currentStep === st.n;
+              const passed = currentStep > st.n;
+              return (
+                <React.Fragment key={st.n}>
+                  <Text
+                    style={[
+                      styles.stepLabel,
+                      {
+                        color: active || passed ? colors.foreground : colors.mutedForeground,
+                        fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
+                      },
+                    ]}
+                  >
+                    {passed ? "✓ " : `${st.n}. `}
+                    {st.label}
+                  </Text>
+                  {idx < 2 ? (
+                    <Text style={{ color: colors.border, fontSize: 11 }}>·</Text>
+                  ) : null}
+                </React.Fragment>
+              );
+            })}
+          </View>
         </View>
+
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Tutup"
@@ -422,23 +550,140 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {methodsQ.isPending || pendingQ.isPending ? (
-          <CardSkeleton rows={2} />
+        {paidCelebration ? (
+          /* TAHAP 3: AFTER-PAYMENT LOADING -> ANIMATED CHECKMARK */
+          <View style={styles.celebrationWrap}>
+            {paidCelebration.phase === "verifying" ? (
+              <>
+                <View style={[styles.celebrationCircle, { backgroundColor: colors.surface }]}>
+                  <ActivityIndicator size="large" color={colors.foreground} />
+                </View>
+                <Text style={[styles.celebrationTitle, { color: colors.foreground }]}>
+                  Memverifikasi pembayaran...
+                </Text>
+                <Text style={[styles.celebrationSub, { color: colors.mutedForeground }]}>
+                  Menambahkan saldo ke akun MyPay Anda.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Animated.View
+                  style={[
+                    styles.celebrationCircle,
+                    {
+                      backgroundColor: "#16A34A",
+                      transform: [{ scale: checkScale }],
+                    },
+                  ]}
+                >
+                  <Check size={34} color="#FFFFFF" strokeWidth={3} />
+                </Animated.View>
+                <Text style={[styles.celebrationTitle, { color: colors.foreground }]}>
+                  Saldo Berhasil Masuk
+                </Text>
+                <Text
+                  style={[styles.celebrationAmount, TYPOGRAPHY.tabular, { color: colors.foreground }]}
+                >
+                  +{formatIDR(paidCelebration.amount)}
+                </Text>
+                <View
+                  style={[
+                    styles.receiptMiniCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.receiptMiniRow}>
+                    <Text style={[styles.receiptMiniKey, { color: colors.mutedForeground }]}>
+                      Nomor Referensi
+                    </Text>
+                    <Text
+                      style={[
+                        styles.receiptMiniVal,
+                        TYPOGRAPHY.tabular,
+                        { color: colors.foreground },
+                      ]}
+                    >
+                      {paidCelebration.topupNumber || "-"}
+                    </Text>
+                  </View>
+                  <View style={styles.receiptMiniRow}>
+                    <Text style={[styles.receiptMiniKey, { color: colors.mutedForeground }]}>
+                      Saldo MyPay Sekarang
+                    </Text>
+                    <Text
+                      style={[
+                        styles.receiptMiniVal,
+                        TYPOGRAPHY.tabular,
+                        { color: colors.success },
+                      ]}
+                    >
+                      {formatIDR(currentBalance)}
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setPaidCelebration(null);
+                    onClose();
+                  }}
+                  style={[styles.primaryCta, { backgroundColor: colors.primary, alignSelf: "stretch" }]}
+                >
+                  <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
+                    Selesai
+                  </Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        ) : methodsQ.isPending || pendingQ.isPending ? (
+          <ListRowSkeleton rows={3} />
         ) : pending ? (
+          /* TAHAP 2: PEMBAYARAN AKTIF (QRIS / MANUAL) */
           <View style={styles.pendingWrap}>
-            <View style={styles.pendingTopCenter}>
-              <View style={[styles.refPill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Text style={[styles.refPillText, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
+            <View style={styles.pendingTopRow}>
+              <Pressable
+                onPress={async () => {
+                  await Clipboard.setStringAsync(pending.topupNumber);
+                  flashCheckPill("Nomor tagihan disalin", { loadingLabel: "Menyalin..." });
+                }}
+                style={[styles.refPill, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              >
+                <Text style={[styles.refPillText, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
                   {pending.topupNumber}
                 </Text>
-              </View>
-              <Text style={[styles.pendingHeroAmount, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                {formatIDR(pending.amount)}
-              </Text>
-              {pending.expiresAt ? (
-                <Text style={[styles.helperCenter, { color: colors.mutedForeground }]}>
-                  Berlaku hingga {new Date(pending.expiresAt).toLocaleString("id-ID")}
-                </Text>
+                <Copy size={11} color={colors.mutedForeground} />
+              </Pressable>
+
+              {countdownText ? (
+                <View
+                  style={[
+                    styles.countdownPill,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor:
+                        countdownText === "Waktu habis" ? colors.destructive : colors.border,
+                    },
+                  ]}
+                >
+                  <Clock
+                    size={12}
+                    color={
+                      countdownText === "Waktu habis" ? colors.destructive : colors.foreground
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.countdownText,
+                      TYPOGRAPHY.tabular,
+                      {
+                        color:
+                          countdownText === "Waktu habis" ? colors.destructive : colors.foreground,
+                      },
+                    ]}
+                  >
+                    {countdownText}
+                  </Text>
+                </View>
               ) : null}
             </View>
 
@@ -449,42 +694,70 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                     <Image source={{ uri: qrImageUrl }} style={styles.qrImage} contentFit="contain" />
                   </View>
                 ) : null}
+
+                {/* Total scan persis + salin 1 ketuk */}
                 <Pressable
                   onPress={async () => {
                     await Clipboard.setStringAsync(String(pending.qris?.total ?? pending.amount));
-                    void Haptics.selectionAsync();
-                    showToast({ title: "Nominal total scan disalin", kind: "success" });
+                    flashCheckPill("Nominal bayar disalin", { loadingLabel: "Menyalin..." });
                   }}
                   style={[
-                    styles.bankBox,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      alignSelf: "stretch",
-                      alignItems: "center",
-                    },
+                    styles.amountCopyCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <Text style={[styles.qrTotalText, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                    Total scan {formatIDR(pending.qris.total)}
-                    {pending.qris.uniqueCode
-                      ? ` · kode unik +${pending.qris.uniqueCode}`
-                      : pending.qris.fee > 0
-                        ? ` · biaya ${formatIDR(pending.qris.fee)}`
-                        : ""}
-                  </Text>
-                  <Text style={[styles.helperCenter, { color: colors.mutedForeground }]}>
-                    Ketuk untuk menyalin nominal persis ·{" "}
-                    {pending.provider === "sennpayy" ? "QRIS SennPayy" : "QRIS DigitalPedia"}
-                  </Text>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.amountCopyKicker, { color: colors.mutedForeground }]}>
+                      Total bayar persis (ketuk untuk salin)
+                    </Text>
+                    <Text
+                      style={[styles.amountCopyHero, TYPOGRAPHY.tabular, { color: colors.foreground }]}
+                    >
+                      {formatIDR(pending.qris.total)}
+                    </Text>
+                    <Text style={[styles.helperText, { color: colors.mutedForeground }]}>
+                      Saldo masuk {formatIDR(pending.amount)}
+                      {pending.qris.uniqueCode
+                        ? ` · kode unik +${pending.qris.uniqueCode}`
+                        : pending.qris.fee > 0
+                          ? ` · biaya ${formatIDR(pending.qris.fee)}`
+                          : ""}
+                    </Text>
+                  </View>
+                  <View style={[styles.copyIconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <Copy size={15} color={colors.foreground} />
+                  </View>
                 </Pressable>
+
+                {/* Panduan 3 langkah ringkas */}
+                <View
+                  style={[
+                    styles.guideBox,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.guideTitle, { color: colors.foreground }]}>
+                    Cara bayar QRIS
+                  </Text>
+                  <Text style={[styles.guideStep, { color: colors.mutedForeground }]}>
+                    1. Pindai atau screenshot QR di atas dari GoPay, DANA, OVO, atau m-Banking.
+                  </Text>
+                  <Text style={[styles.guideStep, { color: colors.mutedForeground }]}>
+                    2. Bayar nominal persis agar sistem mengenali transaksi otomatis.
+                  </Text>
+                  <Text style={[styles.guideStep, { color: colors.mutedForeground }]}>
+                    3. Saldo langsung bertambah dalam hitungan detik, atau ketuk Cek Status di bawah.
+                  </Text>
+                </View>
+
                 <Pressable
                   disabled={checkCooldown > 0 || checkTopupMut.isPending}
-                  onPress={() => checkTopupMut.mutate(pending.id)}
+                  onPress={() => checkTopupMut.mutate(pending)}
                   style={[
                     styles.primaryCta,
                     {
                       backgroundColor: colors.primary,
+                      alignSelf: "stretch",
                       opacity: checkCooldown > 0 || checkTopupMut.isPending ? 0.5 : 1,
                     },
                   ]}
@@ -497,11 +770,12 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                       <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
                         {checkCooldown > 0
                           ? `Cek lagi dalam ${checkCooldown} dtk`
-                          : "Cek Status Pembayaran"}
+                          : "Saya Sudah Bayar · Cek Status"}
                       </Text>
                     </>
                   )}
                 </Pressable>
+
                 {pending.qris.payUrl ? (
                   <Pressable
                     onPress={() => {
@@ -509,28 +783,23 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                       if (safe) void Linking.openURL(safe);
                     }}
                     style={[
-                      styles.copyPill,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                        minHeight: 42,
-                        alignSelf: "stretch",
-                        justifyContent: "center",
-                      },
+                      styles.secondaryCta,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
                     ]}
                   >
                     <ExternalLink size={14} color={colors.foreground} />
-                    <Text style={[styles.copyPillText, { color: colors.foreground }]}>
-                      Buka Halaman Bayar
+                    <Text style={[styles.secondaryCtaText, { color: colors.foreground }]}>
+                      Buka Halaman QRIS di Browser
                     </Text>
                   </Pressable>
                 ) : null}
+
                 <Pressable
                   disabled={cancelTopupMut.isPending}
                   onPress={() =>
                     appAlert(
                       "Batalkan permintaan top-up?",
-                      "Jangan batalkan jika Anda sudah melakukan pembayaran QRIS.",
+                      "Jangan batalkan jika Anda sudah menyelesaikan pembayaran QRIS.",
                       [
                         { text: "Kembali", style: "cancel" },
                         {
@@ -541,16 +810,32 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                       ],
                     )
                   }
-                  style={{ paddingVertical: 8 }}
+                  style={{ paddingVertical: 6 }}
                 >
-                  <Text style={[styles.helperCenter, { color: colors.mutedForeground }]}>
+                  <Text style={[styles.cancelLink, { color: colors.mutedForeground }]}>
                     {cancelTopupMut.isPending ? "Membatalkan..." : "Batalkan & ubah nominal"}
                   </Text>
                 </Pressable>
               </View>
             ) : pending.method ? (
               <View style={{ gap: 14 }}>
-                <View style={[styles.bankBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={styles.manualAmountHeader}>
+                  <Text style={[styles.amountCopyKicker, { color: colors.mutedForeground }]}>
+                    Nominal transfer
+                  </Text>
+                  <Text
+                    style={[styles.pendingHeroAmount, TYPOGRAPHY.tabular, { color: colors.foreground }]}
+                  >
+                    {formatIDR(pending.amount)}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.bankBox,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
                   <Text style={[styles.bankTitle, { color: colors.mutedForeground }]}>
                     {pending.method.name}
                   </Text>
@@ -564,10 +849,12 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                     <Pressable
                       onPress={async () => {
                         await Clipboard.setStringAsync(pending.method?.accountNumber ?? "");
-                        void Haptics.selectionAsync();
-                        showToast({ title: "Nomor rekening disalin", kind: "success" });
+                        flashCheckPill("Nomor rekening disalin", { loadingLabel: "Menyalin..." });
                       }}
-                      style={[styles.copyPill, { backgroundColor: colors.card, borderColor: colors.border }]}
+                      style={[
+                        styles.copyPill,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                      ]}
                     >
                       <Copy size={13} color={colors.foreground} />
                       <Text style={[styles.copyPillText, { color: colors.foreground }]}>Salin</Text>
@@ -613,14 +900,17 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                     />
                     <Pressable
                       onPress={() => void pickProofImage()}
-                      style={[styles.pickBox, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                      style={[
+                        styles.pickBox,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                      ]}
                     >
                       {pickedProof ? (
                         <Image source={{ uri: pickedProof.uri }} style={styles.proofPreview} contentFit="cover" />
                       ) : (
                         <ImagePlus size={20} color={colors.mutedForeground} />
                       )}
-                      <Text style={[styles.pickText, { color: colors.foreground }]}>
+                      <Text style={[styles.pickText, { color: colors.foreground }]} numberOfLines={1}>
                         {pickedProof ? pickedProof.fileName : "Pilih foto bukti transfer (maks. 5 MB)"}
                       </Text>
                     </Pressable>
@@ -644,34 +934,93 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                         <>
                           <Upload size={15} color={colors.primaryForeground} />
                           <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
-                            Kirim bukti transfer
+                            Kirim Bukti Transfer
                           </Text>
                         </>
                       )}
                     </Pressable>
                   </View>
                 )}
+
+                <Pressable
+                  disabled={cancelTopupMut.isPending}
+                  onPress={() =>
+                    appAlert(
+                      "Batalkan permintaan top-up?",
+                      "Jangan batalkan jika Anda sudah melakukan transfer.",
+                      [
+                        { text: "Kembali", style: "cancel" },
+                        {
+                          text: "Batalkan",
+                          style: "destructive",
+                          onPress: () => cancelTopupMut.mutate(pending.id),
+                        },
+                      ],
+                    )
+                  }
+                  style={{ paddingVertical: 6 }}
+                >
+                  <Text style={[styles.cancelLink, { color: colors.mutedForeground }]}>
+                    Batalkan & ubah nominal
+                  </Text>
+                </Pressable>
               </View>
             ) : null}
           </View>
         ) : (
+          /* TAHAP 1: PILIH NOMINAL & METODE PEMBAYARAN */
           <>
-            {/* Hero Centered Amount Display ala Apple Pay / Native Payment Sheet */}
-            <View style={styles.heroAmountSection}>
-              <View style={[styles.currentBalancePill, { backgroundColor: colors.surface }]}>
-                <Wallet size={12.5} color={colors.mutedForeground} />
+            {/* Pratinjau Saldo Sekarang -> Saldo Setelah Top Up */}
+            <View
+              style={[
+                styles.balancePreviewCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <View style={styles.balancePreviewCol}>
+                <View style={styles.balanceLabelRow}>
+                  <Wallet size={12.5} color={colors.mutedForeground} />
+                  <Text style={[styles.balanceKicker, { color: colors.mutedForeground }]}>
+                    Saldo saat ini
+                  </Text>
+                </View>
                 <Text
-                  style={[
-                    styles.currentBalanceText,
-                    TYPOGRAPHY.tabular,
-                    { color: colors.mutedForeground },
-                  ]}
+                  style={[styles.balanceValue, TYPOGRAPHY.tabular, { color: colors.foreground }]}
                 >
-                  Saldo saat ini {formatIDR(currentBalance)}
+                  {formatIDR(currentBalance)}
                 </Text>
               </View>
+              <ArrowRight size={15} color={colors.mutedForeground} />
+              <View style={[styles.balancePreviewCol, { alignItems: "flex-end" }]}>
+                <Text style={[styles.balanceKicker, { color: colors.mutedForeground }]}>
+                  Setelah top up
+                </Text>
+                <Text
+                  style={[
+                    styles.balanceValue,
+                    TYPOGRAPHY.tabular,
+                    { color: amountValid ? colors.success : colors.mutedForeground },
+                  ]}
+                >
+                  {formatIDR(projectedBalance)}
+                </Text>
+              </View>
+            </View>
 
-              <View style={[styles.heroInputRow, { borderBottomColor: colors.border }]}>
+            {/* Input Nominal Hero */}
+            <View style={styles.amountBlock}>
+              <Text style={[styles.sectionLabel, { color: colors.foreground }]}>
+                Mau isi saldo berapa?
+              </Text>
+              <View
+                style={[
+                  styles.amountInputWrap,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: amountValid ? colors.foreground : colors.border,
+                  },
+                ]}
+              >
                 <Text style={[styles.heroCurrency, { color: colors.mutedForeground }]}>Rp</Text>
                 <TextInput
                   value={formatGroupedDigits(amountInput)}
@@ -681,14 +1030,32 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                   placeholderTextColor={colors.mutedForeground}
                   style={[styles.heroAmountInput, TYPOGRAPHY.tabular, { color: colors.foreground }]}
                 />
+                {amountInput ? (
+                  <Pressable
+                    accessibilityLabel="Hapus nominal"
+                    onPress={() => setAmountInput("")}
+                    style={{ padding: 6 }}
+                  >
+                    <X size={15} color={colors.mutedForeground} />
+                  </Pressable>
+                ) : null}
               </View>
-
-              <Text style={[styles.helperCenter, { color: colors.mutedForeground }]}>
+              <Text
+                style={[
+                  styles.helperText,
+                  {
+                    color:
+                      amountInput.length > 0 && !amountValid
+                        ? colors.destructive
+                        : colors.mutedForeground,
+                  },
+                ]}
+              >
                 Minimal Rp 10.000 · Maksimal Rp 1.000.000
               </Text>
 
-              {/* Preset Nominal Pil Snap Monokrom */}
-              <View style={styles.presetRow}>
+              {/* Preset Nominal Grid 2x3 */}
+              <View style={styles.presetGrid}>
                 {PRESET_AMOUNTS.map((item) => {
                   const selected = parsedAmount === item.value;
                   return (
@@ -699,7 +1066,7 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                         setAmountInput(String(item.value));
                       }}
                       style={[
-                        styles.presetPill,
+                        styles.presetCell,
                         {
                           backgroundColor: selected ? colors.primary : colors.surface,
                           borderColor: selected ? colors.primary : colors.border,
@@ -708,119 +1075,90 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                     >
                       <Text
                         style={[
-                          styles.presetPillText,
+                          styles.presetCellText,
                           TYPOGRAPHY.tabular,
                           { color: selected ? colors.primaryForeground : colors.foreground },
                         ]}
                       >
-                        {item.short}
+                        {item.label}
                       </Text>
+                      {item.popular && !selected ? (
+                        <Text style={[styles.popularTag, { color: colors.mutedForeground }]}>
+                          Populer
+                        </Text>
+                      ) : null}
                     </Pressable>
                   );
                 })}
               </View>
             </View>
 
-            {/* Segmented Pill Track Metode Pembayaran */}
+            {/* Pilih Metode Pembayaran (Radio Cards yang Jelas) */}
             <View style={styles.methodSection}>
-              <View style={[styles.segmentTrack, { backgroundColor: colors.surface }]}>
-                {qrisAvailable ? (
-                  <Pressable
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      setChannel("qris");
-                    }}
-                    style={[
-                      styles.segmentBtn,
-                      activeChannel === "qris" && { backgroundColor: colors.primary },
-                    ]}
-                  >
-                    <QrCode
-                      size={15}
-                      color={
-                        activeChannel === "qris" ? colors.primaryForeground : colors.mutedForeground
-                      }
-                    />
-                    <Text
+              <Text style={[styles.sectionLabel, { color: colors.foreground }]}>
+                Pilih metode pembayaran
+              </Text>
+
+              {qrisAvailable ? (
+                <Pressable
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setChannel("qris");
+                  }}
+                  style={[
+                    styles.radioCard,
+                    {
+                      backgroundColor: activeChannel === "qris" ? colors.surface : colors.card,
+                      borderColor: activeChannel === "qris" ? colors.foreground : colors.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.radioTopRow}>
+                    <View
                       style={[
-                        styles.segmentText,
+                        styles.radioIconWrap,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                      ]}
+                    >
+                      <QrCode size={18} color={colors.foreground} />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <View style={styles.radioTitleRow}>
+                        <Text style={[styles.radioTitle, { color: colors.foreground }]}>
+                          QRIS Instan
+                        </Text>
+                        <View
+                          style={[
+                            styles.fastPill,
+                            { backgroundColor: colors.primary },
+                          ]}
+                        >
+                          <Text style={[styles.fastPillText, { color: colors.primaryForeground }]}>
+                            Otomatis
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={[styles.radioSub, { color: colors.mutedForeground }]}>
+                        GoPay, DANA, OVO, ShopeePay & semua m-Banking · masuk 1-5 detik
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.radioDotOuter,
                         {
-                          color:
-                            activeChannel === "qris"
-                              ? colors.primaryForeground
-                              : colors.mutedForeground,
+                          borderColor:
+                            activeChannel === "qris" ? colors.foreground : colors.border,
                         },
                       ]}
                     >
-                      QRIS Instan
-                    </Text>
-                  </Pressable>
-                ) : null}
+                      {activeChannel === "qris" ? (
+                        <View style={[styles.radioDotInner, { backgroundColor: colors.foreground }]} />
+                      ) : null}
+                    </View>
+                  </View>
 
-                {manualMethods.length > 0 ? (
-                  <Pressable
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      setChannel("manual");
-                    }}
-                    style={[
-                      styles.segmentBtn,
-                      activeChannel === "manual" && { backgroundColor: colors.primary },
-                    ]}
-                  >
-                    <Building2
-                      size={15}
-                      color={
-                        activeChannel === "manual" ? colors.primaryForeground : colors.mutedForeground
-                      }
-                    />
-                    <Text
-                      style={[
-                        styles.segmentText,
-                        {
-                          color:
-                            activeChannel === "manual"
-                              ? colors.primaryForeground
-                              : colors.mutedForeground,
-                        },
-                      ]}
-                    >
-                      Transfer Manual
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-
-              {activeChannel === "manual" ? (
-                <View style={{ gap: 8 }}>
-                  {manualMethods.map((m) => {
-                    const active = resolvedMethodId === m.id;
-                    return (
-                      <Pressable
-                        key={m.id}
-                        onPress={() => setSelectedMethodId(m.id)}
-                        style={[
-                          styles.methodRow,
-                          {
-                            backgroundColor: active ? colors.surfaceSelected : colors.surface,
-                            borderColor: active ? colors.foreground : colors.border,
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.methodName, { color: colors.foreground }]}>
-                          {m.name}
-                        </Text>
-                        <Text style={[styles.helperText, { color: colors.mutedForeground }]}>
-                          {m.accountNumber} · a.n. {m.accountName}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : (
-                <View style={{ gap: 10 }}>
-                  {qrisProviders.length > 1 ? (
-                    <View style={styles.presetRow}>
+                  {activeChannel === "qris" && qrisProviders.length > 1 ? (
+                    <View style={[styles.subProviderRow, { borderTopColor: colors.border }]}>
                       {qrisProviders.map((prov) => {
                         const selected = resolvedQrisProvider === prov.key;
                         return (
@@ -831,20 +1169,19 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                               setQrisProvider(prov.key);
                             }}
                             style={[
-                              styles.presetPill,
+                              styles.subProviderPill,
                               {
-                                flex: 1,
-                                alignItems: "center",
-                                backgroundColor: selected ? colors.primary : colors.surface,
+                                backgroundColor: selected ? colors.primary : colors.card,
                                 borderColor: selected ? colors.primary : colors.border,
                               },
                             ]}
                           >
                             <Text
                               style={[
-                                styles.presetPillText,
+                                styles.subProviderText,
                                 { color: selected ? colors.primaryForeground : colors.foreground },
                               ]}
+                              numberOfLines={1}
                             >
                               {prov.label}
                             </Text>
@@ -853,19 +1190,115 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                       })}
                     </View>
                   ) : null}
-                  <Text style={[styles.helperCenter, { color: colors.mutedForeground }]}>
-                    QRIS terbit instan, saldo otomatis masuk begitu pembayaran terkonfirmasi.
-                  </Text>
-                </View>
-              )}
+                </Pressable>
+              ) : null}
+
+              {manualMethods.length > 0 ? (
+                <Pressable
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setChannel("manual");
+                  }}
+                  style={[
+                    styles.radioCard,
+                    {
+                      backgroundColor: activeChannel === "manual" ? colors.surface : colors.card,
+                      borderColor: activeChannel === "manual" ? colors.foreground : colors.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.radioTopRow}>
+                    <View
+                      style={[
+                        styles.radioIconWrap,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                      ]}
+                    >
+                      <Building2 size={18} color={colors.foreground} />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[styles.radioTitle, { color: colors.foreground }]}>
+                        Transfer Manual
+                      </Text>
+                      <Text style={[styles.radioSub, { color: colors.mutedForeground }]}>
+                        Transfer rekening tujuan lalu unggah bukti · verifikasi admin
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.radioDotOuter,
+                        {
+                          borderColor:
+                            activeChannel === "manual" ? colors.foreground : colors.border,
+                        },
+                      ]}
+                    >
+                      {activeChannel === "manual" ? (
+                        <View
+                          style={[styles.radioDotInner, { backgroundColor: colors.foreground }]}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {activeChannel === "manual" ? (
+                    <View style={[styles.manualListWrap, { borderTopColor: colors.border }]}>
+                      {manualMethods.map((m) => {
+                        const active = resolvedMethodId === m.id;
+                        return (
+                          <Pressable
+                            key={m.id}
+                            onPress={() => {
+                              void Haptics.selectionAsync();
+                              setSelectedMethodId(m.id);
+                            }}
+                            style={[
+                              styles.manualOptionRow,
+                              {
+                                backgroundColor: active ? colors.card : "transparent",
+                                borderColor: active ? colors.foreground : colors.border,
+                              },
+                            ]}
+                          >
+                            <View style={{ flex: 1, gap: 1 }}>
+                              <Text style={[styles.methodName, { color: colors.foreground }]}>
+                                {m.name}
+                              </Text>
+                              <Text style={[styles.helperText, { color: colors.mutedForeground }]}>
+                                {m.accountNumber} · a.n. {m.accountName}
+                              </Text>
+                            </View>
+                            {active ? <Check size={16} color={colors.foreground} /> : null}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </Pressable>
+              ) : null}
+
+              <View style={styles.trustLine}>
+                <ShieldCheck size={13.5} color={colors.mutedForeground} />
+                <Text style={[styles.trustLineText, { color: colors.mutedForeground }]}>
+                  Saldo MyPay bebas masa berlaku dan tercatat otomatis di riwayat dompet.
+                </Text>
+              </View>
             </View>
           </>
         )}
       </ScrollView>
 
-      {/* Footer CTA Pill Penuh */}
-      {!pending && !methodsQ.isPending && !pendingQ.isPending ? (
+      {/* Sticky Footer CTA (Tahap 1) */}
+      {!paidCelebration && !pending && !methodsQ.isPending && !pendingQ.isPending ? (
         <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.card }]}>
+          <View style={styles.footerSummaryRow}>
+            <Text style={[styles.footerLabel, { color: colors.mutedForeground }]}>
+              Total isi saldo
+            </Text>
+            <Text style={[styles.footerAmount, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
+              {amountValid ? formatIDR(parsedAmount) : "Rp 0"}
+            </Text>
+          </View>
           <Pressable
             accessibilityRole="button"
             disabled={!amountValid || createTopupMut.isPending}
@@ -881,12 +1314,10 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
             {createTopupMut.isPending ? (
               <ActivityIndicator size="small" color={colors.primaryForeground} />
             ) : (
-              <Text
-                style={[styles.primaryCtaText, TYPOGRAPHY.tabular, { color: colors.primaryForeground }]}
-              >
+              <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
                 {activeChannel === "qris"
-                  ? `Lanjut QRIS · ${formatIDR(parsedAmount)}`
-                  : `Lanjut Transfer · ${formatIDR(parsedAmount)}`}
+                  ? `Buat QRIS · ${amountValid ? formatIDR(parsedAmount) : "Pilih nominal"}`
+                  : `Lanjut Transfer · ${amountValid ? formatIDR(parsedAmount) : "Pilih nominal"}`}
               </Text>
             )}
           </Pressable>
@@ -903,13 +1334,13 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.62)",
+    backgroundColor: "rgba(0, 0, 0, 0.56)",
   },
   sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderTopWidth: StyleSheet.hairlineWidth,
-    maxHeight: "88%",
+    maxHeight: "92%",
     overflow: "hidden",
   },
   handleWrap: {
@@ -920,14 +1351,15 @@ const styles = StyleSheet.create({
   handleBar: {
     width: 38,
     height: 4,
-    borderRadius: RADIUS.full,
+    borderRadius: 99,
   },
   sheetHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: SPACING.block,
+    paddingTop: 6,
+    paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerBrandRow: {
@@ -936,118 +1368,220 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sheetTitle: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 16.5,
+    fontFamily: FONTS.displayBold,
+    fontSize: 17,
+    letterSpacing: -0.3,
+  },
+  stepDotsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 2,
+  },
+  stepLabel: {
+    fontSize: 11.5,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: RADIUS.full,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
   },
   scrollBody: {
-    maxHeight: 470,
+    flexGrow: 0,
   },
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 20,
-    gap: 22,
+    padding: SPACING.block,
+    gap: 18,
+    paddingBottom: 24,
   },
-  heroAmountSection: {
-    alignItems: "center",
-    gap: 12,
-  },
-  currentBalancePill: {
+  balancePreviewCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: RADIUS.full,
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 8,
   },
-  currentBalanceText: {
+  balancePreviewCol: {
+    gap: 2,
+  },
+  balanceLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  balanceKicker: {
     fontFamily: FONTS.bodyMedium,
-    fontSize: 12,
+    fontSize: 11.5,
   },
-  heroInputRow: {
+  balanceValue: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15.5,
+  },
+  amountBlock: {
+    gap: 10,
+  },
+  sectionLabel: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+  },
+  amountInputWrap: {
     flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1.2,
+    paddingHorizontal: 14,
+    minHeight: 58,
     gap: 6,
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    minWidth: 210,
   },
   heroCurrency: {
     fontFamily: FONTS.displayBold,
-    fontSize: 22,
+    fontSize: 20,
   },
   heroAmountInput: {
-    fontFamily: FONTS.displayExtra,
-    fontSize: 34,
-    letterSpacing: -1,
-    textAlign: "center",
-    minWidth: 130,
+    flex: 1,
+    fontFamily: FONTS.displayBold,
+    fontSize: 28,
+    letterSpacing: -0.8,
+    paddingVertical: 6,
   },
-  helperCenter: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    textAlign: "center",
-    lineHeight: 17,
-  },
-  presetRow: {
+  presetGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "center",
     gap: 8,
     marginTop: 2,
   },
-  presetPill: {
-    height: 36,
-    paddingHorizontal: 15,
-    borderRadius: RADIUS.full,
+  presetCell: {
+    width: "31%",
+    flexGrow: 1,
+    minHeight: 48,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    gap: 1,
   },
-  presetPillText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13,
+  presetCellText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13.5,
+  },
+  popularTag: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 9.5,
   },
   methodSection: {
+    gap: 10,
+  },
+  radioCard: {
+    borderRadius: 16,
+    borderWidth: 1.2,
+    padding: 13,
     gap: 12,
   },
-  segmentTrack: {
-    flexDirection: "row",
-    padding: 4,
-    borderRadius: RADIUS.full,
-    gap: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: RADIUS.full,
+  radioTopRow: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 11,
+  },
+  radioIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
     justifyContent: "center",
-    gap: 6,
   },
-  segmentText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13,
+  radioTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
   },
-  methodRow: {
+  radioTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14,
+  },
+  radioSub: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    lineHeight: 16.5,
+  },
+  fastPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+  },
+  fastPillText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 10,
+  },
+  radioDotOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioDotInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  subProviderRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  subProviderPill: {
+    flex: 1,
+    minHeight: 34,
+    borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  subProviderText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
+  },
+  manualListWrap: {
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  manualOptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
   },
   methodName: {
     fontFamily: FONTS.bodySemi,
     fontSize: 13.5,
+  },
+  trustLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingTop: 2,
+  },
+  trustLineText: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   helperText: {
     fontFamily: FONTS.body,
@@ -1055,50 +1589,116 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   pendingWrap: {
-    gap: 16,
+    gap: 14,
   },
-  pendingTopCenter: {
+  pendingTopRow: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "space-between",
+    gap: 8,
   },
   refPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: RADIUS.full,
     borderWidth: StyleSheet.hairlineWidth,
   },
   refPillText: {
-    fontFamily: FONTS.monoSemi,
+    fontFamily: FONTS.mono,
     fontSize: 11.5,
   },
-  pendingHeroAmount: {
-    fontFamily: FONTS.displayExtra,
-    fontSize: 28,
-    letterSpacing: -0.7,
+  countdownPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  countdownText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12,
   },
   qrBlock: {
     alignItems: "center",
     gap: 12,
   },
   qrFrame: {
+    width: 224,
+    height: 224,
+    borderRadius: 20,
     backgroundColor: "#FFFFFF",
-    padding: 14,
-    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.08)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   qrImage: {
-    width: 204,
-    height: 204,
+    width: "100%",
+    height: "100%",
   },
-  qrTotalText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13.5,
-    textAlign: "center",
+  amountCopyCard: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 13,
+  },
+  amountCopyKicker: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 11.5,
+  },
+  amountCopyHero: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 22,
+    letterSpacing: -0.5,
+  },
+  copyIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guideBox: {
+    alignSelf: "stretch",
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 13,
+    gap: 5,
+  },
+  guideTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12.5,
+    marginBottom: 2,
+  },
+  guideStep: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    lineHeight: 17.5,
+  },
+  manualAmountHeader: {
+    alignItems: "center",
+    gap: 2,
+  },
+  pendingHeroAmount: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 30,
+    letterSpacing: -0.9,
   },
   bankBox: {
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 16,
     padding: 14,
-    gap: 5,
+    gap: 4,
   },
   bankTitle: {
     fontFamily: FONTS.bodyMedium,
@@ -1108,20 +1708,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 10,
+    marginVertical: 4,
   },
   accountNumber: {
-    fontFamily: FONTS.monoSemi,
-    fontSize: 18,
+    fontFamily: FONTS.displayBold,
+    fontSize: 19,
+    letterSpacing: 0.4,
   },
   copyPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    borderWidth: 1,
-    borderRadius: RADIUS.full,
     paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   copyPillText: {
     fontFamily: FONTS.bodySemi,
@@ -1129,53 +1731,68 @@ const styles = StyleSheet.create({
   },
   submittedBanner: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 10,
-    borderWidth: 1,
     borderRadius: 14,
-    padding: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 13,
   },
   submittedText: {
     flex: 1,
-    fontFamily: FONTS.body,
+    fontFamily: FONTS.bodyMedium,
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   input: {
-    minHeight: SPACING.tapMin,
-    borderWidth: 1,
+    minHeight: 46,
     borderRadius: 12,
-    paddingHorizontal: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
     fontFamily: FONTS.body,
-    fontSize: 14.5,
+    fontSize: 14,
   },
   pickBox: {
-    borderWidth: 1,
-    borderStyle: "dashed",
+    minHeight: 68,
     borderRadius: 14,
-    padding: 14,
+    borderWidth: 1,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  pickText: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12.5,
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   proofPreview: {
-    width: "100%",
-    height: 140,
+    width: 46,
+    height: 46,
     borderRadius: 10,
   },
+  pickText: {
+    flex: 1,
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 13,
+  },
   footer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: SPACING.block,
     paddingTop: 12,
     paddingBottom: 22,
     borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  footerSummaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  footerLabel: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12.5,
+  },
+  footerAmount: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 17,
   },
   primaryCta: {
-    width: "100%",
-    minHeight: 48,
+    minHeight: 50,
     borderRadius: RADIUS.full,
     flexDirection: "row",
     alignItems: "center",
@@ -1186,5 +1803,75 @@ const styles = StyleSheet.create({
   primaryCtaText: {
     fontFamily: FONTS.bodyBold,
     fontSize: 14.5,
+  },
+  secondaryCta: {
+    alignSelf: "stretch",
+    minHeight: 44,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    paddingHorizontal: 16,
+  },
+  secondaryCtaText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13.5,
+  },
+  cancelLink: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12.5,
+    textAlign: "center",
+  },
+  celebrationWrap: {
+    alignItems: "center",
+    paddingVertical: 20,
+    gap: 12,
+  },
+  celebrationCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  celebrationTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 20,
+    letterSpacing: -0.4,
+  },
+  celebrationSub: {
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    textAlign: "center",
+  },
+  celebrationAmount: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 32,
+    letterSpacing: -1,
+  },
+  receiptMiniCard: {
+    alignSelf: "stretch",
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 10,
+    marginVertical: 6,
+  },
+  receiptMiniRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  receiptMiniKey: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+  },
+  receiptMiniVal: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13,
   },
 });

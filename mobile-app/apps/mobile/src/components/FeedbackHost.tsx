@@ -1,11 +1,21 @@
-import React, { useEffect } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef } from "react";
+import {
+  ActivityIndicator,
+  Animated,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import * as Haptics from "expo-haptics";
 import { create } from "zustand";
-import { AlertCircle, CheckCircle2, Info, X } from "lucide-react-native";
+import { AlertCircle, Check, CheckCircle2, Info, X } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING } from "../theme/tokens";
 
 export type ToastKind = "success" | "error" | "info";
+export type ActionPillPhase = "loading" | "success" | "error";
 
 export interface AlertButtonOption {
   text?: string;
@@ -22,6 +32,14 @@ interface ToastItem {
   onAction?: () => void;
 }
 
+interface ActionPillItem {
+  id: string;
+  phase: ActionPillPhase;
+  label: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface DialogItem {
   title: string;
   message?: string;
@@ -30,15 +48,32 @@ interface DialogItem {
 
 interface FeedbackState {
   toast: ToastItem | null;
+  actionPill: ActionPillItem | null;
   dialog: DialogItem | null;
   pushToast: (item: Omit<ToastItem, "id">) => void;
   dismissToast: () => void;
+  setActionPill: (item: ActionPillItem | null) => void;
   openDialog: (dialog: DialogItem) => void;
   closeDialog: () => void;
 }
 
+let actionPillAutoDismissTimer: ReturnType<typeof setTimeout> | null = null;
+let flashTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearActionPillTimers() {
+  if (actionPillAutoDismissTimer) {
+    clearTimeout(actionPillAutoDismissTimer);
+    actionPillAutoDismissTimer = null;
+  }
+  if (flashTransitionTimer) {
+    clearTimeout(flashTransitionTimer);
+    flashTransitionTimer = null;
+  }
+}
+
 export const useFeedbackStore = create<FeedbackState>((set) => ({
   toast: null,
+  actionPill: null,
   dialog: null,
   pushToast: (item) =>
     set({
@@ -48,6 +83,7 @@ export const useFeedbackStore = create<FeedbackState>((set) => ({
       },
     }),
   dismissToast: () => set({ toast: null }),
+  setActionPill: (actionPill) => set({ actionPill }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: null }),
 }));
@@ -98,6 +134,92 @@ export function showToast(opts: {
   });
 }
 
+/**
+ * Menampilkan pil melayang ala Threads (loading spinner) saat aksi dimulai.
+ * Panggil `completeActionPill` atau `failActionPill` saat aksi selesai.
+ */
+export function startActionPill(label: string): string {
+  clearActionPillTimers();
+  const id = `ap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  useFeedbackStore.getState().setActionPill({ id, phase: "loading", label });
+  return id;
+}
+
+/** Mengubah pil loading menjadi checklist animasi ala Threads disertai haptic sukses. */
+export function completeActionPill(
+  id: string | null,
+  label: string,
+  opts?: { actionLabel?: string; onAction?: () => void; durationMs?: number },
+): void {
+  clearActionPillTimers();
+  const current = useFeedbackStore.getState().actionPill;
+  if (id && current && current.id !== id) return;
+  const resolvedId = id ?? `ap-${Date.now()}`;
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  useFeedbackStore.getState().setActionPill({
+    id: resolvedId,
+    phase: "success",
+    label,
+    actionLabel: opts?.actionLabel,
+    onAction: opts?.onAction,
+  });
+  const duration = opts?.durationMs ?? (opts?.actionLabel ? 3000 : 2100);
+  actionPillAutoDismissTimer = setTimeout(() => {
+    const active = useFeedbackStore.getState().actionPill;
+    if (active?.id === resolvedId) {
+      useFeedbackStore.getState().setActionPill(null);
+    }
+  }, duration);
+}
+
+/** Mengubah pil loading menjadi status gagal beserta haptic error. */
+export function failActionPill(id: string | null, label: string): void {
+  clearActionPillTimers();
+  const current = useFeedbackStore.getState().actionPill;
+  if (id && current && current.id !== id) return;
+  const resolvedId = id ?? `ap-${Date.now()}`;
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  useFeedbackStore.getState().setActionPill({
+    id: resolvedId,
+    phase: "error",
+    label,
+  });
+  actionPillAutoDismissTimer = setTimeout(() => {
+    const active = useFeedbackStore.getState().actionPill;
+    if (active?.id === resolvedId) {
+      useFeedbackStore.getState().setActionPill(null);
+    }
+  }, 3200);
+}
+
+/**
+ * Untuk aksi instan (tambah keranjang, salin, hapus lokal, bookmark):
+ * Menampilkan kilas spinner ala Threads (240ms) lalu berubah mulus menjadi checklist.
+ */
+export function flashCheckPill(
+  doneLabel: string,
+  opts?: {
+    loadingLabel?: string;
+    actionLabel?: string;
+    onAction?: () => void;
+    durationMs?: number;
+  },
+): void {
+  const id = startActionPill(opts?.loadingLabel ?? "Memproses...");
+  flashTransitionTimer = setTimeout(() => {
+    completeActionPill(id, doneLabel, {
+      actionLabel: opts?.actionLabel,
+      onAction: opts?.onAction,
+      durationMs: opts?.durationMs,
+    });
+  }, 240);
+}
+
+export function dismissActionPill(): void {
+  clearActionPillTimers();
+  useFeedbackStore.getState().setActionPill(null);
+}
+
 export function confirmDialog(opts: {
   title: string;
   message?: string;
@@ -122,10 +244,6 @@ export function confirmDialog(opts: {
 
 /**
  * Pengganti lintas-platform 1:1 untuk `Alert.alert(title, message?, buttons?)`.
- * Pada `react-native-web`, `Alert.alert` bawaan adalah fungsi kosong (`no-op`),
- * sehingga dialog konfirmasi dan notifikasi sebelumnya tidak muncul sama sekali.
- * Fungsi ini menampilkan Toast instan untuk info/sukses/error 1 tombol,
- * dan Modal konfirmasi interaktif untuk dialog multi-tombol di Android, iOS, dan Web.
  */
 export function appAlert(
   title: string,
@@ -155,9 +273,118 @@ export function appAlert(
   });
 }
 
+function ThreadsActionPillView({
+  pill,
+  isDark,
+  onDismiss,
+}: {
+  pill: ActionPillItem;
+  isDark: boolean;
+  onDismiss: () => void;
+}) {
+  const slideAnim = useRef(new Animated.Value(18)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const checkScale = useRef(new Animated.Value(0.5)).current;
+
+  useEffect(() => {
+    slideAnim.setValue(18);
+    opacityAnim.setValue(0);
+    Animated.parallel([
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        damping: 18,
+        stiffness: 240,
+        mass: 0.7,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 160,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [pill.id, opacityAnim, slideAnim]);
+
+  useEffect(() => {
+    if (pill.phase === "success") {
+      checkScale.setValue(0.45);
+      Animated.spring(checkScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 190,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [pill.phase, pill.id, checkScale]);
+
+  const pillBg = isDark ? "#F5F5F5" : "#111111";
+  const pillText = isDark ? "#0A0A0A" : "#FFFFFF";
+  const pillSubtleBorder = isDark ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.12)";
+  const actionBg = isDark ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.14)";
+
+  return (
+    <View pointerEvents="box-none" style={styles.pillViewport}>
+      <Animated.View
+        style={[
+          styles.actionPill,
+          {
+            backgroundColor: pillBg,
+            borderColor: pillSubtleBorder,
+            opacity: opacityAnim,
+            transform: [{ translateY: slideAnim }],
+          },
+        ]}
+      >
+        <View style={styles.pillGlyphWrap}>
+          {pill.phase === "loading" ? (
+            <ActivityIndicator size="small" color={pillText} />
+          ) : pill.phase === "success" ? (
+            <Animated.View
+              style={[
+                styles.checkCircle,
+                {
+                  backgroundColor: "#16A34A",
+                  transform: [{ scale: checkScale }],
+                },
+              ]}
+            >
+              <Check size={12.5} color="#FFFFFF" strokeWidth={3} />
+            </Animated.View>
+          ) : (
+            <View style={[styles.checkCircle, { backgroundColor: "#DC2626" }]}>
+              <AlertCircle size={13} color="#FFFFFF" strokeWidth={2.4} />
+            </View>
+          )}
+        </View>
+
+        <Text style={[styles.pillLabel, { color: pillText }]} numberOfLines={2}>
+          {pill.label}
+        </Text>
+
+        {pill.actionLabel && pill.onAction ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              const fn = pill.onAction;
+              onDismiss();
+              fn?.();
+            }}
+            style={[styles.pillActionBtn, { backgroundColor: actionBg }]}
+          >
+            <Text style={[styles.pillActionText, { color: pillText }]}>
+              {pill.actionLabel}
+            </Text>
+          </Pressable>
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+}
+
 export function FeedbackHost() {
   const { colors, isDark } = useTheme();
   const toast = useFeedbackStore((s) => s.toast);
+  const actionPill = useFeedbackStore((s) => s.actionPill);
   const dialog = useFeedbackStore((s) => s.dialog);
   const dismissToast = useFeedbackStore((s) => s.dismissToast);
   const closeDialog = useFeedbackStore((s) => s.closeDialog);
@@ -166,7 +393,7 @@ export function FeedbackHost() {
     if (!toast) return;
     const timer = setTimeout(() => {
       dismissToast();
-    }, 4000);
+    }, 3600);
     return () => clearTimeout(timer);
   }, [toast, dismissToast]);
 
@@ -175,7 +402,7 @@ export function FeedbackHost() {
       ? colors.destructive
       : toast?.kind === "success"
         ? colors.success
-        : colors.primary;
+        : colors.foreground;
 
   return (
     <>
@@ -185,23 +412,21 @@ export function FeedbackHost() {
             style={[
               styles.toastCard,
               {
-                backgroundColor: isDark ? "#132224" : "#FFFFFF",
+                backgroundColor: isDark ? "#18181B" : "#FFFFFF",
                 borderColor:
                   toast.kind === "error"
                     ? colors.destructive
-                    : toast.kind === "success"
-                      ? colors.primary
-                      : colors.border,
+                    : colors.border,
               },
             ]}
           >
             <View style={styles.toastIconWrap}>
               {toast.kind === "error" ? (
-                <AlertCircle size={19} color={accentColor} />
+                <AlertCircle size={18} color={accentColor} />
               ) : toast.kind === "success" ? (
-                <CheckCircle2 size={19} color={accentColor} />
+                <CheckCircle2 size={18} color={accentColor} />
               ) : (
-                <Info size={19} color={accentColor} />
+                <Info size={18} color={accentColor} />
               )}
             </View>
 
@@ -223,7 +448,7 @@ export function FeedbackHost() {
                   }}
                   style={styles.toastActionBtn}
                 >
-                  <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 12.5, color: colors.primary }}>
+                  <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 12.5, color: colors.foreground }}>
                     {toast.actionLabel}
                   </Text>
                 </Pressable>
@@ -240,6 +465,14 @@ export function FeedbackHost() {
             </Pressable>
           </View>
         </View>
+      ) : null}
+
+      {actionPill ? (
+        <ThreadsActionPillView
+          pill={actionPill}
+          isDark={isDark}
+          onDismiss={dismissActionPill}
+        />
       ) : null}
 
       <Modal
@@ -308,7 +541,9 @@ export function FeedbackHost() {
                           fontSize: 13.5,
                           color: isCancel
                             ? colors.foreground
-                            : "#FFFFFF",
+                            : isDestructive
+                              ? "#FFFFFF"
+                              : colors.primaryForeground,
                         }}
                       >
                         {btn.text ?? "OK"}
@@ -375,6 +610,59 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: -2,
     marginRight: -4,
+  },
+  pillViewport: {
+    position: "absolute",
+    bottom: 86,
+    left: 16,
+    right: 16,
+    zIndex: 9998,
+    alignItems: "center",
+  },
+  actionPill: {
+    maxWidth: 380,
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: "#000000",
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+  },
+  pillGlyphWrap: {
+    width: 20,
+    height: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillLabel: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13.5,
+    lineHeight: 18,
+    flexShrink: 1,
+  },
+  pillActionBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    marginLeft: 2,
+  },
+  pillActionText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12,
   },
   dialogOverlay: {
     flex: 1,

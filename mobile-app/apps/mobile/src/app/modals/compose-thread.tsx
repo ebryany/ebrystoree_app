@@ -37,7 +37,12 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { SignInGate } from "../../components/SignInGate";
-import { showToast } from "../../components/FeedbackHost";
+import {
+  completeActionPill,
+  failActionPill,
+  showToast,
+  startActionPill,
+} from "../../components/FeedbackHost";
 import { pickImageAsBase64 } from "../../utils/pickImageBase64";
 
 type AttachedChoice =
@@ -163,68 +168,66 @@ export default function ComposeThreadModal() {
 
   const postMut = useMutation({
     mutationFn: async () => {
-      if (isEdit && params.editId) {
-        const firstBody = segments[0]?.body.trim() ?? "";
-        return apiRequest(`/v1/teras/posts/${params.editId}`, {
-          method: "PATCH",
-          body: { body: firstBody },
-        });
-      }
+      const pillId = startActionPill(isEdit ? "Menyimpan perubahan..." : "Menerbitkan utas...");
+      try {
+        if (isEdit && params.editId) {
+          const firstBody = segments[0]?.body.trim() ?? "";
+          await apiRequest(`/v1/teras/posts/${params.editId}`, {
+            method: "PATCH",
+            body: { body: firstBody },
+          });
+          return { count: 1, pillId };
+        }
 
-      const validSegments = segments.filter((s) => s.body.trim().length > 0);
-      if (validSegments.length === 0) {
-        throw new Error("Tuliskan isi utas terlebih dahulu.");
-      }
+        const validSegments = segments.filter((s) => s.body.trim().length > 0);
+        if (validSegments.length === 0) {
+          throw new Error("Tuliskan isi utas terlebih dahulu.");
+        }
 
-      // Terbitkan segmen berurutan agar utas berantai (thread chain) benar-benar tersambung via parentId
-      let prevPostId: string | null = null;
-      for (const seg of validSegments) {
-        const created: { id: string } = (
-          await apiRequest<{ id: string }>("/v1/teras/posts", {
-            method: "POST",
-            body: {
-              body: seg.body.trim(),
-              ...(prevPostId ? { parentId: prevPostId } : {}),
-              attachedProductId: seg.attached?.kind === "product" ? seg.attached.item.id : null,
-              attachedServiceId: seg.attached?.kind === "service" ? seg.attached.item.id : null,
-              ...(seg.media.length > 0
-                ? {
-                    media: seg.media.map((m) => ({
-                      url: m.path,
-                      alt: "",
-                    })),
-                  }
-                : {}),
-            },
-          })
-        ).data;
-        prevPostId = created.id;
+        let prevPostId: string | null = null;
+        for (const seg of validSegments) {
+          const created: { id: string } = (
+            await apiRequest<{ id: string }>("/v1/teras/posts", {
+              method: "POST",
+              body: {
+                body: seg.body.trim(),
+                ...(prevPostId ? { parentId: prevPostId } : {}),
+                attachedProductId: seg.attached?.kind === "product" ? seg.attached.item.id : null,
+                attachedServiceId: seg.attached?.kind === "service" ? seg.attached.item.id : null,
+                ...(seg.media.length > 0
+                  ? {
+                      media: seg.media.map((m) => ({
+                        url: m.path,
+                        alt: "",
+                      })),
+                    }
+                  : {}),
+              },
+            })
+          ).data;
+          prevPostId = created.id;
+        }
+        return { count: validSegments.length, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
       }
-      return { count: validSegments.length };
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
       void queryClient.invalidateQueries({ queryKey: ["teras-profile"] });
       if (params.editId) {
         void queryClient.invalidateQueries({ queryKey: ["teras-thread", params.editId] });
       }
-      showToast({
-        title: isEdit ? "Utas diperbarui" : "Utas diterbitkan",
-        message: isEdit
-          ? "Perubahan utas Anda telah disimpan."
-          : segments.filter((s) => s.body.trim()).length > 1
-            ? "Rangkaian utas Anda sudah tayang di Teras."
-            : "Utas Anda sudah tayang di lini masa Teras.",
-        kind: "success",
-      });
+      completeActionPill(
+        res.pillId,
+        isEdit
+          ? "Utas diperbarui"
+          : res.count > 1
+            ? `${res.count} utas berantai diterbitkan`
+            : "Utas diterbitkan",
+      );
       router.back();
-    },
-    onError: (err) => {
-      showToast({
-        title: isEdit ? "Gagal memperbarui utas" : "Gagal mengirim utas",
-        message: toSafeUiErrorMessage(err),
-        kind: "error",
-      });
     },
   });
 

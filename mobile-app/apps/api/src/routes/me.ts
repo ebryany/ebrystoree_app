@@ -8,6 +8,8 @@ import {
   type UserBootstrapDTO,
 } from "@ebrystore/shared";
 import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { invalidateUserAvatarCache, resolveSingleUserAvatar } from "../lib/avatars.js";
+import { invalidateHotCacheByPrefix } from "../lib/hot-cache.js";
 import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
@@ -122,6 +124,13 @@ export function meRoutes() {
     const activeOrders = activeOrdersRes.count ?? 0;
     const entitlements = entitlementsRes.count ?? 0;
 
+    const resolvedAvatarUrl = await resolveSingleUserAvatar(
+      reader,
+      userId,
+      (profileRes.data?.avatar_url as string | null) ?? null,
+      (storeRes.data?.logo_url as string | null) ?? null,
+    );
+
     const dto: UserBootstrapDTO = {
       user: {
         id: userId,
@@ -132,7 +141,7 @@ export function meRoutes() {
           userEmail?.split("@")[0] ||
           "Pengguna",
         phone: (profileRes.data?.phone as string | null) ?? null,
-        avatarUrl: resolvePublicMediaUrl(profileRes.data?.avatar_url),
+        avatarUrl: resolvedAvatarUrl,
         handle: (socialRes.data?.handle as string | null) ?? null,
         emailNotificationsEnabled: profileRes.data?.email_notifications_enabled !== false,
         whatsappNotificationsEnabled: profileRes.data?.whatsapp_notifications_enabled !== false,
@@ -298,9 +307,13 @@ export function meRoutes() {
       return fail(c, "AVATAR_SAVE_FAILED", "Foto profil gagal disimpan.", 400);
     }
 
+    invalidateUserAvatarCache(userId);
+    invalidateHotCacheByPrefix("teras:");
+    const signedAvatarUrl = await resolveSingleUserAvatar(writer, userId, avatarProxyPath);
+
     return ok(c, {
       path: avatarProxyPath,
-      avatarUrl: resolvePublicMediaUrl(avatarProxyPath),
+      avatarUrl: signedAvatarUrl,
     });
   });
 

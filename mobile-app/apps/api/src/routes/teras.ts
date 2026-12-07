@@ -17,6 +17,7 @@ import {
   type TerasReplyPreviewAuthorDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { resolveSingleUserAvatar, resolveUserAvatarMap } from "../lib/avatars.js";
 import { getHotCache, invalidateHotCacheByPrefix, setHotCache } from "../lib/hot-cache.js";
 import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
@@ -79,7 +80,8 @@ async function loadAuthorMaps(
     { display_name?: string | null; handle?: string | null; verification_tier?: string | null }
   >;
   profiles: Map<string, { full_name?: string | null; avatar_url?: string | null }>;
-  stores: Map<string, { name: string; slug: string }>;
+  stores: Map<string, { name: string; slug: string; logo_url?: string | null }>;
+  avatars: Map<string, string | null>;
 }> {
   const unique = Array.from(new Set(userIds.filter(Boolean)));
   const social = new Map<
@@ -87,8 +89,9 @@ async function loadAuthorMaps(
     { display_name?: string | null; handle?: string | null; verification_tier?: string | null }
   >();
   const profiles = new Map<string, { full_name?: string | null; avatar_url?: string | null }>();
-  const stores = new Map<string, { name: string; slug: string }>();
-  if (unique.length === 0) return { social, profiles, stores };
+  const stores = new Map<string, { name: string; slug: string; logo_url?: string | null }>();
+  const avatars = new Map<string, string | null>();
+  if (unique.length === 0) return { social, profiles, stores, avatars };
 
   const [socRes, profRes, storeRes] = await Promise.all([
     reader
@@ -98,7 +101,7 @@ async function loadAuthorMaps(
     reader.from("profiles").select("id, full_name, avatar_url").in("id", unique),
     reader
       .from("stores")
-      .select("owner_id, name, slug")
+      .select("owner_id, name, slug, logo_url")
       .eq("status", "active")
       .in("owner_id", unique),
   ]);
@@ -107,10 +110,27 @@ async function loadAuthorMaps(
   for (const p of (profRes.data ?? []) as any[]) profiles.set(String(p.id), p);
   for (const st of (storeRes.data ?? []) as any[]) {
     if (st.owner_id) {
-      stores.set(String(st.owner_id), { name: String(st.name), slug: String(st.slug) });
+      stores.set(String(st.owner_id), {
+        name: String(st.name),
+        slug: String(st.slug),
+        logo_url: (st.logo_url as string | null) ?? null,
+      });
     }
   }
-  return { social, profiles, stores };
+
+  const resolvedMap = await resolveUserAvatarMap(
+    reader,
+    unique.map((uid) => ({
+      userId: uid,
+      rawAvatarUrl: profiles.get(uid)?.avatar_url ?? null,
+      storeLogoUrl: stores.get(uid)?.logo_url ?? null,
+    })),
+  );
+  for (const [k, v] of resolvedMap.entries()) {
+    avatars.set(k, v);
+  }
+
+  return { social, profiles, stores, avatars };
 }
 
 async function hydratePosts(
@@ -325,7 +345,7 @@ async function hydratePosts(
       return {
         id: rid,
         name: String(rSoc?.display_name || rProf?.full_name || rStore?.name || "Pengguna"),
-        avatarUrl: resolvePublicMediaUrl(rProf?.avatar_url),
+        avatarUrl: authors.avatars.get(rid) ?? extraReplyAuthors?.avatars.get(rid) ?? null,
       };
     });
 
@@ -335,7 +355,7 @@ async function hydratePosts(
       authorId: aid,
       authorName: String(soc?.display_name || prof?.full_name || st?.name || "Pengguna"),
       authorHandle: (soc?.handle as string | null) ?? null,
-      authorAvatarUrl: resolvePublicMediaUrl(prof?.avatar_url),
+      authorAvatarUrl: authors.avatars.get(aid) ?? null,
       authorStoreSlug: st?.slug ?? null,
       authorStoreName: st?.name ?? null,
       isVerified: Boolean((tier && tier !== "none") || st),
@@ -490,7 +510,7 @@ export function terasRoutes() {
         mood: n.mood ? String(n.mood) : null,
         authorName: String(soc?.display_name || prof?.full_name || "Pengguna"),
         authorHandle: (soc?.handle as string | null) ?? null,
-        authorAvatarUrl: resolvePublicMediaUrl(prof?.avatar_url),
+        authorAvatarUrl: authors.avatars.get(uid) ?? null,
         isMine: Boolean(viewerId && uid === viewerId),
         createdAt: String(n.created_at),
         expiresAt: n.expires_at ? String(n.expires_at) : undefined,
@@ -552,7 +572,7 @@ export function terasRoutes() {
         id: uid,
         displayName: String(st.name || soc?.display_name || prof?.full_name || "Kreator"),
         handle,
-        avatarUrl: resolvePublicMediaUrl(st.logo_url ?? prof?.avatar_url),
+        avatarUrl: authors.avatars.get(uid) ?? resolvePublicMediaUrl(st.logo_url),
         isVerified: true,
         followedByMe: followSet.has(uid),
         storeSlug: String(st.slug),
@@ -610,7 +630,7 @@ export function terasRoutes() {
       reader.from("profiles").select("id, full_name, avatar_url").eq("id", targetUserId).maybeSingle(),
       reader
         .from("stores")
-        .select("id, name, slug")
+        .select("id, name, slug, logo_url")
         .eq("owner_id", targetUserId)
         .eq("status", "active")
         .maybeSingle(),
@@ -751,6 +771,12 @@ export function terasRoutes() {
     });
 
     const tier = socRes.data?.verification_tier ? String(socRes.data.verification_tier) : "none";
+    const resolvedProfileAvatar = await resolveSingleUserAvatar(
+      reader,
+      targetUserId,
+      (profRes.data?.avatar_url as string | null) ?? null,
+      ((storeRes.data as any)?.logo_url as string | null) ?? null,
+    );
     const dto: TerasProfileDTO = {
       profile: {
         userId: targetUserId,
@@ -761,7 +787,7 @@ export function terasRoutes() {
             "Pengguna Ebrystore",
         ),
         handle: (socRes.data?.handle as string | null) ?? (storeRes.data?.slug as string | null) ?? null,
-        avatarUrl: resolvePublicMediaUrl(profRes.data?.avatar_url),
+        avatarUrl: resolvedProfileAvatar,
         bio: String(socRes.data?.bio ?? ""),
         isVerified: Boolean((tier && tier !== "none") || storeRes.data),
         followersCount: followersRes.count ?? 0,

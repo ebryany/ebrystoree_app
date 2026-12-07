@@ -40,7 +40,13 @@ import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { openQuickCheckout } from "./QuickCheckoutSheet";
-import { appAlert, showToast } from "./FeedbackHost";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  showToast,
+  startActionPill,
+} from "./FeedbackHost";
 
 export interface TerasPostCardProps {
   item: TerasPostDTO;
@@ -126,22 +132,31 @@ export const TerasPostCard = React.memo(function TerasPostCard({
         router.push("/(auth)/login");
         return null;
       }
-      return (
-        await apiRequest<{ id: string; body: string; created_at: string; post?: TerasPostDTO | null }>(
-          "/v1/teras/posts",
-          {
-            method: "POST",
-            body: {
-              body: text,
-              parentId: item.id,
+      const pillId = startActionPill("Mengirim balasan...");
+      try {
+        const data = (
+          await apiRequest<{ id: string; body: string; created_at: string; post?: TerasPostDTO | null }>(
+            "/v1/teras/posts",
+            {
+              method: "POST",
+              body: {
+                body: text,
+                parentId: item.id,
+              },
             },
-          },
-        )
-      ).data;
+          )
+        ).data;
+        return { data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
-    onSuccess: (res) => {
-      if (!res) return;
+    onSuccess: (wrapped) => {
+      if (!wrapped) return;
+      const res = wrapped.data;
       setReplyDraft("");
+      completeActionPill(wrapped.pillId, "Balasan terkirim");
       const createdPost: TerasPostDTO = res.post ?? {
         id: res.id,
         parentId: item.id,

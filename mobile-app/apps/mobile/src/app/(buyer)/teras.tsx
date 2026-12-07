@@ -42,7 +42,13 @@ import { EmptyState, ErrorState, ThreadFeedSkeleton } from "../../components/Sta
 import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { TerasPostCard } from "../../components/TerasPostCard";
 import { openQuickCheckout } from "../../components/QuickCheckoutSheet";
-import { appAlert, showToast } from "../../components/FeedbackHost";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  showToast,
+  startActionPill,
+} from "../../components/FeedbackHost";
 
 type TerasTabKey = "for_you" | "following" | "commerce" | "reels" | "bounty";
 
@@ -179,13 +185,24 @@ export default function TerasScreen() {
       });
       return { snapshots };
     },
+    onSuccess: (res, vars) => {
+      if (!res) return;
+      const active = Boolean(res.data?.active);
+      if (vars.action === "bookmark") {
+        completeActionPill(null, active ? "Tersimpan di markah" : "Dihapus dari markah");
+      } else if (vars.action === "repost") {
+        completeActionPill(null, active ? "Utas di-repost" : "Repost dibatalkan");
+      } else if (vars.action === "like") {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    },
     onError: (err, _vars, ctx) => {
       if (ctx?.snapshots) {
         for (const [key, data] of ctx.snapshots) {
           queryClient.setQueryData(key, data);
         }
       }
-      appAlert("Gagal memproses", toSafeUiErrorMessage(err));
+      failActionPill(null, toSafeUiErrorMessage(err));
     },
     onSettled: () => {
       if (userId) void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
@@ -198,17 +215,26 @@ export default function TerasScreen() {
         router.push("/(auth)/login");
         return null;
       }
-      return apiRequest<{ following: boolean }>(`/v1/teras/users/${targetId}/follow`, {
-        method: "POST",
-      });
+      const pillId = startActionPill("Memperbarui ikuti...");
+      try {
+        const res = await apiRequest<{ following: boolean }>(`/v1/teras/users/${targetId}/follow`, {
+          method: "POST",
+        });
+        return { ...res.data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
     onSuccess: (res) => {
       if (!res) return;
-      void Haptics.selectionAsync();
+      completeActionPill(
+        res.pillId,
+        res.following ? "Sekarang mengikuti" : "Berhenti mengikuti",
+      );
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
       void queryClient.invalidateQueries({ queryKey: ["teras-creators"] });
     },
-    onError: (err) => appAlert("Gagal mengikuti", toSafeUiErrorMessage(err)),
   });
 
   const saveNoteMut = useMutation({
@@ -217,47 +243,64 @@ export default function TerasScreen() {
         router.push("/(auth)/login");
         return null;
       }
-      return apiRequest("/v1/teras/notes", {
-        method: "POST",
-        body: {
-          body: noteBody.trim(),
-          mood: noteMood,
-        },
-      });
+      const pillId = startActionPill("Menyimpan catatan...");
+      try {
+        await apiRequest("/v1/teras/notes", {
+          method: "POST",
+          body: {
+            body: noteBody.trim(),
+            mood: noteMood,
+          },
+        });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
     onSuccess: (res) => {
       if (!res) return;
       setNoteEditorOpen(false);
-      showToast({
-        title: "Catatan 24 jam diperbarui",
-        message: "Status singkat Anda sudah aktif di Teras.",
-        kind: "success",
-      });
+      completeActionPill(res.pillId, "Catatan aktif 24 jam");
       void notesQ.refetch();
     },
-    onError: (err) => appAlert("Gagal menyimpan catatan", toSafeUiErrorMessage(err)),
   });
 
   const deleteNoteMut = useMutation({
-    mutationFn: () => apiRequest("/v1/teras/notes", { method: "DELETE" }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const pillId = startActionPill("Menghapus catatan...");
+      try {
+        await apiRequest("/v1/teras/notes", { method: "DELETE" });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
       setNoteBody("");
       setNoteMood(null);
       setNoteEditorOpen(false);
-      showToast({ title: "Catatan dihapus", kind: "info" });
+      completeActionPill(res.pillId, "Catatan dihapus");
       void notesQ.refetch();
     },
-    onError: (err) => appAlert("Gagal menghapus catatan", toSafeUiErrorMessage(err)),
   });
 
   const deletePostMut = useMutation({
-    mutationFn: (postId: string) =>
-      apiRequest(`/v1/teras/posts/${postId}`, { method: "DELETE" }),
-    onSuccess: () => {
-      showToast({ title: "Utas dihapus", kind: "info" });
+    mutationFn: async (postId: string) => {
+      const pillId = startActionPill("Menghapus utas...");
+      try {
+        await apiRequest(`/v1/teras/posts/${postId}`, { method: "DELETE" });
+        return { pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
+      completeActionPill(res.pillId, "Utas dihapus");
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
     },
-    onError: (err) => appAlert("Gagal menghapus utas", toSafeUiErrorMessage(err)),
   });
 
   const notes = notesQ.data ?? [];

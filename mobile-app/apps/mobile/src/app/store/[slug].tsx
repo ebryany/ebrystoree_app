@@ -39,7 +39,12 @@ import { PublicBottomNav } from "../../components/PublicBottomNav";
 import { ProductCard } from "../../components/ProductCard";
 import { ServiceCard } from "../../components/ServiceCard";
 import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
-import { appAlert } from "../../components/FeedbackHost";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  startActionPill,
+} from "../../components/FeedbackHost";
 
 type StoreTab = "home" | "produk" | "jasa";
 type SortKey = "newest" | "popular" | "price_asc" | "price_desc";
@@ -132,15 +137,26 @@ export default function StoreProfileScreen() {
       }
       const st = storeQ.data?.store;
       if (!st) return null;
-      return apiRequest<{ following: boolean; followers: number }>(
-        `/v1/catalog/stores/${st.id}/follow`,
-        { method: "POST" },
-      );
+      const pillId = startActionPill("Memperbarui ikuti toko...");
+      try {
+        const res = await apiRequest<{ following: boolean; followers: number }>(
+          `/v1/catalog/stores/${st.id}/follow`,
+          { method: "POST" },
+        );
+        return { ...res.data, storeName: st.name, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
     onSuccess: (res) => {
-      if (res) void queryClient.invalidateQueries({ queryKey: ["store-profile", slug] });
+      if (!res) return;
+      completeActionPill(
+        res.pillId,
+        res.following ? `Mengikuti ${res.storeName}` : `Berhenti mengikuti ${res.storeName}`,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["store-profile", slug] });
     },
-    onError: (err) => appAlert("Gagal memperbarui", toSafeUiErrorMessage(err)),
   });
 
   const chatMut = useMutation({
