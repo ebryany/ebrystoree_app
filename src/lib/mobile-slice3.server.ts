@@ -1485,6 +1485,9 @@ export async function handleMobileSlice3Route(
         _reason: parsed.data.reason || null,
       });
       if (error) return h.err("ACTION_FAILED", marketplaceOrderError(error.message), 400);
+      void import("./wa-dispatch.server")
+        .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+        .catch(() => {});
       return h.ok({ updated: true });
     }
   }

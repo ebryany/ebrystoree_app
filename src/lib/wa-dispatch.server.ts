@@ -64,6 +64,8 @@ export type OrderLookupRow = {
   expired_at?: string | null;
   paid_at: string | null;
   completed_at?: string | null;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
   created_at?: string | null;
   order_items: Array<{
     id: string;
@@ -126,7 +128,7 @@ type RefundLookupRow = {
 type BuiltWaMessage = { text: string; templateName: string } | { skipReason: string };
 
 const ORDER_SELECT_COLUMNS =
-  "id, order_number, user_id, order_type, status, total, credit_used, amount_due, expired_at, paid_at, completed_at, created_at, order_items(id, name_snapshot, quantity, product_id, store_id, store_name_snapshot, metadata)";
+  "id, order_number, user_id, order_type, status, total, credit_used, amount_due, expired_at, paid_at, completed_at, cancelled_at, cancellation_reason, created_at, order_items(id, name_snapshot, quantity, product_id, store_id, store_name_snapshot, metadata)";
 
 function mergeSummary(
   target: WaDispatchSummary,
@@ -154,9 +156,11 @@ export async function loadWaGatewayConfig(): Promise<WaGatewayConfigDTO | null> 
   const schemaVersion =
     typeof row.schema_version === "number"
       ? row.schema_version
-      : "send_on_order_awaiting_payment" in row
-        ? 2
-        : 1;
+      : "send_on_order_cancelled" in row
+        ? 3
+        : "send_on_order_awaiting_payment" in row
+          ? 2
+          : 1;
   return {
     schema_version: schemaVersion,
     enabled: Boolean(row.enabled),
@@ -164,6 +168,7 @@ export async function loadWaGatewayConfig(): Promise<WaGatewayConfigDTO | null> 
     session_name: row.session_name ?? "ebrystore-order",
     session_id: row.session_id ?? null,
     send_on_order_awaiting_payment: row.send_on_order_awaiting_payment ?? true,
+    send_on_order_cancelled: row.send_on_order_cancelled ?? true,
     send_on_order_paid: row.send_on_order_paid ?? true,
     send_on_digital_ready: row.send_on_digital_ready ?? true,
     send_on_service_delivered: row.send_on_service_delivered ?? true,
@@ -176,6 +181,8 @@ export async function loadWaGatewayConfig(): Promise<WaGatewayConfigDTO | null> 
     send_credentials_in_wa: row.send_credentials_in_wa ?? true,
     template_order_awaiting_payment:
       row.template_order_awaiting_payment || DEFAULT_WA_TEMPLATES.order_awaiting_payment,
+    template_order_cancelled:
+      row.template_order_cancelled || DEFAULT_WA_TEMPLATES.order_cancelled,
     template_order_paid: row.template_order_paid || DEFAULT_WA_TEMPLATES.order_paid,
     template_digital_ready: row.template_digital_ready || DEFAULT_WA_TEMPLATES.digital_ready,
     template_service_delivered:
@@ -343,6 +350,87 @@ export function buildAwaitingPaymentMessageFromOrder(params: {
 }
 
 /**
+ * Rakit pesan interaktif `order.cancelled` (baik pembatalan langsung oleh pembeli maupun
+ * penutupan tagihan kedaluwarsa otomatis), lengkap dengan status pengembalian Saldo Ebrystore
+ * apabila sebelumnya ada saldo parsial yang terpakai.
+ */
+export function buildCancelledOrderMessageFromOrder(params: {
+  order: Pick<
+    OrderLookupRow,
+    | "id"
+    | "order_number"
+    | "status"
+    | "total"
+    | "credit_used"
+    | "cancellation_reason"
+    | "order_items"
+  >;
+  recipientFullName: string | null | undefined;
+  recipientId: string;
+  template: string;
+}): BuiltWaMessage {
+  const { order, recipientFullName, recipientId, template } = params;
+  if (order.status !== "cancelled") {
+    return { skipReason: "order_not_cancelled" };
+  }
+
+  const buyerFirst = extractWaFirstName(recipientFullName, "Kak");
+  const productName = summarizeOrderProductLabel(order as OrderLookupRow);
+  const orderUrl = `${SITE_ORIGIN}/dashboard/pesanan/${order.id}`;
+  const totalNum = Math.round(Number(order.total) || 0);
+  const creditUsedNum = Math.max(0, Math.round(Number(order.credit_used ?? 0) || 0));
+  const rawReason = (order.cancellation_reason ?? "").replace(/\s+/g, " ").trim();
+  const isAutoExpired = /^kedaluwarsa otomatis/i.test(rawReason);
+  const seed = `order.cancelled:${order.id}:${recipientId}`;
+
+  const cancelIntro = isAutoExpired
+    ? renderWhatsAppTemplate(
+        "{pesanan *{{product_name}}* otomatis ditutup karena batas waktu pembayaran telah berakhir.|tagihan untuk *{{product_name}}* sudah melewati tenggat bayar sehingga pesanan dibatalkan otomatis.|waktu pelunasan *{{product_name}}* telah habis dan status pesanannya kini ditutup.}",
+        { product_name: productName },
+        `${seed}:intro`,
+      )
+    : renderWhatsAppTemplate(
+        "{pembatalan pesanan *{{product_name}}* sudah kami proses sesuai permintaanmu.|pesanan *{{product_name}}* milikmu resmi dibatalkan dan tagihannya sudah kami tutup.|kami sudah membatalkan pesanan *{{product_name}}* di akun Ebrystore milikmu.|permintaan pembatalan untuk *{{product_name}}* berhasil dicatat oleh sistem.}",
+        { product_name: productName },
+        `${seed}:intro`,
+      );
+
+  const noteParts: string[] = [];
+  if (!isAutoExpired && rawReason.length > 0) {
+    const cleanReason = rawReason.replace(/["\u2014]/g, "").slice(0, 160);
+    if (cleanReason) {
+      noteParts.push(`Catatan pembatalan: "${cleanReason}".`);
+    }
+  }
+  if (creditUsedNum > 0) {
+    noteParts.push(
+      `Saldo Ebrystore sebesar *${formatWaRupiah(creditUsedNum)}* yang sempat terpakai sudah otomatis dikembalikan utuh ke dompet akunmu.`,
+    );
+  } else if (isAutoExpired) {
+    noteParts.push("Tagihan QRIS atau instruksi bayar sebelumnya sudah dinonaktifkan.");
+  } else {
+    noteParts.push("Tidak ada dana yang terpotong dari akunmu untuk pesanan ini.");
+  }
+
+  return {
+    templateName: "order-cancelled",
+    text: renderWhatsAppTemplate(
+      template,
+      {
+        buyer_name: buyerFirst,
+        order_number: order.order_number,
+        product_name: productName,
+        total: formatWaRupiah(totalNum),
+        cancel_intro: cancelIntro,
+        status_note: noteParts.join(" "),
+        order_url: orderUrl,
+      },
+      seed,
+    ),
+  };
+}
+
+/**
  * Bangun isi pesan `digital.ready` secara dinamis dari DB (kode stok, akun, Lhie terenkripsi,
  * atau ringkasan file + catatan pemakaian). Tidak pernah menuliskan nilai rahasia ke log.
  */
@@ -487,6 +575,15 @@ async function buildOrderWhatsAppMessage(params: {
       recipientFullName: recipient.full_name,
       recipientId: recipient.id,
       template: config.template_order_awaiting_payment,
+    });
+  }
+
+  if (event === "order.cancelled") {
+    return buildCancelledOrderMessageFromOrder({
+      order,
+      recipientFullName: recipient.full_name,
+      recipientId: recipient.id,
+      template: config.template_order_cancelled,
     });
   }
 
@@ -1046,6 +1143,38 @@ export async function dispatchOrderCreatedWhatsAppNow(
 }
 
 /**
+ * Kirim notifikasi `order.cancelled` seketika saat pembeli membatalkan pesanan supaya
+ * respons WhatsApp terasa langsung dan interaktif.
+ */
+export async function dispatchOrderCancelledWhatsAppNow(
+  orderId: string,
+): Promise<{ ok: boolean; skipped?: boolean; reason?: string }> {
+  if (process.env.VITEST || !orderId) return { ok: true, skipped: true, reason: "vitest_or_empty" };
+
+  const config = await loadWaGatewayConfig();
+  if (!config || !config.enabled || !config.send_on_order_cancelled) {
+    return { ok: true, skipped: true, reason: "disabled" };
+  }
+
+  const order = await loadOrderWithItems(orderId);
+  if (!order || order.status !== "cancelled") {
+    return { ok: true, skipped: true, reason: "not_cancelled" };
+  }
+
+  const sessionId = await resolveReadySessionId(config);
+  if (!sessionId) {
+    return { ok: true, skipped: true, reason: "session_not_ready" };
+  }
+
+  return claimAndSendOrderEvent({
+    order,
+    event: "order.cancelled",
+    sessionId,
+    config,
+  });
+}
+
+/**
  * Jadwalkan pengiriman WhatsApp `order.awaiting_payment` secara non-blocking setelah jeda singkat
  * (`2.8 detik`) supaya alur checkout "Bayar Pakai Saldo" instan sempat menyelesaikan pelunasan
  * atau pemotongan saldo parsial sebelum pesan tagihan dirakit.
@@ -1098,6 +1227,28 @@ export async function dispatchWhatsAppOrders(limit = 15): Promise<WaDispatchSumm
       const res = await claimAndSendOrderEvent({
         order,
         event: "order.awaiting_payment",
+        sessionId,
+        config,
+      });
+      mergeSummary(summary, res);
+    }
+  }
+
+  // --- 1b. Pesanan Dibatalkan (`order.cancelled` -> Pembeli) ---
+  if (config.send_on_order_cancelled) {
+    const { data: cancelledOrders } = await supabaseAdmin
+      .from("orders")
+      .select(ORDER_SELECT_COLUMNS)
+      .eq("status", "cancelled")
+      .not("cancelled_at", "is", null)
+      .gte("cancelled_at", cutoffIso)
+      .order("cancelled_at", { ascending: false })
+      .limit(limit);
+
+    for (const order of (cancelledOrders ?? []) as unknown as OrderLookupRow[]) {
+      const res = await claimAndSendOrderEvent({
+        order,
+        event: "order.cancelled",
         sessionId,
         config,
       });

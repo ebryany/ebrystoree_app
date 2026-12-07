@@ -62,7 +62,7 @@ type MainTab = "connection" | "templates" | "logs";
 
 const MAIN_TABS: Array<{ id: MainTab; label: string }> = [
   { id: "connection", label: "Koneksi & Pairing" },
-  { id: "templates", label: "Aturan & 10 Template" },
+  { id: "templates", label: "Aturan & 11 Template" },
   { id: "logs", label: "Tes & Log Pengiriman" },
 ];
 
@@ -123,6 +123,7 @@ type ToggleStateMap = Record<WaTemplateKey, boolean>;
 
 const DEFAULT_TOGGLES: ToggleStateMap = {
   order_awaiting_payment: true,
+  order_cancelled: true,
   order_paid: true,
   digital_ready: true,
   service_delivered: true,
@@ -191,6 +192,7 @@ function WhatsAppGatewaySettingsPage() {
       setSendCredentialsInWa(d.config.send_credentials_in_wa);
       setToggles({
         order_awaiting_payment: d.config.send_on_order_awaiting_payment,
+        order_cancelled: d.config.send_on_order_cancelled,
         order_paid: d.config.send_on_order_paid,
         digital_ready: d.config.send_on_digital_ready,
         service_delivered: d.config.send_on_service_delivered,
@@ -203,6 +205,7 @@ function WhatsAppGatewaySettingsPage() {
       });
       setTemplates({
         order_awaiting_payment: d.config.template_order_awaiting_payment,
+        order_cancelled: d.config.template_order_cancelled,
         order_paid: d.config.template_order_paid,
         digital_ready: d.config.template_digital_ready,
         service_delivered: d.config.template_service_delivered,
@@ -224,6 +227,7 @@ function WhatsAppGatewaySettingsPage() {
           enabled,
           sessionName,
           sendOnOrderAwaitingPayment: toggles.order_awaiting_payment,
+          sendOnOrderCancelled: toggles.order_cancelled,
           sendOnOrderPaid: toggles.order_paid,
           sendOnDigitalReady: toggles.digital_ready,
           sendOnServiceDelivered: toggles.service_delivered,
@@ -235,6 +239,7 @@ function WhatsAppGatewaySettingsPage() {
           sendOnRefundCompleted: toggles.refund_completed,
           sendCredentialsInWa,
           templateOrderAwaitingPayment: templates.order_awaiting_payment,
+          templateOrderCancelled: templates.order_cancelled,
           templateOrderPaid: templates.order_paid,
           templateDigitalReady: templates.digital_ready,
           templateServiceDelivered: templates.service_delivered,
@@ -339,6 +344,20 @@ function WhatsAppGatewaySettingsPage() {
         amount_due: "Rp49.000",
         deadline_line: "\nBatas waktu bayar: 7 Des 2026, 22.30 WIB",
         status_note: "Menunggu pelunasan QRIS atau Saldo Ebrystore.",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+      },
+      order_cancelled: {
+        buyer_name: "Febry",
+        order_number: "EBS-20261207-4108",
+        product_name: "Template UI Kit Dashboard",
+        total: "Rp49.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        cancel_intro:
+          "pembatalan pesanan *Template UI Kit Dashboard* sudah kami proses sesuai permintaanmu.",
+        status_note:
+          'Catatan pembatalan: "Ingin mengganti ke paket varian Pro". Tidak ada dana yang terpotong dari akunmu untuk pesanan ini.',
         delivery_content: "",
         order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
       },
@@ -524,7 +543,7 @@ function WhatsAppGatewaySettingsPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="WhatsApp Gateway (OpenWA)"
-        description="Otomasi 10 notifikasi transaksi Pembeli dan Seller (mulai dari pengingat bayar saat pesanan dibuat hingga pencairan dana Rekber) dengan variasi kata unik di setiap transaksi."
+        description="Otomasi 11 notifikasi transaksi Pembeli dan Seller (mulai dari pengingat bayar saat pesanan dibuat, pembatalan interaktif, hingga pencairan dana Rekber) dengan variasi kata unik di setiap transaksi."
         actions={
           <Button
             type="button"
@@ -561,12 +580,12 @@ function WhatsAppGatewaySettingsPage() {
       ) : !data.lifecycleSchemaReady ? (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
           <p className="font-semibold text-amber-800 dark:text-amber-300">
-            Migrasi SQL v2 Siklus Transaksi Lengkap siap diterapkan
+            Migrasi SQL v3 Siklus Transaksi Lengkap siap diterapkan
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Terapkan migrasi <code>20261207203000_whatsapp_gateway_full_lifecycle_events.sql</code>{" "}
-            agar 7 event baru (termasuk Menunggu Pembayaran saat buat pesanan, Pesanan Baru Seller,
-            Revisi Jasa, Top-Up, PO, dan Refund) aktif di database produksi.
+            Terapkan migrasi <code>20261207210000_whatsapp_gateway_order_cancelled_event.sql</code>{" "}
+            agar seluruh 11 event (termasuk Menunggu Pembayaran, Pembatalan Pesanan Interaktif,
+            Pesanan Baru Seller, Revisi Jasa, Top-Up, PO, dan Refund) aktif di database produksi.
           </p>
         </div>
       ) : null}
@@ -860,8 +879,8 @@ function WhatsAppGatewaySettingsPage() {
         >
           <section className="space-y-5 rounded-xl border border-border bg-card p-5 lg:col-span-7">
             <div>
-              <h2 id="wa-config-heading" className="font-display text-base font-semibold text-foreground">
-                Aturan Otomasi 10 Event Siklus Transaksi
+                <h2 id="wa-config-heading" className="font-display text-base font-semibold text-foreground">
+                Aturan Otomasi 11 Event Siklus Transaksi
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Nomor tujuan diambil dari kolom Nomor WhatsApp di Pengaturan Profil Pembeli maupun
@@ -1108,7 +1127,7 @@ function WhatsAppGatewaySettingsPage() {
                 className="min-h-11"
                 onClick={() => setTemplates({ ...DEFAULT_WA_TEMPLATES })}
               >
-                Reset Semua 10 Template
+                Reset Semua 11 Template
               </Button>
             </div>
           </section>

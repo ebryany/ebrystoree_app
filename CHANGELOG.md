@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Notifikasi Interaktif Pembatalan Pesanan (`order.cancelled`) pada WhatsApp Gateway OpenWA
+
+- **Migrasi Skema V3 & Single-Pass Template Substitution ([20261207210000_whatsapp_gateway_order_cancelled_event.sql](supabase/migrations/20261207210000_whatsapp_gateway_order_cancelled_event.sql), [whatsapp-openwa.shared.ts](src/lib/whatsapp-openwa.shared.ts))**:
+  - Menambahkan event ke-11 `order.cancelled` pada `wa_private.config`, `public.wa_read_config()` (`schema_version = 3`), `public.wa_save_config()` (menghapus overload 26-argumen v2 terlebih dahulu), serta `wa_dispatch_log_event_check`.
+  - Memperkuat `renderWhatsAppTemplate` menjadi substitusi single-pass berbasis regex agar teks catatan pengguna (seperti alasan pembatalan yang mengandung pola `{{...}}`) tidak dapat memicu ekspansi token silang.
+- **Pemicu Instan Pembatalan Pesanan & Panel Admin 11 Template ([wa-dispatch.server.ts](src/lib/wa-dispatch.server.ts), [orders.functions.ts](src/lib/orders.functions.ts), [marketplace-service.functions.ts](src/lib/marketplace-service.functions.ts), [mobile-commerce.server.ts](src/lib/mobile-commerce.server.ts), [mobile-slice3.server.ts](src/lib/mobile-slice3.server.ts), [wa-admin.functions.ts](src/lib/wa-admin.functions.ts), [settings.whatsapp.tsx](src/routes/_authenticated/admin/settings.whatsapp.tsx), [whatsapp-openwa.test.ts](src/lib/__tests__/whatsapp-openwa.test.ts))**:
+  - Mengirim WhatsApp `order.cancelled` seketika (`dispatchOrderCancelledWhatsAppNow`) saat pembeli membatalkan pesanan produk/jasa (`cancelMyOrder`) serta melalui pemindaian cron (termasuk penutupan tagihan kedaluwarsa otomatis), lengkap dengan alasan pembatalan, keterangan pengembalian otomatis Saldo Ebrystore bila sempat terpakai, variasi kalimat unik, dan tautan interaktif ke halaman pesanan `/dashboard/pesanan/<id>`.
+  - Menambahkan pemicu WhatsApp pada `cancelOverdueServiceOrder` dan `rejectServiceRequirements`, serta memperbarui panel `/admin/settings/whatsapp` menjadi 11 event (8 Pembeli + 3 Seller Toko).
+- **Verifikasi lokal & produksi (7 Des 2026)**:
+  - ESLint `--quiet`: `0` error; TypeScript (`tsc --noEmit`): `0` error; Vitest `whatsapp-openwa.test.ts` + `e2e-marketplace-rekber-notif-admin.test.ts`: `23/23` tes lulus; Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus; migrasi Supabase `whatsapp_gateway_order_cancelled_event` aktif (`schema_version = 3`); rilis VPS `43.156.83.235` (`ebrystore-20261207-12`).
+
 ### Ekspansi WhatsApp Gateway OpenWA: 10 Event Siklus Transaksi & Variasi Kata Unik
 
 - **Migrasi Skema & Keamanan Konfigurasi Privat ([20261207203000_whatsapp_gateway_full_lifecycle_events.sql](supabase/migrations/20261207203000_whatsapp_gateway_full_lifecycle_events.sql))**:

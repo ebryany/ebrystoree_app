@@ -14,6 +14,7 @@ import { decodeAccount } from "./account-stock";
 
 export const WA_DISPATCH_EVENTS = [
   "order.awaiting_payment",
+  "order.cancelled",
   "order.paid",
   "digital.ready",
   "service.delivered",
@@ -35,6 +36,7 @@ export type WaGatewayConfigDTO = {
   session_name: string;
   session_id: string | null;
   send_on_order_awaiting_payment: boolean;
+  send_on_order_cancelled: boolean;
   send_on_order_paid: boolean;
   send_on_digital_ready: boolean;
   send_on_service_delivered: boolean;
@@ -46,6 +48,7 @@ export type WaGatewayConfigDTO = {
   send_on_refund_completed: boolean;
   send_credentials_in_wa: boolean;
   template_order_awaiting_payment: string;
+  template_order_cancelled: string;
   template_order_paid: string;
   template_digital_ready: string;
   template_service_delivered: string;
@@ -80,6 +83,16 @@ export const DEFAULT_WA_TEMPLATES = {
     "{{order_url}}",
     "",
     "{Begitu pembayaran terverifikasi, pesananmu otomatis jalan.|Pembayaran QRIS maupun Saldo Ebrystore diproses otomatis detik itu juga setelah lunas.|Jangan lewatkan batas waktunya supaya slot produk atau antrean pengerjaan tetap aman untukmu.|Setelah lunas, akses produk atau progres layanan langsung terbuka di akun Ebrystore milikmu.}",
+  ].join("\n"),
+  order_cancelled: [
+    "*{Pesanan Dibatalkan|Pembatalan Pesanan Tercatat|Tagihan Pesanan Ditutup|Status Pesanan: Dibatalkan} · {{order_number}}*",
+    "",
+    "{Hai|Halo} {{buyer_name}}, {{cancel_intro}}",
+    "",
+    "{{status_note}}",
+    "",
+    "{Kalau kamu berubah pikiran atau ingin memilih produk lain, cek rinciannya kapan saja di:|Lihat detail riwayat pembatalan atau pesan kembali produk pilihanmu lewat tautan ini:|Detail status pesanan tetap tersimpan rapi di akunmu dan bisa dibuka melalui:|Jika tadi ingin mengganti pilihan varian dan memesan ulang, kamu bisa buka halaman pesanan di:}",
+    "{{order_url}}",
   ].join("\n"),
   order_paid: [
     "*{Pembayaran Terkonfirmasi|Pembayaran Lunas|Dana Pesanan Diterima} · {{order_number}}*",
@@ -190,6 +203,14 @@ export const WA_EVENT_META: ReadonlyArray<{
       "Terkirim otomatis sesaat setelah pembeli membuat pesanan yang belum lunas, lengkap dengan sisa tagihan, batas waktu, dan tautan bayar.",
   },
   {
+    event: "order.cancelled",
+    templateKey: "order_cancelled",
+    audience: "buyer",
+    label: "Pesanan Dibatalkan / Tagihan Ditutup",
+    shortDesc:
+      "Terkirim interaktif saat pembeli membatalkan pesanan (maupun saat tagihan ditutup kedaluwarsa), lengkap dengan info pengembalian saldo bila ada.",
+  },
+  {
     event: "order.paid",
     templateKey: "order_paid",
     audience: "buyer",
@@ -270,6 +291,7 @@ export const WA_TEMPLATE_VARIABLES = [
   { token: "{{total}}", label: "Total nominal (Rp...)" },
   { token: "{{amount_due}}", label: "Tagihan yang harus dilunasi" },
   { token: "{{deadline_line}}", label: "Baris batas waktu bayar / DP" },
+  { token: "{{cancel_intro}}", label: "Kalimat pembuka pembatalan" },
   { token: "{{status_note}}", label: "Catatan status kontekstual" },
   { token: "{{delivery_content}}", label: "Isi kode/akun/ringkasan file" },
   { token: "{{order_url}}", label: "Tautan langsung halaman transaksi" },
@@ -405,13 +427,13 @@ export function renderWhatsAppTemplate(
   seed = "ebrystore-default",
 ): string {
   let rendered = resolveWaSpintax(template, seed);
-  for (const [key, val] of Object.entries(vars)) {
-    const token = `{{${key}}}`;
-    const replacement = key.endsWith("_line")
+  rendered = rendered.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (full, key: string) => {
+    if (!Object.prototype.hasOwnProperty.call(vars, key)) return full;
+    const val = vars[key];
+    return key.endsWith("_line")
       ? (val ?? "").replace(/[ \t]+$/g, "")
       : (val ?? "").trim();
-    rendered = rendered.split(token).join(replacement);
-  }
+  });
   rendered = rendered
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")

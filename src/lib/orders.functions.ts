@@ -705,6 +705,11 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     void import("./email-dispatch.server")
       .then(({ dispatchEmails }) => dispatchEmails(5))
       .catch(() => {});
+    void import("./wa-dispatch.server")
+      .then(({ dispatchOrderCancelledWhatsAppNow }) =>
+        dispatchOrderCancelledWhatsAppNow(data.orderId),
+      )
+      .catch(() => {});
     return { ok: true as const };
   });
 

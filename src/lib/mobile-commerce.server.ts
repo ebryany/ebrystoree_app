@@ -763,6 +763,9 @@ export async function handleMobileCommerceRoute(
         const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
         await cancelActiveGatewayQrForPayment(activePayment, "order cancelled");
       }
+      void import("./wa-dispatch.server")
+        .then(({ dispatchOrderCancelledWhatsAppNow }) => dispatchOrderCancelledWhatsAppNow(orderId))
+        .catch(() => {});
       return h.ok({ cancelled: true });
     }
 

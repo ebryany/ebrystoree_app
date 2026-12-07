@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { encodeAccount } from "@/lib/account-stock";
 import { parseSafeOpenWaBaseUrl } from "@/lib/openwa.server";
-import { buildAwaitingPaymentMessageFromOrder } from "@/lib/wa-dispatch.server";
+import {
+  buildAwaitingPaymentMessageFromOrder,
+  buildCancelledOrderMessageFromOrder,
+} from "@/lib/wa-dispatch.server";
 import {
   DEFAULT_WA_TEMPLATES,
   WA_DISPATCH_EVENTS,
@@ -257,6 +260,110 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
     expect(expiredSkip).toEqual({ skipReason: "payment_window_expired" });
   });
 
+  it("builds interactive order.cancelled messages for customer cancellation, partial credit reversal, and auto-expiry", () => {
+    const manualCancel = buildCancelledOrderMessageFromOrder({
+      order: {
+        id: "55555555-2222-3333-4444-555555555555",
+        order_number: "EBS-20261207-9101",
+        status: "cancelled",
+        total: 25000,
+        credit_used: 0,
+        cancellation_reason: "Ingin ganti ke paket varian Pro {{order_url}}",
+        order_items: [
+          {
+            id: "item-c1",
+            name_snapshot: "Template Dashboard Admin",
+            quantity: 1,
+            product_id: "prod-c1",
+            metadata: null,
+          },
+        ],
+      },
+      recipientFullName: "Febryanus Tambing",
+      recipientId: "user-febry-1",
+      template: DEFAULT_WA_TEMPLATES.order_cancelled,
+    });
+
+    expect("text" in manualCancel).toBe(true);
+    if ("text" in manualCancel) {
+      expect(manualCancel.templateName).toBe("order-cancelled");
+      expect(manualCancel.text).toContain("Febryanus");
+      expect(manualCancel.text).toContain("EBS-20261207-9101");
+      expect(manualCancel.text).toContain("Template Dashboard Admin");
+      expect(manualCancel.text).toContain(
+        "Catatan pembatalan: \"Ingin ganti ke paket varian Pro {{order_url}}\".",
+      );
+      expect(manualCancel.text).toContain("Tidak ada dana yang terpotong");
+      expect(manualCancel.text).toContain(
+        "https://app.ebrystore.my.id/dashboard/pesanan/55555555-2222-3333-4444-555555555555",
+      );
+      expect(manualCancel.text).not.toContain("\u2014");
+    }
+
+    // Saldo parsial sempat terpotong -> memberi tahu saldo sudah kembali otomatis
+    const creditReversed = buildCancelledOrderMessageFromOrder({
+      order: {
+        id: "66666666-2222-3333-4444-555555555555",
+        order_number: "EBS-20261207-9102",
+        status: "cancelled",
+        total: 40000,
+        credit_used: 12000,
+        cancellation_reason: "Batal pesan sementara",
+        order_items: [
+          {
+            id: "item-c2",
+            name_snapshot: "E-Book Arsitektur Sistem",
+            quantity: 1,
+            product_id: "prod-c2",
+            metadata: null,
+          },
+        ],
+      },
+      recipientFullName: "Citra",
+      recipientId: "user-citra",
+      template: DEFAULT_WA_TEMPLATES.order_cancelled,
+    });
+    expect("text" in creditReversed && creditReversed.text).toContain(
+      "Saldo Ebrystore sebesar *Rp12.000* yang sempat terpakai sudah otomatis dikembalikan",
+    );
+
+    // Kedaluwarsa otomatis -> menjelaskan batas waktu habis dan QRIS lama nonaktif
+    const autoExpired = buildCancelledOrderMessageFromOrder({
+      order: {
+        id: "77777777-2222-3333-4444-555555555555",
+        order_number: "EBS-20261207-9103",
+        status: "cancelled",
+        total: 15000,
+        credit_used: 0,
+        cancellation_reason: "Kedaluwarsa otomatis: batas waktu pembayaran terlewati.",
+        order_items: [],
+      },
+      recipientFullName: "Andi",
+      recipientId: "user-andi",
+      template: DEFAULT_WA_TEMPLATES.order_cancelled,
+    });
+    expect("text" in autoExpired && autoExpired.text).toContain("dinonaktifkan");
+    expect("text" in autoExpired && autoExpired.text).not.toContain("Catatan pembatalan:");
+
+    // Pesanan belum dibatalkan -> skip
+    expect(
+      buildCancelledOrderMessageFromOrder({
+        order: {
+          id: "88888888-2222-3333-4444-555555555555",
+          order_number: "EBS-20261207-9104",
+          status: "awaiting_payment",
+          total: 15000,
+          credit_used: 0,
+          cancellation_reason: null,
+          order_items: [],
+        },
+        recipientFullName: "Andi",
+        recipientId: "user-andi",
+        template: DEFAULT_WA_TEMPLATES.order_cancelled,
+      }),
+    ).toEqual({ skipReason: "order_not_cancelled" });
+  });
+
   it("generates distinct phrasing variations across orders while remaining deterministic per seed", () => {
     const variants = new Set<string>();
     for (let i = 1; i <= 12; i += 1) {
@@ -295,9 +402,9 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
     expect(formatWaDeadlineWib("2026-12-07T14:30:00Z")).toContain("WIB");
   });
 
-  it("covers all 10 transaction lifecycle events with zero em-dashes and zero unresolved tokens", () => {
-    expect(WA_DISPATCH_EVENTS).toHaveLength(10);
-    expect(WA_EVENT_META).toHaveLength(10);
+  it("covers all 11 transaction lifecycle events with zero em-dashes and zero unresolved tokens", () => {
+    expect(WA_DISPATCH_EVENTS).toHaveLength(11);
+    expect(WA_EVENT_META).toHaveLength(11);
 
     for (const meta of WA_EVENT_META) {
       const tpl = DEFAULT_WA_TEMPLATES[meta.templateKey];
@@ -312,6 +419,7 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
           total: "Rp50.000",
           amount_due: "Rp50.000",
           deadline_line: "\nBatas waktu bayar: 7 Des 2026, 22.00 WIB",
+          cancel_intro: "pembatalan pesanan *Produk Contoh* sudah kami proses sesuai permintaanmu.",
           status_note: "Catatan status pengujian.",
           delivery_content: "File: demo.zip",
           order_url: "https://app.ebrystore.my.id/dashboard/pesanan/1122",
@@ -337,22 +445,27 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
     expect(sqlV1).toContain("ENABLE ROW LEVEL SECURITY");
     expect(sqlV1).toContain("whatsapp_notifications_enabled boolean");
 
-    const sqlV2 = readFileSync(
-      "supabase/migrations/20261207203000_whatsapp_gateway_full_lifecycle_events.sql",
+    const sqlV3 = readFileSync(
+      "supabase/migrations/20261207210000_whatsapp_gateway_order_cancelled_event.sql",
       "utf8",
     );
-    expect(sqlV2).toContain("DROP FUNCTION IF EXISTS public.wa_save_config(");
-    expect(sqlV2).toContain("REVOKE ALL ON FUNCTION public.wa_save_config(");
-    expect(sqlV2).toContain("GRANT EXECUTE ON FUNCTION public.wa_save_config(");
+    expect(sqlV3).toContain("DROP FUNCTION IF EXISTS public.wa_save_config(");
+    expect(sqlV3).toContain("REVOKE ALL ON FUNCTION public.wa_save_config(");
+    expect(sqlV3).toContain("GRANT EXECUTE ON FUNCTION public.wa_save_config(");
     for (const ev of WA_DISPATCH_EVENTS) {
-      expect(sqlV2).toContain(`'${ev}'`);
+      expect(sqlV3).toContain(`'${ev}'`);
     }
 
-    // Pastikan baseline dedup revisi jasa v2+ dan trigger pembuatan pesanan tetap terpasang
+    // Pastikan baseline dedup revisi jasa v2+, trigger pembuatan, dan pembatalan pesanan terpasang
     const dispatchSrc = readFileSync("src/lib/wa-dispatch.server.ts", "utf8");
     expect(dispatchSrc).toContain("entityIdOverride: row.latest_delivery_id ?? undefined");
     expect(dispatchSrc).toContain("scheduleOrderCreatedWhatsApp");
+    expect(dispatchSrc).toContain("dispatchOrderCancelledWhatsAppNow");
     expect(dispatchSrc).not.toContain("\u2014");
+
+    expect(readFileSync("src/lib/orders.functions.ts", "utf8")).toContain(
+      "dispatchOrderCancelledWhatsAppNow",
+    );
 
     for (const hookFile of [
       "src/lib/orders.functions.ts",

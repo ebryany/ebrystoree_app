@@ -48,12 +48,13 @@ export type WaAdminSnapshotDTO = {
 };
 
 const FALLBACK_CONFIG: WaGatewayConfigDTO = {
-  schema_version: 2,
+  schema_version: 3,
   enabled: false,
   activated_at: new Date().toISOString(),
   session_name: "ebrystore-order",
   session_id: null,
   send_on_order_awaiting_payment: true,
+  send_on_order_cancelled: true,
   send_on_order_paid: true,
   send_on_digital_ready: true,
   send_on_service_delivered: true,
@@ -65,6 +66,7 @@ const FALLBACK_CONFIG: WaGatewayConfigDTO = {
   send_on_refund_completed: true,
   send_credentials_in_wa: true,
   template_order_awaiting_payment: DEFAULT_WA_TEMPLATES.order_awaiting_payment,
+  template_order_cancelled: DEFAULT_WA_TEMPLATES.order_cancelled,
   template_order_paid: DEFAULT_WA_TEMPLATES.order_paid,
   template_digital_ready: DEFAULT_WA_TEMPLATES.digital_ready,
   template_service_delivered: DEFAULT_WA_TEMPLATES.service_delivered,
@@ -128,7 +130,7 @@ export const loadWhatsAppAdmin = createServerFn({ method: "GET" })
     ]);
 
     const schemaReady = cfgLoaded !== null && !isMissingWaSchema(logsQ.error);
-    const lifecycleSchemaReady = schemaReady && (cfgLoaded?.schema_version ?? 1) >= 2;
+    const lifecycleSchemaReady = schemaReady && (cfgLoaded?.schema_version ?? 1) >= 3;
     const config = cfgLoaded ?? FALLBACK_CONFIG;
 
     let session: OpenWaSessionDTO | null = null;
@@ -182,6 +184,7 @@ const saveConfigSchema = z
       .max(50, "Nama sesi maksimal 50 karakter")
       .regex(/^[a-zA-Z0-9-]+$/, "Nama sesi hanya huruf, angka, dan tanda hubung"),
     sendOnOrderAwaitingPayment: z.boolean(),
+    sendOnOrderCancelled: z.boolean(),
     sendOnOrderPaid: z.boolean(),
     sendOnDigitalReady: z.boolean(),
     sendOnServiceDelivered: z.boolean(),
@@ -193,6 +196,7 @@ const saveConfigSchema = z
     sendOnRefundCompleted: z.boolean(),
     sendCredentialsInWa: z.boolean(),
     templateOrderAwaitingPayment: z.string().trim().min(10).max(2500),
+    templateOrderCancelled: z.string().trim().min(10).max(2500),
     templateOrderPaid: z.string().trim().min(10).max(2500),
     templateDigitalReady: z.string().trim().min(10).max(2500),
     templateServiceDelivered: z.string().trim().min(10).max(2500),
@@ -228,6 +232,7 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
       _enabled: data.enabled,
       _session_name: data.sessionName,
       _send_on_order_awaiting_payment: data.sendOnOrderAwaitingPayment,
+      _send_on_order_cancelled: data.sendOnOrderCancelled,
       _send_on_order_paid: data.sendOnOrderPaid,
       _send_on_digital_ready: data.sendOnDigitalReady,
       _send_on_service_delivered: data.sendOnServiceDelivered,
@@ -239,6 +244,7 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
       _send_on_refund_completed: data.sendOnRefundCompleted,
       _send_credentials_in_wa: data.sendCredentialsInWa,
       _template_order_awaiting_payment: data.templateOrderAwaitingPayment,
+      _template_order_cancelled: data.templateOrderCancelled,
       _template_order_paid: data.templateOrderPaid,
       _template_digital_ready: data.templateDigitalReady,
       _template_service_delivered: data.templateServiceDelivered,
@@ -288,6 +294,7 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
         enabled: data.enabled,
         sessionName: data.sessionName,
         sendOnOrderAwaitingPayment: data.sendOnOrderAwaitingPayment,
+        sendOnOrderCancelled: data.sendOnOrderCancelled,
         sendOnOrderPaid: data.sendOnOrderPaid,
         sendOnDigitalReady: data.sendOnDigitalReady,
         sendOnServiceDelivered: data.sendOnServiceDelivered,

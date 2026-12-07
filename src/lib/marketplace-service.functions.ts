@@ -500,7 +500,12 @@ export const cancelOverdueServiceOrder = createServerFn({ method: "POST" })
       _order_id: data.orderId,
       _reason: data.reason || null,
     });
-    return rpcErrorResult(error) ?? { ok: true as const };
+    const failed = rpcErrorResult(error);
+    if (failed) return failed;
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
+    return { ok: true as const };
   });
 
 export const listMyServiceOrders = createServerFn({ method: "GET" })
@@ -546,7 +551,12 @@ export const rejectServiceRequirements = createServerFn({ method: "POST" })
       _order_id: data.orderId,
       _reason: data.reason,
     });
-    return rpcErrorResult(error) ?? { ok: true as const };
+    const failed = rpcErrorResult(error);
+    if (failed) return failed;
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
+    return { ok: true as const };
   });
 
 /** Seller mengajukan tambahan hari; berlaku setelah pembeli menyetujui. */
