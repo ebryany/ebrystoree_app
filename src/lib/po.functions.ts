@@ -435,6 +435,9 @@ export const submitPoQuote = createServerFn({ method: "POST" })
       _note: data.note ?? null,
     });
     if (error) return { ok: false as const, error: await rpcError(error.message) };
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
     return { ok: true as const };
   });
 

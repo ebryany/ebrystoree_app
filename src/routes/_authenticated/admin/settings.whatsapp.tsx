@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
+  Shuffle,
   Square,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -44,9 +45,11 @@ import {
 } from "@/lib/wa-admin.functions";
 import {
   DEFAULT_WA_TEMPLATES,
+  WA_EVENT_META,
   WA_TEMPLATE_VARIABLES,
   formatDigitalDeliverySnippet,
   renderWhatsAppTemplate,
+  type WaTemplateKey,
 } from "@/lib/whatsapp-openwa.shared";
 import { cn } from "@/lib/utils";
 
@@ -59,15 +62,20 @@ type MainTab = "connection" | "templates" | "logs";
 
 const MAIN_TABS: Array<{ id: MainTab; label: string }> = [
   { id: "connection", label: "Koneksi & Pairing" },
-  { id: "templates", label: "Aturan & Template" },
+  { id: "templates", label: "Aturan & 10 Template" },
   { id: "logs", label: "Tes & Log Pengiriman" },
 ];
 
-const EVENT_LABELS: Record<string, string> = {
-  "order.paid": "Pembayaran Lunas",
-  "digital.ready": "Produk Digital Siap",
-  "service.delivered": "Hasil Jasa Dikirim",
-};
+const EVENT_LABELS: Record<string, string> = Object.fromEntries(
+  WA_EVENT_META.map((item) => [item.event, item.label]),
+);
+
+const PREVIEW_SEEDS = [
+  { id: "var-1", label: "Variasi #1", seed: "preview-order-alpha-101" },
+  { id: "var-2", label: "Variasi #2", seed: "preview-order-bravo-202" },
+  { id: "var-3", label: "Variasi #3", seed: "preview-order-charlie-303" },
+  { id: "var-4", label: "Variasi #4", seed: "preview-order-delta-404" },
+] as const;
 
 const SESSION_BADGE: Record<string, { label: string; cls: string }> = {
   ready: {
@@ -110,6 +118,22 @@ function formatDateTime(iso: string | null | undefined): string {
   });
 }
 
+type TemplateStateMap = Record<WaTemplateKey, string>;
+type ToggleStateMap = Record<WaTemplateKey, boolean>;
+
+const DEFAULT_TOGGLES: ToggleStateMap = {
+  order_awaiting_payment: true,
+  order_paid: true,
+  digital_ready: true,
+  service_delivered: true,
+  seller_new_order: true,
+  service_revision: true,
+  order_completed: true,
+  topup_paid: true,
+  po_quoted: true,
+  refund_completed: true,
+};
+
 function WhatsAppGatewaySettingsPage() {
   const qc = useQueryClient();
   const canManage = useCan("settings.manage");
@@ -126,13 +150,11 @@ function WhatsAppGatewaySettingsPage() {
   // Form konfigurasi
   const [enabled, setEnabled] = useState(false);
   const [sessionName, setSessionName] = useState("ebrystore-order");
-  const [sendOnOrderPaid, setSendOnOrderPaid] = useState(true);
-  const [sendOnDigitalReady, setSendOnDigitalReady] = useState(true);
-  const [sendOnServiceDelivered, setSendOnServiceDelivered] = useState(true);
   const [sendCredentialsInWa, setSendCredentialsInWa] = useState(true);
-  const [tplPaid, setTplPaid] = useState<string>(DEFAULT_WA_TEMPLATES.order_paid);
-  const [tplDigital, setTplDigital] = useState<string>(DEFAULT_WA_TEMPLATES.digital_ready);
-  const [tplService, setTplService] = useState<string>(DEFAULT_WA_TEMPLATES.service_delivered);
+  const [toggles, setToggles] = useState<ToggleStateMap>(DEFAULT_TOGGLES);
+  const [templates, setTemplates] = useState<TemplateStateMap>({ ...DEFAULT_WA_TEMPLATES });
+  const [activeEditorKey, setActiveEditorKey] = useState<WaTemplateKey>("order_awaiting_payment");
+  const [previewVariantIdx, setPreviewVariantIdx] = useState<number>(0);
   const [hydratedAt, setHydratedAt] = useState<string>("");
 
   // Pairing & test forms
@@ -141,7 +163,7 @@ function WhatsAppGatewaySettingsPage() {
   const [liveQr, setLiveQr] = useState<string | null>(null);
   const [testPhone, setTestPhone] = useState("");
   const [testMsg, setTestMsg] = useState(
-    "Halo! Ini pesan uji coba dari WhatsApp Gateway OpenWA Ebrystore. Pengiriman produk otomatis siap digunakan.",
+    "Halo! Ini pesan uji coba dari WhatsApp Gateway OpenWA Ebrystore. Notifikasi pesanan dan pengiriman produk otomatis siap digunakan.",
   );
 
   const adminQ = useQuery({
@@ -166,13 +188,31 @@ function WhatsAppGatewaySettingsPage() {
     if (d.config.updated_at !== hydratedAt) {
       setEnabled(d.config.enabled);
       setSessionName(d.config.session_name);
-      setSendOnOrderPaid(d.config.send_on_order_paid);
-      setSendOnDigitalReady(d.config.send_on_digital_ready);
-      setSendOnServiceDelivered(d.config.send_on_service_delivered);
       setSendCredentialsInWa(d.config.send_credentials_in_wa);
-      setTplPaid(d.config.template_order_paid);
-      setTplDigital(d.config.template_digital_ready);
-      setTplService(d.config.template_service_delivered);
+      setToggles({
+        order_awaiting_payment: d.config.send_on_order_awaiting_payment,
+        order_paid: d.config.send_on_order_paid,
+        digital_ready: d.config.send_on_digital_ready,
+        service_delivered: d.config.send_on_service_delivered,
+        seller_new_order: d.config.send_on_seller_new_order,
+        service_revision: d.config.send_on_service_revision,
+        order_completed: d.config.send_on_order_completed,
+        topup_paid: d.config.send_on_topup_paid,
+        po_quoted: d.config.send_on_po_quoted,
+        refund_completed: d.config.send_on_refund_completed,
+      });
+      setTemplates({
+        order_awaiting_payment: d.config.template_order_awaiting_payment,
+        order_paid: d.config.template_order_paid,
+        digital_ready: d.config.template_digital_ready,
+        service_delivered: d.config.template_service_delivered,
+        seller_new_order: d.config.template_seller_new_order,
+        service_revision: d.config.template_service_revision,
+        order_completed: d.config.template_order_completed,
+        topup_paid: d.config.template_topup_paid,
+        po_quoted: d.config.template_po_quoted,
+        refund_completed: d.config.template_refund_completed,
+      });
       setHydratedAt(d.config.updated_at);
     }
   }, [adminQ.data, hydratedAt]);
@@ -183,13 +223,27 @@ function WhatsAppGatewaySettingsPage() {
         data: {
           enabled,
           sessionName,
-          sendOnOrderPaid,
-          sendOnDigitalReady,
-          sendOnServiceDelivered,
+          sendOnOrderAwaitingPayment: toggles.order_awaiting_payment,
+          sendOnOrderPaid: toggles.order_paid,
+          sendOnDigitalReady: toggles.digital_ready,
+          sendOnServiceDelivered: toggles.service_delivered,
+          sendOnSellerNewOrder: toggles.seller_new_order,
+          sendOnServiceRevision: toggles.service_revision,
+          sendOnOrderCompleted: toggles.order_completed,
+          sendOnTopupPaid: toggles.topup_paid,
+          sendOnPoQuoted: toggles.po_quoted,
+          sendOnRefundCompleted: toggles.refund_completed,
           sendCredentialsInWa,
-          templateOrderPaid: tplPaid,
-          templateDigitalReady: tplDigital,
-          templateServiceDelivered: tplService,
+          templateOrderAwaitingPayment: templates.order_awaiting_payment,
+          templateOrderPaid: templates.order_paid,
+          templateDigitalReady: templates.digital_ready,
+          templateServiceDelivered: templates.service_delivered,
+          templateSellerNewOrder: templates.seller_new_order,
+          templateServiceRevision: templates.service_revision,
+          templateOrderCompleted: templates.order_completed,
+          templateTopupPaid: templates.topup_paid,
+          templatePoQuoted: templates.po_quoted,
+          templateRefundCompleted: templates.refund_completed,
         },
       }),
     onSuccess: (res) => {
@@ -254,7 +308,14 @@ function WhatsAppGatewaySettingsPage() {
     onError: () => toast.error("Gagal mengirim ulang antrean WhatsApp."),
   });
 
-  const previewDigitalMsg = useMemo(() => {
+  const activeMeta = useMemo(
+    () =>
+      WA_EVENT_META.find((m) => m.templateKey === activeEditorKey) ?? WA_EVENT_META[0]!,
+    [activeEditorKey],
+  );
+
+  const previewRenderedMsg = useMemo(() => {
+    const seedEntry = PREVIEW_SEEDS[previewVariantIdx % PREVIEW_SEEDS.length]!;
     const snippet = formatDigitalDeliverySnippet(
       [
         {
@@ -268,15 +329,138 @@ function WhatsAppGatewaySettingsPage() {
       ],
       sendCredentialsInWa,
     );
-    return renderWhatsAppTemplate(tplDigital, {
-      buyer_name: "Andi Pratama",
-      order_number: "EBS-20261205-1042",
-      product_name: "Voucher Langganan Pro 1 Bulan",
-      total: "Rp49.000",
-      delivery_content: snippet,
-      order_url: "https://app.ebrystore.my.id/dashboard/pesanan/contoh-id",
-    });
-  }, [tplDigital, sendCredentialsInWa]);
+
+    const sampleByTemplate: Record<WaTemplateKey, Record<string, string>> = {
+      order_awaiting_payment: {
+        buyer_name: "Febry",
+        order_number: "EBS-20261207-4108",
+        product_name: "Template UI Kit Dashboard",
+        total: "Rp49.000",
+        amount_due: "Rp49.000",
+        deadline_line: "\nBatas waktu bayar: 7 Des 2026, 22.30 WIB",
+        status_note: "Menunggu pelunasan QRIS atau Saldo Ebrystore.",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+      },
+      order_paid: {
+        buyer_name: "Febry",
+        order_number: "EBS-20261207-4108",
+        product_name: "Template UI Kit Dashboard",
+        total: "Rp49.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note:
+          "Sistem sedang menyiapkan akses produk digitalmu secara otomatis dan akan mengirimkannya ke WhatsApp ini begitu siap.",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+      },
+      digital_ready: {
+        buyer_name: "Febry",
+        order_number: "EBS-20261207-4108",
+        product_name: "Voucher Langganan Pro 1 Bulan",
+        total: "Rp49.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note: "",
+        delivery_content: snippet,
+        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+      },
+      service_delivered: {
+        buyer_name: "Febry",
+        order_number: "EBS-20261207-5201",
+        product_name: "Jasa Pembuatan Landing Page",
+        total: "Rp250.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note: "",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/9b24e45f-ceea-467a-a8f7-1029384756cd",
+      },
+      seller_new_order: {
+        buyer_name: "Citra",
+        order_number: "EBS-20261207-5201",
+        product_name: "Jasa Pembuatan Landing Page",
+        total: "Rp250.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note:
+          "Tinjau kebutuhan (requirements) pembeli dan mulai pengerjaan sesuai SLA agar dana Rekber lancar dicairkan.",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/seller/jasa-pesanan",
+      },
+      service_revision: {
+        buyer_name: "Citra",
+        order_number: "EBS-20261207-5201",
+        product_name: "Jasa Pembuatan Landing Page",
+        total: "Rp250.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note: "Kuota revisi terpakai: 1 dari 2. Tenggat pengerjaan: 9 Des 2026, 18.00 WIB.",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/seller/jasa-pesanan",
+      },
+      order_completed: {
+        buyer_name: "Citra",
+        order_number: "EBS-20261207-5201",
+        product_name: "Jasa Pembuatan Landing Page",
+        total: "Rp250.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note: "",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/seller/keuangan",
+      },
+      topup_paid: {
+        buyer_name: "Febry",
+        order_number: "TOP-20261207-0881",
+        product_name: "Saldo Ebrystore",
+        total: "Rp100.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note: "",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/dashboard/saldo",
+      },
+      po_quoted: {
+        buyer_name: "Febry",
+        order_number: "PO-20261207-0034",
+        product_name: "Sistem Kasir Web Custom",
+        total: "Rp1.500.000",
+        amount_due: "Rp450.000",
+        deadline_line: "\nUang muka (DP 30%): *Rp450.000*",
+        status_note: "",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/dashboard/po/7c34e45f-ceea-467a-a8f7-1029384756ef",
+      },
+      refund_completed: {
+        buyer_name: "Febry",
+        order_number: "RFD-20261207-0019",
+        product_name: "Pesanan EBS-20261206-3310",
+        total: "Rp49.000",
+        amount_due: "Rp0",
+        deadline_line: "",
+        status_note:
+          "Terkait pesanan *EBS-20261206-3310* (nomor pengajuan *RFD-20261207-0019*).",
+        delivery_content: "",
+        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+      },
+    };
+
+    return renderWhatsAppTemplate(
+      templates[activeEditorKey],
+      sampleByTemplate[activeEditorKey],
+      `${activeMeta.event}:${seedEntry.seed}`,
+    );
+  }, [activeEditorKey, activeMeta.event, previewVariantIdx, sendCredentialsInWa, templates]);
+
+  const buyerEvents = useMemo(
+    () => WA_EVENT_META.filter((m) => m.audience === "buyer"),
+    [],
+  );
+  const sellerEvents = useMemo(
+    () => WA_EVENT_META.filter((m) => m.audience === "seller"),
+    [],
+  );
 
   const refetchAdmin = () => {
     void adminQ.refetch();
@@ -328,11 +512,19 @@ function WhatsAppGatewaySettingsPage() {
     testMut.mutate();
   }
 
+  function setToggle(key: WaTemplateKey, value: boolean) {
+    setToggles((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function setTemplateText(key: WaTemplateKey, value: string) {
+    setTemplates((prev) => ({ ...prev, [key]: value }));
+  }
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title="WhatsApp Gateway (OpenWA)"
-        description="Kirim konfirmasi pembayaran lunas dan produk digital otomatis ke Nomor WhatsApp profil pembeli melalui gateway OpenWA lokal di VPS."
+        description="Otomasi 10 notifikasi transaksi Pembeli dan Seller (mulai dari pengingat bayar saat pesanan dibuat hingga pencairan dana Rekber) dengan variasi kata unik di setiap transaksi."
         actions={
           <Button
             type="button"
@@ -361,8 +553,20 @@ function WhatsAppGatewaySettingsPage() {
             Skema database WhatsApp Gateway belum diterapkan
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Terapkan migrasi <code>20261205120000_openwa_whatsapp_gateway.sql</code> agar konfigurasi
-            dan log pengiriman tersimpan permanen.
+            Terapkan migrasi <code>20261205120000_openwa_whatsapp_gateway.sql</code> dan{" "}
+            <code>20261207203000_whatsapp_gateway_full_lifecycle_events.sql</code> agar konfigurasi
+            serta log pengiriman tersimpan permanen.
+          </p>
+        </div>
+      ) : !data.lifecycleSchemaReady ? (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+          <p className="font-semibold text-amber-800 dark:text-amber-300">
+            Migrasi SQL v2 Siklus Transaksi Lengkap siap diterapkan
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Terapkan migrasi <code>20261207203000_whatsapp_gateway_full_lifecycle_events.sql</code>{" "}
+            agar 7 event baru (termasuk Menunggu Pembayaran saat buat pesanan, Pesanan Baru Seller,
+            Revisi Jasa, Top-Up, PO, dan Refund) aktif di database produksi.
           </p>
         </div>
       ) : null}
@@ -592,11 +796,11 @@ function WhatsAppGatewaySettingsPage() {
               <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-6 text-center">
                 <CheckCircle2 className="mx-auto size-10 text-emerald-600" aria-hidden="true" />
                 <p className="mt-2 font-display text-sm font-semibold text-foreground">
-                  WhatsApp Siap Mengirim Produk
+                  WhatsApp Siap Mengirim Notifikasi
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Sesi aktif pada nomor +{data.session?.phone}. Aktifkan pengiriman otomatis pada
-                  tab Aturan &amp; Template.
+                  Sesi aktif pada nomor +{data.session?.phone}. Atur 10 event otomatis pada tab
+                  Aturan &amp; 10 Template.
                 </p>
               </div>
             ) : liveQr ? (
@@ -631,12 +835,13 @@ function WhatsAppGatewaySettingsPage() {
                   Gunakan <strong>nomor WhatsApp khusus</strong> (bukan nomor pribadi utama).
                 </li>
                 <li>
-                  Engine <code>baileys</code> dijalankan dengan <code>SEND_PACING_ENABLED=true</code>{" "}
-                  dan <code>SIMULATE_TYPING=true</code> serta pra-cek nomor terdaftar.
+                  Setiap template memakai sintaks variasi <code>{"{opsi A|opsi B|opsi C}"}</code>{" "}
+                  yang menghasilkan susunan kalimat unik di setiap nomor pesanan tanpa mengubah kode
+                  voucher atau password akun.
                 </li>
                 <li>
-                  Sistem hanya mengirim pesan transaksional ke pembeli yang baru order setelah WA
-                  diaktifkan (tidak pernah mengirim ke riwayat pesanan lama).
+                  Sistem hanya memproses transaksi baru setelah WA diaktifkan (tidak pernah mengirim
+                  ke riwayat transaksi lama).
                 </li>
               </ul>
             </div>
@@ -645,7 +850,7 @@ function WhatsAppGatewaySettingsPage() {
       ) : null}
 
       {/* ================================================================= */}
-      {/* TAB 2: ATURAN PENGIRIMAN & TEMPLATE PESAN                         */}
+      {/* TAB 2: ATURAN PENGIRIMAN & 10 TEMPLATE VARIASI UNIK               */}
       {/* ================================================================= */}
       {tab === "templates" ? (
         <form
@@ -656,16 +861,17 @@ function WhatsAppGatewaySettingsPage() {
           <section className="space-y-5 rounded-xl border border-border bg-card p-5 lg:col-span-7">
             <div>
               <h2 id="wa-config-heading" className="font-display text-base font-semibold text-foreground">
-                Aturan Otomasi Pengiriman Produk ke WhatsApp
+                Aturan Otomasi 10 Event Siklus Transaksi
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Nomor tujuan diambil dari kolom Nomor WhatsApp di Pengaturan Profil pembeli.
+                Nomor tujuan diambil dari kolom Nomor WhatsApp di Pengaturan Profil Pembeli maupun
+                Seller Toko (menghormati sakelar izin WhatsApp masing-masing pengguna).
               </p>
             </div>
 
             <fieldset className="space-y-3 rounded-lg border border-border p-4">
               <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Status &amp; Pemicu Event
+                Status Utama &amp; Keamanan Kredensial
               </legend>
 
               <label
@@ -677,7 +883,7 @@ function WhatsAppGatewaySettingsPage() {
                     Aktifkan Pengiriman WhatsApp Otomatis
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    Hanya memproses order baru sejak fitur diaktifkan (aman dari spam order lama).
+                    Hanya memproses transaksi baru sejak fitur diaktifkan (aman dari spam order lama).
                   </span>
                 </div>
                 <Switch
@@ -690,50 +896,6 @@ function WhatsAppGatewaySettingsPage() {
 
               <div className="border-t border-border/70 pt-3">
                 <label
-                  htmlFor="wa-on-paid"
-                  className="flex cursor-pointer items-center justify-between gap-3 py-1"
-                >
-                  <div>
-                    <span className="block text-sm font-medium text-foreground">
-                      1. Kirim Konfirmasi Pembayaran Lunas
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      Terkirim segera setelah QRIS, Saldo Ebrystore, atau transfer manual sah.
-                    </span>
-                  </div>
-                  <Switch
-                    id="wa-on-paid"
-                    checked={sendOnOrderPaid}
-                    disabled={!canManage}
-                    onCheckedChange={setSendOnOrderPaid}
-                  />
-                </label>
-              </div>
-
-              <div className="border-t border-border/70 pt-3">
-                <label
-                  htmlFor="wa-on-ready"
-                  className="flex cursor-pointer items-center justify-between gap-3 py-1"
-                >
-                  <div>
-                    <span className="block text-sm font-medium text-foreground">
-                      2. Kirim Produk Digital saat Siap (Instan / Lhie / Backfill Stok)
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      Menyertakan kode/akun atau ringkasan file + tautan unduh resmi Dashboard.
-                    </span>
-                  </div>
-                  <Switch
-                    id="wa-on-ready"
-                    checked={sendOnDigitalReady}
-                    disabled={!canManage}
-                    onCheckedChange={setSendOnDigitalReady}
-                  />
-                </label>
-              </div>
-
-              <div className="border-t border-border/70 pt-3">
-                <label
                   htmlFor="wa-creds"
                   className="flex cursor-pointer items-center justify-between gap-3 py-1"
                 >
@@ -742,8 +904,8 @@ function WhatsAppGatewaySettingsPage() {
                       Sertakan Detail Kode Voucher / Akun Langsung di Pesan WA
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      Jika dimatikan, WA hanya mengirim link aman menuju Dashboard Pesanan. File
-                      unduhan selalu memakai link resmi agar kuota &amp; proteksi refund terjaga.
+                      Jika dimatikan, WA hanya mengirim tautan aman menuju Dashboard Pesanan. Berkas
+                      unduhan selalu memakai tautan resmi agar kuota &amp; proteksi refund terjaga.
                     </span>
                   </div>
                   <Switch
@@ -754,28 +916,90 @@ function WhatsAppGatewaySettingsPage() {
                   />
                 </label>
               </div>
+            </fieldset>
 
-              <div className="border-t border-border/70 pt-3">
-                <label
-                  htmlFor="wa-on-service"
-                  className="flex cursor-pointer items-center justify-between gap-3 py-1"
+            {/* Grup Event Pembeli */}
+            <fieldset className="space-y-3 rounded-lg border border-border p-4">
+              <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Notifikasi untuk Pembeli ({buyerEvents.length} Event)
+              </legend>
+              {buyerEvents.map((ev, index) => (
+                <div
+                  key={ev.event}
+                  className={cn(index > 0 && "border-t border-border/70 pt-3")}
                 >
-                  <div>
-                    <span className="block text-sm font-medium text-foreground">
-                      3. Kirim Notifikasi saat Hasil Jasa Dikirim Seller
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      Mengabari pembeli jasa marketplace untuk segera meninjau hasil pengerjaan.
-                    </span>
+                  <div className="flex items-start justify-between gap-3">
+                    <label
+                      htmlFor={`wa-toggle-${ev.templateKey}`}
+                      className="flex-1 cursor-pointer"
+                    >
+                      <span className="block text-sm font-medium text-foreground">
+                        {index + 1}. {ev.label}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">{ev.shortDesc}</span>
+                    </label>
+                    <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeEditorKey === ev.templateKey ? "secondary" : "ghost"}
+                        onClick={() => setActiveEditorKey(ev.templateKey)}
+                        className="h-7 px-2 text-[11px]"
+                      >
+                        Edit Template
+                      </Button>
+                      <Switch
+                        id={`wa-toggle-${ev.templateKey}`}
+                        checked={toggles[ev.templateKey]}
+                        disabled={!canManage}
+                        onCheckedChange={(val) => setToggle(ev.templateKey, val)}
+                      />
+                    </div>
                   </div>
-                  <Switch
-                    id="wa-on-service"
-                    checked={sendOnServiceDelivered}
-                    disabled={!canManage}
-                    onCheckedChange={setSendOnServiceDelivered}
-                  />
-                </label>
-              </div>
+                </div>
+              ))}
+            </fieldset>
+
+            {/* Grup Event Seller Toko */}
+            <fieldset className="space-y-3 rounded-lg border border-border p-4">
+              <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Notifikasi untuk Seller Toko ({sellerEvents.length} Event)
+              </legend>
+              {sellerEvents.map((ev, index) => (
+                <div
+                  key={ev.event}
+                  className={cn(index > 0 && "border-t border-border/70 pt-3")}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <label
+                      htmlFor={`wa-toggle-${ev.templateKey}`}
+                      className="flex-1 cursor-pointer"
+                    >
+                      <span className="block text-sm font-medium text-foreground">
+                        {index + 1}. {ev.label}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">{ev.shortDesc}</span>
+                    </label>
+                    <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeEditorKey === ev.templateKey ? "secondary" : "ghost"}
+                        onClick={() => setActiveEditorKey(ev.templateKey)}
+                        className="h-7 px-2 text-[11px]"
+                      >
+                        Edit Template
+                      </Button>
+                      <Switch
+                        id={`wa-toggle-${ev.templateKey}`}
+                        checked={toggles[ev.templateKey]}
+                        disabled={!canManage}
+                        onCheckedChange={(val) => setToggle(ev.templateKey, val)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </fieldset>
 
             <div className="space-y-1.5">
@@ -795,57 +1019,71 @@ function WhatsAppGatewaySettingsPage() {
               />
             </div>
 
+            {/* Editor Template Terpilih */}
             <div className="space-y-4 border-t border-border pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-foreground">Template Pesan</h3>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Editor Template &amp; Variasi Kata Unik
+                  </h3>
+                  <Badge variant="outline" className="font-mono text-[11px]">
+                    {activeMeta.event}
+                  </Badge>
+                </div>
+                <p id="wa-template-vars-help" className="text-xs text-muted-foreground">
+                  Gunakan token <code>{"{{...}}"}</code> untuk data nyata transaksi dan{" "}
+                  <code>{"{pilihan 1|pilihan 2|pilihan 3}"}</code> agar susunan kalimat bervariasi
+                  unik secara otomatis di setiap pesanan.
+                </p>
                 <div className="flex flex-wrap gap-1.5">
                   {WA_TEMPLATE_VARIABLES.map((v) => (
-                    <Badge key={v.token} variant="secondary" className="font-mono text-[10px]">
+                    <Badge
+                      key={v.token}
+                      variant="secondary"
+                      className="font-mono text-[10px]"
+                    >
                       {v.token}
                     </Badge>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="tpl-paid">Template 1: Pembayaran Lunas (`order.paid`)</Label>
-                <Textarea
-                  id="tpl-paid"
-                  name="templateOrderPaid"
-                  rows={6}
-                  value={tplPaid}
-                  onChange={(e) => setTplPaid(e.target.value)}
-                  disabled={!canManage}
-                  required
-                  className="font-mono text-xs"
-                />
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih template event">
+                {WA_EVENT_META.map((ev) => {
+                  const selected = ev.templateKey === activeEditorKey;
+                  return (
+                    <button
+                      key={ev.event}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setActiveEditorKey(ev.templateKey)}
+                      className={cn(
+                        "min-h-9 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted/30 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {ev.label.replace(" (Seller)", "")}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="tpl-digital">Template 2: Produk Digital Siap (`digital.ready`)</Label>
+                <Label htmlFor="wa-active-template-editor">
+                  Isi Template: {activeMeta.label} (<code>{activeMeta.event}</code>)
+                </Label>
                 <Textarea
-                  id="tpl-digital"
-                  name="templateDigitalReady"
-                  rows={7}
-                  value={tplDigital}
-                  onChange={(e) => setTplDigital(e.target.value)}
+                  id="wa-active-template-editor"
+                  name={`template_${activeEditorKey}`}
+                  aria-describedby="wa-template-vars-help"
+                  rows={9}
+                  value={templates[activeEditorKey]}
+                  onChange={(e) => setTemplateText(activeEditorKey, e.target.value)}
                   disabled={!canManage}
                   required
-                  className="font-mono text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="tpl-service">Template 3: Hasil Jasa Dikirim (`service.delivered`)</Label>
-                <Textarea
-                  id="tpl-service"
-                  name="templateServiceDelivered"
-                  rows={5}
-                  value={tplService}
-                  onChange={(e) => setTplService(e.target.value)}
-                  disabled={!canManage}
-                  required
-                  className="font-mono text-xs"
+                  className="font-mono text-xs leading-relaxed"
                 />
               </div>
             </div>
@@ -858,33 +1096,82 @@ function WhatsAppGatewaySettingsPage() {
                 type="button"
                 variant="outline"
                 disabled={!canManage}
-                onClick={() => {
-                  setTplPaid(DEFAULT_WA_TEMPLATES.order_paid);
-                  setTplDigital(DEFAULT_WA_TEMPLATES.digital_ready);
-                  setTplService(DEFAULT_WA_TEMPLATES.service_delivered);
-                }}
+                className="min-h-11"
+                onClick={() => setTemplateText(activeEditorKey, DEFAULT_WA_TEMPLATES[activeEditorKey])}
               >
-                Reset ke Template Default
+                Reset Template Ini
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={!canManage}
+                className="min-h-11"
+                onClick={() => setTemplates({ ...DEFAULT_WA_TEMPLATES })}
+              >
+                Reset Semua 10 Template
               </Button>
             </div>
           </section>
 
-          {/* Pratinjau Langsung Chat WhatsApp */}
-          <aside className="space-y-3 rounded-xl border border-border bg-card p-5 lg:col-span-5">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="size-4 text-primary" aria-hidden="true" />
-              <h3 className="font-display text-sm font-semibold text-foreground">
-                Pratinjau Pesan Kirim Produk
-              </h3>
+          {/* Pratinjau Langsung Chat WhatsApp & Simulator Variasi */}
+          <aside className="space-y-4 rounded-xl border border-border bg-card p-5 lg:col-span-5 lg:sticky lg:top-20 lg:self-start">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="size-4 text-primary" aria-hidden="true" />
+                <h3 className="font-display text-sm font-semibold text-foreground">
+                  Pratinjau Pesan WhatsApp
+                </h3>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setPreviewVariantIdx((idx) => (idx + 1) % PREVIEW_SEEDS.length)}
+              >
+                <Shuffle className="mr-1.5 size-3.5" aria-hidden="true" />
+                Ganti Variasi Kata
+              </Button>
             </div>
+
             <p className="text-xs text-muted-foreground">
-              Simulasi tampilan pesan WhatsApp yang diterima pembeli ketika produk digital siap.
+              Simulasi tampilan pesan <strong>{activeMeta.label}</strong> pada WhatsApp penerima.
+              Klik tombol variasi di bawah untuk memeriksa keunikan kalimat antar pesanan.
             </p>
+
+            <div
+              className="grid grid-cols-4 gap-1.5"
+              role="group"
+              aria-label="Pilih simulasi variasi kalimat"
+            >
+              {PREVIEW_SEEDS.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={previewVariantIdx === idx}
+                  onClick={() => setPreviewVariantIdx(idx)}
+                  className={cn(
+                    "min-h-9 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    previewVariantIdx === idx
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
             <div className="rounded-2xl border border-emerald-600/25 bg-emerald-950/5 p-4 dark:bg-emerald-950/30">
-              <div className="rounded-xl rounded-tl-sm bg-card p-3.5 text-xs leading-relaxed text-foreground shadow-xs whitespace-pre-wrap">
-                {previewDigitalMsg}
+              <div className="rounded-xl rounded-tl-sm bg-card p-3.5 text-xs leading-relaxed text-foreground shadow-xs whitespace-pre-wrap break-words">
+                {previewRenderedMsg}
               </div>
             </div>
+
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Catatan: pada event <code>order.awaiting_payment</code>, sistem memberi jeda verifikasi
+              singkat 2,8 detik agar pembeli yang langsung melunasi pesanan dengan Saldo Ebrystore
+              penuh hanya menerima pesan konfirmasi lunas tanpa duplikasi tagihan.
+            </p>
           </aside>
         </form>
       ) : null}
@@ -953,10 +1240,11 @@ function WhatsAppGatewaySettingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
               <div>
                 <h2 className="font-display text-base font-semibold text-foreground">
-                  Riwayat Pengiriman Pesanan ke WhatsApp
+                  Riwayat Pengiriman Transaksi ke WhatsApp
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Nomor ter-masking dan tidak menyimpan password akun atau kode lisensi dalam log.
+                  Nomor ter-masking dan tidak pernah menyimpan password akun atau kode lisensi dalam
+                  log.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -992,13 +1280,26 @@ function WhatsAppGatewaySettingsPage() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
+                <caption className="sr-only">
+                  Daftar log pengiriman notifikasi WhatsApp terbaru beserta status dan aksi kirim ulang
+                </caption>
                 <thead className="border-b border-border bg-muted/40 text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Pesanan &amp; Event</th>
-                    <th className="px-4 py-3 font-semibold">Nomor Tujuan</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold">Waktu</th>
-                    <th className="px-4 py-3 text-right font-semibold">Aksi</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Referensi &amp; Event
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Nomor Tujuan
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Waktu
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Aksi
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1049,6 +1350,7 @@ function WhatsAppGatewaySettingsPage() {
                               size="sm"
                               variant="outline"
                               disabled={!canManage || resendMut.isPending}
+                              aria-label={`Kirim Ulang ${row.order_number ?? row.entity_id.slice(0, 8)}`}
                               onClick={() => resendMut.mutate({ logId: row.id })}
                             >
                               <RotateCcw className="mr-1 size-3.5" aria-hidden="true" />

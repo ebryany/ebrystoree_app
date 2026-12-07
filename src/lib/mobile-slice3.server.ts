@@ -1153,6 +1153,11 @@ export async function handleMobileSlice3Route(
       duplicate?: boolean;
       urgency_level?: string;
     };
+    if (!r.duplicate) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(r.order_id))
+        .catch(() => {});
+    }
     return h.ok({
       orderId: r.order_id,
       orderNumber: r.order_number,
@@ -1226,6 +1231,11 @@ export async function handleMobileSlice3Route(
           await runPostOrderSettlementHooks({ orderId: r.order_id });
         }
       }
+    }
+    if (!r.duplicate && amountDue !== 0) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(r.order_id))
+        .catch(() => {});
     }
     return h.ok({
       orderId: r.order_id,
@@ -1404,6 +1414,9 @@ export async function handleMobileSlice3Route(
         _delivery_id: parsed.data.deliveryId,
       });
       if (error) return h.err("ACTION_FAILED", marketplaceOrderError(error.message), 400);
+      void import("./wa-dispatch.server")
+        .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+        .catch(() => {});
       return h.ok({ updated: true });
     }
 
@@ -1422,6 +1435,9 @@ export async function handleMobileSlice3Route(
         _reason: parsed.data.reason,
       });
       if (error) return h.err("ACTION_FAILED", marketplaceOrderError(error.message), 400);
+      void import("./wa-dispatch.server")
+        .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+        .catch(() => {});
       return h.ok({ updated: true });
     }
 

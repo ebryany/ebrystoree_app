@@ -115,14 +115,20 @@ export const createAcademicOrder = createServerFn({ method: "POST" })
       _customer_note: data.note ?? null,
     });
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
+    const created = result as {
+      order_id: string;
+      order_number: string;
+      duplicate: boolean;
+      urgency_level: string;
+    };
+    if (!created.duplicate) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
+        .catch(() => {});
+    }
     return {
       ok: true as const,
-      ...(result as {
-        order_id: string;
-        order_number: string;
-        duplicate: boolean;
-        urgency_level: string;
-      }),
+      ...created,
     };
   });
 
@@ -181,9 +187,15 @@ export const createGeneralServiceOrder = createServerFn({ method: "POST" })
       },
     );
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
+    const created = result as { order_id: string; order_number: string; duplicate: boolean };
+    if (!created.duplicate) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
+        .catch(() => {});
+    }
     return {
       ok: true as const,
-      ...(result as { order_id: string; order_number: string; duplicate: boolean }),
+      ...created,
     };
   });
 

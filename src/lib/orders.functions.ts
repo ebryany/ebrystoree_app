@@ -74,9 +74,15 @@ export const createDigitalOrder = createServerFn({ method: "POST" })
       _variant_id: data.variantId ?? null,
     });
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
+    const created = result as { order_id: string; order_number: string; duplicate: boolean };
+    if (!created.duplicate) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
+        .catch(() => {});
+    }
     return {
       ok: true as const,
-      ...(result as { order_id: string; order_number: string; duplicate: boolean }),
+      ...created,
     };
   });
 
@@ -112,9 +118,15 @@ export const createServiceOrder = createServerFn({ method: "POST" })
       _customer_note: data.note ?? null,
     });
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
+    const created = result as { order_id: string; order_number: string; duplicate: boolean };
+    if (!created.duplicate) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
+        .catch(() => {});
+    }
     return {
       ok: true as const,
-      ...(result as { order_id: string; order_number: string; duplicate: boolean }),
+      ...created,
     };
   });
 
@@ -767,14 +779,17 @@ export const confirmDigitalReceipt = createServerFn({ method: "POST" })
     });
     if (error) return { ok: false as const, error: helpers.rpcErrorMessage(error.message) };
 
-    // Email "pesanan selesai". Kegagalan email tidak membatalkan konfirmasi
-    // yang sudah tercatat; cron akan mengirim ulang.
+    // Email & WhatsApp "pesanan selesai". Kegagalan pengiriman tidak membatalkan
+    // konfirmasi yang sudah tercatat; cron akan mengirim ulang.
     try {
       const { dispatchEmails } = await import("./email-dispatch.server");
       await dispatchEmails(5);
     } catch (err) {
       console.error("[email] dispatch setelah penerimaan gagal:", err);
     }
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
 
     return { ok: true as const };
   });

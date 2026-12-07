@@ -33,6 +33,7 @@ export type WaDispatchLogRowDTO = {
 export type WaAdminSnapshotDTO = {
   forbidden: false;
   schemaReady: boolean;
+  lifecycleSchemaReady: boolean;
   health: OpenWaHealthDTO;
   session: OpenWaSessionDTO | null;
   qrCode: string | null;
@@ -47,17 +48,32 @@ export type WaAdminSnapshotDTO = {
 };
 
 const FALLBACK_CONFIG: WaGatewayConfigDTO = {
+  schema_version: 2,
   enabled: false,
   activated_at: new Date().toISOString(),
   session_name: "ebrystore-order",
   session_id: null,
+  send_on_order_awaiting_payment: true,
   send_on_order_paid: true,
   send_on_digital_ready: true,
   send_on_service_delivered: true,
+  send_on_seller_new_order: true,
+  send_on_service_revision: true,
+  send_on_order_completed: true,
+  send_on_topup_paid: true,
+  send_on_po_quoted: true,
+  send_on_refund_completed: true,
   send_credentials_in_wa: true,
+  template_order_awaiting_payment: DEFAULT_WA_TEMPLATES.order_awaiting_payment,
   template_order_paid: DEFAULT_WA_TEMPLATES.order_paid,
   template_digital_ready: DEFAULT_WA_TEMPLATES.digital_ready,
   template_service_delivered: DEFAULT_WA_TEMPLATES.service_delivered,
+  template_seller_new_order: DEFAULT_WA_TEMPLATES.seller_new_order,
+  template_service_revision: DEFAULT_WA_TEMPLATES.service_revision,
+  template_order_completed: DEFAULT_WA_TEMPLATES.order_completed,
+  template_topup_paid: DEFAULT_WA_TEMPLATES.topup_paid,
+  template_po_quoted: DEFAULT_WA_TEMPLATES.po_quoted,
+  template_refund_completed: DEFAULT_WA_TEMPLATES.refund_completed,
   updated_at: new Date().toISOString(),
 };
 
@@ -107,11 +123,12 @@ export const loadWhatsAppAdmin = createServerFn({ method: "GET" })
           "id, recipient_phone_masked, event, entity_id, order_number, template, status, attempts, provider_message_id, error, sent_at, created_at",
         )
         .order("created_at", { ascending: false })
-        .limit(40),
+        .limit(50),
       sb.from("wa_dispatch_log").select("status").limit(500),
     ]);
 
     const schemaReady = cfgLoaded !== null && !isMissingWaSchema(logsQ.error);
+    const lifecycleSchemaReady = schemaReady && (cfgLoaded?.schema_version ?? 1) >= 2;
     const config = cfgLoaded ?? FALLBACK_CONFIG;
 
     let session: OpenWaSessionDTO | null = null;
@@ -145,6 +162,7 @@ export const loadWhatsAppAdmin = createServerFn({ method: "GET" })
     return {
       forbidden: false,
       schemaReady,
+      lifecycleSchemaReady,
       health,
       session,
       qrCode,
@@ -163,13 +181,27 @@ const saveConfigSchema = z
       .min(3, "Nama sesi minimal 3 karakter")
       .max(50, "Nama sesi maksimal 50 karakter")
       .regex(/^[a-zA-Z0-9-]+$/, "Nama sesi hanya huruf, angka, dan tanda hubung"),
+    sendOnOrderAwaitingPayment: z.boolean(),
     sendOnOrderPaid: z.boolean(),
     sendOnDigitalReady: z.boolean(),
     sendOnServiceDelivered: z.boolean(),
+    sendOnSellerNewOrder: z.boolean(),
+    sendOnServiceRevision: z.boolean(),
+    sendOnOrderCompleted: z.boolean(),
+    sendOnTopupPaid: z.boolean(),
+    sendOnPoQuoted: z.boolean(),
+    sendOnRefundCompleted: z.boolean(),
     sendCredentialsInWa: z.boolean(),
-    templateOrderPaid: z.string().trim().min(10).max(2000),
-    templateDigitalReady: z.string().trim().min(10).max(2000),
-    templateServiceDelivered: z.string().trim().min(10).max(2000),
+    templateOrderAwaitingPayment: z.string().trim().min(10).max(2500),
+    templateOrderPaid: z.string().trim().min(10).max(2500),
+    templateDigitalReady: z.string().trim().min(10).max(2500),
+    templateServiceDelivered: z.string().trim().min(10).max(2500),
+    templateSellerNewOrder: z.string().trim().min(10).max(2500),
+    templateServiceRevision: z.string().trim().min(10).max(2500),
+    templateOrderCompleted: z.string().trim().min(10).max(2500),
+    templateTopupPaid: z.string().trim().min(10).max(2500),
+    templatePoQuoted: z.string().trim().min(10).max(2500),
+    templateRefundCompleted: z.string().trim().min(10).max(2500),
   })
   .strict();
 
@@ -190,20 +222,57 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: saved, error } = await (supabaseAdmin as any).rpc("wa_save_config", {
+    const sb = supabaseAdmin as any;
+    const { data: saved, error } = await sb.rpc("wa_save_config", {
       _actor_id: ctx.userId,
       _enabled: data.enabled,
       _session_name: data.sessionName,
+      _send_on_order_awaiting_payment: data.sendOnOrderAwaitingPayment,
       _send_on_order_paid: data.sendOnOrderPaid,
       _send_on_digital_ready: data.sendOnDigitalReady,
       _send_on_service_delivered: data.sendOnServiceDelivered,
+      _send_on_seller_new_order: data.sendOnSellerNewOrder,
+      _send_on_service_revision: data.sendOnServiceRevision,
+      _send_on_order_completed: data.sendOnOrderCompleted,
+      _send_on_topup_paid: data.sendOnTopupPaid,
+      _send_on_po_quoted: data.sendOnPoQuoted,
+      _send_on_refund_completed: data.sendOnRefundCompleted,
       _send_credentials_in_wa: data.sendCredentialsInWa,
+      _template_order_awaiting_payment: data.templateOrderAwaitingPayment,
       _template_order_paid: data.templateOrderPaid,
       _template_digital_ready: data.templateDigitalReady,
       _template_service_delivered: data.templateServiceDelivered,
+      _template_seller_new_order: data.templateSellerNewOrder,
+      _template_service_revision: data.templateServiceRevision,
+      _template_order_completed: data.templateOrderCompleted,
+      _template_topup_paid: data.templateTopupPaid,
+      _template_po_quoted: data.templatePoQuoted,
+      _template_refund_completed: data.templateRefundCompleted,
     });
 
     if (error) {
+      // Fallback kompatibilitas bila DB masih berada di skema v1 sebelum migrasi v2 diterapkan
+      if (isMissingWaSchema(error)) {
+        const legacyRes = await sb.rpc("wa_save_config", {
+          _actor_id: ctx.userId,
+          _enabled: data.enabled,
+          _session_name: data.sessionName,
+          _send_on_order_paid: data.sendOnOrderPaid,
+          _send_on_digital_ready: data.sendOnDigitalReady,
+          _send_on_service_delivered: data.sendOnServiceDelivered,
+          _send_credentials_in_wa: data.sendCredentialsInWa,
+          _template_order_paid: data.templateOrderPaid,
+          _template_digital_ready: data.templateDigitalReady,
+          _template_service_delivered: data.templateServiceDelivered,
+        });
+        if (!legacyRes.error) {
+          return {
+            ok: false as const,
+            error:
+              "Pengaturan dasar tersimpan, namun migrasi SQL v2 (20261207203000_whatsapp_gateway_full_lifecycle_events.sql) perlu diterapkan agar 7 event baru aktif permanen.",
+          };
+        }
+      }
       return {
         ok: false as const,
         error: isMissingWaSchema(error)
@@ -218,9 +287,16 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
       after: {
         enabled: data.enabled,
         sessionName: data.sessionName,
+        sendOnOrderAwaitingPayment: data.sendOnOrderAwaitingPayment,
         sendOnOrderPaid: data.sendOnOrderPaid,
         sendOnDigitalReady: data.sendOnDigitalReady,
         sendOnServiceDelivered: data.sendOnServiceDelivered,
+        sendOnSellerNewOrder: data.sendOnSellerNewOrder,
+        sendOnServiceRevision: data.sendOnServiceRevision,
+        sendOnOrderCompleted: data.sendOnOrderCompleted,
+        sendOnTopupPaid: data.sendOnTopupPaid,
+        sendOnPoQuoted: data.sendOnPoQuoted,
+        sendOnRefundCompleted: data.sendOnRefundCompleted,
         sendCredentialsInWa: data.sendCredentialsInWa,
       },
     });
@@ -271,7 +347,6 @@ export const controlWhatsAppSession = createServerFn({ method: "POST" })
     try {
       const session = await ensureOpenWaSession(config.session_name, config.session_id);
 
-      // Simpan session_id di wa_private.config agar pemanggilan berikutnya langsung ke UUID yang benar
       if (session.id !== config.session_id) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (supabaseAdmin as any).rpc("wa_save_config", {
@@ -345,7 +420,6 @@ export const controlWhatsAppSession = createServerFn({ method: "POST" })
         };
       }
 
-      // logout (putuskan tautan perangkat WhatsApp)
       await logoutOpenWaSession(session.id);
       await writeAudit(ctx, {
         action: "whatsapp.session.logout",
@@ -514,7 +588,7 @@ export const resendWhatsAppDelivery = createServerFn({ method: "POST" })
     return {
       ok: true as const,
       message: res.skipped
-        ? "Pesanan dilewati (nomor tidak aktif / tidak memenuhi syarat)."
+        ? "Transaksi dilewati (nomor tidak aktif / tidak memenuhi syarat)."
         : "Pesan WhatsApp berhasil dikirim ulang.",
     };
   });

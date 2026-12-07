@@ -303,9 +303,15 @@ export const createMarketplaceServiceOrder = createServerFn({ method: "POST" })
         error: checkoutError(error.message),
         stale: error.message.includes("STALE_QUOTE"),
       };
+    const created = result as { order_id: string; order_number: string; duplicate: boolean };
+    if (!created.duplicate) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
+        .catch(() => {});
+    }
     return {
       ok: true as const,
-      ...(result as { order_id: string; order_number: string; duplicate: boolean }),
+      ...created,
     };
   });
 
@@ -421,7 +427,7 @@ export const acceptServiceDelivery = createServerFn({ method: "POST" })
     const failed = rpcErrorResult(error);
     if (failed) return failed;
 
-    // Email "transaksi selesai" ke pembeli dan penjual. Kegagalan email tidak
+    // Email & WhatsApp "transaksi selesai" ke pembeli dan penjual. Kegagalan tidak
     // membatalkan penerimaan yang sudah tercatat.
     try {
       const { dispatchEmails } = await import("./email-dispatch.server");
@@ -429,6 +435,9 @@ export const acceptServiceDelivery = createServerFn({ method: "POST" })
     } catch (err) {
       console.error("[email] dispatch setelah penerimaan jasa gagal:", err);
     }
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
 
     return { ok: true as const };
   });
@@ -444,7 +453,12 @@ export const requestServiceRevision = createServerFn({ method: "POST" })
       _delivery_id: data.deliveryId,
       _reason: data.reason,
     });
-    return rpcErrorResult(error) ?? { ok: true as const };
+    const failed = rpcErrorResult(error);
+    if (failed) return failed;
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
+    return { ok: true as const };
   });
 
 export const openServiceComplaint = createServerFn({ method: "POST" })

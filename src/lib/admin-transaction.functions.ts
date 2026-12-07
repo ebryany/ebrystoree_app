@@ -471,7 +471,7 @@ export const processRefund = createServerFn({ method: "POST" })
       });
       if (error) return { ok: false, error: helpers.rpcErrorMessage(error.message) };
 
-      // Email "refund selesai" ke pembeli. Kegagalan email tidak membatalkan
+      // Email & WhatsApp "refund selesai" ke pembeli. Kegagalan tidak membatalkan
       // refund yang sudah tercatat; cron akan mengirim ulang.
       try {
         const { dispatchEmails } = await import("./email-dispatch.server");
@@ -479,6 +479,9 @@ export const processRefund = createServerFn({ method: "POST" })
       } catch (err) {
         console.error("[email] dispatch setelah refund gagal:", err);
       }
+      void import("./wa-dispatch.server")
+        .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+        .catch(() => {});
 
       return { ok: true, error: null };
     }),

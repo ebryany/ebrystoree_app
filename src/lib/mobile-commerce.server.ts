@@ -578,6 +578,12 @@ export async function handleMobileCommerceRoute(
       }
     }
 
+    if (!created.duplicate && amountDue !== 0) {
+      void import("./wa-dispatch.server")
+        .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
+        .catch(() => {});
+    }
+
     return h.ok(
       {
         orderId: created.order_id,
@@ -715,6 +721,9 @@ export async function handleMobileCommerceRoute(
       } catch {
         // Email retry is handled by scheduled cron.
       }
+      void import("./wa-dispatch.server")
+        .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+        .catch(() => {});
       return h.ok({ confirmed: true });
     }
 
@@ -1514,7 +1523,7 @@ export async function handleMobileCommerceRoute(
       .maybeSingle();
 
     if (updateError || !updated) {
-      await sp.cancelSennpayyInvoice(cfg, inv.id).catch(() => {});
+      await sp.cancelSennpayyInvoice(cfg, inv.id).catch(() => { });
       await sp.updateSennpayyEvent(reserveId, {
         status: "rejected",
         error: "payment changed before store",
@@ -1531,7 +1540,7 @@ export async function handleMobileCommerceRoute(
     });
 
     if (existing && existing.invoiceId !== inv.id) {
-      await sp.cancelSennpayyInvoice(cfg, existing.invoiceId).catch(() => {});
+      await sp.cancelSennpayyInvoice(cfg, existing.invoiceId).catch(() => { });
     }
 
     return h.ok({

@@ -27,5 +27,8 @@ export async function settleCreditTopup(
   } catch (err) {
     console.error("[topup] email dispatch error:", err instanceof Error ? err.message : String(err));
   }
+  void import("./wa-dispatch.server")
+    .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+    .catch(() => {});
   return { ok: true as const, result: data };
 }
