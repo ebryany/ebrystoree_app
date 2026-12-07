@@ -40,7 +40,8 @@ export function sellerRoutes() {
         sb
           .from("digital_products")
           .select("id, status")
-          .eq("store_id", storeId),
+          .eq("store_id", storeId)
+          .is("deleted_at", null),
       ]);
 
     const fin = (financesRes.data ?? {}) as Record<string, unknown>;
@@ -112,14 +113,21 @@ export function sellerRoutes() {
     const { data, error } = await sb
       .from("digital_products")
       .select(
-        "id, slug, name, price, discount_price, status, delivery_mode, stock_count, thumbnail_url, reseller_catalog_id, updated_at",
+        "id, slug, name, price, discount_price, status, delivery_mode, available_stock, thumbnail_url, reseller_catalog_id, updated_at",
       )
       .eq("store_id", storeId)
+      .is("deleted_at", null)
       .order("updated_at", { ascending: false })
       .limit(60);
 
     if (error) return fail(c, "SELLER_PRODUCTS_FAILED", error.message, 500);
-    return ok(c, data ?? []);
+    return ok(
+      c,
+      ((data ?? []) as any[]).map((p) => ({
+        ...p,
+        stock_count: p.available_stock != null ? Number(p.available_stock) : null,
+      })),
+    );
   });
 
   /**
@@ -180,12 +188,25 @@ export function sellerRoutes() {
     const storeId = c.get("activeStoreId")!;
     const { data, error } = await sb
       .from("marketplace_service_orders")
-      .select("id, order_number, status, total_amount, due_at, created_at, marketplace_services(name)")
+      .select(
+        "order_id, work_state, due_at, created_at, orders(order_number, status, total), marketplace_services(name)",
+      )
       .eq("store_id", storeId)
       .order("created_at", { ascending: false })
       .limit(40);
     if (error) return fail(c, "SELLER_SERVICE_ORDERS_FAILED", error.message, 500);
-    return ok(c, data ?? []);
+    return ok(
+      c,
+      ((data ?? []) as any[]).map((row) => ({
+        id: String(row.order_id),
+        order_number: String(row.orders?.order_number ?? ""),
+        status: String(row.work_state ?? row.orders?.status ?? ""),
+        total_amount: Number(row.orders?.total ?? 0),
+        due_at: row.due_at ?? null,
+        created_at: String(row.created_at),
+        service_name: String(row.marketplace_services?.name ?? "Layanan Jasa"),
+      })),
+    );
   });
 
   app.get("/withdrawals/policy", requireActiveStore(), async (c) => {

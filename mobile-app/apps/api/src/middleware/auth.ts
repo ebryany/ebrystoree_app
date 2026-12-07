@@ -51,7 +51,7 @@ export function requireActiveStore(): MiddlewareHandler<ApiAppEnv> {
     const { data: store, error } = await sb
       .from("stores")
       .select("id, status")
-      .eq("user_id", userId)
+      .eq("owner_id", userId)
       .maybeSingle();
 
     if (error || !store || store.status !== "active") {

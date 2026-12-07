@@ -64,6 +64,9 @@ describe("@ebrystore/shared utils & security guards", () => {
     expect(toSafeUiErrorMessage("PGRST116: relation \"orders\" does not exist")).toBe(
       "Terjadi kendala sementara. Periksa koneksi lalu coba lagi.",
     );
+    expect(toSafeUiErrorMessage("column digital_products.stock_count does not exist")).toBe(
+      "Terjadi kendala sementara. Periksa koneksi lalu coba lagi.",
+    );
     expect(toSafeUiErrorMessage("OUT_OF_STOCK")).toBe("Stok produk sedang habis.");
   });
 

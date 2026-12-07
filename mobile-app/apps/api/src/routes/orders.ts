@@ -27,7 +27,7 @@ export function orderRoutes() {
 
     let query = sb
       .from("orders")
-      .select("id, order_number, order_type, status, payment_status, total_amount, created_at, order_items(title)")
+      .select("id, order_number, order_type, status, total, paid_at, created_at, order_items(name_snapshot)")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
@@ -49,9 +49,9 @@ export function orderRoutes() {
       orderNumber: String(r.order_number ?? ""),
       orderType: String(r.order_type ?? "digital_product"),
       status: String(r.status),
-      paymentStatus: (r.payment_status as string | null) ?? null,
-      totalAmount: Number(r.total_amount ?? 0),
-      title: String(r.order_items?.[0]?.title ?? "Pesanan Ebrystore"),
+      paymentStatus: r.paid_at ? "paid" : null,
+      totalAmount: Number(r.total ?? 0),
+      title: String(r.order_items?.[0]?.name_snapshot ?? "Pesanan Ebrystore"),
       createdAt: String(r.created_at),
     }));
 
@@ -149,27 +149,51 @@ export function orderRoutes() {
     const userId = c.get("userId");
     const { data, error } = await sb
       .from("marketplace_service_orders")
-      .select("id, order_number, status, total_amount, due_at, created_at, marketplace_services(name)")
-      .eq("customer_id", userId)
+      .select(
+        "order_id, work_state, due_at, created_at, orders!inner(id, order_number, user_id, status, total), marketplace_services(name)",
+      )
+      .eq("orders.user_id", userId)
       .order("created_at", { ascending: false })
       .limit(30);
 
     if (error) return fail(c, "SERVICE_ORDERS_LOAD_FAILED", error.message, 500);
-    return ok(c, data ?? []);
+    return ok(
+      c,
+      ((data ?? []) as any[]).map((row) => ({
+        id: String(row.order_id),
+        order_number: String(row.orders?.order_number ?? ""),
+        status: String(row.work_state ?? row.orders?.status ?? ""),
+        total_amount: Number(row.orders?.total ?? 0),
+        due_at: row.due_at ?? null,
+        created_at: String(row.created_at),
+        service_name: String(row.marketplace_services?.name ?? "Layanan Jasa"),
+      })),
+    );
   });
 
   app.get("/po", async (c) => {
     const sb = c.get("sb");
     const userId = c.get("userId");
     const { data, error } = await sb
-      .from("po_requests")
-      .select("id, title, status, quoted_price, created_at")
+      .from("custom_orders")
+      .select("id, request_number, title, status, quoted_total, budget_estimate, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(30);
 
     if (error) return fail(c, "PO_LOAD_FAILED", error.message, 500);
-    return ok(c, data ?? []);
+    return ok(
+      c,
+      ((data ?? []) as any[]).map((row) => ({
+        id: String(row.id),
+        request_number: String(row.request_number ?? ""),
+        title: String(row.title ?? ""),
+        status: String(row.status ?? "submitted"),
+        quoted_price: row.quoted_total != null ? Number(row.quoted_total) : null,
+        budget_estimate: row.budget_estimate != null ? Number(row.budget_estimate) : null,
+        created_at: String(row.created_at),
+      })),
+    );
   });
 
   app.post("/po", rateLimit("po.create", 8, 60_000), async (c) => {
@@ -178,16 +202,20 @@ export function orderRoutes() {
 
     const sb = c.get("sb");
     const userId = c.get("userId");
+    const deadlineAt = body.data.deadlineDays
+      ? new Date(Date.now() + body.data.deadlineDays * 86_400_000).toISOString()
+      : null;
+
     const { data, error } = await sb
-      .from("po_requests")
+      .from("custom_orders")
       .insert({
         user_id: userId,
         title: body.data.title,
         description: body.data.description,
         budget_estimate: body.data.budgetEstimate ?? null,
-        deadline_days: body.data.deadlineDays ?? null,
+        deadline_at: deadlineAt,
       })
-      .select("id, title, status, created_at")
+      .select("id, request_number, title, status, created_at")
       .single();
 
     if (error) return fail(c, "PO_CREATE_FAILED", error.message, 400);
@@ -205,7 +233,7 @@ export function orderRoutes() {
       sb
         .from("orders")
         .select(
-          "id, order_number, order_type, status, payment_status, total_amount, created_at, order_items(id, title, quantity, unit_price, product_id)",
+          "id, order_number, order_type, status, total, paid_at, created_at, order_items(id, name_snapshot, quantity, unit_price, product_id)",
         )
         .eq("id", id)
         .eq("user_id", userId)
@@ -221,6 +249,16 @@ export function orderRoutes() {
     ]);
 
     if (orderRes.error || !orderRes.data) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const rawOrder = orderRes.data as any;
+    const normalizedOrder = {
+      ...rawOrder,
+      total_amount: Number(rawOrder.total ?? 0),
+      payment_status: rawOrder.paid_at ? "paid" : null,
+      order_items: ((rawOrder.order_items ?? []) as any[]).map((it) => ({
+        ...it,
+        title: String(it.name_snapshot ?? "Produk"),
+      })),
+    };
     const entitlements: EntitlementDTO[] = ((entRes.data ?? []) as any[]).map((row) => ({
       id: String(row.id),
       orderId: String(row.order_id),
@@ -234,7 +272,7 @@ export function orderRoutes() {
     }));
 
     return ok(c, {
-      order: orderRes.data,
+      order: normalizedOrder,
       receipt: receiptRes.error ? null : receiptRes.data,
       entitlements,
     });

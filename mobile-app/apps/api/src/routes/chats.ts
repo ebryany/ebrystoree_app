@@ -87,7 +87,7 @@ export function chatRoutes() {
     let query = sb
       .from("product_inquiries")
       .select(
-        "id, subject, status, user_id, store_id, product_id, service_id, last_message_body, last_message_role, last_message_at, customer_read_at, merchant_read_at, stores(name, logo_url), profiles(full_name)",
+        "id, subject, status, user_id, store_id, product_id, service_id, last_message_body, last_message_role, last_message_at, customer_read_at, merchant_read_at, stores(name, logo_url)",
       )
       .order("last_message_at", { ascending: false })
       .limit(50);
@@ -109,7 +109,20 @@ export function chatRoutes() {
       ]),
     );
 
-    const items: ChatThreadSummaryDTO[] = ((listRes.data ?? []) as any[]).map((row) => {
+    const rows = (listRes.data ?? []) as any[];
+    const customerNameMap = new Map<string, string>();
+    if (role === "seller" && rows.length > 0) {
+      const uids = Array.from(new Set(rows.map((r) => String(r.user_id)).filter(Boolean)));
+      if (uids.length > 0) {
+        const reader = c.get("supabaseFactory").admin() ?? sb;
+        const { data: profs } = await reader.from("profiles").select("id, full_name").in("id", uids);
+        for (const p of (profs ?? []) as Array<{ id: string; full_name?: string | null }>) {
+          if (p.full_name) customerNameMap.set(String(p.id), String(p.full_name));
+        }
+      }
+    }
+
+    const items: ChatThreadSummaryDTO[] = rows.map((row) => {
       const lastMine =
         role === "customer"
           ? row.last_message_role === "customer"
@@ -127,7 +140,7 @@ export function chatRoutes() {
         partnerName:
           role === "customer"
             ? String(row.stores?.name ?? row.subject ?? "Toko")
-            : String(row.profiles?.full_name ?? "Pelanggan"),
+            : String(customerNameMap.get(String(row.user_id)) ?? "Pelanggan"),
         partnerAvatarUrl: role === "customer" ? ((row.stores?.logo_url as string | null) ?? null) : null,
         lastMessageBody: (row.last_message_body as string | null) ?? null,
         lastMessageRole: (row.last_message_role as string | null) ?? null,
@@ -297,12 +310,23 @@ export function chatRoutes() {
     const { data: inquiry, error: inqErr } = await sb
       .from("product_inquiries")
       .select(
-        "id, subject, status, user_id, store_id, product_id, service_id, customer_read_at, merchant_read_at, stores(name, logo_url), profiles(full_name)",
+        "id, subject, status, user_id, store_id, product_id, service_id, customer_read_at, merchant_read_at, stores(name, logo_url)",
       )
       .eq("id", id)
       .maybeSingle();
 
     if (inqErr || !inquiry) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+
+    let customerName = "Pelanggan";
+    if (inquiry.user_id) {
+      const reader = c.get("supabaseFactory").admin() ?? sb;
+      const { data: prof } = await reader
+        .from("profiles")
+        .select("full_name")
+        .eq("id", inquiry.user_id)
+        .maybeSingle();
+      if (prof?.full_name) customerName = String(prof.full_name);
+    }
 
     let msgQuery = sb
       .from("product_inquiry_messages")
@@ -337,7 +361,11 @@ export function chatRoutes() {
       createdAt: String(m.created_at),
     }));
 
-    return ok(c, { inquiry, messages }, { hasMore });
+    return ok(
+      c,
+      { inquiry: { ...inquiry, profiles: { full_name: customerName } }, messages },
+      { hasMore },
+    );
   });
 
   app.post("/:id/messages", rateLimit("chat.send", 40, 60_000), async (c) => {

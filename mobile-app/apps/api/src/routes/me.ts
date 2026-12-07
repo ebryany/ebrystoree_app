@@ -22,11 +22,11 @@ export function meRoutes() {
     const [profileRes, socialRes, storeRes, creditRes, notifRes, unreadChatRes, buyerOrdersRes] =
       await Promise.all([
         sb.from("profiles").select("full_name, avatar_url").eq("id", userId).maybeSingle(),
-        sb.from("social_profiles").select("handle, avatar_url").eq("user_id", userId).maybeSingle(),
+        sb.from("social_profiles").select("handle, display_name").eq("user_id", userId).maybeSingle(),
         sb
           .from("stores")
           .select("id, name, slug, status, logo_url, reseller_enabled")
-          .eq("user_id", userId)
+          .eq("owner_id", userId)
           .maybeSingle(),
         sb.rpc("get_my_credit_balance"),
         sb
@@ -74,10 +74,7 @@ export function meRoutes() {
           (profileRes.data?.full_name as string | undefined) ||
           userEmail?.split("@")[0] ||
           "Pengguna",
-        avatarUrl:
-          (socialRes.data?.avatar_url as string | null) ??
-          (profileRes.data?.avatar_url as string | null) ??
-          null,
+        avatarUrl: (profileRes.data?.avatar_url as string | null) ?? null,
         handle: (socialRes.data?.handle as string | null) ?? null,
       },
       wallet: {
@@ -126,7 +123,7 @@ export function meRoutes() {
       sb.rpc("get_my_credit_balance"),
       sb
         .from("credit_ledger")
-        .select("id, amount, entry_type, description, created_at")
+        .select("id, direction, amount, source_type, note, reference, created_at")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(30),
@@ -134,13 +131,17 @@ export function meRoutes() {
 
     return ok(c, {
       balance: Math.max(0, Number(balRes.data ?? 0) || 0),
-      entries: (ledgerRes.data ?? []).map((row: any) => ({
-        id: String(row.id),
-        amount: Number(row.amount ?? 0),
-        entryType: String(row.entry_type ?? ""),
-        description: String(row.description ?? ""),
-        createdAt: String(row.created_at),
-      })),
+      entries: (ledgerRes.data ?? []).map((row: any) => {
+        const rawAmt = Math.abs(Number(row.amount ?? 0));
+        const signedAmt = row.direction === "debit" ? -rawAmt : rawAmt;
+        return {
+          id: String(row.id),
+          amount: signedAmt,
+          entryType: String(row.source_type ?? row.direction ?? ""),
+          description: String(row.note || row.reference || row.source_type || "Mutasi saldo"),
+          createdAt: String(row.created_at),
+        };
+      }),
     });
   });
 

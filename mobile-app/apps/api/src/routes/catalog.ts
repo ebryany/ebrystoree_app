@@ -25,7 +25,7 @@ function mapProductCard(row: any): ProductCardDTO {
     discountPrice: row.discount_price != null ? Number(row.discount_price) : null,
     thumbnailUrl: (row.thumbnail_url as string | null) ?? null,
     deliveryMode: String(row.delivery_mode ?? "file"),
-    stockCount: row.stock_count != null ? Number(row.stock_count) : null,
+    stockCount: row.available_stock != null ? Number(row.available_stock) : null,
     ratingAvg: Number(row.rating_avg ?? 0),
     soldCount: Number(row.sold_count ?? 0),
     storeName: String(store?.name ?? "Ebrystore"),
@@ -33,19 +33,38 @@ function mapProductCard(row: any): ProductCardDTO {
   };
 }
 
+function extractServiceThumbnail(media: unknown): string | null {
+  if (Array.isArray(media) && media.length > 0) {
+    const first = media[0] as any;
+    if (typeof first === "string") return first;
+    if (first && typeof first === "object" && typeof first.url === "string") return first.url;
+  }
+  return null;
+}
+
 function mapServiceCard(row: any): ServiceCardDTO {
   const store = unwrapRelation<{ name?: string; slug?: string }>(row.stores);
+  const agr = (row.agreement && typeof row.agreement === "object" ? row.agreement : {}) as Record<string, any>;
+  const duration = agr.duration_days ?? agr.durationDays ?? agr.estimated_days ?? null;
+  const revisions = agr.revision_limit ?? agr.revisionLimit ?? null;
+
   return {
     id: String(row.id),
     name: String(row.name),
     price: Number(row.price ?? 0),
-    durationDays: row.duration_days != null ? Number(row.duration_days) : null,
-    revisionLimit: row.revision_limit != null ? Number(row.revision_limit) : null,
-    thumbnailUrl: (row.thumbnail_url as string | null) ?? null,
+    durationDays: duration != null ? Number(duration) : null,
+    revisionLimit: revisions != null ? Number(revisions) : null,
+    thumbnailUrl: extractServiceThumbnail(row.media),
     storeName: String(store?.name ?? "Toko Seller"),
     storeSlug: (store?.slug as string | null) ?? null,
   };
 }
+
+const PRODUCT_CARD_SELECT =
+  "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, available_stock, sold_count, created_at, stores(name, slug)";
+
+const SERVICE_CARD_SELECT =
+  "id, name, price, agreement, media, stores(name, slug)";
 
 export function catalogRoutes() {
   const app = new Hono<ApiAppEnv>();
@@ -53,18 +72,24 @@ export function catalogRoutes() {
   app.get("/home", async (c) => {
     const sb = c.get("supabaseFactory").anon();
     const [catsRes, productsRes, servicesRes] = await Promise.all([
-      sb.from("categories").select("id, name, slug").order("name", { ascending: true }).limit(16),
+      sb
+        .from("categories")
+        .select("id, name, slug")
+        .eq("is_active", true)
+        .is("deleted_at", null)
+        .order("sort_order", { ascending: true })
+        .limit(16),
       sb
         .from("digital_products")
-        .select(
-          "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, stock_count, rating_avg, sold_count, stores(name, slug)",
-        )
+        .select(PRODUCT_CARD_SELECT)
         .eq("status", "published")
+        .eq("moderation_status", "approved")
+        .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(12),
       sb
         .from("marketplace_services")
-        .select("id, name, price, duration_days, revision_limit, thumbnail_url, stores(name, slug)")
+        .select(SERVICE_CARD_SELECT)
         .eq("status", "approved")
         .order("created_at", { ascending: false })
         .limit(8),
@@ -88,15 +113,27 @@ export function catalogRoutes() {
     const { q, category, sort, limit, cursor } = parsed.data;
     const sb = c.get("supabaseFactory").anon();
 
+    let categoryId: string | null = null;
+    if (category) {
+      const { data: catRow } = await sb
+        .from("categories")
+        .select("id")
+        .eq("slug", category)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (!catRow) return ok(c, [] as ProductCardDTO[], { nextCursor: null });
+      categoryId = String(catRow.id);
+    }
+
     let query = sb
       .from("digital_products")
-      .select(
-        "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, stock_count, rating_avg, sold_count, created_at, stores(name, slug)",
-      )
-      .eq("status", "published");
+      .select(PRODUCT_CARD_SELECT)
+      .eq("status", "published")
+      .eq("moderation_status", "approved")
+      .is("deleted_at", null);
 
     if (q) query = query.ilike("name", `%${q}%`);
-    if (category) query = query.eq("category_slug", category);
+    if (categoryId) query = query.eq("category_id", categoryId);
     if (cursor) query = query.lt("created_at", cursor);
 
     if (sort === "price_asc") query = query.order("price", { ascending: true });
@@ -123,35 +160,46 @@ export function catalogRoutes() {
     const { data: product, error } = await sb
       .from("digital_products")
       .select(
-        "id, slug, name, description, price, discount_price, thumbnail_url, delivery_mode, stock_count, rating_avg, sold_count, store_id, stores(id, name, slug, logo_url)",
+        "id, slug, name, short_description, description, price, discount_price, thumbnail_url, delivery_mode, available_stock, sold_count, store_id, stores(id, name, slug, logo_url)",
       )
       .eq("slug", slug)
       .eq("status", "published")
+      .is("deleted_at", null)
       .maybeSingle();
 
     if (error || !product) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
 
     const { data: reviews } = await sb
       .from("product_reviews")
-      .select("id, rating, comment, created_at, profiles(full_name)")
+      .select("id, rating, body, reviewer_name, created_at")
       .eq("product_id", product.id)
+      .eq("is_visible", true)
       .order("created_at", { ascending: false })
       .limit(10);
 
+    const reviewList = (reviews ?? []) as any[];
+    const ratingAvg =
+      reviewList.length > 0
+        ? Number(
+            (
+              reviewList.reduce((acc, r) => acc + Number(r.rating ?? 0), 0) / reviewList.length
+            ).toFixed(1),
+          )
+        : 0;
     const storeRel = unwrapRelation<{ logo_url?: string | null }>(product.stores);
 
     return ok(c, {
-      ...mapProductCard(product),
-      description: String(product.description ?? ""),
+      ...mapProductCard({ ...product, rating_avg: ratingAvg }),
+      description: String(product.description ?? product.short_description ?? ""),
       storeId: (product.store_id as string | null) ?? null,
       storeLogoUrl: (storeRel?.logo_url as string | null) ?? null,
       maxQty:
         product.delivery_mode === "code" || product.delivery_mode === "unique" ? 1 : 20,
-      reviews: (reviews ?? []).map((r: any) => ({
+      reviews: reviewList.map((r) => ({
         id: String(r.id),
         rating: Number(r.rating ?? 5),
-        comment: String(r.comment ?? ""),
-        authorName: String(r.profiles?.full_name ?? "Pembeli"),
+        comment: String(r.body ?? ""),
+        authorName: String(r.reviewer_name ?? "Pembeli"),
         createdAt: String(r.created_at),
       })),
     });
@@ -162,7 +210,7 @@ export function catalogRoutes() {
     const q = (c.req.query("q") ?? "").trim();
     let query = sb
       .from("marketplace_services")
-      .select("id, name, price, duration_days, revision_limit, thumbnail_url, stores(name, slug)")
+      .select(SERVICE_CARD_SELECT)
       .eq("status", "approved")
       .order("created_at", { ascending: false });
 
@@ -179,17 +227,16 @@ export function catalogRoutes() {
     const sb = c.get("supabaseFactory").anon();
     const { data, error } = await sb
       .from("marketplace_services")
-      .select(
-        "id, name, description, price, duration_days, revision_limit, thumbnail_url, store_id, stores(id, name, slug, logo_url)",
-      )
+      .select("id, name, price, agreement, media, store_id, stores(id, name, slug, logo_url)")
       .eq("id", id)
       .eq("status", "approved")
       .maybeSingle();
 
     if (error || !data) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const agr = (data.agreement && typeof data.agreement === "object" ? data.agreement : {}) as Record<string, any>;
     return ok(c, {
       ...mapServiceCard(data),
-      description: String(data.description ?? ""),
+      description: String(agr.scope ?? agr.description ?? ""),
       storeId: (data.store_id as string | null) ?? null,
     });
   });
@@ -209,16 +256,16 @@ export function catalogRoutes() {
     const [productsRes, servicesRes, ratingRes] = await Promise.all([
       sb
         .from("digital_products")
-        .select(
-          "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, stock_count, rating_avg, sold_count, stores(name, slug)",
-        )
+        .select(PRODUCT_CARD_SELECT)
         .eq("store_id", store.id)
         .eq("status", "published")
+        .eq("moderation_status", "approved")
+        .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(24),
       sb
         .from("marketplace_services")
-        .select("id, name, price, duration_days, revision_limit, thumbnail_url, stores(name, slug)")
+        .select(SERVICE_CARD_SELECT)
         .eq("store_id", store.id)
         .eq("status", "approved")
         .limit(12),
@@ -247,15 +294,15 @@ export function catalogRoutes() {
     const [productsRes, servicesRes, storesRes] = await Promise.all([
       sb
         .from("digital_products")
-        .select(
-          "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, stock_count, rating_avg, sold_count, stores(name, slug)",
-        )
+        .select(PRODUCT_CARD_SELECT)
         .eq("status", "published")
+        .eq("moderation_status", "approved")
+        .is("deleted_at", null)
         .ilike("name", `%${q}%`)
         .limit(12),
       sb
         .from("marketplace_services")
-        .select("id, name, price, duration_days, revision_limit, thumbnail_url, stores(name, slug)")
+        .select(SERVICE_CARD_SELECT)
         .eq("status", "approved")
         .ilike("name", `%${q}%`)
         .limit(8),
@@ -304,7 +351,7 @@ export function catalogRoutes() {
       product_id: body.data.productId,
       order_id: body.data.orderId,
       rating: body.data.rating,
-      comment: body.data.comment,
+      body: body.data.comment,
     });
 
     if (error) return fail(c, "REVIEW_FAILED", error.message, 400);

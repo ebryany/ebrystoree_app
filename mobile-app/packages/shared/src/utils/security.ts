@@ -135,7 +135,7 @@ export function toSafeUiErrorMessage(
 
   // Blokir kebocoran pesan teknis Postgres / PostgREST / HTTP stack
   if (
-    /(PGRST|SQLSTATE|relation\s+"|column\s+"|violates\s+|JWT|ECONNREFUSED|fetch failed|SyntaxError|TypeError|stack)/i.test(
+    /(PGRST|SQLSTATE|relation\s+"|column\s+"|violates\s+|JWT|ECONNREFUSED|fetch failed|SyntaxError|TypeError|stack|\b(column|relation|table|schema|function|operator)\b[\s\S]*does not exist|syntax error at or near)/i.test(
       raw,
     )
   ) {
