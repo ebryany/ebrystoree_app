@@ -19,11 +19,21 @@ const academicSchema = z.object({
   output_type: z.string().trim().min(2).max(40),
   file_format: z.string().trim().min(2).max(20),
   citation_style: z.string().trim().max(20).optional().default(""),
-  estimated_pages: z.string().trim().max(6).optional().default(""),
+  estimated_pages: z
+    .string()
+    .trim()
+    .regex(/^\d{0,6}$/, "Estimasi halaman harus berupa angka")
+    .optional()
+    .default(""),
   institution_name: z.string().trim().max(160).optional().default(""),
   software_required: z.string().trim().max(160).optional().default(""),
   dataset_description: z.string().trim().max(1000).optional().default(""),
-  presentation_duration: z.string().trim().max(6).optional().default(""),
+  presentation_duration: z
+    .string()
+    .trim()
+    .regex(/^\d{0,6}$/, "Durasi presentasi harus berupa angka")
+    .optional()
+    .default(""),
   special_notes: z.string().trim().max(1000).optional().default(""),
   extra_fields: z.record(z.string(), z.string().trim().max(1000)).default({}),
 });

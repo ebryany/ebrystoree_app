@@ -62,6 +62,12 @@ export const listOrderMonitoring = createServerFn({ method: "GET" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
+    if (data.scope === "admin") {
+      const { assertPermission } = await import("./authz.server");
+      await assertPermission(context as { supabase: any; userId: string }, "orders.view", {
+        endpoint: "serverFn:order-monitoring:list",
+      });
+    }
     const { data: result, error } = await (context.supabase as SupabaseClient).rpc(
       "list_order_monitoring",
       {
@@ -79,6 +85,12 @@ export const getOrderMonitoring = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ scope, id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
+    if (data.scope === "admin") {
+      const { assertPermission } = await import("./authz.server");
+      await assertPermission(context as { supabase: any; userId: string }, "orders.view", {
+        endpoint: "serverFn:order-monitoring:detail",
+      });
+    }
     const { data: result, error } = await (context.supabase as SupabaseClient).rpc(
       "get_order_monitoring",
       {

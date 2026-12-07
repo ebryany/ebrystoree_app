@@ -66,7 +66,7 @@ function AdminTaskDetail() {
       void qc.invalidateQueries({ queryKey: ["admin-task", id] });
       void qc.invalidateQueries({ queryKey: ["admin-tasks"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal memperbarui task."),
+    onError: () => toast.error("Gagal memperbarui task."),
   });
 
   if (!canView) return <ForbiddenState permission="tasks.view" />;
@@ -78,7 +78,7 @@ function AdminTaskDetail() {
   const t = d.task;
   if (!t) return <AdminError message="Task tidak ditemukan." />;
 
-  const finished = ["done", "cancelled"].includes(t.status);
+  const finished = ["completed", "done", "cancelled"].includes(t.status);
 
   return (
     <div className="space-y-6">

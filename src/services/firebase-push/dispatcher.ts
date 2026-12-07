@@ -34,6 +34,8 @@ export type NotificationPushRow = {
   message: string;
   related_type: string | null;
   related_id: string | null;
+  action_url?: string | null;
+  metadata?: Record<string, unknown> | null;
   created_at?: string;
 };
 
@@ -378,6 +380,17 @@ export async function dispatchSingleNotification(
 
   const transport = createTransportContext(fcmCfg, webPushCfg);
   const channelId = androidChannelForNotification(notif.type, notif.related_type);
+  const meta =
+    notif.metadata && typeof notif.metadata === "object" && !Array.isArray(notif.metadata)
+      ? notif.metadata
+      : null;
+  const actionUrl =
+    (typeof notif.action_url === "string" && notif.action_url.trim()) ||
+    (typeof meta?.target_url === "string" && meta.target_url.trim()) ||
+    (typeof meta?.moderation_url === "string" && meta.moderation_url.trim()) ||
+    "";
+  const recipientRole =
+    typeof meta?.recipient_role === "string" ? meta.recipient_role.trim() : "";
   const res = await sendToUserDevices(admin, transport, devices, {
     eventKey: `notif:${notif.id}`,
     notificationId: notif.id,
@@ -393,6 +406,8 @@ export async function dispatchSingleNotification(
       type: notif.type || "general",
       relatedType: notif.related_type ?? "",
       relatedId: notif.related_id ?? "",
+      ...(actionUrl ? { actionUrl } : {}),
+      ...(recipientRole ? { recipientRole } : {}),
       actionStyle: channelId === "ebry_order" || channelId === "ebry_payment" ? "order" : "default",
     },
   });
@@ -417,6 +432,10 @@ export async function dispatchChatMessagePush(
   const webPushCfg = deps?.webPushCfg !== undefined ? deps.webPushCfg : readWebPushConfig();
   if (!fcmCfg && !webPushCfg) return { configured: false, sent: 0, failed: 0, skipped: 0 };
 
+  if (msg.is_system) {
+    return { configured: true, sent: 0, failed: 0, skipped: 1 };
+  }
+
   const admin = deps?.admin ?? (await getDefaultAdmin());
   const { data: inquiry } = await admin
     .from("product_inquiries")
@@ -437,6 +456,7 @@ export async function dispatchChatMessagePush(
 
   let recipientIds: string[] = [];
   let senderName = "Ebrystore";
+  let recipientRole: "buyer" | "seller" | "admin" = "buyer";
 
   if (msg.sender_role === "customer") {
     const { data: prof } = msg.sender_id
@@ -445,8 +465,10 @@ export async function dispatchChatMessagePush(
     senderName = prof?.full_name || prof?.email?.split("@")[0] || "Pembeli";
 
     if (store && !store.is_platform && store.owner_id) {
+      recipientRole = "seller";
       recipientIds = [store.owner_id];
     } else {
+      recipientRole = "admin";
       const { data: roles } = await admin
         .from("user_roles")
         .select("user_id")
@@ -454,6 +476,7 @@ export async function dispatchChatMessagePush(
       recipientIds = Array.from(new Set((roles ?? []).map((r: { user_id: string }) => r.user_id)));
     }
   } else {
+    recipientRole = "buyer";
     senderName =
       msg.sender_role === "seller" && store?.name ? store.name : "Tim Ebrystore";
     recipientIds = [inquiry.user_id];
@@ -501,6 +524,13 @@ export async function dispatchChatMessagePush(
       data: {
         kind: "chat",
         actionStyle: "chat_reply",
+        recipientRole,
+        actionUrl:
+          recipientRole === "admin"
+            ? `/admin/chat/${inquiry.id}`
+            : recipientRole === "seller"
+              ? `/seller/chat/${inquiry.id}`
+              : `/dashboard/chat/${inquiry.id}`,
         threadId: String(inquiry.id),
         messageId: String(msg.id),
         senderName,
@@ -538,7 +568,7 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
   const sinceIso = new Date(Date.now() - 24 * 3_600_000).toISOString();
   const { data: notifications, error: notifError } = await admin
     .from("notifications")
-    .select("id, recipient_id, type, title, message, related_type, related_id, created_at")
+    .select("id, recipient_id, type, title, message, related_type, related_id, action_url, metadata, created_at")
     .is("read_at", null)
     .gte("created_at", sinceIso)
     .order("created_at", { ascending: false })
@@ -609,6 +639,17 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
     });
     if (eligible.length === 0) continue;
 
+    const meta =
+      notif.metadata && typeof notif.metadata === "object" && !Array.isArray(notif.metadata)
+        ? notif.metadata
+        : null;
+    const actionUrl =
+      (typeof notif.action_url === "string" && notif.action_url.trim()) ||
+      (typeof meta?.target_url === "string" && meta.target_url.trim()) ||
+      (typeof meta?.moderation_url === "string" && meta.moderation_url.trim()) ||
+      "";
+    const recipientRole =
+      typeof meta?.recipient_role === "string" ? meta.recipient_role.trim() : "";
     const res = await sendToUserDevices(admin, transport, eligible, {
       eventKey: `notif:${notif.id}`,
       notificationId: notif.id,
@@ -624,6 +665,8 @@ export async function dispatchPendingPushNotifications(limit = 50): Promise<{
         type: notif.type || "general",
         relatedType: notif.related_type ?? "",
         relatedId: notif.related_id ?? "",
+        ...(actionUrl ? { actionUrl } : {}),
+        ...(recipientRole ? { recipientRole } : {}),
         ...(notif.related_type === "product_inquiry" && notif.related_id
           ? { threadId: notif.related_id, actionStyle: "chat_reply" }
           : { actionStyle: channelId === "ebry_order" || channelId === "ebry_payment" ? "order" : "default" }),

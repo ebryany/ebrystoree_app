@@ -163,7 +163,8 @@ function AdminTopups() {
 
   if (!canView) return <ForbiddenState permission="payments.view" />;
   if (isPending) return <AdminLoading />;
-  if (error || (data as any)?.forbidden) return <AdminError />;
+  if ((data as any)?.forbidden) return <ForbiddenState permission={(data as any).permission} />;
+  if (error) return <AdminError />;
 
   const q = search.trim().toLowerCase();
   const items = all.filter(
@@ -618,12 +619,20 @@ function AdminTopups() {
                 ) : proofViewer.error ? (
                   <AdminError message={proofViewer.error} />
                 ) : proofViewer.url ? (
-                  <img
-                    src={proofViewer.url}
-                    alt={`Bukti transfer ${proofViewer.topup.topup_number}`}
-                    style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}
-                    className="max-h-[460px] w-auto rounded-lg object-contain transition-transform"
-                  />
+                  String(proofViewer.topup?.proof_path ?? "").toLowerCase().endsWith(".pdf") ? (
+                    <iframe
+                      src={proofViewer.url}
+                      title={`Bukti transfer PDF ${proofViewer.topup.topup_number}`}
+                      className="h-[460px] w-full rounded-lg border border-border bg-background"
+                    />
+                  ) : (
+                    <img
+                      src={proofViewer.url}
+                      alt={`Bukti transfer ${proofViewer.topup.topup_number}`}
+                      style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}
+                      className="max-h-[460px] w-auto rounded-lg object-contain transition-transform"
+                    />
+                  )
                 ) : null}
               </div>
 

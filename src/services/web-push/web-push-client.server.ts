@@ -283,31 +283,111 @@ export function encryptWebPushPayload(
 
 /** Mengubah metadata notifikasi menjadi jalur internal yang aman untuk dibuka saat klik notifikasi. */
 export function resolveWebPushTargetUrl(data: Record<string, string>): string {
+  const explicit = (data["actionUrl"] ?? "").trim();
+  if (
+    explicit.startsWith("/") &&
+    !explicit.startsWith("//") &&
+    explicit.length <= 240 &&
+    !/[\r\n\0]/.test(explicit)
+  ) {
+    return explicit;
+  }
+
   const threadId = (data["threadId"] ?? "").trim();
   const relatedType = (data["relatedType"] ?? "").toLowerCase();
   const relatedId = (data["relatedId"] ?? "").trim();
   const type = (data["type"] ?? "").toLowerCase();
+  const recipientRole = (data["recipientRole"] ?? "").toLowerCase();
   const safeId = /^[a-zA-Z0-9_-]{4,64}$/.test(relatedId) ? relatedId : "";
   const safeThreadId = /^[a-zA-Z0-9_-]{4,64}$/.test(threadId) ? threadId : "";
 
   if (data["kind"] === "chat" || relatedType === "product_inquiry" || type === "product_inquiry") {
     const id = safeThreadId || safeId;
+    if (recipientRole === "admin") return id ? `/admin/chat/${id}` : "/admin/chat";
+    if (recipientRole === "seller") return id ? `/seller/chat/${id}` : "/seller/chat";
     return id ? `/dashboard/chat/${id}` : "/dashboard/chat";
   }
-  if (relatedType === "po" || relatedType === "custom_order" || type.includes("po_")) {
+  if (relatedType === "credit_topups") {
+    if (type === "topup.proof_submitted" || recipientRole === "admin") return "/admin/topups";
+    return "/dashboard/saldo";
+  }
+  if (relatedType === "credit_ledger") {
+    return "/dashboard/saldo";
+  }
+  if (relatedType === "payment") {
+    if (type === "payment.proof_submitted" || recipientRole === "admin") {
+      return safeId ? `/admin/payments/${safeId}` : "/admin/payments";
+    }
+    return "/dashboard/pesanan";
+  }
+  if (relatedType === "refund") {
+    if (
+      recipientRole === "admin" ||
+      type === "refund.requested" ||
+      type === "refund.ready_to_process"
+    ) {
+      return safeId ? `/admin/refunds/${safeId}` : "/admin/refunds";
+    }
+    return type === "refund_completed" ? "/dashboard/saldo" : "/dashboard/pesanan";
+  }
+  if (relatedType === "payout") {
+    if (
+      recipientRole === "admin" ||
+      type === "payout.ready_for_transfer" ||
+      type === "payout.ready_for_completion"
+    ) {
+      return safeId ? `/admin/payouts/${safeId}` : "/admin/payouts";
+    }
+    return "/seller/penarikan";
+  }
+  if (relatedType === "admin_task") {
+    return safeId ? `/admin/tasks/${safeId}` : "/admin/tasks";
+  }
+  if (relatedType === "digital_product") {
+    return "/seller/produk";
+  }
+  if (relatedType === "store") {
+    if (type.startsWith("admin_seller.") || type === "admin.seller_negative_balance" || recipientRole === "admin") {
+      return safeId ? `/admin/seller/${safeId}` : "/admin/seller";
+    }
+    return "/seller";
+  }
+  if (relatedType === "po" || relatedType === "custom_order" || relatedType === "po_payment" || type.includes("po_")) {
+    if (recipientRole === "admin") return safeId ? `/admin/po/${safeId}` : "/admin/po";
     return safeId ? `/dashboard/po/${safeId}` : "/dashboard/po";
   }
-  if (
-    relatedType === "order" ||
-    relatedType === "service_order" ||
-    type.includes("order") ||
-    type.includes("payment") ||
-    type.includes("refund")
-  ) {
+  if (relatedType === "order" || relatedType === "service_order") {
+    if (recipientRole === "admin" || type.startsWith("admin.")) {
+      return safeId ? `/admin/orders/${safeId}` : "/admin/orders";
+    }
+    if (recipientRole === "operator" || type.startsWith("assignment.")) {
+      return safeId ? `/operator/${safeId}` : "/operator";
+    }
+    if (type === "seller.earnings_released" || type === "seller.refund_debited") {
+      return "/seller/keuangan";
+    }
+    if (
+      recipientRole === "seller" ||
+      type.startsWith("seller.") ||
+      type === "service.ordered" ||
+      type === "service.revision_requested" ||
+      type === "service.complaint_opened" ||
+      type === "service.accepted" ||
+      type === "service.extension_approved" ||
+      type === "service.extension_rejected" ||
+      type === "service.response_reminder"
+    ) {
+      return type.startsWith("service.") || type.includes("complaint")
+        ? "/seller/jasa-pesanan"
+        : "/seller/pesanan";
+    }
     return safeId ? `/dashboard/pesanan/${safeId}` : "/dashboard/pesanan";
   }
   if (type.includes("credit") || type.includes("topup") || type.includes("wallet") || type.includes("saldo")) {
     return "/dashboard/saldo";
+  }
+  if (type.includes("order") || type.includes("payment") || type.includes("refund")) {
+    return safeId ? `/dashboard/pesanan/${safeId}` : "/dashboard/pesanan";
   }
   return "/dashboard/notifikasi";
 }

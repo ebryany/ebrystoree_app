@@ -112,6 +112,9 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
       toast.success(successMsg);
       await queryClient.invalidateQueries({ queryKey: ["po-request", id] });
       return true;
+    } catch {
+      toast.error("Gagal menghubungi server. Coba lagi.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -160,12 +163,16 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
   }
 
   async function openProof(paymentId: string) {
-    const result = await proofUrl({ data: { paymentId } });
-    if (!result.url) {
-      toast.error("Bukti belum tersedia.");
-      return;
+    try {
+      const result = await proofUrl({ data: { paymentId } });
+      if (!result?.url) {
+        toast.error("Bukti belum tersedia.");
+        return;
+      }
+      window.open(result.url, "_blank", "noopener,noreferrer");
+    } catch {
+      toast.error("Gagal membuka bukti pembayaran.");
     }
-    window.open(result.url, "_blank", "noopener,noreferrer");
   }
 
   return (

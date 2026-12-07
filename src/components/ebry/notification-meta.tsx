@@ -304,6 +304,7 @@ type NotificationLike = {
   title?: string | null;
   related_type?: string | null;
   related_id?: string | null;
+  action_url?: string | null;
   metadata?: Record<string, unknown> | null;
 };
 
@@ -311,59 +312,149 @@ export type NotificationHref = { to: string; params?: Record<string, string> };
 
 /** Tipe pesanan jasa yang penerimanya seller (bukan pembeli). */
 const SELLER_SERVICE_TYPES = new Set([
+  "service.ordered",
   "service.accepted",
   "service.revision_requested",
   "service.complaint_opened",
-  "service.complaint_resumed",
+  "service.extension_approved",
+  "service.extension_rejected",
+  "service.response_reminder",
+  "seller.complaint_resumed",
+  "seller.complaint_refunded",
 ]);
 
+const SELLER_FINANCE_TYPES = new Set([
+  "seller.earnings_released",
+  "seller.refund_debited",
+]);
+
+const SELLER_ORDER_TYPES = new Set([
+  "seller.new_order",
+  "seller.refund_requested",
+  "seller.refund_approved",
+  "seller.refund_rejected",
+  "seller.refund_completed",
+]);
+
+const OPERATOR_ORDER_TYPES = new Set([
+  "assignment.created",
+  "assignment.sla_breach",
+  "order.revision_requested",
+]);
+
+function safeInternalPath(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 240) return null;
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  if (/[\r\n\0]/.test(trimmed)) return null;
+  return trimmed;
+}
+
 /**
- * Tujuan klik notifikasi. Tabel notifications tidak menyimpan peran penerima,
- * jadi peran disimpulkan dari tipe (dan judul untuk tipe yang dipakai bersama).
+ * Tujuan klik notifikasi lintas peran (pembeli, seller, admin/finance, operator).
+ * Mengutamakan `action_url` / `metadata.target_url` eksplisit dari server bila tersedia,
+ * lalu fallback deterministik untuk baris notifikasi lama.
  * Hanya navigasi: halaman tujuan tetap menegakkan permission & RLS.
  */
 export function notificationHref(n: NotificationLike, staff: boolean): NotificationHref | null {
   const id = n.related_id ?? "";
   const type = n.type ?? "";
   const title = n.title ?? "";
+  const meta =
+    n.metadata && typeof n.metadata === "object" && !Array.isArray(n.metadata)
+      ? n.metadata
+      : null;
+
+  // 1. Tautan eksplisit dari server / metadata (divalidasi strictly internal path).
+  const explicit =
+    safeInternalPath(n.action_url) ??
+    safeInternalPath(meta?.target_url) ??
+    safeInternalPath(meta?.moderation_url);
+  if (explicit) {
+    return { to: explicit };
+  }
+
   switch (n.related_type) {
     case "payout":
       return staff && id
         ? { to: "/admin/payouts/$id", params: { id } }
-        : { to: "/seller/keuangan" };
+        : { to: "/seller/penarikan" };
     case "payment":
-      return staff && id ? { to: "/admin/payments/$id", params: { id } } : null;
-    case "refund":
-      return staff && id ? { to: "/admin/refunds/$id", params: { id } } : null;
+      return staff && id ? { to: "/admin/payments/$id", params: { id } } : { to: "/dashboard/pesanan" };
+    case "refund": {
+      if (staff && id) return { to: "/admin/refunds/$id", params: { id } };
+      const orderId = typeof meta?.order_id === "string" ? meta.order_id.trim() : "";
+      if (orderId) return { to: "/dashboard/pesanan/$id", params: { id: orderId } };
+      return type === "refund_completed" ? { to: "/dashboard/saldo" } : { to: "/dashboard/pesanan" };
+    }
     case "custom_order":
     case "po_payment":
-      return staff && id ? { to: "/admin/po/$id", params: { id } } : null;
+      if (staff && id) return { to: "/admin/po/$id", params: { id } };
+      return id ? { to: "/dashboard/po/$id", params: { id } } : { to: "/dashboard/po" };
     case "credit_ledger":
       return { to: "/dashboard/saldo" };
+    case "credit_topups":
+      return staff && type === "topup.proof_submitted"
+        ? { to: "/admin/topups" }
+        : { to: "/dashboard/saldo" };
+    case "admin_task":
+      return staff && id ? { to: "/admin/tasks/$id", params: { id } } : staff ? { to: "/admin/tasks" } : null;
+    case "digital_product":
+      return { to: "/seller/produk" };
     case "store":
-      if (type.startsWith("admin_seller.") || (staff && id)) {
+      if (type.startsWith("admin_seller.") || type === "admin.seller_negative_balance" || (staff && id && !type.startsWith("seller."))) {
         return id ? { to: "/admin/seller/$id", params: { id } } : { to: "/admin/seller" };
       }
       return { to: "/seller" };
-    case "product":
-      return id ? { to: "/p/$id", params: { id } } : null;
-    case "product_inquiry":
+    case "product": {
+      const slug = typeof meta?.slug === "string" ? meta.slug.trim() : "";
+      if (slug) return { to: "/produk/$slug", params: { slug } };
+      return id ? { to: "/p/$id", params: { id } } : { to: "/produk" };
+    }
+    case "product_inquiry": {
       if (!id) return null;
-      // "Balasan dari penjual" dikirim ke pembeli; sisanya ke seller.
-      return /penjual|otomatis/i.test(title)
-        ? { to: "/dashboard/chat/$id", params: { id } }
+      const role = typeof meta?.recipient_role === "string" ? meta.recipient_role : "";
+      if (role === "buyer") return { to: "/dashboard/chat/$id", params: { id } };
+      if (role === "admin") return { to: "/admin/chat/$id", params: { id } };
+      if (role === "seller") return { to: "/seller/chat/$id", params: { id } };
+      // Balasan dari penjual / tim Ebrystore / pesan otomatis ditujukan ke pembeli.
+      if (/penjual|tim ebrystore|otomatis/i.test(title)) {
+        return { to: "/dashboard/chat/$id", params: { id } };
+      }
+      return staff
+        ? { to: "/admin/chat/$id", params: { id } }
         : { to: "/seller/chat/$id", params: { id } };
+    }
     case "social_post":
       return id ? { to: "/dashboard/thread/$id", params: { id } } : { to: "/dashboard" };
     case "social_profile": {
       const handle =
-        typeof n.metadata?.actor_handle === "string" ? n.metadata.actor_handle.trim() : "";
+        typeof meta?.actor_handle === "string" ? meta.actor_handle.trim() : "";
       return handle ? { to: "/u/$handle", params: { handle } } : { to: "/dashboard/profil" };
     }
-    case "order":
-      if (SELLER_SERVICE_TYPES.has(type) || (type === "order.paid" && /jasa diterima/i.test(title)))
+    case "order": {
+      const role = typeof meta?.recipient_role === "string" ? meta.recipient_role : "";
+      if (role === "buyer") return id ? { to: "/dashboard/pesanan/$id", params: { id } } : { to: "/dashboard/pesanan" };
+      if (role === "operator") return id ? { to: "/operator/$id", params: { id } } : { to: "/operator" };
+      if (role === "admin") return id ? { to: "/admin/orders/$id", params: { id } } : { to: "/admin/orders" };
+      if (SELLER_FINANCE_TYPES.has(type)) return { to: "/seller/keuangan" };
+      if (SELLER_ORDER_TYPES.has(type)) return { to: "/seller/pesanan" };
+      if (SELLER_SERVICE_TYPES.has(type) || (type === "order.paid" && /jasa diterima/i.test(title))) {
         return { to: "/seller/jasa-pesanan" };
+      }
+      if (OPERATOR_ORDER_TYPES.has(type)) {
+        return staff && id
+          ? { to: "/admin/pengerjaan/$id", params: { id } }
+          : id
+            ? { to: "/operator/$id", params: { id } }
+            : { to: "/operator" };
+      }
+      if (type.startsWith("admin.")) {
+        return id ? { to: "/admin/orders/$id", params: { id } } : { to: "/admin/orders" };
+      }
       return id ? { to: "/dashboard/pesanan/$id", params: { id } } : null;
+    }
     default:
       return null;
   }

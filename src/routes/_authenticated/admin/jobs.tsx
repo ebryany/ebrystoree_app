@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Play, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
 
-import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState } from "@/components/admin/admin-ui";
+import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState, useCan } from "@/components/admin/admin-ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,6 +46,8 @@ const dt = (value: string) =>
   });
 
 function AdminJobs() {
+  const canView = useCan("audit_logs.view");
+  const canManage = useCan("settings.manage");
   const fetchRuns = useServerFn(listJobRuns);
   const trigger = useServerFn(runJobNow);
   const queryClient = useQueryClient();
@@ -54,12 +56,14 @@ function AdminJobs() {
   const { data, isPending, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-job-runs"],
     queryFn: () => fetchRuns(),
+    enabled: canView,
   });
 
   useRealtimeRefresh({
     channel: "admin-job-runs",
     tables: ["scheduled_job_runs"],
     keys: [["admin-job-runs"]],
+    enabled: canView,
   });
 
   const run = useMutation({
@@ -76,6 +80,9 @@ function AdminJobs() {
       toast.error("Job gagal dijalankan.");
     },
   });
+
+  if (!canView) return <ForbiddenState permission="audit_logs.view" />;
+  if ((data as any)?.forbidden) return <ForbiddenState permission={(data as any).permission} />;
 
   const runs = (data as any)?.items ?? [];
 
@@ -111,7 +118,8 @@ function AdminJobs() {
                 size="sm"
                 variant="outline"
                 className="min-h-11 w-full"
-                disabled={run.isPending}
+                disabled={!canManage || run.isPending}
+                title={!canManage ? "Butuh izin settings.manage untuk menjalankan job manual" : undefined}
                 onClick={() => setConfirmJob(job)}
               >
                 <Play className="mr-2 size-4" aria-hidden="true" /> Jalankan sekarang

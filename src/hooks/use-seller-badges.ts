@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { listSellerInquiries } from "@/lib/inquiries.functions";
 import { listMyServiceOrders } from "@/lib/marketplace-service.functions";
 import { listOrderMonitoring } from "@/lib/order-monitoring.functions";
@@ -23,6 +24,17 @@ export function useSellerBadges(enabled: boolean): SellerBadges {
   const fetchMonitoring = useServerFn(listOrderMonitoring);
   const fetchServiceOrders = useServerFn(listMyServiceOrders);
   const fetchInquiries = useServerFn(listSellerInquiries);
+
+  useRealtimeRefresh({
+    channel: "seller-sidebar-badges",
+    tables: ["orders", "marketplace_service_orders", "product_inquiries"],
+    keys: [
+      ["seller-monitoring", "actions", 1],
+      ["my-service-orders"],
+      ["seller-inquiries", "all"],
+    ],
+    enabled,
+  });
 
   const monitoringQ = useQuery({
     queryKey: ["seller-monitoring", "actions", 1],

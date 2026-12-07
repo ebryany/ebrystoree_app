@@ -34,11 +34,13 @@ export default defineTool({
       if (error) return safeMcpError("review_refund", error);
       return jsonResult({ result: data });
     }
-    if (action === "reject" && !reason) return errorResult("Alasan wajib diisi saat menolak refund.");
+    if (!reason || reason.trim().length < 5) {
+      return errorResult("Alasan/catatan keputusan minimal 5 karakter wajib diisi.");
+    }
     const { data, error } = await supabase.rpc("review_refund", {
       _refund_id: refund_id,
       _decision: action,
-      _reason: reason ?? null,
+      _reason: reason.trim(),
     });
     if (error) return safeMcpError("review_refund", error);
     return jsonResult({ result: data });

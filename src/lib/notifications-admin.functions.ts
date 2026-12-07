@@ -59,7 +59,14 @@ export const searchNotificationRecipients = createServerFn({ method: "POST" })
     }),
   );
 
-const ALLOWED_BROADCAST_TYPES = ["announcement", "promo", "system", "order_update"] as const;
+const ALLOWED_BROADCAST_TYPES = [
+  "announcement",
+  "promo",
+  "maintenance",
+  "info",
+  "system",
+  "order_update",
+] as const;
 const ALLOWED_BROADCAST_LINKS = [
   "announcement",
   "promo",

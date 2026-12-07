@@ -99,6 +99,8 @@ export const createServiceOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const blocked = await ensureFeature(["feature_checkout", "feature_academic_services"]);
     if (blocked) return blocked;
+    const limited = await enforceRateLimit((context as Ctx).userId, "order.create");
+    if (limited) return { ok: false as const, error: limited.error };
     const helpers = await tx();
     const { data: result, error } = await (context as Ctx).supabase.rpc("create_service_order", {
       _service_id: data.serviceId,
@@ -688,6 +690,9 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
       const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
       await cancelActiveGatewayQrForPayment(openPay, "order cancelled by customer");
     }
+    void import("./email-dispatch.server")
+      .then(({ dispatchEmails }) => dispatchEmails(5))
+      .catch(() => {});
     return { ok: true as const };
   });
 

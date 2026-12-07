@@ -68,7 +68,7 @@ export const Route = createFileRoute("/_authenticated/admin/pengguna")({
 });
 
 const PAGE_SIZE = 15;
-const ROLES = ["customer", "operator", "support", "finance", "admin", "super_admin"] as const;
+const ROLES = ["customer", "seller", "operator", "support", "finance", "admin", "super_admin"] as const;
 
 function roleClass(role: string) {
   if (role === "super_admin") return "border-foreground bg-foreground text-background";
@@ -86,6 +86,7 @@ type PendingChange = {
 
 function AdminPengguna() {
   const qc = useQueryClient();
+  const canView = useCan("users.view");
   const canManage = useCan("roles.manage");
   const routeSearch = Route.useSearch();
 
@@ -95,6 +96,13 @@ function AdminPengguna() {
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [draftRole, setDraftRole] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!routeSearch.q) return;
+    setSearchInput(routeSearch.q);
+    setSearch(routeSearch.q);
+    setPage(1);
+  }, [routeSearch.q]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -110,6 +118,7 @@ function AdminPengguna() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-users", search, role, page],
     queryFn: () => fetchUsers({ data: { search, role: role as any, page, pageSize: PAGE_SIZE } }),
+    enabled: canView,
   });
 
   const mutation = useMutation({

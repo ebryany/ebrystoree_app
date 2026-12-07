@@ -148,7 +148,15 @@ const articleInput = z.object({
   slug: z.string().trim().max(140).optional(),
   excerpt: z.string().trim().max(300).optional(),
   content: z.string().trim().min(20),
-  coverUrl: z.string().trim().max(500).optional(),
+  coverUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (v) => v === "" || /^https?:\/\//i.test(v) || v.startsWith("/api/public/"),
+      "URL sampul harus diawali https:// atau jalur media publik.",
+    )
+    .optional(),
   tags: z.array(z.string().trim().min(1).max(24)).max(6).default([]),
   status: z.enum(["draft", "published", "archived"]),
 });

@@ -275,7 +275,7 @@ export const saveSennpayyConfig = createServerFn({ method: "POST" })
     const { clearPublicSettingsCache } = await import("./website-settings.server");
     clearPublicSettingsCache();
 
-    await supabaseAdmin.rpc("write_audit_log", {
+    await ctx.supabase.rpc("write_audit_log", {
       _action: "settings.sennpayy_saved",
       _entity_type: "system_settings",
       _entity_id: undefined,
@@ -326,7 +326,7 @@ export const clearSennpayyConfig = createServerFn({ method: "POST" })
     const { clearPublicSettingsCache } = await import("./website-settings.server");
     clearPublicSettingsCache();
 
-    await supabaseAdmin.rpc("write_audit_log", {
+    await ctx.supabase.rpc("write_audit_log", {
       _action: "settings.sennpayy_cleared",
       _entity_type: "system_settings",
       _entity_id: undefined,

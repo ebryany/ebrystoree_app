@@ -112,6 +112,8 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
   }, [buyer, activeId]);
 
   useEffect(() => {
+    // Di portal admin (`mode === "staff"`), Ctrl+K dicadangkan untuk Admin Command Palette.
+    if (mode === "staff") return;
     const onKey = (e: KeyboardEvent) => {
       const input = searchInputRef.current;
       if (
@@ -126,7 +128,7 @@ function ChatSidebar({ mode, activeId }: { mode: Mode; activeId?: string | null 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [mode]);
 
   const fetchMine = useServerFn(listMyInquiries);
   const fetchSeller = useServerFn(listSellerInquiries);

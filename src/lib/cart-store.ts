@@ -142,10 +142,24 @@ export function clearCart() {
   setState({ items: [] });
 }
 
-/** Hapus hanya item yang benar-benar berhasil di-checkout. */
-export function removePurchased(productIds: string[]) {
-  const done = new Set(productIds);
-  setState({ items: state.items.filter((it) => !done.has(it.productId)) });
+/** Hapus hanya item yang benar-benar berhasil di-checkout (mendukung variasi). */
+export function removePurchased(
+  purchased: Array<string | { productId: string; variantId?: string | null }>,
+) {
+  const productOnly = new Set<string>();
+  const exactLines = new Set<string>();
+  for (const item of purchased) {
+    if (typeof item === "string") {
+      productOnly.add(item);
+    } else {
+      exactLines.add(cartLineKey(item.productId, item.variantId));
+    }
+  }
+  setState({
+    items: state.items.filter(
+      (it) => !productOnly.has(it.productId) && !exactLines.has(lineKey(it)),
+    ),
+  });
 }
 
 export function useCart() {

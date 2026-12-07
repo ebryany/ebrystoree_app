@@ -876,30 +876,8 @@ export async function issuedOrderReferences(payment: {
 }
 
 async function afterOrderSettled(paymentId: string) {
-  try {
-    const { dispatchServiceOrderAlerts } = await import("@/lib/telegram.server");
-    await dispatchServiceOrderAlerts();
-  } catch (err) {
-    console.error("[telegram] dispatch gagal:", (err as Error).message);
-  }
-  try {
-    const { dispatchEmails } = await import("@/lib/email-dispatch.server");
-    await dispatchEmails(10);
-  } catch (err) {
-    console.error("[email] dispatch gagal:", (err as Error).message);
-  }
-  try {
-    const { dispatchWhatsAppOrders } = await import("@/lib/wa-dispatch.server");
-    await dispatchWhatsAppOrders(10);
-  } catch (err) {
-    console.error("[whatsapp] dispatch gagal:", (err as Error).message);
-  }
-  try {
-    const { recordServerEvent } = await import("@/lib/analytics.server");
-    await recordServerEvent({ event: "payment_success", path: `/pembayaran/${paymentId}` });
-  } catch (err) {
-    console.error("[analytics] catat konversi gagal:", (err as Error).message);
-  }
+  const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+  await runPostOrderSettlementHooks({ paymentId });
 }
 
 async function createLatePaymentTask(
@@ -1043,6 +1021,18 @@ export async function verifyAndSettleSennpayyOrder(
         status: "rejected",
         error: verdict.reason,
         details,
+      });
+      const { createLatePaymentReconciliationTask } = await import(
+        "./payment-reconciliation.server"
+      );
+      await createLatePaymentReconciliationTask({
+        sourceType: "payment",
+        sourceId: payment.id,
+        referenceNumber: payment.payment_number,
+        provider: "sennpayy",
+        amount: inv.amount,
+        reason: verdict.reason,
+        providerRef: inv.id,
       });
       return { status: "failed", reason: verdict.reason };
     }

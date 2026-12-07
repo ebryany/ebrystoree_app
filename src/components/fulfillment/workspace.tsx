@@ -534,46 +534,56 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
 
   async function run(action: "accept" | "start" | "progress") {
     setBusy(true);
-    const result: any = await act({
-      data: {
-        orderId: id,
-        action,
-        note: note.trim() || null,
-        percent: action === "progress" ? Number(percent) : null,
-        isPublic,
-      },
-    });
-    setBusy(false);
-    if (!result.ok) return toast.error(result.error);
-    toast.success(
-      action === "accept"
-        ? "Tugas diterima."
-        : action === "start"
-          ? "Pengerjaan dimulai."
-          : "Progres tersimpan.",
-    );
-    setNote("");
-    await refresh();
+    try {
+      const result: any = await act({
+        data: {
+          orderId: id,
+          action,
+          note: note.trim() || null,
+          percent: action === "progress" ? Number(percent) : null,
+          isPublic,
+        },
+      });
+      if (!result?.ok) return toast.error(result?.error ?? "Gagal memperbarui progres.");
+      toast.success(
+        action === "accept"
+          ? "Tugas diterima."
+          : action === "start"
+            ? "Pengerjaan dimulai."
+            : "Progres tersimpan.",
+      );
+      setNote("");
+      await refresh();
+    } catch {
+      toast.error("Gagal menghubungi server. Coba lagi.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleSubmitResult(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const result: any = await submitResult({
-      data: {
-        orderId: id,
-        summary: summary.trim(),
-        deliveryNote: deliveryNote.trim() || null,
-        resultUrl: resultUrl.trim() || null,
-      },
-    });
-    setBusy(false);
-    if (!result.ok) return toast.error(result.error);
-    toast.success(`Hasil versi ${result.data.version} dikirim ke pelanggan.`);
-    setSummary("");
-    setDeliveryNote("");
-    setResultUrl("");
-    await refresh();
+    try {
+      const result: any = await submitResult({
+        data: {
+          orderId: id,
+          summary: summary.trim(),
+          deliveryNote: deliveryNote.trim() || null,
+          resultUrl: resultUrl.trim() || null,
+        },
+      });
+      if (!result?.ok) return toast.error(result?.error ?? "Gagal mengirim hasil.");
+      toast.success(`Hasil versi ${result.data.version} dikirim ke pelanggan.`);
+      setSummary("");
+      setDeliveryNote("");
+      setResultUrl("");
+      await refresh();
+    } catch {
+      toast.error("Gagal mengirim hasil. Periksa koneksi Anda.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { deleteArticle, listAdminArticles, saveArticle, setArticleStatus } from "@/lib/articles.functions";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 
 export const Route = createFileRoute("/_authenticated/admin/artikel")({
   head: () => ({
@@ -242,14 +243,13 @@ function AdminArtikel() {
                       <div className="flex justify-end gap-1">
                         {item.status === "published" ? (
                           <Button asChild size="icon" variant="ghost" className="min-h-10 min-w-10" title="Lihat publik">
-                            <Link
-                              to="/artikel/$slug"
-                              params={{ slug: item.slug }}
+                            <a
+                              href={getPublicWebsiteHref(`/artikel/${encodeURIComponent(item.slug)}`)}
                               target="_blank"
                               rel="noopener noreferrer"
                             >
                               <ExternalLink className="size-4" aria-hidden="true" />
-                            </Link>
+                            </a>
                           </Button>
                         ) : null}
                         {canUpdate ? (

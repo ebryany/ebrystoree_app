@@ -2,7 +2,7 @@ import { cloneElement, isValidElement, useId, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileArchive, FolderTree, Pencil, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { FileArchive, FolderTree, ImageIcon, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -175,6 +175,7 @@ function AdminProduk() {
       toast.success(res.message);
       invalidate();
     },
+    onError: () => toast.error("Gagal memperbarui status produk."),
   });
 
   const deleteMutation = useMutation({
@@ -186,6 +187,7 @@ function AdminProduk() {
       setDeleteTarget(null);
       invalidate();
     },
+    onError: () => toast.error("Gagal menghapus produk."),
   });
 
   const submit = () => {
@@ -238,7 +240,7 @@ function AdminProduk() {
             </Button>
             {canUpdate ? (
               <Button size="sm" variant="outline" onClick={() => setBulkAiOpen(true)}>
-                <Sparkles className="mr-1 size-4" aria-hidden="true" />
+                <ImageIcon className="mr-1 size-4" aria-hidden="true" />
                 Gambar AI Massal
               </Button>
             ) : null}
@@ -368,7 +370,7 @@ function AdminProduk() {
                                   name: p.name,
                                   categoryId: p.category_id ?? "none",
                                   shortDescription: p.short_description ?? "",
-                                  description: "",
+                                  description: p.description ?? "",
                                   thumbnailUrl: p.thumbnail_url ?? "",
                                   price: String(p.price),
                                   discountPrice: p.discount_price ? String(p.discount_price) : "",

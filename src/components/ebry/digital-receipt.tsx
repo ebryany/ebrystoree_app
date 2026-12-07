@@ -105,7 +105,9 @@ export function DigitalReceiptPanel({
     (e) => e.digital_products?.delivery_mode === "code" || progress === "ready",
   );
   const fileEntitlements = activeEntitlements.filter(
-    (e) => e.digital_products?.delivery_mode === "file",
+    (e) =>
+      e.digital_products?.delivery_mode !== "code" &&
+      progress !== "ready",
   );
   const fallbackSingleCodeId =
     codeEntitlements.length === 0 &&

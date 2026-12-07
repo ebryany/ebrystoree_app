@@ -23,8 +23,8 @@ import { OrderReceiptTicket } from "@/components/ebry/order-receipt-ticket";
 import { QrisPayment, type QrisProvider } from "@/components/ebry/qris-payment";
 import { TopupPanel } from "@/components/ebry/topup-panel";
 import { Button } from "@/components/ui/button";
-import { addToCart } from "@/lib/cart-store";
-import { formatRupiah } from "@/lib/format";
+import { addToCart, removeFromCart } from "@/lib/cart-store";
+import { effectivePrice, formatRupiah } from "@/lib/format";
 import { createProductInquiry, findMyStoreThread } from "@/lib/inquiries.functions";
 import {
   applyCreditToOrder,
@@ -194,6 +194,7 @@ function QuickCheckoutSheetBody({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [qrisProvider, setQrisProvider] = useState<QrisProvider>("shopeepay");
+  const idempotencyKeyRef = useRef<string>(`qco-${crypto.randomUUID().slice(0, 24)}`);
 
   const isProduct = target.kind === "product";
 
@@ -238,9 +239,9 @@ function QuickCheckoutSheetBody({
   // Pricing preview (always informational; server RPC computes authoritative subtotal & admin fee)
   const unitPrice = useMemo(() => {
     if (!isProduct) return target.price;
-    if (activeVariant) return Number(activeVariant.discount_price ?? activeVariant.price);
-    if (detail) return Number(detail.discount_price ?? detail.price);
-    return Number(target.discountPrice ?? target.price);
+    if (activeVariant) return effectivePrice(activeVariant.price, activeVariant.discount_price);
+    if (detail) return effectivePrice(detail.price, detail.discount_price);
+    return effectivePrice(target.price, target.discountPrice ?? null);
   }, [isProduct, target, activeVariant, detail]);
 
   const isLhieProduct = detail?.delivery_mode === "code" && detail?.supplierAvailable !== null;
@@ -265,14 +266,21 @@ function QuickCheckoutSheetBody({
   }, [detail, isLhieProduct]);
 
   const maxQty = useMemo(() => {
-    if (isLhieProduct) return 1;
+    // Selaras dengan create_digital_order di DB: produk stok unik/kode/supplier dibatasi 1 unit per order.
+    if (isLhieProduct || detail?.delivery_mode === "code" || detail?.delivery_mode === "unique") {
+      return 1;
+    }
     if (liveStock !== null) return Math.max(1, Math.min(10, liveStock));
     return 10;
-  }, [isLhieProduct, liveStock]);
+  }, [isLhieProduct, detail?.delivery_mode, liveStock]);
 
   useEffect(() => {
     setQuantity((q) => Math.max(1, Math.min(maxQty, q)));
   }, [maxQty]);
+
+  useEffect(() => {
+    idempotencyKeyRef.current = `qco-${crypto.randomUUID().slice(0, 24)}`;
+  }, [target.id, activeVariant?.id, quantity]);
 
   const supportsAutoDelivery =
     isProduct &&
@@ -327,13 +335,13 @@ function QuickCheckoutSheetBody({
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const idempotencyKey = `qco-${crypto.randomUUID().slice(0, 24)}`;
+      const productId = detail?.id ?? target.id;
       const created = await createOrderFn({
         data: {
-          productId: detail?.id ?? target.id,
+          productId,
           variantId: activeVariant?.id,
           quantity,
-          idempotencyKey,
+          idempotencyKey: idempotencyKeyRef.current,
         },
       });
       if (!created.ok) {
@@ -341,6 +349,8 @@ function QuickCheckoutSheetBody({
         return;
       }
 
+      removeFromCart(productId, activeVariant?.id ?? null);
+      idempotencyKeyRef.current = `qco-${crypto.randomUUID().slice(0, 24)}`;
       const newOrderId = created.order_id;
       setOrderId(newOrderId);
 
@@ -431,6 +441,8 @@ function QuickCheckoutSheetBody({
     if (!isProduct) return;
     addToCart({
       productId: detail?.id ?? target.id,
+      variantId: activeVariant?.id ?? null,
+      variantName: activeVariant?.name ?? null,
       slug: target.slug,
       name: target.name,
       thumbnailUrl: target.thumbnailUrl ?? detail?.thumbnail_url ?? null,

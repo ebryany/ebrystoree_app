@@ -47,7 +47,7 @@ export const Route = createFileRoute("/_authenticated/admin/notifikasi")({
   component: AdminNotifikasi,
 });
 
-const ROLE_OPTIONS = ["customer", "operator", "support", "finance", "admin", "super_admin"] as const;
+const ROLE_OPTIONS = ["customer", "seller", "operator", "support", "finance", "admin", "super_admin"] as const;
 
 function AdminNotifikasi() {
   const queryClient = useQueryClient();
@@ -93,6 +93,7 @@ function AdminNotifikasi() {
       setSelected([]);
       queryClient.invalidateQueries({ queryKey: ["broadcast-history"] });
       queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["my-notifications-enriched"] });
     },
     onError: () => {
       setConfirmOpen(false);

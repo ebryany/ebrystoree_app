@@ -99,6 +99,7 @@ export function WithdrawalPanel({
   const items = listQuery.data?.items ?? [];
   const minPayout = Number(policy?.min_payout ?? 5000);
   const feeBps = Number(policy?.fee_bps ?? 1500);
+  const feeFlat = Number((policy as any)?.fee_flat_amount ?? 0);
   const feePercent = feeBps / 100;
 
   const [amountRaw, setAmountRaw] = useState("");
@@ -119,8 +120,8 @@ export function WithdrawalPanel({
   const [cancelling, setCancelling] = useState(false);
 
   const amount = useMemo(() => parseAmount(amountRaw), [amountRaw]);
-  const fee = amount > 0 ? withdrawalFee(amount, feeBps) : 0;
-  const net = amount > 0 ? withdrawalNet(amount, feeBps) : 0;
+  const fee = amount > 0 ? withdrawalFee(amount, feeBps, feeFlat) : 0;
+  const net = amount > 0 ? withdrawalNet(amount, feeBps, feeFlat) : 0;
 
   const amountError =
     amount === 0
@@ -129,7 +130,9 @@ export function WithdrawalPanel({
         ? `Minimal penarikan ${formatRupiah(minPayout)}.`
         : amount > available
           ? "Melebihi saldo tersedia."
-          : null;
+          : net <= 0
+            ? "Nominal penarikan harus lebih besar dari total biaya penarikan."
+            : null;
   const canSubmit =
     !!policy?.feature_enabled &&
     !!policy?.bank &&

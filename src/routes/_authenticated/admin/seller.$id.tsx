@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 import {
   decideSellerApplication,
   getStoreForAdmin,
@@ -416,15 +417,14 @@ function AdminSellerDetail() {
             <SellerNotificationCenter />
             {store.status === "active" ? (
               <Button asChild variant="outline" size="sm" className="min-h-11">
-                <Link
-                  to="/toko/$slug"
-                  params={{ slug: store.slug }}
+                <a
+                  href={getPublicWebsiteHref(`/toko/${encodeURIComponent(store.slug)}`)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   <ExternalLink className="size-3.5" aria-hidden="true" />
                   Lihat toko
-                </Link>
+                </a>
               </Button>
             ) : null}
             <Button asChild variant="ghost" size="sm" className="min-h-11">

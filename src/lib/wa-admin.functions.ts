@@ -215,7 +215,6 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
     await writeAudit(ctx, {
       action: "whatsapp.config.updated",
       entityType: "wa_config",
-      entityId: "singleton",
       after: {
         enabled: data.enabled,
         sessionName: data.sessionName,
@@ -290,8 +289,7 @@ export const controlWhatsAppSession = createServerFn({ method: "POST" })
         await writeAudit(ctx, {
           action: "whatsapp.session.connect",
           entityType: "wa_session",
-          entityId: session.id,
-          after: { status: current.status },
+          after: { sessionId: session.id, status: current.status },
         });
         return {
           ok: true as const,
@@ -320,8 +318,7 @@ export const controlWhatsAppSession = createServerFn({ method: "POST" })
         await writeAudit(ctx, {
           action: "whatsapp.session.pairing_code",
           entityType: "wa_session",
-          entityId: session.id,
-          after: { phoneMasked: maskWhatsAppPhone(digits) },
+          after: { sessionId: session.id, phoneMasked: maskWhatsAppPhone(digits) },
         });
         return {
           ok: true as const,
@@ -337,7 +334,7 @@ export const controlWhatsAppSession = createServerFn({ method: "POST" })
         await writeAudit(ctx, {
           action: "whatsapp.session.stop",
           entityType: "wa_session",
-          entityId: session.id,
+          after: { sessionId: session.id },
         });
         return {
           ok: true as const,
@@ -353,7 +350,7 @@ export const controlWhatsAppSession = createServerFn({ method: "POST" })
       await writeAudit(ctx, {
         action: "whatsapp.session.logout",
         entityType: "wa_session",
-        entityId: session.id,
+        after: { sessionId: session.id },
       });
       return {
         ok: true as const,
@@ -438,8 +435,7 @@ export const sendTestWhatsApp = createServerFn({ method: "POST" })
       await writeAudit(ctx, {
         action: "whatsapp.test.sent",
         entityType: "wa_session",
-        entityId: session.id,
-        after: { phoneMasked: maskWhatsAppPhone(digits), messageId: sent.messageId },
+        after: { sessionId: session.id, phoneMasked: maskWhatsAppPhone(digits), messageId: sent.messageId },
       });
 
       return {
@@ -492,7 +488,6 @@ export const resendWhatsAppDelivery = createServerFn({ method: "POST" })
       await writeAudit(ctx, {
         action: "whatsapp.dispatch.manual_sweep",
         entityType: "wa_dispatch",
-        entityId: "sweep",
         after: { ...dispatched, retried: retried.retried, retrySent: retried.sent },
       });
       return {

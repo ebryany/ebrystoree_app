@@ -185,11 +185,15 @@ export const Route = createFileRoute("/api/public/payments/webhook/sennpayy")({
           if (recorded === "duplicate") {
             const { data: prevEv } = await supabaseAdmin
               .from("payment_events")
-              .select("processing_status")
+              .select("processing_status, created_at")
               .eq("provider", "sennpayy")
               .eq("external_event_id", eventId.slice(0, 200))
               .maybeSingle();
-            if (prevEv?.processing_status !== "failed") {
+            const staleReceived =
+              prevEv?.processing_status === "received" &&
+              Boolean(prevEv.created_at) &&
+              Date.now() - new Date(String(prevEv.created_at)).getTime() > 60_000;
+            if (prevEv?.processing_status !== "failed" && !staleReceived) {
               return json({ ok: true, duplicate: true });
             }
           }
@@ -243,11 +247,15 @@ export const Route = createFileRoute("/api/public/payments/webhook/sennpayy")({
         if (recorded === "duplicate") {
           const { data: prevEv } = await supabaseAdmin
             .from("payment_events")
-            .select("processing_status")
+            .select("processing_status, created_at")
             .eq("provider", "sennpayy")
             .eq("external_event_id", eventId.slice(0, 200))
             .maybeSingle();
-          if (prevEv?.processing_status !== "failed") {
+          const staleReceived =
+            prevEv?.processing_status === "received" &&
+            Boolean(prevEv.created_at) &&
+            Date.now() - new Date(String(prevEv.created_at)).getTime() > 60_000;
+          if (prevEv?.processing_status !== "failed" && !staleReceived) {
             return json({ ok: true, duplicate: true });
           }
         }

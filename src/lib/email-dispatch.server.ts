@@ -80,6 +80,7 @@ function orderData(order: OrderRow, recipientName?: string | null) {
     discountTotal: order.discount_total != null ? Number(order.discount_total) : null,
     adminFee: order.admin_fee != null ? Number(order.admin_fee) : null,
     creditUsed: order.credit_used != null ? Number(order.credit_used) : null,
+    orderType: order.order_type ?? null,
     paidAt: order.paid_at ?? null,
     itemName: first?.name_snapshot ?? null,
     storeName: first?.store_name_snapshot ?? null,
@@ -137,7 +138,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       .select(
         "id, order_number, user_id, order_type, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, store_id, quantity, total)",
       )
-      .in("status", ["paid", "completed"])
+      .in("status", ["paid", "completed", "waiting_assignment", "academic_review"])
       .not("paid_at", "is", null)
       .gte("paid_at", cutoffIso)
       .order("paid_at", { ascending: false })
@@ -147,7 +148,7 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
     const storeIds = Array.from(
       new Set(
         orderRows
-          .map((o) => o.order_items?.[0]?.store_id)
+          .flatMap((o) => (o.order_items ?? []).map((it) => it.store_id))
           .filter((sid): sid is string => typeof sid === "string" && sid.length > 0),
       ),
     );
@@ -183,10 +184,15 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
         }),
       );
 
-      // Kabari pemilik toko bila pesanan berasal dari toko seller (dan bukan belanja sendiri)
-      const storeId = order.order_items?.[0]?.store_id;
-      const sellerOwnerId = storeId ? storeOwnerMap.get(storeId) : null;
-      if (sellerOwnerId && sellerOwnerId !== order.user_id) {
+      // Kabari setiap pemilik toko terlibat bila pesanan berasal dari toko seller (dan bukan belanja sendiri)
+      const involvedOwnerIds = Array.from(
+        new Set(
+          (order.order_items ?? [])
+            .map((it) => (it.store_id ? storeOwnerMap.get(it.store_id) : null))
+            .filter((oid): oid is string => Boolean(oid) && oid !== order.user_id),
+        ),
+      );
+      for (const sellerOwnerId of involvedOwnerIds) {
         const sellerContent = emailSellerNewOrder(
           orderData(order, nameMap.get(sellerOwnerId)),
           sellerOwnerId,
@@ -244,12 +250,12 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
     }
   }
 
-  // --- 3. Hasil jasa dikirim (menunggu tinjauan pembeli) ---
+  // --- 3. Hasil jasa dikirim (menunggu tinjauan pembeli, mendukung versi revisi v2+) ---
   {
     const { data: svc } = await supabaseAdmin
       .from("marketplace_service_orders")
       .select(
-        "order_id, work_state, latest_delivery_id, orders!inner(id, order_number, user_id, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, quantity, total))",
+        "order_id, work_state, latest_delivery_id, orders!inner(id, order_number, user_id, order_type, status, total, subtotal, discount_total, admin_fee, credit_used, paid_at, order_items(name_snapshot, store_name_snapshot, quantity, total))",
       )
       .eq("work_state", "delivered")
       .not("latest_delivery_id", "is", null)
@@ -260,6 +266,19 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       orders: OrderRow;
       latest_delivery_id: string;
     }>;
+    const deliveryIds = Array.from(
+      new Set(svcRows.map((r) => r.latest_delivery_id).filter(Boolean)),
+    );
+    const versionMap = new Map<string, number>();
+    if (deliveryIds.length > 0) {
+      const { data: dels } = await supabaseAdmin
+        .from("marketplace_service_deliveries")
+        .select("id, version")
+        .in("id", deliveryIds);
+      for (const del of (dels ?? []) as Array<{ id: string; version: number | null }>) {
+        versionMap.set(del.id, Number(del.version ?? 1));
+      }
+    }
     const nameMap = await loadProfileNames(
       supabaseAdmin,
       svcRows.map((r) => r.orders?.user_id),
@@ -270,14 +289,15 @@ export async function dispatchEmails(limit = 25): Promise<DispatchSummary> {
       if (!order) continue;
       const d = orderData(order, nameMap.get(order.user_id));
       const { emailServiceDelivered } = await import("./email-templates");
-      const content = emailServiceDelivered({ ...d, version: 1 }, order.user_id);
+      const version = versionMap.get(row.latest_delivery_id) ?? 1;
+      const content = emailServiceDelivered({ ...d, version }, order.user_id);
       merge(
         total,
         await sendOne({
           recipientId: order.user_id,
           event: "service.delivered",
           entityType: "order",
-          entityId: order.id,
+          entityId: row.latest_delivery_id || order.id,
           template: "service-delivered",
           content,
         }),

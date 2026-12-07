@@ -67,14 +67,18 @@ export const assignOperator = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data, context }) =>
-    rpc(context as Ctx, "assign_operator", {
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    if (!(await can(ctx, "orders.assign"))) {
+      return { ok: false as const, error: "Anda tidak memiliki izin menugaskan operator." };
+    }
+    return rpc(ctx, "assign_operator", {
       _order_id: data.orderId,
       _operator_id: data.operatorId,
       _deadline: data.deadline ? new Date(data.deadline).toISOString() : null,
       _note: data.note ?? null,
-    }),
-  );
+    });
+  });
 
 /* ------------------------- Operator ------------------------- */
 
@@ -253,15 +257,19 @@ export const operatorAction = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data, context }) =>
-    rpc(context as Ctx, "operator_update_assignment", {
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    if (!(await can(ctx, "orders.fulfill"))) {
+      return { ok: false as const, error: "Anda tidak memiliki izin memperbarui pengerjaan." };
+    }
+    return rpc(ctx, "operator_update_assignment", {
       _order_id: data.orderId,
       _action: data.action,
       _note: data.note ?? null,
       _percent: data.percent ?? null,
       _is_public: data.isPublic,
-    }),
-  );
+    });
+  });
 
 export const submitJobResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -282,14 +290,18 @@ export const submitJobResult = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data, context }) =>
-    rpc(context as Ctx, "submit_job_result", {
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    if (!(await can(ctx, "orders.fulfill"))) {
+      return { ok: false as const, error: "Anda tidak memiliki izin mengirim hasil pengerjaan." };
+    }
+    return rpc(ctx, "submit_job_result", {
       _order_id: data.orderId,
       _summary: data.summary,
       _delivery_note: data.deliveryNote ?? null,
       _result_url: data.resultUrl || null,
-    }),
-  );
+    });
+  });
 
 /* ------------------------- Customer ------------------------- */
 
@@ -379,10 +391,14 @@ export const reviewAcademicScope = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data, context }) =>
-    rpc(context as Ctx, "review_academic_scope", {
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    if (!(await can(ctx, "orders.update"))) {
+      return { ok: false as const, error: "Anda tidak memiliki izin meninjau ruang lingkup." };
+    }
+    return rpc(ctx, "review_academic_scope", {
       _order_id: data.orderId,
       _decision: data.decision,
       _note: data.note ?? null,
-    }),
-  );
+    });
+  });

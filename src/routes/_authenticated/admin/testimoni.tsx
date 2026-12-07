@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -313,10 +314,10 @@ function AdminTestimoniPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm" className="min-h-10 rounded-lg">
-              <Link to="/" target="_blank" rel="noopener noreferrer">
+              <a href={getPublicWebsiteHref("/")} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="mr-1.5 size-4" aria-hidden="true" />
                 Lihat Home
-              </Link>
+              </a>
             </Button>
             {canUpdate ? (
               <Button

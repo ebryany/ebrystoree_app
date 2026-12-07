@@ -12,6 +12,7 @@ function rpcError(message: string) {
   const clean = message.replace(/^.*?:\s*/, "").trim();
   const map: Record<string, string> = {
     FORBIDDEN: "Anda tidak punya izin untuk aksi ini.",
+    STORE_INACTIVE: "Toko Anda sedang tidak aktif sehingga stok atau berkas tidak dapat diubah.",
     MODE_NOT_CODE: "Produk ini bukan mode kode. Ubah delivery mode terlebih dahulu.",
     TOO_MANY_CODES: "Maksimal 500 kode per batch.",
     NOT_FOUND: "Data tidak ditemukan.",
@@ -38,15 +39,24 @@ function safeName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120) || "file";
 }
 
-async function verifyOwnership(sb: any, productId: string, userId: string): Promise<string | null> {
+async function verifyOwnership(
+  sb: any,
+  productId: string,
+  userId: string,
+  options?: { allowReadOnlyInactive?: boolean },
+): Promise<string | null> {
   const { data } = await sb
     .from("digital_products")
-    .select("store_id, stores!inner(owner_id)")
+    .select("store_id, reseller_catalog_id, stores!inner(owner_id, status)")
     .eq("id", productId)
     .maybeSingle();
   if (!data) return null;
-  const owner = (data as any).stores?.owner_id;
-  if (owner !== userId) return null;
+  const store = (data as any).stores;
+  if (store?.owner_id !== userId) return null;
+  if (!options?.allowReadOnlyInactive) {
+    if (store?.status !== "active") return null;
+    if ((data as any).reseller_catalog_id) return null;
+  }
   return data.store_id;
 }
 
@@ -77,7 +87,9 @@ export const listMyProductFiles = createServerFn({ method: "GET" })
   .validator((data: unknown) => z.object({ productId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const sb = await adminClient();
-    const storeId = await verifyOwnership(sb, data.productId, (context as Ctx).userId);
+    const storeId = await verifyOwnership(sb, data.productId, (context as Ctx).userId, {
+      allowReadOnlyInactive: true,
+    });
     if (!storeId)
       return {
         forbidden: true as const,
@@ -129,7 +141,8 @@ export const createMyFileUpload = createServerFn({ method: "POST" })
 
     const sb = await adminClient();
     const storeId = await verifyOwnership(sb, data.productId, (context as Ctx).userId);
-    if (!storeId) return { ok: false as const, message: "Produk bukan milik toko Anda." };
+    if (!storeId)
+      return { ok: false as const, message: "Toko harus aktif dan produk bukan produk reseller." };
 
     const limit = await maxUploadBytes(sb);
     if (data.sizeBytes > limit) {
@@ -168,7 +181,8 @@ export const registerMyFile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = await adminClient();
     const storeId = await verifyOwnership(sb, data.productId, (context as Ctx).userId);
-    if (!storeId) return { ok: false as const, message: "Produk bukan milik toko Anda." };
+    if (!storeId)
+      return { ok: false as const, message: "Toko harus aktif dan produk bukan produk reseller." };
 
     if (!data.path.startsWith(`${data.productId}/`)) {
       return { ok: false as const, message: "Jalur berkas tidak valid." };
@@ -363,7 +377,8 @@ export const setMyDeliveryMode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = await adminClient();
     const storeId = await verifyOwnership(sb, data.productId, (context as Ctx).userId);
-    if (!storeId) return { ok: false as const, message: "Produk bukan milik toko Anda." };
+    if (!storeId)
+      return { ok: false as const, message: "Toko harus aktif dan produk bukan produk reseller." };
 
     // Akun memakai jalur stok kode; jenisnya dibedakan lewat code_kind.
     const isAccount = data.mode === "account";
@@ -408,12 +423,14 @@ export const ingestMyStockCodes = createServerFn({ method: "POST" })
     });
     if (error) return { ok: false as const, message: rpcError(error.message) };
 
-    const r = result as { inserted: number; skipped: number };
+    const r = result as { inserted: number; skipped: number; fulfilled?: number };
+    const fulfilledCount = Number(r.fulfilled ?? 0);
     return {
       ok: true as const,
-      message: `${r.inserted} kode ditambahkan${r.skipped > 0 ? `, ${r.skipped} duplikat dilewati` : ""}.`,
+      message: `${r.inserted} kode ditambahkan${r.skipped > 0 ? `, ${r.skipped} duplikat dilewati` : ""}${fulfilledCount > 0 ? `, ${fulfilledCount} pesanan tertunda terpenuhi` : ""}.`,
       inserted: r.inserted,
       skipped: r.skipped,
+      fulfilled: fulfilledCount,
     };
   });
 
@@ -431,7 +448,9 @@ export const listMyStockCodes = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const sb = await adminClient();
-    const storeId = await verifyOwnership(sb, data.productId, (context as Ctx).userId);
+    const storeId = await verifyOwnership(sb, data.productId, (context as Ctx).userId, {
+      allowReadOnlyInactive: true,
+    });
     if (!storeId) return { forbidden: true as const, items: [] };
 
     let query = sb

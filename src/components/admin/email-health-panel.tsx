@@ -149,6 +149,7 @@ export function EmailHealthPanel() {
       await qc.invalidateQueries({ queryKey: ["email-status"] });
       void refetch();
     },
+    onError: () => toast.error("Gagal menghapus konfigurasi SMTP."),
   });
 
   if (isPending) {
@@ -158,7 +159,7 @@ export function EmailHealthPanel() {
       </div>
     );
   }
-  if (status?.forbidden) return null;
+  if (!status || status?.forbidden) return null;
 
   const lastFailure = (status.recent ?? []).find((r: any) => r.status === "failed");
 

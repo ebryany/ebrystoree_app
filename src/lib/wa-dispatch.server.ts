@@ -371,8 +371,10 @@ async function claimAndSendOne(params: {
   event: WaDispatchEvent;
   sessionId: string;
   config: WaGatewayConfigDTO;
+  entityIdOverride?: string;
 }): Promise<{ ok: boolean; skipped?: boolean; reason?: string }> {
-  const { order, event, sessionId, config } = params;
+  const { order, event, sessionId, config, entityIdOverride } = params;
+  const entityId = entityIdOverride || order.id;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabaseAdmin as any;
@@ -383,7 +385,7 @@ async function claimAndSendOne(params: {
     .select("id, status")
     .eq("recipient_id", order.user_id)
     .eq("event", event)
-    .eq("entity_id", order.id)
+    .eq("entity_id", entityId)
     .maybeSingle();
 
   if (existing) {
@@ -404,7 +406,7 @@ async function claimAndSendOne(params: {
         recipient_phone_masked: maskedPhone,
         event,
         entity_type: "order",
-        entity_id: order.id,
+        entity_id: entityId,
         order_number: order.order_number,
         template: templateLabel,
         status: "skipped",
@@ -424,7 +426,7 @@ async function claimAndSendOne(params: {
         recipient_phone_masked: "-",
         event,
         entity_type: "order",
-        entity_id: order.id,
+        entity_id: entityId,
         order_number: order.order_number,
         template: templateLabel,
         status: "skipped",
@@ -443,7 +445,7 @@ async function claimAndSendOne(params: {
       recipient_phone_masked: maskedPhone,
       event,
       entity_type: "order",
-      entity_id: order.id,
+      entity_id: entityId,
       order_number: order.order_number,
       template: templateLabel,
       status: "skipped",
@@ -461,7 +463,7 @@ async function claimAndSendOne(params: {
       recipient_phone_masked: maskedPhone,
       event,
       entity_type: "order",
-      entity_id: order.id,
+      entity_id: entityId,
       order_number: order.order_number,
       template: built.templateName,
       status: "pending",
@@ -627,12 +629,12 @@ export async function dispatchWhatsAppOrders(limit = 15): Promise<WaDispatchSumm
     }
   }
 
-  // --- 3. Hasil Jasa Dikirim (`service.delivered`) ---
+  // --- 3. Hasil Jasa Dikirim (`service.delivered`, mendukung versi revisi v2+) ---
   if (config.send_on_service_delivered) {
     const { data: svcRows } = await supabaseAdmin
       .from("marketplace_service_orders")
       .select(
-        "order_id, work_state, updated_at, orders!inner(id, order_number, user_id, order_type, status, total, paid_at, order_items(id, name_snapshot, quantity, product_id, metadata))",
+        "order_id, work_state, latest_delivery_id, updated_at, orders!inner(id, order_number, user_id, order_type, status, total, paid_at, order_items(id, name_snapshot, quantity, product_id, metadata))",
       )
       .eq("work_state", "delivered")
       .not("latest_delivery_id", "is", null)
@@ -640,13 +642,17 @@ export async function dispatchWhatsAppOrders(limit = 15): Promise<WaDispatchSumm
       .order("updated_at", { ascending: false })
       .limit(limit);
 
-    for (const row of (svcRows ?? []) as unknown as Array<{ orders: OrderLookupRow }>) {
+    for (const row of (svcRows ?? []) as unknown as Array<{
+      latest_delivery_id: string | null;
+      orders: OrderLookupRow;
+    }>) {
       if (!row.orders) continue;
       const res = await claimAndSendOne({
         order: row.orders,
         event: "service.delivered",
         sessionId,
         config,
+        entityIdOverride: row.latest_delivery_id ?? undefined,
       });
       mergeSummary(summary, res);
     }

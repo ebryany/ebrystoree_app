@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { StickyActionBar } from "@/components/ebry/cards";
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { CreditUseOption } from "@/components/checkout/credit-use-option";
+import { removeFromCart } from "@/lib/cart-store";
 import { applyCreditToOrder, createDigitalOrder, getProductDetail } from "@/lib/orders.functions";
 import { getMyResellerDirectPrice } from "@/lib/lhie-reseller.functions";
 import { parseIdr } from "@/lib/reseller-pricing";
@@ -159,6 +160,8 @@ function CheckoutProduk() {
       toast.error(result.error);
       return;
     }
+
+    removeFromCart(p.id, variant?.id ?? null);
 
     // Saldo diterapkan setelah order terbentuk. Bila gagal, pesanan tetap ada
     // dan pembeli bisa memakai saldo dari halaman pesanan.

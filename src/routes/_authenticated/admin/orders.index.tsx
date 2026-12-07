@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -103,11 +103,18 @@ function AdminOrders() {
   const [page, setPage] = useState(1);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
+  useEffect(() => {
+    if (!routeSearch.q) return;
+    setSearch(routeSearch.q);
+    setPage(1);
+  }, [routeSearch.q]);
+
   const fetchOrders = useServerFn(listOrders);
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-orders", search, status, type, paymentStatus, from, to, sort, page],
     queryFn: () =>
       fetchOrders({ data: { search, status, type, paymentStatus, from, to, sort, page } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({

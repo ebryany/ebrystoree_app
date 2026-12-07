@@ -684,7 +684,13 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
             .from("orders")
             .select("id", { count: "exact", head: true })
             .eq("order_type", "service")
-            .in("status", ["paid", "in_progress", "revision_requested"]);
+            .in("status", [
+              "paid",
+              "waiting_assignment",
+              "academic_review",
+              "in_progress",
+              "revision_requested",
+            ]);
           if (fulfillmentSeen) q = q.gt("updated_at", fulfillmentSeen);
           return q;
         }),
@@ -744,22 +750,33 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
 
 export const listCategories = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) =>
-    guard(context as Ctx, "products.view", async () => {
-      const query = (columns: string) =>
-        (context.supabase as any)
-          .from("categories")
-          .select(columns)
-          .is("deleted_at", null)
-          .order("sort_order");
-      let { data, error } = await query("id, name, slug, kind, is_active, icon, tone, image_url");
-      // Sebelum migrasi image_url diterapkan, daftar tetap bisa dimuat.
-      if (error && /image_url/.test(error.message)) {
-        ({ data } = await query("id, name, slug, kind, is_active, icon, tone"));
-      }
-      return { forbidden: false as const, items: data ?? [] };
-    }),
-  );
+  .handler(async ({ context }) => {
+    const ctx = context as Ctx;
+    const helpers = await authz();
+    const canRead =
+      (await helpers
+        .assertPermission(ctx, "products.view")
+        .then(() => true)
+        .catch(() => false)) ||
+      (await helpers
+        .assertPermission(ctx, "services.view")
+        .then(() => true)
+        .catch(() => false));
+    if (!canRead) return { forbidden: true as const, permission: "products.view", items: [] };
+
+    const query = (columns: string) =>
+      (ctx.supabase as any)
+        .from("categories")
+        .select(columns)
+        .is("deleted_at", null)
+        .order("sort_order");
+    let { data, error } = await query("id, name, slug, kind, is_active, icon, tone, image_url");
+    // Sebelum migrasi image_url diterapkan, daftar tetap bisa dimuat.
+    if (error && /image_url/.test(error.message)) {
+      ({ data } = await query("id, name, slug, kind, is_active, icon, tone"));
+    }
+    return { forbidden: false as const, items: data ?? [] };
+  });
 
 const categoryInput = z.object({
   id: z.string().uuid().optional(),
@@ -865,7 +882,7 @@ export const listAdminProducts = createServerFn({ method: "POST" })
       let q = context.supabase
         .from("digital_products")
         .select(
-          "id, name, slug, status, price, discount_price, sold_count, updated_at, category_id, short_description, thumbnail_url, download_limit, validity_days, delivery_mode",
+          "id, name, slug, status, price, discount_price, sold_count, updated_at, category_id, short_description, description, thumbnail_url, download_limit, validity_days, delivery_mode",
           {
             count: "exact",
           },
@@ -1002,13 +1019,22 @@ export const setProductStatus = createServerFn({ method: "POST" })
     guard(context as Ctx, "products.update", async (helpers) => {
       const { data: before } = await context.supabase
         .from("digital_products")
-        .select("id, status")
+        .select("id, status, store_id")
         .eq("id", data.id)
         .maybeSingle();
+      if (!before) return { forbidden: false as const, ok: false, message: "Produk tidak ditemukan." };
+      if (before.store_id != null) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Produk seller dikelola lewat Moderasi Produk, bukan halaman ini.",
+        };
+      }
       const { error } = await context.supabase
         .from("digital_products")
         .update({ status: data.status })
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .is("store_id", null);
       if (error) return { forbidden: false as const, ok: false, message: error.message };
       await helpers.writeAudit(context as Ctx, {
         action: data.status === "published" ? "product.publish" : "product.unpublish",
@@ -1489,9 +1515,35 @@ export const listAdminUsers = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) =>
     guard(context as Ctx, "users.view", async () => {
       const from = (data.page - 1) * data.pageSize;
+
+      // Filter berdasarkan peran dilakukan SEBELUM pagination agar halaman & total akurat.
+      let roleUserIds: string[] | null = null;
+      if (data.role !== "all") {
+        const { data: matchingRoles, error: roleErr } = await context.supabase
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", data.role);
+        if (roleErr) {
+          return {
+            forbidden: false as const,
+            items: [],
+            total: 0,
+            error: "Data peran pengguna tidak dapat dimuat.",
+          };
+        }
+        roleUserIds = Array.from(
+          new Set((matchingRoles ?? []).map((r: { user_id: string }) => r.user_id)),
+        );
+        if (roleUserIds.length === 0) {
+          return { forbidden: false as const, items: [], total: 0, error: null };
+        }
+      }
+
       let q = context.supabase
         .from("profiles")
         .select("id, full_name, email, phone, created_at", { count: "exact" });
+
+      if (roleUserIds) q = q.in("id", roleUserIds);
 
       const s = sanitizeSearchTerm(data.search ?? "");
       if (s) q = q.or(`email.ilike.%${s}%,full_name.ilike.%${s}%`);
@@ -1522,7 +1574,7 @@ export const listAdminUsers = createServerFn({ method: "POST" })
         rolesByUser.set(r.user_id, list);
       }
 
-      let items = (profiles ?? []).map((p: any) => ({
+      const items = (profiles ?? []).map((p: any) => ({
         userId: p.id as string,
         fullName: p.full_name as string | null,
         email: p.email as string | null,
@@ -1530,8 +1582,6 @@ export const listAdminUsers = createServerFn({ method: "POST" })
         createdAt: p.created_at as string,
         roles: rolesByUser.get(p.id) ?? [],
       }));
-
-      if (data.role !== "all") items = items.filter((u) => u.roles.includes(data.role));
 
       return { forbidden: false as const, items, total: count ?? 0, error: null };
     }),

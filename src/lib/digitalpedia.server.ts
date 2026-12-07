@@ -1030,6 +1030,18 @@ export async function verifyAndSettleDigitalpediaOrder(
           paymentStatus: res.status,
         },
       });
+      const { createLatePaymentReconciliationTask } = await import(
+        "./payment-reconciliation.server"
+      );
+      await createLatePaymentReconciliationTask({
+        sourceType: "payment",
+        sourceId: payment.id,
+        referenceNumber: payment.payment_number,
+        provider: "digitalpedia",
+        amount: ref.boundAmount ?? expectedAmount,
+        reason: verdict.reason,
+        providerRef: ref.depositId,
+      });
       return { status: "failed", reason: verdict.reason };
     }
 

@@ -67,8 +67,9 @@ function AdminRefunds() {
 
   const fetchRefunds = useServerFn(listRefunds);
   const { data, isPending, error } = useQuery({
-    queryKey: ["admin-refunds", status, page],
-    queryFn: () => fetchRefunds({ data: { status, page } }),
+    queryKey: ["admin-refunds", status, search.trim(), page],
+    queryFn: () => fetchRefunds({ data: { status, search: search.trim(), page } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({
@@ -78,18 +79,7 @@ function AdminRefunds() {
     enabled: canView,
   });
 
-  const items = useMemo(() => {
-    const raw: any[] = (data as any)?.items ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return raw;
-    return raw.filter(
-      (r) =>
-        String(r.refund_number ?? "").toLowerCase().includes(q) ||
-        String(r.orders?.order_number ?? "").toLowerCase().includes(q) ||
-        String(r.storeName ?? "").toLowerCase().includes(q) ||
-        String(r.reason ?? "").toLowerCase().includes(q),
-    );
-  }, [data, search]);
+  const items: any[] = (data as any)?.items ?? [];
 
   if (!canView) return <ForbiddenState permission="refunds.view" />;
   if ((data as any)?.forbidden) return <ForbiddenState permission={(data as any).permission} />;

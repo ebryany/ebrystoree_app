@@ -332,19 +332,38 @@ export async function sendEmail(params: {
 
   const to = params.toOverride ?? (profile?.email as string | undefined) ?? "";
   if (!to) {
-    await logDispatch(supabaseAdmin, params, {
-      status: "skipped",
-      error: "Penerima tidak punya alamat email.",
-    });
+    await supabaseAdmin
+      .from("email_dispatch_log")
+      .insert({
+        recipient_id: params.recipientId,
+        recipient_email: "",
+        event: params.event,
+        entity_type: params.entityType,
+        entity_id: params.entityId,
+        template: params.template,
+        status: "skipped",
+        error: "Penerima tidak punya alamat email.",
+      })
+      .select("id")
+      .maybeSingle();
     return { ok: true, skipped: true, reason: "no-email" };
   }
 
   if (profile?.email_notifications_enabled === false && !params.toOverride) {
-    await logDispatch(supabaseAdmin, params, {
-      status: "skipped",
-      error: "Penerima mematikan notifikasi email.",
-      recipientEmail: to,
-    });
+    await supabaseAdmin
+      .from("email_dispatch_log")
+      .insert({
+        recipient_id: params.recipientId,
+        recipient_email: to,
+        event: params.event,
+        entity_type: params.entityType,
+        entity_id: params.entityId,
+        template: params.template,
+        status: "skipped",
+        error: "Penerima mematikan notifikasi email.",
+      })
+      .select("id")
+      .maybeSingle();
     return { ok: true, skipped: true, reason: "disabled-by-user" };
   }
 

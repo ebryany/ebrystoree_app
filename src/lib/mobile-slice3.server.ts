@@ -72,11 +72,21 @@ const academicDetailSchema = z.object({
   output_type: z.string().trim().min(2).max(40),
   file_format: z.string().trim().min(2).max(20),
   citation_style: z.string().trim().max(20).optional().default(""),
-  estimated_pages: z.string().trim().max(6).optional().default(""),
+  estimated_pages: z
+    .string()
+    .trim()
+    .regex(/^\d{0,6}$/, "Estimasi halaman harus berupa angka")
+    .optional()
+    .default(""),
   institution_name: z.string().trim().max(160).optional().default(""),
   software_required: z.string().trim().max(160).optional().default(""),
   dataset_description: z.string().trim().max(1000).optional().default(""),
-  presentation_duration: z.string().trim().max(6).optional().default(""),
+  presentation_duration: z
+    .string()
+    .trim()
+    .regex(/^\d{0,6}$/, "Durasi presentasi harus berupa angka")
+    .optional()
+    .default(""),
   special_notes: z.string().trim().max(1000).optional().default(""),
   extra_fields: z.record(z.string(), z.string().trim().max(1000)).default({}),
 });
@@ -248,6 +258,10 @@ function marketplaceOrderError(message: string) {
     return "Tidak ada pengajuan perpanjangan yang perlu dijawab.";
   if (message.includes("NOT_OVERDUE"))
     return "Tenggat belum lewat. Pembatalan tersedia setelah tenggat terlewati.";
+  if (message.includes("ORDER_BELOW_MINIMUM"))
+    return "Nominal pesanan belum mencapai batas minimum transaksi.";
+  if (message.includes("DUAL_CONTROL_REQUIRED"))
+    return "Aksi ini harus diselesaikan oleh staf berbeda (dual-control) atau Super Admin.";
   if (message.includes("INVALID_STATE"))
     return "Status pesanan saat ini tidak mengizinkan aksi ini. Muat ulang pesanan.";
   return "Aksi pesanan jasa gagal diproses. Muat ulang dan coba lagi.";
@@ -1204,8 +1218,13 @@ export async function handleMobileSlice3Route(
         creditWarning =
           "Pesanan dibuat, tetapi saldo gagal diterapkan otomatis. Kamu bisa menerapkan saldo di halaman pembayaran.";
       } else if (creditRes) {
-        creditUsed = Number((creditRes as { credit_used?: number }).credit_used ?? 0);
-        amountDue = Number((creditRes as { amount_due?: number }).amount_due ?? 0);
+        const resObj = creditRes as { credit_used?: number; amount_due?: number; settled?: boolean };
+        creditUsed = Number(resObj.credit_used ?? 0);
+        amountDue = Number(resObj.amount_due ?? 0);
+        if (resObj.settled) {
+          const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+          await runPostOrderSettlementHooks({ orderId: r.order_id });
+        }
       }
     }
     return h.ok({
@@ -1447,7 +1466,7 @@ export async function handleMobileSlice3Route(
       if (!parsed.success) return h.err("INVALID_INPUT", "Data pembatalan tidak valid.", 400);
       const { error } = await auth.context.supabase.rpc("cancel_overdue_service_order", {
         _order_id: parsed.data.orderId,
-        _reason: parsed.data.reason || undefined,
+        _reason: parsed.data.reason || null,
       });
       if (error) return h.err("ACTION_FAILED", marketplaceOrderError(error.message), 400);
       return h.ok({ updated: true });
@@ -1749,6 +1768,24 @@ export async function handleMobileSlice3Route(
         return h.err("AMOUNT_MISMATCH", "Nominal pembayaran tidak sesuai tagihan isi saldo.", 409);
       }
       return h.ok({ status: outcome.status === "expired" ? "expired" : "waiting_payment" });
+    }
+
+    if (topup.provider === "digitalpedia") {
+      const dp = await import("./digitalpedia.server");
+      const dpCfg = await dp.loadDigitalpediaConfig();
+      if (!dpCfg) {
+        return h.err("DIGITALPEDIA_UNAVAILABLE", "Pembayaran QRIS DigitalPedia sedang tidak aktif.", 409);
+      }
+      const outcome = await dp.verifyAndSettleDigitalpediaTopup(dpCfg, topup as any);
+      if (outcome.status === "paid") return h.ok({ status: "paid" });
+      if (outcome.status === "failed") {
+        return h.err("AMOUNT_MISMATCH", "Nominal pembayaran tidak sesuai tagihan isi saldo.", 409);
+      }
+      return h.ok({ status: outcome.status === "expired" ? "expired" : "waiting_payment" });
+    }
+
+    if (topup.provider && topup.provider !== "sumopod") {
+      return h.ok({ status: "waiting_payment" });
     }
 
     const sumopod = await import("./sumopod.server");

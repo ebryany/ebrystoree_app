@@ -83,6 +83,7 @@ export type OrderEmailLineItem = {
 export type OrderEmailData = {
   orderNumber: string;
   orderId: string;
+  orderType?: string | null;
   total: number;
   itemName: string | null;
   storeName: string | null;
@@ -400,16 +401,20 @@ export function emailSellerNewOrder(d: OrderEmailData, recipientId: string): Ema
     ...(paidDate ? [{ label: "Waktu dibayar", value: paidDate, fullWidth: true }] : []),
   ];
 
+  const isServiceOrder = d.orderType === "marketplace_service";
+  const sellerUrl = isServiceOrder ? siteUrl("/seller/jasa-pesanan") : siteUrl("/seller/pesanan");
+  const sellerActionLabel = isServiceOrder ? "Buka pesanan jasa" : "Buka pesanan seller";
+
   return build({
     subject: `Pesanan baru ${d.orderNumber} sudah dibayar`,
     heading: greetHeading(d.recipientName, "Ada pesanan baru di tokomu."),
     intro:
       "Pembeli telah menyelesaikan pembayaran untuk pesanan berikut. Pantau pemenuhan otomatis atau mulai pengerjaan pesanan dari dashboard seller.",
     meta,
-    items: buildOrderItems(d, "Produk toko"),
+    items: buildOrderItems(d, isServiceOrder ? "Jasa toko" : "Produk toko"),
     summary: [{ label: "Nilai pesanan", value: formatRupiah(d.total), emphasis: true }],
     actionPrompt: "Buka daftar pesanan seller untuk melihat rincian dan status pemenuhan.",
-    action: { label: "Buka pesanan seller", url: siteUrl("/seller/pesanan") },
+    action: { label: sellerActionLabel, url: sellerUrl },
     note: "Pendapatan bersih dilepas ke saldo toko setelah pembeli mengonfirmasi penerimaan.",
     preview: `Pesanan baru ${d.orderNumber} sebesar ${formatRupiah(d.total)} sudah dibayar.`,
     unsubscribeUrl: siteUrl(`/dashboard/pengaturan?email=off&uid=${recipientId}`),

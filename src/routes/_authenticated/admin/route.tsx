@@ -43,6 +43,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
+import { AnnouncementPopup } from "@/components/ebry/announcement-popup";
 import { AdminCommandPalette } from "@/components/admin/admin-command-palette";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { SecurityErrorView } from "@/components/security-error-page";
@@ -741,6 +742,8 @@ function AdminLayout() {
               <Outlet />
             </main>
           </div>
+
+          <AnnouncementPopup />
 
           <AdminCommandPalette
             open={cmdOpen}

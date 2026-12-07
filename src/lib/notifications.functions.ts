@@ -50,6 +50,8 @@ export type SocialActorSnapshotDTO = {
   postThumbUrl: string | null;
 };
 
+export type NotificationMetaDTO = Record<string, string | number | boolean | null>;
+
 export type EnrichedNotificationDTO = {
   id: string;
   type: string;
@@ -57,6 +59,8 @@ export type EnrichedNotificationDTO = {
   message: string;
   related_type: string | null;
   related_id: string | null;
+  action_url?: string | null;
+  metadata?: NotificationMetaDTO | null;
   read_at: string | null;
   created_at: string;
   domain: "pesanan" | "sosial";
@@ -69,6 +73,23 @@ function asMetaObj(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === "object" && !Array.isArray(raw)
     ? (raw as Record<string, unknown>)
     : {};
+}
+
+function toSerializableMeta(meta: Record<string, unknown>): NotificationMetaDTO | null {
+  const out: NotificationMetaDTO = {};
+  let hasEntry = false;
+  for (const [k, v] of Object.entries(meta)) {
+    if (
+      typeof v === "string" ||
+      (typeof v === "number" && Number.isFinite(v)) ||
+      typeof v === "boolean" ||
+      v === null
+    ) {
+      out[k] = v;
+      hasEntry = true;
+    }
+  }
+  return hasEntry ? out : null;
 }
 
 function asCleanString(v: unknown): string | null {
@@ -127,7 +148,7 @@ export const listMyEnrichedNotifications = createServerFn({ method: "GET" })
     const ctx = context as Ctx;
     const { data, error } = await ctx.supabase
       .from("notifications")
-      .select("id, type, title, message, related_type, related_id, metadata, read_at, created_at")
+      .select("id, type, title, message, related_type, related_id, action_url, metadata, read_at, created_at")
       .order("created_at", { ascending: false })
       .limit(60);
 
@@ -146,6 +167,7 @@ export const listMyEnrichedNotifications = createServerFn({ method: "GET" })
         message: string;
         related_type: string | null;
         related_id: string | null;
+        action_url: string | null;
         metadata: unknown;
         read_at: string | null;
         created_at: string;
@@ -210,8 +232,8 @@ export const listMyEnrichedNotifications = createServerFn({ method: "GET" })
       creditIds.length > 0
         ? ctx.supabase
             .from("credit_ledger")
-            .select("id, amount, balance_after, kind, note, created_at")
-            .in("id", creditIds)
+            .select("id, direction, amount, source_type, source_id, reference, note, created_at")
+            .or(`id.in.(${creditIds.join(",")}),source_id.in.(${creditIds.join(",")})`)
             .eq("user_id", ctx.userId)
         : Promise.resolve({ data: [] }),
       socialPostIds.length > 0
@@ -347,20 +369,25 @@ export const listMyEnrichedNotifications = createServerFn({ method: "GET" })
     const creditMap = new Map<string, CreditReceiptSnapshotDTO>();
     for (const c of (creditRes.data ?? []) as Array<{
       id: string;
+      direction: string | null;
       amount: number | string;
-      balance_after: number | string;
-      kind: string;
+      source_type: string | null;
+      source_id: string | null;
       note: string | null;
       created_at: string;
     }>) {
-      creditMap.set(c.id, {
+      const dto: CreditReceiptSnapshotDTO = {
         ledgerId: c.id,
         amount: Number(c.amount ?? 0),
-        balanceAfter: Number(c.balance_after ?? 0),
-        kind: c.kind,
+        balanceAfter: 0,
+        kind: c.source_type ?? c.direction ?? "credit",
         note: c.note,
         createdAt: c.created_at,
-      });
+      };
+      creditMap.set(c.id, dto);
+      if (c.source_id && !creditMap.has(c.source_id)) {
+        creditMap.set(c.source_id, dto);
+      }
     }
 
     const items: EnrichedNotificationDTO[] = rawRows.map((row) => {
@@ -422,6 +449,8 @@ export const listMyEnrichedNotifications = createServerFn({ method: "GET" })
         message: row.message,
         related_type: row.related_type,
         related_id: row.related_id,
+        action_url: row.action_url ?? null,
+        metadata: toSerializableMeta(meta),
         read_at: row.read_at,
         created_at: row.created_at,
         domain,

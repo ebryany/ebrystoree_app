@@ -62,7 +62,7 @@ const STATUS_TABS = [
   { value: "open", label: "Terbuka" },
   { value: "in_progress", label: "Dikerjakan" },
   { value: "blocked", label: "Terhambat" },
-  { value: "done", label: "Selesai" },
+  { value: "completed", label: "Selesai" },
   { value: "cancelled", label: "Dibatalkan" },
   { value: "all", label: "Semua" },
 ];
@@ -98,8 +98,9 @@ function AdminTasks() {
   const update = useServerFn(updateTask);
 
   const { data, isPending, error } = useQuery({
-    queryKey: ["admin-tasks", status, page],
-    queryFn: () => fetchTasks({ data: { status, page } }),
+    queryKey: ["admin-tasks", status, priority, search.trim(), page],
+    queryFn: () => fetchTasks({ data: { status, priority, search: search.trim(), page } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({

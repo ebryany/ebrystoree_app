@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { toSafeUiErrorMessage } from "./utils";
 
 const authz = () => import("./authz.server");
 
@@ -13,6 +14,13 @@ export const SCHEDULED_JOBS = [
     schedule: "Setiap 10 menit",
     description:
       "Membatalkan pesanan yang melewati batas waktu bayar, menandai pembayaran kedaluwarsa, dan memberi tahu pelanggan.",
+  },
+  {
+    name: "expire_topups",
+    label: "Kedaluwarsa isi saldo",
+    schedule: "Setiap 10 menit",
+    description:
+      "Menandai permintaan isi saldo yang melewati batas waktu bayar tanpa bukti transfer sebagai kedaluwarsa.",
   },
   {
     name: "flag_overdue_tasks",
@@ -46,6 +54,7 @@ export type ScheduledJobName = (typeof SCHEDULED_JOBS)[number]["name"];
 
 const RPC_BY_NAME: Record<string, string> = {
   expire_orders: "job_expire_orders",
+  expire_topups: "job_expire_topups",
   flag_overdue_tasks: "job_flag_overdue_tasks",
   check_sla_breach: "job_check_sla_breach",
   service_lifecycle: "job_service_lifecycle",
@@ -75,7 +84,7 @@ export const listJobRuns = createServerFn({ method: "GET" })
         .select("id, job_name, status, affected_count, detail, error_message, started_at, finished_at")
         .order("started_at", { ascending: false })
         .limit(50);
-      if (error) return { error: error.message, items: [] as any[] };
+      if (error) return { error: toSafeUiErrorMessage(error, "Gagal memuat riwayat job."), items: [] as any[] };
       return { items: (data ?? []) as any[] };
     }),
   );
@@ -86,6 +95,7 @@ export const runJobNow = createServerFn({ method: "POST" })
       .object({
         job: z.enum([
           "expire_orders",
+          "expire_topups",
           "flag_overdue_tasks",
           "check_sla_breach",
           "service_lifecycle",
@@ -99,7 +109,7 @@ export const runJobNow = createServerFn({ method: "POST" })
     guard(context as Ctx, "settings.manage", async () => {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: result, error } = await supabaseAdmin.rpc(RPC_BY_NAME[data.job] as any);
-      if (error) return { error: error.message };
+      if (error) return { error: toSafeUiErrorMessage(error, "Gagal menjalankan job terjadwal.") };
       try {
         await context.supabase.rpc("write_audit_log", {
           _action: "job.run_manual",

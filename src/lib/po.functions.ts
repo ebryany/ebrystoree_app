@@ -281,8 +281,8 @@ export const sendPoMessage = createServerFn({ method: "POST" })
     });
     if (error) return { ok: false as const, error: await rpcError(error.message) };
 
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!isOwner) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.from("notifications").insert({
         recipient_id: request.user_id,
         type: "po_message",
@@ -290,7 +290,36 @@ export const sendPoMessage = createServerFn({ method: "POST" })
         message: `Ada pesan baru di ${request.request_number}.`,
         related_type: "custom_order",
         related_id: request.id,
+        action_url: `/dashboard/po/${request.id}`,
+        metadata: { recipient_role: "buyer", target_url: `/dashboard/po/${request.id}` },
       });
+    } else {
+      // Kabari staf operasional ketika pembeli mengirim pesan PO baru.
+      const { data: staffRoles } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .in("role", ["admin", "super_admin", "support", "operator"]);
+      const staffIds = Array.from(
+        new Set(
+          (staffRoles ?? [])
+            .map((r: { user_id: string }) => r.user_id)
+            .filter((uid: string) => Boolean(uid) && uid !== userId),
+        ),
+      );
+      if (staffIds.length > 0) {
+        await supabaseAdmin.from("notifications").insert(
+          staffIds.map((uid) => ({
+            recipient_id: uid,
+            type: "po_message",
+            title: "Pesan pembeli di Pre-Order",
+            message: `Pembeli mengirim pesan baru di ${request.request_number}.`,
+            related_type: "custom_order",
+            related_id: request.id,
+            action_url: `/admin/po/${request.id}`,
+            metadata: { recipient_role: "admin", target_url: `/admin/po/${request.id}` },
+          })),
+        );
+      }
     }
     return { ok: true as const };
   });

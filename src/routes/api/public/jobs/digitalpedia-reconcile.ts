@@ -43,33 +43,89 @@ export const Route = createFileRoute("/api/public/jobs/digitalpedia-reconcile")(
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+        const sinceActive = new Date(Date.now() - 24 * 3600_000).toISOString();
+        const sinceTerminal = new Date(Date.now() - 6 * 3600_000).toISOString();
 
-        const [{ data: payments, error: payErr }, { data: topups, error: topupErr }] =
-          await Promise.all([
-            supabaseAdmin
-              .from("payments")
-              .select(
-                "id, payment_number, status, expected_amount, qr_reference, external_transaction_id",
-              )
-              .eq("provider", "digitalpedia")
-              .in("status", ["waiting_payment", "pending", "expired", "cancelled"])
-              .gte("created_at", since)
-              .order("updated_at", { ascending: true })
-              .limit(4),
-            supabaseAdmin
-              .from("credit_topups")
-              .select("id, topup_number, status, amount, provider_payment_id, qr_reference")
-              .eq("provider", "digitalpedia")
-              .in("status", ["waiting_payment", "expired", "cancelled"])
-              .gte("created_at", since)
-              .order("updated_at", { ascending: true })
-              .limit(4),
-          ]);
+        // Kumpulkan juga payment_id yang pernah menerbitkan deposit DigitalPedia (termasuk saat pembeli pindah metode).
+        const { data: issuedEvents } = await supabaseAdmin
+          .from("payment_events")
+          .select("payment_id")
+          .eq("provider", "digitalpedia")
+          .eq("event_type", "deposit.issued")
+          .gte("created_at", sinceActive)
+          .not("payment_id", "is", null)
+          .limit(200);
+        const issuedPaymentIds = [
+          ...new Set((issuedEvents ?? []).map((r: any) => String(r.payment_id))),
+        ];
 
-        if (payErr || topupErr) {
+        const [
+          { data: activePayments, error: activePayErr },
+          { data: issuedActivePayments, error: issuedPayErr },
+          { data: terminalPayments, error: termPayErr },
+          { data: activeTopups, error: activeTopupErr },
+          { data: terminalTopups, error: termTopupErr },
+        ] = await Promise.all([
+          supabaseAdmin
+            .from("payments")
+            .select(
+              "id, payment_number, status, expected_amount, qr_reference, external_transaction_id",
+            )
+            .eq("provider", "digitalpedia")
+            .in("status", ["waiting_payment", "pending", "waiting_verification"])
+            .gte("created_at", sinceActive)
+            .order("updated_at", { ascending: true })
+            .limit(4),
+          issuedPaymentIds.length > 0
+            ? supabaseAdmin
+                .from("payments")
+                .select(
+                  "id, payment_number, status, expected_amount, qr_reference, external_transaction_id",
+                )
+                .in("id", issuedPaymentIds.slice(0, 100))
+                .in("status", ["waiting_payment", "pending", "waiting_verification"])
+                .order("updated_at", { ascending: true })
+                .limit(4)
+            : Promise.resolve({ data: [], error: null }),
+          supabaseAdmin
+            .from("payments")
+            .select(
+              "id, payment_number, status, expected_amount, qr_reference, external_transaction_id",
+            )
+            .eq("provider", "digitalpedia")
+            .in("status", ["expired", "cancelled"])
+            .gte("updated_at", sinceTerminal)
+            .order("updated_at", { ascending: false })
+            .limit(2),
+          supabaseAdmin
+            .from("credit_topups")
+            .select("id, topup_number, status, amount, provider_payment_id, qr_reference")
+            .eq("provider", "digitalpedia")
+            .eq("status", "waiting_payment")
+            .gte("created_at", sinceActive)
+            .order("updated_at", { ascending: true })
+            .limit(3),
+          supabaseAdmin
+            .from("credit_topups")
+            .select("id, topup_number, status, amount, provider_payment_id, qr_reference")
+            .eq("provider", "digitalpedia")
+            .in("status", ["expired", "cancelled"])
+            .gte("updated_at", sinceTerminal)
+            .order("updated_at", { ascending: false })
+            .limit(1),
+        ]);
+
+        if (activePayErr || issuedPayErr || termPayErr || activeTopupErr || termTopupErr) {
           return json({ ok: false, error: "query failed" }, 500);
         }
+
+        // Prioritaskan tagihan aktif lebih dulu agar baris expired/cancelled tidak menumpuk di depan antrean.
+        const paymentMap = new Map<string, any>();
+        for (const p of [...(activePayments ?? []), ...(issuedActivePayments ?? []), ...(terminalPayments ?? [])]) {
+          if (!paymentMap.has(String(p.id))) paymentMap.set(String(p.id), p);
+        }
+        const payments = [...paymentMap.values()];
+        const topups = [...(activeTopups ?? []), ...(terminalTopups ?? [])];
 
         const summary = {
           ordersChecked: 0,

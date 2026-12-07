@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -138,6 +138,13 @@ function AdminSellerQueue() {
   const deferredSearch = useDeferredValue(search);
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!routeSearch.q) return;
+    setSearch(routeSearch.q);
+    setStatus("all");
+    setPage(1);
+  }, [routeSearch.q]);
 
   const fetchStores = useServerFn(listStoresForAdmin);
   const { data, isPending, error } = useQuery({

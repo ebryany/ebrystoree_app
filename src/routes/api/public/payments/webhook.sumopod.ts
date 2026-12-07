@@ -239,41 +239,13 @@ export const Route = createFileRoute("/api/public/payments/webhook/sumopod")({
         }
 
         if (settled.ok) {
-          // Beritahu pemilik toko lewat Telegram bila pesanan jasa baru saja lunas.
-          try {
-            const { dispatchServiceOrderAlerts } = await import("@/lib/telegram.server");
-            await dispatchServiceOrderAlerts();
-          } catch (err) {
-            console.error("[telegram] dispatch gagal:", err);
-          }
-
-          // Email transaksional. Kegagalan email tidak boleh menggagalkan webhook,
-          // jadi hasilnya hanya dicatat; cron akan mengirim ulang yang gagal.
-          try {
-            const { dispatchEmails } = await import("@/lib/email-dispatch.server");
-            await dispatchEmails(10);
-          } catch (err) {
-            console.error("[email] dispatch gagal:", err);
-          }
-          try {
-            const { dispatchWhatsAppOrders } = await import("@/lib/wa-dispatch.server");
-            await dispatchWhatsAppOrders(10);
-          } catch (err) {
-            console.error("[whatsapp] dispatch gagal:", err);
-          }
-
-          // Analitik konversi. Dicatat di SERVER, bukan dari klien: hanya server
-          // yang tahu pembayaran benar-benar lunas, jadi angka konversi tidak bisa
-          // dipalsukan oleh browser.
-          try {
-            const { recordServerEvent } = await import("@/lib/analytics.server");
-            await recordServerEvent({
-              event: "payment_success",
-              path: `/pembayaran/${payment.id}`,
-            });
-          } catch (err) {
-            console.error("[analytics] catat konversi gagal:", err);
-          }
+          const { runPostOrderSettlementHooks } = await import(
+            "@/lib/payment-reconciliation.server"
+          );
+          await runPostOrderSettlementHooks({
+            orderId: payment.order_id,
+            paymentId: payment.id,
+          });
         }
         return new Response("ok");
       },

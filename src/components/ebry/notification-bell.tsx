@@ -164,17 +164,29 @@ export function NotificationBell({ className }: { className?: string }) {
       ["admin-sidebar-badges"],
       ["admin-overview"],
       ["admin-stores"],
+      ["seller-monitoring", "actions", 1],
+      ["my-service-orders"],
+      ["seller-inquiries", "all"],
     ],
     enabled: Boolean(user),
     onEvent: (payload) => {
-      if (payload.eventType === "INSERT" && payload.new?.title) {
+      const isNewChatUpdate =
+        payload.eventType === "UPDATE" &&
+        payload.new?.related_type === "product_inquiry" &&
+        !payload.new?.read_at &&
+        payload.new?.message &&
+        payload.new?.message !== payload.old?.message;
+      if ((payload.eventType === "INSERT" || isNewChatUpdate) && payload.new?.title) {
         // Lewati popup & suara untuk `order.created` yang dipicu klik checkout pengguna sendiri.
         if (isSelfInitiatedOrderCreatedNotification(payload.new.type)) return;
         setPulse(true);
         window.setTimeout(() => setPulse(false), 1600);
         // Lonceng dipasang lebih dari sekali (header desktop + mobile); hanya
         // instance pertama yang menerima id ini boleh berbunyi dan menampilkan kartu.
-        if (!claimNotificationToast(payload.new.id)) return;
+        const toastClaimKey = isNewChatUpdate
+          ? `${payload.new.id}:${payload.new.created_at ?? Date.now()}`
+          : payload.new.id;
+        if (!claimNotificationToast(toastClaimKey)) return;
         playRef.current();
         const domain = notificationDomain(payload.new.type, payload.new.related_type);
         const resolved = resolveToastHref(notificationHref(payload.new, staffRoles));
@@ -212,12 +224,18 @@ export function NotificationBell({ className }: { className?: string }) {
 
   async function handleRead(id: string) {
     await markRead({ data: { id } });
-    await invalidateAll();
+    await Promise.all([
+      invalidateAll(),
+      queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+    ]);
   }
 
   async function handleReadActiveDomain() {
     await markDomainRead({ data: { domain: activeTab } });
-    await invalidateAll();
+    await Promise.all([
+      invalidateAll(),
+      queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+    ]);
   }
 
   function handleTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {

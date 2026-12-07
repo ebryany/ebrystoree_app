@@ -724,11 +724,36 @@ export async function handleMobileCommerceRoute(
       const parsed = cancelOrderSchema.safeParse(bodyRes.body);
       if (!parsed.success)
         return h.err("INVALID_INPUT", "Alasan pembatalan minimal 5 karakter.", 400);
+      let activePayment: {
+        provider?: string | null;
+        qr_reference?: string | null;
+        external_transaction_id?: string | null;
+      } | null = null;
+      if (typeof (auth.context.supabase as any)?.from === "function") {
+        try {
+          const { data } = await auth.context.supabase
+            .from("payments")
+            .select("provider, qr_reference, external_transaction_id")
+            .eq("order_id", orderId)
+            .eq("user_id", auth.context.userId)
+            .in("status", ["waiting_payment", "pending", "processing"])
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          activePayment = data ?? null;
+        } catch {
+          activePayment = null;
+        }
+      }
       const { error } = await auth.context.supabase.rpc("cancel_own_order", {
         _order_id: orderId,
         _reason: parsed.data.reason,
       });
       if (error) return h.err("CANCEL_FAILED", rpcErrorMessage(error.message), 400);
+      if (activePayment) {
+        const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+        await cancelActiveGatewayQrForPayment(activePayment, "order cancelled");
+      }
       return h.ok({ cancelled: true });
     }
 
@@ -986,13 +1011,16 @@ export async function handleMobileCommerceRoute(
 
     const { data: payment } = await auth.context.supabase
       .from("payments")
-      .select("id, payment_number, status, expected_amount, qr_reference, external_transaction_id")
+      .select("id, order_id, payment_number, provider, status, expected_amount, qr_reference, external_transaction_id")
       .eq("id", parsed.data.paymentId)
       .eq("user_id", auth.context.userId)
       .maybeSingle();
 
     if (!payment) return h.err("PAYMENT_NOT_FOUND", "Pembayaran tidak ditemukan.", 404);
     if (payment.status === "paid") return h.ok({ status: "paid" });
+    if (payment.provider && payment.provider !== "sumopod") {
+      return h.ok({ status: "pending" });
+    }
     const limited = await checkUserRate(auth.context.userId, "qris.check");
     if (limited) return h.ok({ status: "pending" });
 
@@ -1024,11 +1052,36 @@ export async function handleMobileCommerceRoute(
     const paidAmount = Number.isFinite(reported) && reported > 0 ? Math.trunc(reported) : expected;
     const settled = await sumopod.settleSumopodPayment(payment.id, providerId, paidAmount);
     if (!settled.ok) {
+      if (
+        settled.error.includes("ORDER_NOT_PAYABLE") ||
+        settled.error.includes("INVALID_STATE")
+      ) {
+        const { createLatePaymentReconciliationTask } = await import(
+          "./payment-reconciliation.server"
+        );
+        await createLatePaymentReconciliationTask({
+          sourceType: "payment",
+          sourceId: String(payment.id),
+          referenceNumber: String(payment.payment_number),
+          provider: "sumopod",
+          amount: paidAmount,
+          reason: settled.error,
+          providerRef: providerId,
+        });
+      }
       return h.err(
         "SETTLE_FAILED",
         "Pembayaran terdeteksi, namun gagal diproses. Hubungi admin.",
         500,
       );
+    }
+    const already = (settled.result as { already_settled?: boolean } | null)?.already_settled === true;
+    if (!already) {
+      const { runPostOrderSettlementHooks } = await import("./payment-reconciliation.server");
+      await runPostOrderSettlementHooks({
+        orderId: String(payment.order_id ?? ""),
+        paymentId: String(payment.id),
+      });
     }
     return h.ok({ status: "paid" });
   }

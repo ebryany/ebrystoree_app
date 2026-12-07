@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/command";
 import { adminNav, type AdminBadgeKey, type AdminNavGroup } from "@/lib/admin-nav";
 import type { AdminBadges } from "@/lib/admin.functions";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 
 export function AdminCommandPalette({
   open,
@@ -241,7 +242,10 @@ export function AdminCommandPalette({
           </CommandItem>
           <CommandItem
             value="buka website utama storefront"
-            onSelect={() => goTo("/")}
+            onSelect={() => {
+              onOpenChange(false);
+              window.open(getPublicWebsiteHref("/"), "_blank", "noopener,noreferrer");
+            }}
             className="min-h-10"
           >
             <ExternalLink className="size-4 text-muted-foreground" aria-hidden="true" />

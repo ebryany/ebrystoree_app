@@ -60,9 +60,14 @@ const PAGE_SIZE = 15;
 const TAB_STATUSES = ["waiting_verification", "pending", "paid", "rejected", "expired"];
 
 const METHOD_LABEL: Record<string, string> = {
+  manual: "Transfer manual",
+  dana: "Transfer manual",
   manual_transfer: "Transfer manual",
   qris: "QRIS",
   shopeepay: "ShopeePay",
+  sennpayy: "SennPayy",
+  digitalpedia: "DigitalPedia",
+  sumopod: "SumoPod",
   credit: "Saldo",
 };
 
@@ -76,6 +81,15 @@ function AdminPayments() {
   const [page, setPage] = useState(1);
 
   useEffect(() => {
+    const incoming = routeSearch.q ?? "";
+    if (!incoming) return;
+    setSearchInput(incoming);
+    setSearch(incoming);
+    setStatus("all");
+    setPage(1);
+  }, [routeSearch.q]);
+
+  useEffect(() => {
     const t = setTimeout(() => {
       setSearch(searchInput.trim());
       setPage(1);
@@ -85,8 +99,9 @@ function AdminPayments() {
 
   const fetchPayments = useServerFn(listPayments);
   const { data, isPending, error } = useQuery({
-    queryKey: ["admin-payments", search, status, page],
-    queryFn: () => fetchPayments({ data: { search, status, page } }),
+    queryKey: ["admin-payments", search, status, method, page],
+    queryFn: () => fetchPayments({ data: { search, status, method, page } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({
@@ -99,8 +114,7 @@ function AdminPayments() {
   if (!canView) return <ForbiddenState permission="payments.view" />;
   if ((data as any)?.forbidden) return <ForbiddenState permission={(data as any).permission} />;
 
-  const all: any[] = (data as any)?.items ?? [];
-  const items = method === "all" ? all : all.filter((p) => p.method === method);
+  const items: any[] = (data as any)?.items ?? [];
   const total: number = (data as any)?.total ?? 0;
   const now = Date.now();
 
@@ -133,15 +147,24 @@ function AdminPayments() {
           onChange={setSearchInput}
           placeholder="PAY-…"
         />
-        <Select value={method} onValueChange={setMethod}>
+        <Select
+          value={method}
+          onValueChange={(v) => {
+            setMethod(v);
+            setPage(1);
+          }}
+        >
           <SelectTrigger aria-label="Filter metode" className="min-h-11 bg-card">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Semua metode</SelectItem>
-            <SelectItem value="manual_transfer">Transfer manual</SelectItem>
-            <SelectItem value="qris">QRIS</SelectItem>
-            <SelectItem value="shopeepay">ShopeePay</SelectItem>
+            <SelectItem value="manual">Transfer manual</SelectItem>
+            <SelectItem value="qris">Semua QRIS</SelectItem>
+            <SelectItem value="digitalpedia">QRIS DigitalPedia</SelectItem>
+            <SelectItem value="sennpayy">QRIS SennPayy</SelectItem>
+            <SelectItem value="shopeepay">QRIS ShopeePay</SelectItem>
+            <SelectItem value="sumopod">QRIS SumoPod</SelectItem>
             <SelectItem value="credit">Saldo</SelectItem>
           </SelectContent>
         </Select>

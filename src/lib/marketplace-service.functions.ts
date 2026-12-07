@@ -254,6 +254,8 @@ function checkoutError(message: string) {
   if (message.includes("SERVICE_UNAVAILABLE"))
     return "Jasa tidak tersedia. Toko, kategori, atau persetujuannya sudah berubah.";
   if (message.includes("CHECKOUT_DISABLED")) return "Checkout sedang dinonaktifkan oleh admin.";
+  if (message.includes("ORDER_BELOW_MINIMUM"))
+    return "Nominal pesanan belum mencapai batas minimum transaksi.";
   if (message.includes("FORBIDDEN")) return "Akun ini tidak memiliki izin membuat pesanan.";
   if (message.includes("IDEMPOTENCY_CONFLICT"))
     return "Kunci pesanan sudah digunakan untuk transaksi lain. Buka ulang checkout.";
@@ -569,6 +571,9 @@ export const submitServiceDelivery = createServerFn({ method: "POST" })
     if (failed) return failed;
     void import("./wa-dispatch.server")
       .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
+    void import("./email-dispatch.server")
+      .then(({ dispatchEmails }) => dispatchEmails(5))
       .catch(() => {});
     return { ok: true as const };
   });

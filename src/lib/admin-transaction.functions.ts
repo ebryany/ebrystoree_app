@@ -245,6 +245,7 @@ export const listPayments = createServerFn({ method: "GET" })
       .object({
         search: z.string().trim().max(120).default(""),
         status: z.string().max(40).default("waiting_verification"),
+        method: z.string().max(40).default("all"),
         page: z.number().int().min(1).default(1),
       })
       .parse(data ?? {}),
@@ -256,7 +257,7 @@ export const listPayments = createServerFn({ method: "GET" })
       let q = sb
         .from("payments")
         .select(
-          "id, payment_number, status, method, expected_amount, paid_amount, expired_at, created_at, reupload_count, order_id, orders(order_number, order_type, status)",
+          "id, payment_number, status, provider, method, expected_amount, paid_amount, expired_at, created_at, reupload_count, order_id, orders(order_number, order_type, status)",
           { count: "exact" },
         )
         .order("created_at", { ascending: false })
@@ -264,6 +265,15 @@ export const listPayments = createServerFn({ method: "GET" })
 
       if (data.search) q = q.ilike("payment_number", `%${data.search}%`);
       if (data.status !== "all") q = q.eq("status", data.status);
+      if (data.method && data.method !== "all") {
+        if (data.method === "manual" || data.method === "manual_transfer") {
+          q = q.eq("provider", "manual");
+        } else if (["shopeepay", "sennpayy", "digitalpedia", "sumopod"].includes(data.method)) {
+          q = q.eq("provider", data.method);
+        } else {
+          q = q.eq("method", data.method);
+        }
+      }
 
       const { data: rows, count, error } = await q;
       if (error) return { items: [], total: 0, error: "Data pembayaran tidak dapat dimuat." };
@@ -379,6 +389,7 @@ export const listRefunds = createServerFn({ method: "GET" })
     z
       .object({
         status: z.string().max(40).default("all"),
+        search: z.string().trim().max(120).default(""),
         page: z.number().int().min(1).default(1),
       })
       .parse(data ?? {}),
@@ -393,6 +404,10 @@ export const listRefunds = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .range(from, from + PAGE - 1);
       if (data.status !== "all") q = q.eq("status", data.status);
+      if (data.search) {
+        const clean = data.search.replace(/[%_,()]/g, " ").trim();
+        if (clean) q = q.or(`refund_number.ilike.%${clean}%,reason.ilike.%${clean}%`);
+      }
 
       const { data: rows, count, error } = await q;
       if (error) return { items: [], total: 0, error: "Data refund tidak dapat dimuat." };
@@ -477,6 +492,8 @@ export const listTasks = createServerFn({ method: "GET" })
     z
       .object({
         status: z.string().max(30).default("open"),
+        priority: z.string().max(20).default("all"),
+        search: z.string().trim().max(120).default(""),
         page: z.number().int().min(1).default(1),
       })
       .parse(data ?? {}),
@@ -490,7 +507,14 @@ export const listTasks = createServerFn({ method: "GET" })
         .select("*", { count: "exact" })
         .order("created_at", { ascending: false })
         .range(from, from + PAGE - 1);
-      if (data.status !== "all") q = q.eq("status", data.status);
+      if (data.status !== "all") {
+        q = q.eq("status", data.status === "done" ? "completed" : data.status);
+      }
+      if (data.priority && data.priority !== "all") q = q.eq("priority", data.priority);
+      if (data.search) {
+        const clean = data.search.replace(/[%_,()]/g, " ").trim();
+        if (clean) q = q.or(`task_number.ilike.%${clean}%,title.ilike.%${clean}%`);
+      }
 
       const { data: rows, count, error } = await q;
       if (error) return { items: [], total: 0, error: "Data task tidak dapat dimuat." };
@@ -510,7 +534,7 @@ export const updateTask = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) =>
-    guard(context as Ctx, "tasks.view", async () => {
+    guard(context as Ctx, "tasks.update", async () => {
       const helpers = await tx();
       const { error } = await (context as Ctx).supabase.rpc("update_admin_task", {
         _task_id: data.taskId,
@@ -726,7 +750,7 @@ export const listSettings = createServerFn({ method: "GET" })
 export const updateSetting = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) =>
-    z.object({ key: z.string().min(1).max(80), value: z.string().max(500) }).parse(data),
+    z.object({ key: z.string().min(1).max(80), value: z.string().max(10000) }).parse(data),
   )
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "settings.manage", async () => {

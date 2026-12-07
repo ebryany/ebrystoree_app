@@ -51,9 +51,26 @@ function isMissingColumnError(error: any): boolean {
 }
 
 /** Satu notifikasi belum-baca per thread: perbarui bila ada, jangan banjir bell. */
-async function notifyOnce(recipientId: string, title: string, message: string, inquiryId: string) {
+async function notifyOnce(
+  recipientId: string,
+  title: string,
+  message: string,
+  inquiryId: string,
+  recipientRole?: "buyer" | "seller" | "admin",
+) {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const actionUrl =
+      recipientRole === "admin"
+        ? `/admin/chat/${inquiryId}`
+        : recipientRole === "seller"
+          ? `/seller/chat/${inquiryId}`
+          : recipientRole === "buyer"
+            ? `/dashboard/chat/${inquiryId}`
+            : null;
+    const metadata = recipientRole
+      ? { recipient_role: recipientRole, ...(actionUrl ? { target_url: actionUrl } : {}) }
+      : {};
     const { data: existing } = await supabaseAdmin
       .from("notifications")
       .select("id")
@@ -67,7 +84,13 @@ async function notifyOnce(recipientId: string, title: string, message: string, i
     if (existing) {
       await supabaseAdmin
         .from("notifications")
-        .update({ title, message, created_at: new Date().toISOString() })
+        .update({
+          title,
+          message,
+          ...(actionUrl ? { action_url: actionUrl } : {}),
+          ...(recipientRole ? { metadata } : {}),
+          created_at: new Date().toISOString(),
+        })
         .eq("id", existing.id);
       return;
     }
@@ -78,6 +101,8 @@ async function notifyOnce(recipientId: string, title: string, message: string, i
       message,
       related_type: "product_inquiry",
       related_id: inquiryId,
+      ...(actionUrl ? { action_url: actionUrl } : {}),
+      ...(recipientRole ? { metadata } : {}),
     });
   } catch {
     /* notifikasi opsional */
@@ -92,7 +117,7 @@ async function notifyStaff(title: string, message: string, inquiryId: string) {
       .select("user_id")
       .in("role", STAFF_ROLES);
     const ids = Array.from(new Set((roles ?? []).map((r: any) => r.user_id)));
-    for (const id of ids) await notifyOnce(id, title, message, inquiryId);
+    for (const id of ids) await notifyOnce(id, title, message, inquiryId, "admin");
   } catch {
     /* notifikasi opsional */
   }
@@ -107,7 +132,7 @@ async function notifySeller(storeId: string, title: string, message: string, inq
       .eq("id", storeId)
       .maybeSingle();
     if (!store?.owner_id) return;
-    await notifyOnce(store.owner_id, title, message, inquiryId);
+    await notifyOnce(store.owner_id, title, message, inquiryId, "seller");
   } catch {
     /* notifikasi opsional */
   }
@@ -432,7 +457,7 @@ export const getInquiry = createServerFn({ method: "GET" })
         serviceId
           ? supabase
             .from("marketplace_services")
-            .select("id, name, price, duration_days, revision_limit")
+            .select("id, name, price, agreement")
             .eq("id", serviceId)
             .maybeSingle()
           : Promise.resolve({ data: null }),
@@ -477,7 +502,15 @@ export const getInquiry = createServerFn({ method: "GET" })
       hasMore,
       oldest,
       product: productResult.data ?? null,
-      service: serviceResult.data ?? null,
+      service: serviceResult.data
+        ? {
+            id: serviceResult.data.id,
+            name: serviceResult.data.name,
+            price: Number(serviceResult.data.price),
+            duration_days: Number((serviceResult.data as any).agreement?.durationDays ?? 1),
+            revision_limit: Number((serviceResult.data as any).agreement?.revisionLimit ?? 0),
+          }
+        : null,
       store: storeResult.data ?? null,
       isOwner: inquiry.user_id === userId,
       isSeller,
@@ -819,19 +852,22 @@ export const sendInquiryMessage = createServerFn({ method: "POST" })
     } else if (resolvedAttachment?.kind === "service") {
       const { data: svc } = await supabase
         .from("marketplace_services")
-        .select("id, name, price, duration_days, revision_limit, stores(name)")
+        .select("id, name, price, agreement, stores(name)")
         .eq("id", resolvedAttachment.serviceId)
-        .eq("status", "active")
-        .eq("moderation_status", "approved")
+        .eq("status", "approved")
         .maybeSingle();
       if (!svc) return { ok: false as const, error: "Jasa tidak ditemukan atau belum tayang." };
+      const agreement = (svc as any).agreement as {
+        durationDays?: number;
+        revisionLimit?: number;
+      } | null;
       resolvedAttachment = {
         kind: "service",
         serviceId: svc.id,
         name: svc.name,
         price: Number(svc.price),
-        durationDays: Number(svc.duration_days ?? 1),
-        revisionLimit: Number(svc.revision_limit ?? 0),
+        durationDays: Number(agreement?.durationDays ?? 1),
+        revisionLimit: Number(agreement?.revisionLimit ?? 0),
         storeName: (svc.stores as any)?.name ?? null,
       };
     }
@@ -947,7 +983,24 @@ export const sendInquiryMessage = createServerFn({ method: "POST" })
         isSeller ? "Balasan dari penjual" : "Balasan tim Ebrystore",
         `Ada balasan untuk pertanyaan "${inquiry.subject}".`,
         inquiry.id as string,
+        "buyer",
       );
+    }
+
+    if (insertedMsg?.id) {
+      void import("@/services/firebase-push/dispatcher")
+        .then(({ dispatchChatMessagePush }) =>
+          dispatchChatMessagePush({
+            id: String(insertedMsg.id),
+            inquiry_id: data.inquiryId,
+            sender_id: userId,
+            sender_role: senderRole,
+            body: data.body,
+            is_system: false,
+            attachment: resolvedAttachment as Record<string, unknown> | null,
+          }),
+        )
+        .catch(() => {});
     }
     return { ok: true as const, message: insertedMsg ?? null, messageId: insertedMsg?.id ?? null };
   });

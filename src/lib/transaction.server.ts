@@ -25,6 +25,8 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
     "Variasi hanya tersedia untuk produk dengan berkas yang sama untuk semua pembeli.",
   VARIANT_INVALID: "Data variasi tidak valid. Periksa nama dan harga setiap variasi.",
   STORE_SUSPENDED: "Toko penjual sedang ditangguhkan. Pesanan tidak dapat diproses saat ini.",
+  STORE_INACTIVE: "Toko sedang tidak aktif.",
+  ORDER_BELOW_MINIMUM: "Nominal pesanan belum mencapai batas minimum transaksi.",
   SERVICE_UNAVAILABLE: "Layanan tidak tersedia atau sudah tidak diterbitkan.",
   PACKAGE_UNAVAILABLE: "Paket layanan tidak tersedia lagi.",
   PAYMENT_EXPIRED: "Batas waktu pembayaran sudah lewat.",

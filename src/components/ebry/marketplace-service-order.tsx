@@ -175,11 +175,11 @@ export function MarketplaceServiceOrderDetail({
   const now = Date.now();
   const isActive = order.status === "paid" && !contract.complaint_open;
   const extensionPending = isActive && Boolean(contract.extension_requested_at);
-  // Sama dengan syarat cancel_overdue_service_order di database.
+  // Sama dengan syarat cancel_overdue_service_order di database (in_progress tanpa hasil atau revision_requested lewat tenggat).
   const canCancelOverdue =
     isActive &&
-    contract.work_state === "in_progress" &&
-    !contract.latest_delivery_id &&
+    ((contract.work_state === "in_progress" && !contract.latest_delivery_id) ||
+      contract.work_state === "revision_requested") &&
     Boolean(contract.due_at) &&
     Date.parse(contract.due_at!) <= now;
   const agreementFields = (

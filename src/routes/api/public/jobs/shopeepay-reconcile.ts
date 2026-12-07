@@ -55,21 +55,29 @@ export const Route = createFileRoute("/api/public/jobs/shopeepay-reconcile")({
         const ids = [...new Set((issued ?? []).map((r: any) => String(r.payment_id)))];
         if (!ids.length) return json({ ok: true, checked: 0 });
 
-        const { data, error } = await supabaseAdmin
-          .from("payments")
-          .select("id, payment_number, status, expected_amount, qr_reference")
-          .in("id", ids.slice(0, 200))
-          .in("status", [
-            "waiting_payment",
-            "pending",
-            "processing",
-            "waiting_verification",
-            "expired",
-            "cancelled",
-          ])
-          .order("updated_at", { ascending: true })
-          .limit(25);
-        if (error) return json({ ok: false, error: "query failed" }, 500);
+        const sinceTerminal = new Date(Date.now() - 12 * 3600_000).toISOString();
+        const [
+          { data: activeData, error: activeError },
+          { data: terminalData, error: terminalError },
+        ] = await Promise.all([
+          supabaseAdmin
+            .from("payments")
+            .select("id, payment_number, status, expected_amount, qr_reference")
+            .in("id", ids.slice(0, 200))
+            .in("status", ["waiting_payment", "pending", "processing", "waiting_verification"])
+            .order("updated_at", { ascending: true })
+            .limit(18),
+          supabaseAdmin
+            .from("payments")
+            .select("id, payment_number, status, expected_amount, qr_reference")
+            .in("id", ids.slice(0, 200))
+            .in("status", ["expired", "cancelled"])
+            .gte("updated_at", sinceTerminal)
+            .order("updated_at", { ascending: false })
+            .limit(7),
+        ]);
+        if (activeError || terminalError) return json({ ok: false, error: "query failed" }, 500);
+        const data = [...(activeData ?? []), ...(terminalData ?? [])];
 
         const summary = { checked: 0, paid: 0, pending: 0, rejected: 0, errors: 0 };
         for (const payment of data ?? []) {

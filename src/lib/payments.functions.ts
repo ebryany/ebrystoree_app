@@ -54,7 +54,7 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     const { data: payment, error } = await (context as Ctx).supabase
       .from("payments")
       .select(
-        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, payment_url, order_id",
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, payment_url, external_transaction_id, order_id",
       )
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
@@ -151,6 +151,11 @@ export const startQrisPayment = createServerFn({ method: "POST" })
         ok: false as const,
         error: "Status pembayaran berubah. Muat ulang pesanan sebelum melanjutkan.",
       };
+    }
+
+    if (payment.provider && payment.provider !== "sumopod") {
+      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+      await cancelActiveGatewayQrForPayment(payment, "switched to sumopod");
     }
 
     return { ok: true as const, qris, payUrl: qris.payUrl };
@@ -273,7 +278,7 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
     const { data: payment, error } = await (context as Ctx).supabase
       .from("payments")
       .select(
-        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id",
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, external_transaction_id, order_id",
       )
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
@@ -407,6 +412,9 @@ export const startShopeepayPayment = createServerFn({ method: "POST" })
     // QR sebelumnya dibatalkan; bila tetap terbayar, rekonsiliasi masih memeriksanya.
     if (existing && existing.partnerReferenceNo !== ref) {
       await sp.invalidateQr(cfg, existing.partnerReferenceNo, "regenerated");
+    } else if (payment.provider && payment.provider !== "shopeepay") {
+      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+      await cancelActiveGatewayQrForPayment(payment, "switched to shopeepay");
     }
     return { ok: true as const, qris: toClientQr(stored) };
   });
@@ -467,21 +475,9 @@ export const switchPaymentToManual = createServerFn({ method: "POST" })
     });
     if (error) return { ok: false as const, error: rpcErrorMessage(error.message) };
 
-    if (payment?.provider === "shopeepay" && payment.qr_reference) {
-      const sp = await import("./shopeepay.server");
-      const cfg = sp.shopeepayConfig();
-      const stored = sp.parseStoredQr(payment.qr_reference);
-      if (cfg && stored?.partnerReferenceNo) {
-        await sp.invalidateQr(cfg, stored.partnerReferenceNo, "switched to manual").catch(() => {});
-      }
-    } else if (payment?.provider === "sennpayy") {
-      const sp = await import("./sennpayy.server");
-      const cfg = await sp.loadSennpayyConfig();
-      const stored = sp.parseStoredSennpayy(payment.qr_reference);
-      const invoiceId = stored?.invoiceId ?? (payment.external_transaction_id as string | null);
-      if (cfg && invoiceId) {
-        await sp.cancelSennpayyInvoice(cfg, invoiceId).catch(() => {});
-      }
+    if (payment?.provider && payment.provider !== "manual") {
+      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+      await cancelActiveGatewayQrForPayment(payment, "switched to manual");
     }
 
     return { ok: true as const };
@@ -515,7 +511,7 @@ export const startSennpayyPayment = createServerFn({ method: "POST" })
     const { data: payment, error } = await (context as Ctx).supabase
       .from("payments")
       .select(
-        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id",
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, external_transaction_id, order_id",
       )
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
@@ -689,6 +685,9 @@ export const startSennpayyPayment = createServerFn({ method: "POST" })
 
     if (existing && existing.invoiceId !== inv.id) {
       await sp.cancelSennpayyInvoice(cfg, existing.invoiceId).catch(() => {});
+    } else if (payment.provider && payment.provider !== "sennpayy") {
+      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+      await cancelActiveGatewayQrForPayment(payment, "switched to sennpayy");
     }
 
     return { ok: true as const, qris: toClientSennpayy(stored), payUrl: stored.payUrl };
@@ -754,7 +753,7 @@ export const startDigitalpediaPayment = createServerFn({ method: "POST" })
     const { data: payment, error } = await (context as Ctx).supabase
       .from("payments")
       .select(
-        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, order_id",
+        "id, payment_number, status, provider, method, expected_amount, expired_at, qr_reference, external_transaction_id, order_id",
       )
       .eq("id", data.paymentId)
       .eq("user_id", (context as Ctx).userId)
@@ -816,11 +815,6 @@ export const startDigitalpediaPayment = createServerFn({ method: "POST" })
         ok: false as const,
         error: "Terlalu banyak QRIS dibuat untuk tagihan ini. Hubungi admin.",
       };
-    }
-
-    // Batalkan deposit pending lama lebih dulu agar tidak membebani kuota pending DigitalPedia (429).
-    if (existing?.depositId) {
-      await dp.cancelDigitalpediaDeposit(cfg, existing.depositId).catch(() => {});
     }
 
     const created = await dp.createDigitalpediaDeposit(cfg, amount);
@@ -889,6 +883,13 @@ export const startDigitalpediaPayment = createServerFn({ method: "POST" })
         },
       },
     });
+
+    if (existing?.depositId && existing.depositId !== dep.id) {
+      await dp.cancelDigitalpediaDeposit(cfg, existing.depositId).catch(() => {});
+    } else if (payment.provider && payment.provider !== "digitalpedia") {
+      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
+      await cancelActiveGatewayQrForPayment(payment, "switched to digitalpedia");
+    }
 
     return { ok: true as const, qris: toClientDigitalpedia(stored), payUrl: "" };
   });

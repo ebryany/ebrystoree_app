@@ -313,6 +313,14 @@ export const reviewManualTopup = createServerFn({ method: "POST" })
           _reason: data.reason ?? null,
         });
         if (error) return { ok: false as const, error: rpcErrorMessage(error.message) };
+        if (data.decision === "approve") {
+          void import("./email-dispatch.server")
+            .then(({ dispatchEmails }) => dispatchEmails(5))
+            .catch(() => {});
+          void import("./wa-dispatch.server")
+            .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+            .catch(() => {});
+        }
         return { ok: true as const };
       },
     ),

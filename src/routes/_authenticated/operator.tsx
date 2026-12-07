@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Bell, ClipboardList, Compass, Home } from "lucide-react";
 
 import { AdminLoading } from "@/components/admin/admin-ui";
+import { AnnouncementPopup } from "@/components/ebry/announcement-popup";
 import { BottomNavigation, type BottomNavItem } from "@/components/ebry/bottom-nav";
 import { SecurityErrorView } from "@/components/security-error-page";
 import { SiteHeader } from "@/components/site-header";
@@ -112,6 +113,7 @@ function OperatorLayout() {
         <Outlet />
       </main>
       <BottomNavigation items={bottomNav} ariaLabel="Navigasi operator" />
+      <AnnouncementPopup />
     </div>
   );
 }

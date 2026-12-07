@@ -329,7 +329,7 @@ export const saveSmtpConfig = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Konfigurasi SMTP gagal disimpan." };
     }
 
-    await supabaseAdmin.rpc("write_audit_log", {
+    await ctx.supabase.rpc("write_audit_log", {
       _action: "settings.smtp_saved",
       _entity_type: "system_settings",
       _entity_id: undefined,
@@ -370,7 +370,7 @@ export const clearSmtpConfig = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("system_settings").delete().in("key", keys);
     if (error) return { ok: false as const, error: "Konfigurasi SMTP gagal dihapus." };
 
-    await supabaseAdmin.rpc("write_audit_log", {
+    await ctx.supabase.rpc("write_audit_log", {
       _action: "settings.smtp_cleared",
       _entity_type: "system_settings",
       _entity_id: undefined,

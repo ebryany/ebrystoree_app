@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 
 import {
+  AdminError,
   AdminLoading,
   AdminPageHeader,
   AdminTableEmptyRow,
@@ -201,6 +202,7 @@ function WhatsAppGatewaySettingsPage() {
       setStatusNote("Pengaturan WhatsApp Gateway berhasil diperbarui.");
       void qc.invalidateQueries({ queryKey: ["admin-whatsapp-gateway"] });
     },
+    onError: () => toast.error("Gagal menyimpan pengaturan WhatsApp Gateway."),
   });
 
   const sessionMut = useMutation({
@@ -220,6 +222,7 @@ function WhatsAppGatewaySettingsPage() {
       setStatusNote(res.message);
       void qc.invalidateQueries({ queryKey: ["admin-whatsapp-gateway"] });
     },
+    onError: () => toast.error("Gagal memproses aksi sesi WhatsApp."),
   });
 
   const testMut = useMutation({
@@ -233,6 +236,7 @@ function WhatsAppGatewaySettingsPage() {
       toast.success(res.message);
       setStatusNote(res.message);
     },
+    onError: () => toast.error("Gagal mengirim pesan uji coba WhatsApp."),
   });
 
   const resendMut = useMutation({
@@ -247,6 +251,7 @@ function WhatsAppGatewaySettingsPage() {
       setStatusNote(res.message);
       void qc.invalidateQueries({ queryKey: ["admin-whatsapp-gateway"] });
     },
+    onError: () => toast.error("Gagal mengirim ulang antrean WhatsApp."),
   });
 
   const previewDigitalMsg = useMemo(() => {
@@ -273,9 +278,35 @@ function WhatsAppGatewaySettingsPage() {
     });
   }, [tplDigital, sendCredentialsInWa]);
 
+  const refetchAdmin = () => {
+    void adminQ.refetch();
+  };
+
   if (adminQ.isPending) return <AdminLoading label="Memuat status WhatsApp Gateway (OpenWA)..." />;
+  if (adminQ.error) {
+    return (
+      <div className="space-y-3">
+        <AdminError message="Status WhatsApp Gateway gagal dimuat." />
+        <Button type="button" variant="outline" size="sm" onClick={refetchAdmin}>
+          <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
+          Muat ulang
+        </Button>
+      </div>
+    );
+  }
   const data = adminQ.data;
-  if (!data || data.forbidden) return <ForbiddenState />;
+  if (!data) {
+    return (
+      <div className="space-y-3">
+        <AdminError message="Data WhatsApp Gateway tidak tersedia." />
+        <Button type="button" variant="outline" size="sm" onClick={refetchAdmin}>
+          <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
+          Muat ulang
+        </Button>
+      </div>
+    );
+  }
+  if (data.forbidden) return <ForbiddenState />;
 
   const sessionStatus = data.session?.status ?? "disconnected";
   const badgeMeta = SESSION_BADGE[sessionStatus] ?? SESSION_BADGE.disconnected;
