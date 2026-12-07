@@ -9,6 +9,7 @@ import {
   type ServiceCardDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { getHotCache, setHotCache } from "../lib/hot-cache.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import {
@@ -112,6 +113,14 @@ export function catalogRoutes() {
   const app = new Hono<ApiAppEnv>();
 
   app.get("/home", async (c) => {
+    const cacheKey = "catalog:home";
+    const cached = getHotCache<Record<string, unknown>>(cacheKey);
+    if (cached) {
+      c.header("X-Cache", "HIT");
+      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+      return ok(c, cached);
+    }
+
     const sb = c.get("supabaseFactory").anon();
     const reader = c.get("supabaseFactory").admin() ?? sb;
     const [
@@ -231,7 +240,7 @@ export function catalogRoutes() {
       enrichProductCardsWithSupplierStock(sb, (bestSellersRes.data ?? []).map(mapProductCard)),
     ]);
 
-    return ok(c, {
+    const payload = {
       branding: {
         storeName: String(brandMap.get("store_name") ?? "Ebrystore"),
         logoUrl: resolvePublicMediaUrl(brandMap.get("site_logo_url")),
@@ -252,7 +261,11 @@ export function catalogRoutes() {
       bestSellers,
       featuredServices: (servicesRes.data ?? []).map(mapServiceCard),
       popularStores,
-    });
+    };
+    setHotCache(cacheKey, payload, 15_000);
+    c.header("X-Cache", "MISS");
+    c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+    return ok(c, payload);
   });
 
   app.get("/products", async (c) => {
@@ -260,6 +273,18 @@ export function catalogRoutes() {
     if (!parsed.success) return fail(c, "VALIDATION_ERROR", "Parameter filter tidak valid.", 400);
 
     const { q, category, sort, limit, cursor, official, discount } = parsed.data;
+    const cacheKey =
+      !q && !cursor
+        ? `catalog:products:${category ?? ""}:${official ?? ""}:${discount ?? ""}:${sort}:${limit}`
+        : null;
+    if (cacheKey) {
+      const cached = getHotCache<{ items: ProductCardDTO[]; nextCursor: string | null }>(cacheKey);
+      if (cached) {
+        c.header("X-Cache", "HIT");
+        c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+        return ok(c, cached.items, { nextCursor: cached.nextCursor });
+      }
+    }
     const sb = c.get("supabaseFactory").anon();
 
     let categoryId: string | null = null;
@@ -301,6 +326,11 @@ export function catalogRoutes() {
     const nextCursor = hasMore ? String(slice[slice.length - 1]?.created_at ?? "") : null;
 
     const enriched = await enrichProductCardsWithSupplierStock(sb, slice.map(mapProductCard));
+    if (cacheKey) {
+      setHotCache(cacheKey, { items: enriched, nextCursor }, 15_000);
+      c.header("X-Cache", "MISS");
+      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+    }
     return ok(c, enriched, { nextCursor });
   });
 
@@ -465,6 +495,15 @@ export function catalogRoutes() {
     const anonSb = c.get("supabaseFactory").anon();
     const reader = c.get("supabaseFactory").admin() ?? anonSb;
     const q = (c.req.query("q") ?? "").trim();
+    const cacheKey = !q ? "catalog:services:all" : null;
+    if (cacheKey) {
+      const cached = getHotCache<ServiceCardDTO[]>(cacheKey);
+      if (cached) {
+        c.header("X-Cache", "HIT");
+        c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+        return ok(c, cached);
+      }
+    }
     let query = reader
       .from("marketplace_services")
       .select(SERVICE_CARD_SELECT)
@@ -477,7 +516,13 @@ export function catalogRoutes() {
     if (q) query = query.ilike("name", `%${q}%`);
     const { data, error } = await query.limit(24);
     if (error) return fail(c, "SERVICES_LOAD_FAILED", error.message, 500);
-    return ok(c, (data ?? []).map(mapServiceCard));
+    const mapped = (data ?? []).map(mapServiceCard);
+    if (cacheKey) {
+      setHotCache(cacheKey, mapped, 15_000);
+      c.header("X-Cache", "MISS");
+      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+    }
+    return ok(c, mapped);
   });
 
   app.get("/services/:id", async (c) => {

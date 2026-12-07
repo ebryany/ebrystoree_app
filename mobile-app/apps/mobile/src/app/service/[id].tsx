@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import {
+  ArrowLeft,
   BadgeCheck,
   Ban,
   Briefcase,
@@ -26,10 +27,8 @@ import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
-import { SiteHeader } from "../../components/SiteHeader";
-import { SiteFooter } from "../../components/SiteFooter";
 import { openQuickCheckout } from "../../components/QuickCheckoutSheet";
-import { CardSkeleton, ErrorState } from "../../components/States";
+import { ErrorState, ListRowSkeleton } from "../../components/States";
 import { appAlert } from "../../components/FeedbackHost";
 
 function formatEtaDateId(days: number): string {
@@ -164,18 +163,49 @@ export default function ServiceDetailScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <SiteHeader />
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <View
+        style={{
+          height: 52,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          paddingHorizontal: 10,
+          backgroundColor: colors.terasCanvas,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.border,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          onPress={() => router.back()}
+          style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+        >
+          <ArrowLeft size={21} color={colors.foreground} />
+        </Pressable>
+        <Text
+          style={{
+            flex: 1,
+            textAlign: "center",
+            fontFamily: FONTS.bodyBold,
+            fontSize: 15.5,
+            color: colors.foreground,
+          }}
+          numberOfLines={1}
+        >
+          {s?.categoryName || "Detail Jasa"}
+        </Text>
+        <View style={{ width: 40, height: 40 }} />
+      </View>
 
       <ScrollView
         ref={scrollRef}
-        style={{ flex: 1, backgroundColor: colors.background }}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
+        contentContainerStyle={{ paddingBottom: 28 }}
       >
         {detailQ.isPending ? (
-          <View style={{ padding: SPACING.block }}>
-            <CardSkeleton rows={3} />
-          </View>
+          <ListRowSkeleton rows={4} />
         ) : detailQ.isError || !s ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState
@@ -186,26 +216,6 @@ export default function ServiceDetailScreen() {
         ) : (
           <>
             <View style={styles.container}>
-              {/* Breadcrumb */}
-              <View style={styles.breadcrumb}>
-                <Pressable onPress={() => router.push("/catalog?tab=services" as never)}>
-                  <Text style={[styles.crumbLink, { color: colors.mutedForeground }]}>
-                    Jasa seller
-                  </Text>
-                </Pressable>
-                <ChevronRight size={12} color={colors.mutedForeground} />
-                <Text style={[styles.crumbLink, { color: colors.mutedForeground }]}>
-                  {s.categoryName || "Layanan"}
-                </Text>
-                <ChevronRight size={12} color={colors.mutedForeground} />
-                <Text
-                  style={[styles.crumbCurrent, { color: colors.foreground }]}
-                  numberOfLines={1}
-                >
-                  {s.name}
-                </Text>
-              </View>
-
               {/* Galeri Persegi Berbingkai */}
               <View
                 style={[
@@ -708,8 +718,6 @@ export default function ServiceDetailScreen() {
                 </View>
               ) : null}
             </View>
-
-            <SiteFooter />
           </>
         )}
       </ScrollView>

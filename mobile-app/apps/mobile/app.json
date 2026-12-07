@@ -7,14 +7,17 @@
     "scheme": "ebrystore",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "id.my.ebrystore.mobile"
     },
     "android": {
       "package": "id.my.ebrystore.mobile",
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
-        "backgroundColor": "#003F42"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A0A0A"
       },
       "edgeToEdgeEnabled": true
     },
@@ -29,12 +32,24 @@
           "root": "./src/app"
         }
       ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/splash-icon-light.png",
+          "imageWidth": 132,
+          "dark": {
+            "backgroundColor": "#0A0A0A",
+            "image": "./assets/splash-icon.png"
+          }
+        }
+      ],
       "expo-secure-store",
       "expo-font",
       [
         "expo-notifications",
         {
-          "color": "#003F42"
+          "color": "#0A0A0A"
         }
       ]
     ],

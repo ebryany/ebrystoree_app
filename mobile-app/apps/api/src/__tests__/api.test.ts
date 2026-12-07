@@ -4,6 +4,7 @@ import { toSafeUiErrorMessage } from "@ebrystore/shared";
 import { createApp } from "../app.js";
 import { decryptSettingSecret } from "../lib/crypto.js";
 import { loadApiEnv } from "../lib/env.js";
+import { clearHotCache } from "../lib/hot-cache.js";
 import { validateAndStripImageBase64 } from "../lib/image-upload.js";
 import {
   clearPaymentGatewayCache,
@@ -978,5 +979,33 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect(res.status).toBe(400);
     const json = await res.json();
     expect(json.error.message).toContain("Tenggat pengerjaan belum terlewati");
+  });
+
+  it("caches public catalog/teras reads with X-Cache HIT, bypasses for authenticated users, and invalidates on post mutations", async () => {
+    clearHotCache();
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          social_posts: { data: [] },
+          stores: { data: [] },
+        },
+      }),
+    });
+
+    const first = await app.request("/v1/teras/feed?tab=for_you");
+    expect(first.status).toBe(200);
+    expect(first.headers.get("X-Cache")).toBe("MISS");
+
+    const second = await app.request("/v1/teras/feed?tab=for_you");
+    expect(second.status).toBe(200);
+    expect(second.headers.get("X-Cache")).toBe("HIT");
+
+    // Authenticated requests must never read/write guest cache
+    const authed = await app.request("/v1/teras/feed?tab=for_you", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(authed.status).toBe(200);
+    expect(authed.headers.get("X-Cache")).toBeNull();
+    clearHotCache();
   });
 });

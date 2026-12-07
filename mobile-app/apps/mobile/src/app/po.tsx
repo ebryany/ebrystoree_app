@@ -7,13 +7,11 @@ import { ArrowLeft } from "lucide-react-native";
 import { toSafeUiErrorMessage } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
-import { RADIUS, SPACING } from "../theme/tokens";
-import { SurfaceCard } from "../components/SurfaceCard";
-import { SiteHeader } from "../components/SiteHeader";
+import { FONTS, RADIUS, SPACING } from "../theme/tokens";
 import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 import { StatusPill } from "../components/StatusPill";
 import { Button } from "../components/Button";
-import { CardSkeleton, EmptyState } from "../components/States";
+import { EmptyState, ListRowSkeleton } from "../components/States";
 import { appAlert } from "../components/FeedbackHost";
 
 export default function PoCustomScreen() {
@@ -43,26 +41,45 @@ export default function PoCustomScreen() {
   });
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <SiteHeader variant="dashboard" />
-      <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
         <Pressable accessibilityLabel="Kembali" onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={20} color={colors.foreground} />
+          <ArrowLeft size={21} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.title, { color: colors.foreground }]}>PO Custom</Text>
+        <View style={styles.backBtn} />
       </View>
 
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-        <SurfaceCard style={{ gap: 12 }}>
-          <Text style={{ fontSize: 15.5, fontWeight: "700", color: colors.foreground }}>
-            Ajukan Permintaan PO Custom
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.section, { borderBottomColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+            Ajukan permintaan PO Custom
+          </Text>
+          <Text style={[styles.sectionSub, { color: colors.mutedForeground }]}>
+            Jelaskan spesifikasi produk atau jasa khusus yang Anda butuhkan di luar katalog.
           </Text>
           <TextInput
             value={title}
             onChangeText={setTitle}
             placeholder="Judul permintaan (min. 5 karakter)"
             placeholderTextColor={colors.mutedForeground}
-            style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground }]}
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.foreground,
+              },
+            ]}
           />
           <TextInput
             value={desc}
@@ -71,7 +88,14 @@ export default function PoCustomScreen() {
             numberOfLines={4}
             placeholder="Jelaskan kebutuhan Anda secara ringkas (min. 15 karakter)"
             placeholderTextColor={colors.mutedForeground}
-            style={[styles.textarea, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground }]}
+            style={[
+              styles.textarea,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.foreground,
+              },
+            ]}
           />
           <Button
             label="Kirim permintaan PO"
@@ -79,20 +103,40 @@ export default function PoCustomScreen() {
             loading={createMut.isPending}
             onPress={() => createMut.mutate()}
           />
-        </SurfaceCard>
+        </View>
+
+        <View style={styles.listHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+            Riwayat permintaan Anda
+          </Text>
+        </View>
 
         {poQ.isPending ? (
-          <CardSkeleton rows={2} />
+          <ListRowSkeleton rows={3} />
         ) : (poQ.data ?? []).length === 0 ? (
-          <EmptyState title="Belum ada PO Custom" />
+          <EmptyState
+            title="Belum ada PO Custom"
+            description="Permintaan khusus yang Anda kirim akan muncul di sini beserta status penawarannya."
+          />
         ) : (
           (poQ.data ?? []).map((item) => (
-            <SurfaceCard key={item.id} style={{ gap: 6 }}>
+            <View
+              key={item.id}
+              style={[styles.poRow, { borderBottomColor: colors.border }]}
+            >
               <StatusPill value={String(item.status ?? "pending")} kind="raw" />
-              <Text style={{ fontSize: 14.5, fontWeight: "700", color: colors.foreground }}>
+              <Text style={[styles.poTitle, { color: colors.foreground }]}>
                 {item.title}
               </Text>
-            </SurfaceCard>
+              {item.description ? (
+                <Text
+                  style={[styles.poDesc, { color: colors.mutedForeground }]}
+                  numberOfLines={2}
+                >
+                  {String(item.description)}
+                </Text>
+              ) : null}
+            </View>
           ))
         )}
       </ScrollView>
@@ -103,10 +147,53 @@ export default function PoCustomScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 10, borderBottomWidth: 1 },
+  header: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   backBtn: { width: SPACING.tapMin, height: SPACING.tapMin, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 17, fontWeight: "700" },
-  content: { padding: SPACING.block, gap: 14, paddingBottom: 32 },
-  input: { minHeight: SPACING.tapMin, borderWidth: 1, borderRadius: RADIUS.control, paddingHorizontal: 12, fontSize: 16 },
-  textarea: { minHeight: 100, borderWidth: 1, borderRadius: RADIUS.control, padding: 12, fontSize: 15, textAlignVertical: "top" },
+  title: { flex: 1, fontFamily: FONTS.displayBold, fontSize: 17, textAlign: "center" },
+  content: { paddingBottom: 32 },
+  section: {
+    paddingHorizontal: SPACING.block,
+    paddingVertical: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  listHeader: {
+    paddingHorizontal: SPACING.block,
+    paddingTop: 18,
+    paddingBottom: 6,
+  },
+  sectionTitle: { fontFamily: FONTS.displayBold, fontSize: 16, letterSpacing: -0.2 },
+  sectionSub: { fontFamily: FONTS.body, fontSize: 13, lineHeight: 19 },
+  input: {
+    minHeight: SPACING.tapMin,
+    borderWidth: 1,
+    borderRadius: RADIUS.control,
+    paddingHorizontal: 12,
+    fontFamily: FONTS.body,
+    fontSize: 15,
+  },
+  textarea: {
+    minHeight: 104,
+    borderWidth: 1,
+    borderRadius: RADIUS.control,
+    padding: 12,
+    fontFamily: FONTS.body,
+    fontSize: 14.5,
+    textAlignVertical: "top",
+  },
+  poRow: {
+    paddingHorizontal: SPACING.block,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+    alignItems: "flex-start",
+  },
+  poTitle: { fontFamily: FONTS.bodySemi, fontSize: 14.5, lineHeight: 20 },
+  poDesc: { fontFamily: FONTS.body, fontSize: 13, lineHeight: 18.5 },
 });

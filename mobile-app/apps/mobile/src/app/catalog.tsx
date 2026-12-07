@@ -21,7 +21,7 @@ import { TerasHeaderAndDrawer } from "../components/TerasHeaderAndDrawer";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { ProductCard } from "../components/ProductCard";
 import { ServiceCard } from "../components/ServiceCard";
-import { CardSkeleton, EmptyState, ErrorState } from "../components/States";
+import { EmptyState, ErrorState, ProductGridSkeleton } from "../components/States";
 
 type SortKey = "newest" | "popular" | "price_asc" | "price_desc";
 
@@ -387,7 +387,7 @@ export default function PublicCatalogScreen() {
           ListEmptyComponent={
             productsQ.isPending || servicesQ.isPending ? (
               <View style={{ paddingHorizontal: 16 }}>
-                <CardSkeleton rows={3} />
+                <ProductGridSkeleton count={6} />
               </View>
             ) : productsQ.isError || servicesQ.isError ? (
               <View style={{ paddingHorizontal: 16 }}>

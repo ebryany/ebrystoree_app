@@ -2,11 +2,9 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import { ChevronRight, ShieldCheck } from "lucide-react-native";
+import { ArrowLeft, ShieldCheck } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING } from "../theme/tokens";
-import { SiteHeader } from "../components/SiteHeader";
-import { SiteFooter } from "../components/SiteFooter";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { Button } from "../components/Button";
 
@@ -98,19 +96,27 @@ export default function HelpScreen() {
   const current = SECTIONS[section];
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <SiteHeader />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }}>
-        <View style={styles.container}>
-          {/* Breadcrumb */}
-          <View style={styles.breadcrumb}>
-            <Pressable onPress={() => router.push("/home" as never)}>
-              <Text style={[styles.crumbLink, { color: colors.mutedForeground }]}>Beranda</Text>
-            </Pressable>
-            <ChevronRight size={13} color={colors.mutedForeground} />
-            <Text style={[styles.crumbCurrent, { color: colors.foreground }]}>Bantuan</Text>
-          </View>
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(buyer)/teras"))}
+          style={styles.topBtn}
+        >
+          <ArrowLeft size={21} color={colors.foreground} />
+        </Pressable>
+        <Text style={[styles.topTitle, { color: colors.foreground }]}>Pusat Bantuan</Text>
+        <View style={styles.topBtn} />
+      </View>
 
+      <ScrollView style={{ flex: 1, backgroundColor: colors.terasCanvas }}>
+        <View style={styles.container}>
           <Text style={[styles.pageTitle, { color: colors.foreground }]}>{current.title}</Text>
           <Text style={[styles.lead, { color: colors.mutedForeground }]}>{current.lead}</Text>
 
@@ -197,8 +203,6 @@ export default function HelpScreen() {
             </View>
           </View>
         </View>
-
-        <SiteFooter />
       </ScrollView>
 
       <PublicBottomNav active="none" />
@@ -208,23 +212,35 @@ export default function HelpScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  topBar: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  topBtn: {
+    width: SPACING.tapMin,
+    height: SPACING.tapMin,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontFamily: FONTS.displayBold,
+    fontSize: 16.5,
+  },
   container: {
     paddingHorizontal: SPACING.block,
     paddingTop: 18,
     paddingBottom: 28,
     gap: 14,
   },
-  breadcrumb: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  crumbLink: { fontFamily: FONTS.body, fontSize: 12.5 },
-  crumbCurrent: { fontFamily: FONTS.bodyMedium, fontSize: 12.5 },
   pageTitle: {
     fontFamily: FONTS.displayBold,
-    fontSize: 28,
-    letterSpacing: -0.7,
+    fontSize: 24,
+    letterSpacing: -0.5,
   },
   lead: {
     fontFamily: FONTS.body,

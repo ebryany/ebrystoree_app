@@ -44,10 +44,10 @@ import { formatIDR, toSafeUiErrorMessage } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
 import { supabase } from "../services/supabase";
 import { revokeDevicePushToken } from "../services/push";
+import { clearQueryDiskCache } from "../services/queryCache";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
-import { SiteHeader } from "../components/SiteHeader";
 import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 import { SignInGate } from "../components/SignInGate";
 import { appAlert, showToast } from "../components/FeedbackHost";
@@ -219,6 +219,7 @@ export default function SettingsScreen() {
         style: "destructive",
         onPress: async () => {
           await revokeDevicePushToken();
+          await clearQueryDiskCache();
           await supabase.auth.signOut();
           clearSession();
           router.replace("/(auth)/login");
@@ -229,9 +230,29 @@ export default function SettingsScreen() {
 
   if (!userId) {
     return (
-      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-        <SiteHeader variant="dashboard" />
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+        <View
+          style={[
+            styles.subHeader,
+            { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Kembali"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(buyer)/teras"))}
+            style={[
+              styles.backCircle,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <ChevronLeft size={19} color={colors.foreground} />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.headerTitle, { color: colors.foreground }]}>Pengaturan</Text>
+          </View>
+        </View>
+        <View style={{ flex: 1, backgroundColor: colors.terasCanvas }}>
           <SignInGate
             icon={<UserRound size={26} color={colors.primary} />}
             title="Masuk untuk membuka pengaturan"
@@ -255,18 +276,16 @@ export default function SettingsScreen() {
   const metaHeader = activeEdit ? SECTION_META[activeEdit] : null;
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <SiteHeader variant="dashboard" />
-
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
       <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: colors.background }}
+        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         {/* Header Bar `< Pengaturan` */}
         <View
           style={[
             styles.subHeader,
-            { backgroundColor: colors.background, borderBottomColor: colors.border },
+            { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
           ]}
         >
           <Pressable

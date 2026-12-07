@@ -34,6 +34,7 @@ import {
 import { formatIDR } from "@ebrystore/shared";
 import { supabase } from "../services/supabase";
 import { revokeDevicePushToken } from "../services/push";
+import { clearQueryDiskCache } from "../services/queryCache";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { useCartStore } from "../store/cartStore";
@@ -100,6 +101,7 @@ export function TerasHeaderAndDrawer({
         onPress: async () => {
           setDrawerOpen(false);
           await revokeDevicePushToken();
+          await clearQueryDiskCache();
           await supabase.auth.signOut();
           clearSession();
           router.replace("/home" as never);

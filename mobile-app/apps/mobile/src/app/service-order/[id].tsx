@@ -30,10 +30,9 @@ import { apiRequest } from "../../services/api";
 import { supabase } from "../../services/supabase";
 import { useTheme } from "../../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
-import { SurfaceCard } from "../../components/SurfaceCard";
 import { StatusPill } from "../../components/StatusPill";
 import { Button } from "../../components/Button";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, ListRowSkeleton } from "../../components/States";
 import { appAlert } from "../../components/FeedbackHost";
 
 /**
@@ -190,12 +189,18 @@ export default function ServiceOrderDetailScreen() {
     order?.status !== "completed";
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
         <Pressable accessibilityLabel="Kembali" onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={20} color={colors.foreground} />
+          <ArrowLeft size={21} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>Pesanan Jasa</Text>
+        <View style={styles.backBtn} />
       </View>
 
       <ScrollView
@@ -204,17 +209,19 @@ export default function ServiceOrderDetailScreen() {
           <RefreshControl
             refreshing={detailQ.isRefetching}
             onRefresh={() => void detailQ.refetch()}
-            tintColor={colors.primary}
+            tintColor={colors.foreground}
           />
         }
       >
         {detailQ.isPending ? (
-          <CardSkeleton rows={3} />
+          <ListRowSkeleton rows={4} />
         ) : detailQ.isError || !order ? (
-          <ErrorState onRetry={() => void detailQ.refetch()} />
+          <View style={{ padding: SPACING.block }}>
+            <ErrorState onRetry={() => void detailQ.refetch()} />
+          </View>
         ) : (
           <>
-            <SurfaceCard style={{ gap: 10 }}>
+            <View style={[styles.section, { borderBottomColor: colors.border }]}>
               <View style={styles.topMetaRow}>
                 <StatusPill value={workState} kind="order" />
                 <Text style={[styles.orderNo, { color: colors.mutedForeground }]}>
@@ -226,7 +233,7 @@ export default function ServiceOrderDetailScreen() {
                 {contract?.marketplace_services?.name ?? "Pesanan Jasa Ebrystore"}
               </Text>
 
-              <Text style={[styles.totalText, TYPOGRAPHY.tabular, { color: colors.price }]}>
+              <Text style={[styles.totalText, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
                 {formatIDR(order.total_amount)}
               </Text>
 
@@ -267,22 +274,22 @@ export default function ServiceOrderDetailScreen() {
                   }
                 />
               ) : null}
-            </SurfaceCard>
+            </View>
 
             {/* Brief Pembeli */}
             {contract?.requirements ? (
-              <SurfaceCard style={{ gap: 6 }}>
+              <View style={[styles.section, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.secTitle, { color: colors.foreground }]}>
                   Brief Kebutuhan Anda
                 </Text>
                 <Text style={[styles.bodyText, { color: colors.mutedForeground }]}>
                   {String(contract.requirements)}
                 </Text>
-              </SurfaceCard>
+              </View>
             ) : null}
 
             {/* Daftar Kiriman Hasil Pekerjaan Seller */}
-            <SurfaceCard style={{ gap: 12 }}>
+            <View style={[styles.section, { borderBottomWidth: 0 }]}>
               <Text style={[styles.secTitle, { color: colors.foreground }]}>
                 Hasil Pekerjaan Seller ({deliveries.length})
               </Text>
@@ -408,7 +415,7 @@ export default function ServiceOrderDetailScreen() {
                   ) : null}
                 </View>
               ) : null}
-            </SurfaceCard>
+            </View>
           </>
         )}
       </ScrollView>
@@ -419,11 +426,10 @@ export default function ServiceOrderDetailScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: {
+    height: 52,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
     paddingHorizontal: 10,
-    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   backBtn: {
@@ -432,8 +438,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  headerTitle: { fontFamily: FONTS.displayBold, fontSize: 17 },
-  content: { padding: SPACING.block, gap: 14, paddingBottom: 32 },
+  headerTitle: { flex: 1, fontFamily: FONTS.displayBold, fontSize: 17, textAlign: "center" },
+  content: { paddingBottom: 32 },
+  section: {
+    paddingHorizontal: SPACING.block,
+    paddingVertical: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
   topMetaRow: {
     flexDirection: "row",
     alignItems: "center",

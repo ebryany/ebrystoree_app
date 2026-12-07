@@ -37,7 +37,7 @@ import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { TerasHeaderAndDrawer } from "../components/TerasHeaderAndDrawer";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { ProductCard } from "../components/ProductCard";
-import { CardSkeleton, EmptyState, ErrorState } from "../components/States";
+import { EmptyState, ErrorState, ProductGridSkeleton } from "../components/States";
 import { openTopupSheet } from "../components/TopupBottomSheet";
 import { openQuickCheckout } from "../components/QuickCheckoutSheet";
 
@@ -362,7 +362,7 @@ export default function PublicHomeScreen() {
 
           {homeQ.isPending ||
           (productTab !== "newest" && productTab !== "popular" && catProductsQ.isPending) ? (
-            <CardSkeleton rows={2} />
+            <ProductGridSkeleton count={4} />
           ) : homeQ.isError ? (
             <ErrorState title="Etalase belum dapat dimuat" onRetry={() => void homeQ.refetch()} />
           ) : productPairs.length === 0 ? (

@@ -8,9 +8,8 @@ import { ArrowLeft, CheckCheck } from "lucide-react-native";
 import type { NotificationItemDTO } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
-import { SPACING } from "../theme/tokens";
-import { CardSkeleton, EmptyState, ErrorState } from "../components/States";
-import { SiteHeader } from "../components/SiteHeader";
+import { FONTS, SPACING } from "../theme/tokens";
+import { EmptyState, ErrorState, ListRowSkeleton } from "../components/States";
 import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 
 export default function NotificationsScreen() {
@@ -43,58 +42,97 @@ export default function NotificationsScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <SiteHeader variant="dashboard" />
-      <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
         <Pressable accessibilityLabel="Kembali" onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={20} color={colors.foreground} />
+          <ArrowLeft size={21} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.title, { color: colors.foreground }]}>Notifikasi</Text>
         <Pressable
           accessibilityLabel="Tandai semua dibaca"
           onPress={() => readAllMut.mutate()}
+          disabled={readAllMut.isPending}
           style={styles.backBtn}
         >
-          <CheckCheck size={20} color={colors.primary} />
+          <CheckCheck size={20} color={colors.foreground} />
         </Pressable>
       </View>
 
       <FlashList
         data={notifQ.data ?? []}
-        estimatedItemSize={82}
+        estimatedItemSize={84}
         keyExtractor={(item) => item.id}
         refreshControl={
-          <RefreshControl refreshing={notifQ.isRefetching} onRefresh={() => void notifQ.refetch()} tintColor={colors.primary} />
+          <RefreshControl
+            refreshing={notifQ.isRefetching}
+            onRefresh={() => void notifQ.refetch()}
+            tintColor={colors.foreground}
+          />
         }
         renderItem={({ item }) => (
           <Pressable
             onPress={() => void handleOpen(item)}
-            style={[
+            style={({ pressed }) => [
               styles.row,
               {
-                backgroundColor: item.readAt ? colors.card : colors.surfaceSelected,
+                backgroundColor: pressed
+                  ? colors.surface
+                  : item.readAt
+                    ? colors.terasCanvas
+                    : colors.surface,
                 borderBottomColor: colors.border,
               },
             ]}
           >
-            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.foreground }}>
-              {item.title}
-            </Text>
-            <Text style={{ fontSize: 13, color: colors.mutedForeground, lineHeight: 18 }}>
+            <View style={styles.rowTitleLine}>
+              {!item.readAt ? (
+                <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />
+              ) : null}
+              <Text
+                style={{
+                  flex: 1,
+                  fontFamily: item.readAt ? FONTS.bodyMedium : FONTS.bodyBold,
+                  fontSize: 14,
+                  color: colors.foreground,
+                }}
+                numberOfLines={2}
+              >
+                {item.title}
+              </Text>
+            </View>
+            <Text
+              style={{
+                fontFamily: FONTS.body,
+                fontSize: 13,
+                color: colors.mutedForeground,
+                lineHeight: 19,
+                paddingLeft: item.readAt ? 0 : 14,
+              }}
+            >
               {item.body}
             </Text>
           </Pressable>
         )}
         ListEmptyComponent={
-          <View style={{ padding: SPACING.block }}>
-            {notifQ.isPending ? (
-              <CardSkeleton rows={3} />
-            ) : notifQ.isError ? (
-              <ErrorState onRetry={() => void notifQ.refetch()} />
-            ) : (
-              <EmptyState title="Semua pemberitahuan sudah dibaca" />
-            )}
-          </View>
+          notifQ.isPending ? (
+            <ListRowSkeleton rows={5} />
+          ) : (
+            <View style={{ padding: SPACING.block }}>
+              {notifQ.isError ? (
+                <ErrorState title="Notifikasi belum termuat" onRetry={() => void notifQ.refetch()} />
+              ) : (
+                <EmptyState
+                  title="Semua pemberitahuan sudah dibaca"
+                  description="Pembaruan pesanan, top-up saldo, dan interaksi Teras akan muncul di sini."
+                />
+              )}
+            </View>
+          )
         }
       />
       <ThreadsMobileDockStandalone active="none" />
@@ -105,13 +143,15 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: {
+    height: 52,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   backBtn: { width: SPACING.tapMin, height: SPACING.tapMin, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, fontSize: 17, fontWeight: "700" },
+  title: { flex: 1, fontFamily: FONTS.displayBold, fontSize: 17, textAlign: "center" },
   row: { paddingHorizontal: SPACING.block, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
+  rowTitleLine: { flexDirection: "row", alignItems: "center", gap: 8 },
+  unreadDot: { width: 6, height: 6, borderRadius: 3 },
 });

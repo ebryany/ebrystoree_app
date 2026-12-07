@@ -11,6 +11,7 @@ import { router } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import {
+  ArrowLeft,
   ArrowRight,
   Minus,
   Plus,
@@ -25,8 +26,6 @@ import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { useSessionStore } from "../store/sessionStore";
 import { useCartStore, type CartItem } from "../store/cartStore";
-import { SiteHeader } from "../components/SiteHeader";
-import { SiteFooter } from "../components/SiteFooter";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { openQuickCheckout } from "../components/QuickCheckoutSheet";
 import { openTopupSheet } from "../components/TopupBottomSheet";
@@ -168,55 +167,50 @@ export default function CartScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <SiteHeader />
-
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }}>
-        <View style={styles.container}>
-          {/* Breadcrumb */}
-          <View style={styles.breadcrumb}>
-            <Pressable onPress={() => router.push("/home" as never)}>
-              <Text style={[styles.crumbLink, { color: colors.mutedForeground }]}>Beranda</Text>
-            </Pressable>
-            <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>/</Text>
-            <Text style={[styles.crumbCurrent, { color: colors.foreground }]}>Keranjang</Text>
-          </View>
-
-          {/* Header Editorial */}
-          <View style={styles.headerBlock}>
-            <View style={styles.titleRow}>
-              <Text style={[styles.pageTitle, { color: colors.foreground }]}>
-                Keranjang belanja
-              </Text>
-              {items.length > 0 ? (
-                <Pressable
-                  onPress={() =>
-                    appAlert("Kosongkan keranjang?", "Semua item di keranjang akan dihapus.", [
-                      { text: "Batal", style: "cancel" },
-                      { text: "Kosongkan", style: "destructive", onPress: clearCart },
-                    ])
-                  }
-                >
-                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.destructive }}>
-                    Kosongkan
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-
-            <Text style={[styles.pageLead, { color: colors.mutedForeground }]}>
-              Produk digital yang Anda simpan. Harga dan ketersediaan diperiksa ulang dari server
-              saat pesanan dibuat.
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/home" as never))}
+          style={styles.topBtn}
+        >
+          <ArrowLeft size={21} color={colors.foreground} />
+        </Pressable>
+        <Text style={[styles.topTitle, { color: colors.foreground }]}>
+          {items.length > 0 ? `Keranjang (${totalUnits})` : "Keranjang"}
+        </Text>
+        {items.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Kosongkan keranjang"
+            onPress={() =>
+              appAlert("Kosongkan keranjang?", "Semua item di keranjang akan dihapus.", [
+                { text: "Batal", style: "cancel" },
+                { text: "Kosongkan", style: "destructive", onPress: clearCart },
+              ])
+            }
+            style={styles.topActionBtn}
+          >
+            <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.destructive }}>
+              Kosongkan
             </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.topBtn} />
+        )}
+      </View>
 
-            {items.length > 0 ? (
-              <Text style={[styles.savedCount, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
-                {totalUnits} item tersimpan
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={[styles.hairline, { backgroundColor: colors.border }]} />
+      <ScrollView style={{ flex: 1, backgroundColor: colors.terasCanvas }}>
+        <View style={styles.container}>
+          <Text style={[styles.pageLead, { color: colors.mutedForeground }]}>
+            Harga dan stok produk diperiksa ulang otomatis dari server saat pesanan dibuat.
+          </Text>
 
           {items.length === 0 ? (
             <View style={[styles.emptyBlock, { borderBottomColor: colors.border }]}>
@@ -498,8 +492,6 @@ export default function CartScreen() {
             </View>
           )}
         </View>
-
-        <SiteFooter />
       </ScrollView>
 
       <PublicBottomNav active="cart" />
@@ -509,44 +501,41 @@ export default function CartScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  topBar: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  topBtn: {
+    width: SPACING.tapMin,
+    height: SPACING.tapMin,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topActionBtn: {
+    minHeight: SPACING.tapMin,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontFamily: FONTS.displayBold,
+    fontSize: 16.5,
+  },
   container: {
     paddingHorizontal: SPACING.block,
-    paddingTop: 16,
-    paddingBottom: 24,
+    paddingTop: 14,
+    paddingBottom: 28,
     gap: 14,
-  },
-  breadcrumb: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  crumbLink: { fontFamily: FONTS.bodyMedium, fontSize: 12.5 },
-  crumbCurrent: { fontFamily: FONTS.bodyMedium, fontSize: 12.5 },
-  headerBlock: {
-    gap: 6,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  pageTitle: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 28,
-    letterSpacing: -0.7,
   },
   pageLead: {
     fontFamily: FONTS.body,
-    fontSize: 13.5,
-    lineHeight: 20,
-  },
-  savedCount: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12.5,
-    marginTop: 2,
-  },
-  hairline: {
-    height: StyleSheet.hairlineWidth,
+    fontSize: 13,
+    lineHeight: 19,
   },
   emptyBlock: {
     paddingVertical: 40,

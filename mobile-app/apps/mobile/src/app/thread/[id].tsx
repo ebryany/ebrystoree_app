@@ -23,7 +23,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { TerasPostCard } from "../../components/TerasPostCard";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, ThreadFeedSkeleton } from "../../components/States";
 import { appAlert, showToast } from "../../components/FeedbackHost";
 
 interface ThreadDetailResponse {
@@ -194,9 +194,7 @@ export default function ThreadDetailScreen() {
           }
         >
           {threadQ.isPending ? (
-            <View style={{ padding: SPACING.block }}>
-              <CardSkeleton rows={3} />
-            </View>
+            <ThreadFeedSkeleton count={2} />
           ) : threadQ.isError || !post ? (
             <View style={{ padding: SPACING.block }}>
               <ErrorState title="Utas tidak ditemukan" onRetry={() => void threadQ.refetch()} />

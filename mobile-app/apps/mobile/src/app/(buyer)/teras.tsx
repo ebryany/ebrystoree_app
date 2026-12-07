@@ -38,7 +38,7 @@ import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, ThreadFeedSkeleton } from "../../components/States";
 import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { TerasPostCard } from "../../components/TerasPostCard";
 import { openQuickCheckout } from "../../components/QuickCheckoutSheet";
@@ -339,7 +339,10 @@ export default function TerasScreen() {
   }, [feedQ]);
 
   const handleDisplayName =
-    bootstrap?.user.handle || bootstrap?.user.fullName || "teras_user";
+    bootstrap?.user.handle ||
+    bootstrap?.user.fullName ||
+    bootstrap?.user.email?.split("@")[0] ||
+    "Teras";
 
   const renderFeedItem = useCallback(
     ({ item, index }: { item: TerasPostDTO; index: number }) => (
@@ -1042,22 +1045,23 @@ export default function TerasScreen() {
         }
         renderItem={renderFeedItem}
         ListEmptyComponent={
-          <View style={{ padding: 20 }}>
-            {feedQ.isPending ? (
-              <CardSkeleton rows={3} />
-            ) : feedQ.isError ? (
-              <ErrorState
-                title="Linimasa Teras belum termuat"
-                onRetry={() => void feedQ.refetch()}
-              />
-            ) : tab === "following" && !userId ? (
-              <EmptyState
-                title="Masuk untuk melihat akun yang diikuti"
-                description="Ikuti toko dan kreator favorit Anda agar pembaruan mereka terkumpul di tab ini."
-                actionLabel="Masuk ke Akun"
-                onAction={() => router.push("/(auth)/login")}
-              />
-            ) : (
+          feedQ.isPending ? (
+            <ThreadFeedSkeleton count={4} />
+          ) : (
+            <View style={{ padding: 20 }}>
+              {feedQ.isError ? (
+                <ErrorState
+                  title="Linimasa Teras belum termuat"
+                  onRetry={() => void feedQ.refetch()}
+                />
+              ) : tab === "following" && !userId ? (
+                <EmptyState
+                  title="Masuk untuk melihat akun yang diikuti"
+                  description="Ikuti toko dan kreator favorit Anda agar pembaruan mereka terkumpul di tab ini."
+                  actionLabel="Masuk ke Akun"
+                  onAction={() => router.push("/(auth)/login")}
+                />
+              ) : (
               <EmptyState
                 title={
                   tab === "reels"
@@ -1076,8 +1080,9 @@ export default function TerasScreen() {
                 actionLabel={tab === "bounty" ? "Buat permintaan #dicari" : "Tulis utas pertama"}
                 onAction={() => openCompose(tab === "bounty" ? "bounty" : "default")}
               />
-            )}
-          </View>
+              )}
+            </View>
+          )
         }
       />
     </SafeAreaView>

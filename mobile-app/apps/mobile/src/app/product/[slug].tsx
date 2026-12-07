@@ -325,30 +325,6 @@ export default function ProductDetailScreen() {
         ) : (
           <>
             <View style={styles.container}>
-              {/* Breadcrumb */}
-              <View style={styles.breadcrumb}>
-                <Pressable onPress={() => router.push("/catalog?tab=products" as never)}>
-                  <Text style={[styles.crumbLink, { color: colors.mutedForeground }]}>
-                    Produk digital
-                  </Text>
-                </Pressable>
-                {p.categoryName && p.categoryName !== "Produk digital" ? (
-                  <>
-                    <ChevronRight size={12} color={colors.mutedForeground} />
-                    <Text style={[styles.crumbLink, { color: colors.mutedForeground }]}>
-                      {p.categoryName}
-                    </Text>
-                  </>
-                ) : null}
-                <ChevronRight size={12} color={colors.mutedForeground} />
-                <Text
-                  style={[styles.crumbCurrent, { color: colors.foreground }]}
-                  numberOfLines={1}
-                >
-                  {p.name}
-                </Text>
-              </View>
-
               {/* Galeri Persegi Berbingkai */}
               <View
                 style={[

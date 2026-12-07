@@ -39,20 +39,32 @@ export async function apiRequest<T>(
     }
   }
 
+  const timeoutCtrl = new AbortController();
+  const timeoutId = setTimeout(() => timeoutCtrl.abort(), 12_000);
+  if (options?.signal) {
+    if (options.signal.aborted) {
+      timeoutCtrl.abort();
+    } else {
+      options.signal.addEventListener("abort", () => timeoutCtrl.abort(), { once: true });
+    }
+  }
+
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method: options?.method ?? "GET",
       headers,
       body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: options?.signal,
+      signal: timeoutCtrl.signal,
     });
   } catch {
     throw new ApiClientError(
       "NETWORK_ERROR",
-      "Tidak dapat terhubung ke server API Ebrystore. Pastikan koneksi atau server API aktif.",
+      "Tidak dapat terhubung ke server Ebrystore. Periksa koneksi internet Anda lalu coba lagi.",
       0,
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   let payload: ApiResponse<T> | null = null;

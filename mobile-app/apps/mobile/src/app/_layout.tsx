@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import {
   BricolageGrotesque_600SemiBold,
@@ -24,6 +25,11 @@ import type { UserBootstrapDTO } from "@ebrystore/shared";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { supabase } from "../services/supabase";
 import { apiRequest } from "../services/api";
+import {
+  clearQueryDiskCache,
+  hydrateQueryDiskCache,
+  scheduleSaveQueryDiskCache,
+} from "../services/queryCache";
 import { useUserRealtimeBadges } from "../services/realtime";
 import { usePushNotifications } from "../services/push";
 import { useSessionStore } from "../store/sessionStore";
@@ -31,22 +37,59 @@ import { QuickCheckoutSheetHost } from "../components/QuickCheckoutSheet";
 import { TopupBottomSheetHost } from "../components/TopupBottomSheet";
 import { FeedbackHost } from "../components/FeedbackHost";
 
-function SessionBridge() {
+if (Platform.OS !== "web") {
+  void SplashScreen.preventAutoHideAsync().catch(() => {});
+  SplashScreen.setOptions({ duration: 240, fade: true });
+}
+
+function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
+  const queryClient = useQueryClient();
   const userId = useSessionStore((s) => s.userId);
   const setAuth = useSessionStore((s) => s.setAuth);
   const setBootstrap = useSessionStore((s) => s.setBootstrap);
 
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      setAuth(data.session?.user?.id ?? null);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuth(session?.user?.id ?? null);
+    let active = true;
+    void supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
+        if (!active) return;
+        const uid = data.session?.user?.id ?? null;
+        setAuth(uid);
+        await hydrateQueryDiskCache(queryClient, uid);
+        if (uid) {
+          const cachedBoot = queryClient.getQueryData<UserBootstrapDTO>(["bootstrap", uid]);
+          if (cachedBoot) setBootstrap(cachedBoot);
+        }
+      })
+      .finally(() => {
+        if (active) onHydrated();
+      });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUid = session?.user?.id ?? null;
+      setAuth(nextUid);
+      if (event === "SIGNED_OUT" || !nextUid) {
+        setBootstrap(null);
+        queryClient.removeQueries({ queryKey: ["bootstrap"] });
+        queryClient.removeQueries({ queryKey: ["buyer-orders"] });
+        void clearQueryDiskCache();
+      }
     });
     return () => {
+      active = false;
       sub.subscription.unsubscribe();
     };
-  }, [setAuth]);
+  }, [setAuth, setBootstrap, queryClient, onHydrated]);
+
+  useEffect(() => {
+    const unsub = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.query.state.status === "success") {
+        scheduleSaveQueryDiskCache(queryClient, userId);
+      }
+    });
+    return () => unsub();
+  }, [queryClient, userId]);
 
   const bootQ = useQuery({
     queryKey: ["bootstrap", userId],
@@ -65,18 +108,30 @@ function SessionBridge() {
   return null;
 }
 
-function RootNavigator() {
+function RootNavigator({
+  appReady,
+  onHydrated,
+}: {
+  appReady: boolean;
+  onHydrated: () => void;
+}) {
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const isWideWebPreview = Platform.OS === "web" && width > 500;
 
+  useEffect(() => {
+    if (!appReady || Platform.OS === "web") return;
+    void SplashScreen.hideAsync().catch(() => {});
+  }, [appReady]);
+
   const stackNode = (
     <>
       <StatusBar style={isDark ? "light" : "dark"} />
-      <SessionBridge />
+      <SessionBridge onHydrated={onHydrated} />
       <Stack
         screenOptions={{
           headerShown: false,
+          animation: Platform.OS === "android" ? "fade_from_bottom" : "default",
           contentStyle: { backgroundColor: colors.background },
         }}
       >
@@ -124,8 +179,6 @@ function RootNavigator() {
     return stackNode;
   }
 
-  // Saat dibuka lewat browser desktop (mis. localhost:8081 tanpa DevTools F12),
-  // bingkai aplikasi di lebar ponsel native 430px agar proporsi identik APK Android/iOS.
   return (
     <View
       style={[
@@ -149,7 +202,7 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     BricolageGrotesque_600SemiBold,
     BricolageGrotesque_700Bold,
     BricolageGrotesque_800ExtraBold,
@@ -161,22 +214,31 @@ export default function RootLayout() {
     JetBrainsMono_600SemiBold,
   });
 
+  const [sessionHydrated, setSessionHydrated] = useState(false);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: 1, staleTime: 20_000 },
+          queries: {
+            retry: 1,
+            staleTime: 25_000,
+            gcTime: 1000 * 60 * 30,
+          },
         },
       }),
   );
 
-  void fontsLoaded;
+  const appReady = (fontsLoaded || Boolean(fontError)) && sessionHydrated;
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <RootNavigator />
+          <RootNavigator
+            appReady={appReady}
+            onHydrated={() => setSessionHydrated(true)}
+          />
         </ThemeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

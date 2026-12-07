@@ -17,6 +17,7 @@ import {
   type TerasReplyPreviewAuthorDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { getHotCache, invalidateHotCacheByPrefix, setHotCache } from "../lib/hot-cache.js";
 import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
@@ -384,6 +385,22 @@ export function terasRoutes() {
     const cursor = c.req.query("cursor");
     const limit = Math.min(30, Math.max(1, Number(c.req.query("limit") ?? 15) || 15));
 
+    const guestCacheKey =
+      !userId && !q && !tag && !cursor && tab !== "following"
+        ? `teras:feed:${tab}:${limit}`
+        : null;
+    if (guestCacheKey) {
+      const cached = getHotCache<{ items: TerasPostDTO[]; nextCursor: string | null }>(
+        guestCacheKey,
+      );
+      if (cached) {
+        c.header("X-Cache", "HIT");
+        c.header("Vary", "Authorization");
+        c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+        return ok(c, cached.items, { nextCursor: cached.nextCursor });
+      }
+    }
+
     let followingIds: string[] | null = null;
     if (tab === "following") {
       if (!userId) return ok(c, [] as TerasPostDTO[], { nextCursor: null });
@@ -424,6 +441,12 @@ export function terasRoutes() {
     const items = await hydratePosts(reader, sb, slice, userId);
 
     const nextCursor = hasMore ? String(slice[slice.length - 1]?.created_at ?? "") : null;
+    if (guestCacheKey) {
+      setHotCache(guestCacheKey, { items, nextCursor }, 15_000);
+      c.header("X-Cache", "MISS");
+      c.header("Vary", "Authorization");
+      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+    }
     return ok(c, items, { nextCursor });
   });
 
@@ -431,6 +454,15 @@ export function terasRoutes() {
     const sb = c.get("sb");
     const reader = c.get("supabaseFactory").admin() ?? sb;
     const viewerId = c.get("userId") as string | undefined;
+    const guestNotesKey = !viewerId ? "teras:notes:guest" : null;
+    if (guestNotesKey) {
+      const cached = getHotCache<TerasNoteDTO[]>(guestNotesKey);
+      if (cached) {
+        c.header("X-Cache", "HIT");
+        c.header("Vary", "Authorization");
+        return ok(c, cached);
+      }
+    }
     const nowIso = new Date().toISOString();
 
     const { data, error } = await reader
@@ -467,6 +499,11 @@ export function terasRoutes() {
 
     // Pastikan catatan milik pengguna selalu di urutan pertama jika aktif
     mapped.sort((a, b) => Number(Boolean(b.isMine)) - Number(Boolean(a.isMine)));
+    if (guestNotesKey) {
+      setHotCache(guestNotesKey, mapped, 15_000);
+      c.header("X-Cache", "MISS");
+      c.header("Vary", "Authorization");
+    }
     return ok(c, mapped);
   });
 
@@ -773,6 +810,7 @@ export function terasRoutes() {
     if (error) {
       return fail(c, "NOTE_CREATE_FAILED", error, 400, "Catatan 24 jam gagal disimpan.");
     }
+    invalidateHotCacheByPrefix("teras:notes:");
     return ok(
       c,
       {
@@ -792,6 +830,7 @@ export function terasRoutes() {
     const userId = c.get("userId");
     const { error } = await writer.from("social_notes").delete().eq("user_id", userId);
     if (error) return fail(c, "NOTE_DELETE_FAILED", error, 400, "Catatan gagal dihapus.");
+    invalidateHotCacheByPrefix("teras:notes:");
     return ok(c, { deleted: true });
   });
 
@@ -944,6 +983,7 @@ export function terasRoutes() {
       return fail(c, "POST_CREATE_FAILED", error, 400, "Gagal menerbitkan utas. Coba lagi.");
     }
     const hydrated = data ? await hydratePosts(writer, sb, [data], userId, false) : [];
+    invalidateHotCacheByPrefix("teras:feed:");
     return ok(
       c,
       {
@@ -991,6 +1031,7 @@ export function terasRoutes() {
       .maybeSingle();
 
     if (error) return fail(c, "POST_UPDATE_FAILED", "Utas gagal diperbarui.", 400);
+    invalidateHotCacheByPrefix("teras:feed:");
     return ok(c, data ?? { id, body: body.data.body });
   });
 
@@ -1118,6 +1159,7 @@ export function terasRoutes() {
       .eq("id", id)
       .eq("author_id", userId);
     if (error) return fail(c, "POST_DELETE_FAILED", "Utas gagal dihapus.", 400);
+    invalidateHotCacheByPrefix("teras:feed:");
     return ok(c, { deleted: true });
   });
 
