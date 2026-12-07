@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Perbaikan Responsivitas Mobile & Overflow Horizontal Dashboard Teras (`Simpan utas` / Action Bar)
+
+- **Reflow Baris Aksi Kartu Utas 360px & Pemadatan Tombol Hype ([thread-card.tsx](src/components/threads/thread-card.tsx), [teras-community-widgets.tsx](src/components/threads/teras-community-widgets.tsx), [teras-reaction-wheel.tsx](src/components/threads/teras-reaction-wheel.tsx))**:
+  - Memperbaiki melubernya tombol **Simpan utas** (`Bookmark`) keluar dari tepi kanan kolom utas di layar ponsel (`360px`–`412px`) akibat baris 8 tombol aksi tanpa `flex-wrap` dan teks `"Hype"` penuh di mobile yang memicu *scroll* horizontal seluruh halaman (`scrollWidth > innerWidth`).
+  - Memadatkan proporsi kontrol baris aksi pada `< sm` (`h-8 min-w-7 px-1 gap-x-0.5`, ikon `17px–17.5px`), menyembunyikan label teks `"Hype"` saat `count === 0` di mobile (`hidden sm:inline`, seragam dengan `"Traktir"`), membatasi lebar baris ke `max-w-[calc(100%+0.25rem)]` dengan `flex-wrap`, serta menjangkar pop-up `.teras-reaction-wheel` (`-left-8 max-w-[calc(100vw-1.5rem)]`) agar tetap berada di dalam viewport kiri/kanan.
+- **Isolasi `overflow-x-clip` & Pencegahan Scroll Chaining Horizontal ([dashboard.tsx](src/routes/_authenticated/dashboard.tsx), [threads-feed.tsx](src/components/threads/threads-feed.tsx), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [teras-notes-strip.tsx](src/components/threads/teras-notes-strip.tsx), [teras-active-strip.tsx](src/components/threads/teras-active-strip.tsx), [dashboard.thread.$id.tsx](src/routes/_authenticated/dashboard.thread.$id.tsx), [teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
+  - Menambahkan `overflow-x-clip` pada `<article>` `ThreadCard` serta root `DashboardLayout` (tanpa menciptakan *scroll container* sehingga `position: sticky` pada `SiteHeader`, `.teras-sticky-shell`, dan header detail utas tetap bekerja penuh), melengkapi `min-w-0 max-w-full` pada rantai flex/strip Teras, serta menambahkan `overscroll-x-contain` pada seluruh bilah tab dan *carousel* foto utas.
+- **Verifikasi lokal & produksi (7 Des 2026)**:
+  - ESLint `--quiet`: `0` error; TypeScript (`tsc --noEmit`): `0` error; Vitest `teras-superapp-ux.test.ts`, `social-threads.test.ts`, `e2e-marketplace-rekber-notif-admin.test.ts`: `49/49` tes lulus; Build produksi Nitro (`NITRO_PRESET='node-server' npm run build`): lulus; rilis VPS `43.156.83.235` (`ebrystore-20261207-13`).
+
 ### Notifikasi Interaktif Pembatalan Pesanan (`order.cancelled`) pada WhatsApp Gateway OpenWA
 
 - **Migrasi Skema V3 & Single-Pass Template Substitution ([20261207210000_whatsapp_gateway_order_cancelled_event.sql](supabase/migrations/20261207210000_whatsapp_gateway_order_cancelled_event.sql), [whatsapp-openwa.shared.ts](src/lib/whatsapp-openwa.shared.ts))**:

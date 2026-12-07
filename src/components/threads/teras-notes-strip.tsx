@@ -153,11 +153,11 @@ export function TerasNotesStrip({
   return (
     <section
       aria-label="Catatan Teras 24 jam"
-      className="border-b border-border/55 bg-background/60"
+      className="min-w-0 max-w-full border-b border-border/55 bg-background/60"
     >
       <div
         className={cn(
-          "flex items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3.5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden",
+          "flex min-w-0 max-w-full items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3.5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden",
           showRailFade && "teras-avatar-rail",
         )}
       >

@@ -46,18 +46,22 @@ export function ThreadHypeButton({
       }
       title={hyped ? "Sudah diberi Hype" : "Dorong utas (maks 3x Hype per minggu)"}
       className={cn(
-        "ios-press inline-flex h-9 items-center justify-center gap-1 rounded-full px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+        "ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[12.5px]",
         hyped
           ? "bg-foreground/[0.08] font-semibold text-foreground dark:bg-white/[0.12]"
           : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
       )}
     >
       <ArrowBigUp
-        className={cn("size-[19px]", hyped && "fill-current")}
+        className={cn("size-[17.5px] shrink-0 sm:size-[19px]", hyped && "fill-current")}
         strokeWidth={1.8}
         aria-hidden="true"
       />
-      <span className="tabular-nums">{count > 0 ? formatCompactCount(count) : "Hype"}</span>
+      {count > 0 ? (
+        <span className="tabular-nums">{formatCompactCount(count)}</span>
+      ) : (
+        <span className="hidden sm:inline">Hype</span>
+      )}
     </button>
   );
 }
@@ -182,7 +186,7 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
       aria-labelledby={compact ? "teras-starter-packs-mobile" : "teras-starter-packs-desktop"}
       className={cn(
         compact
-          ? "border-b border-border/50 py-3.5 xl:hidden"
+          ? "min-w-0 max-w-full border-b border-border/50 py-3.5 xl:hidden"
           : "teras-ios-glass-card overflow-hidden",
       )}
     >
@@ -205,7 +209,7 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
       <div
         className={cn(
           compact
-            ? "flex gap-2.5 overflow-x-auto overscroll-x-contain px-4 sm:px-5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            ? "flex min-w-0 max-w-full gap-2.5 overflow-x-auto overscroll-x-contain px-4 sm:px-5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             : "divide-y divide-border/45",
         )}
       >

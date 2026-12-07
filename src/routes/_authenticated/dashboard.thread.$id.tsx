@@ -466,8 +466,8 @@ function ThreadDetailPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[660px] lg:mx-0">
-      <div className="threads-stage-column min-h-[calc(100dvh-5rem)] overflow-hidden sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
+    <div className="mx-auto w-full min-w-0 max-w-[660px] lg:mx-0">
+      <div className="threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
         <header className="teras-ios-glass-bar sticky top-[56px] z-20 flex items-center justify-between gap-3 px-4 py-3 sm:rounded-t-[24px] sm:px-5">
           <div className="flex items-center gap-3">
             <Link

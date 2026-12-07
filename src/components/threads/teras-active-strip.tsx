@@ -26,12 +26,12 @@ export function TerasActiveStrip({
   return (
     <section
       aria-label="Saran kreator dan toko untuk diikuti"
-      className="border-b border-border/45 py-3.5 xl:hidden"
+      className="min-w-0 max-w-full border-b border-border/45 py-3.5 xl:hidden"
     >
       <div className="mb-2.5 flex items-center justify-between px-4 sm:px-5">
         <h2 className="text-[13px] font-semibold text-muted-foreground">Saran untuk diikuti</h2>
       </div>
-      <div className="teras-avatar-rail flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-4 pr-8 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="teras-avatar-rail flex min-w-0 max-w-full items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-4 pr-8 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {creators.map((creator) => {
           const label = creator.verifiedStore?.name ?? creator.displayName;
           const hasTier = Boolean(creator.verificationTier && creator.verificationTier !== "none");

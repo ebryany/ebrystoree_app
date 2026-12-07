@@ -76,18 +76,22 @@ export function ThreadReactionWheelTrigger({
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
         className={cn(
-          "ios-press inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+          "ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[13px]",
           activeMeta
             ? "bg-foreground/[0.06] font-medium text-foreground dark:bg-white/[0.09]"
             : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
         )}
       >
         {activeMeta ? (
-          <span className="text-[16px] leading-none" aria-hidden="true">
+          <span className="text-[15.5px] leading-none sm:text-[16px]" aria-hidden="true">
             {activeMeta.emoji}
           </span>
         ) : (
-          <SmilePlus className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          <SmilePlus
+            className="size-[17px] shrink-0 sm:size-[18px]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
         )}
         {total > 0 ? <span className="tabular-nums">{formatCompactCount(total)}</span> : null}
       </button>
@@ -96,7 +100,7 @@ export function ThreadReactionWheelTrigger({
         <div
           role="toolbar"
           aria-label="Pilih reaksi emoji"
-          className="teras-reaction-wheel absolute bottom-full left-1/2 z-30 mb-2 flex -translate-x-1/2 items-center gap-0.5 p-1"
+          className="teras-reaction-wheel absolute bottom-full -left-8 z-30 mb-2 flex max-w-[calc(100vw-1.5rem)] items-center gap-0.5 p-1 sm:left-1/2 sm:-translate-x-1/2"
         >
           {THREAD_REACTIONS.map((item) => {
             const selected = activeKey === item.key;

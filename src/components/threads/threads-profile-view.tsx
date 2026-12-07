@@ -811,7 +811,7 @@ export function ThreadsProfileView({
             role="tablist"
             aria-label="Tab profil Teras"
             onKeyDown={handleProfileTabKeyDown}
-            className="flex flex-nowrap items-stretch overflow-x-auto [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-w-0 max-w-full flex-nowrap items-stretch overflow-x-auto overscroll-x-contain [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {tabs.map((t) => {
               const active = tab === t.id;

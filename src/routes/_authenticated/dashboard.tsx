@@ -91,14 +91,14 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-white md:bg-[#fafafa] dark:bg-[#0a0a0a] md:dark:bg-[#050505]">
+    <div className="flex min-h-dvh w-full max-w-full flex-col overflow-x-clip bg-white md:bg-[#fafafa] dark:bg-[#0a0a0a] md:dark:bg-[#050505]">
       <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
       {/* Bilah navigasi bergaya iPadOS untuk tablet (md..lg) */}
       <div className="ios-glass-bar sticky top-[56px] z-30 hidden border-b border-border/80 md:block lg:hidden">
         <nav
           aria-label="Menu akun"
-          className="mx-auto flex h-13 w-full max-w-6xl items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mx-auto flex h-13 w-full max-w-6xl items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => (
             <Link
@@ -122,7 +122,7 @@ function DashboardLayout() {
       </div>
 
       {/* Unified Desktop Sidebar Rail dengan rangka terkunci 100% identik di semua rute /dashboard/* */}
-      <div className="mx-auto flex w-full max-w-[1340px] flex-1 items-start pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-8 lg:px-7 lg:pt-5">
+      <div className="mx-auto flex w-full min-w-0 max-w-[1340px] flex-1 items-start pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-8 lg:px-7 lg:pt-5">
         <ThreadsDesktopRail
           unread={unread}
           unreadOrders={unreadOrders}
@@ -136,10 +136,10 @@ function DashboardLayout() {
           <div
             className={
               isThreadsSurface
-                ? "w-full"
+                ? "min-w-0 w-full"
                 : isChatSurface
-                  ? "w-full px-0 md:px-4 md:pt-3 lg:px-0 lg:pt-0"
-                  : "mx-auto w-full max-w-5xl px-4 pt-3 lg:mx-0 lg:px-0 lg:pt-0"
+                  ? "min-w-0 w-full px-0 md:px-4 md:pt-3 lg:px-0 lg:pt-0"
+                  : "mx-auto min-w-0 w-full max-w-5xl px-4 pt-3 lg:mx-0 lg:px-0 lg:pt-0"
             }
           >
             {needsThreadsOnline && user ? (

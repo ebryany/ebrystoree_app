@@ -344,4 +344,49 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       expect(src).not.toContain("\u2014");
     }
   });
+
+  it("prevents mobile horizontal viewport shift and clipping when interacting with Simpan utas and Teras strips", () => {
+    const communityWidgetsSrc = readFileSync(
+      "src/components/threads/teras-community-widgets.tsx",
+      "utf8",
+    );
+    const reactionWheelSrc = readFileSync(
+      "src/components/threads/teras-reaction-wheel.tsx",
+      "utf8",
+    );
+    const threadDetailSrc = readFileSync(
+      "src/routes/_authenticated/dashboard.thread.$id.tsx",
+      "utf8",
+    );
+
+    // ThreadCard clips horizontal card bleed safely without breaking sticky ancestors, and wraps/compacts action bar on mobile
+    expect(cardSrc).toContain("min-w-0 max-w-full overflow-x-clip");
+    expect(cardSrc).toContain(
+      "-ml-1 mt-1.5 flex max-w-[calc(100%+0.25rem)] flex-wrap items-center gap-x-0.5 gap-y-1",
+    );
+    expect(cardSrc).toContain("overscroll-x-contain pb-1 snap-x snap-mandatory");
+
+    // ThreadHypeButton hides "Hype" label on narrow mobile screens (< sm) when count is 0, matching "Traktir"
+    expect(communityWidgetsSrc).toContain('<span className="hidden sm:inline">Hype</span>');
+
+    // Floating reaction wheel stays inside mobile left/right viewport edges
+    expect(reactionWheelSrc).toContain(
+      "-left-8 z-30 mb-2 flex max-w-[calc(100vw-1.5rem)] items-center gap-0.5 p-1 sm:left-1/2 sm:-translate-x-1/2",
+    );
+
+    // Stage columns, DashboardLayout root, & horizontal tab/account scrollers contain overscroll without breaking position: sticky headers
+    expect(dashboardLayoutSrc).toContain("w-full max-w-full flex-col overflow-x-clip");
+    expect(feedSrc).toContain(
+      "threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full",
+    );
+    expect(feedSrc).toContain("overflow-x-auto overscroll-x-contain [scroll-snap-type:inline_proximity]");
+    expect(profileViewSrc).toContain(
+      "min-w-0 max-w-full flex-nowrap items-stretch overflow-x-auto overscroll-x-contain",
+    );
+    expect(dashboardLayoutSrc).toContain('isThreadsSurface\n                ? "min-w-0 w-full"');
+    expect(threadDetailSrc).toContain(
+      "threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full",
+    );
+    expect(threadDetailSrc).not.toContain("threads-stage-column min-h-[calc(100dvh-5rem)] overflow-hidden");
+  });
 });

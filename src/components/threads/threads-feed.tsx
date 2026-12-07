@@ -829,7 +829,7 @@ export function ThreadsFeedView() {
   }
 
   return (
-    <div className="flex w-full items-start justify-center gap-7 lg:justify-start lg:gap-8">
+    <div className="flex w-full min-w-0 items-start justify-center gap-7 lg:justify-start lg:gap-8">
       {/* Kolom Editorial Utama Teras: rata kiri sejajar dengan seluruh section /dashboard/* */}
       <div
         className="w-full min-w-0 flex-1 max-w-[660px]"
@@ -865,7 +865,7 @@ export function ThreadsFeedView() {
           </div>
         ) : null}
 
-        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
+        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
           {/* State-aware sticky header editorial: tab monokrom flush ala Threads */}
           <div ref={stickyHeaderRef} className="teras-sticky-shell sm:rounded-t-[24px]">
             <header className="teras-sticky-surface flex h-11 items-stretch justify-between gap-1 px-1 sm:h-[52px] sm:rounded-t-[24px] sm:px-4">
@@ -873,7 +873,7 @@ export function ThreadsFeedView() {
                 role="tablist"
                 aria-label="Kategori linimasa Teras"
                 onKeyDown={handleTabKeyDown}
-                className="flex min-w-0 flex-1 flex-nowrap items-stretch overflow-x-auto [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="flex min-w-0 flex-1 flex-nowrap items-stretch overflow-x-auto overscroll-x-contain [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {PRIMARY_TABS.map((t) => {
                   const selected = tab === t.id && !activeTag && !authorFilter;
@@ -1063,7 +1063,7 @@ export function ThreadsFeedView() {
           {!setupRequired && tab !== "reels" && trendingTags.length > 0 ? (
             <div
               aria-label="Topik aktif Teras"
-              className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain border-b border-border/50 px-4 py-2 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 xl:hidden [&::-webkit-scrollbar]:hidden"
+              className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain border-b border-border/50 px-4 py-2 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 xl:hidden [&::-webkit-scrollbar]:hidden"
             >
               <span className="shrink-0 pr-0.5 text-[11px] font-semibold text-muted-foreground">
                 Topik aktif
