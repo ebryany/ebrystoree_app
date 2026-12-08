@@ -131,13 +131,17 @@ export const Route = createFileRoute("/")({
     ],
   }),
   loader: async ({ context }) => {
-    await Promise.allSettled([
+    const [statsResult, shelvesResult] = await Promise.allSettled([
       context.queryClient.ensureQueryData(homeStatsQuery),
       context.queryClient.ensureQueryData(shelvesQuery),
       context.queryClient.ensureQueryData(servicesQuery),
       context.queryClient.ensureQueryData(sellerServicesQuery),
       context.queryClient.ensureQueryData(homeTestimonialProofsQuery),
     ]);
+    return {
+      initialStats: statsResult.status === "fulfilled" ? statsResult.value : null,
+      initialShelves: shelvesResult.status === "fulfilled" ? shelvesResult.value : null,
+    };
   },
   pendingMs: 200,
   pendingComponent: () => (
@@ -158,12 +162,19 @@ export const Route = createFileRoute("/")({
 function Beranda() {
   const { user } = useSession();
   const settings = useWebsiteSettings();
+  const { initialStats, initialShelves } = Route.useLoaderData();
   const [activePillar, setActivePillar] = useState<HomePillarKey>("teras");
   const showProducts = settings.storefront_show_products !== false;
   const showServices = settings.storefront_show_services !== false;
 
-  const { data: ecosystemStats } = useQuery(homeStatsQuery);
-  const { data: shelvesPreview } = useQuery(shelvesQuery);
+  const { data: ecosystemStats } = useQuery({
+    ...homeStatsQuery,
+    initialData: initialStats ?? undefined,
+  });
+  const { data: shelvesPreview } = useQuery({
+    ...shelvesQuery,
+    initialData: initialShelves ?? undefined,
+  });
   const sampleProduct = shelvesPreview?.latest?.[0] ?? null;
 
   // Bukti toko untuk hero & CTA seller: diambil dari katalog jasa yang sudah dimuat homepage.

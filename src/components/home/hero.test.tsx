@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe("HomeHero (SaaS 3-Pilar: Teras, Marketplace Digital, Chat Toko)", () => {
-  it("renders one display heading, all 3 real pillars, guest CTAs, and honest fallback without fake metrics", () => {
+  it("renders one display heading, all 3 real pillars, guest CTAs, APK link, and honest fallback without fake metrics", () => {
     const html = renderToStaticMarkup(<HomeHero />);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain('aria-labelledby="hero-heading"');
@@ -42,12 +42,14 @@ describe("HomeHero (SaaS 3-Pilar: Teras, Marketplace Digital, Chat Toko)", () =>
     expect(html).toContain("Teras &amp; Klip");
     expect(html).toContain("Marketplace");
     expect(html).toContain("Chat Toko");
-    expect(html).toContain("Ala WhatsApp");
+    expect(html).toContain("ala WhatsApp");
     expect(html).toContain('href="/auth"');
     expect(html).toContain('href="#etalase-langsung"');
-    expect(html).toContain('href="/produk"');
-    expect(html).toContain('href="/layanan"');
-    expect(html).toContain("QRIS &amp; Saldo aktif");
+    expect(html).toContain('href="#pilar-ekosistem"');
+    expect(html).toContain('href="#download-app"');
+    expect(html).toContain("Unduh APK");
+    expect(html).toContain("QRIS, Saldo &amp; escrow aktif");
+    expect(html).toContain('aria-pressed="true"');
     expect(html).not.toMatch(/2\.3M|98%|min-h-screen|h-screen|100vh|—/);
   });
 
@@ -68,7 +70,7 @@ describe("HomeHero (SaaS 3-Pilar: Teras, Marketplace Digital, Chat Toko)", () =>
     expect(html).toContain("Buka Teras");
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain("25 produk &amp; jasa");
-    expect(html).toContain("Dari 6 toko terverifikasi");
+    expect(html).toContain("dari 6 toko terverifikasi");
     expect(html).not.toContain("—");
   });
 

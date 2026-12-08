@@ -98,8 +98,10 @@ function getSnapshot() {
   return state;
 }
 
+const EMPTY_CART_SNAPSHOT: CartState = Object.freeze({ items: [] });
+
 function getServerSnapshot() {
-  return { items: [] } as CartState;
+  return EMPTY_CART_SNAPSHOT;
 }
 
 /** Ganti keranjang aktif saat identitas pengguna berubah. */

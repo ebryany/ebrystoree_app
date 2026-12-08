@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Redesain Hero Section Beranda Web & Perbaikan SSR Hydration / Cart Snapshot
+
+- **Redesain Terstruktur Hero Section Beranda ([hero.tsx](src/components/home/hero.tsx), [hero.test.tsx](src/components/home/hero.test.tsx))**:
+  - Mengganti susunan kartu mengambang & orbit SVG yang sebelumnya bertabrakan di desktop dengan satu pohon komponen responsif tunggal (`390px`–`1440px`): judul `H1` dua baris rata tengah (`text-balance`, `clamp(2rem, 1.35rem + 2.35vw, 3.25rem)`) dengan aksen tunggal `text-primary` pada *"jual beli digital,"*, subjudul `max-w-[56ch]` (`text-pretty`), tombol CTA utama/sekunder rata tengah (`Buka Teras`/`Daftar gratis` + `Jelajahi katalog`), serta baris meta bukti katalog nyata & unduh APK Android `v1.3.1` (`Unduh APK` + `Info & SHA-256`) ber-tap target `>= 44px`.
+  - Menempatkan 3 pilar interaktif (`Teras & Klip` `01`, `Marketplace` `02`, `Chat Toko` `03`) ke dalam satu dock berbingkai rendah `rounded-2xl border` dengan grid simetris 3 kolom (`md+`) / 1 kolom (`390px`) dan penanda status aktif non-warna-saja (`Aktif` + garis atas fungsional) yang menjaga kontras WCAG AA/AAA di Light & Dark mode.
+- **Perbaikan SSR Hydration & React 19 `useSyncExternalStore` ([index.tsx](src/routes/index.tsx), [cart-store.ts](src/lib/cart-store.ts))**:
+  - Mengembalikan `initialStats` dan `initialShelves` dari `Route.loader` ke `useQuery` di beranda agar render SSR dan hidrasi klien 100% sinkron pada `HomeHero` dan `PillarShowcase`.
+  - Meng-cache objek kosong `EMPTY_CART_SNAPSHOT` pada `getServerSnapshot()` di `cart-store.ts` untuk mencegah peringatan infinite-loop React 19 SSR.
+- **Verifikasi lokal (9 Des 2026)**:
+  - `tsc --noEmit`: `0` error; `eslint` pada file terdampak (`hero.tsx`, `hero.test.tsx`, `index.tsx`, `cart-store.ts`): `0` error / `0` warning; `vitest`: `hero.test.tsx` (`10/10` lulus), `e2e-marketplace-rekber-notif-admin.test.ts` (`14/14` lulus), `auth-page.test.tsx` (`4/4` lulus); inspeksi visual & klik-uji Playwright di `1440×900` (Light & Dark), `768×1024`, dan `390×844` lulus dengan `0` horizontal overflow dan seluruh kontrol interaktif `>= 44px`; `NITRO_PRESET='node-server' npm run build`: lulus. Status deploy: rilis VPS `ebrystore-20261209-02`.
+
 ### Aplikasi Android EBRYSTORE v1.3.1 (`versionCode 10`) & Pemolesan Anti-Eyesore 5 Permukaan Frontend (Mobile + Web)
 
 - **Perbaikan Kritis "Etalase belum dapat dimuat" pada Release APK ([api.ts](mobile-app/apps/mobile/src/services/api.ts))**:
