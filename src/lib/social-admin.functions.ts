@@ -1536,7 +1536,7 @@ export const moderateSocialPostAdmin = createServerFn({ method: "POST" })
             .update({
               deleted_at: null,
               moderated_by: ctx.userId,
-              moderated_at: nowIso,
+              moderated_at: null,
               moderation_reason: `Dipulihkan: ${data.reason}`.slice(0, 300),
             })
             .eq("id", data.postId);

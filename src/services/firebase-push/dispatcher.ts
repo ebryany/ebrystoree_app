@@ -518,7 +518,7 @@ export async function dispatchChatMessagePush(
       recipientId: uid,
       title: senderName,
       body: preview,
-      channelId: "ebry_chat",
+      channelId: "ebry_chat_v2",
       collapseKey: `ebry_chat_${inquiry.id}`,
       renotify: true,
       data: {

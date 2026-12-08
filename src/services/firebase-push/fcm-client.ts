@@ -68,39 +68,49 @@ export function androidChannelForNotification(type: string, relatedType: string 
   if (
     key.includes("chat") ||
     key.includes("message") ||
-    key.includes("thread") ||
     key.includes("product_inquiry") ||
     key.includes("po_message")
   ) {
-    return "ebry_chat";
+    return "ebry_chat_v2";
+  }
+  if (key.includes("social") || key.includes("thread")) {
+    return "ebry_social_v2";
   }
   if (key.includes("payment") || key.includes("qris") || key.includes("proof") || key.includes("refund")) {
-    return "ebry_payment";
+    return "ebry_payment_v2";
   }
   if (key.includes("credit") || key.includes("topup") || key.includes("wallet") || key.includes("saldo")) {
-    return "ebry_credit";
+    return "ebry_credit_v2";
   }
   if (key.includes("store") || key.includes("seller") || key.includes("payout")) {
-    return "ebry_store";
+    return "ebry_store_v2";
   }
   if (key.includes("order") || key.includes("service") || key.includes("delivery")) {
-    return "ebry_order";
+    return "ebry_order_v2";
   }
-  return "ebry_general";
+  return "ebry_general_v2";
 }
 
 export function preferenceCategoryForChannel(channelId: string): PushCategoryKey {
   switch (channelId) {
     case "ebry_chat":
+    case "ebry_chat_v2":
       return "chat";
     case "ebry_payment":
+    case "ebry_payment_v2":
       return "payments";
     case "ebry_credit":
+    case "ebry_credit_v2":
       return "wallet";
     case "ebry_store":
+    case "ebry_store_v2":
       return "store";
     case "ebry_order":
+    case "ebry_order_v2":
       return "orders";
+    case "ebry_social":
+    case "ebry_social_v2":
+      return "chat";
     default:
       return "promo";
   }
@@ -135,6 +145,7 @@ export function buildFcmMessageBody(payload: FcmPayloadInput): Record<string, un
     body: payload.body,
     message: payload.body,
     sound: "ebry_notif.wav",
+    vibrate: "false",
     channelId: payload.channelId,
   };
 

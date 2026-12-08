@@ -65,6 +65,7 @@ export function useUserRealtimeBadges(userId: string | null | undefined) {
           if (payload.eventType === "INSERT") {
             const row = payload.new as {
               title?: string | null;
+              message?: string | null;
               body?: string | null;
               action_url?: string | null;
               type?: string | null;
@@ -74,17 +75,34 @@ export function useUserRealtimeBadges(userId: string | null | undefined) {
               kindType.includes("paid") ||
               kindType.includes("topup") ||
               kindType.includes("completed");
+            const badgeTone = kindType.startsWith("social.like")
+              ? "like"
+              : kindType.startsWith("social.follow")
+                ? "follow"
+                : kindType.startsWith("social.repost")
+                  ? "repost"
+                  : kindType.startsWith("social")
+                    ? "reply"
+                    : kindType.includes("chat") || kindType.includes("inquiry")
+                      ? "chat"
+                      : kindType.includes("topup") || kindType.includes("credit") || kindType.includes("wallet")
+                        ? "wallet"
+                        : kindType.includes("order") || kindType.includes("paid")
+                          ? "order"
+                          : "info";
             playAppSound(isPaymentEvent ? "success" : "notification");
             if (row?.title) {
               const targetRoute = resolveMobileDeepLink(row.action_url ?? null);
+              const msgText = (row.message ?? row.body ?? "").trim();
               showToast({
                 title: String(row.title),
-                message: row.body ? String(row.body) : undefined,
+                message: msgText || undefined,
                 kind: isPaymentEvent ? "success" : "info",
+                badgeTone,
                 silent: true,
                 ...(targetRoute
                   ? {
-                      actionLabel: "Lihat",
+                      actionLabel: "Ketuk untuk melihat",
                       onAction: () => router.push(targetRoute as never),
                     }
                   : {}),

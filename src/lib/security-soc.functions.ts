@@ -66,24 +66,24 @@ export const getSocOverview = createServerFn({ method: "GET" })
       await Promise.all([
         sb
           .from("security_events")
-          .select("id, event_type, severity, category, endpoint, ip_address, occurrence_count, detection_status, created_at")
-          .gte("created_at", since24h)
-          .order("created_at", { ascending: false })
+          .select("id, event_type, severity, category, endpoint, ip_address, occurrence_count, detection_status, created_at, last_seen_at")
+          .gte("last_seen_at", since24h)
+          .order("last_seen_at", { ascending: false })
           .limit(300),
         sb
           .from("security_events")
           .select("id, event_type, severity, endpoint, occurrence_count")
-          .gte("created_at", since7d)
+          .gte("last_seen_at", since7d)
           .limit(800),
         sb
           .from("security_alerts")
           .select("id, title, severity, status, trigger_count, created_at")
           .in("status", ["OPEN", "ACKNOWLEDGED", "INVESTIGATING"])
-          .order("created_at", { ascending: false })
+          .order("last_triggered_at", { ascending: false })
           .limit(30),
         sb
           .from("payment_events")
-          .select("id, provider, status, created_at")
+          .select("id, provider, processing_status, created_at")
           .gte("created_at", since7d)
           .order("created_at", { ascending: false })
           .limit(200),
@@ -123,12 +123,17 @@ export const getSocOverview = createServerFn({ method: "GET" })
       trigger_count: number;
       created_at: string;
     }>;
-    const payEvents = (payEventsQ.data ?? []) as Array<{
+    const payEvents = ((payEventsQ.data ?? []) as Array<{
       id: string;
       provider: string;
-      status: string;
+      processing_status: string;
       created_at: string;
-    }>;
+    }>).map((r) => ({
+      id: r.id,
+      provider: r.provider,
+      status: r.processing_status,
+      created_at: r.created_at,
+    }));
 
     const total24h = ev24.reduce((a, e) => a + Math.max(1, Number(e.occurrence_count ?? 1)), 0);
     const criticalHigh24h = ev24
@@ -238,32 +243,61 @@ export const getSocRateLimitMonitor = createServerFn({ method: "GET" })
     const [hitsQ, rlEventsQ] = await Promise.all([
       sb
         .from("rate_limit_hits")
-        .select("key, window_start, hits")
-        .gte("window_start", since24h)
-        .order("hits", { ascending: false })
-        .limit(80),
-      sb
-        .from("security_events")
-        .select("id, endpoint, ip_address, reason_code, occurrence_count, created_at")
-        .eq("event_type", "rate_limit_exceeded")
+        .select("bucket, subject, created_at")
         .gte("created_at", since24h)
         .order("created_at", { ascending: false })
+        .limit(600),
+      sb
+        .from("security_events")
+        .select("id, endpoint, ip_address, reason_code, occurrence_count, created_at, last_seen_at")
+        .eq("event_type", "rate_limit_exceeded")
+        .gte("last_seen_at", since24h)
+        .order("last_seen_at", { ascending: false })
         .limit(60),
     ]);
+
+    const aggHits = new Map<string, { key: string; window_start: string; hits: number }>();
+    for (const row of (hitsQ.data ?? []) as Array<{
+      bucket?: string;
+      subject?: string;
+      created_at?: string;
+    }>) {
+      const bucket = String(row.bucket ?? "unknown");
+      const subject = String(row.subject ?? "anon").slice(0, 48);
+      const composite = `${bucket}:${subject}`;
+      const existing = aggHits.get(composite);
+      if (existing) {
+        existing.hits += 1;
+      } else {
+        aggHits.set(composite, {
+          key: composite,
+          window_start: String(row.created_at ?? since24h),
+          hits: 1,
+        });
+      }
+    }
+    const topHits = Array.from(aggHits.values())
+      .sort((a, b) => b.hits - a.hits)
+      .slice(0, 80);
 
     const failClosedBuckets = [
       "admin.login.ip",
       "admin.login.account",
-      "user.login.ip",
-      "user.login.account",
       "user.signup.ip",
+      "password.change",
       "order.create",
-      "payment.proof.upload",
-      "payment.verify",
+      "payment.proof",
+      "refund.request",
+      "qris.create",
       "topup.create",
-      "topup.verify",
-      "refund.process",
-      "payout.process",
+      "po.create",
+      "seller.payout",
+      "admin.payout.decision",
+      "admin.payment.decision",
+      "admin.broadcast",
+      "social.tip",
+      "push.web_test",
+      "mcp.upload",
       "promo.ai.generate",
       "promo.video.render",
       "promo.publish",
@@ -275,7 +309,7 @@ export const getSocRateLimitMonitor = createServerFn({ method: "GET" })
     return {
       forbidden: false as const,
       failClosedBuckets,
-      topHits: (hitsQ.data ?? []) as Array<{ key: string; window_start: string; hits: number }>,
+      topHits,
       exceededEvents: (rlEventsQ.data ?? []) as Array<{
         id: string;
         endpoint: string;
@@ -302,10 +336,12 @@ export const getSocAuthAndAccessMonitor = createServerFn({ method: "GET" })
     const [authEventsQ, mcpEventsQ, rolePermsQ, adminUsersQ] = await Promise.all([
       sb
         .from("security_events")
-        .select("id, event_type, severity, actor_email_masked, ip_address, endpoint, reason_code, occurrence_count, created_at")
-        .gte("created_at", since7d)
-        .or("event_type.ilike.%login%,event_type.ilike.%portal%,event_type.ilike.%unauthorized%,event_type.ilike.%forbidden%")
-        .order("created_at", { ascending: false })
+        .select("id, event_type, severity, actor_email_masked, ip_address, endpoint, reason_code, occurrence_count, created_at, last_seen_at")
+        .gte("last_seen_at", since7d)
+        .or(
+          "event_type.ilike.%login%,event_type.ilike.%portal%,event_type.ilike.%unauthorized%,event_type.ilike.%forbidden%,event_type.ilike.mobile_%,event_type.ilike.%turnstile%,event_type.ilike.%password_change%,source_system.eq.mobile_api",
+        )
+        .order("last_seen_at", { ascending: false })
         .limit(80),
       sb
         .from("security_events")
@@ -317,6 +353,7 @@ export const getSocAuthAndAccessMonitor = createServerFn({ method: "GET" })
         .from("role_permissions")
         .select("role, permission_key")
         .in("permission_key", [
+          "security.events.read",
           "security.events.view",
           "security.settings.manage",
           "payments.verify",
@@ -379,7 +416,7 @@ export const getSocCommerceSecurity = createServerFn({ method: "GET" })
     const [payEventsQ, webhookSecQ, lhieAuditQ] = await Promise.all([
       sb
         .from("payment_events")
-        .select("id, provider, event_type, status, error_message, created_at")
+        .select("id, provider, event_type, processing_status, error, created_at")
         .order("created_at", { ascending: false })
         .limit(80),
       sb
@@ -396,14 +433,21 @@ export const getSocCommerceSecurity = createServerFn({ method: "GET" })
         .limit(25),
     ]);
 
-    const events = (payEventsQ.data ?? []) as Array<{
+    const events = ((payEventsQ.data ?? []) as Array<{
       id: string;
       provider: string;
       event_type: string | null;
-      status: string;
-      error_message: string | null;
+      processing_status: string;
+      error: string | null;
       created_at: string;
-    }>;
+    }>).map((r) => ({
+      id: r.id,
+      provider: r.provider,
+      event_type: r.event_type,
+      status: r.processing_status,
+      error_message: r.error,
+      created_at: r.created_at,
+    }));
 
     return {
       forbidden: false as const,
@@ -650,7 +694,7 @@ export const getSocInfraAndCronHealth = createServerFn({ method: "GET" })
         .limit(40),
       sb
         .from("email_dispatch_log")
-        .select("id, template_key, status, error_message, created_at")
+        .select("id, template, status, error, created_at")
         .order("created_at", { ascending: false })
         .limit(30),
       sb
@@ -671,12 +715,15 @@ export const getSocInfraAndCronHealth = createServerFn({ method: "GET" })
         { key: "PROMO_TOKEN_ENCRYPTION_KEY", present: Boolean(process.env["PROMO_TOKEN_ENCRYPTION_KEY"]?.trim()) },
       ],
       httpCronInventory: [
+        "/api/public/jobs/digitalpedia-reconcile",
         "/api/public/jobs/email-dispatch",
         "/api/public/jobs/lhie-fulfillment",
         "/api/public/jobs/push-dispatch",
         "/api/public/jobs/sennpayy-reconcile",
         "/api/public/jobs/shopeepay-reconcile",
         "/api/public/jobs/telegram-dispatch",
+        "/api/public/jobs/wa-dispatch",
+        "https://api.ebrystore.my.id/health (Mobile API)",
       ],
       scheduledJobs: (jobsQ.data ?? []) as Array<{
         id: string;
@@ -686,13 +733,19 @@ export const getSocInfraAndCronHealth = createServerFn({ method: "GET" })
         error_message: string | null;
         started_at: string;
       }>,
-      emailDispatch: (emailQ.data ?? []) as Array<{
+      emailDispatch: ((emailQ.data ?? []) as Array<{
         id: string;
-        template_key: string | null;
+        template: string | null;
         status: string;
-        error_message: string | null;
+        error: string | null;
         created_at: string;
-      }>,
+      }>).map((e) => ({
+        id: e.id,
+        template_key: e.template,
+        status: e.status,
+        error_message: e.error,
+        created_at: e.created_at,
+      })),
       cronSecurityEvents: (cronSecQ.data ?? []) as Array<{
         id: string;
         event_type: string;
@@ -801,17 +854,24 @@ export const runSocRetentionCleanup = createServerFn({ method: "POST" })
     if (!auth.ok) return { ok: false as const, error: "Diperlukan izin security.settings.manage." };
     const sb = await getAdminSb();
     const { writeAudit } = await import("./authz.server");
-    const { data: deletedCount, error } = await sb.rpc("cleanup_old_security_events", {
+    const { data: cleanupRes, error } = await sb.rpc("cleanup_old_security_events", {
       _retention_days: data.retentionDays,
     });
     if (error) return { ok: false as const, error: "Gagal menjalankan pembersihan retensi event." };
+    const parsedCleanup =
+      cleanupRes && typeof cleanupRes === "object"
+        ? (cleanupRes as { deleted_events?: number; deleted_alerts?: number })
+        : null;
+    const deletedCount = parsedCleanup
+      ? Number(parsedCleanup.deleted_events ?? 0) + Number(parsedCleanup.deleted_alerts ?? 0)
+      : Number(cleanupRes ?? 0);
     await writeAudit(auth.ctx, {
       action: "security.retention.cleanup",
       entityType: "security_events",
       entityId: "retention",
-      after: { retentionDays: data.retentionDays, deletedCount: Number(deletedCount ?? 0) },
+      after: { retentionDays: data.retentionDays, deletedCount },
     });
-    return { ok: true as const, deletedCount: Number(deletedCount ?? 0) };
+    return { ok: true as const, deletedCount };
   });
 
 /* -------------------------------------------------------------------------- */

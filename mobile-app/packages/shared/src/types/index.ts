@@ -290,6 +290,10 @@ export interface TerasPostDTO {
   authorStoreSlug?: string | null;
   authorStoreName?: string | null;
   isVerified: boolean;
+  verificationTier?: string | null;
+  customBadges?: string[];
+  isPinned?: boolean;
+  isOfficialNotice?: boolean;
   followedByMe?: boolean;
   postKind?: "thread" | "reel";
   body: string;
@@ -298,6 +302,7 @@ export interface TerasPostDTO {
   videoUrl?: string | null;
   videoPosterUrl?: string | null;
   videoDurationSec?: number | null;
+  viewsCount?: number;
   bounty?: TerasBountyDTO | null;
   likesCount: number;
   repliesCount: number;
@@ -395,13 +400,51 @@ export interface WithdrawalPolicyDTO {
   } | null;
 }
 
+export type NotificationCategoryDTO = "social" | "transaction" | "chat" | "system";
+export type NotificationIconKindDTO =
+  | "like"
+  | "reply"
+  | "follow"
+  | "repost"
+  | "mention"
+  | "chat"
+  | "order"
+  | "payment"
+  | "wallet"
+  | "store"
+  | "moderation"
+  | "info";
+
 export interface NotificationItemDTO {
   id: string;
   type: string;
   title: string;
   body: string;
+  actorName?: string | null;
+  actorAvatarUrl?: string | null;
+  category?: NotificationCategoryDTO;
+  iconKind?: NotificationIconKindDTO;
   actionUrl: string | null;
   mobileRoute: string | null;
   readAt: string | null;
   createdAt: string;
+}
+
+export interface SocialGovernanceFlagsDTO {
+  social_enabled: boolean;
+  social_read_only: boolean;
+  social_posting_enabled: boolean;
+  social_reels_upload_enabled: boolean;
+  social_autodm_enabled: boolean;
+  social_autodm_seller_only: boolean;
+  social_freebie_enabled: boolean;
+  social_polls_enabled: boolean;
+  social_verification_applications_enabled: boolean;
+}
+
+export interface AppRuntimeConfigDTO {
+  latestVersion: string;
+  minVersion: string;
+  apkDownloadUrl: string;
+  socialFlags: SocialGovernanceFlagsDTO;
 }

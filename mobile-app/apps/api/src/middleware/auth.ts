@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import type { DbClient, SupabaseFactory } from "../lib/supabase.js";
 import { fail } from "../lib/response.js";
+import { checkAtomicDbRateLimit, emitMobileSecurityEvent, extractClientIp } from "../lib/soc-telemetry.js";
 
 export interface AuthVariables {
   userId: string;
@@ -39,12 +40,14 @@ export function optionalAuth(): MiddlewareHandler<ApiAppEnv> {
 export interface ApiAppEnv {
   Variables: AuthVariables & {
     supabaseFactory: SupabaseFactory;
+    requestId?: string;
   };
 }
 
 /**
  * Middleware autentikasi Fail-Closed:
  * Memverifikasi Bearer JWT ke Supabase Auth sebelum mengizinkan akses.
+ * Token tidak valid/kadaluarsa dicatat ke SOC Security Events secara non-blocking.
  */
 export function requireAuth(): MiddlewareHandler<ApiAppEnv> {
   return async (c, next) => {
@@ -56,6 +59,16 @@ export function requireAuth(): MiddlewareHandler<ApiAppEnv> {
     const factory = c.get("supabaseFactory");
     const verified = await factory.verifyToken(token);
     if (!verified) {
+      emitMobileSecurityEvent({
+        admin: factory.admin(),
+        c,
+        eventType: "mobile_auth_invalid_token",
+        severity: "LOW",
+        category: "access_denial",
+        reasonCode: "INVALID_OR_EXPIRED_JWT",
+        actionName: "mobile.auth.verify",
+        statusCode: 401,
+      });
       return fail(c, "UNAUTHENTICATED", "UNAUTHENTICATED", 401);
     }
 
@@ -86,6 +99,17 @@ export function requireActiveStore(): MiddlewareHandler<ApiAppEnv> {
         .maybeSingle();
 
       if (error || !store || store.status !== "active") {
+        emitMobileSecurityEvent({
+          admin,
+          c,
+          eventType: "forbidden_role_access",
+          severity: "MEDIUM",
+          category: "access_denial",
+          reasonCode: "STORE_NOT_ACTIVE",
+          actionName: "mobile.seller.guard",
+          actorUserId: userId,
+          statusCode: 403,
+        });
         return fail(c, "STORE_NOT_ACTIVE", "STORE_NOT_ACTIVE", 403);
       }
       c.set("activeStoreId", String(store.id));
@@ -117,11 +141,54 @@ interface Bucket {
   resetAt: number;
 }
 
+const SENSITIVE_DB_RL_SCOPES = new Set([
+  "order.create",
+  "orders.create",
+  "payment.proof",
+  "payments.proof",
+  "qris.create",
+  "payments.qris",
+  "topup.create",
+  "payments.topup",
+  "refund.request",
+  "orders.refund",
+  "seller.payout",
+  "seller.withdraw",
+  "teras.post",
+  "teras.report",
+  "teras.reel_view",
+]);
+
+const FAIL_CLOSED_RL_SCOPES = new Set([
+  "order.create",
+  "orders.create",
+  "payment.proof",
+  "payments.proof",
+  "qris.create",
+  "payments.qris",
+  "topup.create",
+  "payments.topup",
+  "refund.request",
+  "orders.refund",
+  "seller.payout",
+  "seller.withdraw",
+]);
+
 /**
- * Rate limiter sliding-window ringan di memori (per user/IP + scope aksi).
+ * Rate limiter hybrid: sliding-window cepat di memori + sinkronisasi atomik DB (`check_rate_limit`)
+ * untuk aksi finansial/sensitif agar seluruh pelanggaran terpantau langsung di Dashboard SOC
+ * (`/as/see/securityserv/ratelimit` & `/alerts`).
  */
-export function rateLimit(scope: string, maxRequests: number, windowMs: number): MiddlewareHandler<ApiAppEnv> {
+export function rateLimit(
+  scope: string,
+  maxRequests: number,
+  windowMs: number,
+  opts?: { atomicDb?: boolean; failClosed?: boolean },
+): MiddlewareHandler<ApiAppEnv> {
   const buckets = new Map<string, Bucket>();
+  const useDb = opts?.atomicDb ?? SENSITIVE_DB_RL_SCOPES.has(scope);
+  const failClosed = opts?.failClosed ?? FAIL_CLOSED_RL_SCOPES.has(scope);
+  const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
 
   return async (c, next) => {
     const now = Date.now();
@@ -130,26 +197,74 @@ export function rateLimit(scope: string, maxRequests: number, windowMs: number):
         if (v.resetAt <= now) buckets.delete(k);
       }
     }
-    const actor =
-      c.get("userId") ??
-      c.req.header("cf-connecting-ip") ??
-      c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
-      "anon";
+    const userId = c.get("userId");
+    const ip = extractClientIp(c);
+    const actor = userId ?? (ip ? `ip:${ip}` : "anon");
     const key = `${scope}:${actor}`;
     const existing = buckets.get(key);
+    const admin = c.get("supabaseFactory").admin();
 
-    if (!existing || existing.resetAt <= now) {
-      buckets.set(key, { count: 1, resetAt: now + windowMs });
-      await next();
-      return;
-    }
-
-    if (existing.count >= maxRequests) {
-      c.header("Retry-After", String(Math.max(1, Math.ceil((existing.resetAt - now) / 1000))));
+    if (existing && existing.resetAt > now && existing.count >= maxRequests) {
+      const retrySec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+      c.header("Retry-After", String(retrySec));
+      emitMobileSecurityEvent({
+        admin,
+        c,
+        eventType: "rate_limit_exceeded",
+        severity: failClosed ? "HIGH" : "MEDIUM",
+        category: "suspicious_activity",
+        endpoint: `rateLimit:${scope}`,
+        reasonCode: "RATE_LIMIT_EXCEEDED",
+        actionName: scope,
+        actorUserId: userId ?? null,
+        statusCode: 429,
+        metadata: { bucket: scope, limit: maxRequests, windowSeconds },
+      });
       return fail(c, "RATE_LIMITED", "RATE_LIMITED", 429);
     }
 
-    existing.count += 1;
+    if (useDb && admin) {
+      const dbRes = await checkAtomicDbRateLimit({
+        admin,
+        bucket: scope,
+        subject: actor,
+        limit: maxRequests,
+        windowSeconds,
+        failClosed,
+      });
+      if (!dbRes.allowed) {
+        if (dbRes.unavailable) {
+          return fail(
+            c,
+            "SERVICE_BUSY",
+            "Layanan sedang sibuk dan permintaan Anda belum diproses. Coba lagi sebentar.",
+            503,
+          );
+        }
+        c.header("Retry-After", String(windowSeconds));
+        emitMobileSecurityEvent({
+          admin,
+          c,
+          eventType: "rate_limit_exceeded",
+          severity: failClosed ? "HIGH" : "MEDIUM",
+          category: "suspicious_activity",
+          endpoint: `rateLimit:${scope}`,
+          reasonCode: "RATE_LIMIT_EXCEEDED",
+          actionName: scope,
+          actorUserId: userId ?? null,
+          statusCode: 429,
+          metadata: { bucket: scope, limit: maxRequests, windowSeconds, atomicDb: true },
+        });
+        return fail(c, "RATE_LIMITED", "RATE_LIMITED", 429);
+      }
+    }
+
+    if (!existing || existing.resetAt <= now) {
+      buckets.set(key, { count: 1, resetAt: now + windowMs });
+    } else {
+      existing.count += 1;
+    }
+
     await next();
   };
 }

@@ -10,6 +10,8 @@ import {
 import { decryptSettingSecret } from "../lib/crypto.js";
 import { loadApiEnv } from "../lib/env.js";
 import { clearHotCache } from "../lib/hot-cache.js";
+import { clearSocIpBlockCache } from "../lib/soc-telemetry.js";
+import { clearSocialGovernanceCaches } from "../lib/social-governance.js";
 import { validateAndStripImageBase64 } from "../lib/image-upload.js";
 import {
   clearPaymentGatewayCache,
@@ -1055,5 +1057,125 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect(resolved.get("u3")).toBe("https://app.ebrystore.my.id/api/public/catalog-image/store-3.webp");
     expect(resolved.get("u4")).toBeNull();
     clearAvatarCaches();
+  });
+
+  it("enforces SOC IP blocklist & honeypot traps and emits security events to record_security_event", async () => {
+    clearSocIpBlockCache();
+    const rpcCalls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          security_ip_blocks: {
+            data: [{ ip_address: "203.0.113.77", expires_at: null }],
+          },
+        },
+        rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+      }),
+    });
+
+    const blocked = await app.request("/v1/app/config", {
+      headers: { "cf-connecting-ip": "203.0.113.77" },
+    });
+    expect(blocked.status).toBe(403);
+
+    const honeypot = await app.request("/.env", {
+      headers: { "cf-connecting-ip": "198.51.100.12" },
+    });
+    expect(honeypot.status).toBe(404);
+
+    await new Promise((r) => setTimeout(r, 15));
+    const secCalls = rpcCalls.filter((c) => c.name === "record_security_event");
+    expect(
+      secCalls.some(
+        (c) => c.args?._event_type === "soc_ip_blocked" && c.args?._source_system === "mobile_api",
+      ),
+    ).toBe(true);
+    expect(secCalls.some((c) => c.args?._event_type === "honeypot_scanner_hit")).toBe(true);
+    clearSocIpBlockCache();
+  });
+
+  it("syncs Social Studio governance kill-switches and replays Idempotency-Key responses", async () => {
+    clearSocIpBlockCache();
+    clearSocialGovernanceCaches();
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          security_ip_blocks: { data: [] },
+          system_settings: {
+            data: [
+              { key: "social_enabled", value: true },
+              { key: "social_read_only", value: true },
+            ],
+          },
+          social_user_sanctions: { data: [] },
+          social_moderation_rules: { data: [] },
+        },
+      }),
+    });
+
+    const cfgRes = await app.request("/v1/app/config");
+    expect(cfgRes.status).toBe(200);
+    const cfgJson = await cfgRes.json();
+    expect(cfgJson.data.socialFlags.social_read_only).toBe(true);
+
+    const postBlocked = await app.request("/v1/teras/posts", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+        "Idempotency-Key": "idem-social-ro-123456",
+      },
+      body: JSON.stringify({ body: "Tes saat read-only" }),
+    });
+    expect(postBlocked.status).toBe(403);
+    expect((await postBlocked.json()).error.code).toBe("SOCIAL_READ_ONLY");
+
+    const replayed = await app.request("/v1/teras/posts", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+        "Idempotency-Key": "idem-social-ro-123456",
+      },
+      body: JSON.stringify({ body: "Tes saat read-only" }),
+    });
+    expect(replayed.status).toBe(403);
+    expect(replayed.headers.get("X-Idempotent-Replayed")).toBe("true");
+    clearSocialGovernanceCaches();
+  });
+
+  it("enriches notifications with Facebook-style category and iconKind metadata", async () => {
+    clearSocIpBlockCache();
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          security_ip_blocks: { data: [] },
+          notifications: {
+            data: [
+              {
+                id: "550e8400-e29b-41d4-a716-446655440077",
+                type: "social.like",
+                title: "Budi menyukai utas Anda",
+                message: "Keren banget kak!",
+                action_url: "/dashboard/thread/550e8400-e29b-41d4-a716-446655440088",
+                metadata: { actor_name: "Budi" },
+                read_at: null,
+                created_at: new Date().toISOString(),
+              },
+            ],
+          },
+        },
+      }),
+    });
+
+    const res = await app.request("/v1/notifications", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data[0].category).toBe("social");
+    expect(json.data[0].iconKind).toBe("like");
+    expect(json.data[0].actorName).toBe("Budi");
+    expect(json.data[0].mobileRoute).toBe("/thread/550e8400-e29b-41d4-a716-446655440088");
   });
 });

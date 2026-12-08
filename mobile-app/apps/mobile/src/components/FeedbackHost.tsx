@@ -8,9 +8,21 @@ import {
   Text,
   View,
 } from "react-native";
-import * as Haptics from "expo-haptics";
 import { create } from "zustand";
-import { AlertCircle, Check, CheckCircle2, Info, X } from "lucide-react-native";
+import {
+  AlertCircle,
+  Bell,
+  Check,
+  CheckCircle2,
+  Heart,
+  Info,
+  MessageCircle,
+  PackageCheck,
+  Repeat2,
+  UserPlus,
+  Wallet,
+  X,
+} from "lucide-react-native";
 import { playAppSound } from "../services/sounds";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING } from "../theme/tokens";
@@ -24,11 +36,14 @@ export interface AlertButtonOption {
   style?: "default" | "cancel" | "destructive";
 }
 
+export type ToastBadgeTone = "like" | "reply" | "follow" | "repost" | "chat" | "order" | "wallet" | "info";
+
 interface ToastItem {
   id: string;
   title: string;
   message?: string;
   kind: ToastKind;
+  badgeTone?: ToastBadgeTone;
   actionLabel?: string;
   onAction?: () => void;
 }
@@ -123,6 +138,7 @@ export function showToast(opts: {
   title: string;
   message?: string;
   kind?: ToastKind;
+  badgeTone?: ToastBadgeTone;
   actionLabel?: string;
   onAction?: () => void;
   silent?: boolean;
@@ -137,6 +153,7 @@ export function showToast(opts: {
     title: opts.title,
     message: opts.message,
     kind: resolvedKind,
+    badgeTone: opts.badgeTone,
     actionLabel: opts.actionLabel,
     onAction: opts.onAction,
   });
@@ -153,7 +170,7 @@ export function startActionPill(label: string): string {
   return id;
 }
 
-/** Mengubah pil loading menjadi checklist animasi ala Threads disertai haptic & suara halus. */
+/** Mengubah pil loading menjadi checklist animasi ala Threads disertai suara halus tanpa getar. */
 export function completeActionPill(
   id: string | null,
   label: string,
@@ -163,7 +180,6 @@ export function completeActionPill(
   const current = useFeedbackStore.getState().actionPill;
   if (id && current && current.id !== id) return;
   const resolvedId = id ?? `ap-${Date.now()}`;
-  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   if (!opts?.silent) playAppSound("tick");
   useFeedbackStore.getState().setActionPill({
     id: resolvedId,
@@ -181,13 +197,12 @@ export function completeActionPill(
   }, duration);
 }
 
-/** Mengubah pil loading menjadi status gagal beserta haptic & suara error halus. */
+/** Mengubah pil loading menjadi status gagal disertai suara error halus tanpa getar. */
 export function failActionPill(id: string | null, label: string): void {
   clearActionPillTimers();
   const current = useFeedbackStore.getState().actionPill;
   if (id && current && current.id !== id) return;
   const resolvedId = id ?? `ap-${Date.now()}`;
-  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   playAppSound("error");
   useFeedbackStore.getState().setActionPill({
     id: resolvedId,
@@ -418,62 +433,108 @@ export function FeedbackHost() {
     <>
       {toast ? (
         <View pointerEvents="box-none" style={styles.toastViewport}>
-          <View
+          <Pressable
+            onPress={() => {
+              const fn = toast.onAction;
+              dismissToast();
+              fn?.();
+            }}
             style={[
               styles.toastCard,
               {
-                backgroundColor: isDark ? "#18181B" : "#FFFFFF",
+                backgroundColor: isDark ? "#1C1D21" : "#FFFFFF",
                 borderColor:
                   toast.kind === "error"
                     ? colors.destructive
-                    : colors.border,
+                    : isDark
+                      ? "rgba(255,255,255,0.12)"
+                      : "rgba(15,23,42,0.10)",
               },
             ]}
           >
-            <View style={styles.toastIconWrap}>
-              {toast.kind === "error" ? (
-                <AlertCircle size={18} color={accentColor} />
-              ) : toast.kind === "success" ? (
-                <CheckCircle2 size={18} color={accentColor} />
-              ) : (
-                <Info size={18} color={accentColor} />
-              )}
-            </View>
+            {(() => {
+              const tone = toast.badgeTone;
+              const badgeBg =
+                toast.kind === "error"
+                  ? "#DC2626"
+                  : tone === "like"
+                    ? "#F43F5E"
+                    : tone === "follow"
+                      ? "#7C3AED"
+                      : tone === "repost" || tone === "order"
+                        ? "#16A34A"
+                        : tone === "wallet"
+                          ? "#10B981"
+                          : tone === "reply" || tone === "chat"
+                            ? "#1877F2"
+                            : toast.kind === "success"
+                              ? "#16A34A"
+                              : "#1877F2";
+              const IconComp =
+                toast.kind === "error"
+                  ? AlertCircle
+                  : tone === "like"
+                    ? Heart
+                    : tone === "follow"
+                      ? UserPlus
+                      : tone === "repost"
+                        ? Repeat2
+                        : tone === "reply" || tone === "chat"
+                          ? MessageCircle
+                          : tone === "order"
+                            ? PackageCheck
+                            : tone === "wallet"
+                              ? Wallet
+                              : toast.kind === "success"
+                                ? CheckCircle2
+                                : Bell;
+              return (
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 19,
+                    backgroundColor: badgeBg,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <IconComp size={18} color="#FFFFFF" strokeWidth={2.2} />
+                </View>
+              );
+            })()}
 
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[styles.toastTitle, { color: colors.foreground }]}>
+              <Text style={[styles.toastTitle, { color: colors.foreground }]} numberOfLines={1}>
                 {toast.title}
               </Text>
               {toast.message ? (
-                <Text style={[styles.toastMessage, { color: colors.mutedForeground }]}>
+                <Text
+                  style={[styles.toastMessage, { color: colors.mutedForeground }]}
+                  numberOfLines={2}
+                >
                   {toast.message}
                 </Text>
               ) : null}
               {toast.actionLabel && toast.onAction ? (
-                <Pressable
-                  onPress={() => {
-                    const fn = toast.onAction;
-                    dismissToast();
-                    fn?.();
-                  }}
-                  style={styles.toastActionBtn}
-                >
-                  <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 12.5, color: colors.foreground }}>
-                    {toast.actionLabel}
-                  </Text>
-                </Pressable>
+                <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 12, color: "#1877F2", marginTop: 2 }}>
+                  {toast.actionLabel}
+                </Text>
               ) : null}
             </View>
 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Tutup notifikasi"
-              onPress={dismissToast}
+              onPress={(e) => {
+                e.stopPropagation();
+                dismissToast();
+              }}
               style={styles.toastClose}
             >
               <X size={16} color={colors.mutedForeground} />
             </Pressable>
-          </View>
+          </Pressable>
         </View>
       ) : null}
 

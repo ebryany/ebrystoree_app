@@ -142,6 +142,8 @@ export default function BuyerTabLayout() {
       initialRouteName="teras"
       screenOptions={{
         headerShown: false,
+        lazy: false,
+        freezeOnBlur: true,
       }}
       tabBar={({ state }) => {
         const current = state.routes[state.index]?.name ?? "teras";

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { Hono } from "hono";
 import {
   CHAT_AUDIO_MAX_BYTES,
+  detectOffPlatformRisk,
   editChatMessageSchema,
   prepareChatUploadSchema,
   reactChatMessageSchema,
@@ -17,6 +18,7 @@ import {
 import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
+import { emitMobileSecurityEvent } from "../lib/soc-telemetry.js";
 
 const MESSAGE_PAGE_SIZE = 50;
 const CHAT_BUCKET = "chat-attachments";
@@ -443,9 +445,39 @@ export function chatRoutes() {
     if (!isCustomer) {
       const storeRes = await sb.rpc("my_store_id");
       if (!storeRes.data || storeRes.data !== inquiry.store_id) {
+        emitMobileSecurityEvent({
+          admin: c.get("supabaseFactory").admin(),
+          c,
+          eventType: "ownership_violation_attempt",
+          severity: "HIGH",
+          category: "security_violation",
+          reasonCode: "CHAT_THREAD_FORBIDDEN",
+          actionName: "chat.send_message",
+          actorUserId: userId,
+          targetResourceType: "product_inquiry",
+          targetResourceId: id,
+          statusCode: 403,
+        });
         return fail(c, "FORBIDDEN", "FORBIDDEN", 403);
       }
       senderRole = "seller";
+    }
+
+    if (body.data.body && detectOffPlatformRisk(body.data.body)) {
+      emitMobileSecurityEvent({
+        admin: c.get("supabaseFactory").admin(),
+        c,
+        eventType: "mobile_chat_offplatform_signal",
+        severity: "MEDIUM",
+        category: "suspicious_activity",
+        reasonCode: "OFF_PLATFORM_PAYMENT_SOLICITATION",
+        actionName: "chat.send_message",
+        actorUserId: userId,
+        targetResourceType: "product_inquiry",
+        targetResourceId: id,
+        statusCode: 201,
+        metadata: { senderRole },
+      });
     }
 
     const writer = c.get("supabaseFactory").admin() ?? sb;

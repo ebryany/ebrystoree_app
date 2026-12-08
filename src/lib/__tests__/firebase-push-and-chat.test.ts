@@ -41,6 +41,7 @@ describe("Isolated Firebase Push Service & Mobile Chat API", () => {
     expect((body.message["data"] as Record<string, string>)["body"]).toBe("Produk siap diunduh kak");
     expect((body.message["data"] as Record<string, string>)["message"]).toBe("Produk siap diunduh kak");
     expect((body.message["data"] as Record<string, string>)["sound"]).toBe("ebry_notif.wav");
+    expect((body.message["data"] as Record<string, string>)["vibrate"]).toBe("false");
     expect((body.message["data"] as Record<string, string>)["channelId"]).toBe("ebry_chat");
     expect((body.message["data"] as Record<string, string>)["actionStyle"]).toBe("chat_reply");
 
@@ -56,17 +57,19 @@ describe("Isolated Firebase Push Service & Mobile Chat API", () => {
   });
 
   it("classifies chat channels and enforces mute/category preferences", () => {
-    expect(androidChannelForNotification("product_inquiry", "product_inquiry")).toBe("ebry_chat");
-    expect(preferenceCategoryForChannel("ebry_chat")).toBe("chat");
-    expect(preferenceCategoryForChannel("ebry_payment")).toBe("payments");
-    expect(preferenceCategoryForChannel("ebry_credit")).toBe("wallet");
+    expect(androidChannelForNotification("product_inquiry", "product_inquiry")).toBe("ebry_chat_v2");
+    expect(androidChannelForNotification("social.like", "social_post")).toBe("ebry_social_v2");
+    expect(preferenceCategoryForChannel("ebry_chat_v2")).toBe("chat");
+    expect(preferenceCategoryForChannel("ebry_social_v2")).toBe("chat");
+    expect(preferenceCategoryForChannel("ebry_payment_v2")).toBe("payments");
+    expect(preferenceCategoryForChannel("ebry_credit_v2")).toBe("wallet");
 
     const muted = normalizePushPreferences({ muted: true, chat: true });
-    expect(shouldSendForPreferences(muted, "ebry_chat")).toBe(false);
+    expect(shouldSendForPreferences(muted, "ebry_chat_v2")).toBe(false);
 
     const noChat = normalizePushPreferences({ chat: false, orders: true });
-    expect(shouldSendForPreferences(noChat, "ebry_chat")).toBe(false);
-    expect(shouldSendForPreferences(noChat, "ebry_order")).toBe(true);
+    expect(shouldSendForPreferences(noChat, "ebry_chat_v2")).toBe(false);
+    expect(shouldSendForPreferences(noChat, "ebry_order_v2")).toBe(true);
   });
 
   it("formats human-friendly attachment previews for chat push notifications", () => {

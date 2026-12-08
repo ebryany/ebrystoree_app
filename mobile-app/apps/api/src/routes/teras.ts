@@ -1,7 +1,10 @@
+import crypto from "node:crypto";
 import { Hono } from "hono";
 import {
   createTerasNoteSchema,
   createTerasPostSchema,
+  prepareReelUploadSchema,
+  reportTerasPostSchema,
   terasEngageSchema,
   updateTerasPostSchema,
   uploadBase64ImageSchema,
@@ -18,13 +21,121 @@ import {
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
 import { resolveSingleUserAvatar, resolveUserAvatarMap } from "../lib/avatars.js";
-import { getHotCache, invalidateHotCacheByPrefix, setHotCache } from "../lib/hot-cache.js";
+import {
+  getHotCache,
+  invalidateHotCacheByPrefix,
+  setHotCache,
+  withSingleflight,
+} from "../lib/hot-cache.js";
 import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
+import { checkMobileSocialWriteGuard } from "../lib/social-governance.js";
+import {
+  checkAtomicDbRateLimit,
+  emitMobileSecurityEvent,
+  extractClientIp,
+} from "../lib/soc-telemetry.js";
 
 const POST_SELECT =
-  "id, author_id, parent_id, repost_of_id, is_repost_only, post_kind, video_url, video_poster_url, video_duration_sec, interactive_payload, body, media, hashtags, attached_product_id, attached_service_id, likes_count, replies_count, reposts_count, created_at";
+  "id, author_id, parent_id, repost_of_id, is_repost_only, post_kind, video_url, video_poster_url, video_duration_sec, views_count, is_pinned, is_official_notice, pinned_until, interactive_payload, body, media, hashtags, attached_product_id, attached_service_id, likes_count, replies_count, reposts_count, created_at";
+
+const REEL_PATH_RE = /^([0-9a-f-]{36})\/([0-9a-f-]{36})\.(mp4|webm)$/i;
+
+function parseOwnedReelRelPath(rawUrl: string, userId: string): string | null {
+  const trimmed = rawUrl.trim();
+  const relPrefix = "/api/public/social-reel/";
+  const absPrefix = `https://app.ebrystore.my.id${relPrefix}`;
+  let rel = "";
+  if (trimmed.startsWith(relPrefix)) rel = trimmed.slice(relPrefix.length);
+  else if (trimmed.startsWith(absPrefix)) rel = trimmed.slice(absPrefix.length);
+  else return null;
+  if (rel.includes("..")) return null;
+  const m = REEL_PATH_RE.exec(rel);
+  if (!m || m[1]?.toLowerCase() !== userId.toLowerCase()) return null;
+  return rel;
+}
+
+async function verifyReelMagicBytes(admin: any, relPath: string): Promise<boolean> {
+  try {
+    const { data: signed, error } = await admin.storage
+      .from("social-reels")
+      .createSignedUrl(relPath, 30);
+    if (error || !signed?.signedUrl) return false;
+    const res = await fetch(signed.signedUrl, { headers: { Range: "bytes=0-31" } });
+    if (!res.ok && res.status !== 206) return false;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.length < 12) return false;
+    const ext = relPath.split(".").pop()?.toLowerCase();
+    if (ext === "webm") {
+      return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+    }
+    // MP4 ISO BMFF: bytes 4..7 == 'ftyp'
+    return buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70;
+  } catch {
+    return false;
+  }
+}
+
+async function emitSocialNotificationSafe(
+  admin: any,
+  params: {
+    recipientId: string;
+    actorId: string;
+    type: "social.like" | "social.reply" | "social.repost" | "social.follow";
+    title: string;
+    message: string;
+    relatedType: string;
+    relatedId: string;
+    actionUrl: string;
+    dedupeKey: string;
+  },
+): Promise<void> {
+  if (!admin || !params.recipientId || params.recipientId === params.actorId) return;
+  try {
+    const { data: actorProf } = await admin
+      .from("social_profiles")
+      .select("display_name")
+      .eq("user_id", params.actorId)
+      .maybeSingle();
+    let actorName = actorProf?.display_name ? String(actorProf.display_name) : "";
+    if (!actorName) {
+      const { data: p } = await admin
+        .from("profiles")
+        .select("full_name")
+        .eq("id", params.actorId)
+        .maybeSingle();
+      actorName = p?.full_name ? String(p.full_name) : "Pengguna Ebrystore";
+    }
+    const { data: existing } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("recipient_id", params.recipientId)
+      .eq("dedupe_key", params.dedupeKey)
+      .limit(1)
+      .maybeSingle();
+    if (existing) return;
+
+    await admin.from("notifications").insert({
+      recipient_id: params.recipientId,
+      type: params.type,
+      title: params.title.replace("{actor}", actorName),
+      message: params.message,
+      related_type: params.relatedType,
+      related_id: params.relatedId,
+      action_url: params.actionUrl,
+      dedupe_key: params.dedupeKey,
+      metadata: {
+        actor_id: params.actorId,
+        actor_name: actorName,
+        target_url: params.actionUrl,
+        source: "mobile_teras",
+      },
+    });
+  } catch {
+    // Fail-safe: kegagalan notifikasi tidak menggagalkan interaksi sosial
+  }
+}
 
 function extractHashtags(text: string): string[] {
   const tags = new Set<string>();
@@ -77,7 +188,12 @@ async function loadAuthorMaps(
 ): Promise<{
   social: Map<
     string,
-    { display_name?: string | null; handle?: string | null; verification_tier?: string | null }
+    {
+      display_name?: string | null;
+      handle?: string | null;
+      verification_tier?: string | null;
+      custom_badges?: string[] | null;
+    }
   >;
   profiles: Map<string, { full_name?: string | null; avatar_url?: string | null }>;
   stores: Map<string, { name: string; slug: string; logo_url?: string | null }>;
@@ -86,7 +202,12 @@ async function loadAuthorMaps(
   const unique = Array.from(new Set(userIds.filter(Boolean)));
   const social = new Map<
     string,
-    { display_name?: string | null; handle?: string | null; verification_tier?: string | null }
+    {
+      display_name?: string | null;
+      handle?: string | null;
+      verification_tier?: string | null;
+      custom_badges?: string[] | null;
+    }
   >();
   const profiles = new Map<string, { full_name?: string | null; avatar_url?: string | null }>();
   const stores = new Map<string, { name: string; slug: string; logo_url?: string | null }>();
@@ -96,7 +217,7 @@ async function loadAuthorMaps(
   const [socRes, profRes, storeRes] = await Promise.all([
     reader
       .from("social_profiles")
-      .select("user_id, display_name, handle, verification_tier")
+      .select("user_id, display_name, handle, verification_tier, custom_badges")
       .in("user_id", unique),
     reader.from("profiles").select("id, full_name, avatar_url").in("id", unique),
     reader
@@ -155,7 +276,8 @@ async function hydratePosts(
       .from("social_posts")
       .select(POST_SELECT)
       .in("id", repostTargetIds)
-      .is("deleted_at", null);
+      .is("deleted_at", null)
+      .is("moderated_at", null);
     for (const ref of (refData ?? []) as any[]) {
       repostTargets.set(String(ref.id), ref);
     }
@@ -349,6 +471,10 @@ async function hydratePosts(
       };
     });
 
+    const nowIso = new Date().toISOString();
+    const isPinnedActive = Boolean(
+      p.is_pinned && (!p.pinned_until || String(p.pinned_until) > nowIso),
+    );
     return {
       id: pid,
       parentId: p.parent_id ? String(p.parent_id) : null,
@@ -359,6 +485,10 @@ async function hydratePosts(
       authorStoreSlug: st?.slug ?? null,
       authorStoreName: st?.name ?? null,
       isVerified: Boolean((tier && tier !== "none") || st),
+      verificationTier: tier && tier !== "none" ? tier : null,
+      customBadges: Array.isArray(soc?.custom_badges) ? soc.custom_badges.map(String) : [],
+      isPinned: isPinnedActive,
+      isOfficialNotice: Boolean(isPinnedActive && p.is_official_notice),
       followedByMe: followSet.has(aid),
       postKind: p.post_kind === "reel" ? "reel" : "thread",
       body: String(p.body ?? ""),
@@ -367,6 +497,7 @@ async function hydratePosts(
       videoUrl: resolvePublicMediaUrl(p.video_url),
       videoPosterUrl: resolvePublicMediaUrl(p.video_poster_url),
       videoDurationSec: p.video_duration_sec != null ? Number(p.video_duration_sec) : null,
+      viewsCount: Number(p.views_count ?? 0),
       bounty: parseBounty(p.interactive_payload),
       likesCount: Number(p.likes_count ?? 0),
       repliesCount: Number(p.replies_count ?? 0),
@@ -433,41 +564,59 @@ export function terasRoutes() {
       if (followingIds.length === 0) return ok(c, [] as TerasPostDTO[], { nextCursor: null });
     }
 
-    let query = reader
-      .from("social_posts")
-      .select(POST_SELECT)
-      .is("parent_id", null)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false });
+    const loadFeedPayload = async () => {
+      let query = reader
+        .from("social_posts")
+        .select(POST_SELECT)
+        .is("parent_id", null)
+        .is("deleted_at", null)
+        .is("moderated_at", null);
 
-    if (followingIds) query = query.in("author_id", followingIds);
-    if (tab === "reels") query = query.eq("post_kind", "reel");
-    if (tab === "commerce") {
-      query = query.or("attached_product_id.not.is.null,attached_service_id.not.is.null");
+      if (tab === "for_you" && !cursor && !q && !tag) {
+        query = query
+          .order("is_pinned", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false });
+      } else {
+        query = query.order("created_at", { ascending: false });
+      }
+
+      if (followingIds) query = query.in("author_id", followingIds);
+      if (tab === "reels") query = query.eq("post_kind", "reel").not("video_url", "is", null);
+      if (tab === "commerce") {
+        query = query.or("attached_product_id.not.is.null,attached_service_id.not.is.null");
+      }
+      if (tab === "bounty") {
+        query = query.or("interactive_payload->>bounty.not.is.null,body.ilike.%#dicari%");
+      }
+      if (q.length >= 2) query = query.ilike("body", `%${q}%`);
+      if (tag) query = query.ilike("body", `%#${tag}%`);
+      if (cursor) query = query.lt("created_at", cursor);
+
+      const { data, error } = await query.limit(limit + 1);
+      if (error) throw new Error(error.message);
+
+      const rows = (data ?? []) as any[];
+      const hasMore = rows.length > limit;
+      const slice = hasMore ? rows.slice(0, limit) : rows;
+      const items = await hydratePosts(reader, sb, slice, userId);
+      const nextCursor = hasMore ? String(slice[slice.length - 1]?.created_at ?? "") : null;
+      return { items, nextCursor };
+    };
+
+    try {
+      const payload = guestCacheKey
+        ? await withSingleflight(guestCacheKey, loadFeedPayload)
+        : await loadFeedPayload();
+      if (guestCacheKey) {
+        setHotCache(guestCacheKey, payload, 15_000, 45_000);
+        c.header("X-Cache", "MISS");
+        c.header("Vary", "Authorization");
+        c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+      }
+      return ok(c, payload.items, { nextCursor: payload.nextCursor });
+    } catch (err) {
+      return fail(c, "TERAS_LOAD_FAILED", err instanceof Error ? err.message : "Gagal memuat feed", 500);
     }
-    if (tab === "bounty") {
-      query = query.or("interactive_payload->>bounty.not.is.null,body.ilike.%#dicari%");
-    }
-    if (q.length >= 2) query = query.ilike("body", `%${q}%`);
-    if (tag) query = query.ilike("body", `%#${tag}%`);
-    if (cursor) query = query.lt("created_at", cursor);
-
-    const { data, error } = await query.limit(limit + 1);
-    if (error) return fail(c, "TERAS_LOAD_FAILED", error.message, 500);
-
-    const rows = (data ?? []) as any[];
-    const hasMore = rows.length > limit;
-    const slice = hasMore ? rows.slice(0, limit) : rows;
-    const items = await hydratePosts(reader, sb, slice, userId);
-
-    const nextCursor = hasMore ? String(slice[slice.length - 1]?.created_at ?? "") : null;
-    if (guestCacheKey) {
-      setHotCache(guestCacheKey, { items, nextCursor }, 15_000);
-      c.header("X-Cache", "MISS");
-      c.header("Vary", "Authorization");
-      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
-    }
-    return ok(c, items, { nextCursor });
   });
 
   app.get("/notes", optionalAuth(), async (c) => {
@@ -812,8 +961,19 @@ export function terasRoutes() {
     const body = await parseJsonBody(c, createTerasNoteSchema);
     if (!body.ok) return body.response;
     const sb = c.get("sb");
-    const writer = c.get("supabaseFactory").admin() ?? sb;
+    const admin = c.get("supabaseFactory").admin();
+    const writer = admin ?? sb;
     const userId = c.get("userId");
+
+    const guard = await checkMobileSocialWriteGuard({
+      admin,
+      c,
+      userId,
+      action: "post",
+      textToScan: body.data.body,
+    });
+    if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
+
     const nowMs = Date.now();
     const createdAt = new Date(nowMs).toISOString();
     const expiresAt = new Date(nowMs + 24 * 60 * 60 * 1000).toISOString();
@@ -885,7 +1045,147 @@ export function terasRoutes() {
     });
   });
 
-  app.post("/posts", requireAuth(), rateLimit("teras.post", 12, 60_000), async (c) => {
+  /** Siapkan signed upload URL video Klip/Reels (`social-reels` private bucket, maks 30 MB). */
+  app.post(
+    "/reels/prepare-upload",
+    requireAuth(),
+    rateLimit("social.upload", 20, 300_000, { atomicDb: true }),
+    async (c) => {
+      const body = await parseJsonBody(c, prepareReelUploadSchema);
+      if (!body.ok) return body.response;
+      const admin = c.get("supabaseFactory").admin();
+      const userId = c.get("userId");
+      if (!admin) return fail(c, "REEL_UPLOAD_UNAVAILABLE", "Layanan unggah video belum siap.", 503);
+
+      const guard = await checkMobileSocialWriteGuard({
+        admin,
+        c,
+        userId,
+        action: "reel_upload",
+      });
+      if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
+
+      const ext = body.data.mimeType === "video/webm" ? "webm" : "mp4";
+      const relPath = `${userId}/${crypto.randomUUID()}.${ext}`;
+      const { data: signed, error } = await (admin as any).storage
+        .from("social-reels")
+        .createSignedUploadUrl(relPath);
+
+      if (error || !signed?.signedUrl || !signed?.token) {
+        return fail(c, "REEL_UPLOAD_SIGN_FAILED", "Gagal menyiapkan tautan unggah video.", 500);
+      }
+
+      const publicVideoPath = `/api/public/social-reel/${relPath}`;
+      return ok(c, {
+        path: relPath,
+        token: String(signed.token),
+        signedUrl: String(signed.signedUrl),
+        videoUrl: publicVideoPath,
+        previewUrl: resolvePublicMediaUrl(publicVideoPath),
+      });
+    },
+  );
+
+  /** Catat tayangan Klip/Reels (dedup 1/600s per viewer+post) sinkron dengan Social Studio KPI. */
+  app.post("/reels/:id/view", optionalAuth(), async (c) => {
+    const id = c.req.param("id");
+    if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+    const admin = c.get("supabaseFactory").admin();
+    if (!admin) return ok(c, { counted: false });
+
+    const viewer = (c.get("userId") as string | undefined) ?? extractClientIp(c) ?? "anon";
+    const rl = await checkAtomicDbRateLimit({
+      admin,
+      bucket: "social.reel_view",
+      subject: `reel-view:${viewer}:${id}`,
+      limit: 1,
+      windowSeconds: 600,
+      failClosed: false,
+    });
+    if (!rl.allowed) return ok(c, { counted: false });
+
+    const { error } = await (admin as any).rpc("increment_social_post_view", { _post_id: id });
+    return ok(c, { counted: !error });
+  });
+
+  /** Laporkan kiriman/Reels langsung ke antrean moderasi Social Studio (`/see/as/socialadmin/moderasi`). */
+  app.post(
+    "/posts/:id/report",
+    requireAuth(),
+    rateLimit("social.report", 10, 3_600_000, { atomicDb: true }),
+    async (c) => {
+      const id = c.req.param("id");
+      if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+      const body = await parseJsonBody(c, reportTerasPostSchema);
+      if (!body.ok) return body.response;
+
+      const admin = c.get("supabaseFactory").admin();
+      const userId = c.get("userId");
+      if (!admin) return fail(c, "REPORT_UNAVAILABLE", "Layanan laporan sedang sibuk.", 503);
+
+      const guard = await checkMobileSocialWriteGuard({
+        admin,
+        c,
+        userId,
+        action: "interact",
+      });
+      if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
+
+      const { data: post } = await (admin as any)
+        .from("social_posts")
+        .select("id, author_id")
+        .eq("id", id)
+        .is("deleted_at", null)
+        .maybeSingle();
+
+      if (!post) return fail(c, "NOT_FOUND", "Kiriman sudah tidak tersedia.", 404);
+      if (String(post.author_id) === userId) {
+        return fail(c, "SELF_REPORT_DENIED", "Anda tidak dapat melaporkan kiriman sendiri.", 400);
+      }
+
+      const priority =
+        body.data.reason === "scam" || body.data.reason === "harassment"
+          ? 3
+          : body.data.reason === "inappropriate"
+            ? 2
+            : 1;
+
+      const { error } = await (admin as any).from("social_post_reports").insert({
+        post_id: id,
+        reporter_id: userId,
+        reason: body.data.reason,
+        details: body.data.details ?? null,
+        status: "open",
+        priority,
+      });
+
+      if (error) {
+        if (String(error.code ?? "") === "23505") {
+          return ok(c, { reported: true, alreadyReported: true });
+        }
+        return fail(c, "REPORT_FAILED", "Laporan gagal dikirim. Coba lagi.", 400);
+      }
+
+      emitMobileSecurityEvent({
+        admin,
+        c,
+        eventType: "teras_content_flagged",
+        severity: priority >= 3 ? "MEDIUM" : "LOW",
+        category: "suspicious_activity",
+        reasonCode: `USER_REPORT_${body.data.reason.toUpperCase()}`,
+        actionName: "social.report",
+        actorUserId: userId,
+        targetResourceType: "social_post",
+        targetResourceId: id,
+        statusCode: 201,
+        metadata: { reason: body.data.reason, priority },
+      });
+
+      return ok(c, { reported: true }, undefined, 201);
+    },
+  );
+
+  app.post("/posts", requireAuth(), rateLimit("teras.post", 12, 60_000, { atomicDb: true }), async (c) => {
     const body = await parseJsonBody(c, createTerasPostSchema);
     if (!body.ok) return body.response;
     const sb = c.get("sb");
@@ -894,25 +1194,53 @@ export function terasRoutes() {
     const userId = c.get("userId");
     const hashtags = extractHashtags(body.data.body);
 
-    // 1. Cek sanksi governance sosial aktif (fail-closed bila dibatasi mute/suspend).
-    if (admin) {
-      const nowIso = new Date().toISOString();
-      const { data: sanctions } = await admin
-        .from("social_user_sanctions")
-        .select("id, sanction_type, expires_at")
-        .eq("user_id", userId)
-        .is("revoked_at", null)
-        .limit(5);
-      const activeSanction = ((sanctions ?? []) as any[]).find(
-        (s) => !s.expires_at || String(s.expires_at) > nowIso,
-      );
-      if (activeSanction) {
-        return fail(
-          c,
-          "SOCIAL_SANCTION_ACTIVE",
-          "Akun Teras Anda sedang dalam pembatasan pengiriman utas.",
-          403,
-        );
+    const isReel = body.data.postKind === "reel" || Boolean(body.data.videoUrl);
+
+    // 1. Governance guard penuh (sinkron 1:1 Social Studio kill-switch, sanksi, blocked domain/keyword)
+    const guard = await checkMobileSocialWriteGuard({
+      admin,
+      c,
+      userId,
+      action: isReel ? "reel_upload" : "post",
+      textToScan: body.data.body,
+    });
+    if (!guard.ok) {
+      return fail(c, guard.code, guard.message, guard.status);
+    }
+
+    // 1b. Validasi ketat video Klip/Reels (kepemilikan, 1-to-1 binding, & magic bytes MP4/WebM)
+    let validatedVideoUrl: string | null = null;
+    let validatedPosterUrl: string | null = null;
+    if (isReel) {
+      if (!body.data.videoUrl) {
+        return fail(c, "VIDEO_REQUIRED", "Video Klip Reels wajib diunggah terlebih dahulu.", 400);
+      }
+      const relReelPath = parseOwnedReelRelPath(body.data.videoUrl, userId);
+      if (!relReelPath) {
+        return fail(c, "FORBIDDEN_REEL_URL", "URL video Reels tidak valid atau bukan milik akun Anda.", 403);
+      }
+      validatedVideoUrl = `/api/public/social-reel/${relReelPath}`;
+      if (admin) {
+        const { data: dup } = await (admin as any)
+          .from("social_posts")
+          .select("id")
+          .eq("video_url", validatedVideoUrl)
+          .limit(1)
+          .maybeSingle();
+        if (dup) {
+          return fail(c, "REEL_ALREADY_BOUND", "Berkas video ini sudah digunakan pada kiriman lain.", 409);
+        }
+        const magicOk = await verifyReelMagicBytes(admin, relReelPath);
+        if (!magicOk) {
+          return fail(c, "INVALID_VIDEO_FORMAT", "Format berkas video tidak valid (wajib MP4 atau WebM).", 400);
+        }
+      }
+      if (body.data.videoPosterUrl) {
+        const allowedPosterPrefix = `/api/public/catalog-image/social/${userId}/`;
+        const posterRaw = body.data.videoPosterUrl.trim();
+        if (posterRaw.startsWith(allowedPosterPrefix) && !posterRaw.includes("..")) {
+          validatedPosterUrl = posterRaw;
+        }
       }
     }
 
@@ -944,17 +1272,20 @@ export function terasRoutes() {
 
     // 3. Validasi parentId (balasan) dan produk/jasa terlampir bila ada.
     let rootId: string | null = null;
+    let parentAuthorId: string | null = null;
     if (body.data.parentId) {
       const { data: parentRow } = await writer
         .from("social_posts")
-        .select("id, root_id")
+        .select("id, root_id, author_id")
         .eq("id", body.data.parentId)
         .is("deleted_at", null)
+        .is("moderated_at", null)
         .maybeSingle();
       if (!parentRow) {
         return fail(c, "PARENT_NOT_FOUND", "Utas yang dibalas sudah tidak tersedia.", 404);
       }
       rootId = String((parentRow as any).root_id ?? parentRow.id);
+      parentAuthorId = String((parentRow as any).author_id ?? "") || null;
     }
 
     let validProductId: string | null = null;
@@ -993,6 +1324,10 @@ export function terasRoutes() {
       .from("social_posts")
       .insert({
         author_id: userId,
+        post_kind: isReel ? "reel" : "thread",
+        video_url: validatedVideoUrl,
+        video_poster_url: validatedPosterUrl,
+        video_duration_sec: isReel ? (body.data.videoDurationSec ?? null) : null,
         body: body.data.body,
         hashtags,
         media: sanitizedMedia,
@@ -1007,6 +1342,19 @@ export function terasRoutes() {
 
     if (error) {
       return fail(c, "POST_CREATE_FAILED", error, 400, "Gagal menerbitkan utas. Coba lagi.");
+    }
+    if (parentAuthorId && body.data.parentId) {
+      void emitSocialNotificationSafe(admin, {
+        recipientId: parentAuthorId,
+        actorId: userId,
+        type: "social.reply",
+        title: "{actor} membalas utas Anda",
+        message: body.data.body.slice(0, 140),
+        relatedType: "social_post",
+        relatedId: String(data.id),
+        actionUrl: `/dashboard/thread/${rootId ?? body.data.parentId}`,
+        dedupeKey: `social.reply:${data.id}`,
+      });
     }
     const hydrated = data ? await hydratePosts(writer, sb, [data], userId, false) : [];
     invalidateHotCacheByPrefix("teras:feed:");
@@ -1123,6 +1471,17 @@ export function terasRoutes() {
     if (!body.ok) return body.response;
 
     const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
+    const userId = c.get("userId");
+
+    const guard = await checkMobileSocialWriteGuard({
+      admin,
+      c,
+      userId,
+      action: "interact",
+    });
+    if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
+
     const rpcName =
       body.data.action === "like"
         ? "toggle_social_post_like"
@@ -1138,6 +1497,34 @@ export function terasRoutes() {
     const active = Boolean(
       resObj.liked ?? resObj.bookmarked ?? resObj.reposted ?? resObj.active ?? true,
     );
+
+    if (active && admin && (body.data.action === "like" || body.data.action === "repost")) {
+      void (async () => {
+        const { data: pRow } = await (admin as any)
+          .from("social_posts")
+          .select("author_id, body")
+          .eq("id", id)
+          .maybeSingle();
+        if (pRow?.author_id) {
+          const snippet = String(pRow.body ?? "").slice(0, 110);
+          await emitSocialNotificationSafe(admin, {
+            recipientId: String(pRow.author_id),
+            actorId: userId,
+            type: body.data.action === "like" ? "social.like" : "social.repost",
+            title:
+              body.data.action === "like"
+                ? "{actor} menyukai utas Anda"
+                : "{actor} me-repost utas Anda",
+            message: snippet || "Lihat interaksi terbaru di Teras Anda.",
+            relatedType: "social_post",
+            relatedId: id,
+            actionUrl: `/dashboard/thread/${id}`,
+            dedupeKey: `social.${body.data.action}:${id}:${userId}`,
+          });
+        }
+      })();
+    }
+
     return ok(c, { active, ...resObj });
   });
 
@@ -1145,11 +1532,20 @@ export function terasRoutes() {
     const targetId = c.req.param("id");
     if (!uuidSchema.safeParse(targetId).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
     const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
     const userId = c.get("userId");
 
     if (targetId === userId) {
       return fail(c, "SELF_FOLLOW_DENIED", "Tidak dapat mengikuti akun sendiri.", 400);
     }
+
+    const guard = await checkMobileSocialWriteGuard({
+      admin,
+      c,
+      userId,
+      action: "interact",
+    });
+    if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
 
     const { data, error } = await sb.rpc("toggle_social_follow", {
       _target_user_id: targetId,
@@ -1158,7 +1554,21 @@ export function terasRoutes() {
       return fail(c, "FOLLOW_FAILED", error, 400, "Gagal memperbarui status ikuti.");
     }
     const resObj = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
-    return ok(c, { following: Boolean(resObj.following ?? resObj.active ?? true), ...resObj });
+    const following = Boolean(resObj.following ?? resObj.active ?? true);
+    if (following && admin) {
+      void emitSocialNotificationSafe(admin, {
+        recipientId: targetId,
+        actorId: userId,
+        type: "social.follow",
+        title: "{actor} mulai mengikuti Anda",
+        message: "Lihat profil dan aktivitas terbaru di Teras.",
+        relatedType: "social_profile",
+        relatedId: userId,
+        actionUrl: "/dashboard/profil",
+        dedupeKey: `social.follow:${targetId}:${userId}`,
+      });
+    }
+    return ok(c, { following, ...resObj });
   });
 
   app.delete("/posts/:id", requireAuth(), rateLimit("teras.post", 12, 60_000), async (c) => {

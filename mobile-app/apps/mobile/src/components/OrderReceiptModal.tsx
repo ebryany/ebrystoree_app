@@ -11,7 +11,6 @@ import {
   View,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import {
   Check,
   CheckCircle2,
@@ -285,7 +284,6 @@ export function OrderReceiptModal({
     const timer = setTimeout(() => {
       setStage("ready");
       if (celebrateAfterPayment) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         playAppSound("success");
         completeActionPill(null, "Pembayaran berhasil · Struk siap dilihat", { silent: true });
       }

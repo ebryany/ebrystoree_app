@@ -11,18 +11,17 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import {
   BadgeCheck,
   Bookmark,
   Briefcase,
-  Film,
   Heart,
   MessageCircle,
   MoreHorizontal,
   Package,
+  Pin,
   Plus,
   Repeat2,
   SendHorizontal,
@@ -40,6 +39,7 @@ import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { openQuickCheckout } from "./QuickCheckoutSheet";
+import { InlineReelPlayer, promptReportSocialPost } from "./ReelPlayer";
 import {
   appAlert,
   completeActionPill,
@@ -61,6 +61,7 @@ export interface TerasPostCardProps {
   onFollow?: (authorId: string) => void;
   onDelete?: (postId: string) => void;
   onSelectTag?: (tag: string) => void;
+  onExpandReel?: (post: TerasPostDTO) => void;
 }
 
 /**
@@ -81,6 +82,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   onFollow,
   onDelete,
   onSelectTag,
+  onExpandReel,
 }: TerasPostCardProps) {
   const { colors, isDark } = useTheme();
   const queryClient = useQueryClient();
@@ -231,7 +233,6 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   }, [item.authorName, item.body, item.id]);
 
   const handleToggleInlineReplies = useCallback(() => {
-    void Haptics.selectionAsync();
     if (enableInlineReplies) {
       setInlineOpen((prev) => !prev);
       return;
@@ -241,7 +242,6 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   }, [enableInlineReplies, item.id, onOpenThread]);
 
   const handleOpenPostMenu = useCallback(() => {
-    void Haptics.selectionAsync();
     const url = `https://app.ebrystore.my.id/dashboard/thread/${item.id}`;
     const buttons: Array<{
       text: string;
@@ -275,10 +275,16 @@ export const TerasPostCard = React.memo(function TerasPostCard({
           onPress: () => onDelete(item.id),
         });
       }
+    } else {
+      buttons.push({
+        text: "Laporkan ke Moderasi",
+        style: "destructive",
+        onPress: () => promptReportSocialPost(item.id, currentUserId),
+      });
     }
     buttons.push({ text: "Tutup", style: "cancel" });
     appAlert(item.authorHandle ? `@${item.authorHandle}` : item.authorName, "Opsi utas Teras", buttons);
-  }, [handleShare, isMine, item.authorHandle, item.authorName, item.body, item.id, onDelete]);
+  }, [currentUserId, handleShare, isMine, item.authorHandle, item.authorName, item.body, item.id, onDelete]);
 
   const handleSubmitInlineReply = useCallback(() => {
     const clean = replyDraft.trim();
@@ -319,7 +325,8 @@ export const TerasPostCard = React.memo(function TerasPostCard({
                   style={styles.avatarImg}
                   contentFit="cover"
                   cachePolicy="memory-disk"
-                  transition={120}
+                  recyclingKey={`av-${item.authorId}`}
+                  transition={0}
                 />
               ) : (
                 <Text style={[styles.avatarInit, { color: monoFg }]}>
@@ -357,6 +364,22 @@ export const TerasPostCard = React.memo(function TerasPostCard({
 
         {/* Kolom Kanan: Konten Utas */}
         <View style={styles.postCol}>
+          {/* Lencana Pengumuman / Disematkan dari Social Studio */}
+          {item.isPinned ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 }}>
+              <Pin size={11} color={item.isOfficialNotice ? colors.info : monoMuted} />
+              <Text
+                style={{
+                  fontFamily: FONTS.bodySemi,
+                  fontSize: 11,
+                  color: item.isOfficialNotice ? colors.info : monoMuted,
+                }}
+              >
+                {item.isOfficialNotice ? "Pengumuman Resmi Ebrystore" : "Disematkan"}
+              </Text>
+            </View>
+          ) : null}
+
           <View style={styles.postHead}>
             <View style={styles.authorRow}>
               <Text style={[styles.authorName, { color: monoFg }]} numberOfLines={1}>
@@ -446,26 +469,9 @@ export const TerasPostCard = React.memo(function TerasPostCard({
             </View>
           ) : null}
 
-          {/* Kartu Klip / Reels */}
+          {/* Pemutar Klip Reels Native (Media3 ExoPlayer + Ekspansi Layar Penuh) */}
           {item.postKind === "reel" || item.videoUrl ? (
-            <View style={[styles.reelCard, { backgroundColor: "#0F1012", borderColor: monoBorder }]}>
-              {item.videoPosterUrl ? (
-                <Image
-                  source={{ uri: item.videoPosterUrl }}
-                  style={styles.reelPoster}
-                  contentFit="cover"
-                  cachePolicy="memory-disk"
-                />
-              ) : null}
-              <View style={styles.reelOverlay}>
-                <View style={styles.reelBadge}>
-                  <Film size={13} color="#FFFFFF" />
-                  <Text style={styles.reelBadgeText}>
-                    Klip Reels{item.videoDurationSec ? ` · ${item.videoDurationSec}d` : ""}
-                  </Text>
-                </View>
-              </View>
-            </View>
+            <InlineReelPlayer item={item} borderColor={monoBorder} onExpand={onExpandReel} />
           ) : null}
 
           {/* Galeri Foto Utas */}
@@ -691,7 +697,6 @@ export const TerasPostCard = React.memo(function TerasPostCard({
               accessibilityLabel="Sukai kiriman"
               onPress={(e) => {
                 e.stopPropagation();
-                void Haptics.selectionAsync();
                 onEngage(item.id, "like");
               }}
               style={({ pressed }) => [styles.actBtn, pressed && { transform: [{ scale: 0.9 }] }]}
@@ -745,7 +750,6 @@ export const TerasPostCard = React.memo(function TerasPostCard({
               accessibilityLabel="Repost ke pengikut"
               onPress={(e) => {
                 e.stopPropagation();
-                void Haptics.selectionAsync();
                 onEngage(item.id, "repost");
               }}
               style={({ pressed }) => [styles.actBtn, pressed && { transform: [{ scale: 0.9 }] }]}
@@ -772,7 +776,6 @@ export const TerasPostCard = React.memo(function TerasPostCard({
               accessibilityLabel="Simpan kiriman"
               onPress={(e) => {
                 e.stopPropagation();
-                void Haptics.selectionAsync();
                 onEngage(item.id, "bookmark");
               }}
               style={({ pressed }) => [styles.actBtn, pressed && { transform: [{ scale: 0.9 }] }]}

@@ -23,7 +23,9 @@ function SocInfraPage() {
   const res = q.data;
   if (!res || res.forbidden) return null;
 
-  const failedJobs = res.scheduledJobs.filter((j) => j.status === "failed").length;
+  const failedJobs = res.scheduledJobs.filter(
+    (j) => j.status === "error" || j.status === "failed",
+  ).length;
   const failedEmails = res.emailDispatch.filter((e) => e.status === "failed").length;
 
   return (
@@ -67,7 +69,9 @@ function SocInfraPage() {
             ))}
           </ul>
           <div className="mt-4 border-t border-border pt-3">
-            <p className="text-xs font-semibold text-foreground">Inventaris 6 Endpoint HTTP Cron (`JOBS_CRON_TOKEN`)</p>
+            <p className="text-xs font-semibold text-foreground">
+              Inventaris Endpoint HTTP Cron &amp; Mobile API ({res.httpCronInventory.length})
+            </p>
             <ul className="mt-2 space-y-1 font-mono text-[11px] text-muted-foreground">
               {res.httpCronInventory.map((ep) => (
                 <li key={ep}>{ep}</li>
@@ -91,7 +95,7 @@ function SocInfraPage() {
                   </div>
                   <SocStatusBadge
                     label={j.status}
-                    tone={j.status === "failed" ? "danger" : "primary"}
+                    tone={j.status === "error" || j.status === "failed" ? "danger" : "primary"}
                   />
                 </li>
               ))}

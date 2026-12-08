@@ -289,6 +289,24 @@ export const createTerasPostSchema = z
     attachedProductId: uuidSchema.nullable().optional(),
     attachedServiceId: uuidSchema.nullable().optional(),
     media: z.array(terasPostMediaInputSchema).max(4).optional(),
+    postKind: z.enum(["thread", "reel"]).optional(),
+    videoUrl: z.string().trim().min(10).max(500).nullable().optional(),
+    videoPosterUrl: z.string().trim().min(10).max(500).nullable().optional(),
+    videoDurationSec: z.number().int().min(1).max(180).nullable().optional(),
+  })
+  .strict();
+
+export const prepareReelUploadSchema = z
+  .object({
+    mimeType: z.enum(["video/mp4", "video/webm"]),
+    sizeBytes: z.number().int().min(1024).max(30 * 1024 * 1024),
+  })
+  .strict();
+
+export const reportTerasPostSchema = z
+  .object({
+    reason: z.enum(["spam", "scam", "harassment", "inappropriate", "other"]),
+    details: z.string().trim().max(400).optional(),
   })
   .strict();
 

@@ -1,9 +1,19 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
+import type { AppRuntimeConfigDTO } from "@ebrystore/shared";
 import type { ApiAppEnv } from "./middleware/auth.js";
+import { idempotencyGuard } from "./middleware/idempotency.js";
 import type { SupabaseFactory } from "./lib/supabase.js";
-import { fail } from "./lib/response.js";
+import { fail, ok } from "./lib/response.js";
+import {
+  emitMobileSecurityEvent,
+  extractClientIp,
+  generateMobileRequestId,
+  isIpBlockedInSoc,
+  isMobileHoneypotPath,
+} from "./lib/soc-telemetry.js";
+import { loadMobileSocialFlags } from "./lib/social-governance.js";
 import { healthRoutes } from "./routes/health.js";
 import { meRoutes } from "./routes/me.js";
 import { catalogRoutes } from "./routes/catalog.js";
@@ -13,6 +23,10 @@ import { terasRoutes } from "./routes/teras.js";
 import { sellerRoutes } from "./routes/seller.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { paymentRoutes } from "./routes/payments.js";
+
+const LATEST_APP_VERSION = "1.1.0";
+const MIN_APP_VERSION = "1.0.0";
+const APK_DOWNLOAD_URL = "https://app.ebrystore.my.id/downloads/Ebrystore-latest-arm64.apk";
 
 export function createApp(deps: {
   supabaseFactory: SupabaseFactory;
@@ -25,15 +39,98 @@ export function createApp(deps: {
     "*",
     cors({
       origin: deps.allowedOrigins ?? ["https://app.ebrystore.my.id"],
-      allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+      allowHeaders: [
+        "Authorization",
+        "Content-Type",
+        "Idempotency-Key",
+        "X-App-Version",
+        "X-Request-Id",
+      ],
       allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
       maxAge: 600,
     }),
   );
 
+  // Request-ID, latency telemetry, SOC IP Blocklist & Honeypot front-door guard
   app.use("*", async (c, next) => {
+    const startMs = Date.now();
+    const requestId =
+      c.req.header("x-request-id")?.trim().slice(0, 80) || generateMobileRequestId();
+    c.set("requestId", requestId);
     c.set("supabaseFactory", deps.supabaseFactory);
+    c.header("X-Request-Id", requestId);
+
+    const admin = deps.supabaseFactory.admin();
+    const pathname = c.req.path;
+
+    // 1. SOC IP Blocklist enforcement (sinkron 15s dengan `/as/see/securityserv/rules`)
+    if (pathname !== "/health") {
+      const ip = extractClientIp(c);
+      if (ip && (await isIpBlockedInSoc(admin, ip))) {
+        emitMobileSecurityEvent({
+          admin,
+          c,
+          eventType: "soc_ip_blocked",
+          severity: "HIGH",
+          category: "access_denial",
+          reasonCode: "SOC_IP_BLOCKED_MOBILE",
+          actionName: "mobile.ip_block",
+          statusCode: 403,
+        });
+        return fail(c, "FORBIDDEN", "Akses ditolak.", 403);
+      }
+
+      // 2. Honeypot scanner trap di origin API mobile
+      if (isMobileHoneypotPath(pathname)) {
+        emitMobileSecurityEvent({
+          admin,
+          c,
+          eventType: "honeypot_scanner_hit",
+          severity: "HIGH",
+          category: "suspicious_activity",
+          reasonCode: "MOBILE_HONEYPOT_PROBE",
+          actionName: "mobile.honeypot",
+          statusCode: 404,
+        });
+        return fail(c, "NOT_FOUND", "Endpoint tidak ditemukan.", 404);
+      }
+    }
+
     await next();
+
+    const durationMs = Date.now() - startMs;
+    c.header("X-Response-Time-Ms", String(durationMs));
+    if (durationMs >= 600 || c.res.status >= 500) {
+      console.log(
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          service: "ebrystore-mobile-api",
+          level: c.res.status >= 500 ? "error" : "warn",
+          requestId,
+          method: c.req.method,
+          path: pathname,
+          status: c.res.status,
+          durationMs,
+        }),
+      );
+    }
+  });
+
+  // Idempotency guard untuk seluruh mutasi POST yang membawa header `Idempotency-Key`
+  app.use("/v1/*", idempotencyGuard());
+
+  // Runtime config endpoint sinkron dengan Social Studio kill-switches & versi APK
+  app.get("/v1/app/config", async (c) => {
+    const admin = c.get("supabaseFactory").admin();
+    const socialFlags = await loadMobileSocialFlags(admin);
+    c.header("Cache-Control", "public, max-age=15, stale-while-revalidate=30");
+    const cfg: AppRuntimeConfigDTO = {
+      latestVersion: LATEST_APP_VERSION,
+      minVersion: MIN_APP_VERSION,
+      apkDownloadUrl: APK_DOWNLOAD_URL,
+      socialFlags,
+    };
+    return ok(c, cfg);
   });
 
   const routes = app
@@ -49,7 +146,18 @@ export function createApp(deps: {
 
   app.notFound((c) => fail(c, "NOT_FOUND", "Endpoint tidak ditemukan.", 404));
   app.onError((err, c) => {
-    console.error("[ebrystore-mobile-api] unhandled error:", err instanceof Error ? err.message : err);
+    const requestId = c.get("requestId") ?? "unknown";
+    console.error(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        service: "ebrystore-mobile-api",
+        level: "error",
+        event: "unhandled_error",
+        requestId,
+        path: c.req.path,
+        message: err instanceof Error ? err.message : String(err),
+      }),
+    );
     return fail(c, "INTERNAL_ERROR", "Terjadi kesalahan di server. Coba lagi sebentar.", 500);
   });
 

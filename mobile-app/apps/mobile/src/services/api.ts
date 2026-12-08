@@ -2,6 +2,31 @@ import { toSafeUiErrorMessage, type ApiResponse } from "@ebrystore/shared";
 import { supabase } from "./supabase";
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:3100").replace(/\/+$/, "");
+const APP_VERSION = "1.1.0";
+
+/**
+ * Cache token akses di RAM (0ms) yang disinkronkan oleh SessionBridge lewat `onAuthStateChange`.
+ * Menghilangkan overhead pembacaan SecureStore/AsyncStorage (~20-80ms) pada setiap request API.
+ */
+let cachedAccessToken: string | null = null;
+let tokenInitialized = false;
+
+export function setCachedApiAccessToken(token: string | null): void {
+  cachedAccessToken = token;
+  tokenInitialized = true;
+}
+
+async function resolveFastAccessToken(): Promise<string | null> {
+  if (tokenInitialized) return cachedAccessToken;
+  try {
+    const { data } = await supabase.auth.getSession();
+    cachedAccessToken = data.session?.access_token ?? null;
+    tokenInitialized = true;
+    return cachedAccessToken;
+  } catch {
+    return null;
+  }
+}
 
 export class ApiClientError extends Error {
   code: string;
@@ -21,19 +46,25 @@ export async function apiRequest<T>(
     body?: unknown;
     auth?: boolean;
     signal?: AbortSignal;
+    idempotencyKey?: string;
   },
 ): Promise<{ data: T; meta?: Record<string, unknown> }> {
+  const method = options?.method ?? "GET";
   const headers: Record<string, string> = {
     Accept: "application/json",
+    "X-App-Version": APP_VERSION,
   };
 
   if (options?.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
 
+  if (options?.idempotencyKey) {
+    headers["Idempotency-Key"] = options.idempotencyKey;
+  }
+
   if (options?.auth !== false) {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
+    const token = await resolveFastAccessToken();
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
@@ -52,7 +83,7 @@ export async function apiRequest<T>(
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
-      method: options?.method ?? "GET",
+      method,
       headers,
       body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: timeoutCtrl.signal,
@@ -65,6 +96,26 @@ export async function apiRequest<T>(
     );
   } finally {
     clearTimeout(timeoutId);
+  }
+
+  // Jika 401 terjadi karena token RAM kedaluwarsa, sinkronkan ulang 1x dari sesi Supabase
+  if (res.status === 401 && options?.auth !== false) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const freshToken = data.session?.access_token ?? null;
+      cachedAccessToken = freshToken;
+      if (freshToken && freshToken !== headers.Authorization?.slice(7)) {
+        headers.Authorization = `Bearer ${freshToken}`;
+        const retryRes = await fetch(`${API_BASE}${path}`, {
+          method,
+          headers,
+          body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+        });
+        res = retryRes;
+      }
+    } catch {
+      // Lanjutkan ke penanganan 401 normal
+    }
   }
 
   let payload: ApiResponse<T> | null = null;

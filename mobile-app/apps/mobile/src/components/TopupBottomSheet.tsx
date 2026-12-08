@@ -240,7 +240,6 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
   function triggerPaidCelebration(amount: number, topupNumber: string) {
     setPaidCelebration({ phase: "verifying", amount, topupNumber });
     setTimeout(() => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       playAppSound("success");
       checkScale.setValue(0.4);
       setPaidCelebration({ phase: "done", amount, topupNumber });

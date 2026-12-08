@@ -12,10 +12,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import {
   Briefcase,
+  Film,
   Globe,
   Hash,
   ImagePlus,
@@ -54,10 +57,17 @@ interface UploadedMediaItem {
   previewUrl: string;
 }
 
+interface UploadedReelItem {
+  videoUrl: string;
+  durationSec: number | null;
+  fileName: string;
+}
+
 interface DraftSegment {
   key: string;
   body: string;
   media: UploadedMediaItem[];
+  reel: UploadedReelItem | null;
   attached: AttachedChoice | null;
 }
 
@@ -68,6 +78,7 @@ function makeSegment(prefill = ""): DraftSegment {
     key: `seg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     body: prefill,
     media: [],
+    reel: null,
     attached: null,
   };
 }
@@ -166,6 +177,81 @@ export default function ComposeThreadModal() {
     },
   });
 
+  const uploadReelMut = useMutation({
+    mutationFn: async (segIdx: number) => {
+      if (Platform.OS === "web") {
+        throw new Error("Unggah video Reels tersedia di aplikasi Android.");
+      }
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        throw new Error("Izin galeri diperlukan untuk memilih video Reels.");
+      }
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["videos"],
+        allowsEditing: false,
+        quality: 0.9,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return null;
+      const asset = picked.assets[0];
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      const sizeBytes =
+        info.exists && "size" in info && typeof info.size === "number"
+          ? info.size
+          : (asset.fileSize ?? 0);
+      if (sizeBytes <= 0 || sizeBytes > 30 * 1024 * 1024) {
+        throw new Error("Ukuran video maksimal 30 MB.");
+      }
+      const mimeType =
+        asset.mimeType === "video/webm" || asset.uri.toLowerCase().endsWith(".webm")
+          ? "video/webm"
+          : "video/mp4";
+      const durationSec =
+        asset.duration && asset.duration > 0
+          ? Math.max(1, Math.min(180, Math.round(asset.duration / 1000)))
+          : null;
+
+      const pillId = startActionPill("Mengunggah video Reels...");
+      try {
+        const prepared = (
+          await apiRequest<{ signedUrl: string; videoUrl: string }>(
+            "/v1/teras/reels/prepare-upload",
+            {
+              method: "POST",
+              body: { mimeType, sizeBytes },
+            },
+          )
+        ).data;
+
+        const uploadRes = await FileSystem.uploadAsync(prepared.signedUrl, asset.uri, {
+          httpMethod: "PUT",
+          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+          headers: { "Content-Type": mimeType },
+        });
+        if (uploadRes.status < 200 || uploadRes.status >= 300) {
+          throw new Error("Gagal mengirim berkas video ke server.");
+        }
+        completeActionPill(pillId, "Video Reels siap diterbitkan");
+        return {
+          segIdx,
+          reel: {
+            videoUrl: prepared.videoUrl,
+            durationSec,
+            fileName: asset.fileName ?? "klip-reels.mp4",
+          },
+        };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
+      if (!res) return;
+      setSegments((prev) =>
+        prev.map((seg, i) => (i === res.segIdx ? { ...seg, reel: res.reel } : seg)),
+      );
+    },
+  });
+
   const postMut = useMutation({
     mutationFn: async () => {
       const pillId = startActionPill(isEdit ? "Menyimpan perubahan..." : "Menerbitkan utas...");
@@ -194,6 +280,13 @@ export default function ComposeThreadModal() {
                 ...(prevPostId ? { parentId: prevPostId } : {}),
                 attachedProductId: seg.attached?.kind === "product" ? seg.attached.item.id : null,
                 attachedServiceId: seg.attached?.kind === "service" ? seg.attached.item.id : null,
+                ...(seg.reel
+                  ? {
+                      postKind: "reel",
+                      videoUrl: seg.reel.videoUrl,
+                      videoDurationSec: seg.reel.durationSec,
+                    }
+                  : {}),
                 ...(seg.media.length > 0
                   ? {
                       media: seg.media.map((m) => ({
@@ -456,6 +549,35 @@ export default function ComposeThreadModal() {
                     </View>
                   ) : null}
 
+                  {seg.reel ? (
+                    <View
+                      style={[
+                        styles.attachedCard,
+                        { backgroundColor: surfaceBg, borderColor: monoBorder, marginBottom: 8 },
+                      ]}
+                    >
+                      <Film size={16} color={monoFg} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: monoFg }} numberOfLines={1}>
+                          Klip Reels · {seg.reel.fileName}
+                        </Text>
+                        <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: monoMuted }}>
+                          {seg.reel.durationSec ? `Durasi ${seg.reel.durationSec} detik` : "Siap diputar di tab Reels"}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() =>
+                          setSegments((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, reel: null } : s)),
+                          )
+                        }
+                        style={styles.removeBtn}
+                      >
+                        <X size={16} color={monoMuted} />
+                      </Pressable>
+                    </View>
+                  ) : null}
+
                   {/* Bilah Ikon Ringkas Monokrom ala Meta Threads */}
                   <View style={styles.iconToolbar}>
                     {!isEdit ? (
@@ -470,6 +592,23 @@ export default function ComposeThreadModal() {
                             <ActivityIndicator size="small" color={monoMuted} />
                           ) : (
                             <ImagePlus size={19} color={monoMuted} strokeWidth={1.8} />
+                          )}
+                        </Pressable>
+
+                        <Pressable
+                          accessibilityLabel="Unggah video Klip Reels"
+                          disabled={uploadReelMut.isPending}
+                          onPress={() => uploadReelMut.mutate(idx)}
+                          style={[styles.iconAction, seg.reel && { opacity: 1 }]}
+                        >
+                          {uploadReelMut.isPending ? (
+                            <ActivityIndicator size="small" color={monoMuted} />
+                          ) : (
+                            <Film
+                              size={19}
+                              color={seg.reel ? monoFg : monoMuted}
+                              strokeWidth={seg.reel ? 2.15 : 1.8}
+                            />
                           )}
                         </Pressable>
 

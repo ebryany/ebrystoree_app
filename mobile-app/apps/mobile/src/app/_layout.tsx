@@ -24,7 +24,7 @@ import {
 import type { UserBootstrapDTO } from "@ebrystore/shared";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { supabase } from "../services/supabase";
-import { apiRequest } from "../services/api";
+import { apiRequest, setCachedApiAccessToken } from "../services/api";
 import {
   clearQueryDiskCache,
   hydrateQueryDiskCache,
@@ -60,6 +60,7 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
       .then(async ({ data }) => {
         if (!active) return;
         const uid = data.session?.user?.id ?? null;
+        setCachedApiAccessToken(data.session?.access_token ?? null);
         setAuth(uid);
         await hydrateQueryDiskCache(queryClient, uid);
         if (uid) {
@@ -73,11 +74,13 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const nextUid = session?.user?.id ?? null;
+      setCachedApiAccessToken(session?.access_token ?? null);
       setAuth(nextUid);
       if (event === "SIGNED_OUT" || !nextUid) {
         setBootstrap(null);
         queryClient.removeQueries({ queryKey: ["bootstrap"] });
         queryClient.removeQueries({ queryKey: ["buyer-orders"] });
+        queryClient.removeQueries({ queryKey: ["notifications"] });
         void clearQueryDiskCache();
       }
     });
@@ -108,6 +111,25 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
     else if (!userId) setBootstrap(null);
   }, [bootQ.data, userId, setBootstrap]);
 
+  // Background prefetch tab inti agar perpindahan ke Reels, Notifikasi, & Chat terasa 0ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void queryClient.prefetchQuery({
+        queryKey: ["teras-feed", "reels", "", "", userId],
+        queryFn: async () => (await apiRequest("/v1/teras/feed?tab=reels")).data,
+        staleTime: 30_000,
+      });
+      if (userId) {
+        void queryClient.prefetchQuery({
+          queryKey: ["notifications"],
+          queryFn: async () => (await apiRequest("/v1/notifications?limit=40")).data,
+          staleTime: 25_000,
+        });
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [queryClient, userId]);
+
   useUserRealtimeBadges(userId);
   usePushNotifications(userId);
   return null;
@@ -136,7 +158,9 @@ function RootNavigator({
       <Stack
         screenOptions={{
           headerShown: false,
-          animation: Platform.OS === "android" ? "fade_from_bottom" : "default",
+          animation: Platform.OS === "android" ? "fade" : "default",
+          animationDuration: 150,
+          freezeOnBlur: true,
           contentStyle: { backgroundColor: colors.background },
         }}
       >

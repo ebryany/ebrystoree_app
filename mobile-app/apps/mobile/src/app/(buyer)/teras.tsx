@@ -41,6 +41,7 @@ import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { EmptyState, ErrorState, ThreadFeedSkeleton } from "../../components/States";
 import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { TerasPostCard } from "../../components/TerasPostCard";
+import { FullScreenReelFeed, ReelsViewerModal } from "../../components/ReelPlayer";
 import { openQuickCheckout } from "../../components/QuickCheckoutSheet";
 import {
   appAlert,
@@ -95,6 +96,9 @@ export default function TerasScreen() {
   const [searchDraft, setSearchDraft] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [scrolled, setScrolled] = useState(false);
+  const scrolledRef = useRef(false);
+  const [reelsBoxHeight, setReelsBoxHeight] = useState(560);
+  const [expandedReelId, setExpandedReelId] = useState<string | null>(null);
 
   // State Catatan 24 Jam
   const [noteEditorOpen, setNoteEditorOpen] = useState(false);
@@ -115,6 +119,7 @@ export default function TerasScreen() {
       if (appliedSearch) params.set("q", appliedSearch);
       return (await apiRequest<TerasPostDTO[]>(`/v1/teras/feed?${params.toString()}`)).data;
     },
+    placeholderData: (prev) => prev,
   });
 
   const notesQ = useQuery({
@@ -192,8 +197,6 @@ export default function TerasScreen() {
         completeActionPill(null, active ? "Tersimpan di markah" : "Dihapus dari markah");
       } else if (vars.action === "repost") {
         completeActionPill(null, active ? "Utas di-repost" : "Repost dibatalkan");
-      } else if (vars.action === "like") {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
     },
     onError: (err, _vars, ctx) => {
@@ -387,6 +390,15 @@ export default function TerasScreen() {
     bootstrap?.user.email?.split("@")[0] ||
     "Teras";
 
+  const handleExpandReel = useCallback((post: TerasPostDTO) => {
+    setExpandedReelId(post.id);
+  }, []);
+
+  const reelsInFeed = useMemo(
+    () => (feedQ.data ?? []).filter((p) => p.postKind === "reel" || Boolean(p.videoUrl)),
+    [feedQ.data],
+  );
+
   const renderFeedItem = useCallback(
     ({ item, index }: { item: TerasPostDTO; index: number }) => (
       <View>
@@ -401,6 +413,7 @@ export default function TerasScreen() {
           onFollow={handleFollow}
           onSelectTag={handleSelectTag}
           onDelete={handleDeletePost}
+          onExpandReel={handleExpandReel}
         />
 
         {/* Sisipkan "Saran untuk diikuti" secara alami setelah utas ke-2 ala Meta Threads */}
@@ -500,6 +513,7 @@ export default function TerasScreen() {
       creators,
       handleDeletePost,
       handleEngage,
+      handleExpandReel,
       handleFollow,
       handleOpenThread,
       handleSelectTag,
@@ -631,13 +645,53 @@ export default function TerasScreen() {
         </View>
       ) : null}
 
+      {tab === "reels" && !activeTag && !appliedSearch ? (
+        <View
+          style={{ flex: 1, backgroundColor: "#000000" }}
+          onLayout={(e) => {
+            const h = Math.round(e.nativeEvent.layout.height);
+            if (h > 200 && Math.abs(h - reelsBoxHeight) > 8) setReelsBoxHeight(h);
+          }}
+        >
+          {feedQ.isPending && reelsInFeed.length === 0 ? (
+            <ThreadFeedSkeleton count={3} />
+          ) : reelsInFeed.length > 0 ? (
+            <FullScreenReelFeed
+              reels={reelsInFeed}
+              containerHeight={reelsBoxHeight}
+              currentUserId={userId}
+              refreshing={feedQ.isRefetching}
+              onRefresh={() => void feedQ.refetch()}
+              onEngage={handleEngage}
+              onFollow={handleFollow}
+              onOpenComments={handleOpenThread}
+            />
+          ) : (
+            <View style={{ flex: 1, justifyContent: "center", padding: 20, backgroundColor: colors.terasCanvas }}>
+              <EmptyState
+                title="Belum ada klip Reels"
+                description="Unggah video pendek MP4/WebM untuk menampilkan demo produk digital atau karya Anda di Reels."
+                actionLabel="Unggah Reels pertama"
+                onAction={() => router.push("/modals/compose-thread?mode=reel" as never)}
+              />
+            </View>
+          )}
+        </View>
+      ) : (
       <FlashList
         ref={listRef}
         data={feedQ.data ?? []}
-        estimatedItemSize={200}
+        estimatedItemSize={220}
+        drawDistance={800}
         keyExtractor={(item) => item.id}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 6)}
-        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const next = e.nativeEvent.contentOffset.y > 6;
+          if (next !== scrolledRef.current) {
+            scrolledRef.current = next;
+            setScrolled(next);
+          }
+        }}
+        scrollEventThrottle={32}
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={
           <RefreshControl
@@ -1127,6 +1181,17 @@ export default function TerasScreen() {
             </View>
           )
         }
+      />
+      )}
+
+      <ReelsViewerModal
+        visible={Boolean(expandedReelId)}
+        reels={reelsInFeed}
+        initialPostId={expandedReelId}
+        currentUserId={userId}
+        onClose={() => setExpandedReelId(null)}
+        onEngage={handleEngage}
+        onFollow={handleFollow}
       />
     </SafeAreaView>
   );
