@@ -37,7 +37,7 @@ import { useSessionStore } from "../../store/sessionStore";
 import { useCartStore } from "../../store/cartStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { openQuickCheckout } from "../../components/QuickCheckoutSheet";
-import { CardSkeleton, ErrorState } from "../../components/States";
+import { ErrorState, ProductDetailSkeleton } from "../../components/States";
 import {
   appAlert,
   completeActionPill,
@@ -328,9 +328,7 @@ export default function ProductDetailScreen() {
         contentContainerStyle={{ paddingBottom: 28 }}
       >
         {detailQ.isPending ? (
-          <View style={{ padding: SPACING.block }}>
-            <CardSkeleton rows={3} />
-          </View>
+          <ProductDetailSkeleton />
         ) : detailQ.isError || !p || !pricing ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState

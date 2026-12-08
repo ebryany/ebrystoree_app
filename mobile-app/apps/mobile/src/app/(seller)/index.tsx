@@ -49,7 +49,7 @@ import { SiteHeader } from "../../components/SiteHeader";
 import { SellerVaultCard } from "../../components/SellerVaultCard";
 import { SurfaceCard } from "../../components/SurfaceCard";
 import { StatusPill } from "../../components/StatusPill";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, SellerDashboardSkeleton } from "../../components/States";
 import { SignInGate } from "../../components/SignInGate";
 import { appAlert } from "../../components/FeedbackHost";
 
@@ -274,7 +274,7 @@ export default function SellerOverviewScreen() {
         }
       >
         {overviewQ.isPending ? (
-          <CardSkeleton rows={4} />
+          <SellerDashboardSkeleton />
         ) : overviewQ.isError || !data ? (
           <ErrorState
             title="Ringkasan toko belum bisa dimuat"

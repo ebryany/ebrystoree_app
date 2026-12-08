@@ -542,3 +542,12 @@ export const verifyRegisterOtpSchema = z
     password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(200),
   })
   .strict();
+
+export const mobileGoogleDiagnosticSchema = z
+  .object({
+    code: z.string().trim().min(1).max(80),
+    engine: z.string().trim().max(40).optional(),
+    appVersion: z.string().trim().max(24).optional(),
+    platform: z.enum(["android", "ios", "web"]).default("android"),
+  })
+  .strict();

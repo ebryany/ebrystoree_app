@@ -11,7 +11,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { ChatListItem } from "../../components/ChatComponents";
 import { SiteHeader } from "../../components/SiteHeader";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { ChatListSkeleton, EmptyState, ErrorState } from "../../components/States";
 
 export default function SellerChatInboxScreen() {
   const { colors } = useTheme();
@@ -135,9 +135,9 @@ export default function SellerChatInboxScreen() {
           />
         )}
         ListEmptyComponent={
-          <View style={{ padding: SPACING.block }}>
+          <View style={{ paddingHorizontal: SPACING.block, paddingTop: 4 }}>
             {listQ.isPending ? (
-              <CardSkeleton rows={3} />
+              <ChatListSkeleton rows={6} />
             ) : listQ.isError ? (
               <ErrorState title="Chat pelanggan gagal dimuat" onRetry={() => void listQ.refetch()} />
             ) : (

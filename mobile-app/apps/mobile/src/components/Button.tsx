@@ -59,7 +59,12 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={palette.fg} />
+        <>
+          <ActivityIndicator size="small" color={palette.fg} />
+          <Text style={[styles.label, { color: palette.fg }]} numberOfLines={1}>
+            {label}
+          </Text>
+        </>
       ) : (
         <>
           {icon}

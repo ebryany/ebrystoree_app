@@ -38,7 +38,7 @@ import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { PublicBottomNav } from "../../components/PublicBottomNav";
 import { ProductCard } from "../../components/ProductCard";
 import { ServiceCard } from "../../components/ServiceCard";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, StoreDetailSkeleton } from "../../components/States";
 import {
   appAlert,
   completeActionPill,
@@ -293,9 +293,7 @@ export default function StoreProfileScreen() {
         }
       >
         {storeQ.isPending ? (
-          <View style={{ padding: SPACING.block }}>
-            <CardSkeleton rows={3} />
-          </View>
+          <StoreDetailSkeleton />
         ) : storeQ.isError || !store ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState title="Toko tidak ditemukan" onRetry={() => void storeQ.refetch()} />
@@ -620,15 +618,29 @@ export default function StoreProfileScreen() {
                     </Pressable>
                   </View>
 
-                  <View style={styles.twoColGrid}>
-                    {visibleServices.map((svc) => (
-                      <View key={svc.id} style={styles.col}>
-                        <ServiceCard
-                          item={svc}
-                          onPress={() => router.push(`/service/${svc.id}`)}
-                        />
-                      </View>
-                    ))}
+                  <View style={styles.gridRows}>
+                    {Array.from({ length: Math.ceil(visibleServices.length / 2) }).map((_, rIdx) => {
+                      const left = visibleServices[rIdx * 2]!;
+                      const right = visibleServices[rIdx * 2 + 1] ?? null;
+                      return (
+                        <View key={left.id} style={styles.gridPair}>
+                          <View style={styles.gridColFlex}>
+                            <ServiceCard
+                              item={left}
+                              onPress={() => router.push(`/service/${left.id}`)}
+                            />
+                          </View>
+                          <View style={styles.gridColFlex}>
+                            {right ? (
+                              <ServiceCard
+                                item={right}
+                                onPress={() => router.push(`/service/${right.id}`)}
+                              />
+                            ) : null}
+                          </View>
+                        </View>
+                      );
+                    })}
                   </View>
                 </View>
               ) : null}
@@ -661,16 +673,31 @@ export default function StoreProfileScreen() {
                       }
                     />
                   ) : (
-                    <View style={styles.twoColGrid}>
-                      {visibleProducts.map((item) => (
-                        <View key={item.id} style={styles.col}>
-                          <ProductCard
-                            item={item}
-                            hideSeller
-                            onPress={() => router.push(`/product/${item.slug}`)}
-                          />
-                        </View>
-                      ))}
+                    <View style={styles.gridRows}>
+                      {Array.from({ length: Math.ceil(visibleProducts.length / 2) }).map((_, rIdx) => {
+                        const left = visibleProducts[rIdx * 2]!;
+                        const right = visibleProducts[rIdx * 2 + 1] ?? null;
+                        return (
+                          <View key={left.id} style={styles.gridPair}>
+                            <View style={styles.gridColFlex}>
+                              <ProductCard
+                                item={left}
+                                hideSeller
+                                onPress={() => router.push(`/product/${left.slug}`)}
+                              />
+                            </View>
+                            <View style={styles.gridColFlex}>
+                              {right ? (
+                                <ProductCard
+                                  item={right}
+                                  hideSeller
+                                  onPress={() => router.push(`/product/${right.slug}`)}
+                                />
+                              ) : null}
+                            </View>
+                          </View>
+                        );
+                      })}
                     </View>
                   )}
                 </View>
@@ -851,13 +878,14 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     marginVertical: 20,
   },
-  twoColGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 12,
+  gridRows: {
+    gap: 11,
   },
-  col: {
-    width: "48.3%",
+  gridPair: {
+    flexDirection: "row",
+    gap: 11,
+  },
+  gridColFlex: {
+    flex: 1,
   },
 });

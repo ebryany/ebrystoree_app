@@ -25,10 +25,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -71,6 +73,7 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val secureRandom = SecureRandom()
+  private val gmsIntentLaunched = AtomicBoolean(false)
   private var serverClientId: String = ""
   private var finished = false
 
@@ -100,10 +103,11 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
       launchCredentialManagerFallback("GMS_EMPTY_TOKEN")
     } catch (e: ApiException) {
       val code = e.statusCode
-      Log.w(TAG, "GMS ApiException statusCode=$code msg=${e.message}")
-      if (code == GoogleSignInStatusCodes.SIGN_IN_CANCELLED ||
-        (code == CommonStatusCodes.CANCELED && activityResult.resultCode == Activity.RESULT_CANCELED)
-      ) {
+      Log.w(TAG, "GMS ApiException statusCode=$code resultCode=${activityResult.resultCode} msg=${e.message}")
+      // Hanya treat SIGN_IN_CANCELLED (12501) sebagai pembatalan eksplisit pengguna.
+      // CommonStatusCodes.CANCELED (16) pada Android 14/15 OEM (Realme/ColorOS/Xiaomi) sering
+      // menandakan kegagalan reauth/consent atau interupsi activity -> lanjutkan ke fallback CredentialManager.
+      if (code == GoogleSignInStatusCodes.SIGN_IN_CANCELLED) {
         finishWith(
           BridgeResult(
             ok = false,
@@ -113,7 +117,6 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
         )
         return@registerForActivityResult
       }
-      // Error konfigurasi/OEM (10, 12500, 7, dll.) -> coba fallback CredentialManager
       launchCredentialManagerFallback("GMS_$code")
     } catch (t: Throwable) {
       Log.e(TAG, "Unexpected GMS result error", t)
@@ -145,9 +148,10 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
         .requestProfile()
         .build()
       val client = GoogleSignIn.getClient(this, gso)
-      // signOut terlebih dahulu agar pop-up pemilih akun Google SELALU muncul setiap kali tombol ditekan
-      client.signOut().addOnCompleteListener(this) {
-        if (isFinishing || isDestroyed || finished) return@addOnCompleteListener
+
+      fun launchOnce() {
+        if (!gmsIntentLaunched.compareAndSet(false, true)) return
+        if (isFinishing || isDestroyed || finished) return
         try {
           gmsLauncher.launch(client.signInIntent)
         } catch (t: Throwable) {
@@ -155,6 +159,17 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
           launchCredentialManagerFallback("GMS_LAUNCH_ERR")
         }
       }
+
+      // Failsafe 2.5 detik agar pop-up tidak pernah menggantung bila Play Services lambat merespons signOut()
+      scope.launch {
+        delay(2_500L)
+        launchOnce()
+      }
+
+      // signOut terlebih dahulu agar pop-up pemilih akun Google SELALU muncul setiap kali tombol ditekan
+      client.signOut()
+        .addOnCompleteListener(this) { launchOnce() }
+        .addOnFailureListener(this) { launchOnce() }
     } catch (t: Throwable) {
       Log.w(TAG, "Failed initializing GoogleSignInClient, falling back to CredentialManager", t)
       launchCredentialManagerFallback("GMS_INIT_ERR")
@@ -224,19 +239,21 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
         }
       } catch (e: GetCredentialCancellationException) {
         val rawMsg = e.errorMessage?.toString().orEmpty()
+        Log.w(TAG, "CredentialManager cancelled primary=$primaryCode rawMsg=$rawMsg")
         val isBackendReauthError =
           rawMsg.contains("16") ||
             rawMsg.contains("28436") ||
             rawMsg.contains("28444") ||
             rawMsg.contains("reauth", ignoreCase = true) ||
             rawMsg.contains("whitelisted", ignoreCase = true) ||
-            rawMsg.contains("console", ignoreCase = true)
-        if (isBackendReauthError || primaryCode.startsWith("GMS_10") || primaryCode.startsWith("GMS_12500")) {
+            rawMsg.contains("console", ignoreCase = true) ||
+            rawMsg.contains("developer", ignoreCase = true)
+        if (isBackendReauthError || primaryCode.startsWith("GMS_10") || primaryCode.startsWith("GMS_12500") || primaryCode.startsWith("GMS_16")) {
           finishWith(
             BridgeResult(
               ok = false,
               errorCode = "${primaryCode}_CM_REJECTED",
-              errorMessage = "Google menolak autentikasi aplikasi ($primaryCode). Silakan coba lagi atau masuk dengan Email/WhatsApp.",
+              errorMessage = "Autentikasi akun Google ditolak layanan Google ($primaryCode). Coba pilih akun lagi atau masuk lewat Email/WhatsApp.",
             ),
           )
         } else {

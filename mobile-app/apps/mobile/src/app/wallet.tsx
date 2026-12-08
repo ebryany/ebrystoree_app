@@ -17,7 +17,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 import { openTopupSheet } from "../components/TopupBottomSheet";
-import { CardSkeleton, EmptyState, ErrorState } from "../components/States";
+import { EmptyState, ErrorState, WalletHeroSkeleton } from "../components/States";
 
 /**
  * Full Redesign Halaman Saldo bergaya Meta Threads:
@@ -88,9 +88,7 @@ export default function WalletScreen() {
         }
       >
         {walletQ.isPending ? (
-          <View style={{ padding: SPACING.block }}>
-            <CardSkeleton rows={3} />
-          </View>
+          <WalletHeroSkeleton />
         ) : walletQ.isError || !walletQ.data ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState onRetry={() => void walletQ.refetch()} />

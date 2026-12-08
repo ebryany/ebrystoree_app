@@ -14,7 +14,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -54,7 +53,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { StatusPill } from "../../components/StatusPill";
-import { ErrorState, ListRowSkeleton } from "../../components/States";
+import { ErrorState, OrderDetailSkeleton } from "../../components/States";
 import { openTopupSheet } from "../../components/TopupBottomSheet";
 import {
   OrderReceiptCard,
@@ -566,7 +565,6 @@ export default function OrderDetailScreen() {
       setPickedProof(null);
       setSenderName("");
       setProofNote("");
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast({
         title: "Bukti transfer terkirim",
         message: "Tim keuangan akan memverifikasi pembayaran Anda segera.",
@@ -805,7 +803,7 @@ export default function OrderDetailScreen() {
         }
       >
         {orderQ.isPending ? (
-          <ListRowSkeleton rows={4} />
+          <OrderDetailSkeleton />
         ) : orderQ.isError || !order ? (
           <View style={{ padding: 16 }}>
             <ErrorState onRetry={() => void orderQ.refetch()} />
@@ -1116,7 +1114,6 @@ export default function OrderDetailScreen() {
                   <View style={[styles.segmentTrack, { backgroundColor: colors.surface }]}>
                     <Pressable
                       onPress={() => {
-                        void Haptics.selectionAsync();
                         setSelectedChannel("qris");
                       }}
                       style={[
@@ -1147,7 +1144,6 @@ export default function OrderDetailScreen() {
                     <Pressable
                       disabled={switchManualMut.isPending}
                       onPress={() => {
-                        void Haptics.selectionAsync();
                         if (qrisInvoice?.method !== "manual") {
                           switchManualMut.mutate();
                         } else {
@@ -1287,7 +1283,6 @@ export default function OrderDetailScreen() {
                           <Pressable
                             onPress={async () => {
                               await Clipboard.setStringAsync(String(qrisInvoice.total));
-                              void Haptics.selectionAsync();
                               showToast({ title: "Nominal disalin", kind: "success" });
                             }}
                             style={[
@@ -1417,7 +1412,6 @@ export default function OrderDetailScreen() {
                         <Pressable
                           onPress={async () => {
                             await Clipboard.setStringAsync(manualAccount.number);
-                            void Haptics.selectionAsync();
                             showToast({ title: "Nomor rekening disalin", kind: "success" });
                           }}
                           style={[
@@ -1607,7 +1601,6 @@ export default function OrderDetailScreen() {
                         <Pressable
                           onPress={async () => {
                             await Clipboard.setStringAsync(revealed);
-                            void Haptics.selectionAsync();
                             showToast({ title: "Kode disalin ulang", kind: "success" });
                           }}
                           style={[

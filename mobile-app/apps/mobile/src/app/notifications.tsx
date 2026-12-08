@@ -25,7 +25,7 @@ import type { NotificationIconKindDTO, NotificationItemDTO } from "@ebrystore/sh
 import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
-import { EmptyState, ErrorState, ListRowSkeleton } from "../components/States";
+import { EmptyState, ErrorState, NotificationListSkeleton } from "../components/States";
 import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 import { completeActionPill } from "../components/FeedbackHost";
 
@@ -417,13 +417,14 @@ export default function NotificationsScreen() {
         contentContainerStyle={{ paddingBottom: 24 }}
         ListEmptyComponent={
           notifQ.isPending ? (
-            <ListRowSkeleton rows={6} />
+            <NotificationListSkeleton rows={6} />
           ) : (
             <View style={{ padding: SPACING.block }}>
               {notifQ.isError ? (
                 <ErrorState title="Notifikasi belum termuat" onRetry={() => void notifQ.refetch()} />
               ) : (
                 <EmptyState
+                  icon={<Bell size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
                   title={
                     filter === "unread"
                       ? "Tidak ada notifikasi belum dibaca"

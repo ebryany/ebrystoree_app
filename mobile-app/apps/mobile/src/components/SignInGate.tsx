@@ -1,58 +1,59 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { ArrowRight } from "lucide-react-native";
 import { FONTS, RADIUS, SPACING } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./Button";
 
 /**
  * Gerbang masuk ramah untuk layar yang membutuhkan sesi login (Pesanan, Chat, Teras, Seller).
- * Menggantikan kotak error merah 401 saat pengunjung belum masuk akun.
+ * Desain bersih dan tenang tanpa kotak error merah 401 saat pengunjung belum masuk akun.
  */
 export function SignInGate({
   icon,
   title,
   description,
-  monochrome = false,
+  monochrome = true,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
   monochrome?: boolean;
 }) {
-  const { colors, isDark } = useTheme();
-  const monoBg = monochrome ? colors.terasCanvas : colors.background;
-  const monoPillBg = monochrome
-    ? isDark
-      ? "rgba(255,255,255,0.08)"
-      : "rgba(10,10,10,0.06)"
-    : colors.surfaceSelected;
+  const { colors } = useTheme();
 
   return (
-    <View style={[styles.wrap, { backgroundColor: monoBg }]}>
-      <View style={[styles.iconWrap, { backgroundColor: monoPillBg }]}>{icon}</View>
-      <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
-      <Text style={[styles.desc, { color: colors.mutedForeground }]}>{description}</Text>
+    <View style={[styles.wrap, { backgroundColor: monochrome ? colors.terasCanvas : colors.background }]}>
+      <View
+        style={[
+          styles.iconWrap,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        {icon}
+      </View>
+
+      <View style={styles.copyCol}>
+        <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+        <Text style={[styles.desc, { color: colors.mutedForeground }]}>{description}</Text>
+      </View>
 
       <View style={styles.actions}>
         <Button
           label="Masuk ke Ebrystore"
+          trailingIcon={<ArrowRight size={16} color={colors.primaryForeground} />}
           onPress={() => router.push("/(auth)/login")}
-          style={
-            monochrome
-              ? {
-                  backgroundColor: isDark ? "#FFFFFF" : "#0A0A0A",
-                  borderColor: isDark ? "#FFFFFF" : "#0A0A0A",
-                  borderRadius: RADIUS.full,
-                }
-              : { borderRadius: RADIUS.panel }
-          }
+          style={styles.btn}
         />
         <Button
           label="Daftar akun gratis"
           variant="outline"
           onPress={() => router.push("/(auth)/register")}
-          style={{ borderRadius: monochrome ? RADIUS.full : RADIUS.panel }}
+          style={styles.btn}
         />
       </View>
     </View>
@@ -65,33 +66,42 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
-    gap: 10,
+    gap: 18,
   },
   iconWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+  },
+  copyCol: {
+    alignItems: "center",
+    gap: 8,
   },
   title: {
     fontFamily: FONTS.displayBold,
-    fontSize: 21,
+    fontSize: 22,
     textAlign: "center",
-    letterSpacing: -0.4,
+    letterSpacing: -0.45,
+    lineHeight: 28,
   },
   desc: {
     fontFamily: FONTS.body,
     fontSize: 14,
-    lineHeight: 21,
+    lineHeight: 20.5,
     textAlign: "center",
     maxWidth: 300,
-    marginBottom: 10,
   },
   actions: {
     width: "100%",
-    maxWidth: 290,
+    maxWidth: 300,
     gap: SPACING.tight + 2,
+    marginTop: 4,
+  },
+  btn: {
+    borderRadius: 14,
+    minHeight: 50,
   },
 });

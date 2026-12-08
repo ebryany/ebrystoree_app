@@ -32,7 +32,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { StatusPill } from "../../components/StatusPill";
 import { Button } from "../../components/Button";
-import { EmptyState, ErrorState, ListRowSkeleton } from "../../components/States";
+import { EmptyState, ErrorState, OrderDetailSkeleton } from "../../components/States";
 import { appAlert } from "../../components/FeedbackHost";
 
 /**
@@ -214,7 +214,7 @@ export default function ServiceOrderDetailScreen() {
         }
       >
         {detailQ.isPending ? (
-          <ListRowSkeleton rows={4} />
+          <OrderDetailSkeleton />
         ) : detailQ.isError || !order ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState onRetry={() => void detailQ.refetch()} />

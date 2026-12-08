@@ -15,7 +15,6 @@ import {
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import * as Haptics from "expo-haptics";
 import { create } from "zustand";
 import {
   BadgeCheck,
@@ -488,7 +487,6 @@ function QuickCheckoutBody({
                   <Pressable
                     key={v.id}
                     onPress={() => {
-                      void Haptics.selectionAsync();
                       setSelectedVariantId(v.id);
                     }}
                     style={[
@@ -543,7 +541,6 @@ function QuickCheckoutBody({
               <Pressable
                 disabled={quantity <= 1}
                 onPress={() => {
-                  void Haptics.selectionAsync();
                   setQuantity((q) => Math.max(1, q - 1));
                 }}
                 style={[
@@ -563,7 +560,6 @@ function QuickCheckoutBody({
               <Pressable
                 disabled={quantity >= maxQty}
                 onPress={() => {
-                  void Haptics.selectionAsync();
                   setQuantity((q) => Math.min(maxQty, q + 1));
                 }}
                 style={[
@@ -686,7 +682,6 @@ function QuickCheckoutBody({
                 <Switch
                   value={useCredit}
                   onValueChange={(v) => {
-                    void Haptics.selectionAsync();
                     setUseCredit(v);
                   }}
                   trackColor={{ false: colors.border, true: colors.primary }}

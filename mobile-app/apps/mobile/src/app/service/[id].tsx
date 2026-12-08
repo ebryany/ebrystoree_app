@@ -28,7 +28,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { openQuickCheckout } from "../../components/QuickCheckoutSheet";
-import { ErrorState, ListRowSkeleton } from "../../components/States";
+import { ErrorState, ProductDetailSkeleton } from "../../components/States";
 import { appAlert } from "../../components/FeedbackHost";
 
 function formatEtaDateId(days: number): string {
@@ -205,7 +205,7 @@ export default function ServiceDetailScreen() {
         contentContainerStyle={{ paddingBottom: 28 }}
       >
         {detailQ.isPending ? (
-          <ListRowSkeleton rows={4} />
+          <ProductDetailSkeleton />
         ) : detailQ.isError || !s ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState

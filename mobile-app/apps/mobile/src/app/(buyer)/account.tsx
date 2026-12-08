@@ -35,7 +35,12 @@ import { TerasUtilityStrip } from "../../components/TerasUtilityStrip";
 import { TerasPostCard } from "../../components/TerasPostCard";
 import { ProductCard } from "../../components/ProductCard";
 import { ServiceCard } from "../../components/ServiceCard";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import {
+  EmptyState,
+  ErrorState,
+  ProductGridSkeleton,
+  ThreadFeedSkeleton,
+} from "../../components/States";
 import { AuthScreenContent } from "../(auth)/login";
 import { appAlert } from "../../components/FeedbackHost";
 
@@ -317,9 +322,13 @@ export default function ThreadsProfileScreen() {
 
         {/* Konten Tab */}
         {profileQ.isPending ? (
-          <View style={{ padding: 16 }}>
-            <CardSkeleton rows={2} />
-          </View>
+          tab === "etalase" ? (
+            <View style={{ padding: SPACING.block }}>
+              <ProductGridSkeleton count={4} />
+            </View>
+          ) : (
+            <ThreadFeedSkeleton count={3} />
+          )
         ) : profileQ.isError ? (
           <View style={{ padding: 16 }}>
             <ErrorState
@@ -346,27 +355,55 @@ export default function ThreadsProfileScreen() {
           ) : (
             <View style={styles.etalaseWrap}>
               {etalaseProducts.length > 0 ? (
-                <View style={styles.twoColGrid}>
-                  {etalaseProducts.map((p) => (
-                    <View key={p.id} style={styles.gridCol}>
-                      <ProductCard
-                        item={p}
-                        onPress={() => router.push(`/product/${p.slug}`)}
-                      />
-                    </View>
-                  ))}
+                <View style={styles.gridRows}>
+                  {Array.from({ length: Math.ceil(etalaseProducts.length / 2) }).map((_, rIdx) => {
+                    const left = etalaseProducts[rIdx * 2]!;
+                    const right = etalaseProducts[rIdx * 2 + 1] ?? null;
+                    return (
+                      <View key={left.id} style={styles.gridPair}>
+                        <View style={styles.gridColFlex}>
+                          <ProductCard
+                            item={left}
+                            onPress={() => router.push(`/product/${left.slug}`)}
+                          />
+                        </View>
+                        <View style={styles.gridColFlex}>
+                          {right ? (
+                            <ProductCard
+                              item={right}
+                              onPress={() => router.push(`/product/${right.slug}`)}
+                            />
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })}
                 </View>
               ) : null}
               {etalaseServices.length > 0 ? (
-                <View style={styles.twoColGrid}>
-                  {etalaseServices.map((s) => (
-                    <View key={s.id} style={styles.gridCol}>
-                      <ServiceCard
-                        item={s}
-                        onPress={() => router.push(`/service/${s.id}`)}
-                      />
-                    </View>
-                  ))}
+                <View style={styles.gridRows}>
+                  {Array.from({ length: Math.ceil(etalaseServices.length / 2) }).map((_, rIdx) => {
+                    const left = etalaseServices[rIdx * 2]!;
+                    const right = etalaseServices[rIdx * 2 + 1] ?? null;
+                    return (
+                      <View key={left.id} style={styles.gridPair}>
+                        <View style={styles.gridColFlex}>
+                          <ServiceCard
+                            item={left}
+                            onPress={() => router.push(`/service/${left.id}`)}
+                          />
+                        </View>
+                        <View style={styles.gridColFlex}>
+                          {right ? (
+                            <ServiceCard
+                              item={right}
+                              onPress={() => router.push(`/service/${right.id}`)}
+                            />
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })}
                 </View>
               ) : null}
             </View>
@@ -567,16 +604,17 @@ const styles = StyleSheet.create({
   },
   etalaseWrap: {
     paddingTop: 14,
+    paddingHorizontal: SPACING.block,
     gap: 12,
   },
-  twoColGrid: {
-    paddingHorizontal: SPACING.block,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 12,
+  gridRows: {
+    gap: 11,
   },
-  gridCol: {
-    width: "48.3%",
+  gridPair: {
+    flexDirection: "row",
+    gap: 11,
+  },
+  gridColFlex: {
+    flex: 1,
   },
 });

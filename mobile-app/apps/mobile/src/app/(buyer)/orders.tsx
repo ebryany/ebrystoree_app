@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
-import { Download } from "lucide-react-native";
+import { Briefcase, Download, Package } from "lucide-react-native";
 import type { BuyerOrderFilterKey, EntitlementDTO, OrderSummaryDTO } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -12,7 +12,7 @@ import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
 import { OrderCard } from "../../components/OrderCard";
 import { SurfaceCard } from "../../components/SurfaceCard";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, ListRowSkeleton, OrderCardSkeleton } from "../../components/States";
 import { TerasProductIcon } from "../../components/BrandMarks";
 import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { SignInGate } from "../../components/SignInGate";
@@ -189,15 +189,16 @@ export default function BuyerOrdersScreen() {
             )}
             ListEmptyComponent={
               ordersQ.isPending ? (
-                <CardSkeleton rows={3} />
+                <OrderCardSkeleton count={4} />
               ) : ordersQ.isError ? (
                 <ErrorState onRetry={() => void ordersQ.refetch()} />
               ) : (
                 <EmptyState
+                  icon={<Package size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
                   title="Belum ada pesanan"
                   description="Produk digital dan jasa yang Anda pesan akan tampil di sini."
                   actionLabel="Jelajahi katalog"
-                  onAction={() => router.push("/(buyer)")}
+                  onAction={() => router.push("/catalog" as never)}
                 />
               )
             }
@@ -234,15 +235,16 @@ export default function BuyerOrdersScreen() {
           )}
           ListEmptyComponent={
             svcOrdersQ.isPending ? (
-              <CardSkeleton rows={3} />
+              <OrderCardSkeleton count={3} />
             ) : svcOrdersQ.isError ? (
               <ErrorState onRetry={() => void svcOrdersQ.refetch()} />
             ) : (
               <EmptyState
+                icon={<Briefcase size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
                 title="Belum ada pesanan jasa"
                 description="Pesan jasa desain, website, atau konsultasi seller dengan perlindungan Rekber."
                 actionLabel="Lihat katalog jasa"
-                onAction={() => router.push("/(buyer)")}
+                onAction={() => router.push("/catalog?tab=services" as never)}
               />
             )
           }
@@ -283,13 +285,16 @@ export default function BuyerOrdersScreen() {
           )}
           ListEmptyComponent={
             libQ.isPending ? (
-              <CardSkeleton rows={3} />
+              <ListRowSkeleton rows={4} />
             ) : libQ.isError ? (
               <ErrorState onRetry={() => void libQ.refetch()} />
             ) : (
               <EmptyState
+                icon={<Download size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
                 title="Pustaka produk masih kosong"
                 description="Produk digital yang sudah dibayar dan aktif akan langsung muncul di sini."
+                actionLabel="Jelajahi produk"
+                onAction={() => router.push("/catalog?tab=products" as never)}
               />
             )
           }

@@ -2,7 +2,7 @@ import { toSafeUiErrorMessage, type ApiResponse } from "@ebrystore/shared";
 import { supabase } from "./supabase";
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:3100").replace(/\/+$/, "");
-const APP_VERSION = "1.2.1";
+export const APP_VERSION = "1.3.0";
 
 /**
  * Cache token akses di RAM (0ms) yang disinkronkan oleh SessionBridge lewat `onAuthStateChange`.
@@ -127,12 +127,11 @@ export async function apiRequest<T>(
 
   if (!res.ok || !payload || !payload.ok) {
     const code = payload && !payload.ok ? payload.error.code : "HTTP_ERROR";
+    const serverMsg = payload && !payload.ok ? payload.error.message : "";
     const msg =
-      res.status === 401
+      res.status === 401 && options?.auth !== false
         ? "Sesi login diperlukan. Silakan masuk ke akun Ebrystore Anda terlebih dahulu."
-        : payload && !payload.ok
-          ? payload.error.message
-          : toSafeUiErrorMessage(null, "Permintaan ke server gagal. Coba lagi.");
+        : serverMsg || toSafeUiErrorMessage(null, "Permintaan ke server gagal. Coba lagi.");
     throw new ApiClientError(code, msg, res.status);
   }
 

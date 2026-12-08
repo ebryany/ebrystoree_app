@@ -11,7 +11,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
 import { ChatListItem } from "../../components/ChatComponents";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { ChatListSkeleton, EmptyState, ErrorState } from "../../components/States";
 import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { SignInGate } from "../../components/SignInGate";
 
@@ -132,17 +132,18 @@ export default function BuyerChatInboxScreen() {
             />
           )}
           ListEmptyComponent={
-            <View style={{ padding: SPACING.block }}>
+            <View style={{ paddingHorizontal: SPACING.block, paddingTop: 4 }}>
               {chatsQ.isPending ? (
-                <CardSkeleton rows={3} />
+                <ChatListSkeleton rows={6} />
               ) : chatsQ.isError ? (
                 <ErrorState title="Daftar pesan gagal dimuat" onRetry={() => void chatsQ.refetch()} />
               ) : (
                 <EmptyState
+                  icon={<MessageCircle size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
                   title={filter === "unread" ? "Semua pesan sudah dibaca" : "Belum ada percakapan"}
                   description="Mulai chat langsung dari halaman produk atau layanan jasa yang Anda minati."
                   actionLabel="Jelajahi katalog"
-                  onAction={() => router.push("/(buyer)")}
+                  onAction={() => router.push("/catalog" as never)}
                 />
               )}
             </View>

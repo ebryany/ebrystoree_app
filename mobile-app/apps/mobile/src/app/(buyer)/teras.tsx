@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
 import { Image } from "expo-image";
@@ -38,7 +37,13 @@ import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
-import { EmptyState, ErrorState, ThreadFeedSkeleton } from "../../components/States";
+import {
+  EmptyState,
+  ErrorState,
+  ReelFullScreenSkeleton,
+  ThreadFeedSkeleton,
+} from "../../components/States";
+import { AppUpdateBanner } from "../../components/AppUpdateBanner";
 import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { TerasPostCard } from "../../components/TerasPostCard";
 import { FullScreenReelFeed, ReelsViewerModal } from "../../components/ReelPlayer";
@@ -530,6 +535,7 @@ export default function TerasScreen() {
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
       {/* Top Bar Teras 52px (Logo Teras Tengah + Top-Up & Notif Kanan) */}
       <TerasHeaderAndDrawer scrolled={scrolled} onBrandPress={handleBrandPress} />
+      <AppUpdateBanner />
 
       {/* Flush Threads Tabs + Search Trigger */}
       <View
@@ -654,7 +660,7 @@ export default function TerasScreen() {
           }}
         >
           {feedQ.isPending && reelsInFeed.length === 0 ? (
-            <ThreadFeedSkeleton count={3} />
+            <ReelFullScreenSkeleton height={reelsBoxHeight} />
           ) : reelsInFeed.length > 0 ? (
             <FullScreenReelFeed
               reels={reelsInFeed}

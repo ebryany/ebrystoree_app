@@ -1540,4 +1540,42 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect(replayRes.status).toBe(400);
     expect((await replayRes.json()).error.code).toBe("OTP_ALREADY_USED");
   });
+
+  it("records non-PII native Google client diagnostics and exposes v1.3.0 versioned APK config", async () => {
+    clearSocIpBlockCache();
+    const rpcEvents: Array<{ name: string; args: unknown }> = [];
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: { security_ip_blocks: { data: [] } },
+        rpcSpy: (name, args) => rpcEvents.push({ name, args }),
+      }),
+    });
+
+    const diagRes = await app.request("/v1/auth/google/client-diagnostic", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: "GMS_16_CM_REJECTED",
+        engine: "bridge",
+        appVersion: "1.3.0",
+        platform: "android",
+      }),
+    });
+    expect(diagRes.status).toBe(200);
+    expect((await diagRes.json()).data.recorded).toBe(true);
+
+    // Unknown extra fields rejected by strict schema
+    const badDiag = await app.request("/v1/auth/google/client-diagnostic", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "GMS_10", email: "pii@example.com" }),
+    });
+    expect(badDiag.status).toBe(400);
+
+    const cfgRes = await app.request("/v1/app/config");
+    expect(cfgRes.status).toBe(200);
+    const cfg = (await cfgRes.json()).data;
+    expect(cfg.latestVersion).toBe("1.3.0");
+    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/Ebrystore-v1.3.0-arm64.apk");
+  });
 });

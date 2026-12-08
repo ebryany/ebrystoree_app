@@ -34,7 +34,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { RADIUS, SPACING } from "../../theme/tokens";
 import { ChatBubble } from "../../components/ChatComponents";
-import { CardSkeleton, ErrorState } from "../../components/States";
+import { ChatThreadSkeleton, ErrorState } from "../../components/States";
 import { appAlert } from "../../components/FeedbackHost";
 
 /**
@@ -302,9 +302,7 @@ export default function ChatThreadScreen() {
         keyboardVerticalOffset={0}
       >
         {threadQ.isPending ? (
-          <View style={{ padding: SPACING.block }}>
-            <CardSkeleton rows={3} />
-          </View>
+          <ChatThreadSkeleton />
         ) : threadQ.isError ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState title="Pesan terbaru belum dapat dimuat" onRetry={() => void threadQ.refetch()} />

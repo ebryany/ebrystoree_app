@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { Hono } from "hono";
 import {
   mobileGoogleAuthSchema,
+  mobileGoogleDiagnosticSchema,
   mobilePasswordLoginSchema,
   requestRegisterOtpSchema,
   verifyRegisterOtpSchema,
@@ -114,7 +115,7 @@ async function mintSupabaseSessionByEmail(params: {
   email: string;
 }): Promise<
   | { ok: true; accessToken: string; refreshToken: string; expiresIn: number; userId: string }
-  | { ok: false; message: string }
+  | { ok: false; message: string; detail?: string }
 > {
   const { data: linkData, error: linkErr } = await params.admin.auth.admin.generateLink({
     type: "magiclink",
@@ -123,23 +124,62 @@ async function mintSupabaseSessionByEmail(params: {
   const tokenHash =
     (linkData as { properties?: { hashed_token?: string } } | null)?.properties?.hashed_token ?? null;
   if (linkErr || !tokenHash) {
-    return { ok: false, message: "Gagal menerbitkan sesi akun. Coba lagi sebentar." };
+    const detail = linkErr?.message ?? "missing_hashed_token";
+    console.error(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        service: "ebrystore-mobile-api",
+        level: "error",
+        event: "mint_session_generate_link_failed",
+        detail,
+      }),
+    );
+    return {
+      ok: false,
+      message: "Gagal menerbitkan sesi akun. Coba lagi sebentar.",
+      detail,
+    };
   }
 
-  const { data: verifyData, error: verifyErr } = await params.anonAuth.auth.verifyOtp({
+  let verifyRes = await params.anonAuth.auth.verifyOtp({
     token_hash: tokenHash,
     type: "magiclink",
   });
-  if (verifyErr || !verifyData?.session || !verifyData?.user) {
-    return { ok: false, message: "Gagal memverifikasi sesi login. Coba lagi sebentar." };
+  if (verifyRes.error || !verifyRes.data?.session || !verifyRes.data?.user) {
+    // Fallback untuk beberapa konfigurasi GoTrue yang memverifikasi token_hash via type "email"
+    const fallbackRes = await params.anonAuth.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: "email",
+    });
+    if (!fallbackRes.error && fallbackRes.data?.session && fallbackRes.data?.user) {
+      verifyRes = fallbackRes;
+    }
+  }
+
+  if (verifyRes.error || !verifyRes.data?.session || !verifyRes.data?.user) {
+    const detail = verifyRes.error?.message ?? "verify_otp_empty_session";
+    console.error(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        service: "ebrystore-mobile-api",
+        level: "error",
+        event: "mint_session_verify_otp_failed",
+        detail,
+      }),
+    );
+    return {
+      ok: false,
+      message: "Gagal memverifikasi sesi login. Coba lagi sebentar.",
+      detail,
+    };
   }
 
   return {
     ok: true,
-    accessToken: verifyData.session.access_token,
-    refreshToken: verifyData.session.refresh_token,
-    expiresIn: verifyData.session.expires_in ?? 3600,
-    userId: verifyData.user.id,
+    accessToken: verifyRes.data.session.access_token,
+    refreshToken: verifyRes.data.session.refresh_token,
+    expiresIn: verifyRes.data.session.expires_in ?? 3600,
+    userId: verifyRes.data.user.id,
   };
 }
 
@@ -264,6 +304,17 @@ export function authRoutes(deps: AuthRouteDeps = {}) {
           isNewUser: false,
           user: { id: userId, email, fullName: fallbackName, phone: null },
         };
+        await admin
+          .from("profiles")
+          .upsert(
+            {
+              id: userId,
+              email,
+              full_name: fallbackName,
+              avatar_url: avatarUrl,
+            },
+            { onConflict: "id" },
+          );
         return ok(c, sessionDto);
       }
 
@@ -350,6 +401,54 @@ export function authRoutes(deps: AuthRouteDeps = {}) {
     };
     return ok(c, sessionDto);
   });
+
+  /**
+   * POST /v1/auth/google/client-diagnostic
+   * Telemetri non-PII saat modul native Google Pop-up menemui kode error OEM/Play Services
+   * agar tim rekayasa dapat memantau kode status asli tanpa menebak.
+   */
+  app.post(
+    "/google/client-diagnostic",
+    rateLimit("mobile.auth.google.diag", 20, 300_000),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const parsed = mobileGoogleDiagnosticSchema.safeParse(body);
+      if (!parsed.success) {
+        return fail(c, "VALIDATION_ERROR", "Payload diagnostik tidak valid.", 400);
+      }
+
+      const admin = c.get("supabaseFactory").admin();
+      console.warn(
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          service: "ebrystore-mobile-api",
+          level: "warn",
+          event: "mobile_google_native_error",
+          code: parsed.data.code,
+          engine: parsed.data.engine ?? "unknown",
+          appVersion: parsed.data.appVersion ?? c.req.header("x-app-version") ?? "unknown",
+          platform: parsed.data.platform,
+          requestId: c.get("requestId"),
+        }),
+      );
+      emitMobileSecurityEvent({
+        admin,
+        c,
+        eventType: "mobile_google_native_diagnostic",
+        severity: "LOW",
+        category: "suspicious_activity",
+        reasonCode: parsed.data.code.slice(0, 64),
+        actionName: "mobile.auth.google.diag",
+        statusCode: 200,
+        metadata: {
+          engine: parsed.data.engine ?? null,
+          appVersion: parsed.data.appVersion ?? null,
+          platform: parsed.data.platform,
+        },
+      });
+      return ok(c, { recorded: true });
+    },
+  );
 
   /**
    * POST /v1/auth/login

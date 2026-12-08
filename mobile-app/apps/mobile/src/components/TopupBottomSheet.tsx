@@ -17,7 +17,6 @@ import { router } from "expo-router";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import { create } from "zustand";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1063,7 +1062,6 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                     <Pressable
                       key={item.value}
                       onPress={() => {
-                        void Haptics.selectionAsync();
                         setAmountInput(String(item.value));
                       }}
                       style={[
@@ -1103,7 +1101,6 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
               {qrisAvailable ? (
                 <Pressable
                   onPress={() => {
-                    void Haptics.selectionAsync();
                     setChannel("qris");
                   }}
                   style={[
@@ -1166,7 +1163,6 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                           <Pressable
                             key={prov.key}
                             onPress={() => {
-                              void Haptics.selectionAsync();
                               setQrisProvider(prov.key);
                             }}
                             style={[
@@ -1197,7 +1193,6 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
               {manualMethods.length > 0 ? (
                 <Pressable
                   onPress={() => {
-                    void Haptics.selectionAsync();
                     setChannel("manual");
                   }}
                   style={[
@@ -1250,7 +1245,6 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                           <Pressable
                             key={m.id}
                             onPress={() => {
-                              void Haptics.selectionAsync();
                               setSelectedMethodId(m.id);
                             }}
                             style={[

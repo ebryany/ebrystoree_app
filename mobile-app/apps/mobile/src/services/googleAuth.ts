@@ -1,6 +1,6 @@
 import { NativeModules, Platform } from "react-native";
 import type { MobileAuthSessionDTO } from "@ebrystore/shared";
-import { apiRequest, setCachedApiAccessToken } from "./api";
+import { APP_VERSION, apiRequest, setCachedApiAccessToken } from "./api";
 import { supabase } from "./supabase";
 import { useSessionStore } from "../store/sessionStore";
 
@@ -45,6 +45,23 @@ export class GoogleSignInCancelledError extends Error {
  * verifikasi RS256 OIDC + nonce di backend `POST /v1/auth/google` ->
  * aktifkan sesi Supabase langsung di dalam aplikasi tanpa redirect ke browser.
  */
+function reportNativeGoogleDiagnostic(code: string, engine?: string): void {
+  const safeCode = code.trim().slice(0, 80);
+  if (!safeCode || safeCode === "CANCELLED") return;
+  void apiRequest("/v1/auth/google/client-diagnostic", {
+    method: "POST",
+    auth: false,
+    body: {
+      code: safeCode,
+      ...(engine ? { engine: engine.slice(0, 40) } : {}),
+      appVersion: APP_VERSION,
+      platform: Platform.OS === "ios" ? "ios" : Platform.OS === "web" ? "web" : "android",
+    },
+  }).catch(() => {
+    // Non-blocking diagnostic
+  });
+}
+
 export async function signInWithNativeGooglePopup(
   mode: "masuk" | "daftar",
 ): Promise<MobileAuthSessionDTO> {
@@ -60,6 +77,7 @@ export async function signInWithNativeGooglePopup(
   }
 
   if (!nativeGoogleAuth || typeof nativeGoogleAuth.signInWithGoogle !== "function") {
+    reportNativeGoogleDiagnostic("NATIVE_MODULE_MISSING");
     throw new Error(
       "Modul Pop-up Google belum tersedia di build ini. Silakan perbarui aplikasi Ebrystore ke versi terbaru.",
     );
@@ -74,6 +92,7 @@ export async function signInWithNativeGooglePopup(
     if (code === "CANCELLED" || msg === "CANCELLED") {
       throw new GoogleSignInCancelledError();
     }
+    reportNativeGoogleDiagnostic(code || "NATIVE_UNKNOWN_ERR", "bridge");
     throw new Error(
       msg && msg.length <= 220
         ? msg
@@ -82,6 +101,7 @@ export async function signInWithNativeGooglePopup(
   }
 
   if (!cred?.idToken) {
+    reportNativeGoogleDiagnostic("EMPTY_ID_TOKEN", "bridge");
     throw new Error("Token akun Google tidak diterima. Silakan coba pilih akun lagi.");
   }
 

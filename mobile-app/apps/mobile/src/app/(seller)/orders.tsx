@@ -30,7 +30,7 @@ import { SurfaceCard } from "../../components/SurfaceCard";
 import { SiteHeader } from "../../components/SiteHeader";
 import { StatusPill } from "../../components/StatusPill";
 import { Button } from "../../components/Button";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, OrderCardSkeleton } from "../../components/States";
 import { showToast } from "../../components/FeedbackHost";
 
 const ORDER_FILTERS = [
@@ -303,7 +303,7 @@ export default function SellerOrdersScreen() {
         )}
         ListEmptyComponent={
           ordersQ.isPending ? (
-            <CardSkeleton rows={3} />
+            <OrderCardSkeleton count={4} />
           ) : ordersQ.isError ? (
             <ErrorState onRetry={() => void ordersQ.refetch()} />
           ) : (

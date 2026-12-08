@@ -38,6 +38,7 @@ import { TerasHeaderAndDrawer } from "../components/TerasHeaderAndDrawer";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { ProductCard } from "../components/ProductCard";
 import { EmptyState, ErrorState, ProductGridSkeleton } from "../components/States";
+import { AppUpdateBanner } from "../components/AppUpdateBanner";
 import { openTopupSheet } from "../components/TopupBottomSheet";
 import { openQuickCheckout } from "../components/QuickCheckoutSheet";
 
@@ -157,6 +158,7 @@ export default function PublicHomeScreen() {
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
       <TerasHeaderAndDrawer scrolled={scrolled} onBrandPress={handleBrandPress} />
+      <AppUpdateBanner />
 
       {/* Flush Threads Mode Switcher: Marketplace | Teras Sosial */}
       <View
