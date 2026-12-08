@@ -38,6 +38,9 @@ describe("Isolated Firebase Push Service & Mobile Chat API", () => {
     expect(body.message["notification"]).toBeUndefined();
     expect((body.message["android"] as Record<string, unknown>)["priority"]).toBe("HIGH");
     expect((body.message["data"] as Record<string, string>)["title"]).toBe("Toko Citra");
+    expect((body.message["data"] as Record<string, string>)["body"]).toBe("Produk siap diunduh kak");
+    expect((body.message["data"] as Record<string, string>)["message"]).toBe("Produk siap diunduh kak");
+    expect((body.message["data"] as Record<string, string>)["sound"]).toBe("ebry_notif.wav");
     expect((body.message["data"] as Record<string, string>)["channelId"]).toBe("ebry_chat");
     expect((body.message["data"] as Record<string, string>)["actionStyle"]).toBe("chat_reply");
 

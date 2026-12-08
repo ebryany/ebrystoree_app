@@ -28,11 +28,13 @@ function ensureForegroundHandler() {
 async function ensureAndroidChannels() {
   if (Platform.OS !== "android") return;
   const channels: Array<{ id: string; name: string }> = [
+    { id: "ebry_general", name: "Notifikasi Umum Ebrystore" },
+    { id: "ebry_order", name: "Pesanan & Pengiriman" },
+    { id: "ebry_payment", name: "Pembayaran QRIS & Transfer" },
+    { id: "ebry_credit", name: "Top-Up & Saldo MyPay" },
+    { id: "ebry_chat", name: "Chat & Diskusi Toko" },
+    { id: "ebry_store", name: "Aktivitas Toko Seller" },
     { id: "default", name: "Notifikasi Ebrystore" },
-    { id: "orders", name: "Pesanan & Pembayaran" },
-    { id: "chat", name: "Pesan & Diskusi" },
-    { id: "seller", name: "Aktivitas Toko Seller" },
-    { id: "ebry_alerts_v2", name: "Notifikasi Bersuara Ebrystore" },
   ];
 
   await Promise.all(
@@ -114,15 +116,41 @@ function extractValidatedRoute(response: Notifications.NotificationResponse | nu
   if (!rawData || typeof rawData !== "object") return null;
 
   const candidate =
-    typeof rawData.action_url === "string"
-      ? rawData.action_url
-      : typeof rawData.target_url === "string"
-        ? rawData.target_url
-        : typeof rawData.url === "string"
-          ? rawData.url
-          : null;
+    typeof rawData.actionUrl === "string"
+      ? rawData.actionUrl
+      : typeof rawData.action_url === "string"
+        ? rawData.action_url
+        : typeof rawData.target_url === "string"
+          ? rawData.target_url
+          : typeof rawData.url === "string"
+            ? rawData.url
+            : null;
 
-  return resolveMobileDeepLink(candidate);
+  const direct = resolveMobileDeepLink(candidate);
+  if (direct) return direct;
+
+  const kind = typeof rawData.kind === "string" ? rawData.kind : "";
+  const threadId = typeof rawData.threadId === "string" ? rawData.threadId.trim() : "";
+  const recipientRole = typeof rawData.recipientRole === "string" ? rawData.recipientRole : "buyer";
+  if (kind === "chat" && threadId) {
+    const fallbackPath =
+      recipientRole === "seller" ? `/seller/chat/${threadId}` : `/dashboard/chat/${threadId}`;
+    return resolveMobileDeepLink(fallbackPath);
+  }
+
+  const relatedType = typeof rawData.relatedType === "string" ? rawData.relatedType : "";
+  const relatedId = typeof rawData.relatedId === "string" ? rawData.relatedId.trim() : "";
+  if (relatedType === "order" && relatedId) {
+    return resolveMobileDeepLink(`/dashboard/pesanan/${relatedId}`);
+  }
+  if (relatedType === "service_order" && relatedId) {
+    return resolveMobileDeepLink(`/dashboard/jasa/${relatedId}`);
+  }
+  if (relatedType === "topup" || relatedType === "credit") {
+    return resolveMobileDeepLink("/dashboard/saldo");
+  }
+
+  return null;
 }
 
 /**
@@ -163,10 +191,23 @@ export function usePushNotifications(userId: string | null | undefined) {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     });
 
+    const tokenSub = Notifications.addPushTokenListener((ev) => {
+      const nextToken = typeof ev.data === "string" ? ev.data.trim() : "";
+      if (nextToken.length >= 20 && nextToken !== activePushToken) {
+        activePushToken = nextToken;
+        void apiRequest("/v1/me/push-tokens", {
+          method: "POST",
+          body: { token: nextToken, platform: Platform.OS === "ios" ? "ios" : "android" },
+        }).catch(() => {});
+        void SecureStore.setItemAsync(PUSH_TOKEN_KEY, nextToken).catch(() => {});
+      }
+    });
+
     const responseSub = Notifications.addNotificationResponseReceivedListener(handleResponse);
 
     return () => {
       receivedSub.remove();
+      tokenSub.remove();
       responseSub.remove();
     };
   }, [queryClient, userId]);

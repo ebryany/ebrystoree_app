@@ -11,6 +11,7 @@ import { PillarShowcase } from "@/components/home/pillar-showcase";
 import { EcosystemCapsules } from "@/components/home/ecosystem-capsules";
 import { SaasEtalaseHeader } from "@/components/home/saas-etalase-header";
 import { SellerJoinSection } from "@/components/home/home-hero";
+import { MobileAppDownloadSection } from "@/components/home/mobile-app-download";
 import { FaqSection, TrackingPreviewSection } from "@/components/home/sections";
 import { ReviewMarqueeSection } from "@/components/home/review-marquee-section";
 import {
@@ -250,6 +251,7 @@ function Beranda() {
           <ReviewMarqueeSection />
           {settings.feature_home_tracking_preview !== false ? <TrackingPreviewSection /> : null}
           {settings.feature_home_faq !== false ? <FaqSection /> : null}
+          <MobileAppDownloadSection />
           <SellerJoinSection stores={proofStores} />
         </div>
       </div>

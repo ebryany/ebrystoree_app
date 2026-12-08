@@ -133,6 +133,8 @@ export function buildFcmMessageBody(payload: FcmPayloadInput): Record<string, un
     ...payload.data,
     title: payload.title,
     body: payload.body,
+    message: payload.body,
+    sound: "ebry_notif.wav",
     channelId: payload.channelId,
   };
 

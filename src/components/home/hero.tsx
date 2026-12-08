@@ -8,6 +8,7 @@ import {
   MessagesSquare,
   ShieldCheck,
   ShoppingBag,
+  Smartphone,
   Store,
 } from "lucide-react";
 
@@ -405,14 +406,22 @@ export function HomeHero({
                   className="font-semibold text-foreground hover:text-primary hover:underline"
                 >
                   produk digital
-                </Link>{" "}
-                atau{" "}
+                </Link>
+                ,{" "}
                 <Link
                   to="/layanan"
                   className="font-semibold text-foreground hover:text-primary hover:underline"
                 >
                   jasa seller
                 </Link>
+                , atau{" "}
+                <a
+                  href="#download-app"
+                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Smartphone className="size-3.5" aria-hidden="true" />
+                  <span>unduh APK Android</span>
+                </a>
                 .
               </p>
             </div>
@@ -686,12 +695,21 @@ export function HomeHero({
                 </>
               )}
             </span>
-            <Link
-              to="/produk"
-              className="shrink-0 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Semua produk
-            </Link>
+            <div className="flex shrink-0 items-center gap-3">
+              <a
+                href="#download-app"
+                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Smartphone className="size-3.5" aria-hidden="true" />
+                <span>APK</span>
+              </a>
+              <Link
+                to="/produk"
+                className="font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Semua produk
+              </Link>
+            </div>
           </div>
         </div>
       </div>
