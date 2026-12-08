@@ -14,6 +14,9 @@ import {
   isMobileHoneypotPath,
 } from "./lib/soc-telemetry.js";
 import { loadMobileSocialFlags } from "./lib/social-governance.js";
+import { PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID } from "./lib/google-oidc.js";
+import { isOtpEmailConfigured, isOtpWhatsAppConfigured } from "./lib/otp-delivery.js";
+import { authRoutes, type AuthRouteDeps } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
 import { meRoutes } from "./routes/me.js";
 import { catalogRoutes } from "./routes/catalog.js";
@@ -24,13 +27,14 @@ import { sellerRoutes } from "./routes/seller.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { paymentRoutes } from "./routes/payments.js";
 
-const LATEST_APP_VERSION = "1.1.0";
+const LATEST_APP_VERSION = "1.2.0";
 const MIN_APP_VERSION = "1.0.0";
 const APK_DOWNLOAD_URL = "https://app.ebrystore.my.id/downloads/Ebrystore-latest-arm64.apk";
 
 export function createApp(deps: {
   supabaseFactory: SupabaseFactory;
   allowedOrigins?: string[];
+  authDeps?: AuthRouteDeps;
 }) {
   const app = new Hono<ApiAppEnv>();
 
@@ -119,15 +123,24 @@ export function createApp(deps: {
   // Idempotency guard untuk seluruh mutasi POST yang membawa header `Idempotency-Key`
   app.use("/v1/*", idempotencyGuard());
 
-  // Runtime config endpoint sinkron dengan Social Studio kill-switches & versi APK
+  // Runtime config endpoint sinkron dengan Social Studio kill-switches, auth channels, & versi APK
   app.get("/v1/app/config", async (c) => {
     const admin = c.get("supabaseFactory").admin();
-    const socialFlags = await loadMobileSocialFlags(admin);
+    const [socialFlags, emailOtp] = await Promise.all([
+      loadMobileSocialFlags(admin),
+      isOtpEmailConfigured(admin),
+    ]);
     c.header("Cache-Control", "public, max-age=15, stale-while-revalidate=30");
     const cfg: AppRuntimeConfigDTO = {
       latestVersion: LATEST_APP_VERSION,
       minVersion: MIN_APP_VERSION,
       apkDownloadUrl: APK_DOWNLOAD_URL,
+      googleWebClientId: PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID,
+      authChannels: {
+        googleNative: true,
+        emailOtp,
+        whatsappOtp: isOtpWhatsAppConfigured(),
+      },
       socialFlags,
     };
     return ok(c, cfg);
@@ -135,6 +148,7 @@ export function createApp(deps: {
 
   const routes = app
     .route("/health", healthRoutes())
+    .route("/v1/auth", authRoutes(deps.authDeps))
     .route("/v1/me", meRoutes())
     .route("/v1/catalog", catalogRoutes())
     .route("/v1/orders", orderRoutes())

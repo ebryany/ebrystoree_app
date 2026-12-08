@@ -446,5 +446,32 @@ export interface AppRuntimeConfigDTO {
   latestVersion: string;
   minVersion: string;
   apkDownloadUrl: string;
+  googleWebClientId?: string;
+  authChannels?: {
+    googleNative: boolean;
+    emailOtp: boolean;
+    whatsappOtp: boolean;
+  };
   socialFlags: SocialGovernanceFlagsDTO;
+}
+
+export interface MobileAuthSessionDTO {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  isNewUser?: boolean;
+  user: {
+    id: string;
+    email: string | null;
+    fullName: string | null;
+    phone: string | null;
+  };
+}
+
+export interface RegisterOtpChallengeDTO {
+  challengeId: string;
+  channel: "email" | "whatsapp";
+  maskedDestination: string;
+  expiresInSec: number;
+  resendCooldownSec: number;
 }

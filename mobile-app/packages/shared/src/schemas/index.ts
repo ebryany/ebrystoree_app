@@ -491,3 +491,54 @@ export const sellerDeliverServiceOrderSchema = z
     url: z.string().trim().url().max(1000).optional(),
   })
   .strict();
+
+/* --------------------- Auth Native Google & OTP 2 Jalur --------------------- */
+
+export const mobileGoogleAuthSchema = z
+  .object({
+    idToken: z.string().trim().min(40).max(8192),
+    rawNonce: z.string().trim().min(16).max(256).optional(),
+    mode: z.enum(["masuk", "daftar"]).default("masuk"),
+  })
+  .strict();
+
+export const mobilePasswordLoginSchema = z
+  .object({
+    identifier: z.string().trim().min(4, "Masukkan email atau nomor WhatsApp.").max(160),
+    password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(200),
+  })
+  .strict();
+
+export const requestRegisterOtpSchema = z
+  .object({
+    channel: z.enum(["email", "whatsapp"]),
+    fullName: z.string().trim().min(2, "Nama lengkap minimal 2 karakter.").max(120),
+    email: z.string().trim().email("Format email tidak valid.").max(160).optional(),
+    phone: z.string().trim().min(9, "Nomor WhatsApp minimal 9 digit.").max(24).optional(),
+    password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(200),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.channel === "email" && !val.email) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["email"],
+        message: "Email wajib diisi untuk verifikasi OTP Email.",
+      });
+    }
+    if (val.channel === "whatsapp" && !val.phone) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["phone"],
+        message: "Nomor WhatsApp wajib diisi untuk verifikasi OTP WhatsApp.",
+      });
+    }
+  });
+
+export const verifyRegisterOtpSchema = z
+  .object({
+    challengeId: uuidSchema,
+    code: z.string().trim().regex(/^\d{6}$/, "Kode OTP wajib 6 digit angka."),
+    password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(200),
+  })
+  .strict();

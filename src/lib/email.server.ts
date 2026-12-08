@@ -331,6 +331,9 @@ export async function sendEmail(params: {
     .maybeSingle();
 
   const to = params.toOverride ?? (profile?.email as string | undefined) ?? "";
+  if (to.toLowerCase().endsWith("@auth.ebrystore.my.id")) {
+    return { ok: true, skipped: true, reason: "synthetic-phone-account" };
+  }
   if (!to) {
     await supabaseAdmin
       .from("email_dispatch_log")

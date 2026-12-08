@@ -33,6 +33,7 @@ import {
 import { useUserRealtimeBadges } from "../services/realtime";
 import { usePushNotifications } from "../services/push";
 import { initNotificationSounds } from "../services/sounds";
+import { clearNativeGoogleCredentialState } from "../services/googleAuth";
 import { useSessionStore } from "../store/sessionStore";
 import { QuickCheckoutSheetHost } from "../components/QuickCheckoutSheet";
 import { TopupBottomSheetHost } from "../components/TopupBottomSheet";
@@ -82,6 +83,9 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
         queryClient.removeQueries({ queryKey: ["buyer-orders"] });
         queryClient.removeQueries({ queryKey: ["notifications"] });
         void clearQueryDiskCache();
+        if (event === "SIGNED_OUT") {
+          void clearNativeGoogleCredentialState();
+        }
       }
     });
     return () => {

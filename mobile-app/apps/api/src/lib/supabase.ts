@@ -6,6 +6,8 @@ export type DbClient = SupabaseClient<any, "public", any>;
 export interface SupabaseFactory {
   /** Klien anonim (untuk katalog publik saja, patuh RLS publik). */
   anon(): DbClient;
+  /** Klien anonim segar per-request untuk operasi auth agar sesi tidak bocor lintas request. */
+  ephemeralAnon?(): DbClient;
   /** Klien terikat JWT user (patuh RLS & auth.uid() di semua RPC PostgreSQL). */
   forUser(accessToken: string): DbClient;
   /** Klien admin opsional hanya untuk signed URL/operasi server pasca-validasi auth & ownership. */
@@ -32,6 +34,10 @@ export function createSupabaseFactory(env: ApiEnv): SupabaseFactory {
         cachedAnon = createClient(env.supabaseUrl, env.supabaseAnonKey, baseOptions);
       }
       return cachedAnon;
+    },
+
+    ephemeralAnon() {
+      return createClient(env.supabaseUrl, env.supabaseAnonKey, baseOptions);
     },
 
     forUser(accessToken: string) {

@@ -10,6 +10,16 @@ import {
 import { decryptSettingSecret } from "../lib/crypto.js";
 import { loadApiEnv } from "../lib/env.js";
 import { clearHotCache } from "../lib/hot-cache.js";
+import {
+  clearGoogleJwksCacheForTest,
+  PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID,
+  verifyGoogleIdToken,
+} from "../lib/google-oidc.js";
+import {
+  maskEmailDestination,
+  maskPhoneDestination,
+  normalizeIndonesianWhatsApp,
+} from "../lib/otp-delivery.js";
 import { clearSocIpBlockCache } from "../lib/soc-telemetry.js";
 import { clearSocialGovernanceCaches } from "../lib/social-governance.js";
 import { validateAndStripImageBase64 } from "../lib/image-upload.js";
@@ -1177,5 +1187,357 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect(json.data[0].iconKind).toBe("like");
     expect(json.data[0].actorName).toBe("Budi");
     expect(json.data[0].mobileRoute).toBe("/thread/550e8400-e29b-41d4-a716-446655440088");
+  });
+
+  it("cryptographically verifies RS256 Google ID tokens with nonce and rejects tampered/wrong-aud/unverified tokens", async () => {
+    clearGoogleJwksCacheForTest();
+    const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const publicJwk = {
+      ...(publicKey.export({ format: "jwk" }) as Record<string, unknown>),
+      kid: "test-google-kid-1",
+      alg: "RS256",
+      use: "sig",
+    };
+
+    const signJwt = (payload: Record<string, unknown>, tamperSig = false) => {
+      const h = Buffer.from(JSON.stringify({ alg: "RS256", kid: "test-google-kid-1", typ: "JWT" })).toString("base64url");
+      const p = Buffer.from(JSON.stringify(payload)).toString("base64url");
+      const signer = crypto.createSign("RSA-SHA256");
+      signer.update(`${h}.${p}`);
+      signer.end();
+      let sig = signer.sign(privateKey).toString("base64url");
+      if (tamperSig) sig = `${sig.slice(0, -4)}AAAA`;
+      return `${h}.${p}.${sig}`;
+    };
+
+    const mockFetch = (async () =>
+      new Response(JSON.stringify({ keys: [publicJwk] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+      })) as unknown as typeof fetch;
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const rawNonce = "ebry-nonce-0123456789abcdef0123456789";
+    const hashedNonce = crypto.createHash("sha256").update(rawNonce).digest("hex");
+
+    const validToken = signJwt({
+      iss: "https://accounts.google.com",
+      aud: PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID,
+      sub: "google-sub-12345",
+      email: "User.Demo@gmail.com",
+      email_verified: true,
+      name: "User Demo",
+      picture: "https://lh3.googleusercontent.com/a/demo=s96-c",
+      nonce: hashedNonce,
+      iat: nowSec - 10,
+      exp: nowSec + 3600,
+    });
+
+    const okRes = await verifyGoogleIdToken({
+      idToken: validToken,
+      rawNonce,
+      fetchFn: mockFetch,
+      nowSec,
+    });
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.identity.email).toBe("user.demo@gmail.com");
+      expect(okRes.identity.fullName).toBe("User Demo");
+    }
+
+    // Tampered signature -> fail-closed
+    const tamperedRes = await verifyGoogleIdToken({
+      idToken: signJwt(
+        {
+          iss: "https://accounts.google.com",
+          aud: PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID,
+          sub: "google-sub-12345",
+          email: "user.demo@gmail.com",
+          email_verified: true,
+          nonce: hashedNonce,
+          iat: nowSec - 10,
+          exp: nowSec + 3600,
+        },
+        true,
+      ),
+      rawNonce,
+      fetchFn: mockFetch,
+      nowSec,
+    });
+    expect(tamperedRes.ok).toBe(false);
+    if (!tamperedRes.ok) expect(tamperedRes.code).toBe("GOOGLE_SIGNATURE_INVALID");
+
+    // Wrong nonce -> fail-closed
+    const badNonce = await verifyGoogleIdToken({
+      idToken: validToken,
+      rawNonce: "wrong-nonce-0123456789abcdef0123456789",
+      fetchFn: mockFetch,
+      nowSec,
+    });
+    expect(badNonce.ok).toBe(false);
+    if (!badNonce.ok) expect(badNonce.code).toBe("GOOGLE_NONCE_MISMATCH");
+
+    // Wrong audience -> fail-closed
+    const badAud = await verifyGoogleIdToken({
+      idToken: signJwt({
+        iss: "https://accounts.google.com",
+        aud: "evil-client.apps.googleusercontent.com",
+        sub: "google-sub-12345",
+        email: "user.demo@gmail.com",
+        email_verified: true,
+        nonce: hashedNonce,
+        iat: nowSec - 10,
+        exp: nowSec + 3600,
+      }),
+      rawNonce,
+      fetchFn: mockFetch,
+      nowSec,
+    });
+    expect(badAud.ok).toBe(false);
+    if (!badAud.ok) expect(badAud.code).toBe("GOOGLE_AUDIENCE_MISMATCH");
+  });
+
+  it("blocks admin accounts on POST /v1/auth/google and emits SOC telemetry, while issuing sessions for customers", async () => {
+    clearSocIpBlockCache();
+    const rpcEvents: Array<{ name: string; args: unknown }> = [];
+
+    const makeAuthAdminFactory = (role: "admin" | "customer"): SupabaseFactory => {
+      const base = makeFactory({
+        fromMap: {
+          security_ip_blocks: { data: [] },
+          profiles: { data: { id: "user-g-1", full_name: "Akun Test", email: "akun@gmail.com", phone: null, avatar_url: null } },
+          user_roles: { data: [{ role }] },
+        },
+        rpcSpy: (name, args) => rpcEvents.push({ name, args }),
+      });
+      const adminClient = {
+        ...(base.admin() as any),
+        auth: {
+          admin: {
+            generateLink: async () => ({
+              data: { properties: { hashed_token: "hashed-magic-token-xyz" } },
+              error: null,
+            }),
+            createUser: async () => ({ data: { user: { id: "user-g-1" } }, error: null }),
+          },
+        },
+      };
+      const anonClient = {
+        ...(base.anon() as any),
+        auth: {
+          verifyOtp: async () => ({
+            data: {
+              session: { access_token: "acc-google-123", refresh_token: "ref-google-123", expires_in: 3600 },
+              user: { id: "user-g-1", email: "akun@gmail.com" },
+            },
+            error: null,
+          }),
+        },
+      };
+      return {
+        ...base,
+        admin: () => adminClient,
+        anon: () => anonClient,
+        ephemeralAnon: () => anonClient,
+      };
+    };
+
+    const verifyOk = async () => ({
+      ok: true as const,
+      identity: {
+        sub: "sub-1",
+        email: "akun@gmail.com",
+        emailVerified: true,
+        fullName: "Akun Test",
+        avatarUrl: "https://lh3.googleusercontent.com/a/test",
+        aud: PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID,
+      },
+    });
+
+    // Admin blocked -> 403 ADMIN_BLOCKED + SOC alert
+    const adminApp = createApp({
+      supabaseFactory: makeAuthAdminFactory("admin"),
+      authDeps: { verifyGoogleToken: verifyOk },
+    });
+    const blockedRes = await adminApp.request("/v1/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: "x".repeat(60), rawNonce: "n".repeat(24), mode: "masuk" }),
+    });
+    expect(blockedRes.status).toBe(403);
+    expect((await blockedRes.json()).error.code).toBe("ADMIN_BLOCKED");
+    await new Promise((r) => setTimeout(r, 15));
+    expect(rpcEvents.some((e) => e.name === "record_security_event")).toBe(true);
+
+    // Customer allowed -> 200 with session
+    const customerApp = createApp({
+      supabaseFactory: makeAuthAdminFactory("customer"),
+      authDeps: { verifyGoogleToken: verifyOk },
+    });
+    const okRes = await customerApp.request("/v1/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: "x".repeat(60), rawNonce: "n".repeat(24), mode: "masuk" }),
+    });
+    expect(okRes.status).toBe(200);
+    const okJson = await okRes.json();
+    expect(okJson.data.accessToken).toBe("acc-google-123");
+    expect(okJson.data.refreshToken).toBe("ref-google-123");
+  });
+
+  it("normalizes Indonesian WhatsApp numbers and completes end-to-end WhatsApp OTP signup with hash-only storage and single-use replay protection", async () => {
+    clearSocIpBlockCache();
+    expect(normalizeIndonesianWhatsApp("0812-3456-7890")).toBe("6281234567890");
+    expect(normalizeIndonesianWhatsApp("+62 812 3456 7890")).toBe("6281234567890");
+    expect(normalizeIndonesianWhatsApp("123")).toBeNull();
+    expect(maskPhoneDestination("6281234567890")).toBe("0812••••7890");
+    expect(maskEmailDestination("febry@gmail.com")).toBe("fe***@gmail.com");
+
+    const challengeId = "550e8400-e29b-41d4-a716-446655440099";
+    const state: { challenge: Record<string, unknown> | null } = { challenge: null };
+    let deliveredCode = "";
+    let deliveredDigits = "";
+
+    const makeStatefulOtpFactory = (): SupabaseFactory => {
+      const base = makeFactory({ fromMap: { security_ip_blocks: { data: [] } } });
+      const adminClient: any = {
+        rpc: async () => ({ data: { allowed: true }, error: null }),
+        auth: {
+          admin: {
+            createUser: async () => ({ data: { user: { id: "user-wa-1" } }, error: null }),
+            generateLink: async () => ({ data: { properties: { hashed_token: "tok" } }, error: null }),
+          },
+        },
+        from: (table: string) => {
+          if (table === "auth_otp_challenges") {
+            let mode: "select" | "insert" | "update" = "select";
+            let patch: Record<string, unknown> = {};
+            const chain: any = {
+              select: () => chain,
+              insert: (row: Record<string, unknown>) => {
+                mode = "insert";
+                state.challenge = { ...row, id: challengeId, created_at: new Date().toISOString(), consumed_at: null, revoked_at: null };
+                return chain;
+              },
+              update: (upd: Record<string, unknown>) => {
+                mode = "update";
+                patch = upd;
+                return chain;
+              },
+              eq: () => chain,
+              is: () => chain,
+              order: () => chain,
+              limit: () => chain,
+              single: async () => ({ data: state.challenge, error: null }),
+              maybeSingle: async () => {
+                if (mode === "update") {
+                  if (!state.challenge || state.challenge.consumed_at || state.challenge.revoked_at) {
+                    return { data: null, error: null };
+                  }
+                  state.challenge = { ...state.challenge, ...patch };
+                  return { data: state.challenge, error: null };
+                }
+                return { data: state.challenge, error: null };
+              },
+              then: (resolve: (v: unknown) => void) => {
+                if (mode === "update" && state.challenge && !state.challenge.consumed_at) {
+                  state.challenge = { ...state.challenge, ...patch };
+                }
+                resolve({ data: state.challenge, error: null });
+              },
+            };
+            return chain;
+          }
+          if (table === "profiles") {
+            return createChain({ data: null });
+          }
+          if (table === "security_soc_settings" || table === "system_settings") {
+            return createChain({ data: null });
+          }
+          return createChain({ data: [] });
+        },
+      };
+      const anonClient: any = {
+        auth: {
+          signInWithPassword: async () => ({
+            data: {
+              session: { access_token: "acc-wa-otp-1", refresh_token: "ref-wa-otp-1", expires_in: 3600 },
+              user: { id: "user-wa-1", email: "wa.6281234567890@auth.ebrystore.my.id" },
+            },
+            error: null,
+          }),
+        },
+      };
+      return {
+        ...base,
+        admin: () => adminClient,
+        anon: () => anonClient,
+        ephemeralAnon: () => anonClient,
+      };
+    };
+
+    const app = createApp({
+      supabaseFactory: makeStatefulOtpFactory(),
+      authDeps: {
+        sendWhatsAppOtp: async (p) => {
+          deliveredCode = p.code;
+          deliveredDigits = p.digits;
+          return { ok: true, provider: "openwa" };
+        },
+      },
+    });
+
+    // 1. Request WhatsApp OTP
+    const reqRes = await app.request("/v1/auth/register/otp/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        channel: "whatsapp",
+        fullName: "Raka Putra",
+        phone: "0812-3456-7890",
+        password: "PasswordKuat123!",
+      }),
+    });
+    expect(reqRes.status).toBe(200);
+    const reqJson = await reqRes.json();
+    expect(reqJson.data.challengeId).toBe(challengeId);
+    expect(reqJson.data.maskedDestination).toBe("0812••••7890");
+    expect(deliveredDigits).toBe("6281234567890");
+    expect(deliveredCode).toMatch(/^\d{6}$/);
+    // Security invariant: DB must NEVER store plaintext OTP code or password
+    expect(state.challenge?.code_hash).not.toBe(deliveredCode);
+    expect(JSON.stringify(state.challenge)).not.toContain("PasswordKuat123!");
+
+    // 2. Wrong OTP rejected
+    const wrongCode = deliveredCode === "000000" ? "999999" : "000000";
+    const badRes = await app.request("/v1/auth/register/otp/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeId, code: wrongCode, password: "PasswordKuat123!" }),
+    });
+    expect(badRes.status).toBe(400);
+    expect((await badRes.json()).error.code).toBe("OTP_INVALID");
+    expect(state.challenge?.attempt_count).toBe(1);
+
+    // 3. Correct OTP succeeds & returns active Supabase session
+    const okRes = await app.request("/v1/auth/register/otp/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeId, code: deliveredCode, password: "PasswordKuat123!" }),
+    });
+    expect(okRes.status).toBe(200);
+    const okJson = await okRes.json();
+    expect(okJson.data.accessToken).toBe("acc-wa-otp-1");
+    expect(okJson.data.isNewUser).toBe(true);
+    expect(okJson.data.user.phone).toBe("6281234567890");
+
+    // 4. Replay of consumed OTP rejected cleanly
+    const replayRes = await app.request("/v1/auth/register/otp/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeId, code: deliveredCode, password: "PasswordKuat123!" }),
+    });
+    expect(replayRes.status).toBe(400);
+    expect((await replayRes.json()).error.code).toBe("OTP_ALREADY_USED");
   });
 });

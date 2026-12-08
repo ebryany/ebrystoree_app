@@ -3,8 +3,8 @@
  * File APK dilayani langsung dari `/downloads/` oleh Nginx produksi tanpa membebani Node.js.
  */
 export const ANDROID_APP_RELEASE = {
-  version: "1.1.0",
-  versionCode: 6,
+  version: "1.2.0",
+  versionCode: 7,
   minAndroid: "Android 7.0+",
   packageId: "id.my.ebrystore.mobile",
   releaseDate: "2026-12-08",
@@ -13,17 +13,17 @@ export const ANDROID_APP_RELEASE = {
   arm64: {
     label: "Android 64-bit (Rekomendasi)",
     abi: "arm64-v8a",
-    fileName: "Ebrystore-v1.1.0-arm64.apk",
-    href: "/downloads/Ebrystore-v1.1.0-arm64.apk",
-    sizeLabel: "15,63 MB",
-    sha256: "a4ece80d5b92e8b5f6a9f5ce3be2a7d940ad269b25aab4830fb030f0e592e5a2",
+    fileName: "Ebrystore-v1.2.0-arm64.apk",
+    href: "/downloads/Ebrystore-v1.2.0-arm64.apk",
+    sizeLabel: "15,76 MB",
+    sha256: "43f4b19b5423427ba1eb69927fbcca1b9259d565a2122175d8200dc894cf41ad",
   },
   armeabiV7a: {
     label: "Android 32-bit (HP lama)",
     abi: "armeabi-v7a",
-    fileName: "Ebrystore-v1.1.0-armeabi-v7a.apk",
-    href: "/downloads/Ebrystore-v1.1.0-armeabi-v7a.apk",
-    sizeLabel: "14,95 MB",
-    sha256: "5b8338b759e652a9d9f895f5bb958216a237443c25deff2d30d8d60a50990f96",
+    fileName: "Ebrystore-v1.2.0-armeabi-v7a.apk",
+    href: "/downloads/Ebrystore-v1.2.0-armeabi-v7a.apk",
+    sizeLabel: "15,09 MB",
+    sha256: "5c84164f102d45a79376c23f29a5fcec0ba226ede935d4cf2db918e8d836dc6d",
   },
 } as const;
