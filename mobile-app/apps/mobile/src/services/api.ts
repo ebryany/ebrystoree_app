@@ -2,7 +2,7 @@ import { toSafeUiErrorMessage, type ApiResponse } from "@ebrystore/shared";
 import { supabase } from "./supabase";
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:3100").replace(/\/+$/, "");
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.2.1";
 
 /**
  * Cache token akses di RAM (0ms) yang disinkronkan oleh SessionBridge lewat `onAuthStateChange`.

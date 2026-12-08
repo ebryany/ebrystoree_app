@@ -1,13 +1,8 @@
 package id.my.ebrystore.mobile
 
-import android.util.Log
+import android.content.Intent
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.GetCredentialException
-import androidx.credentials.exceptions.NoCredentialException
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
@@ -16,52 +11,25 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.uimanager.ViewManager
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.security.MessageDigest
-import java.security.SecureRandom
 
 /**
- * Modul native Android Credential Manager untuk Google Sign-In Pop-up langsung di dalam aplikasi
- * (tanpa membuka browser eksternal dan tanpa redirect URL).
- *
- * Keamanan:
- * - Memakai `java.security.SecureRandom` untuk membuat `rawNonce` 32-byte per permintaan.
- * - Mengirim `SHA-256(rawNonce)` ke Google Play Services agar token OIDC terikat nonce anti-replay.
- * - Memakai `GetSignInWithGoogleOption` sehingga selalu menampilkan pop-up pemilih akun Google native.
+ * Modul native React Native untuk Google Sign-In Pop-up di dalam aplikasi Ebrystore.
+ * Meluncurkan `GoogleSignInBridgeActivity` (`launchMode="standard"`) agar kebal terhadap
+ * pembatalan hasil pada `MainActivity` (`launchMode="singleTask"`).
  */
 class EbryGoogleAuthModule(private val reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-  private val secureRandom = SecureRandom()
 
   override fun getName(): String = "EbryGoogleAuth"
-
-  private fun generateRawNonce(): String {
-    val bytes = ByteArray(24)
-    secureRandom.nextBytes(bytes)
-    val sb = StringBuilder(bytes.size * 2)
-    for (b in bytes) {
-      sb.append(String.format("%02x", b))
-    }
-    return sb.toString()
-  }
-
-  private fun sha256Hex(input: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
-    val sb = StringBuilder(digest.size * 2)
-    for (b in digest) {
-      sb.append(String.format("%02x", b))
-    }
-    return sb.toString()
-  }
 
   private fun resolveWebClientId(explicitId: String?): String {
     val trimmed = explicitId?.trim().orEmpty()
@@ -92,67 +60,44 @@ class EbryGoogleAuthModule(private val reactContext: ReactApplicationContext) :
       return
     }
 
-    val rawNonce = generateRawNonce()
-    val hashedNonce = sha256Hex(rawNonce)
-
-    scope.launch {
-      try {
-        val googleOption = GetSignInWithGoogleOption.Builder(serverClientId)
-          .setNonce(hashedNonce)
-          .build()
-
-        val request = GetCredentialRequest.Builder()
-          .addCredentialOption(googleOption)
-          .build()
-
-        val credentialManager = CredentialManager.create(activity)
-        val result = credentialManager.getCredential(
-          context = activity,
-          request = request,
-        )
-
-        val cred = result.credential
-        if (cred is CustomCredential &&
-          cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-        ) {
-          val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
-          val payload = Arguments.createMap().apply {
-            putString("idToken", googleCred.idToken)
-            putString("rawNonce", rawNonce)
-            putString("email", googleCred.id)
-            putString("displayName", googleCred.displayName ?: "")
-            putString("photoUrl", googleCred.profilePictureUri?.toString() ?: "")
-          }
-          promise.resolve(payload)
-        } else {
-          promise.reject("UNEXPECTED_CREDENTIAL", "Respons akun Google tidak dikenali.")
+    GoogleSignInBridgeActivity.setCallback { result ->
+      if (result.ok) {
+        val payload = Arguments.createMap().apply {
+          putString("idToken", result.idToken)
+          putString("rawNonce", result.rawNonce)
+          putString("email", result.email)
+          putString("displayName", result.displayName)
+          putString("photoUrl", result.photoUrl)
+          putString("engine", result.engine)
         }
-      } catch (_: GetCredentialCancellationException) {
-        promise.reject("CANCELLED", "Pilihan akun Google dibatalkan.")
-      } catch (_: NoCredentialException) {
-        promise.reject(
-          "NO_GOOGLE_ACCOUNT",
-          "Belum ada akun Google aktif di perangkat ini. Tambahkan akun Google di Pengaturan Android.",
-        )
-      } catch (e: GoogleIdTokenParsingException) {
-        Log.e("EbryGoogleAuth", "Google ID token parse failed", e)
-        promise.reject("TOKEN_PARSE_ERROR", "Gagal membaca data akun Google. Coba lagi.")
-      } catch (e: GetCredentialException) {
-        Log.e("EbryGoogleAuth", "CredentialManager error: ${e.type} - ${e.errorMessage}", e)
-        promise.reject(
-          "GOOGLE_CREDENTIAL_ERROR",
-          "Gagal membuka pop-up akun Google. Pastikan Google Play Services aktif dan coba lagi.",
-        )
-      } catch (e: Throwable) {
-        Log.e("EbryGoogleAuth", "Unexpected Google sign-in error", e)
-        promise.reject("GOOGLE_SIGNIN_FAILED", "Masuk dengan Google gagal. Coba lagi sebentar.")
+        promise.resolve(payload)
+      } else {
+        promise.reject(result.errorCode.ifEmpty { "GOOGLE_SIGNIN_FAILED" }, result.errorMessage)
       }
+    }
+
+    try {
+      val intent = Intent(activity, GoogleSignInBridgeActivity::class.java).apply {
+        putExtra(GoogleSignInBridgeActivity.EXTRA_WEB_CLIENT_ID, serverClientId)
+      }
+      activity.startActivity(intent)
+      @Suppress("DEPRECATION")
+      activity.overridePendingTransition(0, 0)
+    } catch (t: Throwable) {
+      GoogleSignInBridgeActivity.setCallback(null)
+      promise.reject("BRIDGE_LAUNCH_FAILED", "Gagal membuka dialog pilihan akun Google.")
     }
   }
 
   @ReactMethod
   fun signOutGoogle(promise: Promise) {
     scope.launch {
+      try {
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).build()
+        GoogleSignIn.getClient(reactContext, gso).signOut()
+      } catch (_: Throwable) {
+        // Non-fatal
+      }
       try {
         CredentialManager.create(reactContext).clearCredentialState(ClearCredentialStateRequest())
         promise.resolve(true)
@@ -164,6 +109,7 @@ class EbryGoogleAuthModule(private val reactContext: ReactApplicationContext) :
 
   override fun invalidate() {
     super.invalidate()
+    GoogleSignInBridgeActivity.setCallback(null)
     scope.cancel()
   }
 }

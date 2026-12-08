@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Perbaikan Pop-up Native Google Sign-In Android 14/15 (`v1.2.1`, `versionCode 8`)
+
+- **Akar masalah yang diperbaiki ([GoogleSignInBridgeActivity.kt](mobile-app/apps/mobile/assets/native/GoogleSignInBridgeActivity.kt), [EbryGoogleAuthModule.kt](mobile-app/apps/mobile/assets/native/EbryGoogleAuthModule.kt), [googleAuth.ts](mobile-app/apps/mobile/src/services/googleAuth.ts), [login.tsx](mobile-app/apps/mobile/src/app/%28auth%29/login.tsx))**:
+  - Memisahkan peluncuran dialog native Google Sign-In ke `GoogleSignInBridgeActivity` transparan ber-`android:launchMode="standard"` (terpisah dari `MainActivity` yang `singleTask`) agar callback hasil tidak pernah dibatalkan otomatis oleh Android Task Manager pada Android 14/15 (termasuk perangkat Realme/ColorOS/Xiaomi).
+  - Menambahkan arsitektur **dual-engine native pop-up** tanpa redirect browser: `GoogleSignInClient` (`play-services-auth:21.3.0`) sebagai jalur utama yang menampilkan pop-up pemilih akun Google stabil dengan kode status akurat, plus fallback otomatis ke Jetpack `CredentialManager 1.5.0` (`GetSignInWithGoogleOption` + nonce CSPRNG), serta memastikan pesan error Play Services tidak lagi tertelan diam-diam sebagai batal.
+  - Menambahkan aturan ProGuard/R8 lengkap (`androidx.credentials.**`, `com.google.android.libraries.identity.googleid.**`, `com.google.android.gms.auth.api.**`, `EbryGoogleAuth*`, `GoogleSignInBridgeActivity`) yang terverifikasi utuh pada `mapping.txt`, menyinkronkan `useSessionStore` 0ms segera setelah `supabase.auth.setSession` sebelum `router.replace("/(buyer)/teras")`, dan menerbitkan APK `v1.2.1` (`arm64` `15,93 MB` SHA-256 `279402a91cbea0cf67e2f91c4758500438056ecd4258168367c7a3f944f9c584`, `armeabi-v7a` `15,26 MB` SHA-256 `5c1ab1e15ba9b025f93b0b546274793fbab5898f429aa223e9b658e063c85b3e`).
+- **Verifikasi lokal (8 Des 2026)**:
+  - `pnpm -r typecheck`: `0` error; `pnpm -r test`: `38/38` lulus; `pnpm --filter @ebrystore/api build`: lulus (`1,9 MB`); `aapt2` + `apksigner` v2+v3 + audit `mapping.txt` R8 keep rules: lolos penuh; `NITRO_PRESET='node-server' npm run build`: lulus.
+
 ### Aplikasi Android EBRYSTORE v1.2.0: Pop-up Native Google Sign-In (Android Credential Manager, Tanpa Redirect Browser / :3000) & Pendaftaran OTP 2 Jalur (WhatsApp Gateway OpenWA + Email SMTP)
 
 - **Pop-up Native Pemilih Akun Google di Dalam Aplikasi ([EbryGoogleAuthModule.kt](mobile-app/apps/mobile/assets/native/EbryGoogleAuthModule.kt), [googleAuth.ts](mobile-app/apps/mobile/src/services/googleAuth.ts), [google-oidc.ts](mobile-app/apps/api/src/lib/google-oidc.ts), [auth.ts](mobile-app/apps/api/src/routes/auth.ts))**:

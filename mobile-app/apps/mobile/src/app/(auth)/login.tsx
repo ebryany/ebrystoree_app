@@ -36,6 +36,7 @@ import {
 } from "../../services/googleAuth";
 import { playAppSound } from "../../services/sounds";
 import { supabase } from "../../services/supabase";
+import { useSessionStore } from "../../store/sessionStore";
 import { useTheme } from "../../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
 import { Button } from "../../components/Button";
@@ -291,6 +292,9 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
         refresh_token: session.refreshToken,
       });
       if (setErr) throw setErr;
+      if (session.user?.id) {
+        useSessionStore.getState().setAuth(session.user.id);
+      }
 
       playAppSound("success");
       completeActionPill(pillId, "Akun aktif · Selamat datang di Ebrystore!", { silent: true });
@@ -356,6 +360,9 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
           refresh_token: session.refreshToken,
         });
         if (setErr) throw setErr;
+        if (session.user?.id) {
+          useSessionStore.getState().setAuth(session.user.id);
+        }
         playAppSound("success");
         completeActionPill(pillId, "Berhasil masuk", { silent: true });
         router.replace("/(buyer)/teras");

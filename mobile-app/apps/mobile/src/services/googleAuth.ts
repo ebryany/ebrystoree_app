@@ -2,6 +2,7 @@ import { NativeModules, Platform } from "react-native";
 import type { MobileAuthSessionDTO } from "@ebrystore/shared";
 import { apiRequest, setCachedApiAccessToken } from "./api";
 import { supabase } from "./supabase";
+import { useSessionStore } from "../store/sessionStore";
 
 /**
  * Web Client ID resmi Firebase project `cdcd-c86fb` (sama dengan `default_web_client_id`
@@ -89,7 +90,7 @@ export async function signInWithNativeGooglePopup(
     auth: false,
     body: {
       idToken: cred.idToken,
-      rawNonce: cred.rawNonce,
+      ...(cred.rawNonce && cred.rawNonce.length >= 16 ? { rawNonce: cred.rawNonce } : {}),
       mode,
     },
   });
@@ -106,6 +107,9 @@ export async function signInWithNativeGooglePopup(
   });
   if (setErr) {
     throw setErr;
+  }
+  if (session.user?.id) {
+    useSessionStore.getState().setAuth(session.user.id);
   }
 
   return session;
