@@ -2,6 +2,13 @@
 
 ## Belum dirilis
 
+### Kartu Unduh Aplikasi Android Langsung di Section Hero Beranda
+
+- **Promosi Kartu Unduh APK di `HomeHero` ([hero.tsx](src/components/home/hero.tsx))**:
+  - Mengganti tautan teks kecil di bawah tombol CTA Hero menjadi kartu unduh aplikasi Android terdedikasi (`<article>`) dengan tombol langsung **Unduh APK** (`v1.0.0`, `13,75 MB`, `download="Ebrystore-v1.0.0-arm64.apk"`) serta tautan cepat `Info & SHA-256` menuju `#download-app`, tampil rapi di desktop (`md+`) maupun mobile (`< md`) tanpa menggeser `EcosystemStrip` keluar layar.
+- **Verifikasi lokal & produksi (8 Des 2026)**:
+  - `npx eslint src/components/home/hero.tsx --quiet`: `0` error; `npx vitest run` (`e2e-marketplace-rekber-notif-admin` + `firebase-push-and-chat`): `20/20` lulus; `NITRO_PRESET='node-server' npm run build`: lulus; deploy produksi VPS `43.156.83.235` (`ebrystore` + `ebrystore-worker2`) terverifikasi langsung.
+
 ### Push Notifikasi Firebase FCM Live, Hardening Play Protect (Signed Release APK v1.0.0), & Seksi Unduh Aplikasi Android di Beranda Website
 
 - **Integrasi Firebase Cloud Messaging (FCM) E2E Mobile & Worker ([push.ts](mobile-app/apps/mobile/src/services/push.ts), [fcm-client.ts](src/services/firebase-push/fcm-client.ts), [firebase-push-and-chat.test.ts](src/lib/__tests__/firebase-push-and-chat.test.ts))**:

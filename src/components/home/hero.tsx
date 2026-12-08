@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Download,
   MessagesSquare,
   ShieldCheck,
   ShoppingBag,
@@ -15,6 +16,7 @@ import {
 import { TerasMark } from "@/components/threads/teras-brand";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import type { HomeEcosystemStats } from "@/lib/catalog.functions";
+import { ANDROID_APP_RELEASE } from "@/lib/mobile-app-release";
 import { homeBannerSlides } from "@/lib/website-settings";
 import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
 
@@ -368,11 +370,11 @@ export function HomeHero({
         </div>
 
         {/* Panggung Orbit 3-Pilar: Desktop & Tablet (md+), grid deterministik tanpa tumpang tindih */}
-        <div className="relative mx-auto mt-9 hidden max-w-5xl md:block lg:mt-11">
+        <div className="relative mx-auto mt-7 hidden max-w-5xl md:block lg:mt-9">
           {/* Baris atas: Flank Kiri (CTA) | Puncak Orbit (Marketplace) | Flank Kanan (Bukti DB) */}
           <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-            {/* Flank Kiri: CTA Utama & Sekunder */}
-            <div className="flex flex-col items-start gap-2">
+            {/* Flank Kiri: CTA Utama & Sekunder + Unduh Aplikasi Android */}
+            <div className="flex flex-col items-start gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 {isAuthenticated ? (
                   <Link
@@ -399,31 +401,44 @@ export function HomeHero({
                   Jelajahi katalog
                 </a>
               </div>
-              <p className="pl-1 text-xs text-muted-foreground">
-                Langsung ke{" "}
-                <Link
-                  to="/produk"
-                  className="font-semibold text-foreground hover:text-primary hover:underline"
-                >
-                  produk digital
-                </Link>
-                ,{" "}
-                <Link
-                  to="/layanan"
-                  className="font-semibold text-foreground hover:text-primary hover:underline"
-                >
-                  jasa seller
-                </Link>
-                , atau{" "}
+
+              <article
+                aria-label="Unduh Aplikasi Android Ebrystore"
+                className="flex w-full max-w-[376px] items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-card/95 p-1.5 pl-2.5 shadow-[var(--elev-1)]"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-selected text-primary"
+                  >
+                    <Smartphone className="size-4" />
+                  </span>
+                  <div className="min-w-0 text-left">
+                    <p className="truncate text-xs font-bold leading-tight text-foreground">
+                      Aplikasi Android
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground tabular-nums">
+                      v{ANDROID_APP_RELEASE.version} · {ANDROID_APP_RELEASE.arm64.sizeLabel} ·{" "}
+                      <a
+                        href="#download-app"
+                        className="font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Info<span className="hidden xl:inline"> &amp; SHA-256</span>
+                      </a>
+                    </p>
+                  </div>
+                </div>
                 <a
-                  href="#download-app"
-                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  href={ANDROID_APP_RELEASE.arm64.href}
+                  download={ANDROID_APP_RELEASE.arm64.fileName}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 lg:px-3.5"
                 >
-                  <Smartphone className="size-3.5" aria-hidden="true" />
-                  <span>unduh APK Android</span>
+                  <Download className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    Unduh<span className="hidden lg:inline"> APK</span>
+                  </span>
                 </a>
-                .
-              </p>
+              </article>
             </div>
 
             {/* Puncak Busur: Pilar 2 (Marketplace) */}
@@ -644,6 +659,42 @@ export function HomeHero({
             </a>
           </div>
 
+          <article
+            aria-label="Unduh Aplikasi Android Ebrystore"
+            className="flex items-center justify-between gap-2.5 rounded-2xl border border-primary/25 bg-card p-2 pl-3 shadow-[var(--elev-1)]"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-selected text-primary"
+              >
+                <Smartphone className="size-4" />
+              </span>
+              <div className="min-w-0 text-left">
+                <p className="truncate text-xs font-bold leading-tight text-foreground">
+                  Aplikasi Android Ebrystore
+                </p>
+                <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground tabular-nums">
+                  v{ANDROID_APP_RELEASE.version} · {ANDROID_APP_RELEASE.arm64.sizeLabel} ·{" "}
+                  <a
+                    href="#download-app"
+                    className="font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Info &amp; SHA-256
+                  </a>
+                </p>
+              </div>
+            </div>
+            <a
+              href={ANDROID_APP_RELEASE.arm64.href}
+              download={ANDROID_APP_RELEASE.arm64.fileName}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Download className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Unduh APK</span>
+            </a>
+          </article>
+
           <div className="grid grid-cols-3 gap-2">
             {ORBIT_PILLARS.map((node) => {
               const selected = activePillar === node.key;
@@ -695,21 +746,12 @@ export function HomeHero({
                 </>
               )}
             </span>
-            <div className="flex shrink-0 items-center gap-3">
-              <a
-                href="#download-app"
-                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Smartphone className="size-3.5" aria-hidden="true" />
-                <span>APK</span>
-              </a>
-              <Link
-                to="/produk"
-                className="font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Semua produk
-              </Link>
-            </div>
+            <Link
+              to="/produk"
+              className="shrink-0 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Semua produk
+            </Link>
           </div>
         </div>
       </div>
