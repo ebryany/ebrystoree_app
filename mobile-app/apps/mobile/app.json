@@ -47,16 +47,12 @@
       "expo-secure-store",
       "expo-font",
       [
-        [
         "expo-notifications",
         {
+          "color": "#0A0A0A",
           "sounds": [
             "./assets/sounds/ebry_notif.wav"
           ]
-        }
-      ],
-        {
-          "color": "#0A0A0A"
         }
       ]
     ],
