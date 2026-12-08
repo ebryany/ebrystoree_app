@@ -41,11 +41,15 @@ function DashboardLayout() {
     queryKey: ["my-notifications"],
     queryFn: () => fetchNotifications({}),
     enabled: Boolean(user),
+    staleTime: 25_000,
+    refetchOnWindowFocus: false,
   });
   const { data: chatUnreadData } = useQuery({
     queryKey: ["inquiry-unread"],
     queryFn: () => fetchChatUnread({}),
     enabled: Boolean(user),
+    staleTime: 25_000,
+    refetchOnWindowFocus: false,
   });
   const { data: summaryData } = useQuery({
     queryKey: ["customer-summary"],

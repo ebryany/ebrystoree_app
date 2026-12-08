@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Plus, Store } from "lucide-react";
 
-import { AdminLoading } from "@/components/admin/admin-ui";
 import { AnnouncementPopup } from "@/components/ebry/announcement-popup";
 import { ErrorState } from "@/components/ebry/states";
 import { StatusPill } from "@/components/ebry/status";
@@ -65,6 +64,8 @@ function SellerLayout() {
     queryKey: ["my-notifications"],
     queryFn: () => fetchNotifications({}),
     enabled: Boolean(user),
+    staleTime: 25_000,
+    refetchOnWindowFocus: false,
   });
   const unread = (((notifData as any)?.items ?? []) as any[]).filter((n) => !n.read_at).length;
 
@@ -79,12 +80,40 @@ function SellerLayout() {
 
   if (isPending) {
     return (
-      <div className="seller-mobile-shell flex min-h-dvh flex-col">
-        <SiteHeader />
-        <main className="flex-1">
-          <AdminLoading label="Memuat data toko..." />
-        </main>
-        <SiteFooter />
+      <div className="seller-mobile-shell flex min-h-dvh flex-col bg-background">
+        <SiteHeader dashboardShell />
+        <div
+          aria-busy="true"
+          aria-label="Memuat data toko"
+          className="mx-auto flex w-full max-w-[1400px] flex-1 items-start gap-8 px-4 py-6 lg:px-6 lg:py-8"
+        >
+          <aside className="hidden w-60 shrink-0 space-y-3 lg:block">
+            <div className="h-24 rounded-2xl border border-border/70 bg-muted/45 motion-safe:animate-pulse" />
+            <div className="space-y-2 pt-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-10 rounded-xl bg-muted/40 motion-safe:animate-pulse"
+                />
+              ))}
+            </div>
+          </aside>
+          <main className="min-w-0 flex-1 space-y-5">
+            <div className="space-y-2">
+              <div className="h-4 w-32 rounded-md bg-muted/50 motion-safe:animate-pulse" />
+              <div className="h-8 w-64 rounded-lg bg-muted/60 motion-safe:animate-pulse" />
+            </div>
+            <div className="h-36 rounded-2xl border border-border/70 bg-muted/45 motion-safe:animate-pulse" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-28 rounded-2xl border border-border/70 bg-muted/40 motion-safe:animate-pulse"
+                />
+              ))}
+            </div>
+          </main>
+        </div>
       </div>
     );
   }

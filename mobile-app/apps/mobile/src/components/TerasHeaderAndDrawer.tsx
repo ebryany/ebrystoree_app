@@ -188,7 +188,13 @@ export function TerasHeaderAndDrawer({
               onPress={() => router.push("/(auth)/login")}
               style={[styles.loginPill, { backgroundColor: colors.primary }]}
             >
-              <Text style={[styles.loginPillText, { color: colors.primaryForeground }]}>Masuk</Text>
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                style={[styles.loginPillText, { color: colors.primaryForeground }]}
+              >
+                Masuk
+              </Text>
             </Pressable>
           )}
         </View>
@@ -593,15 +599,18 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
   },
   loginPill: {
-    height: 32,
-    paddingHorizontal: 14,
+    height: 34,
+    minWidth: 76,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   loginPillText: {
     fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
+    fontSize: 13,
+    includeFontPadding: false,
   },
   backdrop: {
     flex: 1,

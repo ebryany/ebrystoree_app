@@ -19,7 +19,7 @@ import { SurfaceCard } from "../../components/SurfaceCard";
 import { SiteHeader } from "../../components/SiteHeader";
 import { StatusPill } from "../../components/StatusPill";
 import { Button } from "../../components/Button";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, OrderCardSkeleton, WalletHeroSkeleton } from "../../components/States";
 import { appAlert } from "../../components/FeedbackHost";
 
 /**
@@ -141,7 +141,7 @@ export default function SellerFinanceScreen() {
         }
       >
         {policyQ.isPending ? (
-          <CardSkeleton rows={2} />
+          <WalletHeroSkeleton />
         ) : policyQ.isError || !policy ? (
           <ErrorState onRetry={() => void policyQ.refetch()} />
         ) : (
@@ -324,7 +324,7 @@ export default function SellerFinanceScreen() {
         </Text>
 
         {historyQ.isPending ? (
-          <CardSkeleton rows={2} />
+          <OrderCardSkeleton count={2} />
         ) : (historyQ.data ?? []).length === 0 ? (
           <EmptyState title="Belum ada riwayat penarikan" />
         ) : (

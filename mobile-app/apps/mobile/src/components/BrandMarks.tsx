@@ -32,7 +32,9 @@ export function TerasWordmark({ color }: { color?: string }) {
   return (
     <View style={styles.terasWrap}>
       <TerasMark size={22} color={fg} />
-      <Text style={[styles.terasText, { color: fg }]}>Teras</Text>
+      <Text allowFontScaling={false} style={[styles.terasText, { color: fg }]}>
+        Teras
+      </Text>
     </View>
   );
 }
@@ -277,8 +279,8 @@ const styles = StyleSheet.create({
   },
   terasText: {
     fontFamily: FONTS.displayBold,
-    fontSize: 19.5,
-    letterSpacing: -0.2,
+    fontSize: 19,
+    letterSpacing: 0,
     paddingRight: 4,
     includeFontPadding: false,
   },

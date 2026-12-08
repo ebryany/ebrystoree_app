@@ -48,7 +48,7 @@ export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) 
   }> = [
     {
       key: "home",
-      label: "Belanja",
+      label: "Beranda",
       href: "/home",
       badge: 0,
       renderIcon: (c, a) => <Store size={21} color={c} strokeWidth={a ? 2.3 : 1.75} />,
@@ -69,7 +69,7 @@ export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) 
     },
     {
       key: "cart",
-      label: "Keranjang",
+      label: "Troli",
       href: "/cart",
       badge: cartCount,
       renderIcon: (c, a) => <ShoppingBag size={21} color={c} strokeWidth={a ? 2.3 : 1.75} />,
@@ -122,6 +122,7 @@ export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) 
               ) : null}
             </View>
             <Text
+              allowFontScaling={false}
               style={[
                 styles.label,
                 {
@@ -263,6 +264,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 10.5,
+    paddingHorizontal: 2,
+    textAlign: "center",
   },
   badge: {
     position: "absolute",

@@ -54,11 +54,13 @@ const shelvesQuery = queryOptions({
 const servicesQuery = queryOptions({
   queryKey: ["storefront-services", 4],
   queryFn: () => listServices({ data: { pageSize: 4 } }),
+  staleTime: 60_000,
 });
 
 const sellerServicesQuery = queryOptions({
   queryKey: ["storefront-seller-services", 6],
   queryFn: () => listPublicMarketplaceServices({ data: { pageSize: 6 } }),
+  staleTime: 60_000,
 });
 
 export const Route = createFileRoute("/")({
@@ -192,13 +194,15 @@ function Beranda() {
         onSelectPillar={setActivePillar}
       />
       <EcosystemStrip />
-      <PillarShowcase
-        activePillar={activePillar}
-        onSelectPillar={setActivePillar}
-        sampleProduct={sampleProduct}
-        isAuthenticated={Boolean(user)}
-      />
-      <EcosystemCapsules stats={ecosystemStats ?? null} />
+      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_760px]">
+        <PillarShowcase
+          activePillar={activePillar}
+          onSelectPillar={setActivePillar}
+          sampleProduct={sampleProduct}
+          isAuthenticated={Boolean(user)}
+        />
+        <EcosystemCapsules stats={ecosystemStats ?? null} />
+      </div>
 
       {/* Babak 2: Pengantar Etalase SaaS + Etalase Live Produk & Jasa */}
       <div
@@ -222,7 +226,7 @@ function Beranda() {
       {/* Jasa di pita sendiri: alur jasa (brief, pengerjaan, serah terima)
           berbeda dari produk instan, jadi dipisah secara visual. */}
       {showServices ? (
-        <div className="w-full border-y border-border bg-surface px-3 py-9 sm:px-6 sm:py-12 lg:px-8">
+        <div className="w-full border-y border-border bg-surface px-3 py-9 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_680px] sm:px-6 sm:py-12 lg:px-8">
           <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
             <section aria-labelledby="jasa-heading">
               <SectionHeader
@@ -244,8 +248,8 @@ function Beranda() {
         </div>
       ) : null}
 
-      <div className="w-full px-3 pb-12 pt-9 sm:px-6 sm:pb-16 sm:pt-12 lg:px-8">
-        <div className="defer-render mx-auto w-full max-w-7xl space-y-9 sm:space-y-12 2xl:max-w-[88rem]">
+      <div className="w-full px-3 pb-12 pt-9 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1400px] sm:px-6 sm:pb-16 sm:pt-12 lg:px-8">
+        <div className="mx-auto w-full max-w-7xl space-y-9 sm:space-y-12 2xl:max-w-[88rem]">
           <FeaturedSellers />
           <TestimonialProofSection />
           <ReviewMarqueeSection />

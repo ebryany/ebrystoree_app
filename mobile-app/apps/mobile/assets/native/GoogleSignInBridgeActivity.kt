@@ -1,7 +1,6 @@
 package id.my.ebrystore.mobile
 
-import android.app.Activity
-import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -16,7 +15,6 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
@@ -39,9 +37,10 @@ import java.util.concurrent.atomic.AtomicReference
  * dibatalkan otomatis oleh Android Task Manager (terutama di Android 14/15 Realme/ColorOS/Xiaomi).
  *
  * Dual-engine native pop-up (tanpa membuka browser):
- * 1. Primary: Google Play Services `GoogleSignInClient` (dialog pemilih akun Google native yang
- *    100% stabil di Android 7-15 & mengembalikan kode status akurat).
- * 2. Fallback otomatis: Jetpack `CredentialManager` (`GetSignInWithGoogleOption` + nonce CSPRNG).
+ * 1. Primary (Android 9+ / API 28+): Jetpack `CredentialManager` (`GetSignInWithGoogleOption` + nonce CSPRNG)
+ *    — standar resmi Android 15 yang tidak bergantung pada legacy `GoogleSignInClient`.
+ * 2. Fallback otomatis: Google Play Services `GoogleSignInClient` (untuk Android 7/8 atau saat
+ *    CredentialManager mengembalikan error non-cancel).
  */
 class GoogleSignInBridgeActivity : ComponentActivity() {
 
@@ -75,6 +74,7 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
   private val secureRandom = SecureRandom()
   private val gmsIntentLaunched = AtomicBoolean(false)
   private var serverClientId: String = ""
+  private var primaryErrorCode: String = ""
   private var finished = false
 
   private val gmsLauncher = registerForActivityResult(
@@ -99,15 +99,18 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
         )
         return@registerForActivityResult
       }
-      Log.w(TAG, "GMS sign-in returned empty idToken, trying CredentialManager fallback")
-      launchCredentialManagerFallback("GMS_EMPTY_TOKEN")
+      val combined = if (primaryErrorCode.isNotEmpty()) "${primaryErrorCode}_GMS_EMPTY" else "GMS_EMPTY_TOKEN"
+      finishWith(
+        BridgeResult(
+          ok = false,
+          errorCode = combined,
+          errorMessage = "Token akun Google tidak diterima ($combined). Coba pilih akun lagi atau masuk lewat Email/WhatsApp.",
+        ),
+      )
     } catch (e: ApiException) {
       val code = e.statusCode
-      Log.w(TAG, "GMS ApiException statusCode=$code resultCode=${activityResult.resultCode} msg=${e.message}")
-      // Hanya treat SIGN_IN_CANCELLED (12501) sebagai pembatalan eksplisit pengguna.
-      // CommonStatusCodes.CANCELED (16) pada Android 14/15 OEM (Realme/ColorOS/Xiaomi) sering
-      // menandakan kegagalan reauth/consent atau interupsi activity -> lanjutkan ke fallback CredentialManager.
-      if (code == GoogleSignInStatusCodes.SIGN_IN_CANCELLED) {
+      Log.w(TAG, "GMS fallback ApiException statusCode=$code primary=$primaryErrorCode msg=${e.message}")
+      if (code == GoogleSignInStatusCodes.SIGN_IN_CANCELLED && primaryErrorCode.isEmpty()) {
         finishWith(
           BridgeResult(
             ok = false,
@@ -117,10 +120,30 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
         )
         return@registerForActivityResult
       }
-      launchCredentialManagerFallback("GMS_$code")
+      val combined = if (primaryErrorCode.isNotEmpty()) "${primaryErrorCode}_GMS_$code" else "GMS_$code"
+      val friendly = when (code) {
+        12500 -> "Layanan Google menolak login (kode $combined). Pastikan OAuth aplikasi sudah dipublikasikan dan layanan Google Play aktif."
+        10 -> "Konfigurasi kunci aplikasi Google tidak cocok (kode $combined)."
+        7 -> "Koneksi ke layanan Google terputus. Periksa internet Anda lalu coba lagi."
+        else -> "Gagal masuk dengan Google (kode $combined). Coba lagi atau masuk lewat Email/WhatsApp."
+      }
+      finishWith(
+        BridgeResult(
+          ok = false,
+          errorCode = combined,
+          errorMessage = friendly,
+        ),
+      )
     } catch (t: Throwable) {
       Log.e(TAG, "Unexpected GMS result error", t)
-      launchCredentialManagerFallback("GMS_ERR")
+      val combined = if (primaryErrorCode.isNotEmpty()) "${primaryErrorCode}_GMS_ERR" else "GMS_ERR"
+      finishWith(
+        BridgeResult(
+          ok = false,
+          errorCode = combined,
+          errorMessage = "Masuk dengan Google gagal ($combined). Coba lagi sebentar.",
+        ),
+      )
     }
   }
 
@@ -137,42 +160,10 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
       )
       return
     }
-    startPrimaryGoogleSignIn()
-  }
-
-  private fun startPrimaryGoogleSignIn() {
-    try {
-      val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-        .requestIdToken(serverClientId)
-        .requestEmail()
-        .requestProfile()
-        .build()
-      val client = GoogleSignIn.getClient(this, gso)
-
-      fun launchOnce() {
-        if (!gmsIntentLaunched.compareAndSet(false, true)) return
-        if (isFinishing || isDestroyed || finished) return
-        try {
-          gmsLauncher.launch(client.signInIntent)
-        } catch (t: Throwable) {
-          Log.w(TAG, "Failed launching GMS signInIntent, falling back to CredentialManager", t)
-          launchCredentialManagerFallback("GMS_LAUNCH_ERR")
-        }
-      }
-
-      // Failsafe 2.5 detik agar pop-up tidak pernah menggantung bila Play Services lambat merespons signOut()
-      scope.launch {
-        delay(2_500L)
-        launchOnce()
-      }
-
-      // signOut terlebih dahulu agar pop-up pemilih akun Google SELALU muncul setiap kali tombol ditekan
-      client.signOut()
-        .addOnCompleteListener(this) { launchOnce() }
-        .addOnFailureListener(this) { launchOnce() }
-    } catch (t: Throwable) {
-      Log.w(TAG, "Failed initializing GoogleSignInClient, falling back to CredentialManager", t)
-      launchCredentialManagerFallback("GMS_INIT_ERR")
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      startPrimaryCredentialManager()
+    } else {
+      startGmsFallback("")
     }
   }
 
@@ -191,7 +182,12 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
     return sb.toString()
   }
 
-  private fun launchCredentialManagerFallback(primaryCode: String) {
+  private fun extractCompactReason(raw: String): String {
+    val cleaned = raw.replace(Regex("[^A-Za-z0-9_]+"), "_").trim('_')
+    return if (cleaned.length > 28) cleaned.substring(0, 28) else cleaned.ifEmpty { "UNKNOWN" }
+  }
+
+  private fun startPrimaryCredentialManager() {
     if (isFinishing || isDestroyed || finished) return
     val rawNonce = generateRawNonce()
     val hashedNonce = sha256Hex(rawNonce)
@@ -206,7 +202,7 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
           .build()
 
         val cm = CredentialManager.create(this@GoogleSignInBridgeActivity)
-        val result = withTimeout(25_000L) {
+        val result = withTimeout(30_000L) {
           cm.getCredential(
             context = this@GoogleSignInBridgeActivity,
             request = request,
@@ -229,17 +225,11 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
             ),
           )
         } else {
-          finishWith(
-            BridgeResult(
-              ok = false,
-              errorCode = "${primaryCode}_CM_UNEXPECTED",
-              errorMessage = "Respons akun Google tidak dikenali ($primaryCode). Coba lagi.",
-            ),
-          )
+          startGmsFallback("CM_UNEXPECTED_CRED")
         }
       } catch (e: GetCredentialCancellationException) {
         val rawMsg = e.errorMessage?.toString().orEmpty()
-        Log.w(TAG, "CredentialManager cancelled primary=$primaryCode rawMsg=$rawMsg")
+        Log.w(TAG, "CredentialManager cancelled rawMsg=$rawMsg")
         val isBackendReauthError =
           rawMsg.contains("16") ||
             rawMsg.contains("28436") ||
@@ -247,15 +237,11 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
             rawMsg.contains("reauth", ignoreCase = true) ||
             rawMsg.contains("whitelisted", ignoreCase = true) ||
             rawMsg.contains("console", ignoreCase = true) ||
-            rawMsg.contains("developer", ignoreCase = true)
-        if (isBackendReauthError || primaryCode.startsWith("GMS_10") || primaryCode.startsWith("GMS_12500") || primaryCode.startsWith("GMS_16")) {
-          finishWith(
-            BridgeResult(
-              ok = false,
-              errorCode = "${primaryCode}_CM_REJECTED",
-              errorMessage = "Autentikasi akun Google ditolak layanan Google ($primaryCode). Coba pilih akun lagi atau masuk lewat Email/WhatsApp.",
-            ),
-          )
+            rawMsg.contains("developer", ignoreCase = true) ||
+            rawMsg.contains("consent", ignoreCase = true)
+        if (isBackendReauthError) {
+          // Coba jalur GMS untuk menangkap status code presisi bila CredentialManager ditolak backend Google
+          startGmsFallback("CM_REAUTH")
         } else {
           finishWith(
             BridgeResult(
@@ -266,13 +252,7 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
           )
         }
       } catch (_: TimeoutCancellationException) {
-        finishWith(
-          BridgeResult(
-            ok = false,
-            errorCode = "${primaryCode}_CM_TIMEOUT",
-            errorMessage = "Pop-up Google terlalu lama merespons. Coba lagi sebentar.",
-          ),
-        )
+        startGmsFallback("CM_TIMEOUT")
       } catch (_: NoCredentialException) {
         finishWith(
           BridgeResult(
@@ -283,32 +263,65 @@ class GoogleSignInBridgeActivity : ComponentActivity() {
         )
       } catch (e: GoogleIdTokenParsingException) {
         Log.e(TAG, "Token parse failed", e)
-        finishWith(
-          BridgeResult(
-            ok = false,
-            errorCode = "${primaryCode}_PARSE",
-            errorMessage = "Gagal membaca data akun Google. Coba lagi.",
-          ),
-        )
+        startGmsFallback("CM_PARSE")
       } catch (e: GetCredentialException) {
-        Log.e(TAG, "CredentialManager fallback failed: ${e.type} - ${e.errorMessage}", e)
-        finishWith(
-          BridgeResult(
-            ok = false,
-            errorCode = "${primaryCode}_CM_ERR",
-            errorMessage = "Gagal masuk dengan Google ($primaryCode). Pastikan Google Play Services aktif dan coba lagi.",
-          ),
-        )
+        val reason = extractCompactReason(e.errorMessage?.toString().orEmpty().ifEmpty { e.type })
+        Log.w(TAG, "CredentialManager failed: ${e.type} - ${e.errorMessage}")
+        startGmsFallback("CM_$reason")
       } catch (t: Throwable) {
         Log.e(TAG, "Unexpected CredentialManager error", t)
-        finishWith(
-          BridgeResult(
-            ok = false,
-            errorCode = "${primaryCode}_ERR",
-            errorMessage = "Masuk dengan Google gagal ($primaryCode). Coba lagi sebentar.",
-          ),
-        )
+        startGmsFallback("CM_ERR")
       }
+    }
+  }
+
+  private fun startGmsFallback(fromPrimaryCode: String) {
+    if (isFinishing || isDestroyed || finished) return
+    primaryErrorCode = fromPrimaryCode
+    try {
+      val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+        .requestIdToken(serverClientId)
+        .requestEmail()
+        .requestProfile()
+        .build()
+      val client = GoogleSignIn.getClient(this, gso)
+
+      fun launchOnce() {
+        if (!gmsIntentLaunched.compareAndSet(false, true)) return
+        if (isFinishing || isDestroyed || finished) return
+        try {
+          gmsLauncher.launch(client.signInIntent)
+        } catch (t: Throwable) {
+          Log.w(TAG, "Failed launching GMS signInIntent", t)
+          val combined = if (primaryErrorCode.isNotEmpty()) "${primaryErrorCode}_GMS_LAUNCH" else "GMS_LAUNCH_ERR"
+          finishWith(
+            BridgeResult(
+              ok = false,
+              errorCode = combined,
+              errorMessage = "Gagal membuka pemilih akun Google ($combined). Coba lagi.",
+            ),
+          )
+        }
+      }
+
+      scope.launch {
+        delay(2_200L)
+        launchOnce()
+      }
+
+      client.signOut()
+        .addOnCompleteListener(this) { launchOnce() }
+        .addOnFailureListener(this) { launchOnce() }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Failed initializing GoogleSignInClient", t)
+      val combined = if (primaryErrorCode.isNotEmpty()) "${primaryErrorCode}_GMS_INIT" else "GMS_INIT_ERR"
+      finishWith(
+        BridgeResult(
+          ok = false,
+          errorCode = combined,
+          errorMessage = "Layanan Google Play tidak tersedia ($combined).",
+        ),
+      )
     }
   }
 

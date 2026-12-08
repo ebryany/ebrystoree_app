@@ -566,12 +566,13 @@ export default function TerasScreen() {
                 ]}
               >
                 <Text
+                  allowFontScaling={false}
                   numberOfLines={1}
                   style={{
                     fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
                     fontSize: 13.5,
                     color: active ? monoFg : monoMuted,
-                    paddingRight: 2,
+                    paddingHorizontal: 2,
                   }}
                 >
                   {t.label}

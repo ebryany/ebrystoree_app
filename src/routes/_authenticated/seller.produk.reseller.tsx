@@ -120,6 +120,8 @@ function ResellerProductPage() {
   const catalogQ = useQuery({
     queryKey: ["reseller-catalog"],
     queryFn: () => fetchCatalog({}),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
   const catalog = catalogQ.data?.catalog;
   const items = catalog?.items ?? EMPTY_ITEMS;
@@ -371,11 +373,15 @@ function ResellerProductPage() {
             </span>
           </nav>
 
-          <section aria-labelledby="how-reseller-works" className="border-y border-border/80 py-4">
-            <h2 id="how-reseller-works" className="text-sm font-semibold text-foreground">
-              Cara kerja produk reseller di toko Anda
-            </h2>
-            <ol className="mt-2 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
+          <details className="group rounded-xl border border-border/80 bg-surface/50 px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-foreground marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <span>Cara kerja produk reseller di toko Anda (tanpa deposit &amp; beli langsung)</span>
+              <span className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                <span className="group-open:hidden">Lihat panduan</span>
+                <span className="hidden group-open:inline">Tutup panduan</span>
+              </span>
+            </summary>
+            <ol className="mt-3 grid gap-3 border-t border-border/70 pt-3 text-sm text-muted-foreground sm:grid-cols-2">
               <li>
                 <strong className="font-medium text-foreground">
                   1. Jual otomatis di toko Anda (tanpa deposit):
@@ -391,7 +397,7 @@ function ResellerProductPage() {
                 checkout dengan harga modal reseller dan kirim kodenya ke pembeli Anda.
               </li>
             </ol>
-          </section>
+          </details>
 
           {!catalog.supplier_ready ? (
             <SellerAlertBanner tone="warning" title="Pengiriman otomatis sedang dijeda">

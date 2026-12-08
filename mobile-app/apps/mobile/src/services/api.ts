@@ -1,8 +1,23 @@
 import { toSafeUiErrorMessage, type ApiResponse } from "@ebrystore/shared";
 import { supabase } from "./supabase";
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:3100").replace(/\/+$/, "");
-export const APP_VERSION = "1.3.0";
+const PROD_API_URL = "https://api.ebrystore.my.id";
+const rawEnvApiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "").trim();
+const isLoopbackUrl = /^https?:\/\/(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?$/i.test(rawEnvApiUrl);
+const isDevRuntime = typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
+
+/**
+ * Fail-safe URL API produksi: pada build rilis (`!__DEV__`), nilai `.env` lokal
+ * seperti `http://127.0.0.1:3100` tidak boleh pernah masuk ke perangkat pengguna dan
+ * otomatis diarahkan ke origin HTTPS produksi `https://api.ebrystore.my.id`.
+ */
+const API_BASE = (
+  !isDevRuntime && (!rawEnvApiUrl || isLoopbackUrl)
+    ? PROD_API_URL
+    : rawEnvApiUrl || PROD_API_URL
+).replace(/\/+$/, "");
+
+export const APP_VERSION = "1.3.1";
 
 /**
  * Cache token akses di RAM (0ms) yang disinkronkan oleh SessionBridge lewat `onAuthStateChange`.

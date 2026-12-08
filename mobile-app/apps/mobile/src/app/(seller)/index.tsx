@@ -216,6 +216,13 @@ export default function SellerOverviewScreen() {
   const urgentTotal = queueItems.filter((i) => i.urgent).reduce((sum, i) => sum + i.val, 0);
   const visibleQueue =
     queueFilter === "urgent" ? queueItems.filter((i) => i.urgent && i.val > 0) : queueItems;
+  const queuePairs = useMemo(() => {
+    const pairs: Array<[(typeof visibleQueue)[number], (typeof visibleQueue)[number] | null]> = [];
+    for (let i = 0; i < visibleQueue.length; i += 2) {
+      pairs.push([visibleQueue[i]!, visibleQueue[i + 1] ?? null]);
+    }
+    return pairs;
+  }, [visibleQueue]);
 
   const catalogPct =
     data && data.catalog.totalProducts > 0
@@ -622,77 +629,85 @@ export default function SellerOverviewScreen() {
                 </View>
               </View>
 
-              {visibleQueue.length === 0 ? (
+              {queuePairs.length === 0 ? (
                 <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: colors.mutedForeground }}>
                   Tidak ada antrean mendesak saat ini.
                 </Text>
               ) : (
-                <View style={styles.queueGrid}>
-                  {visibleQueue.map((q) => {
-                    const isAlert = q.urgent && q.val > 0;
-                    const iconColor = isAlert
-                      ? colors.destructive
-                      : q.val > 0
-                        ? colors.primary
-                        : colors.mutedForeground;
-                    return (
-                      <Pressable
-                        key={q.label}
-                        onPress={() => router.push(q.route as never)}
-                        style={[
-                          styles.queueCard,
-                          {
-                            backgroundColor: isAlert
-                              ? colors.destructiveSoft
-                              : q.val > 0
-                                ? colors.surfaceSelected
-                                : colors.surface,
-                            borderColor: isAlert
-                              ? colors.destructive
-                              : q.val > 0
-                                ? colors.primary
-                                : colors.border,
-                          },
-                        ]}
-                      >
-                        <View style={styles.queueCardTop}>
-                          <View
+                <View style={styles.queueRows}>
+                  {queuePairs.map(([left, right]) => (
+                    <View key={left.label} style={styles.queuePair}>
+                      {[left, right].map((q, colIdx) => {
+                        if (!q) {
+                          return <View key={`empty-${colIdx}`} style={styles.queueCol} />;
+                        }
+                        const isAlert = q.urgent && q.val > 0;
+                        const iconColor = isAlert
+                          ? colors.destructive
+                          : q.val > 0
+                            ? colors.primary
+                            : colors.mutedForeground;
+                        return (
+                          <Pressable
+                            key={q.label}
+                            onPress={() => router.push(q.route as never)}
                             style={[
-                              styles.queueIconBox,
-                              { backgroundColor: colors.card, borderColor: colors.border },
-                            ]}
-                          >
-                            {q.icon(iconColor)}
-                          </View>
-                          <Text
-                            style={[
-                              styles.queueBigNum,
-                              TYPOGRAPHY.tabular,
+                              styles.queueCol,
+                              styles.queueCard,
                               {
-                                color: isAlert
+                                backgroundColor: isAlert
+                                  ? colors.destructiveSoft
+                                  : q.val > 0
+                                    ? colors.surfaceSelected
+                                    : colors.surface,
+                                borderColor: isAlert
                                   ? colors.destructive
                                   : q.val > 0
                                     ? colors.primary
-                                    : colors.foreground,
+                                    : colors.border,
                               },
                             ]}
                           >
-                            {q.val}
-                          </Text>
-                        </View>
+                            <View style={styles.queueCardTop}>
+                              <View
+                                style={[
+                                  styles.queueIconBox,
+                                  { backgroundColor: colors.card, borderColor: colors.border },
+                                ]}
+                              >
+                                {q.icon(iconColor)}
+                              </View>
+                              <Text
+                                style={[
+                                  styles.queueBigNum,
+                                  TYPOGRAPHY.tabular,
+                                  {
+                                    color: isAlert
+                                      ? colors.destructive
+                                      : q.val > 0
+                                        ? colors.primary
+                                        : colors.foreground,
+                                  },
+                                ]}
+                              >
+                                {q.val}
+                              </Text>
+                            </View>
 
-                        <View style={styles.queueCardBottom}>
-                          <Text
-                            style={[styles.queueCardLabel, { color: colors.foreground }]}
-                            numberOfLines={2}
-                          >
-                            {q.label}
-                          </Text>
-                          <ArrowUpRight size={14} color={colors.mutedForeground} />
-                        </View>
-                      </Pressable>
-                    );
-                  })}
+                            <View style={styles.queueCardBottom}>
+                              <Text
+                                style={[styles.queueCardLabel, { color: colors.foreground }]}
+                                numberOfLines={2}
+                              >
+                                {q.label}
+                              </Text>
+                              <ArrowUpRight size={14} color={colors.mutedForeground} />
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ))}
                 </View>
               )}
             </SurfaceCard>
@@ -1171,14 +1186,17 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 6,
   },
-  queueGrid: {
+  queueRows: {
+    gap: 10,
+  },
+  queuePair: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 10,
+    gap: 10,
+  },
+  queueCol: {
+    flex: 1,
   },
   queueCard: {
-    width: "48.3%",
     minHeight: 86,
     borderRadius: RADIUS.panel,
     borderWidth: 1,

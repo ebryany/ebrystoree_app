@@ -162,6 +162,8 @@ export default function PublicCatalogScreen() {
           ]}
         >
           <Text
+            allowFontScaling={false}
+            numberOfLines={1}
             style={{
               fontFamily: mode === "products" ? FONTS.bodySemi : FONTS.bodyMedium,
               fontSize: 14,
@@ -182,6 +184,8 @@ export default function PublicCatalogScreen() {
           ]}
         >
           <Text
+            allowFontScaling={false}
+            numberOfLines={1}
             style={{
               fontFamily: mode === "services" ? FONTS.bodySemi : FONTS.bodyMedium,
               fontSize: 14,

@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { create } from "zustand";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AlertCircle,
   Bell,
@@ -408,6 +409,7 @@ function ThreadsActionPillView({
 
 export function FeedbackHost() {
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const toast = useFeedbackStore((s) => s.toast);
   const actionPill = useFeedbackStore((s) => s.actionPill);
   const dialog = useFeedbackStore((s) => s.dialog);
@@ -432,7 +434,10 @@ export function FeedbackHost() {
   return (
     <>
       {toast ? (
-        <View pointerEvents="box-none" style={styles.toastViewport}>
+        <View
+          pointerEvents="box-none"
+          style={[styles.toastViewport, { top: Math.max(insets.top + 8, 44) }]}
+        >
           <Pressable
             onPress={() => {
               const fn = toast.onAction;
@@ -511,7 +516,7 @@ export function FeedbackHost() {
               {toast.message ? (
                 <Text
                   style={[styles.toastMessage, { color: colors.mutedForeground }]}
-                  numberOfLines={2}
+                  numberOfLines={4}
                 >
                   {toast.message}
                 </Text>

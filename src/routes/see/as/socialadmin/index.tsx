@@ -12,7 +12,6 @@ import {
   Users,
 } from "lucide-react";
 
-import { AdminLoading } from "@/components/admin/admin-ui";
 import {
   formatAdminDateTime,
   SocialMigrationBanner,
@@ -35,7 +34,37 @@ function SocialAdminOverviewPage() {
   });
 
   if (query.isPending) {
-    return <AdminLoading label="Memuat ringkasan Teras & Klip..." />;
+    return (
+      <div aria-busy="true" aria-label="Memuat ringkasan Teras dan Klip" className="space-y-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-7 w-56 rounded-lg bg-muted/60 motion-safe:animate-pulse" />
+            <div className="h-4 w-80 max-w-full rounded-md bg-muted/45 motion-safe:animate-pulse" />
+          </div>
+          <div className="h-10 w-28 rounded-xl bg-muted/50 motion-safe:animate-pulse" />
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-24 rounded-xl border border-border bg-card/80 p-4 motion-safe:animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-20 rounded-xl border border-border bg-card/80 motion-safe:animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="h-60 rounded-xl border border-border bg-card/80 motion-safe:animate-pulse lg:col-span-7" />
+          <div className="h-60 rounded-xl border border-border bg-card/80 motion-safe:animate-pulse lg:col-span-5" />
+        </div>
+      </div>
+    );
   }
 
   const res = query.data;
@@ -69,69 +98,93 @@ function SocialAdminOverviewPage() {
 
       <SocialMigrationBanner pending={migrationPending} />
 
-      {/* Strip KPI Utama (Unboxed hairline grid) */}
-      <section
-        aria-label="Metrik utama Teras & Klip"
-        className="overflow-hidden rounded-xl border border-border bg-card"
-      >
-        <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
-          <SocialStatCell
-            label="Laporan Terbuka"
-            value={kpis.openReports}
-            hint={
-              kpis.openReports > 0
-                ? `Tertua ${kpis.oldestOpenHours} jam yang lalu`
-                : "Antrean moderasi bersih"
-            }
-            tone={kpis.openReports > 0 ? "danger" : "default"}
-          />
-          <SocialStatCell
-            label="Antrean Verifikasi"
-            value={kpis.pendingVerifications}
-            hint={
-              kpis.verificationReviewFlagged > 0
-                ? `+ ${kpis.verificationReviewFlagged} perlu tinjau ganti nama/handle`
-                : `${kpis.verifiedCreators} akun terverifikasi aktif`
-            }
-            tone={
-              kpis.pendingVerifications > 0 || kpis.verificationReviewFlagged > 0
-                ? "warning"
-                : "primary"
-            }
-          />
-          <SocialStatCell
-            label="Kiriman 7 Hari"
-            value={kpis.posts7d}
-            hint={`${kpis.posts24h} dalam 24 jam · ${kpis.reelsTotal} total Klip`}
-          />
-          <SocialStatCell
-            label="Kreator Aktif 7 Hari"
-            value={kpis.activeAuthors7d}
-            hint={`Rata-rata ${kpis.avgEngagement7d} interaksi / kiriman`}
-          />
+      {/* Grup 1: Prioritas Trust & Safety (perlu tindakan segera dipisahkan dari metrik tren) */}
+      <section aria-labelledby="social-safety-heading" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="social-safety-heading"
+            className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground"
+          >
+            Antrean &amp; Kesehatan Trust &amp; Safety
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {kpis.openReports + kpis.pendingVerifications > 0
+              ? `${kpis.openReports + kpis.pendingVerifications} antrean menunggu tinjauan`
+              : "Semua antrean terkendali"}
+          </span>
         </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-border border-t border-border sm:grid-cols-4 sm:divide-y-0">
-          <SocialStatCell
-            label="Kiriman Berproduk/Jasa"
-            value={kpis.commercePostsTotal}
-            hint="Terhubung ke katalog Ebrystore"
-          />
-          <SocialStatCell
-            label="Auto-DM Terkirim"
-            value={kpis.autoDmDeliveriesTotal}
-            hint={`${kpis.freebiesTotal} tautan Freebie aktif`}
-          />
-          <SocialStatCell
-            label="Sanksi Sosial Aktif"
-            value={kpis.activeSanctions}
-            hint={`Dari ${kpis.profilesTotal} profil Teras`}
-            tone={kpis.activeSanctions > 0 ? "warning" : "default"}
-          />
-          <SocialStatCell
-            label="Aktif Online (Opt-in)"
-            value={kpis.onlineOptInCount}
-            hint="Agregat presence aktif saat ini"
-          />
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
+            <SocialStatCell
+              label="Laporan Terbuka"
+              value={kpis.openReports}
+              hint={
+                kpis.openReports > 0
+                  ? `Tertua ${kpis.oldestOpenHours} jam yang lalu`
+                  : "Antrean moderasi bersih"
+              }
+              tone={kpis.openReports > 0 ? "danger" : "default"}
+            />
+            <SocialStatCell
+              label="Antrean Verifikasi"
+              value={kpis.pendingVerifications}
+              hint={
+                kpis.verificationReviewFlagged > 0
+                  ? `+ ${kpis.verificationReviewFlagged} perlu tinjau ganti nama/handle`
+                  : `${kpis.verifiedCreators} akun terverifikasi aktif`
+              }
+              tone={
+                kpis.pendingVerifications > 0 || kpis.verificationReviewFlagged > 0
+                  ? "warning"
+                  : "primary"
+              }
+            />
+            <SocialStatCell
+              label="Sanksi Sosial Aktif"
+              value={kpis.activeSanctions}
+              hint={`Dari ${kpis.profilesTotal} profil Teras`}
+              tone={kpis.activeSanctions > 0 ? "warning" : "default"}
+            />
+            <SocialStatCell
+              label="Aktif Online (Opt-in)"
+              value={kpis.onlineOptInCount}
+              hint="Agregat presence aktif saat ini"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Grup 2: Aktivitas Komunitas & Social Commerce */}
+      <section aria-labelledby="social-pulse-heading" className="space-y-2.5">
+        <h2
+          id="social-pulse-heading"
+          className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground"
+        >
+          Aktivitas Komunitas &amp; Social Commerce (7 Hari)
+        </h2>
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
+            <SocialStatCell
+              label="Kiriman 7 Hari"
+              value={kpis.posts7d}
+              hint={`${kpis.posts24h} dalam 24 jam · ${kpis.reelsTotal} total Klip`}
+            />
+            <SocialStatCell
+              label="Kreator Aktif 7 Hari"
+              value={kpis.activeAuthors7d}
+              hint={`Rata-rata ${kpis.avgEngagement7d} interaksi / kiriman`}
+            />
+            <SocialStatCell
+              label="Kiriman Berproduk/Jasa"
+              value={kpis.commercePostsTotal}
+              hint="Terhubung ke katalog Ebrystore"
+            />
+            <SocialStatCell
+              label="Auto-DM Terkirim"
+              value={kpis.autoDmDeliveriesTotal}
+              hint={`${kpis.freebiesTotal} tautan Freebie aktif`}
+            />
+          </div>
         </div>
       </section>
 

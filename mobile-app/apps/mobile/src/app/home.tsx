@@ -168,13 +168,23 @@ export default function PublicHomeScreen() {
         ]}
       >
         <View style={[styles.modeTab, { borderBottomColor: colors.foreground }]}>
-          <Text style={[styles.modeTabText, { color: colors.foreground }]}>Marketplace</Text>
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={[styles.modeTabText, { color: colors.foreground }]}
+          >
+            Marketplace
+          </Text>
         </View>
         <Pressable
           onPress={() => router.push("/(buyer)/teras")}
           style={[styles.modeTab, { borderBottomColor: "transparent" }]}
         >
-          <Text style={[styles.modeTabTextMuted, { color: colors.mutedForeground }]}>
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={[styles.modeTabTextMuted, { color: colors.mutedForeground }]}
+          >
             Teras Sosial
           </Text>
         </Pressable>
@@ -203,7 +213,10 @@ export default function PublicHomeScreen() {
             style={[styles.searchPill, { backgroundColor: colors.surface }]}
           >
             <Search size={17} color={colors.mutedForeground} strokeWidth={2} />
-            <Text style={[styles.searchPlaceholder, { color: colors.mutedForeground }]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.searchPlaceholder, { color: colors.mutedForeground }]}
+            >
               Cari produk digital, jasa, atau toko...
             </Text>
           </Pressable>
@@ -231,7 +244,10 @@ export default function PublicHomeScreen() {
                   onPress={openTopupSheet}
                   style={[styles.miniSolidPill, { backgroundColor: colors.primary }]}
                 >
-                  <Text style={[styles.miniSolidPillText, { color: colors.primaryForeground }]}>
+                  <Text
+                    allowFontScaling={false}
+                    style={[styles.miniSolidPillText, { color: colors.primaryForeground }]}
+                  >
                     + Top up
                   </Text>
                 </Pressable>
@@ -246,7 +262,17 @@ export default function PublicHomeScreen() {
                 </Pressable>
               </View>
             </View>
-          ) : null}
+          ) : (
+            <View style={styles.guestTrustRow}>
+              <ShieldCheck size={13.5} color={colors.mutedForeground} strokeWidth={2} />
+              <Text
+                numberOfLines={1}
+                style={[styles.guestTrustText, { color: colors.mutedForeground }]}
+              >
+                Produk digital instan · Jasa rekber aman · Chat toko langsung
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* 2. Sorotan Diskon (Horizontal Threads Media Cards) */}
@@ -283,17 +309,25 @@ export default function PublicHomeScreen() {
         {/* 3. Etalase Produk Digital + Filter Pill Monokrom Hitam/Putih */}
         <View style={[styles.band, { borderBottomColor: colors.border }]}>
           <View style={styles.bandHead}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[styles.bandTitle, { color: colors.foreground }]}>Produk digital</Text>
-              <Text style={[styles.bandSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
-                {totalActiveListings} produk & jasa aktif
-              </Text>
+              {homeQ.isPending ? (
+                <Text style={[styles.bandSub, { color: colors.mutedForeground }]}>
+                  Menyiapkan etalase terbaru...
+                </Text>
+              ) : !homeQ.isError && totalActiveListings > 0 ? (
+                <Text style={[styles.bandSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
+                  {totalActiveListings} produk & jasa aktif
+                </Text>
+              ) : null}
             </View>
             <Pressable
               onPress={() => router.push("/catalog?tab=products" as never)}
               style={styles.seeAllBtn}
             >
-              <Text style={[styles.seeAllText, { color: colors.mutedForeground }]}>Katalog</Text>
+              <Text allowFontScaling={false} style={[styles.seeAllText, { color: colors.mutedForeground }]}>
+                Katalog
+              </Text>
               <ArrowRight size={13} color={colors.mutedForeground} />
             </Pressable>
           </View>
@@ -324,6 +358,8 @@ export default function PublicHomeScreen() {
                   ]}
                 >
                   <Text
+                    allowFontScaling={false}
+                    numberOfLines={1}
                     style={[
                       styles.filterChipText,
                       { color: active ? colors.primaryForeground : colors.foreground },
@@ -350,6 +386,8 @@ export default function PublicHomeScreen() {
                   ]}
                 >
                   <Text
+                    allowFontScaling={false}
+                    numberOfLines={1}
                     style={[
                       styles.filterChipText,
                       { color: active ? colors.primaryForeground : colors.foreground },
@@ -651,8 +689,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
   },
   searchPlaceholder: {
+    flex: 1,
     fontFamily: FONTS.body,
-    fontSize: 14,
+    fontSize: 13.5,
+  },
+  guestTrustRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 2,
+  },
+  guestTrustText: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 11.5,
   },
   inlineWalletBar: {
     flexDirection: "row",
@@ -735,6 +785,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 3,
     paddingVertical: 4,
+    flexShrink: 0,
   },
   seeAllText: {
     fontFamily: FONTS.bodySemi,
@@ -747,11 +798,12 @@ const styles = StyleSheet.create({
     width: 164,
   },
   filterPillsRow: {
-    gap: 7,
+    gap: 8,
+    paddingRight: 4,
   },
   filterChip: {
-    height: 34,
-    paddingHorizontal: 14,
+    minHeight: 36,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.full,
     borderWidth: 1,
     alignItems: "center",
@@ -760,6 +812,7 @@ const styles = StyleSheet.create({
   filterChipText: {
     fontFamily: FONTS.bodySemi,
     fontSize: 12.5,
+    includeFontPadding: false,
   },
   gridRows: {
     gap: 11,

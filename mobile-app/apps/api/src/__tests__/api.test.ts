@@ -1541,7 +1541,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect((await replayRes.json()).error.code).toBe("OTP_ALREADY_USED");
   });
 
-  it("records non-PII native Google client diagnostics and exposes v1.3.0 versioned APK config", async () => {
+  it("records non-PII native Google client diagnostics and exposes v1.3.1 versioned APK config", async () => {
     clearSocIpBlockCache();
     const rpcEvents: Array<{ name: string; args: unknown }> = [];
     const app = createApp({
@@ -1557,7 +1557,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
       body: JSON.stringify({
         code: "GMS_16_CM_REJECTED",
         engine: "bridge",
-        appVersion: "1.3.0",
+        appVersion: "1.3.1",
         platform: "android",
       }),
     });
@@ -1575,7 +1575,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
     const cfgRes = await app.request("/v1/app/config");
     expect(cfgRes.status).toBe(200);
     const cfg = (await cfgRes.json()).data;
-    expect(cfg.latestVersion).toBe("1.3.0");
-    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/Ebrystore-v1.3.0-arm64.apk");
+    expect(cfg.latestVersion).toBe("1.3.1");
+    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/Ebrystore-v1.3.1-arm64.apk");
   });
 });

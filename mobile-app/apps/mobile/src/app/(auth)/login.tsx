@@ -253,11 +253,10 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
       );
       router.replace("/(buyer)/teras");
     } catch (err) {
+      dismissActionPill();
       if (err instanceof GoogleSignInCancelledError) {
-        dismissActionPill();
         return;
       }
-      failActionPill(pillId, "Gagal masuk dengan Google");
       appAlert("Masuk dengan Google gagal", toSafeUiErrorMessage(err));
     } finally {
       setGoogleBusy(false);

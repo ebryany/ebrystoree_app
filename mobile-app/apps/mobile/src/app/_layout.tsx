@@ -23,6 +23,7 @@ import {
 } from "@expo-google-fonts/jetbrains-mono";
 import type { UserBootstrapDTO } from "@ebrystore/shared";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
+import { configureGlobalTypography } from "../theme/configureText";
 import { supabase } from "../services/supabase";
 import { apiRequest, setCachedApiAccessToken } from "../services/api";
 import {
@@ -38,6 +39,8 @@ import { useSessionStore } from "../store/sessionStore";
 import { QuickCheckoutSheetHost } from "../components/QuickCheckoutSheet";
 import { TopupBottomSheetHost } from "../components/TopupBottomSheet";
 import { FeedbackHost } from "../components/FeedbackHost";
+
+configureGlobalTypography();
 
 if (Platform.OS !== "web") {
   void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -140,9 +143,11 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
 }
 
 function RootNavigator({
+  fontsReady,
   appReady,
   onHydrated,
 }: {
+  fontsReady: boolean;
   appReady: boolean;
   onHydrated: () => void;
 }) {
@@ -154,6 +159,20 @@ function RootNavigator({
     if (!appReady || Platform.OS === "web") return;
     void SplashScreen.hideAsync().catch(() => {});
   }, [appReady]);
+
+  if (!fontsReady) {
+    // Tunggu TTF kustom (PlusJakartaSans/BricolageGrotesque) selesai terdaftar sebelum
+    // mount <Stack> pertama kali agar Fabric Android/ColorOS menghitung lebar teks dengan
+    // metrik font asli (mencegah pemotongan 1-2 karakter terakhir di layar awal), sambil tetap
+    // menjalankan hidrasi sesi secara paralel di balik SplashScreen native.
+    return (
+      <>
+        <StatusBar style={isDark ? "light" : "dark"} />
+        <SessionBridge onHydrated={onHydrated} />
+        <View style={{ flex: 1, backgroundColor: colors.background }} />
+      </>
+    );
+  }
 
   const stackNode = (
     <>
@@ -262,13 +281,15 @@ export default function RootLayout() {
       }),
   );
 
-  const appReady = (fontsLoaded || Boolean(fontError)) && sessionHydrated;
+  const fontsReady = fontsLoaded || Boolean(fontError);
+  const appReady = fontsReady && sessionHydrated;
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <RootNavigator
+            fontsReady={fontsReady}
             appReady={appReady}
             onHydrated={() => setSessionHydrated(true)}
           />

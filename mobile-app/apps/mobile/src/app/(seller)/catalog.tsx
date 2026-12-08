@@ -34,7 +34,7 @@ import { SurfaceCard } from "../../components/SurfaceCard";
 import { SiteHeader } from "../../components/SiteHeader";
 import { StatusPill } from "../../components/StatusPill";
 import { Button } from "../../components/Button";
-import { CardSkeleton, EmptyState, ErrorState } from "../../components/States";
+import { EmptyState, ErrorState, OrderCardSkeleton } from "../../components/States";
 import { confirmDialog, showToast } from "../../components/FeedbackHost";
 
 /**
@@ -543,7 +543,7 @@ export default function SellerCatalogScreen() {
         }}
         ListEmptyComponent={
           (tab === "products" ? prodsQ.isPending : servicesQ.isPending) ? (
-            <CardSkeleton rows={3} />
+            <OrderCardSkeleton count={4} />
           ) : (tab === "products" ? prodsQ.isError : servicesQ.isError) ? (
             <ErrorState
               onRetry={() => {
