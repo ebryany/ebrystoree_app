@@ -11,6 +11,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { create } from "zustand";
 import { AlertCircle, Check, CheckCircle2, Info, X } from "lucide-react-native";
+import { playAppSound } from "../services/sounds";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING } from "../theme/tokens";
 
@@ -124,11 +125,18 @@ export function showToast(opts: {
   kind?: ToastKind;
   actionLabel?: string;
   onAction?: () => void;
+  silent?: boolean;
 }): void {
+  const resolvedKind = opts.kind ?? inferToastKind(opts.title);
+  if (!opts.silent) {
+    if (resolvedKind === "error") playAppSound("error");
+    else if (resolvedKind === "success") playAppSound("tick");
+    else playAppSound("notification", { volume: 0.6 });
+  }
   useFeedbackStore.getState().pushToast({
     title: opts.title,
     message: opts.message,
-    kind: opts.kind ?? inferToastKind(opts.title),
+    kind: resolvedKind,
     actionLabel: opts.actionLabel,
     onAction: opts.onAction,
   });
@@ -145,17 +153,18 @@ export function startActionPill(label: string): string {
   return id;
 }
 
-/** Mengubah pil loading menjadi checklist animasi ala Threads disertai haptic sukses. */
+/** Mengubah pil loading menjadi checklist animasi ala Threads disertai haptic & suara halus. */
 export function completeActionPill(
   id: string | null,
   label: string,
-  opts?: { actionLabel?: string; onAction?: () => void; durationMs?: number },
+  opts?: { actionLabel?: string; onAction?: () => void; durationMs?: number; silent?: boolean },
 ): void {
   clearActionPillTimers();
   const current = useFeedbackStore.getState().actionPill;
   if (id && current && current.id !== id) return;
   const resolvedId = id ?? `ap-${Date.now()}`;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  if (!opts?.silent) playAppSound("tick");
   useFeedbackStore.getState().setActionPill({
     id: resolvedId,
     phase: "success",
@@ -172,13 +181,14 @@ export function completeActionPill(
   }, duration);
 }
 
-/** Mengubah pil loading menjadi status gagal beserta haptic error. */
+/** Mengubah pil loading menjadi status gagal beserta haptic & suara error halus. */
 export function failActionPill(id: string | null, label: string): void {
   clearActionPillTimers();
   const current = useFeedbackStore.getState().actionPill;
   if (id && current && current.id !== id) return;
   const resolvedId = id ?? `ap-${Date.now()}`;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  playAppSound("error");
   useFeedbackStore.getState().setActionPill({
     id: resolvedId,
     phase: "error",

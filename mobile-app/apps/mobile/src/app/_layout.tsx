@@ -32,6 +32,7 @@ import {
 } from "../services/queryCache";
 import { useUserRealtimeBadges } from "../services/realtime";
 import { usePushNotifications } from "../services/push";
+import { initNotificationSounds } from "../services/sounds";
 import { useSessionStore } from "../store/sessionStore";
 import { QuickCheckoutSheetHost } from "../components/QuickCheckoutSheet";
 import { TopupBottomSheetHost } from "../components/TopupBottomSheet";
@@ -47,6 +48,10 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
   const userId = useSessionStore((s) => s.userId);
   const setAuth = useSessionStore((s) => s.setAuth);
   const setBootstrap = useSessionStore((s) => s.setBootstrap);
+
+  useEffect(() => {
+    void initNotificationSounds();
+  }, []);
 
   useEffect(() => {
     let active = true;

@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { resolveMobileDeepLink } from "@ebrystore/shared";
 import { apiRequest } from "./api";
+import { playAppSound } from "./sounds";
 
 const PUSH_TOKEN_KEY = "ebrystore_active_push_token";
 let activePushToken: string | null = null;
@@ -31,6 +32,7 @@ async function ensureAndroidChannels() {
     { id: "orders", name: "Pesanan & Pembayaran" },
     { id: "chat", name: "Pesan & Diskusi" },
     { id: "seller", name: "Aktivitas Toko Seller" },
+    { id: "ebry_alerts_v2", name: "Notifikasi Bersuara Ebrystore" },
   ];
 
   await Promise.all(
@@ -38,8 +40,10 @@ async function ensureAndroidChannels() {
       Notifications.setNotificationChannelAsync(ch.id, {
         name: ch.name,
         importance: Notifications.AndroidImportance.HIGH,
-        lightColor: "#003F42",
-        vibrationPattern: [0, 200, 120, 200],
+        sound: "ebry_notif.wav",
+        enableVibrate: true,
+        lightColor: "#0A0A0A",
+        vibrationPattern: [0, 180, 100, 180],
       }),
     ),
   );
@@ -154,6 +158,7 @@ export function usePushNotifications(userId: string | null | undefined) {
     void Notifications.getLastNotificationResponseAsync().then(handleResponse);
 
     const receivedSub = Notifications.addNotificationReceivedListener(() => {
+      playAppSound("notification");
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     });

@@ -38,6 +38,8 @@ import {
   ReceiptText,
   Sun,
   UserRound,
+  Volume2,
+  VolumeX,
   Wallet,
 } from "lucide-react-native";
 import { formatIDR, toSafeUiErrorMessage } from "@ebrystore/shared";
@@ -45,6 +47,10 @@ import { apiRequest } from "../services/api";
 import { supabase } from "../services/supabase";
 import { revokeDevicePushToken } from "../services/push";
 import { clearQueryDiskCache } from "../services/queryCache";
+import {
+  setNotificationSoundEnabled,
+  useSoundPrefStore,
+} from "../services/sounds";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
@@ -104,6 +110,7 @@ export default function SettingsScreen() {
   const [activeEdit, setActiveEdit] = useState<EditSection | null>(initialEdit);
   const [onlineVisible, setOnlineVisible] = useState(true);
   const [pushEnabled, setPushEnabled] = useState(true);
+  const soundEnabled = useSoundPrefStore((s) => s.enabled);
 
   useEffect(() => {
     if (initialEdit) {
@@ -847,6 +854,20 @@ export default function SettingsScreen() {
                     hint="Peringatan pesanan, pembayaran QRIS, dan pesan chat baru"
                     value={pushEnabled}
                     onChange={setPushEnabled}
+                  />
+                  <SwitchRow
+                    chipBg={chipBg}
+                    icon={
+                      soundEnabled ? (
+                        <Volume2 size={17} color={colors.foreground} strokeWidth={1.9} />
+                      ) : (
+                        <VolumeX size={17} color={colors.mutedForeground} strokeWidth={1.9} />
+                      )
+                    }
+                    label="Suara Notifikasi & Aksi"
+                    hint="Bunyi chime saat notifikasi masuk, pembayaran berhasil, atau aksi selesai"
+                    value={soundEnabled}
+                    onChange={(v) => void setNotificationSoundEnabled(v)}
                   />
                   <SwitchRow
                     chipBg={chipBg}

@@ -45,6 +45,7 @@ import {
 } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
 import { supabase } from "../services/supabase";
+import { playAppSound } from "../services/sounds";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
@@ -240,6 +241,7 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
     setPaidCelebration({ phase: "verifying", amount, topupNumber });
     setTimeout(() => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      playAppSound("success");
       checkScale.setValue(0.4);
       setPaidCelebration({ phase: "done", amount, topupNumber });
       Animated.spring(checkScale, {
@@ -248,7 +250,7 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
         tension: 170,
         useNativeDriver: true,
       }).start();
-      completeActionPill(null, `Saldo +${formatIDR(amount)} berhasil masuk`);
+      completeActionPill(null, `Saldo +${formatIDR(amount)} berhasil masuk`, { silent: true });
     }, 480);
   }
 

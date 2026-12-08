@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Aplikasi Mobile EBRYSTORE v0.1.3: Suara Notifikasi & Aksi Native (`SoundPool`), Channel Push Bersuara, & Pengaturan Mute
+
+- **Modul Native Android `SoundPool` Tanpa Bloat & 4 Aset Chime Ringan ([sounds.ts](mobile-app/apps/mobile/src/services/sounds.ts), [EbrySoundModule.kt](mobile-app/apps/mobile/assets/native/EbrySoundModule.kt), [app.json](mobile-app/apps/mobile/app.json), [assets/sounds/](mobile-app/apps/mobile/assets/sounds/))**:
+  - Menambahkan 4 file chime `.wav` khusus (~49 KB total: `ebry_notif.wav`, `ebry_success.wav`, `ebry_tick.wav`, `ebry_error.wav`) dan modul native Android `SoundPool` (`USAGE_ASSISTANCE_SONIFICATION`, menghormati mode Senyap/Getar perangkat, tidak memutus musik/media, serta fallback Web Audio API di browser).
+- **Integrasi Suara pada Notifikasi Realtime, Push Channel, Pil Checklist, Selebrasi Pembayaran, & Pengaturan ([_layout.tsx](mobile-app/apps/mobile/src/app/_layout.tsx), [push.ts](mobile-app/apps/mobile/src/services/push.ts), [realtime.ts](mobile-app/apps/mobile/src/services/realtime.ts), [FeedbackHost.tsx](mobile-app/apps/mobile/src/components/FeedbackHost.tsx), [OrderReceiptModal.tsx](mobile-app/apps/mobile/src/components/OrderReceiptModal.tsx), [TopupBottomSheet.tsx](mobile-app/apps/mobile/src/components/TopupBottomSheet.tsx), [settings.tsx](mobile-app/apps/mobile/src/app/settings.tsx))**:
+  - Memutar `ebry_notif.wav` pada channel Android `expo-notifications` (background & foreground) serta saat notifikasi Realtime (`public.notifications` INSERT) atau pesan chat baru masuk; memutar `ebry_success.wav` saat pembayaran pesanan/top-up lunas (after-payment checklist); memutar `ebry_tick.wav` halus saat pil checklist ala Threads selesai; serta menyediakan sakelar **Suara Notifikasi & Aksi** persisten di halaman Pengaturan.
+- **Verifikasi lokal (8 Des 2026)**:
+  - `pnpm -r typecheck` (`shared`, `api`, `mobile`): `0` error; `pnpm -r test`: `32/32` tes lulus (`shared` 7/7 + `api` 25/25).
+
 ### Aplikasi Mobile EBRYSTORE v0.1.2: Perbaikan Foto Profil Teras (Signed Avatar + OAuth), Pil Feedback Checklist ala Threads, Redesign Top-Up Saldo, Checkout 1:1 Website, & Struk Digital Resmi
 
 - **Perbaikan Foto Profil Avatar Teras & Akun (`@ebrystore/api`) ([avatars.ts](mobile-app/apps/api/src/lib/avatars.ts), [teras.ts](mobile-app/apps/api/src/routes/teras.ts), [me.ts](mobile-app/apps/api/src/routes/me.ts), [chats.ts](mobile-app/apps/api/src/routes/chats.ts), [api.test.ts](mobile-app/apps/api/src/__tests__/api.test.ts))**:

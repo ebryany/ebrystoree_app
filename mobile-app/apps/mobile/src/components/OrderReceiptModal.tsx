@@ -25,6 +25,7 @@ import {
   XCircle,
 } from "lucide-react-native";
 import { formatIDR } from "@ebrystore/shared";
+import { playAppSound } from "../services/sounds";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { TerasMark } from "./BrandMarks";
@@ -285,7 +286,8 @@ export function OrderReceiptModal({
       setStage("ready");
       if (celebrateAfterPayment) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        completeActionPill(null, "Pembayaran berhasil · Struk siap dilihat");
+        playAppSound("success");
+        completeActionPill(null, "Pembayaran berhasil · Struk siap dilihat", { silent: true });
       }
       Animated.parallel([
         Animated.spring(checkScale, {

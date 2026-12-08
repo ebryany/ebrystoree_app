@@ -1,6 +1,10 @@
 import { useEffect } from "react";
+import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { resolveMobileDeepLink } from "@ebrystore/shared";
 import { supabase } from "./supabase";
+import { playAppSound } from "./sounds";
+import { showToast } from "../components/FeedbackHost";
 
 /**
  * Langganan Supabase Realtime khusus ruang percakapan aktif (pesan baru & baca).
@@ -21,7 +25,10 @@ export function useChatThreadRealtime(inquiryId: string | null | undefined) {
           table: "product_inquiry_messages",
           filter: `inquiry_id=eq.${inquiryId}`,
         },
-        () => {
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            playAppSound("notification", { volume: 0.55 });
+          }
           void queryClient.invalidateQueries({ queryKey: ["chat-messages", inquiryId] });
           void queryClient.invalidateQueries({ queryKey: ["chat-list"] });
           void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
@@ -37,6 +44,7 @@ export function useChatThreadRealtime(inquiryId: string | null | undefined) {
 
 /**
  * Langganan Realtime global tipis untuk badge notifikasi, chat, dan struk digital.
+ * Memutar suara chime + banner notifikasi saat ada pemberitahuan baru masuk.
  */
 export function useUserRealtimeBadges(userId: string | null | undefined) {
   const queryClient = useQueryClient();
@@ -53,7 +61,36 @@ export function useUserRealtimeBadges(userId: string | null | undefined) {
           table: "notifications",
           filter: `recipient_id=eq.${userId}`,
         },
-        () => {
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            const row = payload.new as {
+              title?: string | null;
+              body?: string | null;
+              action_url?: string | null;
+              type?: string | null;
+            } | null;
+            const kindType = String(row?.type ?? "").toLowerCase();
+            const isPaymentEvent =
+              kindType.includes("paid") ||
+              kindType.includes("topup") ||
+              kindType.includes("completed");
+            playAppSound(isPaymentEvent ? "success" : "notification");
+            if (row?.title) {
+              const targetRoute = resolveMobileDeepLink(row.action_url ?? null);
+              showToast({
+                title: String(row.title),
+                message: row.body ? String(row.body) : undefined,
+                kind: isPaymentEvent ? "success" : "info",
+                silent: true,
+                ...(targetRoute
+                  ? {
+                      actionLabel: "Lihat",
+                      onAction: () => router.push(targetRoute as never),
+                    }
+                  : {}),
+              });
+            }
+          }
           void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
           void queryClient.invalidateQueries({ queryKey: ["notifications"] });
         },
