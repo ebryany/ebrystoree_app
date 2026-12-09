@@ -1,16 +1,18 @@
 # EBRYSTORE - Protected Hardened Admin Dashboard Baseline (2026-12-10)
 
-**Status:** VERIFIED LOKAL (DINILAI & DIKUNCI; MENUNGGU PERSETUJUAN RILIS PRODUKSI)
-**Skor Penilaian Kualitas:** **`8.9 / 10`** (lihat [ADMIN_HARDENING_ASSESSMENT_20261210.md](qa/ADMIN_HARDENING_ASSESSMENT_20261210.md); proyeksi `9.2 / 10` pasca-migrasi DB & deploy VPS).
-**Referensi Artefak:**
-- Migrasi SQL Baru: `supabase/migrations/20261209180000_admin_dashboard_hardening_and_fixes.sql` (belum dijalankan di Supabase produksi `wcxaheqnnsbhifpgiedk`).
+**Status:** VERIFIED & LIVE DI PRODUKSI (DINILAI & DIKUNCI)
+**Skor Penilaian Kualitas:** **`9.2 / 10`** (lihat [ADMIN_HARDENING_ASSESSMENT_20261210.md](qa/ADMIN_HARDENING_ASSESSMENT_20261210.md); naik dari `8.9 / 10` lokal setelah migrasi DB produksi & rilis VPS live terverifikasi).
+**Referensi Artefak & Rilis Live:**
+- GitHub `main`: commit `1f7aea7`.
+- VPS Produksi (`43.156.83.235`): rilis `ebrystore-20261210-01` (`ebrystore`, `ebrystore-worker2`, dan bundle `ebrystore-push-worker` 805.113 byte `SUBSCRIBED`).
+- Supabase Produksi (`wcxaheqnnsbhifpgiedk`): migrasi `20261209180000_admin_dashboard_hardening_and_fixes.sql` terpasang & tercatat di `schema_migrations` (Security Advisor 0 `ERROR`, 0 `WARN` baru).
 - Suite Regresi Pengunci: `src/lib/__tests__/admin-dashboard-hardening-20261209.test.ts` (15/15 lulus), bersama `src/lib/__tests__/admin-redesign-cockpit.test.ts` (5/5 lulus) dan `src/lib/__tests__/e2e-marketplace-rekber-notif-admin.test.ts` (14/14 lulus).
 - Baseline Terdahulu yang Tetap Dilindungi: [HARDENED_BASELINE_20261207.md](HARDENED_BASELINE_20261207.md) (`8.9 / 10`, LIVE di produksi).
 
 ## Tujuan Dokumen Ini
 
 Dokumen ini menjadi **daftar kontrak terproteksi Batch A-D Dashboard Admin & `/admin/pengerjaan`** agar seluruh pekerjaan lanjutan di masa depan:
-1. Mengetahui secara pasti seluruh perbaikan, hardening keamanan, dan redesain anti-slop yang **sudah selesai, dinilai `8.9 / 10`, dan terverifikasi lokal**.
+1. Mengetahui secara pasti seluruh perbaikan, hardening keamanan, dan redesain anti-slop yang **sudah selesai, dinilai `9.2 / 10`, dan aktif di produksi**.
 2. **DILARANG menyentuh, me-refactor ulang, mengembalikan (revert), atau melemahkan** kode, RPC SQL, RLS, maupun perilaku dalam daftar di bawah ini tanpa permintaan eksplisit dari pemilik.
 3. Jika tugas baru memang harus berinteraksi dengan salah satu file atau RPC berikut atas izin pemilik, wajib melibatkan `ebrystore-orchestrator` bersama skill spesialis domain terkait, menjaga seluruh invariant, dan menjalankan regression gate di bagian akhir dokumen ini.
 
