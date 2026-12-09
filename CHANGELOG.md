@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Full Redesain AI Agent Studio (`/as/ai/agents`) & Halaman AI Chat Bergaya ChatGPT/Gemini (`/as/ai/chat`)
+
+- **Full Redesain AI Agent Studio ([agents.tsx](src/routes/as/ai/agents.tsx), [ai-nav.ts](src/lib/ai-nav.ts), [route.tsx](src/routes/as/ai/route.tsx))**:
+  - Merancang ulang `/as/ai/agents` menjadi dashboard studio 2-panel (roster 5 agen AI dengan pencarian, filter status/kanal, dan strip telemetri armada nyata dari database + workbench studio bertab aksesibel: *Instruksi & Prompt*, *Tools & Keamanan*, *Model & Parameter*, *Playground Cepat*, dan *Riwayat Eksekusi*).
+  - Menambahkan switch aktivasi & kanal mobile (terkunci permanen untuk agen portal staf), pemeriksaan arahan `<untrusted_data>` pada editor prompt, snippet pengaman cepat, slider jendela konteks input/output, uji cepat draft sebelum simpan (`runAiAgentQuickTest`), serta tautan langsung *"Uji di Chat"* ke `/as/ai/chat?agent=...`.
+- **Halaman Baru AI Chat Multi-Turn Bergaya ChatGPT/Gemini ([chat.tsx](src/routes/as/ai/chat.tsx), [ai-markdown.tsx](src/components/ai-system/ai-markdown.tsx), [ai-system.server.ts](src/lib/ai-system.server.ts), [ai-system.functions.ts](src/lib/ai-system.functions.ts), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Menambahkan halaman full-bleed `/as/ai/chat` dengan sidebar riwayat persisten (kelompok *Hari ini / 7 hari terakhir / Sebelumnya*, cari, ubah judul inline, hapus via native `<dialog>`), pemilih persona agen & model 9Router, toggle basis pengetahuan RAG, starter prompt kontekstual, composer auto-grow (`field-sizing: content`) dengan IME-safe Enter submit, serta renderer Markdown murni React (blok kode dengan tombol salin, tabel, daftar, tautan aman tanpa `dangerouslySetInnerHTML`).
+  - Memperluas runtime 9Router (`callAiRouterChatCompletion`) untuk histori multi-turn terkontrol serta menambahkan 6 server function ber-`assertPermission` & isolasi kepemilikan `user_id` (`listAiChatSessions`, `getAiChatSessionDetail`, `sendAiChatMessage` dengan reservasi/settlement atomik `ai_begin_run`/`ai_finish_run`, `updateAiChatSessionTitle`, `deleteAiChatSession`, `runAiAgentQuickTest`).
+
 ### Fase 0 Hardening & Fase 1 Portal Control Plane AI Terisolasi (`aisystem.ebrystore.my.id/as/ai`) — Rilis Web
 
 - **Fase 0 Hardening Web AI, Portal Isolation, Cron, & Rate-Limit ([ai-product-image.server.ts](src/lib/ai-product-image.server.ts), [ai-product-image.functions.ts](src/lib/ai-product-image.functions.ts), [turnstile.server.ts](src/lib/turnstile.server.ts), [lhie-fulfillment.ts](src/routes/api/public/jobs/lhie-fulfillment.ts), [maintenance-gate.tsx](src/components/maintenance-gate.tsx), [admin-portal.server.ts](src/lib/admin-portal.server.ts), [utils.ts](src/lib/utils.ts), [__root.tsx](src/routes/__root.tsx), [rate-limit.server.ts](src/lib/rate-limit.server.ts), [security-soc.functions.ts](src/lib/security-soc.functions.ts))**:

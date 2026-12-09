@@ -297,7 +297,9 @@ export type AiChatCompletionResult =
 export async function callAiRouterChatCompletion(params: {
   systemPrompt: string;
   userPrompt: string;
+  historyMessages?: Array<{ role: "user" | "assistant"; content: string }>;
   modelOverride?: string | null;
+  maxInputTokens?: number;
   maxOutputTokens?: number;
   temperature?: number;
   guardrailRules?: AiGuardrailRule[];
@@ -357,7 +359,31 @@ export async function callAiRouterChatCompletion(params: {
     ),
   ).slice(0, 4);
 
-  const maxTokens = Math.min(2048, Math.max(64, Math.round(params.maxOutputTokens ?? 600)));
+  const maxTokens = Math.min(4096, Math.max(64, Math.round(params.maxOutputTokens ?? 600)));
+  const maxHistoryCharBudget = Math.max(
+    1200,
+    Math.min(48_000, Math.round((params.maxInputTokens ?? 4000) * 3.2) - inputEval.sanitizedText.length - params.systemPrompt.length),
+  );
+  const trimmedHistory: Array<{ role: "user" | "assistant"; content: string }> = [];
+  if (Array.isArray(params.historyMessages) && params.historyMessages.length > 0) {
+    let usedChars = 0;
+    for (let i = params.historyMessages.length - 1; i >= 0; i -= 1) {
+      const m = params.historyMessages[i];
+      if (!m || (m.role !== "user" && m.role !== "assistant")) continue;
+      const cleanContent = sanitizeUntrustedText(m.content, 4000);
+      if (!cleanContent) continue;
+      if (usedChars + cleanContent.length > maxHistoryCharBudget) break;
+      trimmedHistory.unshift({ role: m.role, content: cleanContent });
+      usedChars += cleanContent.length;
+    }
+  }
+
+  const apiMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+    { role: "system", content: params.systemPrompt },
+    ...trimmedHistory,
+    { role: "user", content: inputEval.sanitizedText },
+  ];
+
   const startedAt = Date.now();
   const deadlineAt = startedAt + TOTAL_CHAT_DEADLINE_MS;
   let lastError = "Semua model AI gagal merespons.";
@@ -387,10 +413,7 @@ export async function callAiRouterChatCompletion(params: {
             model,
             temperature: params.temperature ?? 0.25,
             max_tokens: maxTokens,
-            messages: [
-              { role: "system", content: params.systemPrompt },
-              { role: "user", content: inputEval.sanitizedText },
-            ],
+            messages: apiMessages,
           }),
         });
 

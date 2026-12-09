@@ -243,8 +243,10 @@ describe("Phase 1 SQL Migration & Control Plane UI Security Contracts", () => {
       "src/lib/ai-system.server.ts",
       "src/lib/ai-system.functions.ts",
       "src/components/ai-system/ai-portal-ui.tsx",
+      "src/components/ai-system/ai-markdown.tsx",
       "src/routes/as/ai/route.tsx",
       "src/routes/as/ai/index.tsx",
+      "src/routes/as/ai/chat.tsx",
       "src/routes/as/ai/mobile.tsx",
       "src/routes/as/ai/agents.tsx",
       "src/routes/as/ai/knowledge.tsx",
@@ -269,6 +271,32 @@ describe("Phase 1 SQL Migration & Control Plane UI Security Contracts", () => {
     expect(aiUi).toContain("showModal()");
     expect(aiUi).toContain('role="region"');
     expect(aiUi).toContain("tabIndex={0}");
+
+    const aiMarkdown = readFileSync("src/components/ai-system/ai-markdown.tsx", "utf8");
+    expect(aiMarkdown).not.toContain("dangerouslySetInnerHTML");
+    expect(aiMarkdown).toContain("safeExternalHref");
+
+    const aiAgents = readFileSync("src/routes/as/ai/agents.tsx", "utf8");
+    expect(aiAgents).toContain('role="tablist"');
+    expect(aiAgents).toContain('role="tab"');
+    expect(aiAgents).toContain('role="tabpanel"');
+    expect(aiAgents).toContain('role="switch"');
+    expect(aiAgents).toContain('to="/as/ai/chat"');
+    expect(aiAgents).not.toContain("aria-controls=");
+
+    const aiChat = readFileSync("src/routes/as/ai/chat.tsx", "utf8");
+    expect(aiChat).toContain("[field-sizing:content]");
+    expect(aiChat).toContain("e.nativeEvent.isComposing || e.keyCode === 229");
+    expect(aiChat).toContain("AiConfirmDialog");
+    expect(aiChat).toContain("AiMarkdown");
+
+    const aiFns = readFileSync("src/lib/ai-system.functions.ts", "utf8");
+    expect(aiFns).toContain("sendAiChatMessage");
+    expect(aiFns).toContain("runAiAgentQuickTest");
+    expect(aiFns).toContain('eq("user_id", ctx.userId)');
+    expect(aiFns).toContain('rpc("ai_begin_run"');
+    expect(aiFns).toContain('rpc("ai_finish_run"');
+    expect(aiFns).not.toContain("safety_flags,");
 
     const maint = readFileSync("src/components/maintenance-gate.tsx", "utf8");
     expect(maint).toContain('"/as/ai"');

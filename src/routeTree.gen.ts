@@ -84,6 +84,7 @@ import { Route as AsAiIndexRouteImport } from './routes/as/ai/index'
 import { Route as AsAiAgentsRouteImport } from './routes/as/ai/agents'
 import { Route as AsAiApprovalsRouteImport } from './routes/as/ai/approvals'
 import { Route as AsAiBudgetRouteImport } from './routes/as/ai/budget'
+import { Route as AsAiChatRouteImport } from './routes/as/ai/chat'
 import { Route as AsAiGuardrailsRouteImport } from './routes/as/ai/guardrails'
 import { Route as AsAiKnowledgeRouteImport } from './routes/as/ai/knowledge'
 import { Route as AsAiMobileRouteImport } from './routes/as/ai/mobile'
@@ -615,6 +616,11 @@ const AsAiApprovalsRoute = AsAiApprovalsRouteImport.update({
 const AsAiBudgetRoute = AsAiBudgetRouteImport.update({
   id: '/budget',
   path: '/budget',
+  getParentRoute: () => AsAiRouteRoute,
+} as any)
+const AsAiChatRoute = AsAiChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => AsAiRouteRoute,
 } as any)
 const AsAiGuardrailsRoute = AsAiGuardrailsRouteImport.update({
@@ -1405,6 +1411,7 @@ export interface FileRoutesByFullPath {
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
+  '/as/ai/chat': typeof AsAiChatRoute
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
@@ -1597,6 +1604,7 @@ export interface FileRoutesByTo {
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
+  '/as/ai/chat': typeof AsAiChatRoute
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
@@ -1803,6 +1811,7 @@ export interface FileRoutesById {
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
+  '/as/ai/chat': typeof AsAiChatRoute
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
@@ -2009,6 +2018,7 @@ export interface FileRouteTypes {
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
+    | '/as/ai/chat'
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
@@ -2201,6 +2211,7 @@ export interface FileRouteTypes {
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
+    | '/as/ai/chat'
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
@@ -2406,6 +2417,7 @@ export interface FileRouteTypes {
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
+    | '/as/ai/chat'
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
@@ -3122,6 +3134,13 @@ declare module '@tanstack/react-router' {
       path: '/budget'
       fullPath: '/as/ai/budget'
       preLoaderRoute: typeof AsAiBudgetRouteImport
+      parentRoute: typeof AsAiRouteRoute
+    }
+    '/as/ai/chat': {
+      id: '/as/ai/chat'
+      path: '/chat'
+      fullPath: '/as/ai/chat'
+      preLoaderRoute: typeof AsAiChatRouteImport
       parentRoute: typeof AsAiRouteRoute
     }
     '/as/ai/guardrails': {
@@ -4300,6 +4319,7 @@ interface AsAiRouteRouteChildren {
   AsAiAgentsRoute: typeof AsAiAgentsRoute
   AsAiApprovalsRoute: typeof AsAiApprovalsRoute
   AsAiBudgetRoute: typeof AsAiBudgetRoute
+  AsAiChatRoute: typeof AsAiChatRoute
   AsAiGuardrailsRoute: typeof AsAiGuardrailsRoute
   AsAiKnowledgeRoute: typeof AsAiKnowledgeRoute
   AsAiMobileRoute: typeof AsAiMobileRoute
@@ -4310,6 +4330,7 @@ const AsAiRouteRouteChildren: AsAiRouteRouteChildren = {
   AsAiAgentsRoute: AsAiAgentsRoute,
   AsAiApprovalsRoute: AsAiApprovalsRoute,
   AsAiBudgetRoute: AsAiBudgetRoute,
+  AsAiChatRoute: AsAiChatRoute,
   AsAiGuardrailsRoute: AsAiGuardrailsRoute,
   AsAiKnowledgeRoute: AsAiKnowledgeRoute,
   AsAiMobileRoute: AsAiMobileRoute,

@@ -10,6 +10,7 @@ import {
   ExternalLink,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
   ShieldCheck,
   SlidersHorizontal,
@@ -63,6 +64,8 @@ function navIconFor(to: AiNavItem["to"]) {
   switch (to) {
     case "/as/ai":
       return Cpu;
+    case "/as/ai/chat":
+      return MessageSquare;
     case "/as/ai/mobile":
       return Smartphone;
     case "/as/ai/approvals":
@@ -217,9 +220,17 @@ function AiPortalLayout() {
         : pathname === item.to || pathname.startsWith(`${item.to}/`),
     ) ?? AI_PORTAL_NAV_ITEMS[0];
 
+  const isFullBleedChat = pathname === "/as/ai/chat" || pathname.startsWith("/as/ai/chat/");
+  const isWideStudio = pathname === "/as/ai/agents" || pathname.startsWith("/as/ai/agents/");
+
   return (
     <AccessProvider value={data}>
-      <div className="flex min-h-screen bg-background text-foreground">
+      <div
+        className={cn(
+          "flex bg-background text-foreground",
+          isFullBleedChat ? "h-dvh overflow-hidden" : "min-h-screen",
+        )}
+      >
         <aside className="hidden w-64 shrink-0 border-r border-border bg-card lg:flex lg:flex-col">
           <div className="flex h-16 items-center gap-2.5 border-b border-border px-4">
             <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -363,7 +374,15 @@ function AiPortalLayout() {
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8">
+          <main
+            className={cn(
+              isFullBleedChat
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+                : isWideStudio
+                  ? "mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 lg:px-6"
+                  : "mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8",
+            )}
+          >
             <Outlet />
           </main>
         </div>
