@@ -11,8 +11,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { loadAiSystemSnapshot } from "./ai-system.server";
+import { verifySafeAiOutboundUrl } from "./ai-product-image.server";
 import { assertPermission } from "./authz.server";
 import { SITE_ORIGIN } from "./seo-url";
+import { simulateWaCommerceReply } from "./wa-commerce-agent.server";
 import {
   createOpenWaWebhook,
   deleteOpenWaWebhook,
@@ -90,6 +93,14 @@ export type WaCommerceAdminSnapshotDTO = {
   webhookSecretConfigured: boolean;
   composioConfigured: boolean;
   expectedWebhookUrl: string;
+  aiRouter: {
+    baseUrl: string;
+    hasApiKey: boolean;
+    killSwitch: boolean;
+    defaultModel: string;
+    effectiveModel: string;
+    fallbackModels: string[];
+  };
   config: WaCommerceConfigDTO;
   csSession: OpenWaSessionDTO | null;
   csQrCode: string | null;
@@ -127,6 +138,7 @@ export const loadWaCommerceAdmin = createServerFn({ method: "GET" })
     const expectedWebhookUrl = `${SITE_ORIGIN}/api/public/wa/webhook`;
     const webhookSecretConfigured = Boolean((process.env.OPENWA_WEBHOOK_SECRET ?? "").trim());
     const composioConfigured = isComposioServerConfigured();
+    const aiSnap = await loadAiSystemSnapshot().catch(() => null);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -137,6 +149,15 @@ export const loadWaCommerceAdmin = createServerFn({ method: "GET" })
     const config: WaCommerceConfigDTO = schemaReady
       ? await loadWaCommerceConfig()
       : { ...DEFAULT_WA_COMMERCE_CONFIG };
+
+    const aiRouter = {
+      baseUrl: aiSnap?.baseUrl ?? "https://router.ebrystore.my.id/v1",
+      hasApiKey: Boolean(aiSnap?.hasApiKey),
+      killSwitch: Boolean(aiSnap?.killSwitch),
+      defaultModel: aiSnap?.defaultModel ?? "cx/gpt-6-sol",
+      effectiveModel: config.ai_model || aiSnap?.defaultModel || "cx/gpt-6-sol",
+      fallbackModels: aiSnap?.fallbackModels ?? [],
+    };
 
     let csSession: OpenWaSessionDTO | null = null;
     let csQrCode: string | null = null;
@@ -169,6 +190,7 @@ export const loadWaCommerceAdmin = createServerFn({ method: "GET" })
         webhookSecretConfigured,
         composioConfigured,
         expectedWebhookUrl,
+        aiRouter,
         config,
         csSession,
         csQrCode,
@@ -227,6 +249,7 @@ export const loadWaCommerceAdmin = createServerFn({ method: "GET" })
       webhookSecretConfigured,
       composioConfigured,
       expectedWebhookUrl,
+      aiRouter,
       config,
       csSession,
       csQrCode,
@@ -264,6 +287,14 @@ const saveCommerceConfigSchema = z
     human_takeover_mute_minutes: z.number().int().min(5).max(240).optional(),
     max_replies_per_hour: z.number().int().min(3).max(60).optional(),
     brand_notes: z.string().max(1500).optional(),
+    ai_model: z
+      .string()
+      .trim()
+      .refine(
+        (v) => v === "" || /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{1,100}$/.test(v),
+        "Format ID model 9Router tidak valid.",
+      )
+      .optional(),
     social_receipt_enabled: z.boolean().optional(),
     social_receipt_mode: z.enum(["auto_story", "approval_queue"]).optional(),
     social_receipt_format: z.enum(["story_9_16", "feed_4_5"]).optional(),
@@ -323,14 +354,32 @@ export const saveWaCommerceConfig = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Gagal menyimpan konfigurasi WA Commerce." };
     }
 
+    let finalConfig = saved as WaCommerceConfigDTO;
+    if (data.ai_model !== undefined) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: modelSaved, error: modelErr } = await (supabaseAdmin as any).rpc(
+        "wa_set_commerce_ai_model",
+        {
+          _actor_id: ctx.userId,
+          _ai_model: data.ai_model.trim() || null,
+        },
+      );
+      if (!modelErr && modelSaved) {
+        finalConfig = modelSaved as WaCommerceConfigDTO;
+      } else if (modelErr && !isMissingSchema(modelErr)) {
+        return { ok: false as const, error: "Gagal menyimpan pilihan model 9Router WA CS." };
+      }
+    }
+
     await writeAdminAudit(ctx.userId, "wa_commerce.config.update", "wa_commerce_config", {
       enabled: data.enabled,
       cs_session_name: data.cs_session_name,
+      ai_model: data.ai_model,
       social_receipt_enabled: data.social_receipt_enabled,
       social_receipt_mode: data.social_receipt_mode,
     });
 
-    return { ok: true as const, config: saved as WaCommerceConfigDTO };
+    return { ok: true as const, config: finalConfig };
   });
 
 const controlCsSessionSchema = z
@@ -642,4 +691,91 @@ export const previewSampleSocialReceipt = createServerFn({ method: "POST" })
       ok: true as const,
       dataUrl: `data:image/jpeg;base64,${buf.toString("base64")}`,
     };
+  });
+
+/** Ambil daftar model live dari 9Router (read-only, tanpa membakar kuota token). */
+export const listWaRouterModels = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = context as Ctx;
+    await assertPermission(ctx, "settings.view", {
+      endpoint: "serverFn:admin:wa-commerce.listRouterModels",
+      routeTemplate: "/admin/settings/whatsapp",
+    });
+
+    const snap = await loadAiSystemSnapshot();
+    if (!snap.apiKey) {
+      return { ok: false as const, error: "API Key 9Router belum dikonfigurasi di AI System.", models: [] as string[] };
+    }
+    const verified = await verifySafeAiOutboundUrl(snap.baseUrl);
+    if (!verified.ok) {
+      return { ok: false as const, error: verified.error, models: [] as string[] };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const res = await fetch(`${verified.url}/models`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${snap.apiKey}`,
+          Accept: "application/json",
+        },
+        redirect: "error",
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        return {
+          ok: false as const,
+          error: `9Router merespons HTTP ${res.status}.`,
+          models: [] as string[],
+        };
+      }
+      const json = (await res.json().catch(() => null)) as { data?: Array<{ id?: string }> } | null;
+      const models = (json?.data ?? [])
+        .map((m) => (typeof m?.id === "string" ? m.id.trim() : ""))
+        .filter((id) => id && /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{1,100}$/.test(id))
+        .slice(0, 80);
+      return { ok: true as const, models, baseUrl: verified.url };
+    } catch {
+      return {
+        ok: false as const,
+        error: "Tidak dapat menghubungi server 9Router saat ini.",
+        models: [] as string[],
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+const testAiReplySchema = z
+  .object({
+    message: z.string().trim().min(1, "Tulis pesan uji terlebih dahulu.").max(600),
+    modelOverride: z
+      .string()
+      .trim()
+      .refine(
+        (v) => v === "" || /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{1,100}$/.test(v),
+        "Format ID model 9Router tidak valid.",
+      )
+      .optional(),
+  })
+  .strict();
+
+/** Uji balasan AI 9Router WA Commerce secara dry-run (tanpa mengirim WA / tanpa kuota OpenWA). */
+export const testWaCommerceAiReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => testAiReplySchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    await assertPermission(ctx, "settings.manage", {
+      endpoint: "serverFn:admin:wa-commerce.testAiReply",
+      routeTemplate: "/admin/settings/whatsapp",
+    });
+
+    const res = await simulateWaCommerceReply({
+      message: data.message,
+      modelOverride: data.modelOverride === undefined ? undefined : data.modelOverride || null,
+    });
+    return res;
   });

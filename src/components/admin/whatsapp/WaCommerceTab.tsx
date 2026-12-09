@@ -48,11 +48,13 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   controlWaCsSession,
+  listWaRouterModels,
   loadWaCommerceAdmin,
   loadWaCsSessionMessages,
   saveWaCommerceConfig,
   setWaCsSessionMode,
   syncWaCommerceWebhook,
+  testWaCommerceAiReply,
   type WaCommerceAdminSnapshotDTO,
 } from "@/lib/wa-commerce-admin.functions";
 import type { WaCsSessionMode, WaCsSessionRowDTO } from "@/lib/wa-commerce-copy";
@@ -101,9 +103,20 @@ export function WaCommerceTab({
   const webhookFn = useServerFn(syncWaCommerceWebhook);
   const setModeFn = useServerFn(setWaCsSessionMode);
   const loadMsgsFn = useServerFn(loadWaCsSessionMessages);
+  const listModelsFn = useServerFn(listWaRouterModels);
+  const testAiFn = useServerFn(testWaCommerceAiReply);
 
   const [enabled, setEnabled] = useState(data.config.enabled);
   const [csSessionName, setCsSessionName] = useState(data.config.cs_session_name);
+  const [aiModel, setAiModel] = useState(data.config.ai_model ?? "");
+  const [routerModels, setRouterModels] = useState<string[]>([]);
+  const [simPrompt, setSimPrompt] = useState("Hotmail ready gak kak? Boleh liat harganya?");
+  const [simResult, setSimResult] = useState<{
+    reply: string;
+    modelUsed: string;
+    toolsUsed: string[];
+    durationMs: number;
+  } | null>(null);
   const [sendPreviewImg, setSendPreviewImg] = useState(data.config.send_product_preview_images);
   const [allowDigitalCheckout, setAllowDigitalCheckout] = useState(data.config.allow_wa_digital_checkout);
   const [allowServiceGuide, setAllowServiceGuide] = useState(data.config.allow_wa_service_guidance);
@@ -120,6 +133,7 @@ export function WaCommerceTab({
   useEffect(() => {
     setEnabled(data.config.enabled);
     setCsSessionName(data.config.cs_session_name);
+    setAiModel(data.config.ai_model ?? "");
     setSendPreviewImg(data.config.send_product_preview_images);
     setAllowDigitalCheckout(data.config.allow_wa_digital_checkout);
     setAllowServiceGuide(data.config.allow_wa_service_guidance);
@@ -151,6 +165,7 @@ export function WaCommerceTab({
           human_takeover_mute_minutes: muteMin,
           max_replies_per_hour: maxHr,
           brand_notes: brandNotes,
+          ai_model: aiModel.trim(),
         },
       });
     },
@@ -213,6 +228,42 @@ export function WaCommerceTab({
       void qc.invalidateQueries({ queryKey: ["admin-wa-commerce"] });
     },
     onError: (err) => toast.error(toSafeUiErrorMessage(err, "Gagal mengubah mode sesi chat.")),
+  });
+
+  const modelsMut = useMutation({
+    mutationFn: () => listModelsFn(),
+    onSuccess: (res) => {
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setRouterModels(res.models);
+      toast.success(`${res.models.length} model 9Router berhasil dimuat.`);
+    },
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Gagal memuat daftar model 9Router.")),
+  });
+
+  const simMut = useMutation({
+    mutationFn: () =>
+      testAiFn({
+        data: {
+          message: simPrompt.trim(),
+          modelOverride: aiModel.trim(),
+        },
+      }),
+    onSuccess: (res) => {
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setSimResult({
+        reply: res.reply,
+        modelUsed: res.modelUsed,
+        toolsUsed: res.toolsUsed,
+        durationMs: res.durationMs,
+      });
+    },
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Gagal menguji balasan 9Router.")),
   });
 
   const filteredSessions = useMemo(() => {
@@ -554,6 +605,77 @@ export function WaCommerceTab({
             </div>
 
             <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">Otak AI 9Router (Khusus WA CS)</p>
+                  <p className="break-all font-mono text-[11px] text-muted-foreground">
+                    {data.aiRouter.baseUrl}
+                  </p>
+                </div>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    data.aiRouter.hasApiKey && !data.aiRouter.killSwitch
+                      ? "border-success/35 bg-success/10 text-success"
+                      : "border-warning/40 bg-warning/10 text-warning-foreground dark:text-warning",
+                  )}
+                >
+                  {data.aiRouter.killSwitch
+                    ? "Kill-Switch Aktif"
+                    : data.aiRouter.hasApiKey
+                      ? `Aktif: ${data.aiRouter.effectiveModel}`
+                      : "API Key Belum Ada"}
+                </Badge>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[200px] flex-1 space-y-1">
+                  <Label htmlFor="wa-cs-ai-model" className="text-xs">
+                    Model 9Router WA CS (kosong = ikut default {data.aiRouter.defaultModel})
+                  </Label>
+                  {routerModels.length > 0 ? (
+                    <select
+                      id="wa-cs-ai-model"
+                      value={aiModel}
+                      onChange={(e) => setAiModel(e.target.value)}
+                      disabled={!canManage}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <option value="">Ikuti default AI System ({data.aiRouter.defaultModel})</option>
+                      {routerModels.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      id="wa-cs-ai-model"
+                      value={aiModel}
+                      onChange={(e) => setAiModel(e.target.value)}
+                      placeholder={`Kosongkan untuk default (${data.aiRouter.defaultModel}) atau mis. cx/gpt-6-luna[1m]`}
+                      disabled={!canManage}
+                    />
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={modelsMut.isPending || !data.aiRouter.hasApiKey}
+                  onClick={() => modelsMut.mutate()}
+                >
+                  <RefreshCw className={cn("mr-1.5 size-3.5", modelsMut.isPending && "animate-spin")} aria-hidden="true" />
+                  Muat Model 9Router
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                AI 9Router otomatis memanggil katalog produk/jasa live, artikel bantuan rekber, pengiriman foto, dan
+                guest checkout QRIS dengan konteks sesi aktif serta fallback antar-model.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-medium text-foreground">Kirim Foto Produk Sebelum Bayar</p>
@@ -666,6 +788,45 @@ export function WaCommerceTab({
               </Button>
             </div>
           </form>
+
+          <div className="mt-4 space-y-2.5 border-t border-border pt-4">
+            <p className="text-xs font-semibold text-foreground">
+              Uji Balasan 9Router (Dry-Run Tanpa Kirim WhatsApp)
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[200px] flex-1 space-y-1">
+                <Label htmlFor="wa-cs-sim-input" className="text-xs">
+                  Contoh Pesan Pembeli
+                </Label>
+                <Input
+                  id="wa-cs-sim-input"
+                  value={simPrompt}
+                  onChange={(e) => setSimPrompt(e.target.value)}
+                  placeholder="Contoh: Canva pro ready gak? Atau mau rekomendasi akun AI murah"
+                  disabled={!canManage || simMut.isPending}
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canManage || simMut.isPending || !simPrompt.trim()}
+                onClick={() => simMut.mutate()}
+              >
+                <Bot className="mr-1.5 size-3.5" aria-hidden="true" />
+                {simMut.isPending ? "Menguji..." : "Uji 9Router"}
+              </Button>
+            </div>
+            {simResult ? (
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+                <p className="whitespace-pre-wrap text-foreground">{simResult.reply}</p>
+                <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+                  Model: {simResult.modelUsed} · {simResult.durationMs} ms · Tool:{" "}
+                  {simResult.toolsUsed.length > 0 ? simResult.toolsUsed.join(", ") : "langsung"}
+                </p>
+              </div>
+            ) : null}
+          </div>
         </section>
       </div>
 

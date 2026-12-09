@@ -9,6 +9,7 @@ import {
   isPersonalDirectChatId,
 } from "../wa-commerce-agent.server";
 import {
+  buildWaCsSystemPrompt,
   formatWaProductPreviewCaption,
   formatWaQrisCaption,
   maskBuyerNameForSocial,
@@ -178,6 +179,25 @@ describe("WA Commerce - Kontrak SQL & Invarian Anti-Slop UI Baseline 2", () => {
     expect(sql).toContain("public.has_permission((SELECT auth.uid()), 'settings.view')");
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.create_wa_guest_digital_order");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.create_wa_guest_digital_order");
+
+    const modelSql = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261210110000_wa_commerce_ai_model.sql"),
+      "utf8",
+    );
+    expect(modelSql).toContain("ADD COLUMN IF NOT EXISTS ai_model");
+    expect(modelSql).toContain("CREATE OR REPLACE FUNCTION public.wa_set_commerce_ai_model");
+    expect(modelSql).toContain("REVOKE ALL ON FUNCTION public.wa_set_commerce_ai_model");
+    expect(modelSql).toContain("settings.manage");
+  });
+
+  it("prompt 9Router menyuntikkan konteks sesi aktif agar checkout tidak kirim foto berulang", () => {
+    const prompt = buildWaCsSystemPrompt(
+      "Jam admin 08.00-22.00 WIB",
+      '- Produk aktif yang baru dibahas: "Hotmail" | product_id=17015b4c | foto_sudah_dikirim_15m=YA',
+    );
+    expect(prompt).toContain("KONTEKS SESI AKTIF SAAT INI");
+    expect(prompt).toContain("product_id=17015b4c");
+    expect(prompt).toContain("wa_search_help_articles");
   });
 
   it("komponen tab baru /admin/settings/whatsapp menjaga 0 off-palette, 0 Sparkles, 0 em-dash & AlertDialogCancel autoFocus", () => {

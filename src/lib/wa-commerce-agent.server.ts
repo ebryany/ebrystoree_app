@@ -40,9 +40,11 @@ import {
   getWaServicePreview,
   loadWaCommerceConfig,
   searchWaCatalog,
+  searchWaHelpArticles,
 } from "./wa-commerce-checkout.server";
 import {
   buildWaCsSystemPrompt,
+  formatIdrPlain,
   formatWaProductPreviewCaption,
   formatWaQrisCaption,
   sanitizeAndDeSlopWaReply,
@@ -495,7 +497,185 @@ const WA_TOOLS_SCHEMA = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "wa_search_help_articles",
+      description:
+        "Cari artikel bantuan, panduan rekber, cara belanja, garansi, atau FAQ resmi Ebrystore untuk menjawab pertanyaan umum pembeli secara akurat.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "Kata kunci pertanyaan, mis. rekber, garansi, cara order." },
+          limit: { type: "integer", minimum: 1, maximum: 4 },
+        },
+        required: ["query"],
+      },
+    },
+  },
 ];
+
+const MAX_TOOL_HOPS = 5;
+const PHOTO_DEDUP_WINDOW_MS = 15 * 60_000;
+const EXPLICIT_PHOTO_REQUEST_RE = /\b(foto|gambar|preview|pratinjau|liat|lihat|contoh|kirim\s+ulang)\b/i;
+
+type TurnRuntimeState = {
+  escalated: boolean;
+  lastProductName: string | null;
+  lastProductStockLabel: string | null;
+  lastMediaSentName: string | null;
+  lastQrisOrderNumber: string | null;
+  lastQrisTotal: number | null;
+};
+
+function buildNineRouterModelChain(
+  preferredModel: string | null | undefined,
+  defaultModel: string,
+  fallbackModels: string[],
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const m of [preferredModel, defaultModel, ...fallbackModels]) {
+    const clean = (m ?? "").trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
+async function callNineRouterChatWithFallback(params: {
+  endpoint: string;
+  apiKey: string;
+  models: string[];
+  messages: Array<Record<string, unknown>>;
+  tools?: typeof WA_TOOLS_SCHEMA;
+  toolChoice?: "auto" | "none";
+  maxTokens?: number;
+}): Promise<{ data: Record<string, unknown>; modelUsed: string } | null> {
+  for (const model of params.models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 24_000);
+    try {
+      const payload: Record<string, unknown> = {
+        model,
+        messages: params.messages,
+        temperature: 0.35,
+        max_tokens: params.maxTokens ?? 750,
+      };
+      if (params.tools && params.toolChoice !== "none") {
+        payload.tools = params.tools;
+        payload.tool_choice = params.toolChoice ?? "auto";
+      } else if (params.toolChoice === "none" && params.tools) {
+        payload.tools = params.tools;
+        payload.tool_choice = "none";
+      }
+
+      const res = await fetch(params.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${params.apiKey}`,
+        },
+        body: JSON.stringify(payload),
+        redirect: "error",
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        console.warn(`[wa-commerce-agent] upstream 9Router HTTP ${res.status} (model=${model})`);
+        continue;
+      }
+      const data = (await res.json()) as Record<string, unknown>;
+      return { data, modelUsed: model };
+    } catch (err) {
+      console.warn(
+        `[wa-commerce-agent] 9Router gagal/timeout (model=${model}):`,
+        (err as Error)?.name || "error",
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+async function buildActiveSessionContext(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sb: any,
+  sessionId: string,
+): Promise<string> {
+  const lines: string[] = [];
+  const { data: sess } = await sb
+    .from("wa_cs_sessions")
+    .select("active_product_id, active_order_id")
+    .eq("id", sessionId)
+    .maybeSingle();
+
+  if (sess?.active_product_id) {
+    const prod = await getWaProductPreview(String(sess.active_product_id)).catch(() => null);
+    if (prod) {
+      const eff =
+        typeof prod.discountPrice === "number" && prod.discountPrice > 0 && prod.discountPrice < prod.price
+          ? prod.discountPrice
+          : prod.price;
+      const sinceIso = new Date(Date.now() - PHOTO_DEDUP_WINDOW_MS).toISOString();
+      const { data: recentPic } = await sb
+        .from("wa_cs_messages")
+        .select("id")
+        .eq("session_id", sessionId)
+        .eq("direction", "out")
+        .in("message_type", ["image", "album"])
+        .ilike("body_redacted", `%${prod.name.slice(0, 40)}%`)
+        .gte("created_at", sinceIso)
+        .limit(1);
+      const photoSent = Array.isArray(recentPic) && recentPic.length > 0;
+      const variantText =
+        prod.variants.length > 0
+          ? prod.variants
+              .slice(0, 6)
+              .map((v) => `${v.name} (variant_id=${v.id}, harga=${formatIdrPlain(v.discountPrice ?? v.price)})`)
+              .join("; ")
+          : "tanpa varian";
+      lines.push(
+        `- Produk aktif yang baru dibahas: "${prod.name}" | product_id=${prod.id} | harga=${formatIdrPlain(eff)} | stok=${prod.stockLabel} (ready=${prod.isReady ? "ya" : "tidak"}) | varian=[${variantText}] | foto_sudah_dikirim_15m=${photoSent ? "YA (jangan kirim foto ulang kecuali pembeli minta)" : "belum"}`,
+      );
+    }
+  }
+
+  if (sess?.active_order_id) {
+    const { data: ord } = await sb
+      .from("orders")
+      .select("order_number, status, total, expired_at")
+      .eq("id", sess.active_order_id)
+      .maybeSingle();
+    if (ord) {
+      lines.push(
+        `- Pesanan terakhir sesi ini: ${ord.order_number} | status=${ord.status} | total=${formatIdrPlain(Number(ord.total ?? 0))}`,
+      );
+    }
+  }
+
+  return lines.join("\n");
+}
+
+function buildContextAwareFallbackReply(state: TurnRuntimeState): string {
+  if (state.escalated) {
+    return "Saya teruskan ke admin dulu ya kak supaya dicek langsung, mohon tunggu sebentar.";
+  }
+  if (state.lastQrisOrderNumber) {
+    const nominal = state.lastQrisTotal ? ` senilai ${formatIdrPlain(state.lastQrisTotal)}` : "";
+    return `QRIS untuk pesanan ${state.lastQrisOrderNumber}${nominal} sudah saya kirim di atas ya kak. Silakan dibayar sesuai nominal tepat, nanti akses otomatis masuk ke WA ini begitu lunas.`;
+  }
+  if (state.lastMediaSentName) {
+    const stok = state.lastProductStockLabel ? ` (${state.lastProductStockLabel})` : "";
+    return `Ini foto dan detail ${state.lastMediaSentName}${stok} ya kak. Kalau sudah cocok mau langsung lanjut checkout QRIS atau mau tanya dulu?`;
+  }
+  if (state.lastProductName) {
+    const stok = state.lastProductStockLabel ? ` (${state.lastProductStockLabel})` : "";
+    return `Untuk ${state.lastProductName}${stok}, kak mau saya kirimkan QRIS checkout atau mau lihat pilihan produk lain?`;
+  }
+  return "Boleh kak, produk atau jasa apa yang lagi dicari di Ebrystore?";
+}
 
 async function flushPendingBurst(chatId: string, cfg: WaCommerceConfigDTO): Promise<void> {
   const burst = pendingBursts.get(chatId);
@@ -571,8 +751,10 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
       content: r.direction === "in" ? wrapUntrustedData("wa_history", r.body_redacted) : r.body_redacted,
     }));
 
+  const activeContextSummary = await buildActiveSessionContext(sb, burst.sessionId);
+
   const messages: Array<Record<string, unknown>> = [
-    { role: "system", content: buildWaCsSystemPrompt(cfg.brand_notes) },
+    { role: "system", content: buildWaCsSystemPrompt(cfg.brand_notes, activeContextSummary) },
     ...history,
     { role: "user", content: wrapUntrustedData("wa_buyer", combinedBuyerText) },
   ];
@@ -581,42 +763,33 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
   let totalPromptTokens = 0;
   let totalCompletionTokens = 0;
   let finalReply = "";
-  let escalated = false;
+  const turnState: TurnRuntimeState = {
+    escalated: false,
+    lastProductName: null,
+    lastProductStockLabel: null,
+    lastMediaSentName: null,
+    lastQrisOrderNumber: null,
+    lastQrisTotal: null,
+  };
 
   const endpoint = `${verifiedUrl.url}/chat/completions`;
-  const model = snap.defaultModel;
+  const modelChain = buildNineRouterModelChain(cfg.ai_model, snap.defaultModel, snap.fallbackModels);
+  let lastModelUsed = modelChain[0] ?? snap.defaultModel;
 
-  // Maksimal 3 putaran tool calling agar respons tetap cepat (< 8 detik)
-  for (let hop = 0; hop < 3; hop += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 18_000);
-    let data: Record<string, unknown> | null = null;
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${snap.apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          tools: WA_TOOLS_SCHEMA,
-          tool_choice: "auto",
-          temperature: 0.35,
-          max_tokens: 420,
-        }),
-        redirect: "error",
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        console.warn(`[wa-commerce-agent] upstream LLM HTTP ${res.status} (model=${model})`);
-        break;
-      }
-      data = (await res.json()) as Record<string, unknown>;
-    } finally {
-      clearTimeout(timer);
-    }
+  // Maksimal 5 putaran tool calling agar pencarian + preview + media + checkout selesai tuntas
+  for (let hop = 0; hop < MAX_TOOL_HOPS; hop += 1) {
+    const resp = await callNineRouterChatWithFallback({
+      endpoint,
+      apiKey: snap.apiKey,
+      models: modelChain,
+      messages,
+      tools: WA_TOOLS_SCHEMA,
+      toolChoice: "auto",
+      maxTokens: 750,
+    });
+    if (!resp) break;
+    lastModelUsed = resp.modelUsed;
+    const data = resp.data;
 
     const usage = data?.usage as { prompt_tokens?: number; completion_tokens?: number } | undefined;
     totalPromptTokens += Number(usage?.prompt_tokens ?? 0);
@@ -651,9 +824,15 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
       }
       toolsUsed.push(fnName);
 
-      const toolOut = await runWaScopedTool(fnName, args, burst, cfg, () => {
-        escalated = true;
-      });
+      const toolOut = await runWaScopedTool(
+        fnName,
+        args,
+        burst,
+        cfg,
+        combinedBuyerText,
+        turnState,
+        false,
+      );
 
       messages.push({
         role: "tool",
@@ -663,10 +842,39 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
     }
   }
 
+  // Putaran sintesis wajib (tool_choice: "none") bila semua hop habis dipakai memanggil tool
+  // sehingga 9Router PASTI menyusun balasan manusiawi sesuai hasil tool & kebutuhan pembeli.
+  if (!finalReply.trim() && toolsUsed.length > 0) {
+    const synth = await callNineRouterChatWithFallback({
+      endpoint,
+      apiKey: snap.apiKey,
+      models: modelChain,
+      messages: [
+        ...messages,
+        {
+          role: "system",
+          content:
+            "Sekarang tulis balasan teks singkat yang natural untuk pembeli berdasarkan semua hasil tool di atas (1 sampai 3 kalimat, tanpa memanggil tool lagi).",
+        },
+      ],
+      tools: WA_TOOLS_SCHEMA,
+      toolChoice: "none",
+      maxTokens: 500,
+    });
+    if (synth) {
+      lastModelUsed = synth.modelUsed;
+      const usage = synth.data?.usage as { prompt_tokens?: number; completion_tokens?: number } | undefined;
+      totalPromptTokens += Number(usage?.prompt_tokens ?? 0);
+      totalCompletionTokens += Number(usage?.completion_tokens ?? 0);
+      const choice = (synth.data?.choices as Array<{ message?: Record<string, unknown> }> | undefined)?.[0];
+      if (typeof choice?.message?.content === "string") {
+        finalReply = choice.message.content;
+      }
+    }
+  }
+
   if (!finalReply.trim()) {
-    finalReply = escalated
-      ? "Saya teruskan ke admin dulu ya kak supaya dicek langsung, mohon tunggu sebentar."
-      : "Boleh kak, produk atau jasa apa yang lagi dicari di Ebrystore?";
+    finalReply = buildContextAwareFallbackReply(turnState);
   }
 
   const outGuard = evaluateGuardrailOutput(finalReply);
@@ -697,7 +905,7 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
     waMessageId: sent.messageId,
     messageType: "text",
     body: cleanText,
-    tools: toolsUsed,
+    tools: [...toolsUsed, `model:${lastModelUsed}`],
     tokens: totalPromptTokens + totalCompletionTokens,
     costMicrousd,
   });
@@ -724,7 +932,9 @@ async function runWaScopedTool(
   args: Record<string, unknown>,
   burst: PendingBurst,
   cfg: WaCommerceConfigDTO,
-  markEscalated: () => void,
+  buyerText: string,
+  turnState: TurnRuntimeState,
+  dryRun: boolean,
 ): Promise<Record<string, unknown>> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -739,13 +949,25 @@ async function runWaScopedTool(
     return { items: res.items };
   }
 
+  if (name === "wa_search_help_articles") {
+    const res = await searchWaHelpArticles(
+      String(args.query ?? ""),
+      typeof args.limit === "number" ? args.limit : 3,
+    );
+    return { items: res.items };
+  }
+
   if (name === "wa_get_product_preview") {
     const product = await getWaProductPreview(String(args.slug_or_id ?? ""));
     if (!product) return { found: false };
-    await sb
-      .from("wa_cs_sessions")
-      .update({ active_product_id: product.id })
-      .eq("id", burst.sessionId);
+    turnState.lastProductName = product.name;
+    turnState.lastProductStockLabel = product.stockLabel;
+    if (!dryRun) {
+      await sb
+        .from("wa_cs_sessions")
+        .update({ active_product_id: product.id })
+        .eq("id", burst.sessionId);
+    }
     return { found: true, product };
   }
 
@@ -755,6 +977,8 @@ async function runWaScopedTool(
     }
     const service = await getWaServicePreview(String(args.id_or_slug ?? ""));
     if (!service) return { found: false };
+    turnState.lastProductName = service.name;
+    turnState.lastProductStockLabel = "Tersedia via Rekber";
     return { found: true, service };
   }
 
@@ -764,10 +988,42 @@ async function runWaScopedTool(
     }
     const kind = String(args.item_kind ?? "product");
     const ref = String(args.slug_or_id ?? "");
+    const wantsPhotoAgain = EXPLICIT_PHOTO_REQUEST_RE.test(buyerText);
 
     if (kind === "product") {
       const product = await getWaProductPreview(ref);
       if (!product) return { sent: false, reason: "Produk tidak ditemukan." };
+      turnState.lastProductName = product.name;
+      turnState.lastProductStockLabel = product.stockLabel;
+
+      if (dryRun) {
+        turnState.lastMediaSentName = product.name;
+        return { sent: true, dryRun: true, productName: product.name, stockLabel: product.stockLabel };
+      }
+
+      if (!wantsPhotoAgain) {
+        const sinceIso = new Date(Date.now() - PHOTO_DEDUP_WINDOW_MS).toISOString();
+        const { data: recentPic } = await sb
+          .from("wa_cs_messages")
+          .select("id")
+          .eq("session_id", burst.sessionId)
+          .eq("direction", "out")
+          .eq("message_type", "image")
+          .ilike("body_redacted", `%${product.name.slice(0, 40)}%`)
+          .gte("created_at", sinceIso)
+          .limit(1);
+        if (Array.isArray(recentPic) && recentPic.length > 0) {
+          return {
+            sent: false,
+            alreadySentRecently: true,
+            productId: product.id,
+            productName: product.name,
+            stockLabel: product.stockLabel,
+            note: "Foto produk ini baru saja dikirim ke pembeli. Jangan kirim ulang; langsung jawab pertanyaan atau bantu checkout QRIS.",
+          };
+        }
+      }
+
       const media = await loadCatalogImageAsWaJpegBase64(product.thumbnailUrl);
       if (!media) return { sent: false, reason: "Foto produk belum tersedia." };
 
@@ -787,6 +1043,7 @@ async function runWaScopedTool(
         filename: media.filename,
         caption,
       });
+      turnState.lastMediaSentName = product.name;
       await logOutgoingWaMessage({
         sessionId: burst.sessionId,
         waMessageId: sent.messageId,
@@ -794,11 +1051,18 @@ async function runWaScopedTool(
         body: `[Foto produk: ${product.name}]`,
         tools: ["wa_send_product_media"],
       });
-      return { sent: true, productName: product.name, stockLabel: product.stockLabel };
+      return { sent: true, productId: product.id, productName: product.name, stockLabel: product.stockLabel };
     }
 
     const service = await getWaServicePreview(ref);
     if (!service) return { sent: false, reason: "Jasa tidak ditemukan." };
+    turnState.lastProductName = service.name;
+    turnState.lastProductStockLabel = "Tersedia via Rekber Ebrystore";
+    if (dryRun) {
+      turnState.lastMediaSentName = service.name;
+      return { sent: true, dryRun: true, serviceName: service.name, checkoutUrl: service.checkoutUrl };
+    }
+
     const loaded: Array<{ base64: string; mimetype: "image/jpeg"; filename: string; caption?: string }> = [];
     for (const mRef of service.mediaRefs.slice(0, 3)) {
       const img = mRef.startsWith("service-media:")
@@ -818,6 +1082,7 @@ async function runWaScopedTool(
     if (loaded.length >= 2) {
       loaded[0]!.caption = caption;
       const sent = await sendOpenWaAlbum(burst.openWaSessionId, burst.chatId, loaded);
+      turnState.lastMediaSentName = service.name;
       await logOutgoingWaMessage({
         sessionId: burst.sessionId,
         waMessageId: sent.messageIds?.[0] ?? sent.messageId ?? null,
@@ -833,6 +1098,7 @@ async function runWaScopedTool(
         filename: loaded[0]!.filename,
         caption,
       });
+      turnState.lastMediaSentName = service.name;
       await logOutgoingWaMessage({
         sessionId: burst.sessionId,
         waMessageId: sent.messageId,
@@ -852,6 +1118,22 @@ async function runWaScopedTool(
     const variantId = typeof args.variant_id === "string" && args.variant_id.trim() ? args.variant_id.trim() : null;
     const qty = typeof args.quantity === "number" ? args.quantity : 1;
     const note = typeof args.note === "string" ? args.note : null;
+
+    if (dryRun) {
+      const preview = await getWaProductPreview(productId);
+      turnState.lastQrisOrderNumber = "SIMULASI-EBR";
+      turnState.lastQrisTotal = preview ? (preview.discountPrice ?? preview.price) * qty : 0;
+      return {
+        ok: true,
+        dryRun: true,
+        orderNumber: "SIMULASI-EBR",
+        itemName: preview?.name ?? productId,
+        totalPayment: turnState.lastQrisTotal,
+        qrImageSent: true,
+        note: "Mode simulasi dashboard: pesanan asli & QRIS tidak dibuat.",
+      };
+    }
+
     const idemp = `wa-${burst.sessionId.slice(0, 8)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
     const checkout = await createWaGuestDigitalCheckoutAndQris({
@@ -870,6 +1152,9 @@ async function runWaScopedTool(
     if (!checkout.ok) {
       return { ok: false, error: checkout.error, fallbackCheckoutUrl: checkout.fallbackCheckoutUrl };
     }
+
+    turnState.lastQrisOrderNumber = checkout.orderNumber;
+    turnState.lastQrisTotal = checkout.totalPayment;
 
     await sb
       .from("wa_cs_sessions")
@@ -915,6 +1200,9 @@ async function runWaScopedTool(
   }
 
   if (name === "wa_check_my_order_status") {
+    if (dryRun) {
+      return { found: false, dryRun: true, message: "Mode simulasi: tidak ada pesanan asli." };
+    }
     const status = await checkWaBuyerOrderStatus({
       phoneDigits: burst.phoneDigits,
       orderNumber: typeof args.order_number === "string" ? args.order_number : null,
@@ -923,21 +1211,190 @@ async function runWaScopedTool(
   }
 
   if (name === "wa_escalate_to_human") {
-    markEscalated();
+    turnState.escalated = true;
     const reason = String(args.reason ?? "Permintaan butuh bantuan admin manusia.").slice(0, 200);
-    const muteUntil = new Date(Date.now() + cfg.human_takeover_mute_minutes * 60_000).toISOString();
-    await sb
-      .from("wa_cs_sessions")
-      .update({
-        mode: "human_handover",
-        muted_until: muteUntil,
-        escalation_reason: reason,
-      })
-      .eq("id", burst.sessionId);
+    if (!dryRun) {
+      const muteUntil = new Date(Date.now() + cfg.human_takeover_mute_minutes * 60_000).toISOString();
+      await sb
+        .from("wa_cs_sessions")
+        .update({
+          mode: "human_handover",
+          muted_until: muteUntil,
+          escalation_reason: reason,
+        })
+        .eq("id", burst.sessionId);
+    }
     return { escalated: true, reason };
   }
 
   return { error: "Tool tidak dikenal." };
+}
+
+/**
+ * Simulator uji balasan 9Router untuk admin di `/admin/settings/whatsapp`.
+ * Memakai pipeline tool-calling 9Router yang sama persis dengan WA Commerce live,
+ * tanpa mengirim pesan WhatsApp atau memakai kuota harian OpenWA.
+ */
+export async function simulateWaCommerceReply(input: {
+  message: string;
+  modelOverride?: string | null;
+}): Promise<
+  | {
+      ok: true;
+      reply: string;
+      modelUsed: string;
+      toolsUsed: string[];
+      durationMs: number;
+    }
+  | { ok: false; error: string }
+> {
+  const startedAt = Date.now();
+  const buyerText = input.message.trim().slice(0, 800);
+  if (!buyerText) return { ok: false, error: "Pesan uji tidak boleh kosong." };
+
+  const inputGuard = evaluateGuardrailInput(buyerText);
+  if (!inputGuard.allowed) {
+    return {
+      ok: true,
+      reply: "Maaf kak, bisa dibantu sebutkan nama produk atau jasa Ebrystore yang lagi dicari?",
+      modelUsed: "guardrail",
+      toolsUsed: ["guardrail_blocked"],
+      durationMs: Date.now() - startedAt,
+    };
+  }
+
+  const [cfg, snap] = await Promise.all([loadWaCommerceConfig(), loadAiSystemSnapshot()]);
+  if (snap.killSwitch) {
+    return { ok: false, error: "AI System sedang dalam mode kill-switch." };
+  }
+  if (!snap.apiKey) {
+    return { ok: false, error: "API Key 9Router belum dikonfigurasi di AI System." };
+  }
+  const verifiedUrl = await verifySafeAiOutboundUrl(snap.baseUrl);
+  if (!verifiedUrl.ok) {
+    return { ok: false, error: verifiedUrl.error };
+  }
+
+  const endpoint = `${verifiedUrl.url}/chat/completions`;
+  const modelChain = buildNineRouterModelChain(
+    input.modelOverride !== undefined ? input.modelOverride : cfg.ai_model,
+    snap.defaultModel,
+    snap.fallbackModels,
+  );
+  if (modelChain.length === 0) {
+    return { ok: false, error: "Belum ada model 9Router yang dikonfigurasi." };
+  }
+
+  const messages: Array<Record<string, unknown>> = [
+    { role: "system", content: buildWaCsSystemPrompt(cfg.brand_notes) },
+    { role: "user", content: wrapUntrustedData("wa_buyer", buyerText) },
+  ];
+
+  const dummyBurst: PendingBurst = {
+    timer: setTimeout(() => {}, 0),
+    messages: [{ text: buyerText, messageId: null }],
+    sessionId: "00000000-0000-0000-0000-000000000000",
+    openWaSessionId: cfg.cs_session_id ?? "dry-run",
+    chatId: "628000000000@c.us",
+    phoneDigits: "628000000000",
+    pushName: "Simulasi Admin",
+  };
+  clearTimeout(dummyBurst.timer);
+
+  const toolsUsed: string[] = [];
+  const turnState: TurnRuntimeState = {
+    escalated: false,
+    lastProductName: null,
+    lastProductStockLabel: null,
+    lastMediaSentName: null,
+    lastQrisOrderNumber: null,
+    lastQrisTotal: null,
+  };
+  let finalReply = "";
+  let modelUsed = modelChain[0]!;
+
+  for (let hop = 0; hop < MAX_TOOL_HOPS; hop += 1) {
+    const resp = await callNineRouterChatWithFallback({
+      endpoint,
+      apiKey: snap.apiKey,
+      models: modelChain,
+      messages,
+      tools: WA_TOOLS_SCHEMA,
+      toolChoice: "auto",
+      maxTokens: 750,
+    });
+    if (!resp) {
+      return { ok: false, error: `9Router tidak merespons (model dicoba: ${modelChain.join(", ")}).` };
+    }
+    modelUsed = resp.modelUsed;
+    const choice = (resp.data?.choices as Array<{ message?: Record<string, unknown> }> | undefined)?.[0];
+    const msg = choice?.message;
+    if (!msg) break;
+
+    const toolCalls = Array.isArray(msg.tool_calls)
+      ? (msg.tool_calls as Array<{ id: string; function?: { name?: string; arguments?: string } }>)
+      : [];
+    if (toolCalls.length === 0) {
+      finalReply = typeof msg.content === "string" ? msg.content : "";
+      break;
+    }
+
+    messages.push({
+      role: "assistant",
+      content: typeof msg.content === "string" ? msg.content : "",
+      tool_calls: toolCalls,
+    });
+
+    for (const tc of toolCalls.slice(0, 3)) {
+      const fnName = tc.function?.name ?? "";
+      let args: Record<string, unknown> = {};
+      try {
+        args = tc.function?.arguments ? (JSON.parse(tc.function.arguments) as Record<string, unknown>) : {};
+      } catch {
+        args = {};
+      }
+      toolsUsed.push(fnName);
+      const toolOut = await runWaScopedTool(fnName, args, dummyBurst, cfg, buyerText, turnState, true);
+      messages.push({
+        role: "tool",
+        tool_call_id: tc.id,
+        content: JSON.stringify(toolOut),
+      });
+    }
+  }
+
+  if (!finalReply.trim() && toolsUsed.length > 0) {
+    const synth = await callNineRouterChatWithFallback({
+      endpoint,
+      apiKey: snap.apiKey,
+      models: modelChain,
+      messages: [
+        ...messages,
+        {
+          role: "system",
+          content:
+            "Sekarang tulis balasan teks singkat yang natural untuk pembeli berdasarkan semua hasil tool di atas (1 sampai 3 kalimat, tanpa memanggil tool lagi).",
+        },
+      ],
+      tools: WA_TOOLS_SCHEMA,
+      toolChoice: "none",
+      maxTokens: 500,
+    });
+    if (synth) {
+      modelUsed = synth.modelUsed;
+      const choice = (synth.data?.choices as Array<{ message?: Record<string, unknown> }> | undefined)?.[0];
+      if (typeof choice?.message?.content === "string") finalReply = choice.message.content;
+    }
+  }
+
+  const outGuard = evaluateGuardrailOutput(finalReply.trim() || buildContextAwareFallbackReply(turnState));
+  return {
+    ok: true,
+    reply: sanitizeAndDeSlopWaReply(outGuard.sanitizedText),
+    modelUsed,
+    toolsUsed,
+    durationMs: Date.now() - startedAt,
+  };
 }
 
 async function logOutgoingWaMessage(input: {

@@ -37,6 +37,7 @@ export async function loadWaCommerceConfig(): Promise<WaCommerceConfigDTO> {
       send_product_preview_images: row.send_product_preview_images ?? true,
       allow_wa_digital_checkout: row.allow_wa_digital_checkout ?? true,
       allow_wa_service_guidance: row.allow_wa_service_guidance ?? true,
+      ai_model: typeof row.ai_model === "string" && row.ai_model.trim() ? row.ai_model.trim() : null,
       social_receipt_enabled: Boolean(row.social_receipt_enabled),
       social_receipt_exclude_academic: row.social_receipt_exclude_academic ?? true,
       social_receipt_also_save_testimonial: Boolean(row.social_receipt_also_save_testimonial),
@@ -186,6 +187,58 @@ export type WaProductPreviewDTO = {
     discountPrice: number | null;
   }>;
 };
+
+export type WaHelpArticleDTO = {
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  summary: string;
+  url: string;
+};
+
+/** Cari artikel bantuan, FAQ, panduan rekber, atau syarat layanan publik Ebrystore. */
+export async function searchWaHelpArticles(query: string, limit = 3): Promise<{ items: WaHelpArticleDTO[] }> {
+  const clean = query.replace(/[%_,]/g, " ").trim().slice(0, 80);
+  const take = Math.max(1, Math.min(5, Math.trunc(limit)));
+  const { createPublicClient } = await import("./supabase-public.server");
+  const pub = createPublicClient();
+
+  let q = pub
+    .from("articles")
+    .select("title, slug, excerpt, content")
+    .eq("status", "published")
+    .is("deleted_at", null)
+    .order("published_at", { ascending: false })
+    .limit(take);
+
+  if (clean) {
+    q = q.or(`title.ilike.%${clean}%,excerpt.ilike.%${clean}%`);
+  }
+
+  const { data: rows } = await q;
+  const items: WaHelpArticleDTO[] = ((rows ?? []) as Array<{
+    title?: string | null;
+    slug?: string | null;
+    excerpt?: string | null;
+    content?: string | null;
+  }>).map((r) => {
+    const plainContent = String(r.content ?? "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/[#*_`>]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const slug = String(r.slug ?? "");
+    return {
+      title: String(r.title ?? "Panduan Ebrystore"),
+      slug,
+      excerpt: r.excerpt ? String(r.excerpt).slice(0, 180) : null,
+      summary: (r.excerpt || plainContent).slice(0, 420),
+      url: `${SITE_ORIGIN}/artikel/${slug}`,
+    };
+  });
+
+  return { items };
+}
 
 /** Baca detail produk + stok real-time (termasuk kesegaran supplier Lhie bila mode code). */
 export async function getWaProductPreview(slugOrId: string): Promise<WaProductPreviewDTO | null> {

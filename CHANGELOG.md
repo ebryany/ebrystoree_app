@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Upgrade Otak AI 9Router WA Commerce (Perbaikan Cutoff Loop 3-Hop, Konteks Sesi Aktif, Tool FAQ, Pemilih Model 9Router & Simulator)
+
+- **Migrasi SQL Additive Model 9Router WA CS ([20261210110000_wa_commerce_ai_model.sql](supabase/migrations/20261210110000_wa_commerce_ai_model.sql))**:
+  - Menambahkan kolom `ai_model text` (dengan allowlist regex mendukung suffix seperti `cx/gpt-6-luna[1m]`) ke `wa_private.commerce_config`, memperbarui `wa_read_commerce_config()`, serta menambahkan RPC `public.wa_set_commerce_ai_model(_actor_id, _ai_model)` (`service_role` only + pengecekan `settings.manage`).
+- **Perbaikan Pipeline Agentic 9Router & Anti-Duplikasi Foto ([wa-commerce-agent.server.ts](src/lib/wa-commerce-agent.server.ts), [wa-commerce-copy.ts](src/lib/wa-commerce-copy.ts), [wa-commerce-checkout.server.ts](src/lib/wa-commerce-checkout.server.ts))**:
+  - Memperbaiki akar masalah balasan fallback berulang (*"Boleh kak, produk atau jasa apa yang lagi dicari di Ebrystore?"*) akibat batas `hop < 3` habis dipakai tool sebelum 9Router sempat menulis balasan: menaikkan batas menjadi `5` hop, menambahkan putaran sintesis akhir wajib (`tool_choice: "none"`), serta fallback kontekstual berbasis hasil tool.
+  - Menyuntikkan `KONTEKS SESI AKTIF` (`active_product_id` lengkap dengan harga, stok, varian/`variant_id`, status `foto_sudah_dikirim_15m`, serta `active_order_id`) ke prompt 9Router dan menambah deduplikasi `wa_send_product_media` 15 menit agar saat pembeli mengetik *"Mau beli"* / *"Mau bayar"*, 9Router langsung memanggil `wa_create_digital_checkout_qris` tanpa mengirim foto produk berulang.
+  - Menambahkan rantai fallback antar-model 9Router (`[cfg.ai_model, snap.defaultModel, ...snap.fallbackModels]`), menaikkan `max_tokens: 750`, menambah tool ke-8 `wa_search_help_articles` (artikel panduan/rekber/garansi publik), dan mengekspor `simulateWaCommerceReply()` untuk dry-run dashboard.
+- **Kontrol 9Router & Simulator di `/admin/settings/whatsapp` ([wa-commerce-admin.functions.ts](src/lib/wa-commerce-admin.functions.ts), [WaCommerceTab.tsx](src/components/admin/whatsapp/WaCommerceTab.tsx), [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts))**:
+  - Menambahkan status koneksi 9Router live, tombol **Muat Model 9Router** (`listWaRouterModels`, read-only `GET /models`), pemilih model khusus WA CS, dan panel **Uji Balasan 9Router (Dry-Run Tanpa Kirim WhatsApp)** (`testWaCommerceAiReply`) tanpa membakar kuota harian OpenWA, sambil menjaga 100% invarian Baseline 2.
+- **Verifikasi**:
+  - `eslint --quiet` (0 error), `tsc --noEmit` (0 error), 6/6 suite Vitest regresi termasuk Protected Baseline 1 & 2 (`60/60` tes lulus, [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts) `12/12`), `SECRET_HITS=0`, `EM_DASH_HITS=0`, dan build produksi Nitro `node-server` (`npm run build` exit code 0, `.output/server/index.mjs` terbentuk).
+  - **Status rilis**: Siap diterapkan migrasi `20261210110000`, commit/push, dan deploy rilis VPS `ebrystore-20261210-05` menunggu persetujuan pemilik.
+
 ### Perbaikan Pendaftaran Webhook OpenWA (`CreateWebhookDto`), Resolusi Nomor `@lid`, & Fallback Quoted Reply WA Commerce
 
 - **Akar Masalah & Perbaikan ([openwa.server.ts](src/lib/openwa.server.ts), [wa-commerce-admin.functions.ts](src/lib/wa-commerce-admin.functions.ts), [wa-commerce-agent.server.ts](src/lib/wa-commerce-agent.server.ts), [WaCommerceTab.tsx](src/components/admin/whatsapp/WaCommerceTab.tsx), [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts))**:
