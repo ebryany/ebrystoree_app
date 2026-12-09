@@ -71,6 +71,8 @@ describe("@ebrystore/shared utils & security guards", () => {
     expect(toSafeUiErrorMessage("USER_ORDER_PENDING")).toContain("pesanan belum dibayar");
     expect(toSafeUiErrorMessage("MANUAL_PAYMENT_UNAVAILABLE")).toContain("transfer manual");
     expect(toSafeUiErrorMessage("OVERDUE_NOT_REACHED")).toContain("Tenggat pengerjaan");
+    expect(toSafeUiErrorMessage("SELF_PURCHASE_DENIED")).toContain("milik toko sendiri");
+    expect(toSafeUiErrorMessage("MIN_QRIS_REMAINDER")).toContain("minimal pembayaran QRIS");
   });
 
   it("matches seller and buyer slash quick replies", () => {
@@ -88,6 +90,13 @@ describe("@ebrystore/shared utils & security guards", () => {
       priceOverride: 1, // forbidden extra field
     });
     expect(badOrder.success).toBe(false);
+
+    const overMaxQty = createDigitalOrderSchema.safeParse({
+      productId: "550e8400-e29b-41d4-a716-446655440000",
+      quantity: 11,
+      idempotencyKey: "order-key-12345",
+    });
+    expect(overMaxQty.success).toBe(false);
 
     const badWithdraw = requestWithdrawalSchema.safeParse({
       grossAmount: -5000,

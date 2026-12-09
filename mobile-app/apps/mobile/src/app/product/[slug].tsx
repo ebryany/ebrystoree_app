@@ -215,24 +215,29 @@ export default function ProductDetailScreen() {
   const downloadLimit = Number(p?.downloadLimit ?? 5);
   const validityDays = Number(p?.validityDays ?? 365);
   const expiryText = useMemo(() => formatFullDateId(validityDays), [validityDays]);
-  const deliveryMode = String(p?.deliveryMode ?? "file");
+  const deliveryMode = String(p?.deliveryMode ?? "shared");
   const isUniqueStock = deliveryMode === "unique" || deliveryMode === "code";
   const isSupplier = typeof p?.supplierAvailable === "boolean";
   const supplierStock = typeof p?.supplierStock === "number" ? p.supplierStock : null;
+  const isOwnProduct = Boolean(p?.isOwnProduct);
+  const fileUnavailable = deliveryMode === "shared" && p?.hasActiveFile === false;
   const soldOut = isSupplier
     ? !p.supplierAvailable
-    : isUniqueStock && p?.stockCount != null && Number(p.stockCount) < 1;
-  const stockLabel = soldOut
-    ? isSupplier
-      ? "Belum bisa dipesan"
-      : "Stok habis"
-    : isSupplier
-      ? supplierStock !== null && supplierStock > 0
-        ? `${supplierStock} tersedia`
-        : "Tersedia untuk dipesan"
-      : isUniqueStock && p?.stockCount != null
-        ? `${Number(p.stockCount)} tersedia`
-        : "Tersedia";
+    : fileUnavailable || (isUniqueStock && p?.stockCount != null && Number(p.stockCount) < 1);
+  const cannotPurchase = soldOut || isOwnProduct;
+  const stockLabel = fileUnavailable
+    ? "Berkas belum tersedia"
+    : soldOut
+      ? isSupplier
+        ? "Belum bisa dipesan"
+        : "Stok habis"
+      : isSupplier
+        ? supplierStock !== null && supplierStock > 0
+          ? `${supplierStock} tersedia`
+          : "Tersedia untuk dipesan"
+        : isUniqueStock && p?.stockCount != null
+          ? `${Number(p.stockCount)} tersedia`
+          : "Tersedia";
 
   const reviews: Array<{
     id: string;
@@ -1060,7 +1065,7 @@ export default function ProductDetailScreen() {
             </Text>
           </View>
 
-          {!soldOut ? (
+          {!cannotPurchase ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Tambah ${p.name} ke keranjang`}
@@ -1075,7 +1080,7 @@ export default function ProductDetailScreen() {
           ) : null}
 
           <Pressable
-            disabled={soldOut}
+            disabled={cannotPurchase}
             onPress={() =>
               openQuickCheckout({
                 kind: "product",
@@ -1088,12 +1093,13 @@ export default function ProductDetailScreen() {
                 storeId: p.storeId,
                 storeName: p.storeName,
                 storeSlug: p.storeSlug,
+                initialVariantId: activeVariant?.id ?? null,
               })
             }
             style={[
               styles.buyNowBtn,
               {
-                backgroundColor: soldOut ? colors.muted : colors.primary,
+                backgroundColor: cannotPurchase ? colors.muted : colors.primary,
               },
             ]}
           >
@@ -1101,10 +1107,18 @@ export default function ProductDetailScreen() {
               style={{
                 fontFamily: FONTS.bodySemi,
                 fontSize: 14,
-                color: soldOut ? colors.mutedForeground : colors.primaryForeground,
+                color: cannotPurchase ? colors.mutedForeground : colors.primaryForeground,
               }}
             >
-              {soldOut ? (isSupplier ? "Belum bisa dipesan" : "Stok habis") : "Beli sekarang"}
+              {isOwnProduct
+                ? "Produk Toko Sendiri"
+                : fileUnavailable
+                  ? "Berkas belum tersedia"
+                  : soldOut
+                    ? isSupplier
+                      ? "Belum bisa dipesan"
+                      : "Stok habis"
+                    : "Beli sekarang"}
             </Text>
           </Pressable>
         </View>

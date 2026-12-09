@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import {
   Pressable,
   ScrollView,
@@ -83,6 +83,9 @@ export default function CartScreen() {
   const totalUnits = items.reduce((sum, it) => sum + it.quantity, 0);
   const canPayAllWithBalance = Boolean(userId) && totalAmount > 0 && balance >= totalAmount;
 
+  // Idempotency key stabil per item+qty agar retry jaringan tidak menciptakan order ganda
+  const itemIdemKeysRef = useRef<Record<string, string>>({});
+
   const checkoutAllMut = useMutation({
     mutationFn: async () => {
       if (!userId) {
@@ -93,6 +96,8 @@ export default function CartScreen() {
 
       let lastOrderId: string | null = null;
       let succeeded = 0;
+      let settledCount = 0;
+      let unpaidCreatedCount = 0;
       const failedNames: string[] = [];
       let lastError: unknown = null;
       const pillId = startActionPill(
@@ -100,8 +105,14 @@ export default function CartScreen() {
       );
 
       for (const item of items) {
+        const sig = `${item.key}::${item.quantity}`;
+        if (!itemIdemKeysRef.current[sig]) {
+          itemIdemKeysRef.current[sig] = `cart-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        }
+        const idempotencyKey = itemIdemKeysRef.current[sig]!;
+
+        let createdOrderId: string | null = null;
         try {
-          const idempotencyKey = `cart-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
           const created = (
             await apiRequest<{ order_id: string }>("/v1/orders/checkout", {
               method: "POST",
@@ -113,19 +124,36 @@ export default function CartScreen() {
               },
             })
           ).data;
-
-          lastOrderId = created.order_id;
-          if (canPayAllWithBalance) {
-            await apiRequest("/v1/orders/pay-credit", {
-              method: "POST",
-              body: { orderId: created.order_id },
-            });
-          }
-          removeItem(item.key);
-          succeeded += 1;
+          createdOrderId = created.order_id;
+          lastOrderId = createdOrderId;
         } catch (err) {
           failedNames.push(item.name);
           lastError = err;
+          continue;
+        }
+
+        // Order sudah tercipta di server: bersihkan dari keranjang dan kunci idempotency-nya
+        // agar pengguna tidak membuat order ganda pada retry berikutnya.
+        delete itemIdemKeysRef.current[sig];
+        removeItem(item.key);
+        succeeded += 1;
+
+        if (canPayAllWithBalance && createdOrderId) {
+          try {
+            const payRes = (
+              await apiRequest<{ settled?: boolean; amount_due?: number }>("/v1/orders/pay-credit", {
+                method: "POST",
+                body: { orderId: createdOrderId },
+              })
+            ).data;
+            const isSettled = Boolean(payRes?.settled) || Number(payRes?.amount_due ?? 1) === 0;
+            if (isSettled) settledCount += 1;
+            else unpaidCreatedCount += 1;
+          } catch {
+            unpaidCreatedCount += 1;
+          }
+        } else {
+          unpaidCreatedCount += 1;
         }
       }
 
@@ -133,25 +161,39 @@ export default function CartScreen() {
         failActionPill(pillId, toSafeUiErrorMessage(lastError));
         throw lastError;
       }
-      return { count: succeeded, totalAttempted: items.length, failedNames, lastOrderId, pillId };
+      return {
+        count: succeeded,
+        settledCount,
+        unpaidCreatedCount,
+        totalAttempted: items.length,
+        failedNames,
+        lastOrderId,
+        pillId,
+      };
     },
     onSuccess: (res) => {
       if (!res) return;
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+      const allSettled = res.settledCount === res.count && res.unpaidCreatedCount === 0;
       completeActionPill(
         res.pillId,
-        canPayAllWithBalance ? "Pembayaran berhasil" : `${res.count} pesanan dibuat`,
+        allSettled ? "Pembayaran berhasil" : `${res.count} pesanan dibuat`,
       );
       if (res.failedNames.length > 0) {
         appAlert(
           `${res.count} dari ${res.totalAttempted} item berhasil`,
           `Item berikut belum diproses dan tetap berada di keranjang: ${res.failedNames.join(", ")}.`,
         );
+      } else if (canPayAllWithBalance && res.unpaidCreatedCount > 0) {
+        appAlert(
+          "Sebagian pesanan menunggu pembayaran",
+          `${res.settledCount} pesanan lunas dengan Saldo MyPay dan ${res.unpaidCreatedCount} pesanan menunggu pelunasan di menu Pesanan.`,
+        );
       }
       if (res.count === 1 && res.lastOrderId && res.failedNames.length === 0) {
         router.replace(
-          canPayAllWithBalance
+          allSettled
             ? (`/order/${res.lastOrderId}?justPaid=1` as never)
             : (`/order/${res.lastOrderId}?autostartQris=1` as never),
         );

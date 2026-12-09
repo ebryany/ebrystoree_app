@@ -346,55 +346,72 @@ export function catalogRoutes() {
     const { data: product, error } = await anonSb
       .from("digital_products")
       .select(
-        "id, slug, name, short_description, description, usage_notes, download_limit, validity_days, price, discount_price, thumbnail_url, delivery_mode, code_kind, reseller_catalog_id, available_stock, sold_count, store_id, stores(id, name, slug, logo_url, created_at), categories(name, slug), product_variants(id, name, price, discount_price, sort_order)",
+        "id, slug, name, short_description, description, usage_notes, download_limit, validity_days, price, discount_price, thumbnail_url, delivery_mode, code_kind, reseller_catalog_id, available_stock, sold_count, store_id, stores(id, name, slug, logo_url, created_at, owner_id), categories(name, slug), product_variants(id, name, price, discount_price, sort_order, is_active)",
       )
       .eq("slug", slug)
       .eq("status", "published")
+      .eq("moderation_status", "approved")
       .is("deleted_at", null)
       .maybeSingle();
 
     if (error || !product) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
 
     const storeId = (product.store_id as string | null) ?? null;
-    const [reviewsRes, likesCountRes, likedByMeRes, storeRatingRes, storeProdsRes, supplierRes] =
-      await Promise.all([
-        anonSb
-          .from("product_reviews")
-          .select("id, rating, body, reviewer_name, created_at")
-          .eq("product_id", product.id)
-          .eq("is_visible", true)
-          .order("created_at", { ascending: false })
-          .limit(15),
-        reader
-          .from("product_likes")
-          .select("product_id", { count: "exact", head: true })
-          .eq("product_id", product.id),
-        viewerId
-          ? viewerSb
-              .from("product_likes")
-              .select("product_id")
-              .eq("user_id", viewerId)
-              .eq("product_id", product.id)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-        storeId
-          ? anonSb.rpc("store_rating_summary", { _store_id: storeId })
-          : Promise.resolve({ data: null }),
-        storeId
-          ? anonSb
-              .from("digital_products")
-              .select(PRODUCT_CARD_SELECT)
-              .eq("store_id", storeId)
-              .eq("status", "published")
-              .eq("moderation_status", "approved")
-              .is("deleted_at", null)
-              .order("created_at", { ascending: false })
-              .limit(25)
-          : Promise.resolve({ data: [] }),
-        product.delivery_mode === "code"
-          ? resolveSupplierAvailability(anonSb, String(product.id), slug, true)
-          : Promise.resolve({ supplierAvailable: null, supplierStock: null }),
-      ]);
+    const deliveryMode = String(product.delivery_mode ?? "shared");
+    const [
+      reviewsRes,
+      likesCountRes,
+      likedByMeRes,
+      storeRatingRes,
+      storeProdsRes,
+      supplierRes,
+      sharedFileCountRes,
+    ] = await Promise.all([
+      anonSb
+        .from("product_reviews")
+        .select("id, rating, body, reviewer_name, created_at")
+        .eq("product_id", product.id)
+        .eq("is_visible", true)
+        .order("created_at", { ascending: false })
+        .limit(15),
+      reader
+        .from("product_likes")
+        .select("product_id", { count: "exact", head: true })
+        .eq("product_id", product.id),
+      viewerId
+        ? viewerSb
+            .from("product_likes")
+            .select("product_id")
+            .eq("user_id", viewerId)
+            .eq("product_id", product.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      storeId
+        ? anonSb.rpc("store_rating_summary", { _store_id: storeId })
+        : Promise.resolve({ data: null }),
+      storeId
+        ? anonSb
+            .from("digital_products")
+            .select(PRODUCT_CARD_SELECT)
+            .eq("store_id", storeId)
+            .eq("status", "published")
+            .eq("moderation_status", "approved")
+            .is("deleted_at", null)
+            .order("created_at", { ascending: false })
+            .limit(25)
+        : Promise.resolve({ data: [] }),
+      deliveryMode === "code"
+        ? resolveSupplierAvailability(anonSb, String(product.id), slug, true)
+        : Promise.resolve({ supplierAvailable: null, supplierStock: null }),
+      deliveryMode === "shared"
+        ? reader
+            .from("digital_product_files")
+            .select("id", { count: "exact", head: true })
+            .eq("product_id", product.id)
+            .eq("is_active", true)
+            .is("assigned_entitlement_id", null)
+        : Promise.resolve({ count: null, error: null }),
+    ]);
 
     const reviewList = (reviewsRes.data ?? []) as any[];
     const ratingAvg =
@@ -411,6 +428,7 @@ export function catalogRoutes() {
       slug?: string;
       logo_url?: string | null;
       created_at?: string | null;
+      owner_id?: string | null;
     }>(product.stores);
     const catRel = unwrapRelation<{ name?: string | null; slug?: string | null }>(product.categories);
 
@@ -426,8 +444,9 @@ export function catalogRoutes() {
       ? ((product as any).product_variants as any[])
       : [];
     const variants: ProductVariantDTO[] =
-      (product.delivery_mode ?? "shared") === "shared"
+      deliveryMode === "shared"
         ? rawVariants
+            .filter((v) => v.is_active !== false)
             .map((v) => ({
               id: String(v.id),
               name: String(v.name),
@@ -437,6 +456,14 @@ export function catalogRoutes() {
             }))
             .sort((a, b) => a.sortOrder - b.sortOrder)
         : [];
+
+    const hasActiveFile =
+      deliveryMode !== "shared"
+        ? true
+        : (sharedFileCountRes as any)?.error
+          ? true
+          : Number((sharedFileCountRes as any)?.count ?? 0) > 0;
+    const isOwnProduct = Boolean(viewerId && storeRel?.owner_id && String(storeRel.owner_id) === viewerId);
 
     const baseProductCard = applySupplierStockToCard(
       mapProductCard({ ...product, rating_avg: ratingAvg }),
@@ -456,6 +483,8 @@ export function catalogRoutes() {
       storeId,
       storeLogoUrl: resolvePublicMediaUrl(storeRel?.logo_url),
       storeJoinedAt: storeRel?.created_at ? String(storeRel.created_at) : null,
+      isOwnProduct,
+      hasActiveFile,
       sellerStats: storeId
         ? {
             ratingAverage: Number(sr.average_rating ?? sr.avg_rating ?? sr.average ?? 0),
@@ -469,8 +498,7 @@ export function catalogRoutes() {
       likedByMe: Boolean((likedByMeRes as any)?.data),
       variants,
       relatedProducts,
-      maxQty:
-        product.delivery_mode === "code" || product.delivery_mode === "unique" ? 1 : 20,
+      maxQty: deliveryMode === "code" || deliveryMode === "unique" ? 1 : 10,
       reviews: reviewList.map((r) => ({
         id: String(r.id),
         rating: Number(r.rating ?? 5),

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -164,18 +164,33 @@ function QuickCheckoutBody({
 
   const paymentMethodsQ = useQuery({
     queryKey: ["payment-methods"],
-    queryFn: async () => (await apiRequest<{ qris: boolean; manual: boolean }>("/v1/payments/methods")).data,
+    queryFn: async () =>
+      (
+        await apiRequest<{
+          qris: boolean;
+          digitalpedia?: boolean;
+          sennpayy?: boolean;
+          manual: boolean;
+        }>("/v1/payments/methods")
+      ).data,
     enabled: Boolean(userId),
   });
   const qrisAvailable = paymentMethodsQ.data?.qris ?? true;
+  const minQrisRemainder = paymentMethodsQ.data?.manual
+    ? 0
+    : paymentMethodsQ.data?.digitalpedia !== false
+      ? 500
+      : paymentMethodsQ.data?.sennpayy
+        ? 1000
+        : 0;
 
   const productQ = useQuery({
-    queryKey: ["quick-checkout-product", isProduct ? target.slug : ""],
+    queryKey: ["quick-checkout-product", isProduct ? target.slug : "", userId],
     queryFn: async () =>
       (
         await apiRequest<any>(
           `/v1/catalog/products/${encodeURIComponent(isProduct ? target.slug : "")}`,
-          { auth: false },
+          { auth: Boolean(userId) },
         )
       ).data,
     enabled: isProduct && Boolean(target.slug),
@@ -211,15 +226,21 @@ function QuickCheckoutBody({
     [variants, selectedVariantId],
   );
 
-  const deliveryMode = String(productQ.data?.deliveryMode ?? "file");
+  const deliveryMode = String(productQ.data?.deliveryMode ?? "shared");
   const isUniqueStock = deliveryMode === "code" || deliveryMode === "unique";
   const isSupplier = typeof productQ.data?.supplierAvailable === "boolean";
+  const isOwnProduct = Boolean(isProduct && productQ.data?.isOwnProduct);
+  const fileUnavailable = Boolean(
+    isProduct && deliveryMode === "shared" && productQ.data?.hasActiveFile === false,
+  );
   const productSoldOut =
     isProduct &&
     Boolean(productQ.data) &&
-    (isSupplier
-      ? !productQ.data.supplierAvailable
-      : isUniqueStock && productQ.data.stockCount != null && Number(productQ.data.stockCount) < 1);
+    (fileUnavailable ||
+      (isSupplier
+        ? !productQ.data.supplierAvailable
+        : isUniqueStock && productQ.data.stockCount != null && Number(productQ.data.stockCount) < 1));
+  const cannotCheckout = productSoldOut || isOwnProduct;
   const maxQty = isUniqueStock ? 1 : 10;
 
   useEffect(() => {
@@ -237,10 +258,29 @@ function QuickCheckoutBody({
     ? unitPricing.effectivePrice * quantity
     : Number(serviceQuoteQ.data?.total ?? serviceQ.data?.price ?? target.price);
 
-  const creditWillApply = Boolean(userId) && useCredit && balance > 0;
-  const estimatedCreditUsed = creditWillApply ? Math.min(balance, estimatedTotal) : 0;
+  const maxUsableCredit = useMemo(() => {
+    if (balance <= 0 || estimatedTotal <= 0) return 0;
+    if (balance >= estimatedTotal) return estimatedTotal;
+    if (minQrisRemainder > 0) {
+      const rawRem = estimatedTotal - balance;
+      if (rawRem > 0 && rawRem < minQrisRemainder) {
+        return Math.max(0, estimatedTotal - minQrisRemainder);
+      }
+    }
+    return Math.min(balance, estimatedTotal);
+  }, [balance, estimatedTotal, minQrisRemainder]);
+
+  const canUseCreditHere = Boolean(userId) && maxUsableCredit > 0;
+  const creditWillApply = canUseCreditHere && useCredit;
+  const estimatedCreditUsed = creditWillApply ? maxUsableCredit : 0;
   const estimatedRemaining = Math.max(0, estimatedTotal - estimatedCreditUsed);
   const creditCoversAll = creditWillApply && estimatedRemaining === 0 && estimatedTotal > 0;
+
+  // Idempotency key stabil per konfigurasi checkout agar retry jaringan tidak menciptakan order ganda
+  const idempotencyKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+  }, [target.kind, target.id, activeVariant?.id, quantity, buyerNote, requirements]);
 
   const checkoutMut = useMutation({
     mutationFn: async () => {
@@ -250,7 +290,10 @@ function QuickCheckoutBody({
         return null;
       }
 
-      const idempotencyKey = `qco-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = `qco-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+      }
+      const idempotencyKey = idempotencyKeyRef.current;
       const pillId = startActionPill(
         creditCoversAll ? "Memproses pembayaran Saldo MyPay..." : "Membuat pesanan...",
       );
@@ -275,15 +318,20 @@ function QuickCheckoutBody({
 
           let settled = false;
           if (creditWillApply) {
+            const payBody =
+              !creditCoversAll && estimatedCreditUsed < balance
+                ? { orderId: created.order_id, maxCredit: estimatedCreditUsed }
+                : { orderId: created.order_id };
             const payRes = (
               await apiRequest<{ settled?: boolean; amount_due?: number }>("/v1/orders/pay-credit", {
                 method: "POST",
-                body: { orderId: created.order_id },
+                body: payBody,
               })
             ).data;
             settled = Boolean(payRes?.settled) || Number(payRes?.amount_due ?? 1) === 0;
           }
 
+          idempotencyKeyRef.current = null;
           return { kind: "product" as const, orderId: created.order_id, settled, pillId };
         }
 
@@ -315,14 +363,19 @@ function QuickCheckoutBody({
 
         let settled = false;
         if (creditWillApply) {
+          const payBody =
+            !creditCoversAll && estimatedCreditUsed < balance
+              ? { orderId: createdSvc.order_id, maxCredit: estimatedCreditUsed }
+              : { orderId: createdSvc.order_id };
           const payRes = (
             await apiRequest<{ settled?: boolean; amount_due?: number }>("/v1/orders/pay-credit", {
               method: "POST",
-              body: { orderId: createdSvc.order_id },
+              body: payBody,
             })
           ).data;
           settled = Boolean(payRes?.settled) || Number(payRes?.amount_due ?? 1) === 0;
         }
+        idempotencyKeyRef.current = null;
         return { kind: "service" as const, orderId: createdSvc.order_id, settled, pillId };
       } catch (err) {
         failActionPill(pillId, toSafeUiErrorMessage(err));
@@ -671,14 +724,16 @@ function QuickCheckoutBody({
                 </Text>
                 <Text style={[styles.walletSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
                   Tersedia {formatIDR(balance)}
-                  {balance > 0 && creditWillApply
+                  {canUseCreditHere && creditWillApply
                     ? creditCoversAll
                       ? " · melunasi penuh"
                       : ` · potong ${formatIDR(estimatedCreditUsed)}`
-                    : ""}
+                    : balance > 0 && !canUseCreditHere
+                      ? ` · sisa QRIS min. ${formatIDR(minQrisRemainder)}`
+                      : ""}
                 </Text>
               </View>
-              {balance > 0 ? (
+              {canUseCreditHere ? (
                 <Switch
                   value={useCredit}
                   onValueChange={(v) => {
@@ -752,14 +807,14 @@ function QuickCheckoutBody({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Tambah ke keranjang"
-              disabled={productSoldOut}
+              disabled={cannotCheckout}
               onPress={handleAddToCart}
               style={[
                 styles.cartBtn,
                 {
                   backgroundColor: colors.surface,
                   borderColor: colors.border,
-                  opacity: productSoldOut ? 0.45 : 1,
+                  opacity: cannotCheckout ? 0.45 : 1,
                 },
               ]}
             >
@@ -769,13 +824,13 @@ function QuickCheckoutBody({
 
           <Pressable
             accessibilityRole="button"
-            disabled={productSoldOut || checkoutMut.isPending}
+            disabled={cannotCheckout || checkoutMut.isPending}
             onPress={() => checkoutMut.mutate()}
             style={({ pressed }) => [
               styles.primaryBtn,
               {
                 backgroundColor: colors.primary,
-                opacity: productSoldOut || checkoutMut.isPending ? 0.45 : pressed ? 0.88 : 1,
+                opacity: cannotCheckout || checkoutMut.isPending ? 0.45 : pressed ? 0.88 : 1,
               },
             ]}
           >
@@ -783,7 +838,7 @@ function QuickCheckoutBody({
               <ActivityIndicator size="small" color={colors.primaryForeground} />
             ) : (
               <>
-                {!productSoldOut && userId ? (
+                {!cannotCheckout && userId ? (
                   creditCoversAll ? (
                     <Wallet size={16} color={colors.primaryForeground} />
                   ) : (
@@ -791,15 +846,19 @@ function QuickCheckoutBody({
                   )
                 ) : null}
                 <Text style={[styles.primaryBtnText, { color: colors.primaryForeground }]}>
-                  {productSoldOut
-                    ? isSupplier
-                      ? "Belum bisa dipesan"
-                      : "Stok habis"
-                    : !userId
-                      ? "Masuk & Checkout"
-                      : creditCoversAll
-                        ? `Bayar Instan · ${formatIDR(estimatedTotal)}`
-                        : `Lanjut Pembayaran · ${formatIDR(estimatedRemaining)}`}
+                  {isOwnProduct
+                    ? "Produk Toko Sendiri"
+                    : fileUnavailable
+                      ? "Berkas belum tersedia"
+                      : productSoldOut
+                        ? isSupplier
+                          ? "Belum bisa dipesan"
+                          : "Stok habis"
+                        : !userId
+                          ? "Masuk & Checkout"
+                          : creditCoversAll
+                            ? `Bayar Instan · ${formatIDR(estimatedTotal)}`
+                            : `Lanjut Pembayaran · ${formatIDR(estimatedRemaining)}`}
                 </Text>
               </>
             )}

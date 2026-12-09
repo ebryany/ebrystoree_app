@@ -17,16 +17,19 @@ import {
   type OrderSummaryDTO,
 } from "@ebrystore/shared";
 import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { decryptSettingSecret } from "../lib/crypto.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import { resolveSupplierAvailability } from "../lib/supplier-stock.js";
 import {
   cancelActiveGatewayQr,
+  DIGITALPEDIA_MIN_AMOUNT,
   loadDigitalpediaConfig,
   loadFeatureFlags,
   loadManualAccount,
   loadSennpayyConfig,
   runPostSettlementHooks,
+  SENNPAYY_MIN_AMOUNT,
 } from "../lib/payment-gateways.js";
 
 function extractFirstServiceThumb(media: unknown): string | null {
@@ -141,18 +144,21 @@ export function orderRoutes() {
 
     const { data: prod } = await sb
       .from("digital_products")
-      .select("id, slug, delivery_mode, status")
+      .select("id, slug, delivery_mode, status, moderation_status, deleted_at")
       .eq("id", body.data.productId)
       .maybeSingle();
 
-    if (!prod || prod.status !== "published") {
+    if (
+      !prod ||
+      prod.status !== "published" ||
+      (prod.moderation_status != null && prod.moderation_status !== "approved") ||
+      prod.deleted_at != null
+    ) {
       return fail(c, "PRODUCT_UNAVAILABLE", "Produk tidak tersedia saat ini.", 404);
     }
 
-    if (
-      (prod.delivery_mode === "code" || prod.delivery_mode === "unique") &&
-      body.data.quantity > 1
-    ) {
+    const deliveryMode = String(prod.delivery_mode ?? "shared");
+    if ((deliveryMode === "code" || deliveryMode === "unique") && body.data.quantity > 1) {
       return fail(
         c,
         "MAX_QTY_EXCEEDED",
@@ -161,7 +167,21 @@ export function orderRoutes() {
       );
     }
 
-    if (prod.delivery_mode === "code") {
+    if (deliveryMode === "shared") {
+      const fileReader = admin ?? anonSb;
+      const { count: activeFileCount, error: fileErr } = await fileReader
+        .from("digital_product_files")
+        .select("id", { count: "exact", head: true })
+        .eq("product_id", prod.id)
+        .eq("is_active", true)
+        .is("assigned_entitlement_id", null);
+
+      if (!fileErr && activeFileCount !== null && activeFileCount < 1) {
+        return fail(c, "FILE_UNAVAILABLE", "FILE_UNAVAILABLE", 400);
+      }
+    }
+
+    if (deliveryMode === "code") {
       await resolveSupplierAvailability(
         anonSb,
         String(prod.id),
@@ -196,22 +216,65 @@ export function orderRoutes() {
     const admin = c.get("supabaseFactory").admin();
     const userId = c.get("userId");
 
-    const { data: prevPay } = await sb
-      .from("payments")
-      .select("provider, qr_reference, external_transaction_id")
-      .eq("order_id", body.data.orderId)
-      .eq("user_id", userId)
-      .in("status", ["waiting_payment", "pending", "rejected"])
-      .maybeSingle();
+    const [{ data: prevPay }, { data: targetOrder }, balRes, dpCfg, spCfg, manualAccount] =
+      await Promise.all([
+        sb
+          .from("payments")
+          .select("provider, qr_reference, external_transaction_id")
+          .eq("order_id", body.data.orderId)
+          .eq("user_id", userId)
+          .in("status", ["waiting_payment", "pending", "rejected"])
+          .maybeSingle(),
+        sb
+          .from("orders")
+          .select("id, status, total, credit_used, amount_due")
+          .eq("id", body.data.orderId)
+          .eq("user_id", userId)
+          .maybeSingle(),
+        sb.rpc("get_my_credit_balance"),
+        loadDigitalpediaConfig(admin),
+        loadSennpayyConfig(admin),
+        loadManualAccount(admin),
+      ]);
 
-    const rpcArgs: Record<string, unknown> = {
-      _order_id: body.data.orderId,
-    };
-    if (body.data.maxCredit !== undefined) {
-      rpcArgs._max_credit = body.data.maxCredit;
+    // Cegah split-payment meninggalkan sisa tagihan < minimal QRIS (mis. Rp 300) saat transfer manual nonaktif.
+    let effectiveMaxCredit: number | null =
+      body.data.maxCredit !== undefined ? body.data.maxCredit : null;
+    const minRemainder = manualAccount.active
+      ? 0
+      : dpCfg?.enabled
+        ? DIGITALPEDIA_MIN_AMOUNT
+        : spCfg?.enabled
+          ? SENNPAYY_MIN_AMOUNT
+          : 0;
+
+    if (
+      minRemainder > 0 &&
+      targetOrder &&
+      targetOrder.status === "awaiting_payment" &&
+      Number(targetOrder.credit_used ?? 0) === 0
+    ) {
+      const orderTotal = Number(targetOrder.total ?? 0);
+      const balance = Math.max(0, Number(balRes?.data ?? 0));
+      if (orderTotal > 0 && balance > 0) {
+        const intendedUse = Math.min(effectiveMaxCredit ?? balance, balance, orderTotal);
+        const remainder = orderTotal - intendedUse;
+        if (remainder > 0 && remainder < minRemainder) {
+          const cappedCredit = orderTotal - minRemainder;
+          if (cappedCredit <= 0) {
+            return fail(c, "MIN_QRIS_REMAINDER", "MIN_QRIS_REMAINDER", 400);
+          }
+          effectiveMaxCredit = cappedCredit;
+        }
+      }
     }
 
-    const { data, error } = await sb.rpc("apply_credit_to_order", rpcArgs);
+    // Penting: public.apply_credit_to_order(_order_id, _max_credit) tidak memiliki DEFAULT NULL di Postgres,
+    // sehingga parameter `_max_credit` WAJIB selalu dikirim secara eksplisit (termasuk `null`).
+    const { data, error } = await sb.rpc("apply_credit_to_order", {
+      _order_id: body.data.orderId,
+      _max_credit: effectiveMaxCredit,
+    });
     if (error) return fail(c, "CREDIT_PAYMENT_FAILED", error, 400, "Pembayaran saldo belum berhasil.");
 
     const applied = (data ?? {}) as {
@@ -805,9 +868,35 @@ export function orderRoutes() {
     if (!uuidSchema.safeParse(id).success) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
 
     const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
+    const userId = c.get("userId");
+
     const { data: result, error } = await sb.rpc("get_my_stock_code", {
       _entitlement_id: id,
     });
+
+    // Paritas 1:1 dengan Web (`getMyStockCode`):
+    // Jika produk berasal dari supplier/reseller LHIE, kredensial tersimpan terenkripsi di `lhie_private.jobs`.
+    // Guard `REFUND_ACTIVE`, `REVOKED`, `EXPIRED`, `NOT_FOUND` sudah ditegakkan lebih dulu oleh `get_my_stock_code`.
+    const errMsg = error?.message ?? "";
+    if (
+      admin &&
+      (errMsg.includes("DELIVERY_NOT_READY") || errMsg.includes("INVALID_STATE"))
+    ) {
+      const { data: encrypted, error: lhieErr } = await admin.rpc("read_lhie_delivery", {
+        _buyer_id: userId,
+        _entitlement_id: id,
+      });
+      if (!lhieErr && typeof encrypted === "string" && encrypted.length > 0) {
+        const decrypted = decryptSettingSecret(encrypted);
+        if (decrypted) {
+          c.header("Cache-Control", "private, no-store");
+          return ok(c, { code: decrypted });
+        }
+        console.error("[mobile-api:orders] dekripsi kredensial LHIE gagal untuk entitlement:", id);
+      }
+    }
+
     if (error || !result) return fail(c, "CODE_UNAVAILABLE", error ?? "NOT_FOUND", 400);
 
     c.header("Cache-Control", "private, no-store");

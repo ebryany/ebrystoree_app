@@ -110,6 +110,10 @@ const RPC_ERROR_MAP: Record<string, string> = {
   VARIANT_UNSUPPORTED: "Variasi tidak didukung untuk tipe produk ini.",
   STORE_SUSPENDED: "Toko penjual sedang ditangguhkan. Pesanan belum dapat diproses saat ini.",
   STORE_INACTIVE: "Toko sedang tidak aktif.",
+  SELF_PURCHASE_DENIED: "Anda tidak dapat membeli produk atau layanan milik toko sendiri.",
+  INVALID_IDEMPOTENCY_KEY: "Permintaan checkout tidak valid. Muat ulang lalu coba lagi.",
+  MIN_QRIS_REMAINDER:
+    "Sisa tagihan setelah potongan saldo kurang dari minimal pembayaran QRIS (Rp 500). Isi saldo atau bayar penuh via QRIS.",
   ORDER_BELOW_MINIMUM: "Nominal pesanan belum mencapai batas minimum transaksi.",
   SERVICE_UNAVAILABLE: "Layanan tidak tersedia atau sudah tidak diterbitkan.",
   PACKAGE_UNAVAILABLE: "Paket layanan sudah tidak tersedia.",

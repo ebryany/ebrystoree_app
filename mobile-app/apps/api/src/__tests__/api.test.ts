@@ -31,10 +31,16 @@ import {
 } from "../lib/payment-gateways.js";
 import type { SupabaseFactory } from "../lib/supabase.js";
 
-function createChain(result: { data?: unknown; error?: { message: string } | null; count?: number | null }) {
+function createChain(
+  result: { data?: unknown; error?: { message: string; code?: string } | null; count?: number | null },
+  onInsert?: (row: unknown) => void,
+) {
   const chain: any = {
     select: () => chain,
-    insert: () => chain,
+    insert: (row: unknown) => {
+      onInsert?.(row);
+      return chain;
+    },
     update: () => chain,
     upsert: () => chain,
     delete: () => chain,
@@ -63,12 +69,16 @@ function createChain(result: { data?: unknown; error?: { message: string } | nul
 
 function makeFactory(overrides?: {
   user?: { id: string; email: string | null } | null;
-  fromMap?: Record<string, { data?: unknown; error?: { message: string } | null; count?: number | null }>;
+  fromMap?: Record<string, { data?: unknown; error?: { message: string; code?: string } | null; count?: number | null }>;
   rpcMap?: Record<string, { data?: unknown; error?: { message: string } | null }>;
   rpcSpy?: (name: string, args?: Record<string, unknown>) => void;
+  insertSpy?: (table: string, row: unknown) => void;
 }): SupabaseFactory {
   const db: any = {
-    from: (table: string) => createChain(overrides?.fromMap?.[table] ?? { data: null, error: null }),
+    from: (table: string) =>
+      createChain(overrides?.fromMap?.[table] ?? { data: null, error: null }, (row) =>
+        overrides?.insertSpy?.(table, row),
+      ),
     rpc: (name: string, args?: Record<string, unknown>) => {
       overrides?.rpcSpy?.(name, args);
       return Promise.resolve(overrides?.rpcMap?.[name] ?? { data: null, error: null });
@@ -482,7 +492,14 @@ describe("@ebrystore/api security & business logic contracts", () => {
       const checkJson = await checkRes.json();
       expect(checkJson.data.status).toBe("paid");
       const settleCall = rpcCalls.find((c) => c.name === "settle_gateway_payment");
-      expect(settleCall?.args?._paid_amount).toBe(50000);
+      expect(settleCall?.args).toEqual({
+        _payment_id: paymentId,
+        _provider: "digitalpedia",
+        _provider_ref: "dp-unique-check-1",
+        _paid_amount: 50000,
+        _method: "qris",
+      });
+      expect(settleCall?.args).not.toHaveProperty("_external_id");
     } finally {
       clearPaymentGatewayCache();
       fetchSpy.mockRestore();
@@ -1541,7 +1558,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect((await replayRes.json()).error.code).toBe("OTP_ALREADY_USED");
   });
 
-  it("records non-PII native Google client diagnostics and exposes v1.4.1 versioned APK config", async () => {
+  it("records non-PII native Google client diagnostics and exposes v1.4.2 versioned APK config", async () => {
     clearSocIpBlockCache();
     const rpcEvents: Array<{ name: string; args: unknown }> = [];
     const app = createApp({
@@ -1557,7 +1574,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
       body: JSON.stringify({
         code: "GMS_16_CM_REJECTED",
         engine: "bridge",
-        appVersion: "1.4.1",
+        appVersion: "1.4.2",
         platform: "android",
       }),
     });
@@ -1575,7 +1592,347 @@ describe("@ebrystore/api security & business logic contracts", () => {
     const cfgRes = await app.request("/v1/app/config");
     expect(cfgRes.status).toBe(200);
     const cfg = (await cfgRes.json()).data;
-    expect(cfg.latestVersion).toBe("1.4.1");
-    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.1-arm64.apk");
+    expect(cfg.latestVersion).toBe("1.4.2");
+    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.2-arm64.apk");
+  });
+
+  it("enforces exact RPC contract on apply_credit_to_order (_max_credit always sent) and caps partial credit to keep valid QRIS remainder", async () => {
+    clearPaymentGatewayCache();
+    const orderId = "550e8400-e29b-41d4-a716-446655440091";
+    const rpcCalls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+    const prevKey = process.env.DIGITALPEDIA_API_KEY;
+    process.env.DIGITALPEDIA_API_KEY = "test-dp-key";
+
+    try {
+      // Case 1: Saldo mencukupi penuh (Rp 5.000 untuk order Rp 1.000) -> wajib kirim `_max_credit: null` eksplisit
+      const appFull = createApp({
+        supabaseFactory: makeFactory({
+          fromMap: {
+            orders: {
+              data: { id: orderId, status: "awaiting_payment", total: 1000, credit_used: 0, amount_due: 1000 },
+            },
+            payments: { data: null },
+            system_settings: { data: [] },
+          },
+          rpcMap: {
+            get_my_credit_balance: { data: 5000 },
+            apply_credit_to_order: { data: { credit_used: 1000, amount_due: 0, duplicate: false, settled: true } },
+          },
+          rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+        }),
+      });
+
+      const fullRes = await appFull.request("/v1/orders/pay-credit", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer valid-jwt-token-0123456789",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ orderId }),
+      });
+      expect(fullRes.status).toBe(200);
+      const fullCall = rpcCalls.find((c) => c.name === "apply_credit_to_order");
+      expect(fullCall?.args).toEqual({ _order_id: orderId, _max_credit: null });
+      expect(Object.prototype.hasOwnProperty.call(fullCall?.args, "_max_credit")).toBe(true);
+
+      // Case 2: Split payment Rp 700 pada order Rp 1.000 saat manual nonaktif -> cap `_max_credit` ke Rp 500 agar sisa QRIS >= Rp 500
+      rpcCalls.length = 0;
+      const appSplit = createApp({
+        supabaseFactory: makeFactory({
+          fromMap: {
+            orders: {
+              data: { id: orderId, status: "awaiting_payment", total: 1000, credit_used: 0, amount_due: 1000 },
+            },
+            payments: { data: null },
+            system_settings: { data: [] },
+          },
+          rpcMap: {
+            get_my_credit_balance: { data: 700 },
+            apply_credit_to_order: { data: { credit_used: 500, amount_due: 500, duplicate: false, settled: false } },
+          },
+          rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+        }),
+      });
+
+      const splitRes = await appSplit.request("/v1/orders/pay-credit", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer valid-jwt-token-0123456789",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ orderId }),
+      });
+      expect(splitRes.status).toBe(200);
+      const splitCall = rpcCalls.find((c) => c.name === "apply_credit_to_order");
+      expect(splitCall?.args).toEqual({ _order_id: orderId, _max_credit: 500 });
+
+      // Case 3: Order Rp 500 dengan saldo parsial Rp 200 -> tidak bisa displit di bawah min QRIS Rp 500 -> tolak 400 MIN_QRIS_REMAINDER
+      rpcCalls.length = 0;
+      const appTrap = createApp({
+        supabaseFactory: makeFactory({
+          fromMap: {
+            orders: {
+              data: { id: orderId, status: "awaiting_payment", total: 500, credit_used: 0, amount_due: 500 },
+            },
+            payments: { data: null },
+            system_settings: { data: [] },
+          },
+          rpcMap: {
+            get_my_credit_balance: { data: 200 },
+          },
+          rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+        }),
+      });
+
+      const trapRes = await appTrap.request("/v1/orders/pay-credit", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer valid-jwt-token-0123456789",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ orderId }),
+      });
+      expect(trapRes.status).toBe(400);
+      expect((await trapRes.json()).error.code).toBe("MIN_QRIS_REMAINDER");
+      expect(rpcCalls.some((c) => c.name === "apply_credit_to_order")).toBe(false);
+    } finally {
+      clearPaymentGatewayCache();
+      if (prevKey === undefined) delete process.env.DIGITALPEDIA_API_KEY;
+      else process.env.DIGITALPEDIA_API_KEY = prevKey;
+    }
+  });
+
+  it("decrypts LHIE reseller delivery codes via read_lhie_delivery fallback while preserving REFUND_ACTIVE fail-closed lock", async () => {
+    const entId = "550e8400-e29b-41d4-a716-446655440092";
+    const prevServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const prevEncKey = process.env.SETTINGS_ENCRYPTION_KEY;
+    delete process.env.SETTINGS_ENCRYPTION_KEY;
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "unit-test-service-role-key-secret";
+
+    try {
+      // Enkripsi payload identik dengan `src/lib/crypto.server.ts`
+      const key = crypto
+        .createHash("sha256")
+        .update(`ebrystore:settings:v1:${process.env.SUPABASE_SERVICE_ROLE_KEY}`)
+        .digest();
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+      const plainCode = "hotmail-user@outlook.com:SecretPass123!";
+      const ciphertext = Buffer.concat([cipher.update(plainCode, "utf8"), cipher.final()]);
+      const tag = cipher.getAuthTag();
+      const encrypted = `v1:${iv.toString("base64")}:${tag.toString("base64")}:${ciphertext.toString("base64")}`;
+
+      const rpcCalls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+      const appLhie = createApp({
+        supabaseFactory: makeFactory({
+          user: { id: "buyer-lhie-1", email: "b@ebry.id" },
+          rpcMap: {
+            get_my_stock_code: { data: null, error: { message: "DELIVERY_NOT_READY" } },
+            read_lhie_delivery: { data: encrypted, error: null },
+          },
+          rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+        }),
+      });
+
+      const okRes = await appLhie.request(`/v1/orders/entitlements/${entId}/code`, {
+        method: "POST",
+        headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+      });
+      expect(okRes.status).toBe(200);
+      expect(okRes.headers.get("Cache-Control")).toBe("private, no-store");
+      expect((await okRes.json()).data.code).toBe(plainCode);
+      expect(rpcCalls.find((c) => c.name === "read_lhie_delivery")?.args).toEqual({
+        _buyer_id: "buyer-lhie-1",
+        _entitlement_id: entId,
+      });
+
+      // Security regression: REFUND_ACTIVE MUST NEVER fall back to read_lhie_delivery
+      rpcCalls.length = 0;
+      const appRefundLocked = createApp({
+        supabaseFactory: makeFactory({
+          user: { id: "buyer-lhie-1", email: "b@ebry.id" },
+          rpcMap: {
+            get_my_stock_code: { data: null, error: { message: "REFUND_ACTIVE" } },
+            read_lhie_delivery: { data: encrypted, error: null },
+          },
+          rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+        }),
+      });
+
+      const lockedRes = await appRefundLocked.request(`/v1/orders/entitlements/${entId}/code`, {
+        method: "POST",
+        headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+      });
+      expect(lockedRes.status).toBe(400);
+      expect(rpcCalls.some((c) => c.name === "read_lhie_delivery")).toBe(false);
+    } finally {
+      if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
+      if (prevEncKey === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY;
+      else process.env.SETTINGS_ENCRYPTION_KEY = prevEncKey;
+    }
+  });
+
+  it("writes valid live DB columns to payment_events (never fictitious payload column) on QRIS issue & settle", async () => {
+    clearPaymentGatewayCache();
+    const orderId = "550e8400-e29b-41d4-a716-446655440093";
+    const paymentId = "550e8400-e29b-41d4-a716-446655440094";
+    const inserts: Array<{ table: string; row: Record<string, unknown> }> = [];
+    const prevKey = process.env.DIGITALPEDIA_API_KEY;
+    process.env.DIGITALPEDIA_API_KEY = "test-dp-key";
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          deposit: {
+            id: "DP-NEW-999",
+            amount: 1000,
+            fee: 400,
+            total_payment: 1523,
+            qr_image: "https://pay.digitalpedia.id/qr/DP-NEW-999.png",
+            status: "pending",
+            expired_at: new Date(Date.now() + 900_000).toISOString(),
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    try {
+      const app = createApp({
+        supabaseFactory: makeFactory({
+          fromMap: {
+            orders: {
+              data: {
+                id: orderId,
+                order_number: "EBS-TEST-001",
+                status: "awaiting_payment",
+                expired_at: new Date(Date.now() + 900_000).toISOString(),
+              },
+            },
+            payments: {
+              data: {
+                id: paymentId,
+                payment_number: "PAY-TEST-001",
+                status: "waiting_payment",
+                provider: "manual",
+                method: "dana",
+                expected_amount: 1000,
+                expired_at: new Date(Date.now() + 900_000).toISOString(),
+                reupload_count: 0,
+                qr_reference: null,
+                payment_url: null,
+                external_transaction_id: null,
+              },
+            },
+            payment_events: { data: null, error: null, count: 0 },
+          },
+          insertSpy: (table, row) => inserts.push({ table, row: row as Record<string, unknown> }),
+        }),
+      });
+
+      const res = await app.request(`/v1/payments/order/${orderId}/qris`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer valid-jwt-token-0123456789",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ provider: "digitalpedia", refresh: true }),
+      });
+      expect(res.status).toBe(200);
+      const ev = inserts.find((i) => i.table === "payment_events");
+      expect(ev).toBeDefined();
+      expect(ev?.row).not.toHaveProperty("payload");
+      expect(ev?.row.event_type).toBe("deposit.issued");
+      expect(ev?.row.amount).toBe(1000);
+      expect(ev?.row.currency).toBe("IDR");
+      expect(ev?.row.provider_transaction_id).toBe("DP-NEW-999");
+      expect(ev?.row.metadata).toMatchObject({ depositId: "DP-NEW-999", totalPayment: 1523 });
+    } finally {
+      clearPaymentGatewayCache();
+      fetchSpy.mockRestore();
+      if (prevKey === undefined) delete process.env.DIGITALPEDIA_API_KEY;
+      else process.env.DIGITALPEDIA_API_KEY = prevKey;
+    }
+  });
+
+  it("blocks checkout on shared digital products with 0 active files and filters inactive variants / self-purchase flags in product detail", async () => {
+    const prodId = "550e8400-e29b-41d4-a716-446655440095";
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        user: { id: "seller-owner-1", email: "s@ebry.id" },
+        fromMap: {
+          digital_products: {
+            data: {
+              id: prodId,
+              slug: "template-tanpa-berkas",
+              name: "Template Tanpa Berkas",
+              short_description: "Test",
+              description: "Test",
+              usage_notes: null,
+              download_limit: 5,
+              validity_days: 365,
+              price: 10000,
+              discount_price: null,
+              thumbnail_url: null,
+              delivery_mode: "shared",
+              status: "published",
+              moderation_status: "approved",
+              deleted_at: null,
+              code_kind: null,
+              reseller_catalog_id: null,
+              available_stock: 0,
+              sold_count: 0,
+              store_id: "store-own-1",
+              stores: {
+                id: "store-own-1",
+                name: "Toko Sendiri",
+                slug: "toko-sendiri",
+                logo_url: null,
+                created_at: "2026-01-01T00:00:00Z",
+                owner_id: "seller-owner-1",
+              },
+              categories: { name: "Template", slug: "template" },
+              product_variants: [
+                { id: "v-active", name: "Aktif", price: 10000, discount_price: null, sort_order: 1, is_active: true },
+                { id: "v-inactive", name: "Nonaktif", price: 5000, discount_price: null, sort_order: 2, is_active: false },
+              ],
+            },
+          },
+          digital_product_files: { data: null, error: null, count: 0 },
+          product_reviews: { data: [] },
+          product_likes: { data: null, count: 0 },
+        },
+        rpcMap: {
+          store_rating_summary: { data: { average_rating: 0, review_count: 0 } },
+        },
+      }),
+    });
+
+    const detailRes = await app.request("/v1/catalog/products/template-tanpa-berkas", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(detailRes.status).toBe(200);
+    const detail = (await detailRes.json()).data;
+    expect(detail.variants.map((v: any) => v.id)).toEqual(["v-active"]);
+    expect(detail.maxQty).toBe(10);
+    expect(detail.isOwnProduct).toBe(true);
+    expect(detail.hasActiveFile).toBe(false);
+
+    const checkoutRes = await app.request("/v1/orders/checkout", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        productId: prodId,
+        quantity: 1,
+        idempotencyKey: "checkout-missing-file-01",
+      }),
+    });
+    expect(checkoutRes.status).toBe(400);
+    expect((await checkoutRes.json()).error.code).toBe("FILE_UNAVAILABLE");
   });
 });

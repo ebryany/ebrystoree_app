@@ -182,6 +182,10 @@ export default function OrderDetailScreen() {
     queryKey: ["order-detail", id],
     queryFn: async () => (await apiRequest<OrderDetailResponse>(`/v1/orders/${id}`)).data,
     enabled: Boolean(id),
+    refetchInterval: (query) => {
+      const sp = query.state.data?.supplierProgress;
+      return sp === "awaiting_approval" || sp === "approved" || sp === "processing" ? 4_000 : false;
+    },
   });
 
   const order = orderQ.data?.order;
@@ -315,25 +319,28 @@ export default function OrderDetailScreen() {
     }
   }, [availableMethods.qris, availableMethods.manual, enabledQrisProviders, selectedProvider]);
 
-  // Timer 1 detik untuk hitung mundur batas bayar & auto-release rekber
+  // Timer 1 detik untuk hitung mundur batas bayar
   useEffect(() => {
-    const needsTick =
-      Boolean(canPay && (order?.expired_at || qrisInvoice?.expiredAt)) ||
-      Boolean(receipt?.auto_release_at && !receipt?.confirmed_at);
+    const needsTick = Boolean(canPay && (order?.expired_at || qrisInvoice?.expiredAt));
     if (!needsTick) return;
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [canPay, order?.expired_at, qrisInvoice?.expiredAt, receipt?.auto_release_at, receipt?.confirmed_at]);
+  }, [canPay, order?.expired_at, qrisInvoice?.expiredAt]);
 
-  // Realtime auto-refresh saat pembayaran lunas / produk terkirim / status berubah
+  // Realtime auto-refresh ter-debounce (350ms) agar burst update multi-tabel tidak memicu request ganda
+  const realtimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!id) return;
     const refresh = () => {
-      void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
-      void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
-      void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
-      void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
-      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
+      realtimeTimerRef.current = setTimeout(() => {
+        realtimeTimerRef.current = null;
+        void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
+        void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
+        void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+        void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
+        void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      }, 350);
     };
 
     const channel = supabase
@@ -361,6 +368,10 @@ export default function OrderDetailScreen() {
       .subscribe();
 
     return () => {
+      if (realtimeTimerRef.current) {
+        clearTimeout(realtimeTimerRef.current);
+        realtimeTimerRef.current = null;
+      }
       void supabase.removeChannel(channel);
     };
   }, [id, queryClient]);
@@ -430,12 +441,12 @@ export default function OrderDetailScreen() {
   }, [checkCooldown]);
 
   const payCreditMut = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (maxCredit?: number) => {
       const pillId = startActionPill("Memproses pembayaran Saldo MyPay...");
       try {
         const res = await apiRequest<any>("/v1/orders/pay-credit", {
           method: "POST",
-          body: { orderId: id },
+          body: maxCredit !== undefined ? { orderId: id, maxCredit } : { orderId: id },
         });
         return { data: res.data, pillId };
       } catch (err) {
@@ -754,11 +765,56 @@ export default function OrderDetailScreen() {
 
   const orderDeadlineLabel = formatCountdown(order?.expired_at, nowMs);
   const qrisDeadlineLabel = formatCountdown(qrisInvoice?.expiredAt, nowMs);
-  const autoReleaseLabel = formatCountdown(receipt?.auto_release_at, nowMs);
   const activePayUrl = safeExternalHref(qrisInvoice?.payUrl ?? null);
   const activeQrImage = safeExternalHref(qrisInvoice?.qrImageUrl ?? null);
   const creditCoversAll = walletBalance >= amountDue && amountDue > 0;
+  const minQrisRemainder = availableMethods.manual
+    ? 0
+    : availableMethods.digitalpedia
+      ? 500
+      : availableMethods.sennpayy
+        ? 1000
+        : 0;
+  const usableWalletCredit = useMemo(() => {
+    if (walletBalance <= 0 || amountDue <= 0) return 0;
+    if (walletBalance >= amountDue) return amountDue;
+    if (minQrisRemainder > 0) {
+      const rawRemainder = amountDue - walletBalance;
+      if (rawRemainder > 0 && rawRemainder < minQrisRemainder) {
+        return Math.max(0, amountDue - minQrisRemainder);
+      }
+    }
+    return Math.min(walletBalance, amountDue);
+  }, [walletBalance, amountDue, minQrisRemainder]);
   const isServiceOrder = order?.order_type === "marketplace_service";
+  const isWaitingSupplier = Boolean(
+    !isServiceOrder &&
+      order?.paid_at &&
+      (supplierProgress === "awaiting_approval" ||
+        supplierProgress === "approved" ||
+        supplierProgress === "processing"),
+  );
+  const isSupplierReview = Boolean(
+    !isServiceOrder && order?.paid_at && supplierProgress === "review",
+  );
+  const isReceiptAccepted = Boolean(
+    receipt?.status === "accepted" || Boolean(receipt?.accepted_at) || order?.status === "completed",
+  );
+  const hasActiveRefund = refunds.some((rf) =>
+    ["requested", "under_review", "information_requested", "approved", "processing"].includes(
+      String(rf.status ?? "").toLowerCase(),
+    ),
+  );
+  const canConfirmReceipt = Boolean(
+    receipt &&
+      !isReceiptAccepted &&
+      receipt.can_confirm === true &&
+      !hasActiveRefund &&
+      order?.status === "paid",
+  );
+  const canRequestDigitalRefund = Boolean(
+    !isServiceOrder && order?.status === "paid" && !isReceiptAccepted && !hasActiveRefund,
+  );
   const showMethodSwitch = canPay && amountDue > 0 && availableMethods.qris && availableMethods.manual;
 
   return (
@@ -1055,15 +1111,23 @@ export default function OrderDetailScreen() {
                       <Text style={[styles.walletSub, { color: colors.mutedForeground }]}>
                         {creditCoversAll
                           ? "Cukup untuk melunasi pesanan instan tanpa QRIS."
-                          : walletBalance > 0
-                            ? `Bisa potong ${formatIDR(walletBalance)}, sisanya bayar via QRIS.`
-                            : "Isi saldo untuk checkout 1 ketukan."}
+                          : usableWalletCredit > 0
+                            ? `Bisa potong ${formatIDR(usableWalletCredit)}, sisa ${formatIDR(amountDue - usableWalletCredit)} via QRIS.`
+                            : walletBalance > 0
+                              ? `Minimal sisa QRIS ${formatIDR(minQrisRemainder)}. Isi saldo atau bayar penuh via QRIS.`
+                              : "Isi saldo untuk checkout 1 ketukan."}
                       </Text>
                     </View>
-                    {walletBalance > 0 ? (
+                    {usableWalletCredit > 0 ? (
                       <Pressable
                         disabled={payCreditMut.isPending}
-                        onPress={() => payCreditMut.mutate()}
+                        onPress={() =>
+                          payCreditMut.mutate(
+                            !creditCoversAll && usableWalletCredit < walletBalance
+                              ? usableWalletCredit
+                              : undefined,
+                          )
+                        }
                         style={[
                           styles.walletCta,
                           {
@@ -1543,13 +1607,8 @@ export default function OrderDetailScreen() {
               </View>
             ) : null}
 
-            {/* 5. Progres Supplier Otomatis (LHIE) saat baru dibayar */}
-            {!isServiceOrder &&
-            order.paid_at &&
-            entitlements.length === 0 &&
-            (supplierProgress === "processing" ||
-              supplierProgress === "approved" ||
-              supplierProgress === "awaiting_approval") ? (
+            {/* 5. Progres Supplier Otomatis (LHIE) saat baru dibayar atau butuh review */}
+            {isWaitingSupplier || isSupplierReview ? (
               <View style={[styles.section, { borderBottomColor: colors.border }]}>
                 <View
                   style={[
@@ -1557,17 +1616,37 @@ export default function OrderDetailScreen() {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <ActivityIndicator size="small" color={colors.foreground} />
+                  {isWaitingSupplier ? (
+                    <ActivityIndicator size="small" color={colors.foreground} />
+                  ) : (
+                    <Clock size={16} color={colors.warning} />
+                  )}
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[styles.itemName, { color: colors.foreground }]}>
-                      Menyiapkan Produk Digital Anda
+                      {isSupplierReview
+                        ? "Menunggu Pemeriksaan Tim"
+                        : "Menyiapkan Produk Digital Anda"}
                     </Text>
                     <Text style={[styles.noticeText, { color: colors.mutedForeground }]}>
-                      Sistem supplier sedang menerbitkan akun/lisensi otomatis. Layar ini akan
-                      diperbarui otomatis begitu siap.
+                      {isSupplierReview
+                        ? "Pesanan memerlukan pemeriksaan tim sebelum hasil produk dapat dibuka."
+                        : "Sistem supplier sedang menerbitkan akun/lisensi otomatis. Status diperbarui otomatis setiap beberapa detik."}
                     </Text>
                   </View>
                 </View>
+                <Pressable
+                  disabled={orderQ.isRefetching}
+                  onPress={() => void orderQ.refetch()}
+                  style={[
+                    styles.outlinePillBtn,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <RefreshCw size={14} color={colors.foreground} />
+                  <Text style={[styles.outlinePillBtnText, { color: colors.foreground }]}>
+                    {orderQ.isRefetching ? "Memuat ulang..." : "Muat Ulang Status"}
+                  </Text>
+                </Pressable>
               </View>
             ) : null}
 
@@ -1580,6 +1659,7 @@ export default function OrderDetailScreen() {
                 {entitlements.map((ent) => {
                   const isCode = ent.deliveryMode === "code";
                   const revealed = revealedCodes[ent.id];
+                  const codeLockedBySupplier = isCode && (isWaitingSupplier || isSupplierReview);
                   return (
                     <View
                       key={ent.id}
@@ -1619,6 +1699,16 @@ export default function OrderDetailScreen() {
                         <Text style={{ fontFamily: FONTS.body, fontSize: 12.5, color: colors.destructive }}>
                           Akses dicabut karena pengembalian dana / moderasi.
                         </Text>
+                      ) : hasActiveRefund ? (
+                        <Text style={{ fontFamily: FONTS.body, fontSize: 12.5, color: colors.warning }}>
+                          Akses produk ditangguhkan sementara selama pengajuan refund diproses.
+                        </Text>
+                      ) : codeLockedBySupplier ? (
+                        <Text style={{ fontFamily: FONTS.body, fontSize: 12.5, color: colors.mutedForeground }}>
+                          {isSupplierReview
+                            ? "Kode belum dapat dibuka sambil menunggu pemeriksaan tim."
+                            : "Kode/akun sedang diterbitkan otomatis. Tunggu beberapa detik..."}
+                        </Text>
                       ) : isCode ? (
                         <Pressable
                           disabled={revealCodeMut.isPending}
@@ -1649,94 +1739,123 @@ export default function OrderDetailScreen() {
             ) : null}
 
             {/* 7. Konfirmasi Penerimaan & Rekber */}
-            {receipt && !receipt.confirmed_at && !isServiceOrder && order.status !== "cancelled" && order.status !== "refunded" ? (
+            {receipt && !isServiceOrder && order.status !== "cancelled" && order.status !== "refunded" ? (
               <View style={[styles.section, { borderBottomColor: colors.border }]}>
                 <View style={styles.sectionHeaderRow}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <ShieldCheck size={16} color={colors.foreground} />
                     <Text style={[styles.secTitle, { color: colors.foreground }]}>
-                      Perlindungan Rekber
+                      {isReceiptAccepted ? "Penerimaan Dikonfirmasi" : "Perlindungan Rekber"}
                     </Text>
                   </View>
-                  {autoReleaseLabel ? (
-                    <Text style={[styles.metaMuted, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
-                      Auto-lepas · {autoReleaseLabel}
-                    </Text>
-                  ) : null}
                 </View>
 
-                <Text style={[styles.helperBody, { color: colors.mutedForeground }]}>
-                  Pastikan file atau kode lisensi sudah berfungsi dengan baik sebelum melepaskan dana ke
-                  penjual.
-                </Text>
+                {isReceiptAccepted ? (
+                  <View
+                    style={[
+                      styles.noticeRow,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <CheckCircle2 size={16} color={colors.success} />
+                    <Text style={[styles.noticeText, { color: colors.foreground }]}>
+                      Produk sudah dikonfirmasi diterima dan pesanan selesai
+                      {receipt.accepted_at
+                        ? ` pada ${new Date(receipt.accepted_at).toLocaleString("id-ID", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}`
+                        : ""}
+                      .
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <Text style={[styles.helperBody, { color: colors.mutedForeground }]}>
+                      {canConfirmReceipt
+                        ? "Pastikan file atau kode lisensi sudah berfungsi dengan baik sebelum melepaskan dana ke penjual."
+                        : "Konfirmasi tersedia setelah seluruh produk siap diakses dan tidak ada pengajuan refund aktif."}
+                    </Text>
 
-                <Pressable
-                  disabled={confirmMut.isPending}
-                  onPress={() =>
-                    appAlert(
-                      "Konfirmasi produk diterima?",
-                      "Dana rekber akan langsung dilepaskan ke penjual dan pesanan ditandai selesai.",
-                      [
-                        { text: "Nanti", style: "cancel" },
-                        { text: "Ya, selesai", onPress: () => confirmMut.mutate() },
-                      ],
-                    )
-                  }
-                  style={[styles.primaryPillBtn, { backgroundColor: colors.primary }]}
-                >
-                  <CheckCircle2 size={15} color={colors.primaryForeground} />
-                  <Text style={[styles.primaryPillBtnText, { color: colors.primaryForeground }]}>
-                    {confirmMut.isPending ? "Memproses..." : "Konfirmasi Diterima & Lepas Dana"}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setShowRefundForm((v) => !v)}
-                  style={[
-                    styles.outlinePillBtn,
-                    { backgroundColor: colors.card, borderColor: colors.border },
-                  ]}
-                >
-                  <RotateCcw size={14} color={colors.foreground} />
-                  <Text style={[styles.outlinePillBtnText, { color: colors.foreground }]}>
-                    {showRefundForm ? "Tutup Form Refund" : "Ada Kendala? Ajukan Refund"}
-                  </Text>
-                </Pressable>
-
-                {showRefundForm ? (
-                  <View style={{ gap: 10 }}>
-                    <TextInput
-                      value={refundReason}
-                      onChangeText={setRefundReason}
-                      multiline
-                      placeholder="Jelaskan kendala produk minimal 10 karakter..."
-                      placeholderTextColor={colors.mutedForeground}
-                      style={[
-                        styles.textarea,
-                        {
-                          backgroundColor: colors.surface,
-                          borderColor: colors.border,
-                          color: colors.foreground,
-                        },
-                      ]}
-                    />
                     <Pressable
-                      disabled={refundReason.trim().length < 10 || refundMut.isPending}
-                      onPress={() => refundMut.mutate(refundReason.trim())}
+                      disabled={!canConfirmReceipt || confirmMut.isPending}
+                      onPress={() =>
+                        appAlert(
+                          "Konfirmasi produk diterima?",
+                          "Dana rekber akan langsung dilepaskan ke penjual dan pesanan ditandai selesai.",
+                          [
+                            { text: "Nanti", style: "cancel" },
+                            { text: "Ya, selesai", onPress: () => confirmMut.mutate() },
+                          ],
+                        )
+                      }
                       style={[
                         styles.primaryPillBtn,
                         {
-                          backgroundColor: colors.destructive,
-                          opacity: refundReason.trim().length < 10 || refundMut.isPending ? 0.45 : 1,
+                          backgroundColor: colors.primary,
+                          opacity: !canConfirmReceipt || confirmMut.isPending ? 0.45 : 1,
                         },
                       ]}
                     >
-                      <Text style={[styles.primaryPillBtnText, { color: "#FFFFFF" }]}>
-                        {refundMut.isPending ? "Mengirim..." : "Kirim Pengajuan Refund"}
+                      <CheckCircle2 size={15} color={colors.primaryForeground} />
+                      <Text style={[styles.primaryPillBtnText, { color: colors.primaryForeground }]}>
+                        {confirmMut.isPending ? "Memproses..." : "Konfirmasi Diterima & Lepas Dana"}
                       </Text>
                     </Pressable>
-                  </View>
-                ) : null}
+
+                    {canRequestDigitalRefund ? (
+                      <>
+                        <Pressable
+                          onPress={() => setShowRefundForm((v) => !v)}
+                          style={[
+                            styles.outlinePillBtn,
+                            { backgroundColor: colors.card, borderColor: colors.border },
+                          ]}
+                        >
+                          <RotateCcw size={14} color={colors.foreground} />
+                          <Text style={[styles.outlinePillBtnText, { color: colors.foreground }]}>
+                            {showRefundForm ? "Tutup Form Refund" : "Ada Kendala? Ajukan Refund"}
+                          </Text>
+                        </Pressable>
+
+                        {showRefundForm ? (
+                          <View style={{ gap: 10 }}>
+                            <TextInput
+                              value={refundReason}
+                              onChangeText={setRefundReason}
+                              multiline
+                              placeholder="Jelaskan kendala produk minimal 10 karakter..."
+                              placeholderTextColor={colors.mutedForeground}
+                              style={[
+                                styles.textarea,
+                                {
+                                  backgroundColor: colors.surface,
+                                  borderColor: colors.border,
+                                  color: colors.foreground,
+                                },
+                              ]}
+                            />
+                            <Pressable
+                              disabled={refundReason.trim().length < 10 || refundMut.isPending}
+                              onPress={() => refundMut.mutate(refundReason.trim())}
+                              style={[
+                                styles.primaryPillBtn,
+                                {
+                                  backgroundColor: colors.destructive,
+                                  opacity: refundReason.trim().length < 10 || refundMut.isPending ? 0.45 : 1,
+                                },
+                              ]}
+                            >
+                              <Text style={[styles.primaryPillBtnText, { color: "#FFFFFF" }]}>
+                                {refundMut.isPending ? "Mengirim..." : "Kirim Pengajuan Refund"}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </>
+                )}
               </View>
             ) : null}
 

@@ -17,7 +17,7 @@ const API_BASE = (
     : rawEnvApiUrl || PROD_API_URL
 ).replace(/\/+$/, "");
 
-export const APP_VERSION = "1.4.1";
+export const APP_VERSION = "1.4.2";
 
 /**
  * Cache token akses di RAM (0ms) yang disinkronkan oleh SessionBridge lewat `onAuthStateChange`.

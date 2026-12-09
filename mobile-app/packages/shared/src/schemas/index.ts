@@ -61,7 +61,7 @@ export const createDigitalOrderSchema = z
   .object({
     productId: uuidSchema,
     variantId: uuidSchema.nullable().optional(),
-    quantity: z.number().int().min(1).max(20).default(1),
+    quantity: z.number().int().min(1).max(10).default(1),
     idempotencyKey: z.string().trim().min(8).max(64),
     note: z.string().trim().max(500).optional(),
   })

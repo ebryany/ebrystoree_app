@@ -310,33 +310,28 @@ export function paymentRoutes() {
       }
 
       if (admin) {
-        await admin
-          .from("payment_events")
-          .insert({
-            provider: "digitalpedia",
-            external_event_id: `${dep.id}:deposit.issued`,
-            payment_id: payment.id,
-            event_type: "deposit.issued",
-            signature_valid: true,
-            processing_status: "processed",
-            processed_at: new Date().toISOString(),
-            payload: {
-              amount: dep.amount,
-              currency: "IDR",
-              providerTransactionId: dep.id,
-              paymentStatus: dep.status,
-              metadata: {
-                depositId: dep.id,
-                fee: dep.fee,
-                uniqueCode: dep.uniqueCode,
-                totalPayment: dep.totalPayment,
-              },
-            },
-          })
-          .then(
-            () => {},
-            () => {},
-          );
+        const { error: evErr } = await admin.from("payment_events").insert({
+          provider: "digitalpedia",
+          external_event_id: `${dep.id}:deposit.issued`,
+          payment_id: payment.id,
+          event_type: "deposit.issued",
+          signature_valid: true,
+          processing_status: "processed",
+          processed_at: new Date().toISOString(),
+          amount: dep.amount,
+          currency: "IDR",
+          provider_transaction_id: dep.id,
+          payment_status: dep.status,
+          metadata: {
+            depositId: dep.id,
+            fee: dep.fee,
+            uniqueCode: dep.uniqueCode,
+            totalPayment: dep.totalPayment,
+          },
+        });
+        if (evErr && evErr.code !== "23505") {
+          console.error("[mobile-api:payments] gagal mencatat deposit.issued:", evErr.message);
+        }
       }
 
       if (existing?.provider === "digitalpedia" && existing.depositId && existing.depositId !== dep.id) {
@@ -450,28 +445,23 @@ export function paymentRoutes() {
     }
 
     if (admin) {
-      await admin
-        .from("payment_events")
-        .insert({
-          provider: "sennpayy",
-          external_event_id: `${inv.externalId}:invoice.issued`,
-          payment_id: payment.id,
-          event_type: "invoice.issued",
-          signature_valid: true,
-          processing_status: "processed",
-          processed_at: new Date().toISOString(),
-          payload: {
-            amount: inv.amount,
-            currency: "IDR",
-            providerTransactionId: inv.id,
-            paymentStatus: inv.status,
-            metadata: { invoiceId: inv.id, externalId: inv.externalId },
-          },
-        })
-        .then(
-          () => {},
-          () => {},
-        );
+      const { error: evErr } = await admin.from("payment_events").insert({
+        provider: "sennpayy",
+        external_event_id: `${inv.externalId}:invoice.issued`,
+        payment_id: payment.id,
+        event_type: "invoice.issued",
+        signature_valid: true,
+        processing_status: "processed",
+        processed_at: new Date().toISOString(),
+        amount: inv.amount,
+        currency: "IDR",
+        provider_transaction_id: inv.id,
+        payment_status: inv.status,
+        metadata: { invoiceId: inv.id, externalId: inv.externalId },
+      });
+      if (evErr && evErr.code !== "23505") {
+        console.error("[mobile-api:payments] gagal mencatat invoice.issued:", evErr.message);
+      }
     }
 
     if (existing?.provider === "sennpayy" && existing.invoiceId && existing.invoiceId !== inv.id) {
@@ -556,11 +546,17 @@ export function paymentRoutes() {
         const { data: settledData, error: settleErr } = await admin.rpc("settle_gateway_payment", {
           _payment_id: payment.id,
           _provider: "digitalpedia",
-          _external_id: depositId,
+          _provider_ref: depositId,
           _paid_amount: expectedAmount,
+          _method: "qris",
         });
 
         if (settleErr) {
+          console.error("[mobile-api:payments] settle_gateway_payment digitalpedia gagal:", {
+            paymentId: payment.id,
+            depositId,
+            error: settleErr.message,
+          });
           if (
             settleErr.message.includes("ORDER_NOT_PAYABLE") ||
             settleErr.message.includes("INVALID_STATE")
@@ -585,6 +581,23 @@ export function paymentRoutes() {
 
         const already = (settledData as { already_settled?: boolean } | null)?.already_settled === true;
         if (!already) {
+          const { error: settleEvErr } = await admin.from("payment_events").insert({
+            provider: "digitalpedia",
+            external_event_id: `${depositId}:payment.settled`,
+            payment_id: payment.id,
+            event_type: "payment.settled",
+            signature_valid: true,
+            processing_status: "processed",
+            processed_at: new Date().toISOString(),
+            amount: expectedAmount,
+            currency: "IDR",
+            provider_transaction_id: depositId,
+            payment_status: "paid",
+            metadata: { source: "mobile_check", depositId },
+          });
+          if (settleEvErr && settleEvErr.code !== "23505") {
+            console.error("[mobile-api:payments] gagal mencatat payment.settled:", settleEvErr.message);
+          }
           await runPostSettlementHooks(admin, { paymentId: payment.id });
         }
         return ok(c, { status: "paid", cooldownSecondsLeft: 0 });
@@ -641,11 +654,17 @@ export function paymentRoutes() {
         const { data: settledData, error: settleErr } = await admin.rpc("settle_gateway_payment", {
           _payment_id: payment.id,
           _provider: "sennpayy",
-          _external_id: inv.id,
+          _provider_ref: inv.id,
           _paid_amount: expectedAmount,
+          _method: "qris",
         });
 
         if (settleErr) {
+          console.error("[mobile-api:payments] settle_gateway_payment sennpayy gagal:", {
+            paymentId: payment.id,
+            invoiceId: inv.id,
+            error: settleErr.message,
+          });
           if (
             settleErr.message.includes("ORDER_NOT_PAYABLE") ||
             settleErr.message.includes("INVALID_STATE")
@@ -670,6 +689,23 @@ export function paymentRoutes() {
 
         const already = (settledData as { already_settled?: boolean } | null)?.already_settled === true;
         if (!already) {
+          const { error: settleEvErr } = await admin.from("payment_events").insert({
+            provider: "sennpayy",
+            external_event_id: `${inv.externalId || inv.id}:payment.settled`,
+            payment_id: payment.id,
+            event_type: "payment.settled",
+            signature_valid: true,
+            processing_status: "processed",
+            processed_at: new Date().toISOString(),
+            amount: expectedAmount,
+            currency: "IDR",
+            provider_transaction_id: inv.id,
+            payment_status: "paid",
+            metadata: { source: "mobile_check", invoiceId: inv.id, externalId: inv.externalId },
+          });
+          if (settleEvErr && settleEvErr.code !== "23505") {
+            console.error("[mobile-api:payments] gagal mencatat payment.settled:", settleEvErr.message);
+          }
           await runPostSettlementHooks(admin, { paymentId: payment.id });
         }
         return ok(c, { status: "paid", cooldownSecondsLeft: 0 });
@@ -752,7 +788,7 @@ export function paymentRoutes() {
       !PAYABLE.has(String(payment.status)) ||
       orderStatus !== "awaiting_payment" ||
       isExpired ||
-      Number(payment.reupload_count ?? 0) >= account.reuploadLimit
+      Number(payment.reupload_count ?? 0) > account.reuploadLimit
     ) {
       return fail(c, "INVALID_STATE", "Tagihan ini belum mengizinkan unggah bukti transfer manual.", 400);
     }
@@ -1172,6 +1208,11 @@ export function paymentRoutes() {
       });
 
       if (settleErr) {
+        console.error("[mobile-api:payments] settle_credit_topup digitalpedia gagal:", {
+          topupId: topup.id,
+          depositId,
+          error: settleErr.message,
+        });
         return fail(
           c,
           "TOPUP_SETTLE_FAILED",
@@ -1220,6 +1261,11 @@ export function paymentRoutes() {
         _paid_amount: expectedAmount,
       });
       if (settleErr) {
+        console.error("[mobile-api:payments] settle_credit_topup sennpayy gagal:", {
+          topupId: topup.id,
+          invoiceId: inv.id,
+          error: settleErr.message,
+        });
         return fail(
           c,
           "TOPUP_SETTLE_FAILED",
