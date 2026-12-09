@@ -28,6 +28,7 @@ import {
 } from "./ai-system.server";
 import { verifySafeAiOutboundUrl } from "./ai-product-image.server";
 import {
+  resolveOpenWaChatPhone,
   sendOpenWaAlbum,
   sendOpenWaImage,
   sendOpenWaText,
@@ -74,10 +75,11 @@ const pendingBursts = new Map<string, PendingBurst>();
 let activeWaLlmRuns = 0;
 const MAX_CONCURRENT_WA_LLM = 2;
 
-/** Tentukan apakah JID WhatsApp adalah chat personal yang boleh dilayani (tolak grup/broadcast/channel). */
+/** Tentukan apakah JID WhatsApp adalah chat personal yang boleh dilayani (tolak grup/broadcast/channel/sistem). */
 export function isPersonalDirectChatId(chatId: string | null | undefined): boolean {
   const clean = (chatId ?? "").trim().toLowerCase();
   if (!clean) return false;
+  if (clean === "0@c.us" || clean === "0@s.whatsapp.net") return false;
   if (clean.endsWith("@g.us")) return false;
   if (clean.endsWith("@broadcast")) return false;
   if (clean.endsWith("@newsletter")) return false;
@@ -85,16 +87,29 @@ export function isPersonalDirectChatId(chatId: string | null | undefined): boole
   return clean.endsWith("@c.us") || clean.endsWith("@s.whatsapp.net") || clean.endsWith("@lid");
 }
 
-/** Ekstrak digit nomor telepon dari JID / field pengirim OpenWA. */
+/** Ekstrak digit nomor telepon dari JID / field pengirim OpenWA (utamakan field non-@lid). */
 export function extractBuyerPhoneDigits(data: Record<string, unknown>): string | null {
-  const candidates = [
+  const preferredNonLid = [
     data.senderPhone,
     data.phone,
-    data.from,
-    data.chatId,
-    data.remoteJid,
+    data.remoteJidAlt,
   ];
-  for (const c of candidates) {
+  for (const c of preferredNonLid) {
+    if (typeof c !== "string") continue;
+    const beforeAt = c.split("@")[0] ?? c;
+    const digits = normalizeWhatsAppDigits(beforeAt);
+    if (digits) return digits;
+  }
+  const jidCandidates = [data.from, data.chatId, data.remoteJid];
+  for (const c of jidCandidates) {
+    if (typeof c !== "string") continue;
+    if (c.trim().toLowerCase().endsWith("@lid")) continue;
+    const beforeAt = c.split("@")[0] ?? c;
+    const digits = normalizeWhatsAppDigits(beforeAt);
+    if (digits) return digits;
+  }
+  // Fallback terakhir untuk @lid bila OpenWA belum memetakan phone
+  for (const c of jidCandidates) {
     if (typeof c !== "string") continue;
     const beforeAt = c.split("@")[0] ?? c;
     const digits = normalizeWhatsAppDigits(beforeAt);
@@ -180,8 +195,11 @@ export async function handleOpenWaWebhookEvent(params: {
     return { handled: true, action: "ignored_non_direct_chat" };
   }
 
-  const waMessageId = String(data.messageId || data.waMessageId || data.id || "").trim() || null;
-  const fromMe = Boolean(data.fromMe) || event === "message.sent";
+  const waMessageId = String(data.waMessageId || data.messageId || data.id || "").trim() || null;
+  const fromMe =
+    Boolean(data.fromMe) ||
+    event === "message.sent" ||
+    String(data.direction ?? "").toLowerCase() === "outgoing";
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -246,14 +264,19 @@ export async function handleOpenWaWebhookEvent(params: {
     return { handled: true, action: "ignored_empty_message" };
   }
 
-  const phoneDigits = extractBuyerPhoneDigits(data);
+  let phoneDigits = extractBuyerPhoneDigits(data);
+  if (chatId.toLowerCase().endsWith("@lid") && !data.senderPhone && !data.phone) {
+    const resolved = await resolveOpenWaChatPhone(cfg.cs_session_id, chatId);
+    const resolvedDigits = normalizeWhatsAppDigits(resolved);
+    if (resolvedDigits) phoneDigits = resolvedDigits;
+  }
   if (!phoneDigits) {
     return { handled: true, action: "ignored_no_phone" };
   }
-  const pushName =
-    typeof data.pushName === "string" && data.pushName.trim()
-      ? data.pushName.trim().slice(0, 60)
-      : null;
+  const rawName = [data.pushName, data.chatName, data.senderName].find(
+    (v): v is string => typeof v === "string" && v.trim().length > 0,
+  );
+  const pushName = rawName ? rawName.trim().slice(0, 60) : null;
 
   // Upsert sesi chat pembeli
   const { data: sessionRow, error: sessErr } = await sb
@@ -518,9 +541,15 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
   }
 
   const snap = await loadAiSystemSnapshot();
-  if (snap.killSwitch || !snap.apiKey) return;
+  if (snap.killSwitch || !snap.apiKey) {
+    console.warn("[wa-commerce-agent] dilewati: AI killSwitch aktif atau API key kosong.");
+    return;
+  }
   const verifiedUrl = await verifySafeAiOutboundUrl(snap.baseUrl);
-  if (!verifiedUrl.ok) return;
+  if (!verifiedUrl.ok) {
+    console.warn("[wa-commerce-agent] dilewati: baseUrl AI tidak lolos verifikasi keamanan.");
+    return;
+  }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -580,7 +609,10 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
         redirect: "error",
         signal: controller.signal,
       });
-      if (!res.ok) break;
+      if (!res.ok) {
+        console.warn(`[wa-commerce-agent] upstream LLM HTTP ${res.status} (model=${model})`);
+        break;
+      }
       data = (await res.json()) as Record<string, unknown>;
     } finally {
       clearTimeout(timer);
@@ -640,9 +672,24 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
   const outGuard = evaluateGuardrailOutput(finalReply);
   const cleanText = sanitizeAndDeSlopWaReply(outGuard.sanitizedText);
 
-  const sent = await sendOpenWaText(burst.openWaSessionId, burst.chatId, cleanText, {
-    quotedMessageId: burst.messages.length === 1 ? lastInboundMsgId : null,
-  });
+  // Baileys menolak seluruh send-text bila quotedMessageId tidak tersimpan di cache engine;
+  // fallback langsung ke pengiriman tanpa quote agar balasan tidak pernah hilang.
+  const canQuote =
+    burst.messages.length === 1 &&
+    Boolean(lastInboundMsgId) &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lastInboundMsgId ?? "");
+  let sent: { messageId: string; timestamp: number };
+  if (canQuote) {
+    try {
+      sent = await sendOpenWaText(burst.openWaSessionId, burst.chatId, cleanText, {
+        quotedMessageId: lastInboundMsgId,
+      });
+    } catch {
+      sent = await sendOpenWaText(burst.openWaSessionId, burst.chatId, cleanText);
+    }
+  } else {
+    sent = await sendOpenWaText(burst.openWaSessionId, burst.chatId, cleanText);
+  }
 
   const costMicrousd = estimateChatCostMicrousd(totalPromptTokens, totalCompletionTokens);
   await logOutgoingWaMessage({

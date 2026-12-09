@@ -431,32 +431,38 @@ export const syncWaCommerceWebhook = createServerFn({ method: "POST" })
         };
       }
       const targetUrl = `${SITE_ORIGIN}/api/public/wa/webhook`;
-      const existing = await listOpenWaWebhooks(session.id);
-      for (const old of existing) {
-        if (old.url === targetUrl) {
-          await deleteOpenWaWebhook(session.id, old.id).catch(() => {});
+      try {
+        const existing = await listOpenWaWebhooks(session.id);
+        for (const old of existing) {
+          if (old.url === targetUrl) {
+            await deleteOpenWaWebhook(session.id, old.id).catch(() => {});
+          }
         }
+        const created = await createOpenWaWebhook(session.id, {
+          url: targetUrl,
+          events: WEBHOOK_EVENTS_COMMERCE,
+          secret,
+          retryCount: 3,
+        });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (supabaseAdmin as any).rpc("wa_save_commerce_config", {
+          _actor_id: ctx.userId,
+          _cs_session_id: session.id,
+          _webhook_id: created.id,
+          _webhook_url: targetUrl,
+        });
+        await writeAdminAudit(ctx.userId, "wa_commerce.webhook.register", "openwa_webhook", {
+          sessionName: cfg.cs_session_name,
+          webhookId: created.id,
+          url: targetUrl,
+        });
+        return { ok: true as const, message: "Webhook OpenWA berhasil didaftarkan dengan HMAC SHA-256." };
+      } catch (err) {
+        return {
+          ok: false as const,
+          error: err instanceof Error ? err.message.slice(0, 180) : "Gagal mendaftarkan webhook OpenWA.",
+        };
       }
-      const created = await createOpenWaWebhook(session.id, {
-        url: targetUrl,
-        events: WEBHOOK_EVENTS_COMMERCE,
-        secret,
-        active: true,
-        retryCount: 3,
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabaseAdmin as any).rpc("wa_save_commerce_config", {
-        _actor_id: ctx.userId,
-        _cs_session_id: session.id,
-        _webhook_id: created.id,
-        _webhook_url: targetUrl,
-      });
-      await writeAdminAudit(ctx.userId, "wa_commerce.webhook.register", "openwa_webhook", {
-        sessionName: cfg.cs_session_name,
-        webhookId: created.id,
-        url: targetUrl,
-      });
-      return { ok: true as const, message: "Webhook OpenWA berhasil didaftarkan dengan HMAC SHA-256." };
     }
 
     if (data.action === "test") {

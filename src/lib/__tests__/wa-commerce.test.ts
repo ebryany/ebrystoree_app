@@ -44,13 +44,29 @@ describe("WA Commerce - OpenWA Webhook HMAC & Anti-Ban Filters", () => {
     expect(isPersonalDirectChatId("120363044112233@g.us")).toBe(false);
     expect(isPersonalDirectChatId("status@broadcast")).toBe(false);
     expect(isPersonalDirectChatId("120363044@newsletter")).toBe(false);
+    expect(isPersonalDirectChatId("0@c.us")).toBe(false);
+    expect(isPersonalDirectChatId("0@s.whatsapp.net")).toBe(false);
     expect(isPersonalDirectChatId("")).toBe(false);
   });
 
-  it("mengekstrak digit nomor WhatsApp pembeli dengan aman", () => {
+  it("mengekstrak digit nomor WhatsApp pembeli dengan aman dan memprioritaskan nomor asli atas @lid", () => {
     expect(extractBuyerPhoneDigits({ from: "6281234567890@s.whatsapp.net" })).toBe("6281234567890");
     expect(extractBuyerPhoneDigits({ senderPhone: "0812-3456-7890" })).toBe("6281234567890");
+    expect(extractBuyerPhoneDigits({ from: "151720189509885@lid", senderPhone: "6282292579301" })).toBe(
+      "6282292579301",
+    );
     expect(extractBuyerPhoneDigits({})).toBeNull();
+  });
+
+  it("createOpenWaWebhook mematuhi CreateWebhookDto OpenWA (tanpa properti active non-whitelist)", () => {
+    const openwaSrc = readFileSync(resolve(process.cwd(), "src/lib/openwa.server.ts"), "utf8");
+    const startIdx = openwaSrc.indexOf("export async function createOpenWaWebhook");
+    const endIdx = openwaSrc.indexOf("export async function resolveOpenWaChatPhone");
+    const createBlock = openwaSrc.slice(startIdx, endIdx);
+    expect(startIdx).toBeGreaterThan(-1);
+    expect(endIdx).toBeGreaterThan(startIdx);
+    expect(createBlock).not.toMatch(/\bactive\s*:/);
+    expect(createBlock).toContain("retryCount");
   });
 });
 

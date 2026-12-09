@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Perbaikan Pendaftaran Webhook OpenWA (`CreateWebhookDto`), Resolusi Nomor `@lid`, & Fallback Quoted Reply WA Commerce
+
+- **Akar Masalah & Perbaikan ([openwa.server.ts](src/lib/openwa.server.ts), [wa-commerce-admin.functions.ts](src/lib/wa-commerce-admin.functions.ts), [wa-commerce-agent.server.ts](src/lib/wa-commerce-agent.server.ts), [WaCommerceTab.tsx](src/components/admin/whatsapp/WaCommerceTab.tsx), [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts))**:
+  - Menghapus properti `active` dari payload POST `createOpenWaWebhook` karena OpenWA menjalankan NestJS `GlobalValidationPipe({ whitelist: true, forbidNonWhitelisted: true })` dan `CreateWebhookDto` hanya mengizinkan `url`, `events`, `secret`, `headers`, `filters`, `retryCount` (penyebab pendaftaran webhook gagal HTTP 400).
+  - Menambahkan `resolveOpenWaChatPhone(sessionId, chatId)` di `openwa.server.ts` agar JID WhatsApp modern `@lid` (mis. `151720189509885@lid`) terpetakan ke nomor telepon E.164 asli sebelum disimpan ke `wa_cs_sessions`/`wa_cs_orders`, membaca `chatName`/`senderName` & `direction === "outgoing"`, serta memblokir akun sistem `0@c.us`/`0@s.whatsapp.net`.
+  - Memprioritaskan `waMessageId` (stanza ID Baileys) dan menambahkan fallback otomatis tanpa `quotedMessageId` saat Baileys gagal me-resolve pesan yang di-quote agar balasan AI CS tidak pernah hilang, plus banner peringatan di Tab `WA Commerce & CS` bila WA Commerce aktif tetapi webhook belum terdaftar.
+- **Verifikasi**:
+  - `eslint --quiet` (0 error), `tsc --noEmit` (0 error), 6/6 suite Vitest regresi termasuk Protected Baseline 1 & 2 (`59/59` tes lulus, [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts) `11/11`), dan build produksi Nitro `node-server` (`npm run build` exit code 0, `.output/server/index.mjs` terbentuk).
+  - **Status rilis**: Siap commit/push & deploy rilis VPS `ebrystore-20261210-04` menunggu persetujuan pemilik.
+
 ### WA Commerce (CS Visual Anti-Slop & Guest Checkout QRIS), Auto-Struk Instagram via Composio MCP, & Ekspansi `/admin/settings/whatsapp`
 
 - **Migrasi SQL WA Commerce & Auto-Struk Social Proof ([20261210100000_wa_commerce_and_social_receipts.sql](supabase/migrations/20261210100000_wa_commerce_and_social_receipts.sql))**:

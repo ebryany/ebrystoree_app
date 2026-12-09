@@ -467,10 +467,12 @@ export async function listOpenWaWebhooks(sessionId: string): Promise<OpenWaWebho
 
 export async function createOpenWaWebhook(
   sessionId: string,
-  input: { url: string; events: string[]; secret: string; active?: boolean; retryCount?: number },
+  input: { url: string; events: string[]; secret: string; retryCount?: number },
 ): Promise<OpenWaWebhookDTO> {
   const env = readOpenWaRuntimeEnv();
   if (!env) throw new OpenWaError("OPENWA_API_KEY belum dikonfigurasi di server.", 503, "OPENWA_UNCONFIGURED");
+  // OpenWA menggunakan NestJS ValidationPipe(forbidNonWhitelisted: true);
+  // CreateWebhookDto hanya menerima: url, events, secret, headers, filters, retryCount (tanpa `active`).
   return openWaRequest<OpenWaWebhookDTO>(
     env,
     `/api/sessions/${encodeURIComponent(sessionId)}/webhooks`,
@@ -480,12 +482,36 @@ export async function createOpenWaWebhook(
         url: input.url,
         events: input.events,
         secret: input.secret,
-        active: input.active ?? true,
         retryCount: input.retryCount ?? 3,
       },
       timeoutMs: 15_000,
     },
   );
+}
+
+/**
+ * Resolusi nomor telepon asli (E.164 digit) dari daftar chat OpenWA untuk JID `@lid`
+ * agar pesanan tamu & pengiriman pasca-bayar memakai nomor WhatsApp nyata, bukan ID LID.
+ */
+export async function resolveOpenWaChatPhone(
+  sessionId: string,
+  chatId: string,
+): Promise<string | null> {
+  const env = readOpenWaRuntimeEnv();
+  if (!env || !sessionId || !chatId) return null;
+  try {
+    const res = await openWaRequest<
+      Array<{ id?: string; phone?: string | null }> | { data?: Array<{ id?: string; phone?: string | null }> }
+    >(env, `/api/sessions/${encodeURIComponent(sessionId)}/chats?limit=100`, {
+      timeoutMs: 8_000,
+    });
+    const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+    const target = chatId.trim().toLowerCase();
+    const hit = list.find((c) => typeof c?.id === "string" && c.id.trim().toLowerCase() === target);
+    return typeof hit?.phone === "string" && hit.phone.trim() ? hit.phone.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function deleteOpenWaWebhook(sessionId: string, webhookId: string): Promise<void> {

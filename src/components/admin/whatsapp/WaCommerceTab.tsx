@@ -252,6 +252,18 @@ export function WaCommerceTab({
         </div>
       ) : null}
 
+      {data.schemaReady && data.config.enabled && !activeWebhook ? (
+        <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <p className="font-semibold text-warning-foreground dark:text-warning">
+            Webhook OpenWA belum terdaftar pada sesi CS
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            WA Commerce sudah aktif, namun pesan masuk WhatsApp belum akan diteruskan ke AI CS sebelum tombol{" "}
+            <strong>Daftarkan Webhook</strong> di bawah berhasil dipasang.
+          </p>
+        </div>
+      ) : null}
+
       <StatStrip
         items={[
           {
