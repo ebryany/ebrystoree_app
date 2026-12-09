@@ -249,6 +249,29 @@ export const getSecurityOverview = createServerFn({ method: "GET" })
         .limit(15),
     ]);
 
+    const { data: bucketRows, error: bucketsError } = await supabaseAdmin.storage.listBuckets();
+    void buckets;
+
+    // Fail-closed: bila salah satu query inspeksi gagal, jangan melaporkan 0/0 seolah aman.
+    if (
+      catalog.error ||
+      anonFns.error ||
+      definers.error ||
+      bucketsError ||
+      !catalog.data
+    ) {
+      console.error("[security] getSecurityOverview gagal:", {
+        catalogError: catalog.error?.message,
+        anonFnsError: anonFns.error?.message,
+        definersError: definers.error?.message,
+        bucketsError: bucketsError?.message,
+      });
+      return {
+        overview: null,
+        error: "Postur keamanan database tidak dapat diverifikasi saat ini. Coba muat ulang.",
+      };
+    }
+
     const snap = (catalog.data ?? {}) as {
       tables_total?: number;
       tables_with_rls?: number;
@@ -256,11 +279,8 @@ export const getSecurityOverview = createServerFn({ method: "GET" })
     };
     const anonNames = ((anonFns.data ?? []) as Array<{ fn: string }>).map((row) => row.fn);
     const definerList = (definers.data ?? []) as Array<{ fn: string; args: string }>;
-
-    const { data: bucketRows } = await supabaseAdmin.storage.listBuckets();
     const bucketList = (bucketRows ?? []) as Array<{ id: string; public: boolean }>;
     const publicBuckets = bucketList.filter((b) => b.public).map((b) => b.id);
-    void buckets;
 
     const findings: SecurityFinding[] = [];
     const tablesTotal = Number(snap.tables_total ?? 0);
@@ -391,7 +411,7 @@ export const getSecurityDashboardSummary = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sb = supabaseAdmin as any;
 
-    const [eventsRes, alertsRes] = await Promise.all([
+    const [eventsRes, alertsRes, openAlertsCountRes] = await Promise.all([
       sb
         .from("security_events")
         .select("event_type, severity, status_code, endpoint, ip_address, occurrence_count")
@@ -403,6 +423,10 @@ export const getSecurityDashboardSummary = createServerFn({ method: "POST" })
         .select("*")
         .order("last_triggered_at", { ascending: false })
         .limit(50),
+      sb
+        .from("security_alerts")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["OPEN", "INVESTIGATING"]),
     ]);
 
     if (eventsRes.error && isMissingRelationError(eventsRes.error)) {
@@ -425,6 +449,10 @@ export const getSecurityDashboardSummary = createServerFn({ method: "POST" })
           alerts: [],
         } satisfies SecurityDashboardSummary,
       };
+    }
+
+    if (eventsRes.error || alertsRes.error) {
+      throw new Error("Ringkasan pemantauan keamanan tidak dapat dimuat.");
     }
 
     const rows = (eventsRes.data ?? []) as Array<{
@@ -476,9 +504,10 @@ export const getSecurityDashboardSummary = createServerFn({ method: "POST" })
       .slice(0, 5)
       .map(([ip, count]) => ({ ip, count }));
 
-    const openAlertsCount = alerts.filter(
-      (a) => a.status === "OPEN" || a.status === "INVESTIGATING",
-    ).length;
+    const openAlertsCount =
+      !openAlertsCountRes.error && openAlertsCountRes.count != null
+        ? Number(openAlertsCountRes.count)
+        : alerts.filter((a) => a.status === "OPEN" || a.status === "INVESTIGATING").length;
 
     return {
       summary: {
@@ -698,7 +727,7 @@ export const updateSecurityAlertStatus = createServerFn({ method: "POST" })
     const sb = supabaseAdmin as any;
     const { data: before } = await sb
       .from("security_alerts")
-      .select("id, status, rule_code")
+      .select("id, status, rule_code, resolution_note")
       .eq("id", data.id)
       .maybeSingle();
 
@@ -711,7 +740,7 @@ export const updateSecurityAlertStatus = createServerFn({ method: "POST" })
         status: data.status,
         resolved_by: isDone ? ctx.userId : null,
         resolved_at: isDone ? new Date().toISOString() : null,
-        resolution_note: data.note || null,
+        resolution_note: data.note || before.resolution_note || null,
       })
       .eq("id", data.id);
 

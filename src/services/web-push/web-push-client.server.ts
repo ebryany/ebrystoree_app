@@ -290,7 +290,7 @@ export function resolveWebPushTargetUrl(data: Record<string, string>): string {
     explicit.length <= 240 &&
     !/[\r\n\0]/.test(explicit)
   ) {
-    return explicit;
+    return explicit === "/seller/penarikan" ? "/seller/keuangan" : explicit;
   }
 
   const threadId = (data["threadId"] ?? "").trim();
@@ -338,7 +338,7 @@ export function resolveWebPushTargetUrl(data: Record<string, string>): string {
     ) {
       return safeId ? `/admin/payouts/${safeId}` : "/admin/payouts";
     }
-    return "/seller/penarikan";
+    return "/seller/keuangan";
   }
   if (relatedType === "admin_task") {
     return safeId ? `/admin/tasks/${safeId}` : "/admin/tasks";

@@ -21,5 +21,5 @@ export const Route = createFileRoute("/_authenticated/admin/pengerjaan/")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  component: () => <FulfillmentBoard base="admin" />,
+  component: () => <FulfillmentBoard base="admin" hero={false} />,
 });

@@ -366,7 +366,13 @@ export function WithdrawalPanel({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-muted-foreground">
-                    Biaya penarikan ({feePercent.toLocaleString("id-ID")}%)
+                    Biaya penarikan (
+                    {feePercent > 0 && feeFlat > 0
+                      ? `${feePercent.toLocaleString("id-ID")}% + ${formatRupiah(feeFlat)}`
+                      : feeFlat > 0
+                        ? formatRupiah(feeFlat)
+                        : `${feePercent.toLocaleString("id-ID")}%`}
+                    )
                   </dt>
                   <dd className="font-semibold tabular-nums text-foreground">
                     -{formatRupiah(fee)}

@@ -62,7 +62,11 @@ function maskAccount(number: string) {
   return "****" + String(number).replace(/[ -]/g, "").slice(-4);
 }
 
-/** Antrean payout (RLS staff payouts.view). Status default = yang butuh aksi. */
+function escapeIlike(raw: string) {
+  return raw.replace(/[\\%_]/g, (m) => `\\${m}`).replace(/[(),]/g, " ");
+}
+
+/** Antrean payout (guard payouts.view). Status default = yang butuh aksi. */
 export const listPayouts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) =>
@@ -75,26 +79,44 @@ export const listPayouts = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "payouts.view", async () => {
-      const sb = (context as Ctx).supabase;
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const sb = supabaseAdmin as any;
       let q = sb
         .from("withdrawals")
         .select(
-          "id, withdrawal_number, gross_amount, fee_amount, net_amount, status, bank_name, bank_account_number, bank_account_holder, created_at, completed_at, stores(name, slug)",
+          "id, store_id, withdrawal_number, gross_amount, fee_bps, fee_flat_amount, fee_amount, net_amount, status, bank_name, bank_account_number, bank_account_holder, created_at, completed_at, stores(name, slug)",
         )
         .order("created_at", { ascending: false })
         .limit(100);
 
       if (data.status !== "all") q = q.eq("status", data.status);
-      if (data.search) q = q.ilike("withdrawal_number", `%${data.search}%`);
+      if (data.search) {
+        const clean = escapeIlike(data.search.trim());
+        const { data: matchingStores } = await sb
+          .from("stores")
+          .select("id")
+          .ilike("name", `%${clean}%`)
+          .limit(50);
+        const storeIds = (matchingStores ?? []).map((s: any) => s.id).filter(Boolean);
+        const clauses = [
+          `withdrawal_number.ilike.%${clean}%`,
+          `bank_account_holder.ilike.%${clean}%`,
+        ];
+        if (storeIds.length > 0) clauses.push(`store_id.in.(${storeIds.join(",")})`);
+        q = q.or(clauses.join(","));
+      }
 
       const { data: rows, error } = await q;
       if (error) return { items: [], error: "Antrean payout tidak dapat dimuat." };
       return {
         items: (rows ?? []).map((w: any) => ({
           id: w.id,
+          store_id: w.store_id,
           withdrawal_number: w.withdrawal_number,
           store_name: w.stores?.name ?? "-",
           gross_amount: Number(w.gross_amount),
+          fee_bps: Number(w.fee_bps ?? 0),
+          fee_flat_amount: Number(w.fee_flat_amount ?? 0),
           fee_amount: Number(w.fee_amount),
           net_amount: Number(w.net_amount),
           status: w.status,
@@ -109,13 +131,14 @@ export const listPayouts = createServerFn({ method: "GET" })
     }),
   );
 
-/** Detail payout + timeline event + rekening tujuan penuh (untuk transfer manual). */
+/** Detail payout + timeline event + rekening tujuan penuh (khusus payouts.process). */
 export const getPayoutDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "payouts.view", async (access) => {
-      const sb = (context as Ctx).supabase;
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const sb = supabaseAdmin as any;
       const canViewFullBank =
         access.isSuperAdmin || access.permissions.includes("payouts.process");
       const { data: w, error } = await sb
@@ -130,10 +153,18 @@ export const getPayoutDetail = createServerFn({ method: "GET" })
         };
       if (!w) return { detail: null, error: "Payout tidak ditemukan." };
 
-      // stores.owner_id dan withdrawals.requested_by menunjuk auth.users, bukan
-      // profiles.id, sehingga PostgREST tidak dapat melakukan nested join.
+      // stores.owner_id dan kolom aktor menunjuk auth.users, bukan profiles.id,
+      // sehingga PostgREST tidak dapat melakukan nested join langsung.
       const profileIds = Array.from(
-        new Set([w.stores?.owner_id, w.requested_by].filter(Boolean)),
+        new Set(
+          [
+            w.stores?.owner_id,
+            w.requested_by,
+            w.decided_by,
+            w.transferred_by,
+            w.completed_by,
+          ].filter(Boolean),
+        ),
       );
       const { data: profiles, error: profilesError } = profileIds.length
         ? await sb.from("profiles").select("id, full_name").in("id", profileIds)
@@ -158,13 +189,20 @@ export const getPayoutDetail = createServerFn({ method: "GET" })
         detail: {
           ...w,
           gross_amount: Number(w.gross_amount),
+          fee_bps: Number(w.fee_bps ?? 0),
+          fee_flat_amount: Number(w.fee_flat_amount ?? 0),
           fee_amount: Number(w.fee_amount),
           net_amount: Number(w.net_amount),
           bank_account_number: canViewFullBank ? w.bank_account_number : maskedAccount,
           bank_account_masked: maskedAccount,
           bank_account_redacted: !canViewFullBank,
+          bank_reference: canViewFullBank ? w.bank_reference : w.bank_reference ? "Tercatat" : null,
           store_owner_id: w.stores?.owner_id ?? null,
           requested_by_profile: profileMap.get(w.requested_by) ?? null,
+          decided_by_profile: w.decided_by ? (profileMap.get(w.decided_by) ?? null) : null,
+          transferred_by_profile: w.transferred_by ? (profileMap.get(w.transferred_by) ?? null) : null,
+          completed_by_profile: w.completed_by ? (profileMap.get(w.completed_by) ?? null) : null,
+          viewer_is_super_admin: access.isSuperAdmin,
           events: events ?? [],
         },
         error: null,

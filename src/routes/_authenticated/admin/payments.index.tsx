@@ -71,6 +71,20 @@ const METHOD_LABEL: Record<string, string> = {
   credit: "Saldo",
 };
 
+const PROVIDER_LABEL: Record<string, string> = {
+  digitalpedia: "DigitalPedia",
+  sennpayy: "SennPayy",
+  shopeepay: "ShopeePay",
+  sumopod: "SumoPod",
+};
+
+function formatPaymentMethod(method: string, provider?: string | null) {
+  const base = METHOD_LABEL[method] ?? method;
+  const prov = provider ? PROVIDER_LABEL[provider.toLowerCase()] : null;
+  if (method === "qris" && prov) return `QRIS · ${prov}`;
+  return base;
+}
+
 function AdminPayments() {
   const canView = useCan("payments.view");
   const routeSearch = Route.useSearch();
@@ -194,7 +208,7 @@ function AdminPayments() {
           {/* Mobile cards */}
           <ul className="space-y-2 md:hidden" aria-label="Daftar pembayaran">
             {items.map((p) => {
-              const methodLabel = METHOD_LABEL[p.method] ?? p.method;
+              const methodLabel = formatPaymentMethod(p.method, p.provider);
               const needsReview = p.status === "waiting_verification";
               const expiringSoon =
                 p.status === "pending" &&
@@ -272,7 +286,8 @@ function AdminPayments() {
               </TableHeader>
               <TableBody>
                 {items.map((p) => {
-                  const methodLabel = METHOD_LABEL[p.method] ?? p.method;
+                  const methodLabel = formatPaymentMethod(p.method, p.provider);
+                  const reuploads = Math.max(0, Number(p.reupload_count ?? 0) - 1);
                   const needsReview = p.status === "waiting_verification";
                   const expiringSoon =
                     p.status === "pending" &&
@@ -313,9 +328,9 @@ function AdminPayments() {
                       </TableCell>
                       <TableCell className="py-2.5 text-xs">
                         <span>{methodLabel}</span>
-                        {Number(p.reupload_count) > 0 ? (
+                        {reuploads > 0 ? (
                           <p className="text-[11px] text-muted-foreground tabular-nums">
-                            Unggah ulang {p.reupload_count}×
+                            Unggah ulang {reuploads}×
                           </p>
                         ) : null}
                       </TableCell>

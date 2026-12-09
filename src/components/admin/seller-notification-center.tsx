@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -450,9 +451,9 @@ export function SellerNotificationCenter({ className }: { className?: string }) 
           {/* Footer Panel */}
           <div className="border-t border-border bg-surface/50 p-2">
             <Button asChild variant="ghost" size="sm" className="min-h-9 w-full text-xs font-medium">
-              <Link to="/dashboard/notifikasi" onClick={() => setOpen(false)}>
+              <a href={getPublicWebsiteHref("/dashboard/notifikasi")} onClick={() => setOpen(false)}>
                 Lihat semua notifikasi
-              </Link>
+              </a>
             </Button>
           </div>
         </PopoverContent>

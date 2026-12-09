@@ -63,6 +63,16 @@ import {
   type LhieMappingItem,
 } from "@/lib/lhie-admin.functions";
 import { calculateMarginMetrics, type MarginMode, type RoundStep } from "@/lib/lhie-margin";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
+
+function parseMarginNumber(raw: string | number | null | undefined, mode: MarginMode, fallback = 0): number {
+  if (raw === null || raw === undefined) return fallback;
+  const str = String(raw).trim().replace(",", ".");
+  if (str === "") return fallback;
+  const num = Number(str);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return mode === "percent" ? Math.round(num * 100) / 100 : Math.round(num);
+}
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/settings/supplier")({
@@ -756,7 +766,7 @@ function SupplierSettings() {
       resolved.source !== "global"
         ? resolved.effectiveMarginValue
         : item.mapped_margin_value !== null
-          ? parseIntSafe(item.mapped_margin_value, 0)
+          ? parseMarginNumber(item.mapped_margin_value, savedMode, 0)
           : marginNumeric;
     const displayName =
       item.mapped_name ??
@@ -790,7 +800,9 @@ function SupplierSettings() {
       targetMode: item.mapped_product_id ? "existing" : "new",
       existingProductId: item.mapped_product_id ?? platformProducts[0]?.id ?? "",
       name: displayName.slice(0, 120),
-      shortDescription: `Produk kode digital resmi (${item.plan_label ?? "Aktivasi instan"}).`,
+      shortDescription: item.mapped_product_id
+        ? ""
+        : `Produk kode digital resmi (${item.plan_label ?? "Aktivasi instan"}).`,
       thumbnailUrl: item.mapped_thumbnail_url ?? existingMapping?.thumbnail_url ?? "",
       categoryId: defaultCategory,
       marginMode: savedMode,
@@ -824,7 +836,11 @@ function SupplierSettings() {
       marginMode: mapped.margin_mode ?? "custom",
       marginValue:
         mapped.margin_value !== undefined
-          ? parseIntSafe(mapped.margin_value, parseIntSafe(mapped.selling_price ?? "0"))
+          ? parseMarginNumber(
+              mapped.margin_value,
+              mapped.margin_mode ?? "custom",
+              parseIntSafe(mapped.selling_price ?? "0"),
+            )
           : parseIntSafe(mapped.selling_price ?? "0"),
       roundTo,
       costBufferPercent: bufferRate,
@@ -1859,14 +1875,17 @@ function SupplierSettings() {
                                 </Badge>
                                 {item.mapped_slug && (
                                   <div>
-                                    <Link
-                                      to="/produk/$slug"
-                                      params={{ slug: item.mapped_slug }}
+                                    <a
+                                      href={getPublicWebsiteHref(
+                                        `/produk/${encodeURIComponent(item.mapped_slug)}`,
+                                      )}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
                                       className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
                                     >
                                       <span>Lihat produk</span>
                                       <ExternalLink className="size-3" aria-hidden="true" />
-                                    </Link>
+                                    </a>
                                   </div>
                                 )}
                               </div>
@@ -2142,13 +2161,16 @@ function SupplierSettings() {
                             <p className="truncate text-xs text-muted-foreground">
                               SKU Lhie <span className="font-mono">#{mapped.lhie_product_id}</span>{" "}
                               ·{" "}
-                              <Link
-                                to="/produk/$slug"
-                                params={{ slug: mapped.slug }}
+                              <a
+                                href={getPublicWebsiteHref(
+                                  `/produk/${encodeURIComponent(mapped.slug)}`,
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className="text-primary underline-offset-2 hover:underline"
                               >
                                 /produk/{mapped.slug}
-                              </Link>
+                              </a>
                             </p>
                           </div>
                         </div>
@@ -3057,10 +3079,20 @@ function SupplierSettings() {
                       id="pub-margin-value"
                       type="number"
                       min={0}
+                      step={publishDraft.marginMode === "percent" ? "any" : "1"}
                       value={publishDraft.marginValue}
                       onChange={(e) =>
                         setPublishDraft((prev) =>
-                          prev ? { ...prev, marginValue: parseIntSafe(e.target.value, 0) } : prev,
+                          prev
+                            ? {
+                                ...prev,
+                                marginValue: parseMarginNumber(
+                                  e.target.value,
+                                  prev.marginMode,
+                                  0,
+                                ),
+                              }
+                            : prev,
                         )
                       }
                       className="mt-1.5 min-h-11 tabular-nums"

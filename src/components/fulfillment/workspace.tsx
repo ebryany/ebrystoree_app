@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -7,10 +7,10 @@ import {
   AlarmClock,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
-  ClipboardList,
+  ExternalLink,
   FileCheck2,
   Inbox,
+  Info,
   ListChecks,
   Lock,
   MessageSquareWarning,
@@ -19,6 +19,11 @@ import {
   Wrench,
 } from "lucide-react";
 
+import {
+  AdminPageHeader,
+  SearchField,
+  StatStrip,
+} from "@/components/admin/admin-ui";
 import { formatIDR } from "@/components/ebry/cards";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/ebry/states";
 import { StatusPill } from "@/components/ebry/status";
@@ -31,6 +36,7 @@ import {
   RevisionList,
   formatWhen,
 } from "@/components/fulfillment/fulfillment-panel";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +50,7 @@ import {
   operatorAction,
   submitJobResult,
 } from "@/lib/fulfillment.functions";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 export type WorkspaceBase = "admin" | "operator";
 
@@ -65,13 +71,13 @@ const ASSIGNMENT_LABEL: Record<string, string> = {
 };
 
 function deadlineState(deadline: string | null) {
-  if (!deadline) return { tone: "muted", text: "Tanpa deadline" } as const;
+  if (!deadline) return { tone: "muted", text: "Tanpa tenggat" } as const;
   const diffH = (new Date(deadline).getTime() - Date.now()) / 36e5;
   if (diffH < 0)
-    return { tone: "danger", text: `Lewat deadline · ${formatWhen(deadline)}` } as const;
+    return { tone: "danger", text: `Lewat tenggat · ${formatWhen(deadline)}` } as const;
   if (diffH < 24)
-    return { tone: "warn", text: `Kurang ${Math.max(1, Math.round(diffH))} jam lagi` } as const;
-  return { tone: "muted", text: `Deadline ${formatWhen(deadline)}` } as const;
+    return { tone: "warn", text: `Sisa ${Math.max(1, Math.round(diffH))} jam` } as const;
+  return { tone: "muted", text: `Tenggat ${formatWhen(deadline)}` } as const;
 }
 
 function DetailLink({
@@ -119,8 +125,11 @@ function ListLink({
 /** Daftar tugas pengerjaan jasa milik user aktif (operator/admin). */
 export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; hero?: boolean }) {
   const [filter, setFilter] = useState<"active" | "done" | "all">("active");
+  const [search, setSearch] = useState("");
   const fetchAssignments = useServerFn(listMyAssignments);
   const scope = base === "admin" ? ("all" as const) : ("mine" as const);
+  const isAdmin = base === "admin";
+
   const { data, isPending, error, refetch, isFetching } = useQuery({
     queryKey: ["my-assignments", scope, filter],
     queryFn: () => fetchAssignments({ data: { filter, scope } }),
@@ -139,8 +148,20 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
   });
 
   const forbidden = Boolean((data as any)?.forbidden);
-  const items: any[] = forbidden ? [] : ((data as any)?.items ?? []);
+  const serverError = !forbidden ? ((data as any)?.error as string | null | undefined) : null;
+  const rawItems: any[] = forbidden || serverError ? [] : ((data as any)?.items ?? []);
   const statItems: any[] = forbidden ? [] : ((allData as any)?.items ?? []);
+
+  const items = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return rawItems;
+    return rawItems.filter((a) =>
+      [a.order?.order_number, a.serviceName, a.operatorName, a.status]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term)),
+    );
+  }, [rawItems, search]);
+
   const needAction = statItems.filter((a) => a.status === "assigned").length;
   const running = statItems.filter((a) => ["accepted", "in_progress"].includes(a.status)).length;
   const dueSoon = statItems.filter(
@@ -149,15 +170,12 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
       new Date(a.deadline_at).getTime() - Date.now() < 24 * 36e5 &&
       !["completed", "released", "cancelled"].includes(a.status),
   ).length;
+  const openRevisionsTotal = statItems.reduce(
+    (sum, a) => sum + Math.max(0, Number(a.openRevisions ?? 0)),
+    0,
+  );
   const done = statItems.filter((a) => ["completed", "released"].includes(a.status)).length;
 
-  const stats = [
-    { label: "Perlu diterima", value: needAction, icon: ClipboardList, tone: "accent" },
-    { label: "Dikerjakan", value: running, icon: RefreshCw, tone: "info" },
-    { label: "Deadline < 24 jam", value: dueSoon, icon: AlarmClock, tone: "warning" },
-    { label: "Selesai", value: done, icon: CheckCircle2, tone: "success" },
-  ] as const;
-  const isAdmin = base === "admin";
   const emptyCopy = {
     active: {
       title: "Belum ada tugas aktif",
@@ -176,125 +194,86 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
   }[filter];
 
   return (
-    <div className={cn("space-y-5", isAdmin && "space-y-4")}>
-      {hero ? (
-        <header className="relative overflow-hidden rounded-3xl bg-hero-gradient p-5 text-primary-foreground sm:p-7">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute -right-10 -top-14 size-40 rounded-full bg-primary-foreground/10 blur-2xl"
-          />
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-80">
-            Workspace pengerjaan
-          </p>
-          <h1 className="mt-2 font-display text-2xl font-bold leading-tight sm:text-3xl">
-            Tugas pengerjaan jasa
-          </h1>
-          <p className="mt-2 max-w-md text-sm opacity-90">
-            Terima tugas, catat progres, lalu kirim hasil. Semua status tersinkron realtime dengan
-            pelanggan dan admin.
-          </p>
-          {!isPending && !error && needAction > 0 ? (
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary-foreground/15 px-3 py-1.5 text-xs font-semibold">
-              <ClipboardList className="size-3.5" aria-hidden />
-              {needAction} tugas menunggu diterima
-            </p>
-          ) : null}
-        </header>
-      ) : null}
-
+    <div className="min-w-0 space-y-5">
       {isAdmin ? (
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight">Pengerjaan Jasa</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Kelola tugas, pantau progres, dan selesaikan pekerjaan tepat waktu.
+        <AdminPageHeader
+          crumb="Pengerjaan Jasa"
+          title="Pengerjaan Jasa"
+          description="Pantau antrean review scope akademik, penugasan operator, progres pengerjaan, dan permintaan revisi secara real-time."
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11 shrink-0"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw className={cn("size-4", isFetching && "animate-spin")} aria-hidden="true" />
+              {isFetching ? "Menyegarkan…" : "Segarkan"}
+            </Button>
+          }
+        />
+      ) : hero ? (
+        <header className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Workspace operator
+            </p>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
+              Tugas pengerjaan jasa
+            </h1>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Terima tugas, catat progres, lalu kirim hasil. Semua status tersinkron real-time
+              dengan pelanggan dan admin.
             </p>
           </div>
           <Button
             variant="outline"
-            className="w-full shrink-0 sm:w-auto"
-            onClick={() => refetch()}
+            size="sm"
+            className="min-h-11 shrink-0"
+            onClick={() => void refetch()}
             disabled={isFetching}
           >
-            <RefreshCw className={cn("size-4", isFetching && "animate-spin")} aria-hidden />
+            <RefreshCw className={cn("size-4", isFetching && "animate-spin")} aria-hidden="true" />
             {isFetching ? "Menyegarkan…" : "Segarkan"}
           </Button>
         </header>
       ) : null}
 
+      <StatStrip
+        items={[
+          {
+            label: "Perlu diterima",
+            value: allData ? needAction : "-",
+            tone: needAction > 0 ? "accent" : "neutral",
+          },
+          {
+            label: "Sedang dikerjakan",
+            value: allData ? running : "-",
+            tone: running > 0 ? "accent" : "neutral",
+          },
+          {
+            label: "Tenggat < 24 jam",
+            value: allData ? dueSoon : "-",
+            tone: dueSoon > 0 ? "warning" : "neutral",
+            hint: openRevisionsTotal > 0 ? `${openRevisionsTotal} revisi aktif` : undefined,
+          },
+          {
+            label: "Selesai",
+            value: allData ? done : "-",
+            tone: done > 0 ? "success" : "neutral",
+          },
+        ]}
+      />
+
       {isAdmin ? <PendingAssignmentQueue /> : null}
 
-      <section aria-label="Ringkasan tugas" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div
-            key={s.label}
-            className={cn(
-              "rounded-xl border border-border bg-card p-4 shadow-sm",
-              isAdmin && "p-3 shadow-none sm:p-3.5",
-            )}
-          >
-            <div className={cn(isAdmin && "flex items-center justify-between gap-2")}>
-              <span
-                className={cn(
-                  "grid size-8 place-items-center rounded-lg",
-                  isAdmin && "order-2 size-7 bg-transparent",
-                  s.tone === "accent" && "bg-accent/15 text-accent",
-                  s.tone === "info" && "bg-info/12 text-info",
-                  s.tone === "warning" && "bg-warning/20 text-warning-foreground dark:text-warning",
-                  s.tone === "success" && "bg-success/12 text-success",
-                )}
-              >
-                <s.icon className="size-4" aria-hidden />
-              </span>
-              <p
-                className={cn(
-                  "mt-2.5 font-display text-2xl font-bold tabular-nums",
-                  isAdmin && "mt-0",
-                )}
-              >
-                {allData ? s.value : "–"}
-              </p>
-            </div>
-            <p className="mt-1 text-xs leading-4 text-muted-foreground">{s.label}</p>
-          </div>
-        ))}
-      </section>
-
-      {isAdmin ? (
-        <section aria-label="Daftar tugas" className="space-y-3">
-          <div className="flex flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-sm font-semibold">Daftar tugas</h2>
-            <div
-              role="tablist"
-              aria-label="Filter tugas"
-              className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-surface p-1 sm:flex sm:w-auto"
-            >
-              {FILTERS.map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === f.key}
-                  onClick={() => setFilter(f.key)}
-                  className={cn(
-                    "min-h-11 rounded-md px-4 text-sm font-medium transition-colors sm:min-h-9",
-                    filter === f.key
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : (
-        <div className="flex items-center gap-2">
+      <section aria-label="Daftar tugas pengerjaan" className="space-y-4">
+        <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div
             role="tablist"
-            aria-label="Filter tugas"
-            className="flex flex-1 gap-1 rounded-full border border-border bg-surface p-1"
+            aria-label="Filter status tugas"
+            className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-surface p-1 sm:inline-flex"
           >
             {FILTERS.map((f) => (
               <button
@@ -304,152 +283,163 @@ export function FulfillmentBoard({ base, hero = true }: { base: WorkspaceBase; h
                 aria-selected={filter === f.key}
                 onClick={() => setFilter(f.key)}
                 className={cn(
-                  "min-h-9 flex-1 rounded-full px-3 text-sm font-medium transition-colors",
+                  "min-h-11 rounded-md px-4 text-sm font-medium transition-colors sm:min-h-9",
                   filter === f.key
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 {f.label}
               </button>
             ))}
           </div>
-          <Button
-            size="icon"
-            variant="outline"
-            className="size-10 shrink-0 rounded-full"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            aria-label="Segarkan daftar tugas"
-          >
-            <RefreshCw className={cn("size-4", isFetching && "animate-spin")} aria-hidden />
-          </Button>
+
+          <SearchField
+            id={`fulfillment-search-${base}`}
+            label="Cari nomor order, layanan, atau operator"
+            value={search}
+            onChange={setSearch}
+            placeholder={
+              isAdmin ? "Cari no. order, layanan, operator…" : "Cari no. order atau layanan…"
+            }
+            className="sm:w-72"
+          />
         </div>
-      )}
 
-      {isPending ? (
-        <CardSkeleton rows={3} />
-      ) : error ? (
-        <ErrorState
-          title={isAdmin ? "Daftar tugas belum bisa dimuat" : undefined}
-          description={isAdmin ? "Periksa koneksi, lalu coba muat ulang daftar tugas." : undefined}
-          onRetry={() => refetch()}
-          className={cn(isAdmin && "rounded-xl py-5")}
-        />
-      ) : forbidden ? (
-        <EmptyState
-          className={cn(isAdmin && "rounded-xl py-8")}
-          icon={Lock}
-          title="Akses pengerjaan dibutuhkan"
-          description="Akun Anda belum memiliki akses pengerjaan. Hubungi administrator untuk penugasan peran operator."
-        />
-      ) : !items.length ? (
-        <EmptyState
-          className={cn(isAdmin && "rounded-xl px-5 py-8")}
-          icon={Inbox}
-          title={isAdmin ? emptyCopy.title : "Belum ada tugas di filter ini"}
-          description={
-            isAdmin
-              ? emptyCopy.description
-              : "Tugas baru muncul otomatis di sini begitu order jasa ditugaskan kepada Anda."
-          }
-        />
-      ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
-          {items.map((a) => {
-            const dl = deadlineState(a.deadline_at);
-            const isNew = a.status === "assigned";
-            return (
-              <li
-                key={a.id}
-                className={cn(
-                  "relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md",
-                  isAdmin &&
-                    "rounded-xl p-3.5 shadow-none transition-colors hover:border-foreground/20 hover:shadow-none",
-                  isNew ? "border-accent/50" : "border-border",
-                )}
-              >
-                {isNew && !isAdmin ? (
-                  <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent" />
-                ) : null}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {a.order?.order_number ?? "-"}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {a.openRevisions > 0 ? (
-                      <Badge variant="destructive">{a.openRevisions} revisi</Badge>
-                    ) : null}
-                    <Badge variant={isNew ? "default" : "secondary"}>
-                      {ASSIGNMENT_LABEL[a.status] ?? a.status}
-                    </Badge>
-                  </div>
-                </div>
+        {isPending ? (
+          <CardSkeleton rows={3} />
+        ) : error || serverError ? (
+          <ErrorState
+            title="Daftar tugas belum bisa dimuat"
+            description={
+              serverError ??
+              toSafeUiErrorMessage(error, "Periksa koneksi, lalu coba muat ulang daftar tugas.")
+            }
+            onRetry={() => void refetch()}
+            className="rounded-xl py-6"
+          />
+        ) : forbidden ? (
+          <EmptyState
+            className="rounded-xl py-8"
+            icon={Lock}
+            title="Akses pengerjaan dibutuhkan"
+            description="Akun Anda belum memiliki akses pengerjaan. Hubungi administrator untuk penugasan peran operator."
+          />
+        ) : !items.length ? (
+          <EmptyState
+            className="rounded-xl px-5 py-8"
+            icon={Inbox}
+            title={
+              search.trim()
+                ? "Tidak ada tugas yang cocok"
+                : isAdmin
+                  ? emptyCopy.title
+                  : "Belum ada tugas di filter ini"
+            }
+            description={
+              search.trim()
+                ? "Ubah kata kunci pencarian atau pilih tab filter lain."
+                : isAdmin
+                  ? emptyCopy.description
+                  : "Tugas baru muncul otomatis di sini begitu order jasa ditugaskan kepada Anda."
+            }
+          />
+        ) : (
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {items.map((a) => {
+              const dl = deadlineState(a.deadline_at);
+              const isNew = a.status === "assigned";
+              const canTake = isNew && Boolean(a.isMine);
 
-                <p className="mt-2 font-display text-base font-semibold leading-snug">
-                  {a.serviceName ?? "Layanan"}
-                </p>
-                {base === "admin" && a.operatorName ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Operator: {a.operatorName}
-                    {a.isMine ? " (Anda)" : ""}
-                  </p>
-                ) : null}
-
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {a.order?.status ? <StatusPill value={a.order.status} kind="order" /> : null}
-                  <span className="text-sm font-semibold tabular-nums">
-                    {formatIDR(a.order?.total)}
-                  </span>
-                </div>
-
-                <div className={cn("mt-3 space-y-1", isAdmin && "mt-2.5")}>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Progres</span>
-                    <span className="font-semibold tabular-nums">{a.percent ?? 0}%</span>
-                  </div>
-                  <Progress value={a.percent ?? 0} className={cn("h-2", isAdmin && "h-1.5")} />
-                </div>
-
-                <div
+              return (
+                <li
+                  key={a.id}
                   className={cn(
-                    isAdmin &&
-                      "mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
+                    "flex min-w-0 flex-col justify-between gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/20",
+                    isNew ? "border-primary/40" : "border-border",
                   )}
                 >
-                  <p
-                    className={cn(
-                      "mt-3 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs",
-                      isAdmin && "mt-0 px-0 py-0",
-                      dl.tone === "danger"
-                        ? "bg-destructive/10 font-semibold text-destructive"
-                        : dl.tone === "warn"
-                          ? "bg-warning/20 font-semibold text-warning-foreground dark:text-warning"
-                          : "text-muted-foreground",
-                      isAdmin && dl.tone !== "muted" && "bg-transparent",
-                    )}
-                  >
-                    <AlarmClock className="size-3.5" aria-hidden />
-                    {dl.text}
-                  </p>
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-medium text-muted-foreground">
+                        {a.order?.order_number ?? "-"}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {a.openRevisions > 0 ? (
+                          <Badge variant="destructive" className="tabular-nums">
+                            {a.openRevisions} revisi
+                          </Badge>
+                        ) : null}
+                        <Badge variant={isNew ? "default" : "secondary"}>
+                          {ASSIGNMENT_LABEL[a.status] ?? a.status}
+                        </Badge>
+                      </div>
+                    </div>
 
-                  <Button
-                    asChild
-                    size={isAdmin ? "default" : "lg"}
-                    variant={isNew ? "default" : "outline"}
-                    className={cn("mt-3 w-full", isAdmin && "mt-0 sm:w-auto")}
-                  >
-                    <DetailLink base={base} id={a.order_id}>
-                      {isNew ? "Terima tugas" : "Buka tugas"}
-                      <ArrowRight className="size-4" aria-hidden />
-                    </DetailLink>
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    <div className="space-y-1">
+                      <p className="break-words text-sm font-semibold leading-snug text-foreground">
+                        {a.serviceName ?? "Layanan jasa"}
+                      </p>
+                      {isAdmin && a.operatorName ? (
+                        <p className="text-xs text-muted-foreground">
+                          Operator:{" "}
+                          <span className="font-medium text-foreground">{a.operatorName}</span>
+                          {a.isMine ? " (Anda)" : ""}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {a.order?.status ? <StatusPill value={a.order.status} kind="order" /> : null}
+                      <span className="text-sm font-semibold tabular-nums text-foreground">
+                        {formatIDR(a.order?.total)}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Progres</span>
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {a.percent ?? 0}%
+                        </span>
+                      </div>
+                      <Progress value={a.percent ?? 0} className="h-1.5" />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-xs",
+                        dl.tone === "danger"
+                          ? "font-semibold text-destructive"
+                          : dl.tone === "warn"
+                            ? "font-semibold text-warning-foreground dark:text-warning"
+                            : "text-muted-foreground",
+                      )}
+                    >
+                      <AlarmClock className="size-3.5 shrink-0" aria-hidden="true" />
+                      {dl.text}
+                    </p>
+
+                    <Button
+                      asChild
+                      size="sm"
+                      variant={canTake ? "default" : "outline"}
+                      className="min-h-11 w-full sm:w-auto"
+                    >
+                      <DetailLink base={base} id={a.order_id}>
+                        {canTake ? "Terima tugas" : isAdmin && !a.isMine ? "Pantau tugas" : "Buka tugas"}
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </DetailLink>
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -464,9 +454,9 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-      <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
-        {Icon ? <Icon className="size-4" aria-hidden /> : null}
+    <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+      <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+        {Icon ? <Icon className="size-4" aria-hidden="true" /> : null}
         {title}
       </h2>
       {children}
@@ -490,7 +480,7 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
   const [deliveryNote, setDeliveryNote] = useState("");
   const [resultUrl, setResultUrl] = useState("");
 
-  const { data, isPending, error } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["order-fulfillment", id],
     queryFn: () => fetchDetail({ data: { orderId: id } }),
   });
@@ -502,34 +492,49 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
   });
 
   if (isPending) return <CardSkeleton rows={4} />;
-  if (error) return <ErrorState />;
+  if (error) {
+    return (
+      <ErrorState
+        title="Detail pengerjaan gagal dimuat"
+        description={toSafeUiErrorMessage(error, "Periksa koneksi lalu coba muat ulang.")}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
   const d = data as any;
-  if (!d.order)
+  if (!d?.order) {
     return (
       <EmptyState
         title="Tugas tidak ditemukan"
         description="Order ini tidak ada atau bukan tugas yang ditugaskan kepada Anda."
         action={
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="min-h-11">
             <ListLink base={base}>Kembali ke daftar tugas</ListLink>
           </Button>
         }
       />
     );
+  }
 
   const assignment = d.assignment;
+  const isMine = Boolean(d.isMine);
   const status = d.order.status as string;
-  const canAccept = assignment?.status === "assigned";
-  const canStart = assignment && ["assigned", "accepted"].includes(assignment.status);
-  const canProgress = assignment?.status === "in_progress" && status === "in_progress";
+  const canAccept = isMine && assignment?.status === "assigned";
+  const canStart = isMine && assignment && ["assigned", "accepted"].includes(assignment.status);
+  const canProgress = isMine && assignment?.status === "in_progress" && status === "in_progress";
   const canSubmit =
+    isMine &&
     assignment &&
     ["accepted", "in_progress"].includes(assignment.status) &&
-    ["queued", "in_progress"].includes(status);
+    ["queued", "in_progress", "revision_requested"].includes(status);
 
   async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: ["order-fulfillment", id] });
-    await queryClient.invalidateQueries({ queryKey: ["my-assignments"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["order-fulfillment", id] }),
+      queryClient.invalidateQueries({ queryKey: ["my-assignments"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+    ]);
   }
 
   async function run(action: "accept" | "start" | "progress") {
@@ -554,8 +559,8 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
       );
       setNote("");
       await refresh();
-    } catch {
-      toast.error("Gagal menghubungi server. Coba lagi.");
+    } catch (err) {
+      toast.error(toSafeUiErrorMessage(err, "Gagal menghubungi server. Coba lagi."));
     } finally {
       setBusy(false);
     }
@@ -579,32 +584,44 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
       setDeliveryNote("");
       setResultUrl("");
       await refresh();
-    } catch {
-      toast.error("Gagal mengirim hasil. Periksa koneksi Anda.");
+    } catch (err) {
+      toast.error(toSafeUiErrorMessage(err, "Gagal mengirim hasil. Periksa koneksi Anda."));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="space-y-6">
-      <header className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-        <ListLink
-          base={base}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden />
-          Kembali ke daftar tugas
-        </ListLink>
+    <div className="min-w-0 space-y-5">
+      <header className="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ListLink
+            base={base}
+            className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Kembali ke daftar tugas
+          </ListLink>
+          {base === "admin" ? (
+            <Button asChild variant="outline" size="sm" className="min-h-9">
+              <Link to="/admin/orders/$id" params={{ id: d.order.id }}>
+                Buka detail order
+                <ExternalLink className="ml-1 size-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-xl font-bold sm:text-2xl">{d.order.order_number}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+            {d.order.order_number}
+          </h1>
           <StatusPill value={status} kind="order" />
         </div>
       </header>
 
       <LiveOrderTimeline
         order={d.order}
-        histories={[]}
+        histories={d.histories ?? []}
         fulfillment={{
           progress: d.progress,
           results: d.results,
@@ -614,23 +631,27 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
         }}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-6">
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-5">
           <Panel title="Kebutuhan pelanggan" icon={ListChecks}>
             {!d.serviceDetail ? (
               <p className="text-sm text-muted-foreground">Tidak ada detail layanan.</p>
             ) : (
               <div className="space-y-2 text-sm">
-                <p className="font-medium">
-                  {(d.serviceDetail.package_snapshot as any)?.service_name ?? "Layanan"} —{" "}
-                  {(d.serviceDetail.package_snapshot as any)?.name}
+                <p className="font-medium text-foreground">
+                  {(d.serviceDetail.package_snapshot as any)?.service_name ?? "Layanan"}
+                  {(d.serviceDetail.package_snapshot as any)?.name
+                    ? ` · ${(d.serviceDetail.package_snapshot as any).name}`
+                    : ""}
                 </p>
-                <p className="text-muted-foreground">
+                <p className="text-muted-foreground tabular-nums">
                   Estimasi {d.serviceDetail.estimated_days} hari · jatah revisi{" "}
                   {d.serviceDetail.revision_allowance}
                 </p>
                 {d.serviceDetail.requirements_note ? (
-                  <p className="rounded-lg bg-secondary p-3">{d.serviceDetail.requirements_note}</p>
+                  <p className="whitespace-pre-wrap rounded-lg border border-border bg-surface p-3 text-foreground">
+                    {d.serviceDetail.requirements_note}
+                  </p>
                 ) : null}
                 {d.order.customer_note ? (
                   <p className="text-muted-foreground">Catatan order: {d.order.customer_note}</p>
@@ -642,17 +663,42 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
           <Panel title="Tindakan pengerjaan" icon={Wrench}>
             {!assignment || ["completed", "cancelled", "released"].includes(assignment.status) ? (
               <p className="text-sm text-muted-foreground">Tugas ini sudah ditutup.</p>
+            ) : !isMine ? (
+              <Alert>
+                <Info className="size-4" aria-hidden="true" />
+                <AlertDescription className="text-sm">
+                  Tugas ini sedang ditangani oleh{" "}
+                  <span className="font-semibold">{d.operatorName ?? "operator lain"}</span>.
+                  Tombol terima tugas, pembaruan progres, dan pengiriman hasil hanya aktif untuk
+                  operator yang ditugaskan.
+                  {base === "admin" ? (
+                    <>
+                      {" "}
+                      Gunakan halaman{" "}
+                      <Link
+                        to="/admin/orders/$id"
+                        params={{ id: d.order.id }}
+                        className="font-medium text-primary underline"
+                      >
+                        Detail Order
+                      </Link>{" "}
+                      bila perlu menugaskan ulang operator.
+                    </>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
             ) : (
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
                   {canAccept ? (
-                    <Button size="sm" disabled={busy} onClick={() => run("accept")}>
+                    <Button size="sm" className="min-h-11" disabled={busy} onClick={() => run("accept")}>
                       Terima tugas
                     </Button>
                   ) : null}
                   {canStart ? (
                     <Button
                       size="sm"
+                      className="min-h-11"
                       variant={canAccept ? "outline" : "default"}
                       disabled={busy}
                       onClick={() => run("start")}
@@ -663,7 +709,7 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
                 </div>
 
                 {canProgress ? (
-                  <div className="space-y-3 rounded-lg border border-border p-3">
+                  <div className="space-y-3 rounded-lg border border-border p-3.5">
                     <div>
                       <Label htmlFor="percent">Persentase progres</Label>
                       <Input
@@ -673,7 +719,7 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
                         max={100}
                         value={percent}
                         onChange={(e) => setPercent(e.target.value)}
-                        className="mt-1"
+                        className="mt-1 min-h-11 tabular-nums"
                       />
                     </div>
                     <div>
@@ -687,7 +733,7 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
                         placeholder="Contoh: Outline dan struktur tugas selesai diperiksa, lanjut ke penyusunan bab 2"
                       />
                     </div>
-                    <label className="flex items-center gap-2 text-sm">
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
                       <input
                         type="checkbox"
                         checked={isPublic}
@@ -698,6 +744,7 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
                     </label>
                     <Button
                       size="sm"
+                      className="min-h-11"
                       disabled={busy || note.trim().length < 3}
                       onClick={() => run("progress")}
                     >
@@ -709,9 +756,9 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
                 {canSubmit ? (
                   <form
                     onSubmit={handleSubmitResult}
-                    className="space-y-3 rounded-lg border border-border p-3"
+                    className="space-y-3 rounded-lg border border-border p-3.5"
                   >
-                    <p className="text-sm font-semibold">Kirim hasil pekerjaan</p>
+                    <p className="text-sm font-semibold text-foreground">Kirim hasil pekerjaan</p>
                     <div>
                       <Label htmlFor="summary">Ringkasan hasil</Label>
                       <Textarea
@@ -731,7 +778,7 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
                         type="url"
                         value={resultUrl}
                         onChange={(e) => setResultUrl(e.target.value)}
-                        className="mt-1"
+                        className="mt-1 min-h-11"
                         placeholder="https://drive.google.com/..."
                       />
                     </div>
@@ -745,7 +792,12 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
                         className="mt-1"
                       />
                     </div>
-                    <Button type="submit" size="sm" disabled={busy || summary.trim().length < 5}>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      className="min-h-11"
+                      disabled={busy || summary.trim().length < 5}
+                    >
                       {busy ? "Mengirim…" : "Kirim hasil ke pelanggan"}
                     </Button>
                   </form>
@@ -759,7 +811,7 @@ export function FulfillmentDetail({ base, orderId }: { base: WorkspaceBase; orde
           </Panel>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="space-y-5">
           <Panel title="Penugasan" icon={UserCheck}>
             <AssignmentSummary assignment={assignment} operatorName={d.operatorName} />
           </Panel>

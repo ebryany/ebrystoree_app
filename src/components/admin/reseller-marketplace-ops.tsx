@@ -13,7 +13,8 @@ import {
   Store,
 } from "lucide-react";
 
-import { AdminLoading, EmptyRow, SearchField } from "@/components/admin/admin-ui";
+import { AdminError, AdminLoading, EmptyRow, SearchField } from "@/components/admin/admin-ui";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -123,6 +124,7 @@ export function ResellerListingsTab({
   migrationReady,
   loading,
   fetching,
+  error,
   canManageSellers,
   canPush,
   notifyingCatalogId,
@@ -136,6 +138,7 @@ export function ResellerListingsTab({
   migrationReady: boolean;
   loading: boolean;
   fetching: boolean;
+  error?: string | null;
   canManageSellers: boolean;
   canPush: boolean;
   notifyingCatalogId: string | null;
@@ -147,7 +150,7 @@ export function ResellerListingsTab({
     productId: string;
     status: "published" | "draft";
     reason: string;
-  }) => void;
+  }) => Promise<boolean>;
 }) {
   const [filter, setFilter] = useState<ListingFilter>("all");
   const [storeIdFilter, setStoreIdFilter] = useState("");
@@ -333,6 +336,8 @@ export function ResellerListingsTab({
 
       {loading ? (
         <AdminLoading label="Memuat listing marketplace reseller..." />
+      ) : error ? (
+        <AdminError message={error} />
       ) : visible.length === 0 ? (
         <EmptyRow
           message={
@@ -441,7 +446,7 @@ export function ResellerListingsTab({
                   {isPublished ? (
                     <Button asChild variant="ghost" size="sm" className="min-h-9 text-xs">
                       <a
-                        href={`/produk/${l.slug}`}
+                        href={getPublicWebsiteHref(`/produk/${encodeURIComponent(l.slug)}`)}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -504,13 +509,13 @@ export function ResellerListingsTab({
           nextStatus={statusTarget.nextStatus}
           saving={savingStatus}
           onClose={() => setStatusTarget(null)}
-          onSubmit={(reason) => {
-            onChangeListingStatus({
+          onSubmit={async (reason) => {
+            const ok = await onChangeListingStatus({
               productId: statusTarget.listing.product_id,
               status: statusTarget.nextStatus,
               reason,
             });
-            setStatusTarget(null);
+            if (ok) setStatusTarget(null);
           }}
         />
       ) : null}
@@ -529,7 +534,7 @@ function ListingStatusDialog({
   nextStatus: "published" | "draft";
   saving: boolean;
   onClose: () => void;
-  onSubmit: (reason: string) => void;
+  onSubmit: (reason: string) => void | Promise<void>;
 }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -617,6 +622,7 @@ export function ResellerOrdersAndMetricsTab({
   migrationReady,
   loading,
   fetching,
+  error,
   topAdoptedItems,
   onRefetch,
 }: {
@@ -625,6 +631,7 @@ export function ResellerOrdersAndMetricsTab({
   migrationReady: boolean;
   loading: boolean;
   fetching: boolean;
+  error?: string | null;
   topAdoptedItems: ResellerAdminItem[];
   onRefetch: () => void;
 }) {
@@ -867,6 +874,8 @@ export function ResellerOrdersAndMetricsTab({
 
             {loading ? (
               <AdminLoading label="Memuat riwayat pesanan reseller..." />
+            ) : error ? (
+              <AdminError message={error} />
             ) : visibleOrders.length === 0 ? (
               <EmptyRow
                 message={

@@ -20,7 +20,7 @@ import {
   type CategoryIconKey,
   type CategoryTone,
 } from "@/lib/category-icons";
-import { cn, isRenderableImageUrl } from "@/lib/utils";
+import { cn, isRenderableImageUrl, toSafeUiErrorMessage } from "@/lib/utils";
 import { ImageUploader } from "@/components/admin/image-uploader";
 
 type Kind = "product" | "service";
@@ -141,7 +141,7 @@ export function CategoryManagerDialog({
       void qc.invalidateQueries({ queryKey: ["categories"] });
       void qc.invalidateQueries({ queryKey: ["admin-audit"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan kategori."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan kategori.")),
   });
 
   const auto = resolveCategoryStyle({ name: draft.name });

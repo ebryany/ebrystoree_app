@@ -35,10 +35,12 @@ const pageSchema = z.object({ page: z.number().int().min(0).max(10_000).default(
 const pageSize = 20;
 
 function mutationError(message: string) {
-  if (message.includes("STALE_LISTING"))
+  if (message.includes("STALE_LISTING") || message.includes("VERSION_CONFLICT"))
     return "Listing sudah berubah. Muat ulang sebelum menyimpan.";
   if (message.includes("SELF_MODERATION_DENIED"))
     return "Listing sendiri harus ditinjau moderator lain.";
+  if (message.includes("MAX_ACTIVE_SERVICES_REACHED"))
+    return "Toko sudah mencapai batas maksimal jasa aktif.";
   if (message.includes("NO_ACTIVE_STORE")) return "Toko harus aktif untuk mengelola jasa.";
   if (message.includes("INVALID_CATEGORY"))
     return "Kategori jasa sudah tidak aktif. Pilih kategori lain.";
@@ -201,6 +203,13 @@ export const actOnMyMarketplaceService = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+export type AdminMarketplaceServiceListing = MarketplaceServiceListing & {
+  stores?: { id: string; name: string; slug: string; status: string } | null;
+  categories?: { id: string; name: string } | null;
+};
+
+const adminListingFields = `${listingFields}, stores(id, name, slug, status), categories(id, name)`;
+
 export const listMarketplaceServiceModeration = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => pageSchema.parse(data))
@@ -213,20 +222,42 @@ export const listMarketplaceServiceModeration = createServerFn({ method: "GET" }
       count,
     } = await ctx.supabase
       .from("marketplace_services")
-      .select(listingFields, { count: "exact" })
+      .select(adminListingFields, { count: "exact" })
       .eq("status", "in_review")
       .order("created_at")
       .order("id")
       .range(data.page * pageSize, (data.page + 1) * pageSize - 1);
     if (error) throw new Error("Antrean moderasi jasa tidak dapat dimuat.");
-    return { items: rows as MarketplaceServiceListing[], total: Number(count), pageSize };
+    return { items: (rows ?? []) as AdminMarketplaceServiceListing[], total: Number(count ?? 0), pageSize };
+  });
+
+/** Daftar jasa seller yang sudah tayang (approved) agar admin bisa memantau dan menurunkan bila melanggar. */
+export const listApprovedMarketplaceServices = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => pageSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    await assertPermission(ctx, "services.view");
+    const {
+      data: rows,
+      error,
+      count,
+    } = await ctx.supabase
+      .from("marketplace_services")
+      .select(adminListingFields, { count: "exact" })
+      .eq("status", "approved")
+      .order("updated_at", { ascending: false })
+      .order("id")
+      .range(data.page * pageSize, (data.page + 1) * pageSize - 1);
+    if (error) throw new Error("Daftar jasa tayang tidak dapat dimuat.");
+    return { items: (rows ?? []) as AdminMarketplaceServiceListing[], total: Number(count ?? 0), pageSize };
   });
 
 export const moderateMarketplaceService = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) =>
     marketplaceServiceActionSchema
-      .refine((value) => ["approve", "reject"].includes(value.action), {
+      .refine((value) => ["approve", "reject", "suspend"].includes(value.action), {
         message: "Keputusan moderasi tidak valid.",
       })
       .parse(data),
@@ -243,6 +274,13 @@ export const moderateMarketplaceService = createServerFn({ method: "POST" })
       _reason: data.reason,
     });
     if (error) return { ok: false as const, error: mutationError(error.message) };
+    try {
+      const { clearServerCache } = await import("./server-cache.server");
+      clearServerCache("catalog:marketplace-services");
+      clearServerCache("catalog:home");
+    } catch {
+      /* non-blocking */
+    }
     return { ok: true as const };
   });
 
@@ -758,10 +796,11 @@ export const listOpenServiceComplaints = createServerFn({ method: "GET" })
       ctx.supabase
         .from("marketplace_service_orders")
         .select(
-          "order_id, work_state, complaint_open, revision_used, revision_limit, agreement, orders!inner(order_number, status, total, user_id, created_at)",
+          "order_id, store_id, work_state, complaint_open, complaint_opened_at, revision_used, revision_limit, agreement, stores(id, name, slug), orders!inner(order_number, status, total, user_id, created_at)",
           { count: "exact" },
         )
         .eq("complaint_open", true)
+        .order("complaint_opened_at", { ascending: true, nullsFirst: false })
         .order("order_id")
         .range(data.page * pageSize, (data.page + 1) * pageSize - 1),
       ctx.supabase
@@ -771,10 +810,71 @@ export const listOpenServiceComplaints = createServerFn({ method: "GET" })
         .maybeSingle(),
     ]);
     if (listRes.error) throw new Error("Antrean komplain jasa gagal dimuat.");
+    const rawItems = (listRes.data ?? []) as Array<any>;
+    const orderIds = rawItems.map((r) => String(r.order_id));
+
+    const complaintReasonByOrder = new Map<string, { reason: string; createdAt: string }>();
+    const deliveriesByOrder = new Map<
+      string,
+      Array<{ id: string; version: number; kind: string; summary: string; created_at: string }>
+    >();
+
+    if (orderIds.length > 0) {
+      const [eventsRes, deliveriesRes] = await Promise.all([
+        ctx.supabase
+          .from("marketplace_service_events")
+          .select("order_id, payload, created_at")
+          .in("order_id", orderIds)
+          .eq("event_type", "complaint_opened")
+          .order("created_at", { ascending: false }),
+        ctx.supabase
+          .from("marketplace_service_deliveries")
+          .select("id, order_id, version, kind, summary, created_at")
+          .in("order_id", orderIds)
+          .order("version", { ascending: false }),
+      ]);
+      for (const ev of (eventsRes.data ?? []) as Array<{
+        order_id: string;
+        payload?: { reason?: string } | null;
+        created_at: string;
+      }>) {
+        if (!complaintReasonByOrder.has(ev.order_id) && ev.payload?.reason) {
+          complaintReasonByOrder.set(ev.order_id, {
+            reason: String(ev.payload.reason),
+            createdAt: ev.created_at,
+          });
+        }
+      }
+      for (const d of (deliveriesRes.data ?? []) as Array<{
+        id: string;
+        order_id: string;
+        version: number;
+        kind: string;
+        summary: string;
+        created_at: string;
+      }>) {
+        const list = deliveriesByOrder.get(d.order_id) ?? [];
+        if (list.length < 3) {
+          list.push(d);
+          deliveriesByOrder.set(d.order_id, list);
+        }
+      }
+    }
+
+    const items = rawItems.map((row) => {
+      const complaintInfo = complaintReasonByOrder.get(String(row.order_id));
+      return {
+        ...row,
+        complaint_reason: complaintInfo?.reason ?? null,
+        complaint_opened_at: row.complaint_opened_at ?? complaintInfo?.createdAt ?? null,
+        deliveries: deliveriesByOrder.get(String(row.order_id)) ?? [],
+      };
+    });
+
     const partialRefundEnabled = settingRes.data?.value === true || settingRes.data?.value === "true";
     return {
-      items: listRes.data ?? [],
-      total: Number(listRes.count),
+      items,
+      total: Number(listRes.count ?? 0),
       pageSize,
       partialRefundEnabled,
     };

@@ -29,6 +29,17 @@ import {
   StatusTabs,
   useCan,
 } from "@/components/admin/admin-ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,7 +62,7 @@ import {
   renderWhatsAppTemplate,
   type WaTemplateKey,
 } from "@/lib/whatsapp-openwa.shared";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/settings/whatsapp")({
   head: () => ({ meta: [{ title: "WhatsApp Gateway (OpenWA) | Admin Ebrystore" }] }),
@@ -80,19 +91,19 @@ const PREVIEW_SEEDS = [
 const SESSION_BADGE: Record<string, { label: string; cls: string }> = {
   ready: {
     label: "Terhubung (Siap Kirim)",
-    cls: "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    cls: "border-success/35 bg-success/10 text-success",
   },
   qr_ready: {
     label: "Menunggu Scan QR / Pairing",
-    cls: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+    cls: "border-warning/40 bg-warning/10 text-warning-foreground dark:text-warning",
   },
   initializing: {
     label: "Menyiapkan Sesi...",
-    cls: "border-sky-500/40 bg-sky-500/10 text-sky-800 dark:text-sky-300",
+    cls: "border-info/40 bg-info/10 text-info",
   },
   authenticating: {
     label: "Memverifikasi Perangkat...",
-    cls: "border-sky-500/40 bg-sky-500/10 text-sky-800 dark:text-sky-300",
+    cls: "border-info/40 bg-info/10 text-info",
   },
   disconnected: {
     label: "Terputus",
@@ -261,7 +272,8 @@ function WhatsAppGatewaySettingsPage() {
       setStatusNote("Pengaturan WhatsApp Gateway berhasil diperbarui.");
       void qc.invalidateQueries({ queryKey: ["admin-whatsapp-gateway"] });
     },
-    onError: () => toast.error("Gagal menyimpan pengaturan WhatsApp Gateway."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal menyimpan pengaturan WhatsApp Gateway.")),
   });
 
   const sessionMut = useMutation({
@@ -281,7 +293,8 @@ function WhatsAppGatewaySettingsPage() {
       setStatusNote(res.message);
       void qc.invalidateQueries({ queryKey: ["admin-whatsapp-gateway"] });
     },
-    onError: () => toast.error("Gagal memproses aksi sesi WhatsApp."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal memproses aksi sesi WhatsApp.")),
   });
 
   const testMut = useMutation({
@@ -295,7 +308,8 @@ function WhatsAppGatewaySettingsPage() {
       toast.success(res.message);
       setStatusNote(res.message);
     },
-    onError: () => toast.error("Gagal mengirim pesan uji coba WhatsApp."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal mengirim pesan uji coba WhatsApp.")),
   });
 
   const resendMut = useMutation({
@@ -310,7 +324,8 @@ function WhatsAppGatewaySettingsPage() {
       setStatusNote(res.message);
       void qc.invalidateQueries({ queryKey: ["admin-whatsapp-gateway"] });
     },
-    onError: () => toast.error("Gagal mengirim ulang antrean WhatsApp."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal mengirim ulang antrean WhatsApp.")),
   });
 
   const activeMeta = useMemo(
@@ -518,6 +533,23 @@ function WhatsAppGatewaySettingsPage() {
 
   function handleSaveForm(e: FormEvent) {
     e.preventDefault();
+    const cleanSession = sessionName.trim();
+    if (!/^[a-zA-Z0-9-]{3,50}$/.test(cleanSession)) {
+      const msg = "Nama sesi harus 3 sampai 50 karakter (huruf, angka, atau tanda hubung).";
+      toast.error(msg);
+      setStatusNote(msg);
+      return;
+    }
+    for (const meta of WA_EVENT_META) {
+      const text = (templates[meta.templateKey] ?? "").trim();
+      if (text.length < 10 || text.length > 2500) {
+        const msg = `Template "${meta.label}" harus antara 10 sampai 2.500 karakter (saat ini ${text.length} karakter).`;
+        setActiveEditorKey(meta.templateKey);
+        toast.error(msg);
+        setStatusNote(msg);
+        return;
+      }
+    }
     saveMut.mutate();
   }
 
@@ -567,25 +599,24 @@ function WhatsAppGatewaySettingsPage() {
       </div>
 
       {!data.schemaReady ? (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-          <p className="font-semibold text-amber-800 dark:text-amber-300">
-            Skema database WhatsApp Gateway belum diterapkan
+        <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <p className="font-semibold text-warning-foreground dark:text-warning">
+            Skema database WhatsApp Gateway belum aktif
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Terapkan migrasi <code>20261205120000_openwa_whatsapp_gateway.sql</code> dan{" "}
-            <code>20261207203000_whatsapp_gateway_full_lifecycle_events.sql</code> agar konfigurasi
-            serta log pengiriman tersimpan permanen.
+            Hubungi admin teknis untuk mengaktifkan tabel konfigurasi dan log WhatsApp Gateway di
+            database target.
           </p>
         </div>
       ) : !data.lifecycleSchemaReady ? (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-          <p className="font-semibold text-amber-800 dark:text-amber-300">
-            Migrasi SQL v3 Siklus Transaksi Lengkap siap diterapkan
+        <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <p className="font-semibold text-warning-foreground dark:text-warning">
+            Pembaruan skema 11 event WhatsApp Gateway belum aktif
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Terapkan migrasi <code>20261207210000_whatsapp_gateway_order_cancelled_event.sql</code>{" "}
-            agar seluruh 11 event (termasuk Menunggu Pembayaran, Pembatalan Pesanan Interaktif,
-            Pesanan Baru Seller, Revisi Jasa, Top-Up, PO, dan Refund) aktif di database produksi.
+            Hubungi admin teknis untuk memperbarui skema siklus transaksi lengkap agar seluruh 11
+            event (termasuk Menunggu Pembayaran, Pembatalan Pesanan, Pesanan Baru Seller, Revisi
+            Jasa, Top-Up, PO, dan Refund) aktif penuh di database.
           </p>
         </div>
       ) : null}
@@ -669,7 +700,7 @@ function WhatsAppGatewaySettingsPage() {
             ) : null}
 
             {data.session?.lastError ? (
-              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+              <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning-foreground dark:text-warning">
                 <p className="font-semibold">Catatan Error Terakhir Sesi</p>
                 <p className="mt-0.5 font-mono">{data.session.lastError}</p>
               </div>
@@ -725,21 +756,47 @@ function WhatsAppGatewaySettingsPage() {
                 Hentikan Sesi
               </Button>
 
-              <Button
-                type="button"
-                variant="outline"
-                className="text-destructive hover:text-destructive"
-                disabled={
-                  !canManage ||
-                  !data.health.ok ||
-                  sessionMut.isPending ||
-                  sessionStatus !== "ready"
-                }
-                onClick={() => sessionMut.mutate({ action: "logout" })}
-              >
-                <LogOut className="mr-1.5 size-4" aria-hidden="true" />
-                Putuskan Perangkat (Logout)
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 text-destructive hover:text-destructive"
+                    disabled={
+                      !canManage ||
+                      !data.health.ok ||
+                      sessionMut.isPending ||
+                      sessionStatus !== "ready"
+                    }
+                  >
+                    <LogOut className="mr-1.5 size-4" aria-hidden="true" />
+                    Putuskan Perangkat (Logout)
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Putuskan perangkat WhatsApp?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Sesi OpenWA pada nomor{" "}
+                      <strong>{data.session?.phone ? `+${data.session.phone}` : "aktif"}</strong>{" "}
+                      akan logout dan seluruh pengiriman notifikasi WhatsApp otomatis berhenti
+                      hingga Anda menautkan ulang lewat QR atau Pairing Code.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel autoFocus className="min-h-11" disabled={sessionMut.isPending}>
+                      Batal
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      disabled={sessionMut.isPending}
+                      onClick={() => sessionMut.mutate({ action: "logout" })}
+                    >
+                      Ya, putuskan perangkat
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
 
             {/* Form Alternatif Pairing Code 8 Digit */}
@@ -812,24 +869,26 @@ function WhatsAppGatewaySettingsPage() {
             </div>
 
             {sessionStatus === "ready" ? (
-              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-6 text-center">
-                <CheckCircle2 className="mx-auto size-10 text-emerald-600" aria-hidden="true" />
+              <div className="rounded-xl border border-success/35 bg-success/10 p-6 text-center">
+                <CheckCircle2 className="mx-auto size-10 text-success" aria-hidden="true" />
                 <p className="mt-2 font-display text-sm font-semibold text-foreground">
                   WhatsApp Siap Mengirim Notifikasi
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Sesi aktif pada nomor +{data.session?.phone}. Atur 10 event otomatis pada tab
-                  Aturan &amp; 10 Template.
+                  Sesi aktif pada nomor +{data.session?.phone}. Atur 11 event otomatis pada tab
+                  Aturan &amp; 11 Template.
                 </p>
               </div>
             ) : liveQr ? (
-              <div className="flex flex-col items-center rounded-xl border border-border bg-white p-4">
-                <img
-                  src={liveQr}
-                  alt="Kode QR untuk menautkan WhatsApp OpenWA"
-                  className="aspect-square w-full max-w-[248px] object-contain"
-                />
-                <p className="mt-3 text-center text-xs text-slate-600">
+              <div className="flex flex-col items-center rounded-xl border border-border bg-card p-4">
+                <div className="rounded-lg bg-white p-2.5">
+                  <img
+                    src={liveQr}
+                    alt="Kode QR untuk menautkan WhatsApp OpenWA"
+                    className="aspect-square w-full max-w-[248px] object-contain"
+                  />
+                </div>
+                <p className="mt-3 text-center text-xs text-muted-foreground">
                   Buka WhatsApp di HP &gt; Menu &gt; Perangkat Tertaut &gt; Tautkan Perangkat. QR
                   diperbarui otomatis tiap 4 detik.
                 </p>
@@ -845,8 +904,8 @@ function WhatsAppGatewaySettingsPage() {
               </div>
             )}
 
-            <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs">
-              <p className="font-semibold text-amber-900 dark:text-amber-200">
+            <div className="rounded-lg border border-warning/35 bg-warning/10 p-3.5 text-xs">
+              <p className="font-semibold text-warning-foreground dark:text-warning">
                 Panduan Anti-Ban OpenWA (Wajib Diperhatikan)
               </p>
               <ul className="mt-1.5 list-disc space-y-1 pl-4 text-muted-foreground">
@@ -1180,8 +1239,8 @@ function WhatsAppGatewaySettingsPage() {
               ))}
             </div>
 
-            <div className="rounded-2xl border border-emerald-600/25 bg-emerald-950/5 p-4 dark:bg-emerald-950/30">
-              <div className="rounded-xl rounded-tl-sm bg-card p-3.5 text-xs leading-relaxed text-foreground shadow-xs whitespace-pre-wrap break-words">
+            <div className="rounded-2xl border border-success/25 bg-surface p-4">
+              <div className="rounded-xl rounded-tl-sm border border-border bg-card p-3.5 text-xs leading-relaxed text-foreground shadow-xs whitespace-pre-wrap break-words">
                 {previewRenderedMsg}
               </div>
             </div>

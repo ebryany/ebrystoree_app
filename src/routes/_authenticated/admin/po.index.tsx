@@ -54,6 +54,7 @@ export const Route = createFileRoute("/_authenticated/admin/po/")({
 const STATUSES = [
   "submitted",
   "quoted",
+  "quote_rejected",
   "dp_waiting",
   "in_progress",
   "delivered",
@@ -124,8 +125,14 @@ function AdminPoList() {
 
       {isPending ? (
         <AdminLoading />
-      ) : error ? (
-        <ErrorState onRetry={() => void refetch()} />
+      ) : (data as any)?.forbidden ? (
+        <ForbiddenState permission={(data as any).permission ?? "orders.view"} />
+      ) : error || (data as any)?.error ? (
+        <ErrorState
+          title="Daftar PO Custom gagal dimuat"
+          description={(data as any)?.error ?? "Periksa koneksi lalu coba muat ulang."}
+          onRetry={() => void refetch()}
+        />
       ) : (
         <>
           <div className="space-y-2 md:hidden">

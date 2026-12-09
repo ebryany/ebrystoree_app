@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { useCan } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +42,7 @@ const PROVIDER_OPTIONS = [
 ] as const;
 
 export function SennpayySettingsPanel() {
+  const canManage = useCan("settings.manage");
   const qc = useQueryClient();
   const headingId = useId();
   const fetchStatus = useServerFn(getSennpayyAdminStatus);
@@ -243,34 +245,36 @@ export function SennpayySettingsPanel() {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {status.ready ? (
+        {canManage ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {status.ready ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-10 rounded-control"
+                disabled={testMutation.isPending}
+                onClick={() => testMutation.mutate()}
+              >
+                {testMutation.isPending ? (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <PlugZap className="mr-1.5 size-3.5" aria-hidden="true" />
+                )}
+                Uji koneksi
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant={formOpen ? "secondary" : "default"}
               className="min-h-10 rounded-control"
-              disabled={testMutation.isPending}
-              onClick={() => testMutation.mutate()}
+              onClick={() => setFormOpen((open) => !open)}
             >
-              {testMutation.isPending ? (
-                <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <PlugZap className="mr-1.5 size-3.5" aria-hidden="true" />
-              )}
-              Uji koneksi
+              {formOpen ? "Tutup form" : status.ready ? "Atur kredensial" : "Siapkan SennPayy"}
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="sm"
-            variant={formOpen ? "secondary" : "default"}
-            className="min-h-10 rounded-control"
-            onClick={() => setFormOpen((open) => !open)}
-          >
-            {formOpen ? "Tutup form" : status.ready ? "Atur kredensial" : "Siapkan SennPayy"}
-          </Button>
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <dl className="grid gap-2.5 rounded-lg border border-border/80 bg-surface p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">

@@ -46,7 +46,7 @@ import {
 } from "@/components/ui/table";
 import { ROLE_LABELS } from "@/lib/admin-nav";
 import { changeUserRole, listAdminUsers } from "@/lib/admin.functions";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/pengguna")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
@@ -134,8 +134,10 @@ function AdminPengguna() {
       void qc.invalidateQueries({ queryKey: ["admin-audit"] });
       void qc.invalidateQueries({ queryKey: ["my-access"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal mengubah peran."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal mengubah peran.")),
   });
+
+  if (!canView) return <ForbiddenState permission="users.view" />;
 
   return (
     <div className="space-y-5">
@@ -265,7 +267,7 @@ function AdminPengguna() {
                         <SelectContent>
                           {available.map((r) => (
                             <SelectItem key={r} value={r}>
-                              {ROLE_LABELS[r]}
+                              {ROLE_LABELS[r] ?? r}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -389,7 +391,7 @@ function AdminPengguna() {
                                 <SelectContent>
                                   {available.map((r) => (
                                     <SelectItem key={r} value={r}>
-                                      {ROLE_LABELS[r]}
+                                      {ROLE_LABELS[r] ?? r}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -442,7 +444,9 @@ function AdminPengguna() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
+            <AlertDialogCancel autoFocus className="min-h-11">
+              Batal
+            </AlertDialogCancel>
             <AlertDialogAction
               className={cn(
                 "min-h-11",

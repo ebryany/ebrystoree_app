@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { listSettings, updateSetting } from "@/lib/admin-transaction.functions";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/settings/transactions")({
   head: () => ({
@@ -67,30 +68,48 @@ function AdminTransactionSettings() {
   const canView = useCan("settings.view");
   const canManage = useCan("settings.manage");
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const lastSyncedRef = useRef<Record<string, string>>({});
 
   const fetchSettings = useServerFn(listSettings);
   const save = useServerFn(updateSetting);
 
-  const { data, isPending, error } = useQuery({ queryKey: ["admin-settings"], queryFn: () => fetchSettings({}) });
+  const { data, isPending, error } = useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: () => fetchSettings({}),
+    enabled: canView,
+  });
 
   const items = useMemo<any[]>(() => ((data as any)?.items ?? []) as any[], [data]);
 
   useEffect(() => {
     if (!items.length) return;
-    setDraft(Object.fromEntries(items.map((s) => [s.key, JSON.stringify(s.value)])));
+    setDraft((prev) => {
+      const next: Record<string, string> = { ...prev };
+      for (const s of items) {
+        const serialized = JSON.stringify(s.value);
+        const prevSynced = lastSyncedRef.current[s.key];
+        // Pertahankan editan lokal yang belum disimpan pada key lain.
+        if (prev[s.key] === undefined || prev[s.key] === prevSynced) {
+          next[s.key] = serialized;
+        }
+        lastSyncedRef.current[s.key] = serialized;
+      }
+      return next;
+    });
   }, [items]);
 
   const mutation = useMutation({
     mutationFn: (payload: { key: string; value: string }) => save({ data: payload }),
-    onSuccess: (res: any) => {
+    onSuccess: (res: any, payload) => {
       if (res?.forbidden) return toast.error(`Izin ${res.permission} dibutuhkan.`);
       if (!res.ok) return toast.error(res.error);
       toast.success("Pengaturan disimpan.");
+      lastSyncedRef.current[payload.key] = payload.value;
       void qc.invalidateQueries({ queryKey: ["admin-settings"] });
       void qc.invalidateQueries({ queryKey: ["website-settings"] });
       void qc.invalidateQueries({ queryKey: ["public-website-settings"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan pengaturan."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan pengaturan.")),
   });
 
   if (!canView) return <ForbiddenState permission="settings.view" />;

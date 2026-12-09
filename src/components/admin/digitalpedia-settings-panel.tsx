@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { useCan } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export function DigitalpediaSettingsPanel() {
+  const canManage = useCan("settings.manage");
   const qc = useQueryClient();
   const headingId = useId();
   const fetchStatus = useServerFn(getDigitalpediaAdminStatus);
@@ -200,35 +202,37 @@ export function DigitalpediaSettingsPanel() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {status.ready ? (
+        {canManage ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {status.ready ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-10"
+                disabled={testMutation.isPending}
+                onClick={() => testMutation.mutate()}
+              >
+                {testMutation.isPending ? (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <PlugZap className="mr-1.5 size-3.5" aria-hidden="true" />
+                )}
+                Uji koneksi &amp; cek saldo
+              </Button>
+            ) : null}
             <Button
               type="button"
-              variant="outline"
+              variant={formOpen ? "secondary" : "outline"}
               size="sm"
               className="min-h-10"
-              disabled={testMutation.isPending}
-              onClick={() => testMutation.mutate()}
+              onClick={() => setFormOpen((v) => !v)}
+              aria-expanded={formOpen}
             >
-              {testMutation.isPending ? (
-                <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <PlugZap className="mr-1.5 size-3.5" aria-hidden="true" />
-              )}
-              Uji koneksi &amp; cek saldo
+              {formOpen ? "Tutup form" : status.ready ? "Ubah kredensial" : "Atur API Key"}
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant={formOpen ? "secondary" : "outline"}
-            size="sm"
-            className="min-h-10"
-            onClick={() => setFormOpen((v) => !v)}
-            aria-expanded={formOpen}
-          >
-            {formOpen ? "Tutup form" : status.ready ? "Ubah kredensial" : "Atur API Key"}
-          </Button>
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">

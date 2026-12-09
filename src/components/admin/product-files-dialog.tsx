@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { CheckCircle2, Lock, Package, Trash2, UploadCloud } from "lucide-react";
 
+import { useCan } from "@/components/admin/admin-ui";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -52,6 +54,7 @@ function formatSize(bytes: number | null | undefined): string {
 
 export function ProductFilesDialog({ product, onOpenChange }: Props) {
   const qc = useQueryClient();
+  const canDelete = useCan("products.delete");
   const fileInput = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState("v1");
   const [busy, setBusy] = useState(false);
@@ -121,6 +124,7 @@ export function ProductFilesDialog({ product, onOpenChange }: Props) {
       toast.success(res.message);
       invalidate();
     },
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menghapus stok.")),
   });
 
   const modeMutation = useMutation({
@@ -131,6 +135,7 @@ export function ProductFilesDialog({ product, onOpenChange }: Props) {
       toast.success(res.message);
       invalidate();
     },
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal mengubah mode pengiriman.")),
   });
 
   const toggleMutation = useMutation({
@@ -141,6 +146,7 @@ export function ProductFilesDialog({ product, onOpenChange }: Props) {
       toast.success(res.message);
       invalidate();
     },
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal memperbarui status berkas.")),
   });
 
   const deleteMutation = useMutation({
@@ -151,6 +157,7 @@ export function ProductFilesDialog({ product, onOpenChange }: Props) {
       toast.success(res.message);
       invalidate();
     },
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menghapus berkas.")),
   });
 
   async function handleUpload() {
@@ -390,11 +397,12 @@ export function ProductFilesDialog({ product, onOpenChange }: Props) {
                         Aktifkan
                       </Button>
                     )}
-                    {f.assigned_entitlement_id ? null : (
+                    {f.assigned_entitlement_id || !canDelete ? null : (
                       <Button
                         size="icon"
                         variant="ghost"
                         aria-label={`Hapus ${f.original_name}`}
+                        disabled={deleteMutation.isPending}
                         onClick={() => deleteMutation.mutate(f.id)}
                       >
                         <Trash2 className="size-4 text-destructive" aria-hidden="true" />

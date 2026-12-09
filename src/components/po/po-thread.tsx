@@ -7,6 +7,17 @@ import { Loader2, MessageSquare, Send, Upload } from "lucide-react";
 import { AdminLoading } from "@/components/admin/admin-ui";
 import { ErrorState } from "@/components/ebry/states";
 import { StatusPill } from "@/components/ebry/status";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,6 +61,13 @@ const STAGE_LABEL: Record<string, string> = { dp: "Uang muka (DP)", final: "Pelu
 
 const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 
+function parseIdrInput(raw: string): number {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return 0;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) ? n : 0;
+}
+
 function formatTime(value: string) {
   return new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
 }
@@ -86,7 +104,7 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
   useRealtimeRefresh({
     channel: `po-${id}`,
     tables: ["po_messages", "po_payments", "custom_orders"],
-    keys: [["po-request", id], ["po-list"], ["po-admin-list"]],
+    keys: [["po-request", id], ["po-list"], ["admin-po"]],
   });
 
   const messages = (data?.messages ?? []) as any[];
@@ -110,7 +128,12 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
         return false;
       }
       toast.success(successMsg);
-      await queryClient.invalidateQueries({ queryKey: ["po-request", id] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["po-request", id] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-po"] }),
+        queryClient.invalidateQueries({ queryKey: ["po-list"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+      ]);
       return true;
     } catch {
       toast.error("Gagal menghubungi server. Coba lagi.");
@@ -195,13 +218,13 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs text-muted-foreground">Estimasi budget</dt>
-            <dd className="font-semibold">
+            <dd className="font-semibold tabular-nums">
               {request.budget_estimate ? formatRupiah(request.budget_estimate) : "-"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Tenggat diinginkan</dt>
-            <dd className="font-semibold">
+            <dd className="font-semibold tabular-nums">
               {request.deadline_at
                 ? new Date(request.deadline_at).toLocaleDateString("id-ID")
                 : "-"}
@@ -209,7 +232,7 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Nilai penawaran</dt>
-            <dd className="font-semibold">
+            <dd className="font-semibold tabular-nums">
               {request.quoted_total ? formatRupiah(request.quoted_total) : "-"}
             </dd>
           </div>
@@ -307,8 +330,8 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
                   postQuote({
                     data: {
                       requestId: id,
-                      total: Number(quoteTotal) || 0,
-                      dpPercent: Number(quoteDp) || 50,
+                      total: parseIdrInput(quoteTotal),
+                      dpPercent: Math.min(100, Math.max(0, Number(quoteDp) || 50)),
                       note: quoteNote.trim() || undefined,
                     },
                   }) as any,
@@ -391,7 +414,9 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold">{STAGE_LABEL[pay.stage] ?? pay.stage}</p>
-                    <p className="text-sm text-muted-foreground">{formatRupiah(pay.amount)}</p>
+                    <p className="text-sm tabular-nums text-muted-foreground">
+                      {formatRupiah(pay.amount)}
+                    </p>
                   </div>
                   <StatusPill
                     value={pay.status}
@@ -566,7 +591,9 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
             rows={2}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Tulis pesan untuk tim…"
+            placeholder={
+              mode === "staff" ? "Tulis balasan untuk pelanggan…" : "Tulis pesan untuk tim…"
+            }
             disabled={status === "cancelled"}
           />
           <Button
@@ -580,24 +607,53 @@ export function PoThread({ id, mode }: { id: string; mode: "customer" | "staff" 
         </div>
       </section>
 
-      {mode === "customer" &&
-      ["submitted", "quoted", "quote_rejected", "dp_waiting"].includes(status) ? (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            run(
-              () =>
-                cancelRequest({
-                  data: { requestId: id, reason: "Dibatalkan oleh pelanggan" },
-                }) as any,
-              "Permintaan dibatalkan.",
-            )
-          }
-        >
-          Batalkan permintaan
-        </Button>
+      {["submitted", "quoted", "quote_rejected", "dp_waiting"].includes(status) ? (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11 border-destructive/30 text-destructive hover:bg-destructive/5"
+              disabled={busy}
+            >
+              Batalkan permintaan PO
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Batalkan permintaan PO ini?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Permintaan {request.request_number} akan ditandai dibatalkan dan diskusi dikunci.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel autoFocus className="min-h-11">
+                Kembali
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () =>
+                      cancelRequest({
+                        data: {
+                          requestId: id,
+                          reason:
+                            mode === "staff"
+                              ? "Dibatalkan oleh tim admin"
+                              : "Dibatalkan oleh pelanggan",
+                        },
+                      }) as any,
+                    "Permintaan dibatalkan.",
+                  )
+                }
+              >
+                Ya, batalkan PO
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </div>
   );

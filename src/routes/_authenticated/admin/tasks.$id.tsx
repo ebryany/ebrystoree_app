@@ -12,6 +12,35 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getTaskDetail, updateTask } from "@/lib/admin-transaction.functions";
 import { TASK_TYPE_LABEL } from "@/lib/transaction-labels";
+import { toSafeUiErrorMessage } from "@/lib/utils";
+
+const TASK_STATUS_LABEL: Record<string, string> = {
+  open: "Terbuka",
+  in_progress: "Dikerjakan",
+  blocked: "Terhambat",
+  completed: "Selesai",
+  done: "Selesai",
+  cancelled: "Dibatalkan",
+};
+
+const PRIORITY_LABEL: Record<string, string> = {
+  low: "Rendah",
+  normal: "Normal",
+  medium: "Sedang",
+  high: "Tinggi",
+  urgent: "Mendesak",
+};
+
+const SOURCE_TYPE_LABEL: Record<string, string> = {
+  order: "Pesanan",
+  payment: "Pembayaran",
+  refund: "Refund",
+  withdrawal: "Payout Seller",
+  store: "Toko Seller",
+  digital_product: "Produk Digital",
+  marketplace_service: "Jasa Marketplace",
+  custom_order: "PO Custom",
+};
 
 export const Route = createFileRoute("/_authenticated/admin/tasks/$id")({
   head: () => ({
@@ -38,6 +67,7 @@ function AdminTaskDetail() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
   const canView = useCan("tasks.view");
+  const canUpdate = useCan("tasks.update");
   const [note, setNote] = useState("");
 
   const fetchDetail = useServerFn(getTaskDetail);
@@ -46,6 +76,7 @@ function AdminTaskDetail() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-task", id],
     queryFn: () => fetchDetail({ data: { id } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({
@@ -65,8 +96,10 @@ function AdminTaskDetail() {
       setNote("");
       void qc.invalidateQueries({ queryKey: ["admin-task", id] });
       void qc.invalidateQueries({ queryKey: ["admin-tasks"] });
+      void qc.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
+      void qc.invalidateQueries({ queryKey: ["admin-overview"] });
     },
-    onError: () => toast.error("Gagal memperbarui task."),
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Gagal memperbarui task.")),
   });
 
   if (!canView) return <ForbiddenState permission="tasks.view" />;
@@ -79,6 +112,12 @@ function AdminTaskDetail() {
   if (!t) return <AdminError message="Task tidak ditemukan." />;
 
   const finished = ["completed", "done", "cancelled"].includes(t.status);
+  const visibleActions = ACTIONS.filter((a) => {
+    if (finished) return a.action === "reopen";
+    if (a.action === "reopen") return false;
+    if (a.action === "claim") return t.status === "open" || t.status === "blocked";
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -99,62 +138,108 @@ function AdminTaskDetail() {
       <DetailCard title="Ringkasan">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Status">
-            <StatusBadge value={t.status} kind="raw" />
+            <StatusBadge
+              value={t.status}
+              kind="raw"
+              label={TASK_STATUS_LABEL[t.status] ?? t.status}
+            />
           </Field>
-          <Field label="Prioritas">{t.priority}</Field>
+          <Field label="Prioritas">{PRIORITY_LABEL[t.priority] ?? t.priority}</Field>
           <Field label="Jatuh tempo">{formatDateTime(t.due_at)}</Field>
           <Field label="Selesai">{formatDateTime(t.completed_at)}</Field>
           <Field label="Penerima">{d.assignee?.full_name ?? d.assignee?.email ?? "Belum ditugaskan"}</Field>
-          <Field label="Sumber">{t.source_type}</Field>
+          <Field label="Sumber">{SOURCE_TYPE_LABEL[t.source_type] ?? t.source_type}</Field>
           <Field label="Dibuat">{formatDateTime(t.created_at)}</Field>
           <Field label="Catatan">{t.note ?? "-"}</Field>
         </dl>
         {t.description ? <p className="mt-4 text-sm text-muted-foreground">{t.description}</p> : null}
-        {t.source_id && t.source_type === "order" ? (
-          <Button asChild size="sm" variant="outline" className="mt-4">
-            <Link to="/admin/orders/$id" params={{ id: t.source_id }}>
-              Buka order sumber
-            </Link>
-          </Button>
-        ) : null}
-        {t.source_id && t.source_type === "payment" ? (
-          <Button asChild size="sm" variant="outline" className="mt-4">
-            <Link to="/admin/payments/$id" params={{ id: t.source_id }}>
-              Buka pembayaran sumber
-            </Link>
-          </Button>
-        ) : null}
-        {t.source_id && t.source_type === "refund" ? (
-          <Button asChild size="sm" variant="outline" className="mt-4">
-            <Link to="/admin/refunds/$id" params={{ id: t.source_id }}>
-              Buka refund sumber
-            </Link>
-          </Button>
-        ) : null}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {t.source_id && t.source_type === "order" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/orders/$id" params={{ id: t.source_id }}>
+                Buka order sumber
+              </Link>
+            </Button>
+          ) : null}
+          {t.source_id && t.source_type === "payment" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/payments/$id" params={{ id: t.source_id }}>
+                Buka pembayaran sumber
+              </Link>
+            </Button>
+          ) : null}
+          {t.source_id && t.source_type === "refund" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/refunds/$id" params={{ id: t.source_id }}>
+                Buka refund sumber
+              </Link>
+            </Button>
+          ) : null}
+          {t.source_id && t.source_type === "withdrawal" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/payouts/$id" params={{ id: t.source_id }}>
+                Buka payout sumber
+              </Link>
+            </Button>
+          ) : null}
+          {t.source_id && t.source_type === "store" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/seller/$id" params={{ id: t.source_id }}>
+                Buka toko seller
+              </Link>
+            </Button>
+          ) : null}
+          {t.source_type === "digital_product" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/seller/produk">Buka moderasi produk</Link>
+            </Button>
+          ) : null}
+          {t.source_type === "marketplace_service" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/seller/jasa">Buka moderasi jasa</Link>
+            </Button>
+          ) : null}
+          {t.source_id && t.source_type === "custom_order" ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10">
+              <Link to="/admin/po/$id" params={{ id: t.source_id }}>
+                Buka PO sumber
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </DetailCard>
 
       <DetailCard title="Tindakan">
         {finished ? (
-          <p className="text-sm text-muted-foreground">Task sudah final. Gunakan “Buka kembali” bila perlu ditinjau ulang.</p>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Task sudah final. Gunakan "Buka kembali" bila perlu ditinjau ulang.
+          </p>
         ) : null}
-        <div className="space-y-3">
-          <div>
-            <Label htmlFor="task-note">Catatan tindakan</Label>
-            <Textarea id="task-note" value={note} onChange={(e) => setNote(e.target.value)} />
+        {canUpdate ? (
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="task-note">Catatan tindakan</Label>
+              <Textarea id="task-note" value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {visibleActions.map((a) => (
+                <Button
+                  key={a.action}
+                  variant={a.variant}
+                  className="min-h-11"
+                  disabled={mutation.isPending}
+                  onClick={() => mutation.mutate(a.action)}
+                >
+                  {a.label}
+                </Button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {ACTIONS.map((a) => (
-              <Button
-                key={a.action}
-                variant={a.variant}
-                disabled={mutation.isPending}
-                onClick={() => mutation.mutate(a.action)}
-              >
-                {a.label}
-              </Button>
-            ))}
-          </div>
-        </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Anda tidak punya izin memperbarui task (butuh tasks.update).
+          </p>
+        )}
       </DetailCard>
 
       <DetailCard title="Riwayat audit">

@@ -98,8 +98,8 @@ export const saveWebsiteSection = createServerFn({ method: "POST" })
     if (!section) return { ok: false as const, error: "Bagian pengaturan tidak dikenal." };
 
     return guard(context as Ctx, section.permission, async () => {
-      const sb = (context as Ctx).supabase;
       const helpers = await authz();
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
       // 1. Validasi seluruh field lebih dulu — gagal satu, tidak ada yang disimpan.
       const normalized: { key: string; value: unknown; isPublic: boolean }[] = [];
@@ -114,7 +114,9 @@ export const saveWebsiteSection = createServerFn({ method: "POST" })
         normalized.push({ key, value: result.value, isPublic: field.isPublic });
       }
 
-      const { data: existing } = await sb
+      // Gunakan supabaseAdmin setelah otorisasi granular per-section + allowlist key lolos,
+      // agar RLS database `settings_write_admin` tetap terkunci ketat pada `settings.manage`.
+      const { data: existing } = await (supabaseAdmin as any)
         .from("system_settings")
         .select("key, value")
         .in(
@@ -128,7 +130,7 @@ export const saveWebsiteSection = createServerFn({ method: "POST" })
       );
       if (!changed.length) return { ok: true as const, changed: 0, error: null };
 
-      const { error } = await sb.from("system_settings").upsert(
+      const { error } = await (supabaseAdmin as any).from("system_settings").upsert(
         changed.map((n) => ({ key: n.key, value: n.value, is_public: n.isPublic })),
         { onConflict: "key" },
       );
@@ -173,13 +175,13 @@ export const resetWebsiteSection = createServerFn({ method: "POST" })
     if (!section) return { ok: false as const, error: "Bagian pengaturan tidak dikenal." };
 
     return guard(context as Ctx, "settings.dangerous.update", async () => {
-      const sb = (context as Ctx).supabase;
       const helpers = await authz();
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const rows = section.fields
         .filter((f) => !f.readOnly)
         .map((f) => ({ key: f.key, value: f.default, is_public: f.isPublic }));
 
-      const { data: existing } = await sb
+      const { data: existing } = await (supabaseAdmin as any)
         .from("system_settings")
         .select("key, value")
         .in(
@@ -188,7 +190,9 @@ export const resetWebsiteSection = createServerFn({ method: "POST" })
         );
       const before = new Map((existing ?? []).map((r: any) => [r.key, r.value]));
 
-      const { error } = await sb.from("system_settings").upsert(rows, { onConflict: "key" });
+      const { error } = await (supabaseAdmin as any)
+        .from("system_settings")
+        .upsert(rows, { onConflict: "key" });
       if (error) return { ok: false as const, error: "Reset gagal dijalankan." };
       (await store()).clearPublicSettingsCache();
 

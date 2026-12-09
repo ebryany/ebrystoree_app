@@ -85,9 +85,28 @@ export const listJobRuns = createServerFn({ method: "GET" })
         .order("started_at", { ascending: false })
         .limit(50);
       if (error) return { error: toSafeUiErrorMessage(error, "Gagal memuat riwayat job."), items: [] as any[] };
-      return { items: (data ?? []) as any[] };
+      // Jangan kirim raw SQLERRM database ke browser; sanitasi error_message sebelum dikembalikan.
+      const items = ((data ?? []) as any[]).map((row) => ({
+        ...row,
+        error_message: row.error_message
+          ? "Eksekusi job mencatat kegagalan. Periksa log server untuk detail teknis."
+          : null,
+      }));
+      return { items };
     }),
   );
+
+function normalizeJobAffected(result: unknown): number {
+  if (!result || typeof result !== "object") return 0;
+  const r = result as Record<string, unknown>;
+  if (typeof r.affected === "number") return r.affected;
+  if (typeof r.expired === "number") return r.expired;
+  if (typeof r.confirmed === "number") return r.confirmed;
+  const refunded = typeof r.refunded === "number" ? r.refunded : 0;
+  const autoAccepted = typeof r.auto_accepted === "number" ? r.auto_accepted : 0;
+  const reminded = typeof r.reminded === "number" ? r.reminded : 0;
+  return refunded + autoAccepted + reminded;
+}
 
 export const runJobNow = createServerFn({ method: "POST" })
   .validator((data) =>
@@ -110,16 +129,25 @@ export const runJobNow = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: result, error } = await supabaseAdmin.rpc(RPC_BY_NAME[data.job] as any);
       if (error) return { error: toSafeUiErrorMessage(error, "Gagal menjalankan job terjadwal.") };
+
+      const obj = result && typeof result === "object" ? (result as Record<string, unknown>) : null;
+      if (obj && (obj.ok === false || typeof obj.error === "string")) {
+        console.error(`[jobs] manual run ${data.job} returned error:`, obj.error);
+        return { error: "Job gagal dijalankan. Periksa riwayat eksekusi dan log server." };
+      }
+
+      const affected = normalizeJobAffected(result);
+      const safeResult = obj ? { ...obj, affected } : { affected };
       try {
         await context.supabase.rpc("write_audit_log", {
           _action: "job.run_manual",
           _entity_type: "scheduled_job",
-          _after: result as any,
+          _after: safeResult as any,
           _reason: `Menjalankan job ${data.job} secara manual`,
         });
       } catch {
         /* audit tidak boleh memblokir eksekusi job */
       }
-      return { result };
+      return { result: safeResult };
     }),
   );

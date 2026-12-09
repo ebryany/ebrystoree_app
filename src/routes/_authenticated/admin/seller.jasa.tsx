@@ -1,9 +1,19 @@
-import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertTriangle, ChevronDown, FileText, Gavel, Scale } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  ChevronDown,
+  ExternalLink,
+  FileText,
+  Gavel,
+  PackageCheck,
+  Scale,
+  Store,
+} from "lucide-react";
 
 import { formatDateTime } from "@/components/admin/tx-ui";
 import { AdminPageHeader, useCan, ForbiddenState } from "@/components/admin/admin-ui";
@@ -29,14 +39,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 import {
   type MarketplaceServiceAction,
-  type MarketplaceServiceListing,
   marketplaceServiceWorkStateLabels,
   type MarketplaceServiceWorkState,
+  serviceMediaUrl,
 } from "@/lib/marketplace-service";
 import {
+  type AdminMarketplaceServiceListing,
+  listApprovedMarketplaceServices,
   listMarketplaceServiceModeration,
   listOpenServiceComplaints,
   moderateMarketplaceService,
@@ -53,6 +65,11 @@ export const Route = createFileRoute("/_authenticated/admin/seller/jasa")({
 
 const TABS = [
   { key: "moderation", label: "Antrean moderasi", hint: "Draft jasa yang menunggu keputusan." },
+  {
+    key: "active",
+    label: "Jasa tayang",
+    hint: "Jasa seller yang aktif di katalog. Admin dapat menurunkan ke arsip bila melanggar ketentuan.",
+  },
   {
     key: "complaints",
     label: "Komplain aktif",
@@ -71,7 +88,7 @@ function MarketplaceServiceModeration() {
       <AdminPageHeader
         title="Moderasi jasa seller"
         crumb="Moderasi Jasa"
-        description="Tinjau kesepakatan kerja dan tangani komplain. Jasa yang disetujui dapat dipesan jika toko, kategori, dan checkout aktif. Dana dilepas setelah penerimaan pembeli."
+        description="Tinjau kesepakatan kerja, pantau jasa tayang, dan tangani komplain. Jasa yang disetujui dapat dipesan jika toko, kategori, dan checkout aktif. Dana dilepas setelah penerimaan pembeli."
       />
       <Tabs defaultValue={canViewServices ? "moderation" : "complaints"} className="min-w-0">
         <div className="overflow-x-auto pb-1">
@@ -80,7 +97,7 @@ function MarketplaceServiceModeration() {
             className="h-auto justify-start gap-1 bg-transparent p-0"
           >
             {TABS.filter((entry) =>
-              entry.key === "moderation" ? canViewServices : canViewOrders,
+              entry.key === "complaints" ? canViewOrders : canViewServices,
             ).map((entry) => (
               <TabsTrigger
                 key={entry.key}
@@ -102,13 +119,23 @@ function MarketplaceServiceModeration() {
             <ModerationQueue />
           </TabsContent>
         ) : null}
+        {canViewServices ? (
+          <TabsContent
+            value="active"
+            forceMount
+            className="space-y-4 data-[state=inactive]:hidden"
+          >
+            <p className="text-sm text-muted-foreground">{TABS[1].hint}</p>
+            <ApprovedServicesQueue />
+          </TabsContent>
+        ) : null}
         {canViewOrders ? (
           <TabsContent
             value="complaints"
             forceMount
             className="space-y-4 data-[state=inactive]:hidden"
           >
-            <p className="text-sm text-muted-foreground">{TABS[1].hint}</p>
+            <p className="text-sm text-muted-foreground">{TABS[2].hint}</p>
             <ServiceComplaintQueue />
           </TabsContent>
         ) : null}
@@ -148,16 +175,34 @@ function ModerationQueue() {
           ? "Keputusan moderasi tersimpan. Ketersediaan jasa mengikuti status, toko, kategori, dan checkout."
           : result.error,
       );
-      if (result.ok)
-        await queryClient.invalidateQueries({ queryKey: ["marketplace-service-moderation"] });
+      if (result.ok) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["marketplace-service-moderation"] }),
+          queryClient.invalidateQueries({ queryKey: ["marketplace-service-approved"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-service-stats"] }),
+        ]);
+      }
     },
-    onError: () =>
-      setFeedback("Keputusan gagal disimpan. Alasan tetap tersedia untuk dicoba kembali."),
+    onError: (err) =>
+      setFeedback(
+        toSafeUiErrorMessage(
+          err,
+          "Keputusan gagal disimpan. Alasan tetap tersedia untuk dicoba kembali.",
+        ),
+      ),
   });
 
-  if (!canView) return <ForbiddenState permission="services.view" />;
-
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  useEffect(() => {
+    if (data && page > 0 && page >= totalPages) {
+      setPage(totalPages - 1);
+    }
+  }, [data, page, totalPages]);
+
+  if (!canView) return <ForbiddenState permission="services.view" />;
 
   return (
     <div className="space-y-4">
@@ -185,15 +230,24 @@ function ModerationQueue() {
       ) : error ? (
         <ErrorState
           title="Antrean moderasi gagal dimuat"
-          description={error.message}
+          description={toSafeUiErrorMessage(error, "Antrean moderasi tidak dapat dimuat.")}
           onRetry={() => void refetch()}
         />
       ) : data && data.items.length === 0 ? (
-        <EmptyState
-          icon={FileText}
-          title="Tidak ada jasa menunggu moderasi"
-          description="Belum ada pengajuan pada halaman ini. Draft muncul setelah seller memilih Ajukan moderasi."
-        />
+        <div className="space-y-3">
+          <EmptyState
+            icon={FileText}
+            title="Tidak ada jasa menunggu moderasi"
+            description="Belum ada pengajuan pada halaman ini. Draft muncul setelah seller memilih Ajukan moderasi."
+          />
+          {page > 0 ? (
+            <div className="flex justify-end">
+              <Button variant="outline" className="min-h-11" onClick={() => setPage(page - 1)}>
+                Kembali ke halaman sebelumnya
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : data ? (
         <>
           <p className="text-xs tabular-nums text-muted-foreground">
@@ -210,6 +264,7 @@ function ModerationQueue() {
                   key={`${listing.id}:${listing.version}`}
                   listing={listing}
                   index={index}
+                  mode="review"
                   reduced={reduced ?? false}
                   canDecide={canDecide}
                   pending={mutation.isPending}
@@ -247,24 +302,173 @@ function ModerationQueue() {
   );
 }
 
+/* ──────────────────── Jasa tayang (takedown) ──────────────────── */
+
+function ApprovedServicesQueue() {
+  const canView = useCan("services.view");
+  const canDecide = useCan("services.update");
+  const reduced = useReducedMotion();
+  const [page, setPage] = useState(0);
+  const [feedback, setFeedback] = useState("");
+  const queryClient = useQueryClient();
+  const fetchApproved = useServerFn(listApprovedMarketplaceServices);
+  const moderate = useServerFn(moderateMarketplaceService);
+
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    queryKey: ["marketplace-service-approved", page],
+    queryFn: () => fetchApproved({ data: { page } }),
+    enabled: canView,
+    refetchOnWindowFocus: "always",
+  });
+  useRealtimeRefresh({
+    channel: "admin-service-approved",
+    tables: ["marketplace_services"],
+    keys: [["marketplace-service-approved"]],
+    enabled: canView,
+  });
+
+  const mutation = useMutation({
+    mutationFn: (action: MarketplaceServiceAction) => moderate({ data: action }),
+    onSuccess: async (result) => {
+      setFeedback(
+        result.ok
+          ? "Jasa berhasil diturunkan ke arsip dan tidak lagi tampil di katalog publik."
+          : result.error,
+      );
+      if (result.ok) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["marketplace-service-approved"] }),
+          queryClient.invalidateQueries({ queryKey: ["marketplace-service-moderation"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-service-stats"] }),
+        ]);
+      }
+    },
+    onError: (err) =>
+      setFeedback(toSafeUiErrorMessage(err, "Gagal menurunkan jasa. Coba ulangi kembali.")),
+  });
+
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  useEffect(() => {
+    if (data && page > 0 && page >= totalPages) {
+      setPage(totalPages - 1);
+    }
+  }, [data, page, totalPages]);
+
+  if (!canView) return <ForbiddenState permission="services.view" />;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={isFetching || mutation.isPending}
+          onClick={() => void refetch()}
+        >
+          {isFetching ? "Memuat…" : "Muat ulang"}
+        </Button>
+      </div>
+      {feedback ? (
+        <p role="status" aria-live="polite" className="text-sm font-medium">
+          {feedback}
+        </p>
+      ) : null}
+
+      {isPending ? (
+        <CardSkeleton rows={3} />
+      ) : error ? (
+        <ErrorState
+          title="Daftar jasa tayang gagal dimuat"
+          description={toSafeUiErrorMessage(error, "Daftar jasa tayang tidak dapat dimuat.")}
+          onRetry={() => void refetch()}
+        />
+      ) : data && data.items.length === 0 ? (
+        <div className="space-y-3">
+          <EmptyState
+            icon={PackageCheck}
+            title="Belum ada jasa seller tayang"
+            description="Jasa seller yang sudah disetujui akan tampil di daftar ini untuk pemantauan dan takedown."
+          />
+          {page > 0 ? (
+            <div className="flex justify-end">
+              <Button variant="outline" className="min-h-11" onClick={() => setPage(page - 1)}>
+                Kembali ke halaman sebelumnya
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : data ? (
+        <>
+          <p className="text-xs tabular-nums text-muted-foreground">
+            <CountUp value={data.total} /> jasa tayang · Halaman {page + 1} dari {totalPages}
+          </p>
+          <section aria-label="Daftar jasa seller tayang" className="space-y-3">
+            {data.items.map((listing, index) => (
+              <ModerationCard
+                key={`${listing.id}:${listing.version}`}
+                listing={listing}
+                index={index}
+                mode="active"
+                reduced={reduced ?? false}
+                canDecide={canDecide}
+                pending={mutation.isPending}
+                onDecide={(action) => mutation.mutate(action)}
+              />
+            ))}
+          </section>
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <p className="text-xs tabular-nums text-muted-foreground">
+              {data.total} jasa tayang · Halaman {page + 1} dari {totalPages}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="min-h-11"
+                disabled={page === 0 || isFetching || mutation.isPending}
+                onClick={() => setPage(page - 1)}
+              >
+                Sebelumnya
+              </Button>
+              <Button
+                variant="outline"
+                className="min-h-11"
+                disabled={page + 1 >= totalPages || isFetching || mutation.isPending}
+                onClick={() => setPage(page + 1)}
+              >
+                Berikutnya
+              </Button>
+            </div>
+          </footer>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function ModerationCard({
   listing,
   index: _index,
+  mode,
   reduced,
   canDecide,
   pending,
   onDecide,
 }: {
-  listing: MarketplaceServiceListing;
+  listing: AdminMarketplaceServiceListing;
   index: number;
+  mode: "review" | "active";
   reduced: boolean;
   canDecide: boolean;
   pending: boolean;
   onDecide: (action: MarketplaceServiceAction) => void;
 }) {
   const [reason, setReason] = useState("");
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(mode === "review");
   const enough = reason.trim().length >= 5;
+  const mediaList = Array.isArray(listing.media) ? listing.media : [];
 
   return (
     <motion.article
@@ -278,16 +482,67 @@ function ModerationCard({
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusPill value="in_review" kind="raw" label="Menunggu moderasi" />
+            {mode === "review" ? (
+              <StatusPill value="in_review" kind="raw" label="Menunggu moderasi" />
+            ) : (
+              <StatusPill value="active" kind="raw" label="Tayang di katalog" />
+            )}
             <span className="text-xs tabular-nums text-muted-foreground">v{listing.version}</span>
+            {listing.categories?.name ? (
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {listing.categories.name}
+              </span>
+            ) : null}
           </div>
           <h2 className="break-words text-sm font-semibold leading-snug">{listing.name}</h2>
           <p className="text-sm tabular-nums text-muted-foreground">
             {formatRupiah(listing.price)} · {listing.agreement.durationDays} hari ·{" "}
             {listing.agreement.revisionLimit} revisi
           </p>
+          {listing.stores ? (
+            <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+              <Store className="size-3.5 shrink-0" aria-hidden="true" />
+              <Link
+                to="/admin/seller/$id"
+                params={{ id: listing.stores.id }}
+                className="font-medium text-primary hover:underline"
+              >
+                {listing.stores.name}
+              </Link>
+              <span>· status toko: {listing.stores.status}</span>
+            </p>
+          ) : null}
         </div>
       </div>
+
+      {mediaList.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-2" aria-label="Pratinjau media jasa">
+          {mediaList.slice(0, 5).map((item) => (
+            <div
+              key={item.path}
+              className="relative h-16 w-24 overflow-hidden rounded-lg border border-border bg-muted/40"
+            >
+              {item.kind === "image" ? (
+                <img
+                  src={serviceMediaUrl(item.path)}
+                  alt={item.alt || listing.name}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <a
+                  href={serviceMediaUrl(item.path)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-full w-full items-center justify-center px-1.5 text-center text-[11px] font-medium text-primary hover:underline"
+                >
+                  Video ({Math.max(1, Math.round(item.size / (1024 * 1024)))} MB)
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <button
         type="button"
@@ -323,55 +578,110 @@ function ModerationCard({
       {canDecide ? (
         <div className="mt-3 space-y-3 border-t border-border pt-3">
           <div className="space-y-2">
-            <Label htmlFor={`jasa-reason-${listing.id}`} className="text-xs">
-              Alasan keputusan (minimal 5 karakter)
+            <Label htmlFor={`jasa-reason-${mode}-${listing.id}`} className="text-xs">
+              {mode === "review"
+                ? "Alasan keputusan (minimal 5 karakter)"
+                : "Alasan penurunan jasa (minimal 5 karakter)"}
             </Label>
             <Textarea
-              id={`jasa-reason-${listing.id}`}
+              id={`jasa-reason-${mode}-${listing.id}`}
               rows={2}
               value={reason}
               disabled={pending}
               minLength={5}
               onChange={(event) => setReason(event.target.value)}
               maxLength={1000}
-              placeholder="Tulis alasan persetujuan atau penolakan…"
+              placeholder={
+                mode === "review"
+                  ? "Tulis alasan persetujuan atau penolakan…"
+                  : "Jelaskan pelanggaran atau alasan menonaktifkan jasa ini…"
+              }
               className="text-sm"
             />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              className="min-h-11"
-              disabled={!enough || pending}
-              onClick={() =>
-                onDecide({
-                  id: listing.id,
-                  expectedVersion: listing.version,
-                  action: "approve",
-                  reason: reason.trim(),
-                })
-              }
-            >
-              <Gavel className="size-3.5" aria-hidden="true" />
-              Setujui draft
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              disabled={!enough || pending}
-              onClick={() =>
-                onDecide({
-                  id: listing.id,
-                  expectedVersion: listing.version,
-                  action: "reject",
-                  reason: reason.trim(),
-                })
-              }
-            >
-              Minta perbaikan
-            </Button>
-          </div>
+          {mode === "review" ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                className="min-h-11"
+                disabled={!enough || pending}
+                onClick={() =>
+                  onDecide({
+                    id: listing.id,
+                    expectedVersion: listing.version,
+                    action: "approve",
+                    reason: reason.trim(),
+                  })
+                }
+              >
+                <Gavel className="size-3.5" aria-hidden="true" />
+                Setujui draft
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                disabled={!enough || pending}
+                onClick={() =>
+                  onDecide({
+                    id: listing.id,
+                    expectedVersion: listing.version,
+                    action: "reject",
+                    reason: reason.trim(),
+                  })
+                }
+              >
+                Minta perbaikan
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 border-destructive/30 text-destructive hover:bg-destructive/5"
+                    disabled={!enough || pending}
+                  >
+                    <Archive className="size-3.5" aria-hidden="true" />
+                    Turunkan / arsipkan
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="max-h-[90dvh] overflow-y-auto motion-reduce:animate-none">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Turunkan jasa dari katalog?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Jasa "{listing.name}" akan diarsipkan dan tidak bisa dipesan lagi oleh
+                      pembeli. Pesanan yang sudah berjalan tidak dibatalkan otomatis.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <p className="whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-2.5 text-sm">
+                    {reason.trim()}
+                  </p>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel autoFocus className="min-h-11">
+                      Batal
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      disabled={!enough || pending}
+                      onClick={() =>
+                        onDecide({
+                          id: listing.id,
+                          expectedVersion: listing.version,
+                          action: "suspend",
+                          reason: reason.trim(),
+                        })
+                      }
+                    >
+                      Ya, turunkan jasa
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          )}
         </div>
       ) : (
         <p className="mt-3 text-xs text-muted-foreground">
@@ -386,12 +696,23 @@ function ModerationCard({
 
 type ComplaintRow = {
   order_id: string;
+  store_id?: string | null;
   work_state: MarketplaceServiceWorkState;
   complaint_open: boolean;
+  complaint_opened_at?: string | null;
+  complaint_reason?: string | null;
   revision_used: number;
   revision_limit: number;
   agreement: { scope: string; durationDays: number; revisionLimit: number };
+  stores?: { id: string; name: string; slug: string } | null;
   orders: { order_number: string; status: string; total: number; created_at: string };
+  deliveries?: Array<{
+    id: string;
+    version: number;
+    kind: string;
+    summary: string;
+    created_at: string;
+  }>;
 };
 
 function ServiceComplaintQueue() {
@@ -429,14 +750,28 @@ function ServiceComplaintQueue() {
           ? "Keputusan komplain tersimpan. Pipeline refund/tindak lanjut berjalan."
           : result.error,
       );
-      if (result.ok) await queryClient.invalidateQueries({ queryKey: ["service-complaints"] });
+      if (result.ok) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["service-complaints"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-refunds"] }),
+        ]);
+      }
     },
-    onError: () => setFeedback("Keputusan komplain gagal disimpan. Coba lagi."),
+    onError: (err) =>
+      setFeedback(toSafeUiErrorMessage(err, "Keputusan komplain gagal disimpan. Coba lagi.")),
   });
 
-  if (!canView) return null;
-
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  useEffect(() => {
+    if (data && page > 0 && page >= totalPages) {
+      setPage(totalPages - 1);
+    }
+  }, [data, page, totalPages]);
+
+  if (!canView) return null;
 
   return (
     <div className="space-y-4">
@@ -464,15 +799,24 @@ function ServiceComplaintQueue() {
       ) : error ? (
         <ErrorState
           title="Komplain gagal dimuat"
-          description={error.message}
+          description={toSafeUiErrorMessage(error, "Antrean komplain tidak dapat dimuat.")}
           onRetry={() => void refetch()}
         />
       ) : data && data.items.length === 0 ? (
-        <EmptyState
-          icon={Scale}
-          title="Tidak ada komplain aktif"
-          description="Tidak ada komplain jasa aktif pada halaman ini. Status dana tetap mengikuti masing-masing pesanan."
-        />
+        <div className="space-y-3">
+          <EmptyState
+            icon={Scale}
+            title="Tidak ada komplain aktif"
+            description="Tidak ada komplain jasa aktif pada halaman ini. Status dana tetap mengikuti masing-masing pesanan."
+          />
+          {page > 0 ? (
+            <div className="flex justify-end">
+              <Button variant="outline" className="min-h-11" onClick={() => setPage(page - 1)}>
+                Kembali ke halaman sebelumnya
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : data ? (
         <>
           <p className="text-xs tabular-nums text-muted-foreground">
@@ -557,7 +901,8 @@ function ComplaintCard({
   const [partialInput, setPartialInput] = useState("");
   const enough = reason.trim().length >= 5;
   const maxOrderTotal = Math.max(0, Number(row.orders.total ?? 0));
-  const parsedPartial = Number(partialInput.replace(/[^0-9]/g, ""));
+  const trimmedPartial = partialInput.trim();
+  const parsedPartial = /^\d+$/.test(trimmedPartial) ? Number(trimmedPartial) : Number.NaN;
   const partialValid =
     partialRefundEnabled &&
     Number.isInteger(parsedPartial) &&
@@ -574,13 +919,23 @@ function ComplaintCard({
       className="rounded-2xl border border-warning/40 bg-card p-4 shadow-sm"
     >
       <div className="min-w-0 space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusPill value="disputed" kind="raw" label="Komplain aktif" />
-          <StatusPill
-            value={row.work_state}
-            kind="raw"
-            label={marketplaceServiceWorkStateLabels[row.work_state]}
-          />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill value="disputed" kind="raw" label="Komplain aktif" />
+            <StatusPill
+              value={row.work_state}
+              kind="raw"
+              label={marketplaceServiceWorkStateLabels[row.work_state]}
+            />
+          </div>
+          <Link
+            to="/admin/orders/$id"
+            params={{ id: row.order_id }}
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium text-primary hover:bg-muted/60"
+          >
+            Detail pesanan
+            <ExternalLink className="size-3" aria-hidden="true" />
+          </Link>
         </div>
         <h3 className="text-sm font-semibold">{row.orders.order_number}</h3>
         <p className="text-xs tabular-nums text-muted-foreground">
@@ -588,7 +943,31 @@ function ComplaintCard({
           {ORDER_STATUS_LABEL[row.orders.status] ?? row.orders.status} · revisi {row.revision_used}/
           {row.revision_limit} · dibuat {formatDateTime(row.orders.created_at)}
         </p>
+        {row.stores ? (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <Store className="size-3.5 shrink-0" aria-hidden="true" />
+            <Link
+              to="/admin/seller/$id"
+              params={{ id: row.stores.id }}
+              className="font-medium text-primary hover:underline"
+            >
+              {row.stores.name}
+            </Link>
+            {row.complaint_opened_at ? (
+              <span>· komplain dibuka {formatDateTime(row.complaint_opened_at)}</span>
+            ) : null}
+          </p>
+        ) : null}
       </div>
+
+      {row.complaint_reason ? (
+        <div className="mt-3 rounded-lg border-l-2 border-warning bg-warning/5 px-3 py-2">
+          <p className="text-xs font-semibold text-foreground">Keluhan pembeli</p>
+          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground">
+            {row.complaint_reason}
+          </p>
+        </div>
+      ) : null}
 
       <div className="mt-3 rounded-lg border-l-2 border-info bg-info/5 px-3 py-2">
         <p className="text-xs font-semibold text-info">Scope pekerjaan</p>
@@ -596,6 +975,22 @@ function ComplaintCard({
           {row.agreement.scope}
         </p>
       </div>
+
+      {Array.isArray(row.deliveries) && row.deliveries.length > 0 ? (
+        <div className="mt-3 rounded-lg border border-border/80 bg-muted/20 px-3 py-2">
+          <p className="text-xs font-semibold text-foreground">
+            Riwayat pengiriman hasil terbaru ({row.deliveries.length})
+          </p>
+          <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+            {row.deliveries.map((d) => (
+              <li key={d.id} className="break-words">
+                <span className="font-medium text-foreground">v{d.version}</span> ({d.kind}) ·{" "}
+                {d.summary} · {formatDateTime(d.created_at)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {canResume || canRefund ? (
         <div className="mt-3 space-y-3 border-t border-border pt-3">
@@ -666,16 +1061,18 @@ function ComplaintCard({
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <p className="whitespace-pre-wrap break-words text-sm">{reason.trim()}</p>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
-                        <AlertDialogAction
-                          className="min-h-11"
-                          disabled={!enough || !partialValid || pending}
-                          onClick={() => onDecide("partial_refund", reason.trim(), parsedPartial)}
-                        >
-                          Konfirmasi refund parsial
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel autoFocus className="min-h-11">
+                        Batal
+                      </AlertDialogCancel>
+                      <AlertDialogAction
+                        className="min-h-11"
+                        disabled={!enough || !partialValid || pending}
+                        onClick={() => onDecide("partial_refund", reason.trim(), parsedPartial)}
+                      >
+                        Konfirmasi refund parsial
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
                 </div>
@@ -705,7 +1102,9 @@ function ComplaintCard({
                   </AlertDialogHeader>
                   <p className="whitespace-pre-wrap break-words text-sm">{reason.trim()}</p>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
+                    <AlertDialogCancel autoFocus className="min-h-11">
+                      Batal
+                    </AlertDialogCancel>
                     <AlertDialogAction
                       className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       disabled={!enough || pending}

@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { decideRefund, getRefundDetail, processRefund } from "@/lib/admin-transaction.functions";
 import { formatRupiah } from "@/lib/format";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/refunds/$id")({
   head: () => ({
@@ -46,6 +47,7 @@ function AdminRefundDetail() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-refund", id],
     queryFn: () => fetchDetail({ data: { id } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({
@@ -60,6 +62,8 @@ function AdminRefundDetail() {
     void qc.invalidateQueries({ queryKey: ["admin-refunds"] });
     void qc.invalidateQueries({ queryKey: ["admin-orders"] });
     void qc.invalidateQueries({ queryKey: ["admin-tasks"] });
+    void qc.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
+    void qc.invalidateQueries({ queryKey: ["admin-overview"] });
   };
 
   const handle = (res: any, okMessage: string) => {
@@ -75,13 +79,13 @@ function AdminRefundDetail() {
     mutationFn: (decision: "approve" | "reject" | "request_info") =>
       decide({ data: { refundId: id, decision, reason } }),
     onSuccess: (res: any) => handle(res, "Keputusan refund tersimpan."),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal memproses refund."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal memproses refund.")),
   });
 
   const processMutation = useMutation({
     mutationFn: () => process({ data: { refundId: id, reference } }),
     onSuccess: (res: any) => handle(res, "Refund ditandai selesai diproses."),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal memproses pencairan."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal memproses pencairan.")),
   });
 
   if (!canView) return <ForbiddenState permission="refunds.view" />;

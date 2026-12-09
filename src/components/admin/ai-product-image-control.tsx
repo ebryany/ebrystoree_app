@@ -6,10 +6,10 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  ImageIcon,
   Loader2,
   RefreshCw,
   Settings,
-  Sparkles,
   Square,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -130,7 +130,7 @@ export function AiProductImageAction({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <ImageIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span>Buat Poster Produk Otomatis dengan AI (9Router)</span>
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -181,7 +181,7 @@ export function AiProductImageAction({
                 </>
               ) : (
                 <>
-                  <Sparkles className="mr-1.5 size-3.5" aria-hidden="true" />
+                  <ImageIcon className="mr-1.5 size-3.5" aria-hidden="true" />
                   Generate Gambar AI
                 </>
               )}
@@ -552,7 +552,7 @@ export function BulkAiImageDialog({
                   disabled={selectedIds.length === 0}
                   onClick={() => void startBatch()}
                 >
-                  <Sparkles className="mr-1.5 size-4" aria-hidden="true" />
+                  <ImageIcon className="mr-1.5 size-4" aria-hidden="true" />
                   Generate & Terapkan ({selectedIds.length} produk)
                 </Button>
               ) : null}

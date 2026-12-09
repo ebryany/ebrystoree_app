@@ -137,7 +137,15 @@ export const listAdminArticles = createServerFn({ method: "GET" })
       if (data.status !== "all") query = query.eq("status", data.status);
 
       const { data: rows, error, count } = await query;
-      if (error) return { forbidden: false as const, items: [], total: 0, message: error.message };
+      if (error) {
+        console.error("[articles] listAdminArticles gagal:", error.message);
+        return {
+          forbidden: false as const,
+          items: [],
+          total: 0,
+          message: "Daftar artikel tidak dapat dimuat.",
+        };
+      }
       return { forbidden: false as const, items: rows ?? [], total: count ?? 0, message: null };
     }),
   );
@@ -172,13 +180,7 @@ export const saveArticle = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const permission = data.id ? "articles.update" : "articles.create";
     return guard(context as Ctx, permission, async (helpers) => {
-      const { data: profile } = await context.supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", context.userId)
-        .maybeSingle();
-
-      const payload: any = {
+      const basePayload = {
         title: data.title,
         slug: helpers.slugify(data.slug?.trim() || data.title),
         excerpt: data.excerpt || null,
@@ -187,9 +189,9 @@ export const saveArticle = createServerFn({ method: "POST" })
         tags: data.tags,
         status: data.status,
         reading_minutes: readingMinutes(data.content),
-        author_id: context.userId,
-        author_name: profile?.full_name || "Tim Ebrystore",
-        published_at: data.status === "published" ? new Date().toISOString() : null,
+        published_at: (data.status === "published" ? new Date().toISOString() : null) as
+          | string
+          | null,
       };
 
       if (data.id) {
@@ -198,15 +200,38 @@ export const saveArticle = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
-        if (before?.published_at && data.status === "published") payload.published_at = before.published_at;
+        if (!before) {
+          return { forbidden: false as const, ok: false, message: "Artikel tidak ditemukan." };
+        }
+        // Pertahankan author_id, author_name, dan published_at asli saat update.
+        if (before.published_at && data.status === "published") {
+          basePayload.published_at = before.published_at;
+        }
+        if (!data.slug?.trim() && before.slug) {
+          basePayload.slug = before.slug;
+        }
 
         const { data: after, error } = await context.supabase
           .from("articles")
-          .update(payload)
+          .update(basePayload)
           .eq("id", data.id)
           .select()
           .maybeSingle();
-        if (error) return { forbidden: false as const, ok: false, message: error.message };
+        if (error) {
+          const message =
+            error.code === "23505"
+              ? "Slug artikel sudah dipakai, ubah judul atau slug."
+              : "Artikel gagal diperbarui.";
+          if (error.code !== "23505") console.error("[articles] saveArticle update gagal:", error.message);
+          return { forbidden: false as const, ok: false, message };
+        }
+        if (!after) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: "Artikel tidak dapat diperbarui atau akses ditolak.",
+          };
+        }
         await helpers.writeAudit(context as Ctx, {
           action: "article.update",
           entityType: "articles",
@@ -217,19 +242,42 @@ export const saveArticle = createServerFn({ method: "POST" })
         return { forbidden: false as const, ok: true, message: "Artikel diperbarui." };
       }
 
+      const { data: profile } = await context.supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", context.userId)
+        .maybeSingle();
+
+      const insertPayload = {
+        ...basePayload,
+        author_id: context.userId,
+        author_name: profile?.full_name || "Tim Ebrystore",
+      };
+
       const { data: after, error } = await context.supabase
         .from("articles")
-        .insert(payload)
+        .insert(insertPayload)
         .select()
         .maybeSingle();
       if (error) {
-        const message = error.code === "23505" ? "Slug artikel sudah dipakai, ubah judul atau slug." : error.message;
+        const message =
+          error.code === "23505"
+            ? "Slug artikel sudah dipakai, ubah judul atau slug."
+            : "Artikel gagal dibuat.";
+        if (error.code !== "23505") console.error("[articles] saveArticle insert gagal:", error.message);
         return { forbidden: false as const, ok: false, message };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Artikel gagal dibuat atau akses ditolak.",
+        };
       }
       await helpers.writeAudit(context as Ctx, {
         action: "article.create",
         entityType: "articles",
-        entityId: after?.id,
+        entityId: after.id,
         after,
       });
       return { forbidden: false as const, ok: true, message: "Artikel dibuat." };
@@ -244,11 +292,29 @@ export const setArticleStatus = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) =>
     guard(context as Ctx, "articles.update", async (helpers) => {
       const { data: before } = await context.supabase.from("articles").select("*").eq("id", data.id).maybeSingle();
+      if (!before) {
+        return { forbidden: false as const, ok: false, message: "Artikel tidak ditemukan." };
+      }
       const patch: any = { status: data.status };
-      if (data.status === "published" && !before?.published_at) patch.published_at = new Date().toISOString();
+      if (data.status === "published" && !before.published_at) patch.published_at = new Date().toISOString();
 
-      const { error } = await context.supabase.from("articles").update(patch).eq("id", data.id);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+      const { data: after, error } = await context.supabase
+        .from("articles")
+        .update(patch)
+        .eq("id", data.id)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        console.error("[articles] setArticleStatus gagal:", error.message);
+        return { forbidden: false as const, ok: false, message: "Status artikel gagal diperbarui." };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Status artikel tidak dapat diperbarui atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "article.status",
         entityType: "articles",
@@ -266,11 +332,26 @@ export const deleteArticle = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) =>
     guard(context as Ctx, "articles.delete", async (helpers) => {
       const { data: before } = await context.supabase.from("articles").select("*").eq("id", data.id).maybeSingle();
-      const { error } = await context.supabase
+      if (!before) {
+        return { forbidden: false as const, ok: false, message: "Artikel tidak ditemukan." };
+      }
+      const { data: after, error } = await context.supabase
         .from("articles")
         .update({ deleted_at: new Date().toISOString(), status: "archived" })
-        .eq("id", data.id);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+        .eq("id", data.id)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        console.error("[articles] deleteArticle gagal:", error.message);
+        return { forbidden: false as const, ok: false, message: "Artikel gagal dihapus." };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Artikel tidak dapat dihapus atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "article.delete",
         entityType: "articles",

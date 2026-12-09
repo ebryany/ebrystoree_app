@@ -19,7 +19,7 @@ const TONE: Record<StatusTone, { className: string; Icon: LucideIcon }> = {
   neutral: { className: "bg-muted text-muted-foreground border-border", Icon: AlertTriangle },
 };
 
-const SUCCESS = ["paid", "completed", "published", "done", "approved", "delivered"];
+const SUCCESS = ["paid", "completed", "published", "done", "approved", "delivered", "active"];
 const WAITING = [
   "awaiting_payment",
   "waiting_payment",
@@ -59,6 +59,7 @@ const DANGER = [
   "blocked",
   "refunded",
   "archived",
+  "suspended",
 ];
 
 export function statusTone(value: string): StatusTone {

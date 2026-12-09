@@ -70,10 +70,10 @@ export type NavLocation =
 
 export const NAV_LOCATIONS: { value: NavLocation; label: string }[] = [
   { value: "header", label: "Header" },
-  { value: "footer_product", label: "Footer — Produk" },
-  { value: "footer_service", label: "Footer — Layanan" },
-  { value: "footer_help", label: "Footer — Bantuan" },
-  { value: "footer_legal", label: "Footer — Legal" },
+  { value: "footer_product", label: "Footer: Produk" },
+  { value: "footer_service", label: "Footer: Layanan" },
+  { value: "footer_help", label: "Footer: Bantuan" },
+  { value: "footer_legal", label: "Footer: Legal" },
 ];
 
 /** Link legal wajib: tidak boleh dihapus/dinonaktifkan dari halaman pengaturan. */
@@ -193,7 +193,7 @@ export const SETTING_SECTIONS: SettingSection[] = [
         type: "select",
         default: "IDR",
         isPublic: true,
-        options: [{ value: "IDR", label: "IDR — Rupiah" }],
+        options: [{ value: "IDR", label: "IDR (Rupiah)" }],
       },
       {
         key: "site_status",
@@ -406,7 +406,8 @@ export const SETTING_SECTIONS: SettingSection[] = [
         key: "manual_payment_holder",
         label: "Nama pemilik pembayaran manual",
         type: "text",
-        default: "REDACTED",
+        default: "",
+        optional: true,
         isPublic: false,
         maxLength: 60,
       },
@@ -414,7 +415,8 @@ export const SETTING_SECTIONS: SettingSection[] = [
         key: "manual_payment_number",
         label: "Nomor pembayaran manual",
         type: "phone",
-        default: "REDACTED",
+        default: "",
+        optional: true,
         isPublic: false,
         sensitive: true,
       },
@@ -445,7 +447,7 @@ export const SETTING_SECTIONS: SettingSection[] = [
         key: "seo_default_title",
         label: "Meta title default",
         type: "text",
-        default: "Ebrystore — Produk Digital & Pendampingan Akademik",
+        default: "Ebrystore | Produk Digital & Pendampingan Akademik",
         isPublic: true,
         maxLength: 70,
       },
@@ -453,7 +455,7 @@ export const SETTING_SECTIONS: SettingSection[] = [
         key: "seo_title_template",
         label: "Title template",
         type: "text",
-        default: "%s — Ebrystore",
+        default: "%s | Ebrystore",
         isPublic: true,
         maxLength: 60,
       },
@@ -1560,6 +1562,9 @@ export const SETTING_SECTIONS: SettingSection[] = [
 
 export const ALL_FIELDS: SettingField[] = SETTING_SECTIONS.flatMap((s) => s.fields);
 export const FIELD_BY_KEY = new Map(ALL_FIELDS.map((f) => [f.key, f]));
+export const SECTION_BY_KEY = new Map(
+  SETTING_SECTIONS.flatMap((section) => section.fields.map((field) => [field.key, section] as const)),
+);
 export const PUBLIC_KEYS = ALL_FIELDS.filter((f) => f.isPublic).map((f) => f.key);
 
 export function sectionById(id: string) {
@@ -1736,8 +1741,15 @@ export function validateNavItems(raw: unknown): ValidationResult {
 
 export function validateField(field: SettingField, raw: unknown): ValidationResult {
   switch (field.type) {
-    case "boolean":
-      return { ok: true, value: Boolean(raw) };
+    case "boolean": {
+      if (typeof raw === "boolean") return { ok: true, value: raw };
+      if (typeof raw === "string") {
+        const lower = raw.trim().toLowerCase();
+        if (lower === "true") return { ok: true, value: true };
+        if (lower === "false") return { ok: true, value: false };
+      }
+      return { ok: false, error: `${field.label} harus bernilai true atau false.` };
+    }
     case "number": {
       if (field.key.startsWith("home_banner_position_"))
         return validateBannerPosition(raw, field.label);

@@ -68,6 +68,7 @@ import {
   BulkAiImageDialog,
 } from "@/components/admin/ai-product-image-control";
 import { formatRupiah } from "@/lib/format";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/produk")({
   head: () => ({
@@ -119,9 +120,11 @@ const emptyForm: FormState = {
 
 function AdminProduk() {
   const qc = useQueryClient();
+  const canView = useCan("products.view");
   const canCreate = useCan("products.create");
   const canUpdate = useCan("products.update");
   const canDelete = useCan("products.delete");
+  const canManageCategories = useCan("categories.manage");
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | "draft" | "published" | "archived">("all");
@@ -142,10 +145,12 @@ function AdminProduk() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-products", search, status, page],
     queryFn: () => fetchItems({ data: { search, status, page, pageSize: PAGE_SIZE } }),
+    enabled: canView,
   });
   const { data: categories } = useQuery({
     queryKey: ["admin-categories"],
     queryFn: () => fetchCategories({}),
+    enabled: canView,
   });
 
   const invalidate = () => {
@@ -163,7 +168,7 @@ function AdminProduk() {
       setForm(null);
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan produk."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan produk.")),
   });
 
   const statusMutation = useMutation({
@@ -175,7 +180,7 @@ function AdminProduk() {
       toast.success(res.message);
       invalidate();
     },
-    onError: () => toast.error("Gagal memperbarui status produk."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal memperbarui status produk.")),
   });
 
   const deleteMutation = useMutation({
@@ -187,7 +192,7 @@ function AdminProduk() {
       setDeleteTarget(null);
       invalidate();
     },
-    onError: () => toast.error("Gagal menghapus produk."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal menghapus produk.")),
   });
 
   const submit = () => {
@@ -220,6 +225,8 @@ function AdminProduk() {
       : []
   ).filter((c: any) => c.kind === "product");
 
+  if (!canView) return <ForbiddenState permission="products.view" />;
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -234,10 +241,12 @@ function AdminProduk() {
                 Moderasi Produk Seller
               </Link>
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setCategoryOpen(true)}>
-              <FolderTree className="mr-1 size-4" aria-hidden="true" />
-              Kategori
-            </Button>
+            {canManageCategories ? (
+              <Button size="sm" variant="outline" onClick={() => setCategoryOpen(true)}>
+                <FolderTree className="mr-1 size-4" aria-hidden="true" />
+                Kategori
+              </Button>
+            ) : null}
             {canUpdate ? (
               <Button size="sm" variant="outline" onClick={() => setBulkAiOpen(true)}>
                 <ImageIcon className="mr-1 size-4" aria-hidden="true" />
@@ -407,7 +416,9 @@ function AdminProduk() {
         </>
       )}
 
-      <CategoryManagerDialog kind="product" open={categoryOpen} onOpenChange={setCategoryOpen} />
+      {canManageCategories ? (
+        <CategoryManagerDialog kind="product" open={categoryOpen} onOpenChange={setCategoryOpen} />
+      ) : null}
 
       <BulkAiImageDialog
         scope="platform"

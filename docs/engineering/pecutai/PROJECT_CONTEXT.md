@@ -1,12 +1,14 @@
 # EBRYSTORE - Project Context Register
 
-**Terakhir diverifikasi:** 2026-12-07 (commit `105aece`, rilis VPS `ebrystore-20261207-08`).
+**Terakhir diverifikasi:** 2026-12-10 (Baseline 1 LIVE: commit `105aece` / VPS `ebrystore-20261207-08`; Baseline 2 Admin Hardening VERIFIED LOKAL: menunggu persetujuan migrasi DB produksi & deploy VPS).
 **Prinsip:** setiap entri berstatus `VERIFIED` didukung bukti repository, output pengujian, atau inspeksi read-only aktual. Jangan menyimpan credential, token, password, atau data pribadi.
 
 ## Identitas
 - Nama: EBRYSTORE.
 - Domain bisnis: marketplace produk digital, jasa marketplace (rekber/escrow), layanan akademik/custom PO, komunitas sosial (Teras), saldo/topup, penarikan dana seller, dan portal administrasi multi-role.
-- Register baseline terproteksi: [HARDENED_BASELINE_20261207.md](HARDENED_BASELINE_20261207.md).
+- Register baseline terproteksi:
+  - Baseline 1 (2026-12-07, `8.9 / 10`, LIVE): [HARDENED_BASELINE_20261207.md](HARDENED_BASELINE_20261207.md) & [E2E_ASSESSMENT_20261207.md](qa/E2E_ASSESSMENT_20261207.md).
+  - Baseline 2 (2026-12-10, `8.9 / 10`, VERIFIED LOKAL): [HARDENED_BASELINE_ADMIN_20261210.md](HARDENED_BASELINE_ADMIN_20261210.md) & [ADMIN_HARDENING_ASSESSMENT_20261210.md](qa/ADMIN_HARDENING_ASSESSMENT_20261210.md).
 
 ## Repository discovery register
 
@@ -20,7 +22,7 @@
 | Authentication / authorization | Supabase Auth + portal cookie isolation (`admin` vs `see` vs publik) + RBAC `assertPermission` + DB `has_permission`/`is_super_admin` + dual-control anti self-approval | `src/lib/admin.functions.ts`, `src/lib/authz*.ts`, live `public.permissions` | 2026-12-07 | VERIFIED |
 | Payment / webhooks / rekber | Manual DANA, Saldo/Credit, SumoPod QRIS, SennPayy QRIS, ShopeePay QRIS, DigitalPedia QRIS; reconcile cron & webhook idempoten; escrow digital (`digital_order_receipts`) & jasa (`marketplace_service_orders`), ledger seller (`seller_ledger`), withdrawal dual-control | `src/lib/payments.functions.ts`, `src/routes/api/public/jobs/*`, `src/routes/api/public/payments/*`, migrasi `20261207100000` | 2026-12-07 | VERIFIED |
 | Notifications & push worker | In-app `public.notifications` (`action_url`, `metadata`, Realtime, `GRANT UPDATE (read_at)`), Email SMTP (`email-dispatch.server.ts`), OpenWA (`wa-dispatch.server.ts`), Web Push + FCM worker terisolasi (`npm run build:push-worker` -> `/srv/ebrystore/push-worker/firebase-push-worker.mjs`) | `src/components/ebry/notification-meta.tsx`, `src/services/web-push/`, `src/services/firebase-push/`, `scripts/build-push-worker.mjs` | 2026-12-07 | VERIFIED |
-| Tests / verification | Vitest (`npx.cmd vitest run`), TypeScript (`npx.cmd tsc --noEmit`), ESLint (`npx.cmd eslint`), Playwright E2E; 21 suite domain (278 test) termasuk `e2e-marketplace-rekber-notif-admin.test.ts` lulus pada 2026-12-07 | Output Vitest/tsc/ESLint pada `CHANGELOG.md` | 2026-12-07 | VERIFIED |
+| Tests / verification | Vitest (`npx.cmd vitest run`), TypeScript (`npx.cmd tsc --noEmit`), ESLint (`npx.cmd eslint`), Playwright E2E; Baseline 1 (2026-12-07): 21 suite (278 tes) lulus; Baseline 2 Admin Hardening (2026-12-10): `tsc --noEmit` 0 error, ESLint `--quiet` 0 error, 37 suite domain/keamanan/baseline (391 tes) termasuk `admin-dashboard-hardening-20261209.test.ts` (15/15), `admin-redesign-cockpit.test.ts` (5/5), `e2e-marketplace-rekber-notif-admin.test.ts` (14/14), Nitro + Push Worker build lulus | Output Vitest/tsc/ESLint/build pada `CHANGELOG.md` & `qa/ADMIN_HARDENING_ASSESSMENT_20261210.md` | 2026-12-10 | VERIFIED |
 | Deployment / observability | GitHub `main` (`105aece`), VPS produksi `43.156.83.235` (SSH `ubuntu` publickey-only), `/srv/ebrystore/releases/ebrystore-20261207-08/.output`; systemd `ebrystore` (port 3000), `ebrystore-worker2` (`PartOf=ebrystore`, port 3001), `ebrystore-push-worker`, serta timer reconcile/email/WA/Lhie; domain publik `https://app.ebrystore.my.id` & portal admin `https://dash-sysadmin.ebrystore.my.id/admin` | Output SSH/systemd/HTTP smoke check 2026-12-07 | 2026-12-07 | VERIFIED |
 | Mobile client (Android native) | Repo terpisah `ebrystore-android` (Kotlin/Compose) mengonsumsi `/api/mobile/v1/*`; belum diaudit ulang di sesi 2026-12-07 kecuali endpoint backend `/api/mobile/v1/*` | `ANTIGRAVITY_HANDOFF.md`, `src/lib/mobile-*.server.ts` | 2026-12-07 | OWNER_CONTEXT |
 

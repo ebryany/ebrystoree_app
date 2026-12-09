@@ -41,6 +41,10 @@ export type AdminNavItem = {
   label: string;
   icon: typeof Package;
   permission: string;
+  /** Jika diisi, semua permission ini wajib dimiliki (AND). */
+  requiredPermissions?: string[];
+  /** Jika diisi, cukup salah satu permission ini dimiliki (OR). */
+  anyPermissions?: string[];
   exact?: boolean;
   /** false = modul belum tersedia, ditampilkan sebagai roadmap item nonaktif */
   available: boolean;
@@ -51,6 +55,22 @@ export type AdminNavItem = {
   /** Kata kunci tambahan untuk pencarian Command Palette */
   keywords?: string[];
 };
+
+export function canAccessAdminNavItem(
+  item: AdminNavItem,
+  access: { isSuperAdmin: boolean; permissions: string[] },
+): boolean {
+  if (!item.available || !item.to) return false;
+  if (item.superAdminOnly && !access.isSuperAdmin) return false;
+  if (access.isSuperAdmin) return true;
+  if (item.requiredPermissions && item.requiredPermissions.length > 0) {
+    return item.requiredPermissions.every((p) => access.permissions.includes(p));
+  }
+  if (item.anyPermissions && item.anyPermissions.length > 0) {
+    return item.anyPermissions.some((p) => access.permissions.includes(p));
+  }
+  return access.permissions.includes(item.permission);
+}
 
 export type AdminNavGroup = { label: string; items: AdminNavItem[] };
 
@@ -223,6 +243,7 @@ export const adminNav: AdminNavGroup[] = [
         label: "Program Reseller",
         icon: PackagePlus,
         permission: "settings.manage",
+        requiredPermissions: ["settings.manage", "payments.verify"],
         available: true,
         keywords: ["reseller", "grosir", "mitra", "white-label", "auto-tambah", "katalog reseller"],
       },
@@ -286,6 +307,7 @@ export const adminNav: AdminNavGroup[] = [
         label: "Pusat Keamanan",
         icon: ShieldCheck,
         permission: "settings.view",
+        anyPermissions: ["security.events.read", "settings.view"],
         available: true,
         badgeKey: "security",
         keywords: ["security", "alert", "rls", "incident"],
@@ -332,6 +354,7 @@ export const adminNav: AdminNavGroup[] = [
         label: "Supplier Lhie Store",
         icon: Boxes,
         permission: "settings.manage",
+        requiredPermissions: ["settings.manage", "payments.verify"],
         available: true,
         keywords: ["lhie", "supplier", "platform store", "owner", "margin", "auto-buy"],
       },
@@ -367,6 +390,7 @@ export function findActiveAdminNav(
 
 export const ROLE_LABELS: Record<string, string> = {
   customer: "Pelanggan",
+  seller: "Seller",
   operator: "Operator",
   support: "Support",
   finance: "Finance",

@@ -367,10 +367,11 @@ export function notificationHref(n: NotificationLike, staff: boolean): Notificat
       : null;
 
   // 1. Tautan eksplisit dari server / metadata (divalidasi strictly internal path).
-  const explicit =
+  const explicitRaw =
     safeInternalPath(n.action_url) ??
     safeInternalPath(meta?.target_url) ??
     safeInternalPath(meta?.moderation_url);
+  const explicit = explicitRaw === "/seller/penarikan" ? "/seller/keuangan" : explicitRaw;
   if (explicit) {
     return { to: explicit };
   }
@@ -379,7 +380,7 @@ export function notificationHref(n: NotificationLike, staff: boolean): Notificat
     case "payout":
       return staff && id
         ? { to: "/admin/payouts/$id", params: { id } }
-        : { to: "/seller/penarikan" };
+        : { to: "/seller/keuangan" };
     case "payment":
       return staff && id ? { to: "/admin/payments/$id", params: { id } } : { to: "/dashboard/pesanan" };
     case "refund": {

@@ -56,6 +56,7 @@ function AdminOrderDetail() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-order", id],
     queryFn: () => fetchDetail({ data: { id } }),
+    enabled: canView,
   });
 
   const { data: fulfillment } = useQuery({

@@ -155,7 +155,7 @@ export const listMyAssignments = createServerFn({ method: "GET" })
       if (!percentMap.has(p.order_id)) percentMap.set(p.order_id, p.percent);
     const revisionMap = new Map<string, number>();
     for (const r of revisionRows ?? []) {
-      if (r.status === "open" || r.status === "in_progress")
+      if (r.status === "requested" || r.status === "open" || r.status === "in_progress")
         revisionMap.set(r.order_id, (revisionMap.get(r.order_id) ?? 0) + 1);
     }
 
@@ -181,8 +181,9 @@ export const getOrderFulfillment = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ orderId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const sb = (context as Ctx).supabase;
-    const [order, assignment, progress, results, revisions, detail] = await Promise.all([
+    const ctx = context as Ctx;
+    const sb = ctx.supabase;
+    const [order, assignment, progress, results, revisions, detail, histories] = await Promise.all([
       sb
         .from("orders")
         .select("id, order_number, status, order_type, total, created_at, customer_note")
@@ -221,6 +222,11 @@ export const getOrderFulfillment = createServerFn({ method: "GET" })
         )
         .eq("order_id", data.orderId)
         .maybeSingle(),
+      sb
+        .from("order_status_histories")
+        .select("id, previous_status, new_status, actor_type, public_note, created_at")
+        .eq("order_id", data.orderId)
+        .order("created_at", { ascending: true }),
     ]);
 
     let operatorName: string | null = null;
@@ -236,11 +242,13 @@ export const getOrderFulfillment = createServerFn({ method: "GET" })
     return {
       order: order.data ?? null,
       assignment: assignment.data ?? null,
+      isMine: Boolean(assignment.data?.operator_id && assignment.data.operator_id === ctx.userId),
       operatorName,
       progress: progress.data ?? [],
       results: results.data ?? [],
       revisions: revisions.data ?? [],
       serviceDetail: detail.data ?? null,
+      histories: histories.data ?? [],
     };
   });
 
@@ -333,15 +341,23 @@ export const listPendingAssignment = createServerFn({ method: "GET" })
     const ctx = context as Ctx;
     if (!(await can(ctx, "orders.assign"))) return { forbidden: true as const, items: [] as any[] };
 
-    const { data: orders } = await ctx.supabase
+    const { data: orders, error: ordersError } = await ctx.supabase
       .from("orders")
       .select("id, order_number, status, total, created_at, paid_at")
       .eq("order_type", "service")
       .in("status", ["academic_review", "waiting_assignment"])
       .order("created_at", { ascending: true });
 
+    if (ordersError) {
+      return {
+        forbidden: false as const,
+        items: [],
+        error: "Antrean penugasan tidak dapat dimuat.",
+      };
+    }
+
     const ids = (orders ?? []).map((o: any) => o.id);
-    if (!ids.length) return { forbidden: false as const, items: [] };
+    if (!ids.length) return { forbidden: false as const, items: [], error: null };
 
     const [{ data: assigns }, { data: details }, { data: items }] = await Promise.all([
       ctx.supabase
@@ -352,7 +368,7 @@ export const listPendingAssignment = createServerFn({ method: "GET" })
       ctx.supabase
         .from("service_order_details")
         .select(
-          "order_id, scope_review_status, scope_review_note, estimated_days, customer_deadline",
+          "order_id, scope_review_status, scope_review_note, requirements_note, estimated_days, customer_deadline",
         )
         .in("order_id", ids),
       ctx.supabase
@@ -366,12 +382,15 @@ export const listPendingAssignment = createServerFn({ method: "GET" })
 
     return {
       forbidden: false as const,
+      error: null,
       items: (orders ?? [])
         .filter((o: any) => !busy.has(o.id))
         .map((o: any) => ({
           ...o,
           scopeStatus: detailMap.get(o.id)?.scope_review_status ?? "pending",
           scopeNote: detailMap.get(o.id)?.scope_review_note ?? null,
+          requirementsNote: detailMap.get(o.id)?.requirements_note ?? null,
+          estimatedDays: detailMap.get(o.id)?.estimated_days ?? null,
           customerDeadline: detailMap.get(o.id)?.customer_deadline ?? null,
           serviceName:
             (items ?? []).find((i: any) => i.order_id === o.id && i.item_type === "service")

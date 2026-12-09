@@ -28,6 +28,48 @@ async function guard<T>(
   return run(helpers);
 }
 
+/** Map error PostgREST/Postgres ke pesan ramah pengguna tanpa membocorkan detail SQL/skema. */
+function safeDbErrorMessage(
+  error: { code?: string | null; message?: string | null },
+  fallback: string,
+): string {
+  const code = error.code ?? "";
+  const msg = error.message ?? "";
+  if (code === "23505" || /duplicate key/i.test(msg)) {
+    return "Nama atau slug sudah digunakan. Gunakan nama lain.";
+  }
+  if (code === "23503" || /foreign key/i.test(msg)) {
+    return "Data masih dipakai oleh pesanan atau relasi lain sehingga tidak dapat diubah atau dihapus.";
+  }
+  if (code === "42501" || /row-level security|permission denied/i.test(msg)) {
+    return "Izin tidak mencukupi untuk mengubah data ini.";
+  }
+  if (/image_url/.test(msg)) {
+    return "Gambar kategori belum aktif di database. Hubungi admin teknis.";
+  }
+  console.error("[admin-functions] DB error:", code, msg);
+  return fallback;
+}
+
+/** Hapus cache katalog publik agar perubahan admin langsung terlihat oleh pembeli. */
+async function clearCatalogCaches(
+  namespaces: Array<
+    | "catalog:categories"
+    | "catalog:products"
+    | "catalog:product"
+    | "catalog:home"
+    | "catalog:platform-services"
+    | "catalog:marketplace-services"
+  >,
+) {
+  try {
+    const { clearServerCache } = await import("./server-cache.server");
+    for (const ns of namespaces) clearServerCache(ns);
+  } catch {
+    /* non-blocking */
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Akses & identitas                                                    */
 /* ------------------------------------------------------------------ */
@@ -119,13 +161,19 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         sb
           .from("withdrawals")
           .select("id", { count: "exact", head: true })
-          .in("status", ["requested", "approved", "needs_reconciliation"]),
+          .in("status", ["requested", "approved", "transferred", "needs_reconciliation"]),
       );
-      pushQueue(can("refunds.view"), "Refund ditinjau", "/admin/refunds", () =>
+      pushQueue(can("refunds.view"), "Refund ditinjau & diproses", "/admin/refunds", () =>
         sb
           .from("refunds")
           .select("id", { count: "exact", head: true })
-          .in("status", ["requested", "under_review", "information_requested"]),
+          .in("status", [
+            "requested",
+            "under_review",
+            "information_requested",
+            "approved",
+            "processing",
+          ]),
       );
       pushQueue(can("sellers.view"), "Pengajuan toko", "/admin/seller", () =>
         sb
@@ -185,6 +233,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       const queues = await Promise.all(queueTasks);
       const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [
         products,
         published,
@@ -196,6 +245,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         audits,
         settingsRes,
         emailFailRes,
+        lhieStateRes,
         jobsRes,
       ] = await Promise.all([
         sb
@@ -230,17 +280,18 @@ export const getAdminOverview = createServerFn({ method: "GET" })
                 "sennpayy_enabled",
                 "payment_qris_enabled",
                 "smtp_host",
-                "lhie_auto_fulfill_enabled",
-                "lhie_auto_buy_paused",
               ])
           : Promise.resolve({ data: null, error: null }),
         can("settings.website.view") || can("settings.view")
-          ? sb
-              .from("email_logs")
+          ? (supabaseAdmin as any)
+              .from("email_dispatch_log")
               .select("id", { count: "exact", head: true })
               .eq("status", "failed")
               .gte("created_at", since24h)
           : Promise.resolve({ count: null, error: null }),
+        can("settings.manage") && can("payments.verify")
+          ? (supabaseAdmin as any).rpc("lhie_admin_state", { _actor_id: (context as Ctx).userId })
+          : Promise.resolve({ data: null, error: null }),
         can("audit_logs.view")
           ? sb
               .from("scheduled_job_runs")
@@ -266,14 +317,16 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       }> = [];
 
       if (can("settings.website.view") || can("settings.view")) {
+        const dpSetting = settingsMap.get("digitalpedia_enabled");
+        const spSetting = settingsMap.get("sennpayy_enabled");
         const digitalpediaOn =
-          settingsMap.get("digitalpedia_enabled") === true ||
-          settingsMap.get("digitalpedia_enabled") === "true" ||
-          Boolean(process.env.DIGITALPEDIA_API_KEY);
+          dpSetting === undefined
+            ? Boolean(process.env.DIGITALPEDIA_API_KEY)
+            : dpSetting === true || dpSetting === "true";
         const sennpayyOn =
-          settingsMap.get("sennpayy_enabled") === true ||
-          settingsMap.get("sennpayy_enabled") === "true" ||
-          Boolean(process.env.SENNPAYY_API_KEY);
+          spSetting === undefined
+            ? Boolean(process.env.SENNPAYY_API_KEY)
+            : spSetting === true || spSetting === "true";
         const activeGateways = [
           ...(digitalpediaOn ? ["DigitalPedia"] : []),
           ...(sennpayyOn ? ["SennPayy"] : []),
@@ -282,40 +335,55 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           key: "gateway",
           label: activeGateways.length ? activeGateways.join(" & ") : "Payment Gateway",
           status: activeGateways.length > 0 ? "ok" : "muted",
-          detail: activeGateways.length > 0 ? "Aktif" : "Belum aktif",
-          to: "/admin/settings/website",
+          detail: activeGateways.length > 0 ? "Aktif" : "Nonaktif",
+          to: "/admin/settings/transactions",
         });
 
         const smtpHost =
           (typeof settingsMap.get("smtp_host") === "string" &&
             String(settingsMap.get("smtp_host")).trim()) ||
           process.env.SMTP_HOST;
-        const failedEmails = !emailFailRes.error ? Number(emailFailRes.count ?? 0) : 0;
+        const emailQueryFailed = Boolean(emailFailRes.error);
+        const failedEmails = !emailQueryFailed ? Number(emailFailRes.count ?? 0) : 0;
         systemHealth.push({
           key: "smtp",
           label: "SMTP Email",
-          status: !smtpHost ? "warn" : failedEmails > 0 ? "warn" : "ok",
+          status: !smtpHost
+            ? "warn"
+            : emailQueryFailed
+              ? "warn"
+              : failedEmails > 0
+                ? "warn"
+                : "ok",
           detail: !smtpHost
             ? "Belum diatur"
-            : failedEmails > 0
-              ? `${failedEmails} gagal (24j)`
-              : "Normal",
+            : emailQueryFailed
+              ? "Log tidak terbaca"
+              : failedEmails > 0
+                ? `${failedEmails} gagal (24j)`
+                : "Normal",
           to: "/admin/settings/website",
         });
       }
 
-      if (can("settings.manage")) {
-        const lhieAuto =
-          settingsMap.get("lhie_auto_fulfill_enabled") === true ||
-          settingsMap.get("lhie_auto_fulfill_enabled") === "true";
-        const lhiePaused =
-          settingsMap.get("lhie_auto_buy_paused") === true ||
-          settingsMap.get("lhie_auto_buy_paused") === "true";
+      if (can("settings.manage") && can("payments.verify")) {
+        const lhieState =
+          !lhieStateRes.error && lhieStateRes.data && typeof lhieStateRes.data === "object"
+            ? (lhieStateRes.data as { paused?: boolean; auto_approve?: boolean })
+            : null;
+        const lhieAuto = Boolean(lhieState?.auto_approve);
+        const lhiePaused = Boolean(lhieState?.paused);
         systemHealth.push({
           key: "lhie",
           label: "Supplier Lhie",
-          status: lhiePaused ? "warn" : lhieAuto ? "ok" : "muted",
-          detail: lhiePaused ? "Dijeda" : lhieAuto ? "Auto-Buy aktif" : "Mode manual",
+          status: !lhieState ? "warn" : lhiePaused ? "warn" : lhieAuto ? "ok" : "muted",
+          detail: !lhieState
+            ? "Status belum terbaca"
+            : lhiePaused
+              ? "Dijeda"
+              : lhieAuto
+                ? "Auto-Buy aktif"
+                : "Mode manual",
           to: "/admin/settings/supplier",
         });
       }
@@ -659,7 +727,13 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
           let q = sb
             .from("refunds")
             .select("id", { count: "exact", head: true })
-            .in("status", ["requested", "under_review", "information_requested"]);
+            .in("status", [
+              "requested",
+              "under_review",
+              "information_requested",
+              "approved",
+              "processing",
+            ]);
           if (refundsSeen) q = q.gt("updated_at", refundsSeen);
           return q;
         }),
@@ -667,7 +741,7 @@ export const getAdminSidebarBadges = createServerFn({ method: "GET" })
           let q = sb
             .from("withdrawals")
             .select("id", { count: "exact", head: true })
-            .in("status", ["requested", "approved", "needs_reconciliation"]);
+            .in("status", ["requested", "approved", "transferred", "needs_reconciliation"]);
           if (payoutsSeen) q = q.gt("updated_at", payoutsSeen);
           return q;
         }),
@@ -806,21 +880,18 @@ export const saveCategory = createServerFn({ method: "POST" })
   .validator((d: unknown) => categoryInput.parse(d))
   .handler(async ({ context, data }) =>
     guard(context as Ctx, "categories.manage", async (helpers) => {
-      const payload = {
+      const basePayload = {
         name: data.name,
-        slug: helpers.slugify(data.name),
         kind: data.kind,
         is_active: data.isActive,
         ...(data.icon !== undefined ? { icon: data.icon } : {}),
         ...(data.tone !== undefined ? { tone: data.tone } : {}),
         ...(data.imageUrl !== undefined ? { image_url: data.imageUrl } : {}),
       };
-      const failure = (message: string) => ({
+      const failure = (err: { code?: string | null; message?: string | null }) => ({
         forbidden: false as const,
         ok: false,
-        message: /image_url/.test(message)
-          ? "Gambar kategori belum aktif di database. Hubungi admin teknis."
-          : message,
+        message: safeDbErrorMessage(err, "Kategori gagal disimpan."),
       });
 
       if (data.id) {
@@ -829,13 +900,24 @@ export const saveCategory = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
+        if (!before) {
+          return { forbidden: false as const, ok: false, message: "Kategori tidak ditemukan." };
+        }
+        // Pertahankan slug eksisting pada update agar URL katalog publik dan bookmark tidak rusak.
         const { data: after, error } = await context.supabase
           .from("categories")
-          .update(payload)
+          .update(basePayload)
           .eq("id", data.id)
           .select()
           .maybeSingle();
-        if (error) return failure(error.message);
+        if (error) return failure(error);
+        if (!after) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: "Kategori tidak dapat diperbarui atau akses ditolak.",
+          };
+        }
         await helpers.writeAudit(context as Ctx, {
           action: "category.update",
           entityType: "categories",
@@ -843,21 +925,30 @@ export const saveCategory = createServerFn({ method: "POST" })
           before,
           after,
         });
+        await clearCatalogCaches(["catalog:categories", "catalog:home"]);
         return { forbidden: false as const, ok: true, message: "Kategori diperbarui." };
       }
 
       const { data: after, error } = await context.supabase
         .from("categories")
-        .insert(payload)
+        .insert({ ...basePayload, slug: helpers.slugify(data.name) })
         .select()
         .maybeSingle();
-      if (error) return failure(error.message);
+      if (error) return failure(error);
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Kategori gagal dibuat atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "category.create",
         entityType: "categories",
-        entityId: after?.id,
+        entityId: after.id,
         after,
       });
+      await clearCatalogCaches(["catalog:categories", "catalog:home"]);
       return { forbidden: false as const, ok: true, message: "Kategori dibuat." };
     }),
   );
@@ -892,7 +983,8 @@ export const listAdminProducts = createServerFn({ method: "POST" })
         // moderasi (admin/seller.produk.tsx), bukan form umum ini.
         .is("store_id", null);
 
-      if (data.search) q = q.ilike("name", `%${data.search}%`);
+      const term = sanitizeSearchTerm(data.search ?? "");
+      if (term) q = q.ilike("name", `%${term}%`);
       if (data.status !== "all") q = q.eq("status", data.status);
 
       const {
@@ -948,9 +1040,8 @@ export const saveProduct = createServerFn({ method: "POST" })
         };
       }
 
-      const payload = {
+      const basePayload = {
         name: data.name,
-        slug: helpers.slugify(data.name),
         category_id: data.categoryId ?? null,
         short_description: data.shortDescription || null,
         description: data.description || null,
@@ -968,6 +1059,9 @@ export const saveProduct = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
+        if (!before) {
+          return { forbidden: false as const, ok: false, message: "Produk tidak ditemukan." };
+        }
         if (before?.store_id != null) {
           return {
             forbidden: false as const,
@@ -975,13 +1069,28 @@ export const saveProduct = createServerFn({ method: "POST" })
             message: "Produk seller dikelola lewat Moderasi Produk, bukan form ini.",
           };
         }
+        // Pertahankan slug eksisting pada update agar tautan produk publik dan SEO tidak putus.
         const { data: after, error } = await context.supabase
           .from("digital_products")
-          .update(payload)
+          .update(basePayload)
           .eq("id", data.id)
+          .is("store_id", null)
           .select()
           .maybeSingle();
-        if (error) return { forbidden: false as const, ok: false, message: error.message };
+        if (error) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: safeDbErrorMessage(error, "Produk gagal diperbarui."),
+          };
+        }
+        if (!after) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: "Produk tidak dapat diperbarui atau akses ditolak.",
+          };
+        }
         await helpers.writeAudit(context as Ctx, {
           action: "product.update",
           entityType: "digital_products",
@@ -989,21 +1098,36 @@ export const saveProduct = createServerFn({ method: "POST" })
           before,
           after,
         });
+        await clearCatalogCaches(["catalog:products", "catalog:product", "catalog:home"]);
         return { forbidden: false as const, ok: true, message: "Produk diperbarui." };
       }
 
       const { data: after, error } = await context.supabase
         .from("digital_products")
-        .insert(payload)
+        .insert({ ...basePayload, slug: helpers.slugify(data.name) })
         .select()
         .maybeSingle();
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Produk gagal dibuat."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Produk gagal dibuat atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "product.create",
         entityType: "digital_products",
-        entityId: after?.id,
+        entityId: after.id,
         after,
       });
+      await clearCatalogCaches(["catalog:products", "catalog:product", "catalog:home"]);
       return { forbidden: false as const, ok: true, message: "Produk dibuat." };
     });
   });
@@ -1030,12 +1154,27 @@ export const setProductStatus = createServerFn({ method: "POST" })
           message: "Produk seller dikelola lewat Moderasi Produk, bukan halaman ini.",
         };
       }
-      const { error } = await context.supabase
+      const { data: after, error } = await context.supabase
         .from("digital_products")
         .update({ status: data.status })
         .eq("id", data.id)
-        .is("store_id", null);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+        .is("store_id", null)
+        .select("id, status")
+        .maybeSingle();
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Status produk gagal diperbarui."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Status produk tidak dapat diperbarui atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: data.status === "published" ? "product.publish" : "product.unpublish",
         entityType: "digital_products",
@@ -1043,6 +1182,7 @@ export const setProductStatus = createServerFn({ method: "POST" })
         before,
         after: { status: data.status },
       });
+      await clearCatalogCaches(["catalog:products", "catalog:product", "catalog:home"]);
       return { forbidden: false as const, ok: true, message: `Status produk: ${data.status}.` };
     }),
   );
@@ -1057,6 +1197,9 @@ export const deleteProduct = createServerFn({ method: "POST" })
         .select("*")
         .eq("id", data.id)
         .maybeSingle();
+      if (!before) {
+        return { forbidden: false as const, ok: false, message: "Produk tidak ditemukan." };
+      }
       if (before?.store_id != null) {
         return {
           forbidden: false as const,
@@ -1064,19 +1207,37 @@ export const deleteProduct = createServerFn({ method: "POST" })
           message: "Produk seller diarsipkan lewat Moderasi Produk, bukan form ini.",
         };
       }
-      const { error } = await context.supabase
+      const deletedAt = new Date().toISOString();
+      const { data: after, error } = await context.supabase
         .from("digital_products")
-        .update({ deleted_at: new Date().toISOString(), status: "archived" })
-        .eq("id", data.id);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+        .update({ deleted_at: deletedAt, status: "archived" })
+        .eq("id", data.id)
+        .is("store_id", null)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Produk gagal dihapus."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Produk tidak dapat dihapus atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "product.delete",
         entityType: "digital_products",
         entityId: data.id,
         before,
-        after: { deleted_at: new Date().toISOString() },
+        after: { deleted_at: deletedAt },
         reason: "Soft delete dari dashboard admin",
       });
+      await clearCatalogCaches(["catalog:products", "catalog:product", "catalog:home"]);
       return { forbidden: false as const, ok: true, message: "Produk dihapus (soft delete)." };
     }),
   );
@@ -1201,9 +1362,8 @@ export const saveService = createServerFn({ method: "POST" })
         const { isAcademicCategorySlug } = await import("./service-types");
         if (isAcademicCategorySlug(cat?.slug)) academicCategoryId = data.categoryId;
       }
-      const payload = {
+      const basePayload = {
         name: data.name,
-        slug: helpers.slugify(data.name),
         category_id: data.categoryId ?? null,
         short_description: data.shortDescription || null,
         description: data.description || null,
@@ -1220,13 +1380,30 @@ export const saveService = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
+        if (!before) {
+          return { forbidden: false as const, ok: false, message: "Layanan tidak ditemukan." };
+        }
+        // Pertahankan slug eksisting pada update agar URL halaman layanan tidak berubah.
         const { data: after, error } = await context.supabase
           .from("services")
-          .update(payload)
+          .update(basePayload)
           .eq("id", data.id)
           .select()
           .maybeSingle();
-        if (error) return { forbidden: false as const, ok: false, message: error.message };
+        if (error) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: safeDbErrorMessage(error, "Layanan gagal diperbarui."),
+          };
+        }
+        if (!after) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: "Layanan tidak dapat diperbarui atau akses ditolak.",
+          };
+        }
         await helpers.writeAudit(context as Ctx, {
           action: "service.update",
           entityType: "services",
@@ -1234,21 +1411,36 @@ export const saveService = createServerFn({ method: "POST" })
           before,
           after,
         });
+        await clearCatalogCaches(["catalog:platform-services", "catalog:home"]);
         return { forbidden: false as const, ok: true, message: "Layanan diperbarui." };
       }
 
       const { data: after, error } = await context.supabase
         .from("services")
-        .insert(payload)
+        .insert({ ...basePayload, slug: helpers.slugify(data.name) })
         .select()
         .maybeSingle();
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Layanan gagal dibuat."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Layanan gagal dibuat atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "service.create",
         entityType: "services",
-        entityId: after?.id,
+        entityId: after.id,
         after,
       });
+      await clearCatalogCaches(["catalog:platform-services", "catalog:home"]);
       return { forbidden: false as const, ok: true, message: "Layanan dibuat." };
     });
   });
@@ -1267,11 +1459,29 @@ export const setServiceStatus = createServerFn({ method: "POST" })
         .select("id, status")
         .eq("id", data.id)
         .maybeSingle();
-      const { error } = await context.supabase
+      if (!before) {
+        return { forbidden: false as const, ok: false, message: "Layanan tidak ditemukan." };
+      }
+      const { data: after, error } = await context.supabase
         .from("services")
         .update({ status: data.status })
-        .eq("id", data.id);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+        .eq("id", data.id)
+        .select("id, status")
+        .maybeSingle();
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Status layanan gagal diperbarui."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Status layanan tidak dapat diperbarui atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action:
           data.status === "published"
@@ -1284,6 +1494,7 @@ export const setServiceStatus = createServerFn({ method: "POST" })
         before,
         after: { status: data.status },
       });
+      await clearCatalogCaches(["catalog:platform-services", "catalog:home"]);
       return { forbidden: false as const, ok: true, message: `Status layanan: ${data.status}.` };
     }),
   );
@@ -1298,19 +1509,39 @@ export const deleteService = createServerFn({ method: "POST" })
         .select("*")
         .eq("id", data.id)
         .maybeSingle();
-      const { error } = await context.supabase
+      if (!before) {
+        return { forbidden: false as const, ok: false, message: "Layanan tidak ditemukan." };
+      }
+      const deletedAt = new Date().toISOString();
+      const { data: after, error } = await context.supabase
         .from("services")
-        .update({ deleted_at: new Date().toISOString(), status: "archived" })
-        .eq("id", data.id);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+        .update({ deleted_at: deletedAt, status: "archived" })
+        .eq("id", data.id)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Layanan gagal dihapus."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Layanan tidak dapat dihapus atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "service.delete",
         entityType: "services",
         entityId: data.id,
         before,
-        after: { deleted_at: new Date().toISOString() },
+        after: { deleted_at: deletedAt },
         reason: "Soft delete dari dashboard admin",
       });
+      await clearCatalogCaches(["catalog:platform-services", "catalog:home"]);
       return { forbidden: false as const, ok: true, message: "Layanan dihapus (soft delete)." };
     }),
   );
@@ -1364,8 +1595,7 @@ export const saveServicePackage = createServerFn({ method: "POST" })
   .validator((d: unknown) => packageInput.parse(d))
   .handler(async ({ context, data }) =>
     guard(context as Ctx, data.id ? "services.update" : "services.create", async (helpers) => {
-      const payload = {
-        service_id: data.serviceId,
+      const mutableFields = {
         name: data.name,
         description: data.description || null,
         price: data.price,
@@ -1376,22 +1606,42 @@ export const saveServicePackage = createServerFn({ method: "POST" })
         is_active: data.isActive,
         sort_order: data.sortOrder,
       };
+      // Kunci service_id saat update agar paket milik layanan lain tidak bisa diambil alih.
       const q = data.id
         ? context.supabase
             .from("service_packages")
-            .update(payload)
+            .update(mutableFields)
             .eq("id", data.id)
+            .eq("service_id", data.serviceId)
             .select()
             .maybeSingle()
-        : context.supabase.from("service_packages").insert(payload).select().maybeSingle();
+        : context.supabase
+            .from("service_packages")
+            .insert({ ...mutableFields, service_id: data.serviceId })
+            .select()
+            .maybeSingle();
       const { data: after, error } = await q;
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Paket layanan gagal disimpan."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Paket tidak ditemukan pada layanan ini atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: data.id ? "service_package.update" : "service_package.create",
         entityType: "service_packages",
-        entityId: after?.id ?? data.id,
+        entityId: after.id,
         after,
       });
+      await clearCatalogCaches(["catalog:platform-services"]);
       return {
         forbidden: false as const,
         ok: true,
@@ -1410,14 +1660,36 @@ export const deleteServicePackage = createServerFn({ method: "POST" })
         .select("*")
         .eq("id", data.id)
         .maybeSingle();
-      const { error } = await context.supabase.from("service_packages").delete().eq("id", data.id);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+      if (!before) {
+        return { forbidden: false as const, ok: false, message: "Paket tidak ditemukan." };
+      }
+      const { data: deleted, error } = await context.supabase
+        .from("service_packages")
+        .delete()
+        .eq("id", data.id)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Paket layanan gagal dihapus."),
+        };
+      }
+      if (!deleted) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Paket tidak dapat dihapus atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "service_package.delete",
         entityType: "service_packages",
         entityId: data.id,
         before,
       });
+      await clearCatalogCaches(["catalog:platform-services"]);
       return { forbidden: false as const, ok: true, message: "Paket dihapus." };
     }),
   );
@@ -1437,30 +1709,49 @@ export const saveServiceAddon = createServerFn({ method: "POST" })
   .validator((d: unknown) => addonInput.parse(d))
   .handler(async ({ context, data }) =>
     guard(context as Ctx, data.id ? "services.update" : "services.create", async (helpers) => {
-      const payload = {
-        service_id: data.serviceId,
+      const mutableFields = {
         name: data.name,
         description: data.description || null,
         price: data.price,
         is_active: data.isActive,
         sort_order: data.sortOrder,
       };
+      // Kunci service_id saat update agar add-on milik layanan lain tidak bisa diambil alih.
       const q = data.id
         ? context.supabase
             .from("service_addons")
-            .update(payload)
+            .update(mutableFields)
             .eq("id", data.id)
+            .eq("service_id", data.serviceId)
             .select()
             .maybeSingle()
-        : context.supabase.from("service_addons").insert(payload).select().maybeSingle();
+        : context.supabase
+            .from("service_addons")
+            .insert({ ...mutableFields, service_id: data.serviceId })
+            .select()
+            .maybeSingle();
       const { data: after, error } = await q;
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Add-on layanan gagal disimpan."),
+        };
+      }
+      if (!after) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Add-on tidak ditemukan pada layanan ini atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: data.id ? "service_addon.update" : "service_addon.create",
         entityType: "service_addons",
-        entityId: after?.id ?? data.id,
+        entityId: after.id,
         after,
       });
+      await clearCatalogCaches(["catalog:platform-services"]);
       return {
         forbidden: false as const,
         ok: true,
@@ -1479,14 +1770,36 @@ export const deleteServiceAddon = createServerFn({ method: "POST" })
         .select("*")
         .eq("id", data.id)
         .maybeSingle();
-      const { error } = await context.supabase.from("service_addons").delete().eq("id", data.id);
-      if (error) return { forbidden: false as const, ok: false, message: error.message };
+      if (!before) {
+        return { forbidden: false as const, ok: false, message: "Add-on tidak ditemukan." };
+      }
+      const { data: deleted, error } = await context.supabase
+        .from("service_addons")
+        .delete()
+        .eq("id", data.id)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: safeDbErrorMessage(error, "Add-on layanan gagal dihapus."),
+        };
+      }
+      if (!deleted) {
+        return {
+          forbidden: false as const,
+          ok: false,
+          message: "Add-on tidak dapat dihapus atau akses ditolak.",
+        };
+      }
       await helpers.writeAudit(context as Ctx, {
         action: "service_addon.delete",
         entityType: "service_addons",
         entityId: data.id,
         before,
       });
+      await clearCatalogCaches(["catalog:platform-services"]);
       return { forbidden: false as const, ok: true, message: "Add-on dihapus." };
     }),
   );
@@ -1495,7 +1808,15 @@ export const deleteServiceAddon = createServerFn({ method: "POST" })
 /* Pengguna, peran, izin                                                */
 /* ------------------------------------------------------------------ */
 
-const ALL_ROLES = ["customer", "operator", "support", "finance", "admin", "super_admin"] as const;
+const ALL_ROLES = [
+  "customer",
+  "seller",
+  "operator",
+  "support",
+  "finance",
+  "admin",
+  "super_admin",
+] as const;
 
 export const listAdminUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1638,7 +1959,11 @@ export const changeUserRole = createServerFn({ method: "POST" })
           .from("user_roles")
           .insert({ user_id: data.userId, role: data.role });
         if (error && !error.message.includes("duplicate")) {
-          return { forbidden: false as const, ok: false, message: error.message };
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: safeDbErrorMessage(error, "Peran pengguna gagal ditambahkan."),
+          };
         }
       } else {
         const { error } = await ctx.supabase
@@ -1646,7 +1971,13 @@ export const changeUserRole = createServerFn({ method: "POST" })
           .delete()
           .eq("user_id", data.userId)
           .eq("role", data.role);
-        if (error) return { forbidden: false as const, ok: false, message: error.message };
+        if (error) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: safeDbErrorMessage(error, "Peran pengguna gagal dicabut."),
+          };
+        }
       }
 
       await helpers.writeAudit(ctx, {
@@ -1723,7 +2054,11 @@ export const setRolePermission = createServerFn({ method: "POST" })
           .from("role_permissions")
           .insert({ role: data.role, permission_key: data.permissionKey, granted_by: ctx.userId });
         if (error && !error.message.includes("duplicate")) {
-          return { forbidden: false as const, ok: false, message: error.message };
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: safeDbErrorMessage(error, "Izin peran gagal diaktifkan."),
+          };
         }
       } else {
         const { error } = await ctx.supabase
@@ -1731,7 +2066,13 @@ export const setRolePermission = createServerFn({ method: "POST" })
           .delete()
           .eq("role", data.role)
           .eq("permission_key", data.permissionKey);
-        if (error) return { forbidden: false as const, ok: false, message: error.message };
+        if (error) {
+          return {
+            forbidden: false as const,
+            ok: false,
+            message: safeDbErrorMessage(error, "Izin peran gagal dicabut."),
+          };
+        }
       }
 
       await helpers.writeAudit(ctx, {
@@ -1771,7 +2112,8 @@ export const listAuditLogs = createServerFn({ method: "POST" })
             count: "exact",
           },
         );
-      if (data.search) q = q.ilike("action", `%${data.search}%`);
+      const term = sanitizeSearchTerm(data.search ?? "");
+      if (term) q = q.ilike("action", `%${term}%`);
       if (data.entityType && data.entityType !== "all") {
         q = q.eq("entity_type", data.entityType);
       }

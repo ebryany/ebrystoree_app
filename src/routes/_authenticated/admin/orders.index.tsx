@@ -133,7 +133,9 @@ function AdminOrders() {
         o.status === "payment_under_review" || o.payment?.status === "waiting_verification",
     ).length;
     const inProgress = items.filter((o: any) =>
-      ["paid", "waiting_assignment", "assigned", "in_progress", "queued"].includes(o.status),
+      ["paid", "academic_review", "waiting_assignment", "assigned", "in_progress", "queued"].includes(
+        o.status,
+      ),
     ).length;
     const refundActive = items.filter((o: any) =>
       ["refund_requested", "refund_processing", "disputed"].includes(o.status),
@@ -156,8 +158,13 @@ function AdminOrders() {
       o.total,
       o.created_at,
     ]);
+    const safeCsvCell = (raw: unknown) => {
+      const str = String(raw ?? "");
+      const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
     const csv = [header, ...rows]
-      .map((r) => r.map((c: unknown) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))
+      .map((r) => r.map((c: unknown) => safeCsvCell(c)).join(","))
       .join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");

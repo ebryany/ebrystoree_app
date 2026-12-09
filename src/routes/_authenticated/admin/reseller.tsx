@@ -16,7 +16,7 @@ function AdminResellerPage() {
   const allowed = canManage && canVerify;
 
   if (!allowed) {
-    return <ForbiddenState permission="settings.manage" />;
+    return <ForbiddenState permission={!canManage ? "settings.manage" : "payments.verify"} />;
   }
 
   return (

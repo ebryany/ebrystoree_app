@@ -5,16 +5,24 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
   ExternalLink,
+  ImageIcon,
+  Layers,
   RefreshCw,
   Send,
   ShieldCheck,
   ShieldOff,
-  Sparkles,
   Store,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { AdminLoading, EmptyRow, SearchField, StatStrip, useCan } from "@/components/admin/admin-ui";
+import {
+  AdminError,
+  AdminLoading,
+  EmptyRow,
+  SearchField,
+  StatStrip,
+  useCan,
+} from "@/components/admin/admin-ui";
 import {
   AiProductImageAction,
   BulkAiImageDialog,
@@ -64,7 +72,7 @@ import {
   parseIdr,
   sanitizeResellerName,
 } from "@/lib/reseller-pricing";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 type ResellerTab = "catalog" | "listings" | "orders" | "autosync" | "stores";
 type CatalogFilter = "all" | "active" | "unset";
@@ -518,6 +526,19 @@ export function LhieResellerPanel() {
   const supplierCostTotal = parseIdr(state.metrics.supplier_cost_idr) ?? 0;
   const platformNetProfit = platformRevenue - supplierCostTotal;
   const autoSyncActive = Boolean(state.auto_sync?.enabled);
+  const marketplaceError = marketplaceQuery.error
+    ? toSafeUiErrorMessage(marketplaceQuery.error, "Data listing & pesanan reseller gagal dimuat.")
+    : marketplaceQuery.data && !marketplaceQuery.data.ok
+      ? marketplaceQuery.data.error
+      : null;
+  const storesError = canViewSellers
+    ? storesQuery.error
+      ? toSafeUiErrorMessage(storesQuery.error, "Daftar toko seller gagal dimuat.")
+      : storesQuery.data && !storesQuery.data.ok
+        ? storesQuery.data.error
+        : null
+    : null;
+
   const marketplaceListings =
     marketplaceQuery.data && marketplaceQuery.data.ok ? marketplaceQuery.data.listings : [];
   const marketplaceOrders =
@@ -546,10 +567,17 @@ export function LhieResellerPanel() {
           },
           {
             label: "Listing di Marketplace",
-            value: marketplaceListings.length,
-            tone: priceIssueCount > 0 ? "danger" : readyListingsCount > 0 ? "success" : "neutral",
-            hint:
-              priceIssueCount > 0
+            value: marketplaceError ? "-" : marketplaceListings.length,
+            tone: marketplaceError
+              ? "warning"
+              : priceIssueCount > 0
+                ? "danger"
+                : readyListingsCount > 0
+                  ? "success"
+                  : "neutral",
+            hint: marketplaceError
+              ? "Gagal memuat data listing"
+              : priceIssueCount > 0
                 ? `${priceIssueCount} harga di bawah modal/min`
                 : `${readyListingsCount} listing siap checkout`,
           },
@@ -665,7 +693,7 @@ export function LhieResellerPanel() {
               onClick={() => setBulkOpenDialog(true)}
               disabled={state.items.length === 0}
             >
-              <Sparkles className="mr-1.5 size-4" aria-hidden="true" />
+              <Layers className="mr-1.5 size-4" aria-hidden="true" />
               {counts.eligibleUnsetAvailable > 0
                 ? `Buka massal (${counts.eligibleUnsetAvailable})`
                 : "Buka massal / hitung ulang"}
@@ -677,7 +705,7 @@ export function LhieResellerPanel() {
               onClick={() => setBulkAiOpen(true)}
               disabled={counts.active === 0}
             >
-              <Sparkles className="mr-1.5 size-4" aria-hidden="true" />
+              <ImageIcon className="mr-1.5 size-4" aria-hidden="true" />
               Gambar AI Massal
             </Button>
             <Button
@@ -877,6 +905,7 @@ export function LhieResellerPanel() {
           migrationReady={marketplaceMigrationReady}
           loading={marketplaceQuery.isPending}
           fetching={marketplaceQuery.isFetching}
+          error={marketplaceError}
           canManageSellers={canManageSellers}
           canPush={canPushToMarketplace}
           notifyingCatalogId={notifyingCatalogId}
@@ -884,7 +913,14 @@ export function LhieResellerPanel() {
           onRefetch={() => void marketplaceQuery.refetch()}
           onOpenPush={() => setPushPreset({})}
           onNotifyPriceImpact={(catalogId) => notifyPriceMutation.mutate(catalogId)}
-          onChangeListingStatus={(payload) => listingStatusMutation.mutate(payload)}
+          onChangeListingStatus={async (payload) => {
+            try {
+              const res = await listingStatusMutation.mutateAsync(payload);
+              return Boolean(res?.ok);
+            } catch {
+              return false;
+            }
+          }}
         />
       </section>
 
@@ -901,6 +937,7 @@ export function LhieResellerPanel() {
           migrationReady={marketplaceMigrationReady}
           loading={marketplaceQuery.isPending}
           fetching={marketplaceQuery.isFetching}
+          error={marketplaceError}
           topAdoptedItems={topAdoptedItems}
           onRefetch={() => {
             void query.refetch();
@@ -1005,6 +1042,8 @@ export function LhieResellerPanel() {
 
         {canViewSellers && storesQuery.isPending ? (
           <AdminLoading label="Memuat daftar toko seller..." />
+        ) : storesError ? (
+          <AdminError message={storesError} />
         ) : filteredStores.length === 0 ? (
           <EmptyRow
             message={

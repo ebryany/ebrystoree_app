@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Eye, EyeOff, Loader2, PlugZap, Sparkles } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, ImageIcon, Loader2, PlugZap } from "lucide-react";
 import { toast } from "sonner";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 import { useCan } from "@/components/admin/admin-ui";
 import { Badge } from "@/components/ui/badge";
@@ -99,7 +100,8 @@ export function AiImageSettingsPanel() {
         qc.invalidateQueries({ queryKey: ["admin-ai-image-availability"] }),
       ]);
     },
-    onError: () => toast.error("Gagal menyimpan pengaturan Generator Gambar AI."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal menyimpan pengaturan Generator Gambar AI.")),
   });
 
   const testMutation = useMutation({
@@ -120,7 +122,8 @@ export function AiImageSettingsPanel() {
       setTestInfo(msg);
       toast.success(msg);
     },
-    onError: () => toast.error("Gagal menguji koneksi ke 9Router."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal menguji koneksi ke 9Router.")),
   });
 
   if (statusQ.data && "forbidden" in statusQ.data && statusQ.data.forbidden) {
@@ -161,7 +164,7 @@ export function AiImageSettingsPanel() {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-start gap-2.5">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Sparkles className="size-4" aria-hidden="true" />
+            <ImageIcon className="size-4" aria-hidden="true" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">

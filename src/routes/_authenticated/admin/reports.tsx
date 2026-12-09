@@ -80,6 +80,7 @@ function AdminReports() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-report", days],
     queryFn: () => fetchReport({ data: { days: Number(days) } }),
+    enabled: canView,
   });
 
   if (!canView) return <ForbiddenState permission="reports.view" />;
@@ -199,6 +200,10 @@ function AdminReports() {
       <div className="grid gap-6 rounded-xl border border-border bg-card p-5 sm:grid-cols-2">
         <StatGroup title="Rincian pendapatan platform (periode terpilih)">
           <StatRow
+            label="Komisi produk digital seller"
+            value={formatRupiah(Number(r.platformRevenueBreakdown?.digital_commission ?? 0))}
+          />
+          <StatRow
             label="Komisi jasa marketplace"
             value={formatRupiah(Number(r.platformRevenueBreakdown?.service_commission ?? 0))}
           />
@@ -207,7 +212,7 @@ function AdminReports() {
             value={formatRupiah(Number(r.platformRevenueBreakdown?.withdrawal_fee ?? 0))}
           />
           <StatRow
-            label="Biaya layanan / admin"
+            label="Biaya layanan / admin &amp; penyesuaian"
             value={formatRupiah(
               Number(r.platformRevenueBreakdown?.admin_fee ?? 0) +
                 Number(r.platformRevenueBreakdown?.adjustment ?? 0),
@@ -218,7 +223,7 @@ function AdminReports() {
             value={formatRupiah(Number(r.platformRevenueBreakdown?.reseller_spread ?? 0))}
           />
           <StatRow
-            label="Penjualan langsung platform"
+            label="Penjualan langsung platform (termasuk toko resmi)"
             value={formatRupiah(Number(r.platformRevenueBreakdown?.direct_platform_sales ?? 0))}
           />
           <StatRow
@@ -232,15 +237,27 @@ function AdminReports() {
             value={formatRupiah(Number(r.buyerCreditLiability ?? 0))}
           />
           <StatRow
-            label="Liabilitas saldo seller (belum ditarik)"
+            label="Liabilitas saldo seller tersedia (belum ditarik)"
             value={formatRupiah(Number(r.sellerBalanceLiability ?? 0))}
+          />
+          <StatRow
+            label="Dana rekber tertahan (escrow belum dilepas)"
+            value={formatRupiah(Number(r.sellerHeldEscrowLiability ?? 0))}
           />
           <StatRow
             label="Total liabilitas dana pihak ketiga"
             value={formatRupiah(
-              Number(r.buyerCreditLiability ?? 0) + Number(r.sellerBalanceLiability ?? 0),
+              Number(r.buyerCreditLiability ?? 0) +
+                Number(r.sellerBalanceLiability ?? 0) +
+                Number(r.sellerHeldEscrowLiability ?? 0),
             )}
           />
+          {Number(r.platformStoreBalance ?? 0) !== 0 ? (
+            <StatRow
+              label="Saldo historis toko resmi platform (internal)"
+              value={formatRupiah(Number(r.platformStoreBalance ?? 0))}
+            />
+          ) : null}
         </StatGroup>
       </div>
 

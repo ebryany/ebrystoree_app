@@ -35,6 +35,7 @@ import {
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { deleteArticle, listAdminArticles, saveArticle, setArticleStatus } from "@/lib/articles.functions";
 import { getPublicWebsiteHref } from "@/lib/portal-domains";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/artikel")({
   head: () => ({
@@ -100,6 +101,7 @@ function AdminArtikel() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-articles", search, status, page],
     queryFn: () => fetchItems({ data: { search, status, page, pageSize: PAGE_SIZE } }),
+    enabled: canView,
   });
 
   const invalidate = () => {
@@ -132,7 +134,7 @@ function AdminArtikel() {
       setForm(null);
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan artikel."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan artikel.")),
   });
 
   const statusMutation = useMutation({
@@ -143,6 +145,7 @@ function AdminArtikel() {
       toast.success(res.message);
       invalidate();
     },
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal mengubah status artikel.")),
   });
 
   const deleteMutation = useMutation({
@@ -154,6 +157,7 @@ function AdminArtikel() {
       setDeleteTarget(null);
       invalidate();
     },
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal menghapus artikel.")),
   });
 
   if (!canView) return <ForbiddenState permission="articles.view" />;
@@ -208,8 +212,8 @@ function AdminArtikel() {
 
       {isPending ? (
         <AdminLoading label="Memuat artikel…" />
-      ) : error ? (
-        <AdminError message="Daftar artikel tidak dapat dimuat." />
+      ) : error || (data as any)?.message ? (
+        <AdminError message={(data as any)?.message ?? "Daftar artikel tidak dapat dimuat."} />
       ) : items.length === 0 ? (
         <EmptyRow message="Belum ada artikel. Mulai dari satu panduan singkat yang paling sering ditanyakan pelanggan." />
       ) : (
@@ -455,7 +459,12 @@ function AdminArtikel() {
               Batal
             </Button>
             <Button
-              disabled={saveMutation.isPending || !form?.title.trim() || form.content.trim().length < 20}
+              disabled={
+                saveMutation.isPending ||
+                !form ||
+                form.title.trim().length < 4 ||
+                form.content.trim().length < 20
+              }
               onClick={() => form && saveMutation.mutate(form)}
             >
               {saveMutation.isPending ? "Menyimpan…" : "Simpan artikel"}
@@ -473,7 +482,7 @@ function AdminArtikel() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel autoFocus>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}>
               Hapus
             </AlertDialogAction>

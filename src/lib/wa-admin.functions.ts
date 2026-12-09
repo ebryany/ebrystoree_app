@@ -116,7 +116,13 @@ export const loadWhatsAppAdmin = createServerFn({ method: "GET" })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb = supabaseAdmin as any;
-    const [health, cfgLoaded, logsQ, allStatusQ] = await Promise.all([
+    const countStatus = (status: WaDispatchStatus) =>
+      sb
+        .from("wa_dispatch_log")
+        .select("id", { count: "exact", head: true })
+        .eq("status", status);
+
+    const [health, cfgLoaded, logsQ, sentQ, failedQ, skippedQ, pendingQ] = await Promise.all([
       checkOpenWaHealth(),
       loadWaGatewayConfig(),
       sb
@@ -126,7 +132,10 @@ export const loadWhatsAppAdmin = createServerFn({ method: "GET" })
         )
         .order("created_at", { ascending: false })
         .limit(50),
-      sb.from("wa_dispatch_log").select("status").limit(500),
+      countStatus("sent"),
+      countStatus("failed"),
+      countStatus("skipped"),
+      countStatus("pending"),
     ]);
 
     const schemaReady = cfgLoaded !== null && !isMissingWaSchema(logsQ.error);
@@ -154,12 +163,12 @@ export const loadWhatsAppAdmin = createServerFn({ method: "GET" })
       }
     }
 
-    const stats = { sent: 0, failed: 0, skipped: 0, pending: 0 };
-    if (!allStatusQ.error) {
-      for (const r of (allStatusQ.data ?? []) as Array<{ status: WaDispatchStatus }>) {
-        if (r.status in stats) stats[r.status] += 1;
-      }
-    }
+    const stats = {
+      sent: sentQ.error ? 0 : Math.max(0, Number(sentQ.count ?? 0)),
+      failed: failedQ.error ? 0 : Math.max(0, Number(failedQ.count ?? 0)),
+      skipped: skippedQ.error ? 0 : Math.max(0, Number(skippedQ.count ?? 0)),
+      pending: pendingQ.error ? 0 : Math.max(0, Number(pendingQ.count ?? 0)),
+    };
 
     return {
       forbidden: false,
@@ -225,12 +234,17 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadWaGatewayConfig } = await import("./wa-dispatch.server");
+    const prevCfg = await loadWaGatewayConfig();
+    const clearSessionId = Boolean(prevCfg && prevCfg.session_name !== data.sessionName);
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb = supabaseAdmin as any;
     const { data: saved, error } = await sb.rpc("wa_save_config", {
       _actor_id: ctx.userId,
       _enabled: data.enabled,
       _session_name: data.sessionName,
+      _clear_session_id: clearSessionId,
       _send_on_order_awaiting_payment: data.sendOnOrderAwaitingPayment,
       _send_on_order_cancelled: data.sendOnOrderCancelled,
       _send_on_order_paid: data.sendOnOrderPaid,
@@ -275,7 +289,7 @@ export const saveWhatsAppConfig = createServerFn({ method: "POST" })
           return {
             ok: false as const,
             error:
-              "Pengaturan dasar tersimpan, namun migrasi SQL v2 (20261207203000_whatsapp_gateway_full_lifecycle_events.sql) perlu diterapkan agar 7 event baru aktif permanen.",
+              "Pengaturan dasar tersimpan, namun skema WhatsApp Gateway di database perlu diperbarui agar semua 11 event aktif penuh.",
           };
         }
       }

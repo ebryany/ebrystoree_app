@@ -18,7 +18,12 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { adminNav, type AdminBadgeKey, type AdminNavGroup } from "@/lib/admin-nav";
+import {
+  adminNav,
+  canAccessAdminNavItem,
+  type AdminBadgeKey,
+  type AdminNavGroup,
+} from "@/lib/admin-nav";
 import type { AdminBadges } from "@/lib/admin.functions";
 import { getPublicWebsiteHref } from "@/lib/portal-domains";
 
@@ -54,12 +59,8 @@ export function AdminCommandPalette({
     return adminNav
       .map((group) => ({
         ...group,
-        items: group.items.filter(
-          (item) =>
-            item.available &&
-            item.to &&
-            (!item.superAdminOnly || isSuperAdmin) &&
-            (isSuperAdmin || permissions.includes(item.permission)),
+        items: group.items.filter((item) =>
+          canAccessAdminNavItem(item, { isSuperAdmin, permissions }),
         ),
       }))
       .filter((group) => group.items.length > 0);

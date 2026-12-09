@@ -83,6 +83,7 @@ function AdminPayouts() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-payouts", status, query],
     queryFn: () => fetchPayouts({ data: { status: status as any, search: query } }),
+    enabled: canView,
   });
   useRealtimeRefresh({
     channel: "admin-payouts",
@@ -92,13 +93,17 @@ function AdminPayouts() {
   });
 
   const items = useMemo<any[]>(() => (data as any)?.items ?? [], [data]);
-  const totals = useMemo(
-    () => ({
-      net: items.reduce((s, w) => s + Number(w.net_amount), 0),
-      fee: items.reduce((s, w) => s + Number(w.fee_amount), 0),
-    }),
-    [items],
-  );
+  const isInactiveStatusTab = status === "rejected" || status === "cancelled";
+  const totals = useMemo(() => {
+    const activeItems =
+      status === "all"
+        ? items.filter((w) => w.status !== "rejected" && w.status !== "cancelled")
+        : items;
+    return {
+      net: activeItems.reduce((s, w) => s + Number(w.net_amount), 0),
+      fee: activeItems.reduce((s, w) => s + Number(w.fee_amount), 0),
+    };
+  }, [items, status]);
 
   if (!canView) return <ForbiddenState permission="payouts.view" />;
   if ((data as any)?.forbidden) return <ForbiddenState permission={(data as any).permission} />;
@@ -115,11 +120,11 @@ function AdminPayouts() {
         <StatusTabs label="Status payout" value={status} options={TABS} onChange={setStatus} />
         <SearchField
           id="payout-search"
-          label="Cari nomor payout"
+          label="Cari nomor payout, toko, atau nama rekening"
           value={search}
           onChange={setSearch}
-          placeholder="WDR-…"
-          className="lg:w-64"
+          placeholder="WDR-, nama toko, atau pemilik rekening…"
+          className="lg:w-72"
         />
       </div>
 
@@ -141,11 +146,18 @@ function AdminPayouts() {
             items={[
               { label: "Pengajuan", value: items.length },
               {
-                label: "Total ditransfer (neto)",
+                label: isInactiveStatusTab
+                  ? "Total nominal (tidak dicairkan)"
+                  : status === "all"
+                    ? "Total neto aktif/selesai"
+                    : "Total ditransfer (neto)",
                 value: formatRupiah(totals.net),
-                tone: "accent",
+                tone: isInactiveStatusTab ? "neutral" : "accent",
               },
-              { label: "Total fee", value: formatRupiah(totals.fee) },
+              {
+                label: isInactiveStatusTab ? "Fee dibatalkan" : "Total fee",
+                value: formatRupiah(totals.fee),
+              },
             ]}
           />
 

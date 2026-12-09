@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -28,6 +29,7 @@ import {
   resolvePayoutReconciliation,
 } from "@/lib/admin-payout.functions";
 import { formatRupiah } from "@/lib/format";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/payouts/$id")({
   head: () => ({
@@ -45,6 +47,70 @@ export const Route = createFileRoute("/_authenticated/admin/payouts/$id")({
   }),
   component: AdminPayoutDetail,
 });
+
+function CopyInlineButton({
+  value,
+  label,
+}: {
+  value: string;
+  label: string;
+}) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [announcement, setAnnouncement] = useState("");
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAnnouncementRef = useRef("");
+
+  const handleCopy = async () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    setState(ok ? "copied" : "failed");
+    let msg = ok ? "Disalin" : "Gagal menyalin";
+    if (msg === lastAnnouncementRef.current) msg += "\u00A0";
+    lastAnnouncementRef.current = msg;
+    setAnnouncement(msg);
+    timerRef.current = setTimeout(() => {
+      setState("idle");
+      setAnnouncement("");
+    }, 2000);
+  };
+
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => void handleCopy()}
+        aria-label={label}
+        data-copied={state === "copied" ? "" : undefined}
+        data-failed={state === "failed" ? "" : undefined}
+        className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-border bg-card px-1.5 text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {state === "copied" ? (
+          <Check className="size-3.5 text-success" aria-hidden="true" />
+        ) : (
+          <Copy className="size-3.5" aria-hidden="true" />
+        )}
+      </button>
+      <span
+        role="status"
+        className={
+          state === "idle"
+            ? "sr-only"
+            : state === "copied"
+              ? "text-xs font-medium text-success"
+              : "text-xs font-medium text-destructive"
+        }
+      >
+        {announcement}
+      </span>
+    </span>
+  );
+}
 
 function AdminPayoutDetail() {
   const { id } = Route.useParams();
@@ -69,6 +135,7 @@ function AdminPayoutDetail() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-payout", id],
     queryFn: () => fetchDetail({ data: { id } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({
@@ -82,6 +149,8 @@ function AdminPayoutDetail() {
     void qc.invalidateQueries({ queryKey: ["admin-payout", id] });
     void qc.invalidateQueries({ queryKey: ["admin-payouts"] });
     void qc.invalidateQueries({ queryKey: ["admin-tasks"] });
+    void qc.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
+    void qc.invalidateQueries({ queryKey: ["admin-overview"] });
   };
 
   const handle = (res: any, okMessage: string) => {
@@ -102,32 +171,32 @@ function AdminPayoutDetail() {
         res,
         decision === "approve" ? "Payout disetujui." : "Payout ditolak; saldo dikembalikan.",
       ),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan keputusan."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan keputusan.")),
   });
 
   const transferMutation = useMutation({
     mutationFn: () => transfer({ data: { withdrawal_id: id, bank_reference: reference, note } }),
     onSuccess: (res: any) => handle(res, "Transfer manual dicatat."),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal mencatat transfer."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal mencatat transfer.")),
   });
 
   const cancelApprovedMutation = useMutation({
     mutationFn: () => cancelApproved({ data: { withdrawal_id: id, reason: note } }),
     onSuccess: (res: any) =>
       handle(res, "Payout dibatalkan sebelum transfer; saldo bruto seller dikembalikan."),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal membatalkan payout."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal membatalkan payout.")),
   });
 
   const completeMutation = useMutation({
     mutationFn: () => complete({ data: { withdrawal_id: id, note } }),
     onSuccess: (res: any) => handle(res, "Payout ditandai selesai."),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyelesaikan payout."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menyelesaikan payout.")),
   });
 
   const reconMutation = useMutation({
     mutationFn: () => markRecon({ data: { withdrawal_id: id, note } }),
     onSuccess: (res: any) => handle(res, "Payout masuk status rekonsiliasi."),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal membuka rekonsiliasi."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal membuka rekonsiliasi.")),
   });
 
   const resolveMutation = useMutation({
@@ -140,7 +209,8 @@ function AdminPayoutDetail() {
           ? "Rekonsiliasi selesai: transfer terkonfirmasi."
           : "Rekonsiliasi ditutup: saldo dikembalikan.",
       ),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyelesaikan rekonsiliasi."),
+    onError: (e: unknown) =>
+      toast.error(toSafeUiErrorMessage(e, "Gagal menyelesaikan rekonsiliasi.")),
   });
 
   if (!canView) return <ForbiddenState permission="payouts.view" />;
@@ -157,6 +227,27 @@ function AdminPayoutDetail() {
   const confirmable = w.status === "transferred";
   const resolvable = w.status === "needs_reconciliation";
   const isOwnStore = Boolean(user?.id && w.store_owner_id === user.id);
+  const viewerIsSuperAdmin = Boolean(w.viewer_is_super_admin);
+  const dualControlTransferBlocked = Boolean(
+    !viewerIsSuperAdmin && user?.id && w.decided_by === user.id,
+  );
+  const dualControlFinalizeBlocked = Boolean(
+    !viewerIsSuperAdmin && user?.id && w.transferred_by === user.id,
+  );
+  const anyBusy =
+    decideMutation.isPending ||
+    transferMutation.isPending ||
+    cancelApprovedMutation.isPending ||
+    completeMutation.isPending ||
+    reconMutation.isPending ||
+    resolveMutation.isPending;
+
+  const feeSummary = (() => {
+    const parts: string[] = [];
+    if (Number(w.fee_bps ?? 0) > 0) parts.push(`${(Number(w.fee_bps) / 100).toLocaleString("id-ID")}%`);
+    if (Number(w.fee_flat_amount ?? 0) > 0) parts.push(formatRupiah(Number(w.fee_flat_amount)));
+    return parts.length > 0 ? ` (${parts.join(" + ")})` : "";
+  })();
 
   return (
     <div className="space-y-6">
@@ -168,9 +259,19 @@ function AdminPayoutDetail() {
         ]}
         description={`Toko ${w.stores?.name ?? "-"}`}
         actions={
-          <Button asChild size="sm" variant="outline" className="min-h-11">
-            <Link to="/admin/payouts">Kembali</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {w.store_id ? (
+              <Button asChild size="sm" variant="outline" className="min-h-11">
+                <Link to="/admin/seller/$id" params={{ id: w.store_id }}>
+                  <ExternalLink className="mr-1.5 size-3.5" aria-hidden="true" />
+                  Profil &amp; saldo toko
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild size="sm" variant="outline" className="min-h-11">
+              <Link to="/admin/payouts">Kembali</Link>
+            </Button>
+          </div>
         }
       />
 
@@ -179,13 +280,46 @@ function AdminPayoutDetail() {
           <Field label="Status">
             <StatusBadge value={w.status} kind="raw" />
           </Field>
-          <Field label="Bruto">{formatRupiah(w.gross_amount)}</Field>
-          <Field label="Fee penarikan">{formatRupiah(w.fee_amount)}</Field>
-          <Field label="Neto ke seller">{formatRupiah(w.net_amount)}</Field>
+          <Field label="Bruto">
+            <span className="tabular-nums">{formatRupiah(w.gross_amount)}</span>
+          </Field>
+          <Field label="Fee penarikan">
+            <span className="tabular-nums">
+              {formatRupiah(w.fee_amount)}
+              {feeSummary ? <span className="text-xs text-muted-foreground">{feeSummary}</span> : null}
+            </span>
+          </Field>
+          <Field label="Neto ke seller">
+            <span className="inline-flex items-center gap-2 font-mono font-semibold tabular-nums">
+              {formatRupiah(w.net_amount)}
+              <CopyInlineButton value={String(w.net_amount)} label="Salin nominal transfer neto" />
+            </span>
+          </Field>
           <Field label="Diajukan">{formatDateTime(w.created_at)}</Field>
-          <Field label="Ditinjau">{formatDateTime(w.decided_at)}</Field>
-          <Field label="Transfer dicatat">{formatDateTime(w.transferred_at)}</Field>
-          <Field label="Selesai">{formatDateTime(w.completed_at)}</Field>
+          <Field label="Ditinjau">
+            <span>{formatDateTime(w.decided_at)}</span>
+            {w.decided_by_profile?.full_name ? (
+              <span className="block text-xs text-muted-foreground">
+                oleh {w.decided_by_profile.full_name}
+              </span>
+            ) : null}
+          </Field>
+          <Field label="Transfer dicatat">
+            <span>{formatDateTime(w.transferred_at)}</span>
+            {w.transferred_by_profile?.full_name ? (
+              <span className="block text-xs text-muted-foreground">
+                oleh {w.transferred_by_profile.full_name}
+              </span>
+            ) : null}
+          </Field>
+          <Field label="Selesai">
+            <span>{formatDateTime(w.completed_at)}</span>
+            {w.completed_by_profile?.full_name ? (
+              <span className="block text-xs text-muted-foreground">
+                oleh {w.completed_by_profile.full_name}
+              </span>
+            ) : null}
+          </Field>
           <Field label="Referensi transfer">{w.bank_reference ?? "-"}</Field>
           <Field label="Pengaju">{w.requested_by_profile?.full_name ?? "-"}</Field>
         </dl>
@@ -199,7 +333,15 @@ function AdminPayoutDetail() {
         <dl className="grid gap-4 sm:grid-cols-3">
           <Field label="Bank">{w.bank_name}</Field>
           <Field label="Nomor rekening">
-            <span className="tabular-nums">{w.bank_account_number}</span>
+            <span className="inline-flex items-center gap-2 font-mono tabular-nums">
+              {w.bank_account_number}
+              {!w.bank_account_redacted ? (
+                <CopyInlineButton
+                  value={String(w.bank_account_number)}
+                  label="Salin nomor rekening tujuan"
+                />
+              ) : null}
+            </span>
           </Field>
           <Field label="Nama pemilik">{w.bank_account_holder}</Field>
         </dl>
@@ -218,19 +360,22 @@ function AdminPayoutDetail() {
               <Textarea
                 id="payout-reason"
                 value={reason}
+                disabled={anyBusy || isOwnStore}
                 onChange={(e) => setReason(e.target.value)}
               />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={!canApprove || decideMutation.isPending}
+                className="min-h-11"
+                disabled={!canApprove || isOwnStore || anyBusy}
                 onClick={() => decideMutation.mutate("approve")}
               >
                 Setujui
               </Button>
               <Button
                 variant="destructive"
-                disabled={!canApprove || reason.trim().length < 5 || decideMutation.isPending}
+                className="min-h-11"
+                disabled={!canApprove || isOwnStore || reason.trim().length < 5 || anyBusy}
                 onClick={() => decideMutation.mutate("reject")}
               >
                 Tolak &amp; kembalikan saldo
@@ -239,11 +384,17 @@ function AdminPayoutDetail() {
           </div>
         ) : transferable ? (
           <div className="space-y-3">
+            {dualControlTransferBlocked ? (
+              <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-foreground dark:text-warning">
+                Dual-control aktif: Anda yang menyetujui payout ini. Pencatatan transfer keluar harus dilakukan staf finance berbeda atau Super Admin.
+              </p>
+            ) : null}
             <div>
               <Label htmlFor="payout-ref">Referensi transfer bank (wajib)</Label>
               <Input
                 id="payout-ref"
                 value={reference}
+                disabled={anyBusy || isOwnStore || dualControlTransferBlocked}
                 placeholder="mis. BCA-20261027-000123"
                 onChange={(e) => setReference(e.target.value)}
                 className="tabular-nums"
@@ -251,11 +402,23 @@ function AdminPayoutDetail() {
             </div>
             <div>
               <Label htmlFor="payout-note">Catatan / alasan pembatalan (min. 5 karakter bila membatalkan)</Label>
-              <Textarea id="payout-note" value={note} onChange={(e) => setNote(e.target.value)} />
+              <Textarea
+                id="payout-note"
+                value={note}
+                disabled={anyBusy || isOwnStore}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={!canProcess || reference.trim().length < 3 || transferMutation.isPending}
+                className="min-h-11"
+                disabled={
+                  !canProcess ||
+                  isOwnStore ||
+                  dualControlTransferBlocked ||
+                  reference.trim().length < 3 ||
+                  anyBusy
+                }
                 onClick={() => transferMutation.mutate()}
               >
                 Catat transfer keluar
@@ -263,7 +426,8 @@ function AdminPayoutDetail() {
               {canApprove && (
                 <Button
                   variant="destructive"
-                  disabled={note.trim().length < 5 || cancelApprovedMutation.isPending}
+                  className="min-h-11"
+                  disabled={isOwnStore || note.trim().length < 5 || anyBusy}
                   onClick={() => cancelApprovedMutation.mutate()}
                 >
                   Batalkan sebelum transfer &amp; kembalikan saldo
@@ -277,20 +441,32 @@ function AdminPayoutDetail() {
           </div>
         ) : confirmable ? (
           <div className="space-y-3">
+            {dualControlFinalizeBlocked ? (
+              <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-foreground dark:text-warning">
+                Dual-control aktif: Anda yang mencatat transfer keluar. Konfirmasi selesai harus dilakukan staf finance berbeda atau Super Admin.
+              </p>
+            ) : null}
             <div>
-              <Label htmlFor="payout-note">Catatan (opsional)</Label>
-              <Textarea id="payout-note" value={note} onChange={(e) => setNote(e.target.value)} />
+              <Label htmlFor="payout-note">Catatan (opsional, min. 5 karakter bila buka rekonsiliasi)</Label>
+              <Textarea
+                id="payout-note"
+                value={note}
+                disabled={anyBusy || isOwnStore}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={!canProcess || completeMutation.isPending}
+                className="min-h-11"
+                disabled={!canProcess || isOwnStore || dualControlFinalizeBlocked || anyBusy}
                 onClick={() => completeMutation.mutate()}
               >
                 Konfirmasi selesai
               </Button>
               <Button
                 variant="outline"
-                disabled={!canProcess || note.trim().length < 5 || reconMutation.isPending}
+                className="min-h-11"
+                disabled={!canProcess || isOwnStore || note.trim().length < 5 || anyBusy}
                 onClick={() => reconMutation.mutate()}
               >
                 Status tak pasti: buka rekonsiliasi
@@ -303,24 +479,44 @@ function AdminPayoutDetail() {
           </div>
         ) : resolvable ? (
           <div className="space-y-3">
+            {dualControlFinalizeBlocked ? (
+              <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-foreground dark:text-warning">
+                Dual-control aktif: pencatat transfer keluar tidak dapat menyelesaikan maupun membatalkan rekonsiliasi sendiri. Minta staf finance berbeda atau Super Admin.
+              </p>
+            ) : null}
             <div>
               <Label htmlFor="payout-resolve">Keputusan rekonsiliasi (min. 5 karakter)</Label>
               <Textarea
                 id="payout-resolve"
                 value={note}
+                disabled={anyBusy || isOwnStore || dualControlFinalizeBlocked}
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={!canApprove || note.trim().length < 5 || resolveMutation.isPending}
+                className="min-h-11"
+                disabled={
+                  !canApprove ||
+                  isOwnStore ||
+                  dualControlFinalizeBlocked ||
+                  note.trim().length < 5 ||
+                  anyBusy
+                }
                 onClick={() => resolveMutation.mutate("completed")}
               >
                 Transfer terkonfirmasi (selesai)
               </Button>
               <Button
                 variant="destructive"
-                disabled={!canApprove || note.trim().length < 5 || resolveMutation.isPending}
+                className="min-h-11"
+                disabled={
+                  !canApprove ||
+                  isOwnStore ||
+                  dualControlFinalizeBlocked ||
+                  note.trim().length < 5 ||
+                  anyBusy
+                }
                 onClick={() => resolveMutation.mutate("cancelled")}
               >
                 Dana tidak keluar: batalkan &amp; kembalikan saldo
@@ -333,7 +529,7 @@ function AdminPayoutDetail() {
           </p>
         )}
         {isOwnStore && (
-          <p className="mt-3 text-xs text-destructive">
+          <p role="alert" className="mt-3 text-xs text-destructive">
             Pengaju adalah pemilik toko ini. Database menolak pemrosesan payout toko sendiri.
           </p>
         )}

@@ -152,7 +152,9 @@ describe("Admin Sidebar Badges — Server Query Fixes & UI Sync Contract", () =>
     expect(badgeBlock).toContain('.gt("proof_submitted_at", topupsSeen)');
 
     // Regression: withdrawals uses real CHECK statuses (not nonexistent pending/processing)
-    expect(badgeBlock).toContain('.in("status", ["requested", "approved", "needs_reconciliation"])');
+    expect(badgeBlock).toContain(
+      '.in("status", ["requested", "approved", "transferred", "needs_reconciliation"])',
+    );
     expect(badgeBlock).not.toContain('.in("status", ["pending", "processing"])');
 
     // Security alerts uses last_triggered_at

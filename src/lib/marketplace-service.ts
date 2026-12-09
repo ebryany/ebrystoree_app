@@ -97,13 +97,16 @@ export const marketplaceServiceActionSchema = z
   .object({
     id: z.string().uuid(),
     expectedVersion: z.number().int().positive(),
-    action: z.enum(["submit", "archive", "approve", "reject"]),
+    action: z.enum(["submit", "archive", "approve", "reject", "suspend"]),
     reason: z.string().trim().max(1000).default(""),
   })
   .strict()
-  .refine((value) => !["approve", "reject"].includes(value.action) || value.reason.length >= 5, {
-    message: "Alasan moderasi minimal 5 karakter.",
-  });
+  .refine(
+    (value) => !["approve", "reject", "suspend"].includes(value.action) || value.reason.length >= 5,
+    {
+      message: "Alasan moderasi minimal 5 karakter.",
+    },
+  );
 
 export type MarketplaceServiceAgreement = z.infer<typeof marketplaceServiceAgreementSchema>;
 export type MarketplaceServiceDraft = z.infer<typeof marketplaceServiceDraftSchema>;
@@ -358,7 +361,7 @@ export const marketplaceServiceResolutionSchema = z
     orderId: z.string().uuid(),
     decision: z.enum(["resume", "refund", "partial_refund"]),
     reason: z.string().trim().min(5).max(5000),
-    refundAmount: z.number().int().positive().max(100_000_000).optional(),
+    refundAmount: z.number().int().positive().max(1_000_000_000).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {

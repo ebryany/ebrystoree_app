@@ -33,8 +33,13 @@ function sellerError(message: string) {
     REASON_REQUIRED: "Alasan minimal 5 karakter.",
     INVALID_DECISION: "Keputusan tidak valid.",
     UNAUTHENTICATED: "Sesi berakhir. Masuk ulang.",
+    SELF_APPROVAL_FORBIDDEN: "Anda tidak dapat memoderasi toko atau produk milik sendiri.",
+    STORE_INACTIVE: "Toko harus berstatus aktif sebelum aksi ini dapat diproses.",
+    PRODUCT_DELETED: "Produk sudah dihapus sehingga tidak dapat dimoderasi.",
   };
-  return map[clean] ?? (clean.length > 3 ? clean : "Aksi gagal diproses.");
+  if (map[clean]) return map[clean];
+  console.error("[admin-seller] RPC error:", message);
+  return "Aksi gagal diproses. Muat ulang halaman lalu coba lagi.";
 }
 
 /* ---------------- Antrean & daftar seller ---------------- */
@@ -207,7 +212,6 @@ export const getStoreResellerStatus = createServerFn({ method: "GET" })
   .validator((data: unknown) => z.object({ storeId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "sellers.view", async () => {
-      const sb = (context as Ctx).supabase;
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: store, error } = await (supabaseAdmin as any)
         .from("stores")
@@ -215,10 +219,27 @@ export const getStoreResellerStatus = createServerFn({ method: "GET" })
         .eq("id", data.storeId)
         .maybeSingle();
       if (error) {
-        // Kolom belum ada: migrasi reseller belum diterapkan.
-        return { supported: false as const, enabled: false, enabledAt: null, products: 0 };
+        const missingCol =
+          error.code === "42703" || /reseller_enabled/i.test(String(error.message ?? ""));
+        if (missingCol) {
+          return {
+            supported: false as const,
+            enabled: false,
+            enabledAt: null,
+            products: 0,
+            error: null as string | null,
+          };
+        }
+        console.error("[admin-seller] getStoreResellerStatus error:", error.message);
+        return {
+          supported: true as const,
+          enabled: false,
+          enabledAt: null,
+          products: 0,
+          error: "Status reseller tidak dapat dimuat.",
+        };
       }
-      const { count } = await sb
+      const { count, error: countError } = await (supabaseAdmin as any)
         .from("digital_products")
         .select("id", { count: "exact", head: true })
         .eq("store_id", data.storeId)
@@ -228,7 +249,8 @@ export const getStoreResellerStatus = createServerFn({ method: "GET" })
         supported: true as const,
         enabled: Boolean(store?.reseller_enabled),
         enabledAt: (store?.reseller_enabled_at as string | null) ?? null,
-        products: count ?? 0,
+        products: countError ? 0 : (count ?? 0),
+        error: null as string | null,
       };
     }),
   );
@@ -283,12 +305,22 @@ export const decideProductModeration = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "products.update", async () => {
       const sb = (context as Ctx).supabase;
+      const limited = await enforceRateLimit((context as Ctx).userId, "admin.seller.decision");
+      if (limited) return { ok: false as const, error: limited.error };
       const { error } = await sb.rpc("review_product", {
         _product_id: data.productId,
         _decision: data.decision,
         _reason: data.reason,
       });
       if (error) return { ok: false as const, error: sellerError(error.message) };
+      try {
+        const { clearServerCache } = await import("./server-cache.server");
+        clearServerCache("catalog:products");
+        clearServerCache("catalog:product");
+        clearServerCache("catalog:home");
+      } catch {
+        /* non-blocking */
+      }
       return { ok: true as const, error: null };
     }),
   );
@@ -332,17 +364,18 @@ export const listPendingProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) =>
     guard(context as Ctx, "products.view", async () => {
-      const sb = (context as Ctx).supabase;
-      const { data: rows, error } = await sb
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows, count, error } = await (supabaseAdmin as any)
         .from("digital_products")
         .select(
           "id, name, slug, short_description, description, delivery_mode, price, discount_price, thumbnail_url, status, moderation_status, created_at, store_id, categories(name), stores(name, slug, status)",
+          { count: "exact" },
         )
         .eq("moderation_status", "pending")
         .is("deleted_at", null)
         .order("created_at", { ascending: true })
         .limit(100);
-      if (error) return { items: [], error: "Antrean moderasi tidak dapat dimuat." };
-      return { items: rows ?? [], error: null };
+      if (error) return { items: [], total: 0, error: "Antrean moderasi tidak dapat dimuat." };
+      return { items: rows ?? [], total: Number(count ?? (rows?.length ?? 0)), error: null };
     }),
   );

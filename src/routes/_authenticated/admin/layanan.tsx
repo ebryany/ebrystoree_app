@@ -85,7 +85,8 @@ import {
 import { ServiceOptionsDialog } from "@/components/admin/service-options-dialog";
 import { CategoryManagerDialog } from "@/components/admin/category-manager-dialog";
 import { formatRupiah } from "@/lib/format";
-import { isRenderableImageUrl } from "@/lib/utils";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
+import { isRenderableImageUrl, toSafeUiErrorMessage } from "@/lib/utils";
 import { summarizeServicePackages } from "@/lib/admin-service-list";
 import { isAcademicCategorySlug } from "@/lib/service-types";
 
@@ -164,9 +165,11 @@ function useDebounced<T>(value: T, ms: number) {
 
 function AdminLayanan() {
   const qc = useQueryClient();
+  const canView = useCan("services.view");
   const canCreate = useCan("services.create");
   const canUpdate = useCan("services.update");
   const canDelete = useCan("services.delete");
+  const canManageCategories = useCan("categories.manage");
 
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounced(searchInput.trim().slice(0, 120), 300);
@@ -201,15 +204,18 @@ function AdminLayanan() {
           pageSize: PAGE_SIZE,
         },
       }),
+    enabled: canView,
     placeholderData: keepPreviousData,
   });
   const stats = useQuery({
     queryKey: ["admin-services", "stats"],
     queryFn: () => fetchStats(),
+    enabled: canView,
   });
   const { data: categories } = useQuery({
     queryKey: ["admin-categories"],
     queryFn: () => fetchCategories({}),
+    enabled: canView,
   });
 
   const invalidate = () => {
@@ -229,19 +235,19 @@ function AdminLayanan() {
   const saveMutation = useMutation({
     mutationFn: (payload: any) => save({ data: payload }),
     onSuccess: (res: any) => handleResult(res, () => setForm(null)),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan layanan."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan layanan.")),
   });
 
   const statusMutation = useMutation({
     mutationFn: (payload: { id: string; status: ServiceStatus }) => publish({ data: payload }),
     onSuccess: (res: any) => handleResult(res),
-    onError: () => toast.error("Status layanan gagal diubah."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Status layanan gagal diubah.")),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => remove({ data: { id } }),
     onSuccess: (res: any) => handleResult(res, () => setDeleteTarget(null)),
-    onError: () => toast.error("Layanan gagal dihapus."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Layanan gagal dihapus.")),
   });
 
   const submit = () => {
@@ -294,6 +300,8 @@ function AdminLayanan() {
     onDelete: (s) => setDeleteTarget({ id: s.id, name: s.name }),
   };
 
+  if (!canView) return <ForbiddenState permission="services.view" />;
+
   return (
     <div className="min-w-0 space-y-5">
       <AdminPageHeader
@@ -328,10 +336,12 @@ function AdminLayanan() {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" className="min-h-11" onClick={() => setCategoryOpen(true)}>
-          <FolderTree className="mr-1 size-4" aria-hidden="true" />
-          Kelola kategori
-        </Button>
+        {canManageCategories ? (
+          <Button variant="outline" className="min-h-11" onClick={() => setCategoryOpen(true)}>
+            <FolderTree className="mr-1 size-4" aria-hidden="true" />
+            Kelola kategori
+          </Button>
+        ) : null}
         <Button asChild variant="outline" className="min-h-11">
           <Link to="/admin/seller/jasa">Moderasi jasa seller</Link>
         </Button>
@@ -339,7 +349,9 @@ function AdminLayanan() {
           <Link to="/admin/pengerjaan">Pesanan jasa</Link>
         </Button>
       </div>
-      <CategoryManagerDialog kind="service" open={categoryOpen} onOpenChange={setCategoryOpen} />
+      {canManageCategories ? (
+        <CategoryManagerDialog kind="service" open={categoryOpen} onOpenChange={setCategoryOpen} />
+      ) : null}
 
       <section aria-label="Daftar layanan" className="space-y-3">
         <StatusTabs
@@ -581,7 +593,9 @@ function AdminLayanan() {
 
       <ServiceOptionsDialog
         service={optionsTarget}
+        canCreate={canCreate}
         canWrite={canUpdate}
+        canDelete={canDelete}
         onOpenChange={(o) => {
           if (!o) {
             setOptionsTarget(null);
@@ -722,7 +736,11 @@ function RowMenu({ service: s, actions }: { service: any; actions: RowActions })
         </DropdownMenuItem>
         {status === "published" ? (
           <DropdownMenuItem asChild className="min-h-11">
-            <a href={`/layanan/${s.slug}`} target="_blank" rel="noopener noreferrer">
+            <a
+              href={getPublicWebsiteHref(`/layanan/${encodeURIComponent(s.slug)}`)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <ExternalLink className="mr-2 size-4" aria-hidden="true" />
               Lihat halaman publik
             </a>

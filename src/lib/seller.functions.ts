@@ -702,6 +702,7 @@ type WithdrawalPolicy = {
   feature_enabled: boolean;
   min_payout?: number;
   fee_bps?: number;
+  fee_flat_amount?: number;
   bank?: {
     bank_name: string;
     account_number: string;
@@ -745,7 +746,8 @@ export const listMyWithdrawals = createServerFn({ method: "GET" })
     const storeId = store.data as string | null;
     if (!storeId) return { items: [] as WithdrawalRow[], error: null };
 
-    const { data, error } = await sb
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any)
       .from("withdrawals")
       .select(
         "id, withdrawal_number, gross_amount, fee_amount, net_amount, status, bank_name, bank_account_number, decision_note, created_at, completed_at",

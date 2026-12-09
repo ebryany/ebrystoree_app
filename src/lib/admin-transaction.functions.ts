@@ -64,6 +64,8 @@ export const listOrders = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "orders.view", async () => {
       const sb = (context as Ctx).supabase;
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const adminSb = supabaseAdmin as any;
       const from = (data.page - 1) * PAGE;
       const sortMap = {
         newest: ["created_at", false],
@@ -72,27 +74,33 @@ export const listOrders = createServerFn({ method: "GET" })
         amount_asc: ["total", true],
       } as const;
       const [sortCol, ascending] = sortMap[data.sort];
-      let q = sb
+      const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+      const cleanSearch = data.search.replace(/[\\%_(),]/g, " ").trim();
+
+      const selectExpr =
+        data.paymentStatus !== "all"
+          ? "id, order_number, order_type, status, total, created_at, expired_at, user_id, payments!inner(status)"
+          : "id, order_number, order_type, status, total, created_at, expired_at, user_id";
+
+      let q = adminSb
         .from("orders")
-        .select("id, order_number, order_type, status, total, created_at, expired_at, user_id", {
-          count: "exact",
-        })
+        .select(selectExpr, { count: "exact" })
         .order(sortCol, { ascending })
         .range(from, from + PAGE - 1);
 
-      if (data.search) q = q.ilike("order_number", `%${data.search}%`);
+      if (cleanSearch) q = q.ilike("order_number", `%${cleanSearch}%`);
       if (data.status !== "all") q = q.eq("status", data.status);
       if (data.type !== "all") q = q.eq("order_type", data.type);
-      if (data.from) q = q.gte("created_at", new Date(data.from).toISOString());
-      if (data.to) q = q.lte("created_at", new Date(`${data.to}T23:59:59`).toISOString());
+      if (data.from && dateRe.test(data.from)) {
+        const d = new Date(`${data.from}T00:00:00.000Z`);
+        if (!Number.isNaN(d.getTime())) q = q.gte("created_at", d.toISOString());
+      }
+      if (data.to && dateRe.test(data.to)) {
+        const d = new Date(`${data.to}T23:59:59.999Z`);
+        if (!Number.isNaN(d.getTime())) q = q.lte("created_at", d.toISOString());
+      }
       if (data.paymentStatus !== "all") {
-        const { data: pays } = await sb
-          .from("payments")
-          .select("order_id")
-          .eq("status", data.paymentStatus);
-        const ids = Array.from(new Set((pays ?? []).map((p: any) => p.order_id)));
-        if (!ids.length) return { items: [], total: 0, error: null };
-        q = q.in("id", ids);
+        q = q.eq("payments.status", data.paymentStatus);
       }
 
       const { data: rows, count, error } = await q;
@@ -100,13 +108,17 @@ export const listOrders = createServerFn({ method: "GET" })
 
       const ids = Array.from(new Set((rows ?? []).map((r: any) => r.user_id)));
       const { data: profiles } = ids.length
-        ? await sb.from("profiles").select("id, full_name, email").in("id", ids)
+        ? await adminSb.from("profiles").select("id, full_name, email").in("id", ids)
         : { data: [] as any[] };
       const map = new Map((profiles ?? []).map((p: any) => [p.id, p]));
 
       const orderIds = (rows ?? []).map((r: any) => r.id);
       const { data: pays } = orderIds.length
-        ? await sb.from("payments").select("order_id, status, method").in("order_id", orderIds)
+        ? await adminSb
+            .from("payments")
+            .select("order_id, status, method, provider, created_at")
+            .in("order_id", orderIds)
+            .order("created_at", { ascending: false })
         : { data: [] as any[] };
       const payMap = new Map<string, any>();
       for (const p of pays ?? []) if (!payMap.has(p.order_id)) payMap.set(p.order_id, p);
@@ -114,12 +126,15 @@ export const listOrders = createServerFn({ method: "GET" })
       const stores = await storeNameMap(sb, orderIds);
 
       return {
-        items: (rows ?? []).map((r: any) => ({
-          ...r,
-          customer: map.get(r.user_id) ?? null,
-          payment: payMap.get(r.id) ?? null,
-          storeName: stores.get(r.id) ?? null,
-        })),
+        items: (rows ?? []).map((r: any) => {
+          const { payments: _joinedPayments, ...orderRow } = r;
+          return {
+            ...orderRow,
+            customer: map.get(r.user_id) ?? null,
+            payment: payMap.get(r.id) ?? null,
+            storeName: stores.get(r.id) ?? null,
+          };
+        }),
         total: count ?? 0,
         error: null,
       };
@@ -405,8 +420,19 @@ export const listRefunds = createServerFn({ method: "GET" })
         .range(from, from + PAGE - 1);
       if (data.status !== "all") q = q.eq("status", data.status);
       if (data.search) {
-        const clean = data.search.replace(/[%_,()]/g, " ").trim();
-        if (clean) q = q.or(`refund_number.ilike.%${clean}%,reason.ilike.%${clean}%`);
+        const clean = data.search.replace(/[\\%_,()]/g, " ").trim();
+        if (clean) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: matchedOrders } = await (supabaseAdmin as any)
+            .from("orders")
+            .select("id")
+            .ilike("order_number", `%${clean}%`)
+            .limit(50);
+          const orderIds = (matchedOrders ?? []).map((o: any) => o.id).filter(Boolean);
+          const clauses = [`refund_number.ilike.%${clean}%`, `reason.ilike.%${clean}%`];
+          if (orderIds.length > 0) clauses.push(`order_id.in.(${orderIds.join(",")})`);
+          q = q.or(clauses.join(","));
+        }
       }
 
       const { data: rows, count, error } = await q;
@@ -560,150 +586,53 @@ export const getTransactionReport = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "reports.view", async () => {
       const sb = (context as Ctx).supabase;
-      const since = new Date(Date.now() - data.days * 86400000).toISOString();
-
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-      const [orders, payments, refunds, revLedger, poPay, creditRows, sellerRows, platformItems] =
-        await Promise.all([
-          sb
-            .from("orders")
-            .select("id, status, order_type, total, subtotal, admin_fee, created_at, paid_at")
-            .eq("is_test_data", false)
-            .gte("created_at", since),
-          sb
-            .from("payments")
-            .select("status, method, expected_amount, paid_amount, created_at, orders!inner(is_test_data)")
-            .eq("orders.is_test_data", false)
-            .gte("created_at", since),
-          sb
-            .from("refunds")
-            .select("status, amount, created_at, orders!inner(is_test_data)")
-            .eq("orders.is_test_data", false)
-            .gte("created_at", since),
-          (supabaseAdmin as any)
-            .from("platform_revenue_ledger")
-            .select("source_type, amount")
-            .gte("created_at", since),
-          supabaseAdmin
-            .from("po_payments")
-            .select("amount, status, verified_at")
-            .eq("status", "verified")
-            .gte("verified_at", since),
-          supabaseAdmin.from("credit_ledger").select("direction, amount"),
-          supabaseAdmin.from("seller_ledger").select("direction, amount"),
-          supabaseAdmin
-            .from("order_items")
-            .select("total, store_id, orders!inner(id, paid_at, is_test_data, status, order_type)")
-            .eq("orders.is_test_data", false)
-            .not("orders.paid_at", "is", null)
-            .neq("orders.status", "refunded")
-            .gte("orders.created_at", since),
-        ]);
-
-      if (orders.error || payments.error || refunds.error) {
+      const { data: summary, error } = await sb.rpc("admin_transaction_report_summary", {
+        _days: data.days,
+      });
+      if (error || !summary) {
         throw new Error("Ringkasan transaksi tidak dapat dimuat.");
       }
-      const o = orders.data ?? [];
-      const paidOrders = o.filter((x: any) => x.paid_at);
-      const revenue = paidOrders.reduce((s: number, x: any) => s + Number(x.total ?? 0), 0);
-      const refunded = (refunds.data ?? [])
-        .filter((r: any) => r.status === "completed")
-        .reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
 
+      const raw = summary as Record<string, any>;
+      const totalOrders = Number(raw.totalOrders ?? 0);
+      const paidOrders = Number(raw.paidOrders ?? 0);
+      const revenue = Number(raw.revenue ?? 0);
+      const refunded = Number(raw.refunded ?? 0);
+      const rawLedger = (raw.ledgerBreakdown ?? {}) as Record<string, unknown>;
       const ledgerBreakdown: Record<string, number> = {
-        service_commission: 0,
-        withdrawal_fee: 0,
-        admin_fee: 0,
-        reseller_spread: 0,
-        adjustment: 0,
+        service_commission: Number(rawLedger.service_commission ?? 0),
+        digital_commission: Number(rawLedger.digital_commission ?? 0),
+        withdrawal_fee: Number(rawLedger.withdrawal_fee ?? 0),
+        admin_fee: Number(rawLedger.admin_fee ?? 0),
+        reseller_spread: Number(rawLedger.reseller_spread ?? 0),
+        adjustment: Number(rawLedger.adjustment ?? 0),
       };
-      if (!revLedger.error && Array.isArray(revLedger.data)) {
-        for (const row of revLedger.data as unknown as Array<{ source_type: string; amount: number }>) {
-          ledgerBreakdown[row.source_type] =
-            (ledgerBreakdown[row.source_type] ?? 0) + Number(row.amount ?? 0);
-        }
+      for (const [k, v] of Object.entries(rawLedger)) {
+        if (!(k in ledgerBreakdown)) ledgerBreakdown[k] = Number(v ?? 0);
       }
       const feeLedgerTotal = Object.values(ledgerBreakdown).reduce((a, b) => a + b, 0);
-      const directPlatformSales = (!platformItems.error && Array.isArray(platformItems.data)
-        ? (platformItems.data as Array<{ total: number; store_id: string | null }>)
-        : []
-      )
-        .filter((item) => item.store_id === null)
-        .reduce((sum, item) => sum + Number(item.total ?? 0), 0);
-      const poVerifiedRevenue = (!poPay.error && Array.isArray(poPay.data)
-        ? (poPay.data as Array<{ amount: number }>)
-        : []
-      ).reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
+      const directPlatformSales = Number(raw.directPlatformSales ?? 0);
+      const poVerifiedRevenue = Number(raw.poVerifiedRevenue ?? 0);
       const platformRevenue = feeLedgerTotal + directPlatformSales + poVerifiedRevenue;
 
-      const buyerCreditLiability = (!creditRows.error && Array.isArray(creditRows.data)
-        ? (creditRows.data as Array<{ direction: string; amount: number }>)
-        : []
-      ).reduce(
-        (sum, row) => sum + (row.direction === "credit" ? Number(row.amount ?? 0) : -Number(row.amount ?? 0)),
-        0,
-      );
-      const sellerBalanceLiability = (!sellerRows.error && Array.isArray(sellerRows.data)
-        ? (sellerRows.data as Array<{ direction: string; amount: number }>)
-        : []
-      ).reduce(
-        (sum, row) => sum + (row.direction === "credit" ? Number(row.amount ?? 0) : -Number(row.amount ?? 0)),
-        0,
-      );
+      const buyerCreditLiability = Number(raw.buyerCreditLiability ?? 0);
+      const sellerBalanceLiability = Number(raw.sellerBalanceLiability ?? 0);
+      const sellerHeldEscrowLiability = Number(raw.sellerHeldEscrowLiability ?? 0);
+      const platformStoreBalance = Number(raw.platformStoreBalance ?? 0);
 
-      const byStatus: Record<string, number> = {};
-      for (const row of o) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
-
-      const byType: Record<string, { orders: number; revenue: number }> = {};
-      for (const row of o) {
-        const entry = byType[row.order_type] ?? { orders: 0, revenue: 0 };
-        entry.orders += 1;
-        if (row.paid_at) entry.revenue += Number(row.total ?? 0);
-        byType[row.order_type] = entry;
-      }
-
-      const p = payments.data ?? [];
-      const byMethod: Record<string, number> = {};
-      for (const row of p) byMethod[row.method] = (byMethod[row.method] ?? 0) + 1;
-      const paymentStatusCount = (s: string) => p.filter((x: any) => x.status === s).length;
-
-      const { data: assignments } = await sb
-        .from("operator_assignments")
-        .select("operator_id, status, completed_at, created_at")
-        .gte("created_at", since);
+      const paymentStatuses = (raw.paymentStatuses ?? {}) as Record<string, unknown>;
       const operatorPerf: Record<string, { total: number; completed: number; name?: string }> = {};
-      for (const a of assignments ?? []) {
-        const entry = operatorPerf[a.operator_id] ?? { total: 0, completed: 0 };
-        entry.total += 1;
-        if (a.completed_at) entry.completed += 1;
-        operatorPerf[a.operator_id] = entry;
-      }
-      const operatorIds = Object.keys(operatorPerf);
-      if (operatorIds.length > 0) {
-        const { data: opProfiles } = await sb
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", operatorIds);
-        for (const p of (opProfiles ?? []) as Array<{ id: string; full_name: string | null; email: string | null }>) {
-          if (operatorPerf[p.id]) {
-            operatorPerf[p.id].name = p.full_name?.trim() || p.email?.trim() || p.id;
-          }
-        }
-      }
-
-      const daily = new Map<string, { date: string; orders: number; revenue: number }>();
-      for (const row of o) {
-        const day = String(row.created_at).slice(0, 10);
-        const entry = daily.get(day) ?? { date: day, orders: 0, revenue: 0 };
-        entry.orders += 1;
-        if (row.paid_at) entry.revenue += Number(row.total ?? 0);
-        daily.set(day, entry);
+      for (const op of Array.isArray(raw.operators) ? raw.operators : []) {
+        operatorPerf[String(op.id)] = {
+          total: Number(op.total ?? 0),
+          completed: Number(op.completed ?? 0),
+          name: typeof op.name === "string" ? op.name : String(op.id),
+        };
       }
 
       return {
-        totalOrders: o.length,
-        paidOrders: paidOrders.length,
+        totalOrders,
+        paidOrders,
         revenue,
         refunded,
         netRevenue: revenue - refunded,
@@ -715,17 +644,25 @@ export const getTransactionReport = createServerFn({ method: "GET" })
         },
         buyerCreditLiability,
         sellerBalanceLiability,
-        conversion: o.length ? Math.round((paidOrders.length / o.length) * 100) : 0,
-        waitingVerification: paymentStatusCount("waiting_verification"),
-        paymentPaid: paymentStatusCount("paid"),
-        paymentRejected: paymentStatusCount("rejected"),
-        paymentExpired: paymentStatusCount("expired"),
-        refundCount: (refunds.data ?? []).length,
-        byType,
-        byMethod,
+        sellerHeldEscrowLiability,
+        platformStoreBalance,
+        conversion: totalOrders ? Math.round((paidOrders / totalOrders) * 100) : 0,
+        waitingVerification: Number(paymentStatuses.waiting_verification ?? 0),
+        paymentPaid: Number(paymentStatuses.paid ?? 0),
+        paymentRejected: Number(paymentStatuses.rejected ?? 0),
+        paymentExpired: Number(paymentStatuses.expired ?? 0),
+        refundCount: Number(raw.refundCount ?? 0),
+        byType: (raw.byType ?? {}) as Record<string, { orders: number; revenue: number }>,
+        byMethod: (raw.byMethod ?? {}) as Record<string, number>,
         operatorPerf,
-        byStatus,
-        daily: Array.from(daily.values()).sort((a, b) => a.date.localeCompare(b.date)),
+        byStatus: (raw.byStatus ?? {}) as Record<string, number>,
+        daily: Array.isArray(raw.daily)
+          ? raw.daily.map((d: any) => ({
+              date: String(d.date),
+              orders: Number(d.orders ?? 0),
+              revenue: Number(d.revenue ?? 0),
+            }))
+          : [],
         error: null,
       };
     }),
@@ -737,14 +674,15 @@ export const listSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) =>
     guard(context as Ctx, "settings.view", async () => {
+      const { FIELD_BY_KEY } = await import("./website-settings");
       const { data, error } = await (context as Ctx).supabase
         .from("system_settings")
         .select("key, value, description, is_public, updated_at")
         .order("key");
       if (error) return { items: [], error: "Pengaturan tidak dapat dimuat." };
-      // Kredensial terenkripsi (*_enc) tidak pernah dikirim lewat editor JSON mentah.
+      // Hanya ekspos key terdaftar di skema pengaturan (tidak mengekspos *_enc, host internal, atau parameter ekonomi Scale).
       const safeItems = ((data ?? []) as { key: string }[]).filter(
-        (row) => !row.key.endsWith("_enc"),
+        (row) => !row.key.endsWith("_enc") && FIELD_BY_KEY.has(row.key),
       );
       return { items: safeItems, error: null };
     }),
@@ -766,23 +704,45 @@ export const updateSetting = createServerFn({ method: "POST" })
       const sb = (context as Ctx).supabase;
       const helpers = await authz();
 
+      const { FIELD_BY_KEY, SECTION_BY_KEY, redact, validateField } = await import(
+        "./website-settings"
+      );
+      const field = FIELD_BY_KEY.get(data.key);
+      const section = SECTION_BY_KEY.get(data.key);
+      if (!field || !section) {
+        return {
+          ok: false,
+          error:
+            "Pengaturan ini hanya dapat dikelola melalui panel khusus (Gateway, Email, WhatsApp, atau Scale Produk).",
+        };
+      }
+      if (field.readOnly) {
+        return { ok: false, error: "Pengaturan ini hanya dapat dibaca." };
+      }
+
+      // Wajib lolos izin granular seksi (mis. settings.dangerous.update / settings.payment.update).
+      try {
+        await helpers.assertPermission(context as Ctx, section.permission);
+      } catch {
+        return { forbidden: true as const, permission: section.permission };
+      }
+
       let parsed: unknown;
       try {
         parsed = JSON.parse(data.value);
       } catch {
+        if (field.type === "boolean" || field.type === "number" || field.type === "list") {
+          return {
+            ok: false,
+            error: `Format JSON tidak valid untuk ${field.label}.`,
+          };
+        }
         parsed = data.value;
       }
 
-      const { FIELD_BY_KEY, validateField } = await import("./website-settings");
-      const field = FIELD_BY_KEY.get(data.key);
-      if (field) {
-        if (field.readOnly) {
-          return { ok: false, error: "Pengaturan ini hanya dapat dibaca." };
-        }
-        const validated = validateField(field, parsed);
-        if (!validated.ok) return { ok: false, error: validated.error };
-        parsed = validated.value;
-      }
+      const validated = validateField(field, parsed);
+      if (!validated.ok) return { ok: false, error: validated.error };
+      parsed = validated.value;
 
       const { data: before } = await sb
         .from("system_settings")
@@ -810,8 +770,8 @@ export const updateSetting = createServerFn({ method: "POST" })
       await helpers.writeAudit(context as Ctx, {
         action: "setting.update",
         entityType: "system_setting",
-        before: before?.value ?? null,
-        after: parsed,
+        before: redact(field, before?.value ?? null),
+        after: redact(field, parsed),
         reason: `key=${data.key}`,
       });
       return { ok: true, error: null };

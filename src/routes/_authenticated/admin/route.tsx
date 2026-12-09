@@ -49,7 +49,13 @@ import { NotificationBell } from "@/components/ebry/notification-bell";
 import { SecurityErrorView } from "@/components/security-error-page";
 import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { usePortalSwitch } from "@/components/security/portal-switcher";
-import { adminNav, findActiveAdminNav, ROLE_LABELS, type AdminBadgeKey } from "@/lib/admin-nav";
+import {
+  adminNav,
+  canAccessAdminNavItem,
+  findActiveAdminNav,
+  ROLE_LABELS,
+  type AdminBadgeKey,
+} from "@/lib/admin-nav";
 import { sumAdminBadges } from "@/lib/admin-badges";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess, type AdminBadges } from "@/lib/admin.functions";
@@ -106,12 +112,8 @@ function NavList({
       adminNav
         .map((group) => ({
           label: group.label,
-          items: group.items.filter(
-            (item) =>
-              item.available &&
-              item.to &&
-              (!item.superAdminOnly || isSuperAdmin) &&
-              (isSuperAdmin || permissions.includes(item.permission)),
+          items: group.items.filter((item) =>
+            canAccessAdminNavItem(item, { isSuperAdmin, permissions }),
           ),
         }))
         .filter((group) => group.items.length > 0),
@@ -627,14 +629,20 @@ function AdminLayout() {
                       )}
                       {darkMode ? "Mode terang" : "Mode gelap"}
                     </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="min-h-10"
-                      disabled={switchingTo === "studio"}
-                      onSelect={() => void switchPortal("studio", "/see/studio")}
-                    >
-                      <ExternalLink className="size-4" aria-hidden="true" />
-                      Studio Promosi (studio-sys)
-                    </DropdownMenuItem>
+                    {data.isSuperAdmin ||
+                    data.permissions.includes("promo.view") ||
+                    data.permissions.includes("promo.create") ||
+                    data.permissions.includes("promo.approve") ||
+                    data.permissions.includes("promo.accounts.manage") ? (
+                      <DropdownMenuItem
+                        className="min-h-10"
+                        disabled={switchingTo === "studio"}
+                        onSelect={() => void switchPortal("studio", "/see/studio")}
+                      >
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                        Studio Promosi (studio-sys)
+                      </DropdownMenuItem>
+                    ) : null}
                     {data.isSuperAdmin ||
                     data.permissions.includes("scale.view") ||
                     data.permissions.includes("scale.manage") ||

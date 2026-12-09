@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ebry/status";
 import { formatRupiah } from "@/lib/format";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 import {
   getOrderMonitoring,
   listOrderMonitoring,
@@ -158,7 +159,9 @@ export function OrderMonitoringDetail({ id }: { id: string }) {
       {query.isPending ? (
         <p role="status">Memuat penerimaan dan dana…</p>
       ) : query.isError ? (
-        <p role="alert">{query.error.message}</p>
+        <p role="alert">
+          {toSafeUiErrorMessage(query.error, "Detail monitoring tidak dapat dimuat.")}
+        </p>
       ) : query.data ? (
         <MonitoringBody row={query.data} />
       ) : (
@@ -237,7 +240,7 @@ export function OrderMonitoringList({ scope }: { scope: "seller" | "admin" }) {
         </p>
       ) : query.isError ? (
         <p className="px-4 py-5 text-sm text-destructive sm:px-5" role="alert">
-          {query.error.message}
+          {toSafeUiErrorMessage(query.error, "Daftar monitoring tidak dapat dimuat.")}
         </p>
       ) : data ? (
         <>

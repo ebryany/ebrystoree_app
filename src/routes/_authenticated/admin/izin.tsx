@@ -17,6 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ROLE_LABELS } from "@/lib/admin-nav";
 import { getPermissionMatrix, setRolePermission } from "@/lib/admin.functions";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/izin")({
   head: () => ({
@@ -59,6 +60,7 @@ function domainForKey(key: string): string {
 
 function AdminIzin() {
   const qc = useQueryClient();
+  const canView = useCan("permissions.view");
   const canManage = useCan("permissions.manage");
   const [search, setSearch] = useState("");
   const fetchMatrix = useServerFn(getPermissionMatrix);
@@ -67,6 +69,7 @@ function AdminIzin() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-permissions"],
     queryFn: () => fetchMatrix({}),
+    enabled: canView,
   });
 
   const mutation = useMutation({
@@ -80,7 +83,7 @@ function AdminIzin() {
       void qc.invalidateQueries({ queryKey: ["my-access"] });
       void qc.invalidateQueries({ queryKey: ["admin-audit"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal memperbarui izin."),
+    onError: (e: any) => toast.error(toSafeUiErrorMessage(e, "Gagal memperbarui izin.")),
   });
 
   const grouped = useMemo(() => {
@@ -102,6 +105,8 @@ function AdminIzin() {
     }
     return Array.from(map.entries());
   }, [data, search]);
+
+  if (!canView) return <ForbiddenState permission="permissions.view" />;
 
   return (
     <div className="space-y-5">
@@ -142,7 +147,17 @@ function AdminIzin() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {grouped.map(([domain, perms]) => (
+              {grouped.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={data.roles.length + 1}
+                    className="py-10 text-center text-sm text-muted-foreground"
+                  >
+                    Tidak ada kunci izin yang cocok dengan pencarian "{search.trim()}".
+                  </TableCell>
+                </TableRow>
+              ) : (
+                grouped.map(([domain, perms]) => (
                 <Fragment key={domain}>
                   <TableRow className="bg-muted/50 hover:bg-muted/50">
                     <TableCell
@@ -193,7 +208,8 @@ function AdminIzin() {
                     </TableRow>
                   ))}
                 </Fragment>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
         </div>

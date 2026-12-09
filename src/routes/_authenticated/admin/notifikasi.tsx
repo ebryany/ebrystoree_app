@@ -5,7 +5,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { BellRing, Check, Loader2, Search, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 
-import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState } from "@/components/admin/admin-ui";
+import {
+  AdminError,
+  AdminLoading,
+  AdminPageHeader,
+  EmptyRow,
+  ForbiddenState,
+  useCan,
+} from "@/components/admin/admin-ui";
 import { AnnouncementPopupCard } from "@/components/ebry/announcement-popup";
 import {
   AlertDialog,
@@ -30,7 +37,7 @@ import {
   searchNotificationRecipients,
   sendAdminNotification,
 } from "@/lib/notifications-admin.functions";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/notifikasi")({
   head: () => ({
@@ -51,6 +58,7 @@ const ROLE_OPTIONS = ["customer", "seller", "operator", "support", "finance", "a
 
 function AdminNotifikasi() {
   const queryClient = useQueryClient();
+  const canBroadcast = useCan("notifications.broadcast");
   const send = useServerFn(sendAdminNotification);
   const searchFn = useServerFn(searchNotificationRecipients);
   const historyFn = useServerFn(listBroadcastHistory);
@@ -64,11 +72,15 @@ function AdminNotifikasi() {
   const [selected, setSelected] = useState<{ id: string; name: string; email: string }[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const history = useQuery({ queryKey: ["broadcast-history"], queryFn: () => historyFn({}) });
+  const history = useQuery({
+    queryKey: ["broadcast-history"],
+    queryFn: () => historyFn({}),
+    enabled: canBroadcast,
+  });
   const recipients = useQuery({
     queryKey: ["broadcast-recipients", query],
     queryFn: () => searchFn({ data: { search: query } }),
-    enabled: audience === "users",
+    enabled: canBroadcast && audience === "users",
   });
 
   const mutation = useMutation({
@@ -95,9 +107,9 @@ function AdminNotifikasi() {
       queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
       queryClient.invalidateQueries({ queryKey: ["my-notifications-enriched"] });
     },
-    onError: () => {
+    onError: (err) => {
       setConfirmOpen(false);
-      toast.error("Notifikasi gagal dikirim.");
+      toast.error(toSafeUiErrorMessage(err, "Notifikasi gagal dikirim."));
     },
   });
 
@@ -107,7 +119,9 @@ function AdminNotifikasi() {
     return true;
   }, [title, message, audience, selected]);
 
-  if ((history.data as any)?.forbidden) return <ForbiddenState permission="notifications.broadcast" />;
+  if (!canBroadcast || (history.data as any)?.forbidden) {
+    return <ForbiddenState permission="notifications.broadcast" />;
+  }
 
   const items = (recipients.data as any)?.items ?? [];
   const audienceSummary =
@@ -322,8 +336,13 @@ function AdminNotifikasi() {
             <div className="mt-3">
               {history.isPending ? (
                 <AdminLoading label="Memuat riwayat…" />
-              ) : history.error ? (
-                <AdminError />
+              ) : history.error || (history.data as any)?.error ? (
+                <AdminError
+                  message={
+                    (history.data as any)?.error ??
+                    toSafeUiErrorMessage(history.error, "Riwayat pengiriman tidak dapat dimuat.")
+                  }
+                />
               ) : ((history.data as any)?.items ?? []).length === 0 ? (
                 <EmptyRow message="Belum ada pengumuman terkirim." />
               ) : (
@@ -367,7 +386,7 @@ function AdminNotifikasi() {
             </p>
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-11" disabled={mutation.isPending}>
+            <AlertDialogCancel autoFocus className="min-h-11" disabled={mutation.isPending}>
               Batal
             </AlertDialogCancel>
             <AlertDialogAction

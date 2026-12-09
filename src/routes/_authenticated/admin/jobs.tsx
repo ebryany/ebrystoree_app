@@ -20,6 +20,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { SCHEDULED_JOBS, listJobRuns, runJobNow } from "@/lib/jobs.functions";
+import { toSafeUiErrorMessage } from "@/lib/utils";
+
+const JOB_STATUS_LABEL: Record<string, string> = {
+  success: "Sukses",
+  ok: "Sukses",
+  error: "Gagal",
+  running: "Berjalan",
+};
 
 export const Route = createFileRoute("/_authenticated/admin/jobs")({
   head: () => ({
@@ -75,9 +83,9 @@ function AdminJobs() {
       else toast.success(`Job selesai: ${res?.result?.affected ?? 0} data diproses.`);
       queryClient.invalidateQueries({ queryKey: ["admin-job-runs"] });
     },
-    onError: () => {
+    onError: (err) => {
       setConfirmJob(null);
-      toast.error("Job gagal dijalankan.");
+      toast.error(toSafeUiErrorMessage(err, "Job gagal dijalankan."));
     },
   });
 
@@ -150,14 +158,21 @@ function AdminJobs() {
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">
           {runs.map((r: any) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
-              <Badge variant={r.status === "error" ? "destructive" : "secondary"}>{r.status}</Badge>
+              <Badge variant={r.status === "error" ? "destructive" : "secondary"}>
+                {JOB_STATUS_LABEL[r.status] ?? r.status}
+              </Badge>
               <span className="font-mono text-xs font-medium">{r.job_name}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{r.affected_count} data</span>
               <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                 {dt(r.started_at)}
               </span>
               {r.error_message ? (
-                <p className="w-full text-xs text-destructive">{r.error_message}</p>
+                <p className="w-full text-xs text-destructive">
+                  {toSafeUiErrorMessage(
+                    r.error_message,
+                    "Eksekusi job mencatat kegagalan. Periksa log server.",
+                  )}
+                </p>
               ) : null}
             </li>
           ))}
@@ -184,7 +199,7 @@ function AdminJobs() {
             </div>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-11" disabled={run.isPending}>
+            <AlertDialogCancel autoFocus className="min-h-11" disabled={run.isPending}>
               Batal
             </AlertDialogCancel>
             <AlertDialogAction

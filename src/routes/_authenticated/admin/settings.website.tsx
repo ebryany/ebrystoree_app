@@ -68,6 +68,7 @@ import {
   saveWebsiteSection,
   uploadBannerImage,
 } from "@/lib/website-settings.functions";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 /** Pengelompokan bagian menurut risiko: konten, transaksi, sistem. */
 const SECTION_GROUPS: { label: string; sections: { id: string; risky?: boolean }[] }[] = [
@@ -178,6 +179,7 @@ function WebsiteSettingsPage() {
   const { data, isPending, error } = useQuery({
     queryKey: ["website-settings"],
     queryFn: () => load({}),
+    enabled: canView,
   });
 
   const serverValues = useMemo<Record<string, any>>(() => (data as any)?.values ?? {}, [data]);
@@ -309,7 +311,7 @@ function WebsiteSettingsPage() {
       setActionResult({
         status: "error",
         title: "Pengaturan gagal disimpan",
-        description: e?.message ?? "Koneksi ke server terputus.",
+        description: toSafeUiErrorMessage(e, "Koneksi ke server terputus."),
         retry: { label: "Coba lagi", onClick: () => commitSave() },
       });
       setResultOpen(true);
@@ -1116,21 +1118,13 @@ function FieldRow({
           </SelectContent>
         </Select>
       ) : field.type === "list" ? (
-        <Input
+        <ListFieldInput
           id={id}
-          value={Array.isArray(value) ? value.join(", ") : String(value ?? "")}
+          value={Array.isArray(value) ? (value as string[]) : []}
           disabled={disabled}
-          aria-invalid={Boolean(error)}
-          aria-describedby={describedBy}
-          placeholder="pisahkan dengan koma"
-          onChange={(e) =>
-            onChange(
-              e.target.value
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean),
-            )
-          }
+          error={Boolean(error)}
+          describedBy={describedBy}
+          onChange={onChange}
         />
       ) : field.type === "color" ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -1181,5 +1175,62 @@ function FieldRow({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Input daftar koma dengan buffer lokal agar pengguna bisa mengetik koma dan spasi tanpa terpotong. */
+function ListFieldInput({
+  id,
+  value,
+  disabled,
+  error,
+  describedBy,
+  onChange,
+}: {
+  id: string;
+  value: string[];
+  disabled: boolean;
+  error: boolean;
+  describedBy?: string;
+  onChange: (next: string[]) => void;
+}) {
+  const joined = value.join(", ");
+  const [raw, setRaw] = useState(joined);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setRaw(joined);
+  }, [joined, focused]);
+
+  const parseItems = (text: string) =>
+    text
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+  return (
+    <Input
+      id={id}
+      value={focused ? raw : joined}
+      disabled={disabled}
+      aria-invalid={error}
+      aria-describedby={describedBy}
+      placeholder="pisahkan dengan koma"
+      onFocus={() => {
+        setRaw(joined);
+        setFocused(true);
+      }}
+      onChange={(e) => {
+        const nextRaw = e.target.value;
+        setRaw(nextRaw);
+        onChange(parseItems(nextRaw));
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = parseItems(raw);
+        onChange(parsed);
+        setRaw(parsed.join(", "));
+      }}
+    />
   );
 }

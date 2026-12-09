@@ -60,7 +60,7 @@ import {
   type SecurityEventRecord,
   type SecurityFinding,
 } from "@/lib/security.functions";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/settings/security")({
   head: () => ({
@@ -226,7 +226,8 @@ function SecurityCenterPage() {
       void queryClient.invalidateQueries({ queryKey: ["security-dashboard-summary"] });
       void queryClient.invalidateQueries({ queryKey: ["security-event-detail", selectedEventId] });
     },
-    onError: () => toast.error("Gagal memperbarui status event."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal memperbarui status event.")),
   });
 
   const alertMutation = useMutation({
@@ -242,8 +243,10 @@ function SecurityCenterPage() {
       }
       toast.success(res.message);
       void queryClient.invalidateQueries({ queryKey: ["security-dashboard-summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
     },
-    onError: () => toast.error("Gagal memperbarui status alert."),
+    onError: (err) =>
+      toast.error(toSafeUiErrorMessage(err, "Gagal memperbarui status alert.")),
   });
 
   if (!canView) return <ForbiddenState permission="settings.view" />;
@@ -316,12 +319,10 @@ function SecurityCenterPage() {
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Migrasi tabel Security Monitoring belum aktif di database target</p>
+            <p className="font-semibold">Skema Security Monitoring belum aktif di database target</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Terapkan migrasi{" "}
-              <code className="font-mono">20261122100000_security_monitoring_center.sql</code> di
-              Supabase untuk mengaktifkan penyimpanan security_events dan security_alerts secara
-              penuh.
+              Hubungi admin teknis untuk mengaktifkan tabel monitoring keamanan agar pencatatan
+              event dan alert berjalan penuh.
             </p>
           </div>
         </div>
@@ -329,6 +330,13 @@ function SecurityCenterPage() {
 
       {summaryQuery.isPending ? (
         <AdminLoading label="Memuat metrik pemantauan keamanan…" />
+      ) : summaryQuery.error ? (
+        <AdminError
+          message={toSafeUiErrorMessage(
+            summaryQuery.error,
+            "Metrik pemantauan keamanan tidak dapat dimuat.",
+          )}
+        />
       ) : summary ? (
         <StatStrip
           items={[
@@ -670,6 +678,19 @@ function SecurityCenterPage() {
                             Selidiki
                           </Button>
                         ) : null}
+                        {alert.status === "OPEN" || alert.status === "INVESTIGATING" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="min-h-10"
+                            disabled={alertMutation.isPending}
+                            onClick={() =>
+                              alertMutation.mutate({ id: alert.id, status: "ACKNOWLEDGED" })
+                            }
+                          >
+                            Tandai diketahui
+                          </Button>
+                        ) : null}
                         {alert.status !== "RESOLVED" ? (
                           <Button
                             size="sm"
@@ -710,8 +731,16 @@ function SecurityCenterPage() {
             <ForbiddenState permission="settings.view" />
           ) : overviewQuery.isPending ? (
             <AdminLoading label="Memeriksa postur database & RLS…" />
-          ) : overviewQuery.error || !overview ? (
-            <AdminError message="Ringkasan postur database tidak dapat dimuat." />
+          ) : overviewQuery.error || overviewQuery.data?.error || !overview ? (
+            <AdminError
+              message={
+                overviewQuery.data?.error ??
+                toSafeUiErrorMessage(
+                  overviewQuery.error,
+                  "Ringkasan postur database tidak dapat dimuat.",
+                )
+              }
+            />
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -856,6 +885,13 @@ function SecurityCenterPage() {
           <div className="space-y-5 p-6 text-sm">
             {detailQuery.isPending ? (
               <AdminLoading label="Memuat detail event…" />
+            ) : detailQuery.error ? (
+              <AdminError
+                message={toSafeUiErrorMessage(
+                  detailQuery.error,
+                  "Detail security event gagal dimuat atau izin tidak mencukupi.",
+                )}
+              />
             ) : !selectedDetail ? (
               <AdminError message="Event tidak ditemukan." />
             ) : (

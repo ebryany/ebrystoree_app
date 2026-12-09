@@ -54,6 +54,7 @@ import {
   setStoreReseller,
 } from "@/lib/admin-seller.functions";
 import { formatRupiah } from "@/lib/format";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/seller/$id")({
   head: () => ({
@@ -120,7 +121,7 @@ function ApplicationDecisionPanel({ storeId, onDone }: { storeId: string; onDone
       setReason("");
       onDone();
     },
-    onError: () => toast.error("Keputusan gagal disimpan."),
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Keputusan gagal disimpan.")),
   });
 
   if (!canApprove) {
@@ -194,7 +195,7 @@ function SuspendPanel({
       setReason("");
       onDone();
     },
-    onError: () => toast.error("Perubahan status gagal."),
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Perubahan status gagal.")),
   });
 
   if (!canManage) {
@@ -274,15 +275,25 @@ function ResellerAccessPanel({ storeId, storeStatus }: { storeId: string; storeS
       setReason("");
       await qc.invalidateQueries({ queryKey: ["admin-store-reseller", storeId] });
     },
-    onError: () => toast.error("Izin reseller gagal diubah."),
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Izin reseller gagal diubah.")),
   });
 
   if (statusQ.isPending) return <AdminLoading label="Memuat status reseller..." />;
   if (status?.forbidden) return null;
+  if (statusQ.error || status?.error) {
+    return (
+      <AdminError
+        message={
+          status?.error ?? toSafeUiErrorMessage(statusQ.error, "Status reseller tidak dapat dimuat.")
+        }
+      />
+    );
+  }
   if (!status?.supported) {
     return (
       <p className="text-xs text-muted-foreground">
-        Fitur reseller belum aktif di database. Terapkan migrasi 20261203120000 terlebih dahulu.
+        Fitur reseller otomatis belum aktif di database. Hubungi admin teknis untuk mengaktifkan
+        skema reseller.
       </p>
     );
   }
@@ -578,7 +589,7 @@ function AdminSellerDetail() {
             </DetailCard>
           ) : null}
 
-          {!store.is_platform && !isPending ? (
+          {!store.is_platform && (store.status === "active" || store.status === "suspended") ? (
             <DetailCard
               title="Kontrol status toko"
               description="Menangguhkan toko menghentikan tampilnya toko di marketplace, tanpa menghapus data atau pesanan yang sudah ada."
@@ -593,6 +604,13 @@ function AdminSellerDetail() {
           <DetailCard title="Pesanan terbaru" description="20 pesanan terakhir dari toko ini.">
             {ordersQ.isPending ? (
               <AdminLoading label="Memuat pesanan…" />
+            ) : ordersQ.error || (ordersQ.data as any)?.error ? (
+              <AdminError
+                message={
+                  (ordersQ.data as any)?.error ??
+                  toSafeUiErrorMessage(ordersQ.error, "Daftar pesanan toko gagal dimuat.")
+                }
+              />
             ) : orderItems.length === 0 ? (
               <EmptyRow message="Belum ada pesanan untuk toko ini." />
             ) : (
@@ -613,9 +631,19 @@ function AdminSellerDetail() {
                         {o.item_name}
                       </TableCell>
                       <TableCell>
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {o.order_number}
-                        </span>
+                        {o.order_id ? (
+                          <Link
+                            to="/admin/orders/$id"
+                            params={{ id: o.order_id }}
+                            className="font-mono text-xs text-primary hover:underline"
+                          >
+                            {o.order_number}
+                          </Link>
+                        ) : (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {o.order_number}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <StatusBadge value={o.order_status} kind="order" />
@@ -654,6 +682,13 @@ function AdminSellerDetail() {
           <DetailCard title="Riwayat mutasi saldo" description="20 mutasi terakhir.">
             {ledgerQ.isPending ? (
               <AdminLoading label="Memuat riwayat…" />
+            ) : ledgerQ.error || (ledgerQ.data as any)?.error ? (
+              <AdminError
+                message={
+                  (ledgerQ.data as any)?.error ??
+                  toSafeUiErrorMessage(ledgerQ.error, "Riwayat mutasi saldo gagal dimuat.")
+                }
+              />
             ) : ledgerItems.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">
                 Belum ada mutasi saldo.

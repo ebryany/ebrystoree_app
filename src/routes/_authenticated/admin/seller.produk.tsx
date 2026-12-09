@@ -28,6 +28,16 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { decideProductModeration, listPendingProducts } from "@/lib/admin-seller.functions";
 import { formatRupiah } from "@/lib/format";
+import { isRenderableImageUrl, toSafeUiErrorMessage } from "@/lib/utils";
+
+const DELIVERY_MODE_LABEL: Record<string, string> = {
+  shared: "Berkas bersama",
+  unique: "Berkas unik",
+  code: "Kode / link",
+  account: "Akun digital",
+  file: "Berkas digital",
+  manual: "Pengiriman manual",
+};
 
 export const Route = createFileRoute("/_authenticated/admin/seller/produk")({
   head: () => ({
@@ -79,15 +89,22 @@ function AdminProductModeration() {
       toast.success("Keputusan moderasi tersimpan.");
       setReason("");
       setPreviewProduct(null);
-      await qc.invalidateQueries({ queryKey: ["admin-pending-products"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin-pending-products"] }),
+        qc.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+        qc.invalidateQueries({ queryKey: ["admin-products"] }),
+        qc.invalidateQueries({ queryKey: ["admin-tasks"] }),
+        qc.invalidateQueries({ queryKey: ["admin-overview"] }),
+      ]);
     },
-    onError: () => toast.error("Keputusan gagal disimpan."),
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Keputusan gagal disimpan.")),
   });
 
   if (!canView) return <ForbiddenState permission="products.view" />;
   if ((data as any)?.forbidden) return <ForbiddenState permission={(data as any).permission} />;
 
   const items: any[] = (data as any)?.items ?? [];
+  const totalCount: number = Number((data as any)?.total ?? items.length);
   const tooShort = reason.trim().length < 5;
 
   return (
@@ -105,18 +122,24 @@ function AdminProductModeration() {
       ) : items.length === 0 ? (
         <EmptyRow message="Tidak ada produk yang menunggu moderasi." />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <ul className="divide-y divide-border">
-            {items.map((p: any) => (
-              <li key={p.id} className="px-4 py-3.5">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted">
-                    {p.thumbnail_url ? (
-                      <img src={p.thumbnail_url} alt="" className="size-full object-cover" />
-                    ) : (
-                      <PackageSearch className="size-5 text-muted-foreground" aria-hidden="true" />
-                    )}
-                  </span>
+        <div className="space-y-2.5">
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {totalCount > items.length
+              ? `Menampilkan ${items.length} dari ${totalCount} produk menunggu moderasi.`
+              : `${totalCount} produk menunggu moderasi.`}
+          </p>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <ul className="divide-y divide-border">
+              {items.map((p: any) => (
+                <li key={p.id} className="px-4 py-3.5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted">
+                      {isRenderableImageUrl(p.thumbnail_url) ? (
+                        <img src={p.thumbnail_url} alt="" className="size-full object-cover" />
+                      ) : (
+                        <PackageSearch className="size-5 text-muted-foreground" aria-hidden="true" />
+                      )}
+                    </span>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -166,6 +189,7 @@ function AdminProductModeration() {
             ))}
           </ul>
         </div>
+        </div>
       )}
 
       {/* Slide-over Preview Lengkap & Keputusan Moderasi */}
@@ -191,7 +215,7 @@ function AdminProductModeration() {
 
           {previewProduct ? (
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-              {previewProduct.thumbnail_url ? (
+              {isRenderableImageUrl(previewProduct.thumbnail_url) ? (
                 <div className="overflow-hidden rounded-xl border border-border bg-muted/40">
                   <img
                     src={previewProduct.thumbnail_url}
@@ -221,8 +245,10 @@ function AdminProductModeration() {
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Mode pengiriman</dt>
-                  <dd className="mt-0.5 font-mono font-medium text-foreground">
-                    {previewProduct.delivery_mode ?? "file"}
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {DELIVERY_MODE_LABEL[previewProduct.delivery_mode ?? "file"] ??
+                      previewProduct.delivery_mode ??
+                      "Berkas digital"}
                   </dd>
                 </div>
                 <div>

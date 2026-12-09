@@ -122,6 +122,14 @@ export function ResultList({ items }: { items: any[] }) {
   );
 }
 
+const REVISION_LABEL: Record<string, string> = {
+  requested: "Diminta",
+  open: "Terbuka",
+  in_progress: "Dikerjakan",
+  completed: "Selesai",
+  rejected: "Ditolak",
+};
+
 export function RevisionList({ items }: { items: any[] }) {
   if (!items.length)
     return <p className="text-sm text-muted-foreground">Belum ada permintaan revisi.</p>;
@@ -131,7 +139,9 @@ export function RevisionList({ items }: { items: any[] }) {
         <li key={r.id} className="rounded-lg border border-border p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">Revisi #{r.sequence}</span>
-            <Badge variant={r.status === "completed" ? "default" : "secondary"}>{r.status}</Badge>
+            <Badge variant={r.status === "completed" ? "default" : "secondary"}>
+              {REVISION_LABEL[r.status] ?? r.status}
+            </Badge>
             {r.is_chargeable ? <Badge variant="destructive">Di luar jatah</Badge> : null}
           </div>
           <p className="mt-1 text-muted-foreground">{r.reason}</p>

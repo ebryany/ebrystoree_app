@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2 } from "lucide-react";
@@ -11,6 +11,16 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   deleteServiceAddon,
@@ -20,6 +30,7 @@ import {
   saveServicePackage,
 } from "@/lib/admin.functions";
 import { formatRupiah } from "@/lib/format";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 type PackageForm = {
   id?: string;
@@ -63,10 +74,14 @@ export function ServiceOptionsDialog({
   service,
   onOpenChange,
   canWrite,
+  canCreate,
+  canDelete,
 }: {
   service: { id: string; name: string } | null;
   onOpenChange: (open: boolean) => void;
   canWrite: boolean;
+  canCreate?: boolean;
+  canDelete?: boolean;
 }) {
   const qc = useQueryClient();
   const fetchOptions = useServerFn(listServiceOptions);
@@ -75,10 +90,28 @@ export function ServiceOptionsDialog({
   const saveAdd = useServerFn(saveServiceAddon);
   const delAdd = useServerFn(deleteServiceAddon);
 
+  const allowCreate = canCreate ?? canWrite;
+  const allowUpdate = canWrite;
+  const allowDelete = canDelete ?? canWrite;
+
   const [pkgForm, setPkgForm] = useState<PackageForm | null>(null);
   const [addonForm, setAddonForm] = useState<AddonForm | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    kind: "package" | "addon";
+    id: string;
+    name: string;
+  } | null>(null);
 
   const serviceId = service?.id ?? "";
+
+  // Reset form edit setiap kali dialog ditutup atau target layanan berganti agar
+  // paket/add-on dari Layanan A tidak pernah tersimpan ke Layanan B.
+  useEffect(() => {
+    setPkgForm(null);
+    setAddonForm(null);
+    setDeleteConfirm(null);
+  }, [serviceId]);
+
   const { data, isPending } = useQuery({
     queryKey: ["admin-service-options", serviceId],
     queryFn: () => fetchOptions({ data: { serviceId } }),
@@ -101,20 +134,22 @@ export function ServiceOptionsDialog({
   const pkgMutation = useMutation({
     mutationFn: (payload: any) => savePkg({ data: payload }),
     onSuccess: (res) => handle(res, () => setPkgForm(null)),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan paket."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan paket.")),
   });
   const pkgDelete = useMutation({
     mutationFn: (id: string) => delPkg({ data: { id } }),
-    onSuccess: (res) => handle(res, () => {}),
+    onSuccess: (res) => handle(res, () => setDeleteConfirm(null)),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menghapus paket.")),
   });
   const addonMutation = useMutation({
     mutationFn: (payload: any) => saveAdd({ data: payload }),
     onSuccess: (res) => handle(res, () => setAddonForm(null)),
-    onError: (e: any) => toast.error(e?.message ?? "Gagal menyimpan add-on."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menyimpan add-on.")),
   });
   const addonDelete = useMutation({
     mutationFn: (id: string) => delAdd({ data: { id } }),
-    onSuccess: (res) => handle(res, () => {}),
+    onSuccess: (res) => handle(res, () => setDeleteConfirm(null)),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal menghapus add-on.")),
   });
 
   const submitPackage = () => {
@@ -173,7 +208,7 @@ export function ServiceOptionsDialog({
           </TabsList>
 
           <TabsContent value="packages" className="space-y-3 pt-3">
-            {canWrite ? (
+            {allowCreate ? (
               <Button size="sm" variant="outline" onClick={() => setPkgForm({ ...emptyPackage })}>
                 <Plus className="mr-1 size-4" aria-hidden="true" /> Paket baru
               </Button>
@@ -199,36 +234,43 @@ export function ServiceOptionsDialog({
                           {p.priority}
                         </p>
                       </div>
-                      {canWrite ? (
+                      {allowUpdate || allowDelete ? (
                         <div className="flex gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setPkgForm({
-                                id: p.id,
-                                name: p.name,
-                                description: p.description ?? "",
-                                price: String(p.price),
-                                estimatedDays: String(p.estimated_days),
-                                freeRevisions: String(p.free_revisions),
-                                slaHours: p.sla_hours != null ? String(p.sla_hours) : "",
-                                priority: p.priority,
-                                isActive: p.is_active,
-                                sortOrder: String(p.sort_order ?? 0),
-                              })
-                            }
-                          >
-                            Ubah
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Hapus paket ${p.name}`}
-                            onClick={() => pkgDelete.mutate(p.id)}
-                          >
-                            <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-                          </Button>
+                          {allowUpdate ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                setPkgForm({
+                                  id: p.id,
+                                  name: p.name,
+                                  description: p.description ?? "",
+                                  price: String(p.price),
+                                  estimatedDays: String(p.estimated_days),
+                                  freeRevisions: String(p.free_revisions),
+                                  slaHours: p.sla_hours != null ? String(p.sla_hours) : "",
+                                  priority: p.priority,
+                                  isActive: p.is_active,
+                                  sortOrder: String(p.sort_order ?? 0),
+                                })
+                              }
+                            >
+                              Ubah
+                            </Button>
+                          ) : null}
+                          {allowDelete ? (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label={`Hapus paket ${p.name}`}
+                              disabled={pkgDelete.isPending}
+                              onClick={() =>
+                                setDeleteConfirm({ kind: "package", id: p.id, name: p.name })
+                              }
+                            >
+                              <Trash2 className="size-4 text-destructive" aria-hidden="true" />
+                            </Button>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
@@ -346,7 +388,7 @@ export function ServiceOptionsDialog({
           </TabsContent>
 
           <TabsContent value="addons" className="space-y-3 pt-3">
-            {canWrite ? (
+            {allowCreate ? (
               <Button size="sm" variant="outline" onClick={() => setAddonForm({ ...emptyAddon })}>
                 <Plus className="mr-1 size-4" aria-hidden="true" /> Add-on baru
               </Button>
@@ -366,32 +408,39 @@ export function ServiceOptionsDialog({
                       </p>
                       <p className="text-sm text-muted-foreground">{formatRupiah(Number(a.price))}</p>
                     </div>
-                    {canWrite ? (
+                    {allowUpdate || allowDelete ? (
                       <div className="flex gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setAddonForm({
-                              id: a.id,
-                              name: a.name,
-                              description: a.description ?? "",
-                              price: String(a.price),
-                              isActive: a.is_active,
-                              sortOrder: String(a.sort_order ?? 0),
-                            })
-                          }
-                        >
-                          Ubah
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Hapus add-on ${a.name}`}
-                          onClick={() => addonDelete.mutate(a.id)}
-                        >
-                          <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-                        </Button>
+                        {allowUpdate ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setAddonForm({
+                                id: a.id,
+                                name: a.name,
+                                description: a.description ?? "",
+                                price: String(a.price),
+                                isActive: a.is_active,
+                                sortOrder: String(a.sort_order ?? 0),
+                              })
+                            }
+                          >
+                            Ubah
+                          </Button>
+                        ) : null}
+                        {allowDelete ? (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Hapus add-on ${a.name}`}
+                            disabled={addonDelete.isPending}
+                            onClick={() =>
+                              setDeleteConfirm({ kind: "addon", id: a.id, name: a.name })
+                            }
+                          >
+                            <Trash2 className="size-4 text-destructive" aria-hidden="true" />
+                          </Button>
+                        ) : null}
                       </div>
                     ) : null}
                   </li>
@@ -463,6 +512,33 @@ export function ServiceOptionsDialog({
           </TabsContent>
         </Tabs>
       </DialogContent>
+      <AlertDialog open={deleteConfirm !== null} onOpenChange={(o) => !o && setDeleteConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Hapus {deleteConfirm?.kind === "addon" ? "add-on" : "paket"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteConfirm?.kind === "addon" ? "Add-on" : "Paket"} “{deleteConfirm?.name}” akan
+              dihapus dari layanan ini. Tindakan ini tercatat di audit log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={pkgDelete.isPending || addonDelete.isPending}
+              onClick={() => {
+                if (!deleteConfirm) return;
+                if (deleteConfirm.kind === "package") pkgDelete.mutate(deleteConfirm.id);
+                else addonDelete.mutate(deleteConfirm.id);
+              }}
+            >
+              Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

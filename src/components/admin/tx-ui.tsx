@@ -46,6 +46,7 @@ export function StoreChip({ name }: { name: string | null | undefined }) {
 export const RAW_STATUS_LABEL: Record<string, string> = {
   requested: "Diajukan",
   under_review: "Ditinjau",
+  information_requested: "Butuh info tambahan",
   approved: "Disetujui",
   rejected: "Ditolak",
   processing: "Diproses",
@@ -61,6 +62,9 @@ export const RAW_STATUS_LABEL: Record<string, string> = {
   paid: "Berhasil",
   expired: "Kedaluwarsa",
   failed: "Gagal",
+  pending: "Menunggu verifikasi",
+  active: "Aktif",
+  suspended: "Ditangguhkan",
 };
 
 export function StatusBadge({

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -62,13 +62,22 @@ const TABS = [
 function AdminRefunds() {
   const canView = useCan("refunds.view");
   const [status, setStatus] = useState("requested");
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
   const fetchRefunds = useServerFn(listRefunds);
   const { data, isPending, error } = useQuery({
-    queryKey: ["admin-refunds", status, search.trim(), page],
-    queryFn: () => fetchRefunds({ data: { status, search: search.trim(), page } }),
+    queryKey: ["admin-refunds", status, search, page],
+    queryFn: () => fetchRefunds({ data: { status, search, page } }),
     enabled: canView,
   });
 
@@ -107,8 +116,8 @@ function AdminRefunds() {
         <SearchField
           id="refund-search"
           label="Cari pengajuan refund"
-          value={search}
-          onChange={setSearch}
+          value={searchInput}
+          onChange={setSearchInput}
           placeholder="Nomor refund, order, atau alasan…"
           className="lg:w-72"
         />

@@ -76,7 +76,7 @@ import {
   toggleTestimonialProof,
   uploadTestimonialProofImage,
 } from "@/lib/testimonial-proofs.functions";
-import { cn, optimizedMediaUrl } from "@/lib/utils";
+import { cn, optimizedMediaUrl, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/testimoni")({
   head: () => ({
@@ -218,7 +218,8 @@ function AdminTestimoniPage() {
       setForm(null);
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Bukti testimoni gagal disimpan."),
+    onError: (e: any) =>
+      toast.error(toSafeUiErrorMessage(e, "Bukti testimoni gagal disimpan.")),
   });
 
   const toggleMutation = useMutation({
@@ -230,7 +231,8 @@ function AdminTestimoniPage() {
       toast.success("Status bukti testimoni diperbarui.");
       invalidate();
     },
-    onError: () => toast.error("Status bukti testimoni gagal diperbarui."),
+    onError: (e: any) =>
+      toast.error(toSafeUiErrorMessage(e, "Status bukti testimoni gagal diperbarui.")),
   });
 
   const deleteMutation = useMutation({
@@ -242,7 +244,8 @@ function AdminTestimoniPage() {
       setDeleteTarget(null);
       invalidate();
     },
-    onError: () => toast.error("Bukti testimoni gagal dihapus."),
+    onError: (e: any) =>
+      toast.error(toSafeUiErrorMessage(e, "Bukti testimoni gagal dihapus.")),
   });
 
   const rawData = query.data as

@@ -51,6 +51,23 @@ function safeName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120) || "file";
 }
 
+/** Pastikan mutasi file/stok lewat form admin hanya berlaku untuk produk platform non-reseller. */
+async function assertPlatformProductEditable(sb: any, productId: string): Promise<string | null> {
+  const { data: product, error } = await sb
+    .from("digital_products")
+    .select("id, store_id, reseller_catalog_id, deleted_at")
+    .eq("id", productId)
+    .maybeSingle();
+  if (error || !product || product.deleted_at) return "Produk tidak ditemukan.";
+  if (product.store_id != null) {
+    return "Produk milik seller tidak dapat diubah berkas atau stoknya dari halaman ini.";
+  }
+  if (product.reseller_catalog_id != null) {
+    return "Produk reseller otomatis dikelola melalui sistem supplier, bukan stok manual.";
+  }
+  return null;
+}
+
 /** Daftar berkas master sebuah produk (histori versi). */
 export const listProductFiles = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -108,6 +125,8 @@ export const setProductDeliveryMode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "products.update", async (helpers) => {
       const sb = await admin();
+      const guardMsg = await assertPlatformProductEditable(sb, data.productId);
+      if (guardMsg) return { ok: false as const, message: guardMsg };
       const isAccount = data.mode === "account";
       const { error } = await sb
         .from("digital_products")
@@ -115,7 +134,9 @@ export const setProductDeliveryMode = createServerFn({ method: "POST" })
           delivery_mode: isAccount ? "code" : data.mode,
           code_kind: isAccount ? "account" : "code",
         })
-        .eq("id", data.productId);
+        .eq("id", data.productId)
+        .is("store_id", null)
+        .is("reseller_catalog_id", null);
       if (error) return { ok: false as const, message: "Gagal mengubah mode pengiriman." };
 
       // Catatan: saat beralih ke mode unik, berkas yang sebelumnya dinonaktifkan
@@ -130,7 +151,7 @@ export const setProductDeliveryMode = createServerFn({ method: "POST" })
       const messages: Record<DeliveryChoice, string> = {
         shared: "Mode berkas bersama aktif.",
         unique:
-          "Mode stok unik aktif. Berkas nonaktif tidak ikut dijual — aktifkan manual bila ingin dijadikan stok.",
+          "Mode stok unik aktif. Berkas nonaktif tidak ikut dijual, aktifkan manual bila ingin dijadikan stok.",
         code: "Mode kode/link aktif. Tambahkan stok kode di bawah.",
         account: "Mode akun aktif. Tambahkan stok akun di bawah.",
       };
@@ -152,6 +173,8 @@ export const ingestProductStockCodes = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "products.update", async (helpers) => {
       const sb = await admin();
+      const guardMsg = await assertPlatformProductEditable(sb, data.productId);
+      if (guardMsg) return { ok: false as const, message: guardMsg };
       const { data: result, error } = await sb.rpc("ingest_stock_codes", {
         _product_id: data.productId,
         _codes: data.codes,
@@ -205,8 +228,16 @@ export const deleteProductStockCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) =>
-    guard(context as Ctx, "products.update", async () => {
+    guard(context as Ctx, "products.update", async (helpers) => {
       const sb = await admin();
+      const { data: codeRow } = await sb
+        .from("product_stock_codes")
+        .select("id, product_id, status")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (!codeRow) return { ok: false as const, message: "Stok tidak ditemukan." };
+      const guardMsg = await assertPlatformProductEditable(sb, codeRow.product_id);
+      if (guardMsg) return { ok: false as const, message: guardMsg };
       const { data: rows, error } = await sb
         .from("product_stock_codes")
         .delete()
@@ -214,6 +245,12 @@ export const deleteProductStockCode = createServerFn({ method: "POST" })
         .eq("status", "available")
         .select("id");
       if (error || !rows?.length) return { ok: false as const, message: "Stok terjual tidak bisa dihapus." };
+      await helpers.writeAudit(context as Ctx, {
+        action: "product.stock_code.delete",
+        entityType: "digital_product",
+        entityId: codeRow.product_id,
+        after: { stock_code_id: data.id },
+      });
       return { ok: true as const, message: "Stok dihapus." };
     }),
   );
@@ -233,6 +270,8 @@ export const createProductFileUpload = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "products.update", async () => {
       const sb = await admin();
+      const guardMsg = await assertPlatformProductEditable(sb, data.productId);
+      if (guardMsg) return { ok: false as const, message: guardMsg };
       const limit = await maxUploadBytes(sb);
       if (data.sizeBytes > limit) {
         return {
@@ -269,6 +308,8 @@ export const registerProductFile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     guard(context as Ctx, "products.update", async (helpers) => {
       const sb = await admin();
+      const guardMsg = await assertPlatformProductEditable(sb, data.productId);
+      if (guardMsg) return { ok: false as const, message: guardMsg };
       if (!data.path.startsWith(`${data.productId}/`)) {
         return { ok: false as const, message: "Jalur berkas tidak valid." };
       }
@@ -383,6 +424,8 @@ export const setProductFileActive = createServerFn({ method: "POST" })
         .eq("id", data.fileId)
         .maybeSingle();
       if (!file) return { ok: false as const, message: "Berkas tidak ditemukan." };
+      const guardMsg = await assertPlatformProductEditable(sb, file.product_id);
+      if (guardMsg) return { ok: false as const, message: guardMsg };
       if (file.assigned_entitlement_id) {
         return {
           ok: false as const,
@@ -455,6 +498,8 @@ export const deleteProductFile = createServerFn({ method: "POST" })
         .eq("id", data.fileId)
         .maybeSingle();
       if (!file) return { ok: false as const, message: "Berkas tidak ditemukan." };
+      const guardMsg = await assertPlatformProductEditable(sb, file.product_id);
+      if (guardMsg) return { ok: false as const, message: guardMsg };
       if (file.assigned_entitlement_id) {
         return {
           ok: false as const,

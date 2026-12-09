@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
+import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/avif"];
@@ -66,7 +66,7 @@ export function ImageUploader({
         toast.success("Gambar berhasil diunggah.");
       }
     } catch (e: any) {
-      toast.error(e?.message ?? "Gagal mengunggah gambar.");
+      toast.error(toSafeUiErrorMessage(e, "Gagal mengunggah gambar."));
     } finally {
       setBusyState(false);
       if (inputRef.current) inputRef.current.value = "";

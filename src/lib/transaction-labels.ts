@@ -5,6 +5,7 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
   awaiting_payment: "Menunggu pembayaran",
   payment_under_review: "Bukti pembayaran sedang diperiksa",
   paid: "Pembayaran diterima",
+  academic_review: "Peninjauan akademik",
   waiting_assignment: "Menunggu penugasan operator",
   assigned: "Sudah ditugaskan",
   waiting_customer_data: "Menunggu data dari Anda",
@@ -79,6 +80,7 @@ export const BUYER_ORDER_FILTER_STATUSES = {
   unpaid: ["awaiting_payment", "payment_under_review"],
   active: [
     "paid",
+    "academic_review",
     "waiting_assignment",
     "assigned",
     "waiting_customer_data",

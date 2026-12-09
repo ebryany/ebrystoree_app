@@ -214,18 +214,18 @@ export const saveAiImageConfig = createServerFn({ method: "POST" })
 
     ai.clearAiImageConfigCache();
 
-    await supabaseAdmin.from("audit_logs").insert({
-      actor_id: ctx.userId,
+    const { writeAudit } = await import("./authz.server");
+    await writeAudit(ctx, {
       action: "admin.ai_image.config_update",
-      entity_type: "system_settings",
-      after_json: {
+      entityType: "system_settings",
+      after: {
         enabled: data.enabled,
         baseUrl,
         models: cleanModels,
         size: data.size,
         apiKeyRotated: Boolean(data.apiKey),
       },
-    } as any);
+    });
 
     return { ok: true as const, models: cleanModels, baseUrl };
   });
@@ -445,17 +445,17 @@ export const generateAndApplyProductImage = createServerFn({ method: "POST" })
       clearServerCache("catalog:product");
       clearServerCache("catalog:home");
 
-      await supabaseAdmin.from("audit_logs").insert({
-        actor_id: ctx.userId,
+      const { writeAudit } = await import("./authz.server");
+      await writeAudit(ctx, {
         action: "admin.ai_image.apply_platform_product",
-        entity_type: "digital_product",
-        entity_id: prod.id,
-        after_json: {
+        entityType: "digital_product",
+        entityId: prod.id,
+        after: {
           thumbnail_url: gen.url,
           model_used: gen.modelUsed,
           duration_ms: gen.durationMs,
         },
-      } as any);
+      });
 
       return {
         ok: true as const,

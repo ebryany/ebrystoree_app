@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { getPaymentDetail, verifyPayment } from "@/lib/admin-transaction.functions";
 import { formatRupiah } from "@/lib/format";
+import { toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/payments/$id")({
   head: () => ({
@@ -73,6 +74,7 @@ function AdminPaymentDetail() {
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-payment", id],
     queryFn: () => fetchDetail({ data: { id } }),
+    enabled: canView,
   });
 
   useRealtimeRefresh({
@@ -95,8 +97,10 @@ function AdminPaymentDetail() {
       void qc.invalidateQueries({ queryKey: ["admin-payments"] });
       void qc.invalidateQueries({ queryKey: ["admin-orders"] });
       void qc.invalidateQueries({ queryKey: ["admin-tasks"] });
+      void qc.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
+      void qc.invalidateQueries({ queryKey: ["admin-overview"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Gagal memproses pembayaran."),
+    onError: (e: unknown) => toast.error(toSafeUiErrorMessage(e, "Gagal memproses pembayaran.")),
   });
 
   if (!canView) return <ForbiddenState permission="payments.view" />;
@@ -180,12 +184,24 @@ function AdminPaymentDetail() {
                 {proof.preview_url ? (
                   <div className="mt-3 space-y-2">
                     <div className="overflow-hidden rounded-lg border border-border bg-muted/40 p-2">
-                      <img
-                        src={proof.preview_url}
-                        alt={`Bukti pembayaran ${proof.original_filename}`}
-                        loading="lazy"
-                        className="max-h-72 w-auto rounded object-contain"
-                      />
+                      {proof.mime_type === "application/pdf" ||
+                      String(proof.original_filename ?? "")
+                        .toLowerCase()
+                        .endsWith(".pdf") ? (
+                        <iframe
+                          src={proof.preview_url}
+                          title={`Pratinjau PDF bukti pembayaran ${proof.original_filename ?? ""}`}
+                          loading="lazy"
+                          className="h-96 w-full rounded border-0 bg-background"
+                        />
+                      ) : (
+                        <img
+                          src={proof.preview_url}
+                          alt={`Bukti pembayaran ${proof.original_filename}`}
+                          loading="lazy"
+                          className="max-h-72 w-auto rounded object-contain"
+                        />
+                      )}
                     </div>
                     <a
                       href={proof.preview_url}

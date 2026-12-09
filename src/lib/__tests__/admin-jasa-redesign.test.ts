@@ -7,8 +7,8 @@ describe("admin jasa redesign (static source contract)", () => {
   it("uses keyboard-enabled tabs and keeps draft reasons across panels", () => {
     expect(page).toContain('from "@/components/ui/tabs"');
     expect(page).toContain('defaultValue={canViewServices ? "moderation" : "complaints"}');
-    expect(page.match(/forceMount/g)).toHaveLength(2);
-    expect(page.match(/data-\[state=inactive\]:hidden/g)).toHaveLength(2);
+    expect(page.match(/forceMount/g)).toHaveLength(3);
+    expect(page.match(/data-\[state=inactive\]:hidden/g)).toHaveLength(3);
     expect(page).toContain('<ForbiddenState permission="services.view" />');
   });
 
@@ -22,7 +22,7 @@ describe("admin jasa redesign (static source contract)", () => {
       "expectedVersion: listing.version",
     ])
       expect(page).toContain(token);
-    expect(page.match(/disabled=\{pending\}/g)).toHaveLength(2);
+    expect(page.match(/disabled=\{pending\}/g)).toHaveLength(3);
     expect(page).toContain("isFetching || mutation.isPending");
   });
 
