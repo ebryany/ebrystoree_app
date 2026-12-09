@@ -1146,8 +1146,22 @@ BEGIN
     updated_at = now()
   WHERE id = _proposal_id;
 
-  PERFORM public.write_audit_log(
+  INSERT INTO public.audit_logs (
+    actor_id,
+    actor_role,
+    action,
+    entity_type,
+    entity_id,
+    before_json,
+    after_json,
+    reason
+  )
+  VALUES (
     _reviewer_id,
+    COALESCE(
+      (SELECT string_agg(role::text, ',' ORDER BY role::text) FROM public.user_roles WHERE user_id = _reviewer_id),
+      'staff'
+    ),
     'ai.proposal.' || _decision,
     'ai_action_proposal',
     _proposal_id,
@@ -1157,7 +1171,8 @@ BEGIN
       'action_type', v_prop.action_type,
       'target_entity_type', v_prop.target_entity_type,
       'target_entity_id', v_prop.target_entity_id
-    )
+    ),
+    left(COALESCE(_review_note, ''), 500)
   );
 
   RETURN jsonb_build_object('ok', true, 'status', _decision);
@@ -1186,6 +1201,210 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.purge_expired_rate_limit_hits() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.purge_expired_rate_limit_hits() TO service_role;
+
+-- Server-only Control Plane RPCs untuk membaca/mengubah `ai_private.*` tanpa mengekspos schema ke PostgREST
+CREATE OR REPLACE FUNCTION public.ai_admin_list_control_plane()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_policies jsonb;
+  v_rules jsonb;
+  v_traces jsonb;
+BEGIN
+  SELECT COALESCE(jsonb_agg(to_jsonb(p) ORDER BY p.agent_key ASC), '[]'::jsonb)
+  INTO v_policies
+  FROM (
+    SELECT
+      agent_key, version, is_active, allow_mobile, requires_active_store, requires_admin_portal,
+      allowed_roles, allowed_tools, system_prompt, prompt_sha256,
+      max_input_tokens, max_output_tokens, max_tool_calls, max_history_turns,
+      model_override, updated_at
+    FROM ai_private.agent_policies
+    ORDER BY agent_key ASC
+  ) p;
+
+  SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC), '[]'::jsonb)
+  INTO v_rules
+  FROM (
+    SELECT id, rule_code, stage, pattern, action, severity, is_active, created_at
+    FROM ai_private.guardrail_rules
+    ORDER BY created_at DESC
+    LIMIT 50
+  ) r;
+
+  SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.created_at DESC), '[]'::jsonb)
+  INTO v_traces
+  FROM (
+    SELECT id, run_id, agent_key, tool_name, decision, latency_ms, injection_signals, created_at
+    FROM ai_private.tool_execution_traces
+    ORDER BY created_at DESC
+    LIMIT 40
+  ) t;
+
+  RETURN jsonb_build_object(
+    'policies', v_policies,
+    'guardrail_rules', v_rules,
+    'traces', v_traces
+  );
+END;
+$$;
+REVOKE ALL ON FUNCTION public.ai_admin_list_control_plane() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ai_admin_list_control_plane() TO service_role;
+
+CREATE OR REPLACE FUNCTION public.ai_admin_update_provider_config(
+  _patch jsonb,
+  _updated_by uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_fallback text[];
+BEGIN
+  IF _patch IS NULL OR jsonb_typeof(_patch) <> 'object' THEN
+    RAISE EXCEPTION 'INVALID_PATCH';
+  END IF;
+
+  IF _patch ? 'fallback_models' THEN
+    SELECT COALESCE(array_agg(elem), ARRAY[]::text[])
+    INTO v_fallback
+    FROM jsonb_array_elements_text(_patch->'fallback_models') AS elem;
+  END IF;
+
+  UPDATE ai_private.provider_config
+  SET
+    kill_switch = CASE WHEN _patch ? 'kill_switch' THEN (_patch->>'kill_switch')::boolean ELSE kill_switch END,
+    web_enabled = CASE WHEN _patch ? 'web_enabled' THEN (_patch->>'web_enabled')::boolean ELSE web_enabled END,
+    mobile_enabled = CASE WHEN _patch ? 'mobile_enabled' THEN (_patch->>'mobile_enabled')::boolean ELSE mobile_enabled END,
+    guest_enabled = CASE WHEN _patch ? 'guest_enabled' THEN (_patch->>'guest_enabled')::boolean ELSE guest_enabled END,
+    seller_copilot_enabled = CASE WHEN _patch ? 'seller_copilot_enabled' THEN (_patch->>'seller_copilot_enabled')::boolean ELSE seller_copilot_enabled END,
+    admin_analyst_enabled = CASE WHEN _patch ? 'admin_analyst_enabled' THEN (_patch->>'admin_analyst_enabled')::boolean ELSE admin_analyst_enabled END,
+    base_url = CASE WHEN _patch ? 'base_url' THEN (_patch->>'base_url') ELSE base_url END,
+    api_key_enc = CASE WHEN _patch ? 'api_key_enc' THEN (_patch->>'api_key_enc') ELSE api_key_enc END,
+    default_model = CASE WHEN _patch ? 'default_model' THEN (_patch->>'default_model') ELSE default_model END,
+    fallback_models = CASE WHEN _patch ? 'fallback_models' THEN v_fallback ELSE fallback_models END,
+    embedding_model = CASE WHEN _patch ? 'embedding_model' THEN (_patch->>'embedding_model') ELSE embedding_model END,
+    daily_global_budget_microusd = CASE WHEN _patch ? 'daily_global_budget_microusd' THEN (_patch->>'daily_global_budget_microusd')::bigint ELSE daily_global_budget_microusd END,
+    monthly_global_budget_microusd = CASE WHEN _patch ? 'monthly_global_budget_microusd' THEN (_patch->>'monthly_global_budget_microusd')::bigint ELSE monthly_global_budget_microusd END,
+    default_user_daily_tokens = CASE WHEN _patch ? 'default_user_daily_tokens' THEN (_patch->>'default_user_daily_tokens')::integer ELSE default_user_daily_tokens END,
+    default_store_daily_tokens = CASE WHEN _patch ? 'default_store_daily_tokens' THEN (_patch->>'default_store_daily_tokens')::integer ELSE default_store_daily_tokens END,
+    guest_ip_daily_tokens = CASE WHEN _patch ? 'guest_ip_daily_tokens' THEN (_patch->>'guest_ip_daily_tokens')::integer ELSE guest_ip_daily_tokens END,
+    mobile_path_a_flags = CASE WHEN _patch ? 'mobile_path_a_flags' THEN (_patch->'mobile_path_a_flags') ELSE mobile_path_a_flags END,
+    mobile_ai_flags = CASE WHEN _patch ? 'mobile_ai_flags' THEN (_patch->'mobile_ai_flags') ELSE mobile_ai_flags END,
+    mobile_release_config = CASE WHEN _patch ? 'mobile_release_config' THEN (_patch->'mobile_release_config') ELSE mobile_release_config END,
+    updated_by = _updated_by,
+    updated_at = now()
+  WHERE id = 'default';
+
+  RETURN jsonb_build_object('ok', true);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.ai_admin_update_provider_config(jsonb, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ai_admin_update_provider_config(jsonb, uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.ai_admin_update_agent_policy(
+  _agent_key text,
+  _is_active boolean,
+  _allow_mobile boolean,
+  _system_prompt text,
+  _prompt_sha256 text,
+  _max_input_tokens integer,
+  _max_output_tokens integer,
+  _max_tool_calls integer,
+  _max_history_turns integer,
+  _model_override text,
+  _updated_by uuid
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_next_version integer;
+BEGIN
+  UPDATE ai_private.agent_policies
+  SET
+    version = version + 1,
+    is_active = _is_active,
+    allow_mobile = _allow_mobile,
+    system_prompt = _system_prompt,
+    prompt_sha256 = _prompt_sha256,
+    max_input_tokens = _max_input_tokens,
+    max_output_tokens = _max_output_tokens,
+    max_tool_calls = _max_tool_calls,
+    max_history_turns = _max_history_turns,
+    model_override = _model_override,
+    updated_by = _updated_by,
+    updated_at = now()
+  WHERE agent_key = _agent_key
+  RETURNING version INTO v_next_version;
+
+  IF v_next_version IS NULL THEN
+    RAISE EXCEPTION 'AGENT_POLICY_NOT_FOUND';
+  END IF;
+  RETURN v_next_version;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.ai_admin_update_agent_policy(text, boolean, boolean, text, text, integer, integer, integer, integer, text, uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ai_admin_update_agent_policy(text, boolean, boolean, text, text, integer, integer, integer, integer, text, uuid)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.ai_admin_create_guardrail_rule(
+  _rule_code text,
+  _stage text,
+  _pattern text,
+  _action text,
+  _severity text,
+  _created_by uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_id uuid;
+BEGIN
+  INSERT INTO ai_private.guardrail_rules (
+    rule_code, stage, pattern, action, severity, is_active, created_by
+  ) VALUES (
+    _rule_code, _stage, _pattern, _action, _severity, true, _created_by
+  )
+  RETURNING id INTO v_id;
+  RETURN v_id;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.ai_admin_create_guardrail_rule(text, text, text, text, text, uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ai_admin_create_guardrail_rule(text, text, text, text, text, uuid)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.ai_admin_toggle_guardrail_rule(
+  _id uuid,
+  _is_active boolean
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE ai_private.guardrail_rules
+  SET is_active = _is_active
+  WHERE id = _id;
+  RETURN FOUND;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.ai_admin_toggle_guardrail_rule(uuid, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ai_admin_toggle_guardrail_rule(uuid, boolean) TO service_role;
 
 -- ----------------------------------------------------------------------------
 -- 7. Column-Restricted supabase_realtime Publication & Optional pg_cron Jobs

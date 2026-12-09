@@ -213,6 +213,27 @@ describe("Phase 1 SQL Migration & Control Plane UI Security Contracts", () => {
     const messagesGrantMatch = sql.match(/GRANT SELECT \(([^)]+)\) ON public\.ai_messages TO authenticated;/);
     expect(messagesGrantMatch).not.toBeNull();
     expect(messagesGrantMatch![1]).not.toContain("safety_flags");
+
+    // ai_private must stay zero-PostgREST: accessed strictly through service_role-only public.ai_admin_* RPCs
+    for (const rpcName of [
+      "public.ai_admin_list_control_plane",
+      "public.ai_admin_update_provider_config",
+      "public.ai_admin_update_agent_policy",
+      "public.ai_admin_create_guardrail_rule",
+      "public.ai_admin_toggle_guardrail_rule",
+    ]) {
+      expect(sql).toContain(`CREATE OR REPLACE FUNCTION ${rpcName}`);
+      expect(sql).toContain(`REVOKE ALL ON FUNCTION ${rpcName}`);
+      expect(sql).toContain(`GRANT EXECUTE ON FUNCTION ${rpcName}`);
+    }
+    expect(sql).toContain("INSERT INTO public.audit_logs");
+    expect(sql).not.toContain("PERFORM public.write_audit_log(\n    _reviewer_id");
+
+    const aiFnsSrc = readFileSync("src/lib/ai-system.functions.ts", "utf8");
+    expect(aiFnsSrc).not.toContain('.schema("ai_private")');
+    expect(aiFnsSrc).not.toContain("_actor_id:");
+    expect(aiFnsSrc).not.toContain("_before_json:");
+    expect(aiFnsSrc).not.toContain("_after_json:");
   });
 
   it("enforces stealth 404 deterrent, accessibility, native dialog, and zero em dashes in /as/ai UI", () => {
