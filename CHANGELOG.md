@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Full Redesain Cockpit Detail Seller (`/admin/seller/$id`) untuk Pengelolaan Seller Aktif
+
+- **Backend Operasional Seller & Peringatan Admin ([admin-seller.functions.ts](src/lib/admin-seller.functions.ts))**:
+  - Menambahkan 5 server function tervalidasi ketat (Zod `.strict()`, RBAC `assertPermission`, masking nomor rekening `maskBankNumber`, dan rate limit pada mutasi) tanpa migrasi SQL baru: `getStoreDetailWorkbench`, `listStoreCatalogForAdmin`, `listStoreFinanceOpsForAdmin`, `listStoreReviewsAndAuditForAdmin`, dan `sendSellerNoticeFromAdmin` (mencatat `action_url: "/seller"` + `metadata.target_url` + `write_audit_log`).
+- **Redesain Anti-Slop 6-Tab Cockpit & Komponen Modular ([seller.$id.tsx](src/routes/_authenticated/admin/seller.$id.tsx), [shared.tsx](src/components/admin/seller-detail/shared.tsx), [header-and-overview.tsx](src/components/admin/seller-detail/header-and-overview.tsx), [catalog-and-orders.tsx](src/components/admin/seller-detail/catalog-and-orders.tsx), [finance-and-reviews.tsx](src/components/admin/seller-detail/finance-and-reviews.tsx), [governance-and-audit.tsx](src/components/admin/seller-detail/governance-and-audit.tsx))**:
+  - Merancang ulang `/admin/seller/$id` menjadi cockpit operasional dengan Header Identitas + Command Strip (logo/inisial, status toko/platform/reseller, status kehadiran realtime, pengikut, tombol salin tautan aksesibel `CopyInlineControl`, dan banner kontekstual), Strip 5 KPI nyata (`GMV dibayar`, `Saldo tersedia`, `Katalog aktif`, `Sengketa & refund`, `Reputasi & pengikut`), serta 6 tab single-row scrollable dengan deep-link URL `?tab=...` (`Ringkasan` + Checklist Kesiapan Toko, `Katalog` Produk & Jasa, `Pesanan & Sengketa` dengan status escrow & komplain, `Keuangan & Payout` 6 metrik + riwayat `withdrawals` & `seller_ledger`, `Ulasan & Interaksi` gabungan produk+jasa & chat pembeli, serta `Tata Kelola & Audit` dengan konfirmasi `AlertDialog` `autoFocus` batal, aksi kirim peringatan ke seller, dan jejak `audit_logs`).
+- **Verifikasi & Status Rilis**:
+  - Menambahkan suite pengujian [admin-seller-detail-redesign.test.ts](src/lib/__tests__/admin-seller-detail-redesign.test.ts) dan lulus penuh bersama Protected Baseline 1 (`e2e-marketplace-rekber-notif-admin.test.ts`), Protected Baseline 2 (`admin-dashboard-hardening-20261209.test.ts`, `admin-redesign-cockpit.test.ts`), ESLint `--quiet`, TypeScript `tsc --noEmit`, dan Nitro `node-server` build.
+  - **Status rilis**: Baru terverifikasi lokal; belum di-commit/push ke GitHub dan belum di-deploy ke VPS produksi `43.156.83.235` (menunggu persetujuan pemilik).
+
 ### Hardening Menyeluruh Dashboard Admin (Batch A-D, 4 Residual Baseline-Edge, & Redesain Anti-Slop `/admin/pengerjaan`)
 
 - **Migrasi SQL Hardening DB, RLS, & RPC Admin ([20261209180000_admin_dashboard_hardening_and_fixes.sql](supabase/migrations/20261209180000_admin_dashboard_hardening_and_fixes.sql))**:
