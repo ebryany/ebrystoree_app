@@ -27,9 +27,9 @@ import { sellerRoutes } from "./routes/seller.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { paymentRoutes } from "./routes/payments.js";
 
-const LATEST_APP_VERSION = "1.4.0";
+const LATEST_APP_VERSION = "1.4.1";
 const MIN_APP_VERSION = "1.0.0";
-const APK_DOWNLOAD_URL = "https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.0-arm64.apk";
+const APK_DOWNLOAD_URL = "https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.1-arm64.apk";
 
 export function createApp(deps: {
   supabaseFactory: SupabaseFactory;

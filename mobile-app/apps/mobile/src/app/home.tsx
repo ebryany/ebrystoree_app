@@ -29,6 +29,7 @@ import {
   type CatalogStoreSummaryDTO,
   type ProductCardDTO,
   type ServiceCardDTO,
+  type TerasPostDTO,
 } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
@@ -37,6 +38,7 @@ import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { TerasHeaderAndDrawer } from "../components/TerasHeaderAndDrawer";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { ProductCard } from "../components/ProductCard";
+import { GuestHomeView } from "../components/GuestHomeView";
 import { EmptyState, ErrorState, ProductGridSkeleton } from "../components/States";
 import { AppUpdateBanner } from "../components/AppUpdateBanner";
 import { openTopupSheet } from "../components/TopupBottomSheet";
@@ -101,6 +103,15 @@ export default function PublicHomeScreen() {
     enabled: productTab !== "newest" && productTab !== "popular",
   });
 
+  const guestThreadsQ = useQuery({
+    queryKey: ["teras-feed", "guest-home-preview"],
+    queryFn: async () =>
+      (await apiRequest<TerasPostDTO[]>("/v1/teras/feed?tab=for_you&limit=3", { auth: false }))
+        .data,
+    enabled: !userId,
+    staleTime: 30_000,
+  });
+
   const stats = homeQ.data?.stats;
   const activeProductsCount = stats?.activeProducts ?? homeQ.data?.featuredProducts.length ?? 0;
   const activeServicesCount = stats?.activeServices ?? homeQ.data?.featuredServices.length ?? 0;
@@ -142,10 +153,17 @@ export default function PublicHomeScreen() {
     router.push(`/service/${id}`);
   }, []);
 
+  const handleRefresh = useCallback(() => {
+    void homeQ.refetch();
+    if (!userId) {
+      void guestThreadsQ.refetch();
+    }
+  }, [guestThreadsQ, homeQ, userId]);
+
   const handleBrandPress = useCallback(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
-    void homeQ.refetch();
-  }, [homeQ]);
+    handleRefresh();
+  }, [handleRefresh]);
 
   const productPairs = useMemo(() => {
     const pairs: Array<[ProductCardDTO, ProductCardDTO | null]> = [];
@@ -160,35 +178,37 @@ export default function PublicHomeScreen() {
       <TerasHeaderAndDrawer scrolled={scrolled} onBrandPress={handleBrandPress} />
       <AppUpdateBanner />
 
-      {/* Mode Switcher Bersih: Marketplace | Teras Sosial */}
-      <View
-        style={[
-          styles.modeTabsRow,
-          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
-        ]}
-      >
-        <View style={[styles.modeTab, { borderBottomColor: colors.foreground }]}>
-          <Text
-            allowFontScaling={false}
-            numberOfLines={1}
-            style={[styles.modeTabText, { color: colors.foreground }]}
-          >
-            Marketplace
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => router.push("/(buyer)/teras")}
-          style={[styles.modeTab, { borderBottomColor: "transparent" }]}
+      {/* Mode Switcher hanya tampil untuk pengguna login; tamu langsung masuk ke pembuka editorial */}
+      {userId ? (
+        <View
+          style={[
+            styles.modeTabsRow,
+            { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+          ]}
         >
-          <Text
-            allowFontScaling={false}
-            numberOfLines={1}
-            style={[styles.modeTabTextMuted, { color: colors.mutedForeground }]}
+          <View style={[styles.modeTab, { borderBottomColor: colors.foreground }]}>
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={[styles.modeTabText, { color: colors.foreground }]}
+            >
+              Marketplace
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => router.push("/(buyer)/teras")}
+            style={[styles.modeTab, { borderBottomColor: "transparent" }]}
           >
-            Teras Sosial
-          </Text>
-        </Pressable>
-      </View>
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={[styles.modeTabTextMuted, { color: colors.mutedForeground }]}
+            >
+              Teras Sosial
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <ScrollView
         ref={scrollRef}
@@ -198,12 +218,36 @@ export default function PublicHomeScreen() {
         scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
-            refreshing={homeQ.isRefetching}
-            onRefresh={() => void homeQ.refetch()}
+            refreshing={homeQ.isRefetching || (!userId && guestThreadsQ.isRefetching)}
+            onRefresh={handleRefresh}
             tintColor={colors.foreground}
           />
         }
       >
+        {!userId ? (
+          <GuestHomeView
+            stats={stats}
+            categories={categories}
+            featuredProducts={homeQ.data?.featuredProducts ?? []}
+            bestSellers={homeQ.data?.bestSellers ?? []}
+            catProducts={catProductsQ.data ?? []}
+            productTab={productTab}
+            onSelectProductTab={setProductTab}
+            isHomePending={homeQ.isPending}
+            isHomeError={homeQ.isError}
+            isCatPending={catProductsQ.isPending}
+            onRetryHome={() => void homeQ.refetch()}
+            services={services}
+            popularStores={popularStores}
+            previewThreads={guestThreadsQ.data ?? []}
+            isThreadsPending={guestThreadsQ.isPending}
+            isThreadsError={guestThreadsQ.isError}
+            onRetryThreads={() => void guestThreadsQ.refetch()}
+            onOpenProduct={handleOpenProduct}
+            onOpenService={handleOpenService}
+          />
+        ) : (
+          <>
         {/* 1. Pill Pencarian + Saldo Ringkas 1-Baris (tanpa tumpukan kartu) */}
         <View style={[styles.topBand, { borderBottomColor: colors.border }]}>
           <Pressable
@@ -649,6 +693,8 @@ export default function PublicHomeScreen() {
           </View>
           <ChevronRight size={18} color={colors.mutedForeground} />
         </Pressable>
+          </>
+        )}
       </ScrollView>
 
       <PublicBottomNav active="home" />
@@ -805,9 +851,9 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   filterChip: {
-    minHeight: 36,
+    minHeight: 42,
     paddingHorizontal: 16,
-    borderRadius: RADIUS.full,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

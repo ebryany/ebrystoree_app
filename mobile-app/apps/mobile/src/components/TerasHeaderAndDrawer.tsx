@@ -185,13 +185,22 @@ export function TerasHeaderAndDrawer({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Masuk akun"
+              hitSlop={6}
               onPress={() => router.push("/(auth)/login")}
-              style={[styles.loginPill, { backgroundColor: colors.primary }]}
+              style={({ pressed }) => [
+                styles.loginPill,
+                {
+                  backgroundColor: surfaceBg,
+                  borderColor: monoBorder,
+                  borderWidth: 1,
+                  opacity: pressed ? 0.84 : 1,
+                },
+              ]}
             >
               <Text
                 allowFontScaling={false}
                 numberOfLines={1}
-                style={[styles.loginPillText, { color: colors.primaryForeground }]}
+                style={[styles.loginPillText, { color: monoFg }]}
               >
                 Masuk
               </Text>
@@ -290,13 +299,13 @@ export function TerasHeaderAndDrawer({
                     <View style={{ flexDirection: "row", gap: 8 }}>
                       <Pressable
                         onPress={() => go("/(auth)/login")}
-                        style={[styles.guestAuthBtn, { backgroundColor: colors.primary }]}
+                        style={[styles.guestAuthBtn, { backgroundColor: colors.brandInk }]}
                       >
                         <Text
                           style={{
                             fontFamily: FONTS.bodySemi,
-                            fontSize: 13,
-                            color: colors.primaryForeground,
+                            fontSize: 13.5,
+                            color: colors.brandInkForeground,
                           }}
                         >
                           Masuk
@@ -309,7 +318,7 @@ export function TerasHeaderAndDrawer({
                           { borderColor: monoBorder, borderWidth: 1, backgroundColor: surfaceBg },
                         ]}
                       >
-                        <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13, color: monoFg }}>
+                        <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: monoFg }}>
                           Daftar
                         </Text>
                       </Pressable>
@@ -599,10 +608,10 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
   },
   loginPill: {
-    height: 34,
+    minHeight: 38,
     minWidth: 76,
     paddingHorizontal: 16,
-    borderRadius: RADIUS.full,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -682,8 +691,8 @@ const styles = StyleSheet.create({
   },
   guestAuthBtn: {
     flex: 1,
-    height: 38,
-    borderRadius: RADIUS.full,
+    minHeight: 44,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },

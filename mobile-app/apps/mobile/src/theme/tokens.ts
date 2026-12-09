@@ -58,6 +58,11 @@ export interface EbryPalette {
   terasComposeBg: string;
   // Thread rail line for inline conversation tree
   threadRail: string;
+  // Single deliberate editorial brand accent (ink-teal, matching DESIGN.md & web)
+  brandInk: string;
+  brandInkForeground: string;
+  brandInkSoft: string;
+  brandInkBorder: string;
 }
 
 export const LIGHT_PALETTE: EbryPalette = {
@@ -107,6 +112,10 @@ export const LIGHT_PALETTE: EbryPalette = {
   terasDockBg: "rgba(255, 255, 255, 0.96)",
   terasComposeBg: "rgba(10, 10, 10, 0.06)",
   threadRail: "rgba(10, 10, 10, 0.15)",
+  brandInk: "#0F5156",
+  brandInkForeground: "#FFFFFF",
+  brandInkSoft: "#EEF7F7",
+  brandInkBorder: "rgba(15, 81, 86, 0.24)",
 };
 
 export const DARK_PALETTE: EbryPalette = {
@@ -156,6 +165,10 @@ export const DARK_PALETTE: EbryPalette = {
   terasDockBg: "rgba(10, 10, 10, 0.96)",
   terasComposeBg: "rgba(255, 255, 255, 0.09)",
   threadRail: "rgba(255, 255, 255, 0.18)",
+  brandInk: "#5EEAD4",
+  brandInkForeground: "#0A0A0A",
+  brandInkSoft: "#10282A",
+  brandInkBorder: "rgba(94, 234, 212, 0.28)",
 };
 
 export const SPACING = {
