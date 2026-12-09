@@ -23,15 +23,15 @@ function ThreadsMobileDock({
 }: {
   activeRouteName: string;
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const userId = useSessionStore((s) => s.userId);
   const unreadChats = useSessionStore((s) => s.bootstrap?.badges.unreadBuyerChats ?? 0);
   const pendingOrders = useSessionStore((s) => s.bootstrap?.badges.pendingBuyerOrders ?? 0);
 
-  const monoFg = isDark ? "#F5F5F5" : "#0A0A0A";
-  const monoMuted = isDark ? "#77777C" : "#8E8E93";
-  const monoBorder = isDark ? "rgba(255,255,255,0.10)" : "#EBEBEB";
+  const monoFg = colors.foreground;
+  const monoMuted = colors.mutedForeground;
+  const monoBorder = colors.border;
 
   const isTeras = activeRouteName === "teras";
   const isChat = activeRouteName === "chat";
@@ -142,7 +142,7 @@ export default function BuyerTabLayout() {
       initialRouteName="teras"
       screenOptions={{
         headerShown: false,
-        lazy: false,
+        lazy: true,
         freezeOnBlur: true,
       }}
       tabBar={({ state }) => {

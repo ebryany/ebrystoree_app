@@ -72,7 +72,7 @@ export default function SellerOverviewScreen() {
 
   const [queueFilter, setQueueFilter] = useState<"all" | "urgent">("all");
   const [trendRange, setTrendRange] = useState<7 | 14 | 30>(7);
-  const [readinessOpen, setReadinessOpen] = useState(true);
+  const [readinessOpen, setReadinessOpen] = useState(false);
 
   const hasActiveStore = bootstrap?.store?.status === "active";
 
@@ -242,7 +242,7 @@ export default function SellerOverviewScreen() {
           href: "/modals/seller-product-form",
         },
         {
-          label: "Bagikan kartu produk ke komunitas Teras",
+          label: "Bagikan kartu produk ke komunitas Teras Sosial",
           done: data.catalog.activeProducts > 0 && data.vault.soldCount > 0,
           href: "/modals/compose-thread?attach=1",
         },

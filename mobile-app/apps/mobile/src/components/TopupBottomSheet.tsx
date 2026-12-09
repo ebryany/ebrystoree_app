@@ -96,7 +96,7 @@ export function openTopupSheet(): void {
   if (!userId) {
     showToast({
       title: "Masuk diperlukan",
-      message: "Masuk ke akun Ebrystore terlebih dahulu untuk mengisi saldo.",
+      message: "Masuk ke akun Teras Sosial terlebih dahulu untuk mengisi saldo.",
       kind: "info",
     });
     router.push("/(auth)/login");

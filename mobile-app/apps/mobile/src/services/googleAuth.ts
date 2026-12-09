@@ -79,7 +79,7 @@ export async function signInWithNativeGooglePopup(
   if (!nativeGoogleAuth || typeof nativeGoogleAuth.signInWithGoogle !== "function") {
     reportNativeGoogleDiagnostic("NATIVE_MODULE_MISSING");
     throw new Error(
-      "Modul Pop-up Google belum tersedia di build ini. Silakan perbarui aplikasi Ebrystore ke versi terbaru.",
+      "Modul Pop-up Google belum tersedia di build ini. Silakan perbarui aplikasi Teras Sosial ke versi terbaru.",
     );
   }
 

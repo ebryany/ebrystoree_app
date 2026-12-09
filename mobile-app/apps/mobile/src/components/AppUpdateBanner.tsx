@@ -61,7 +61,7 @@ export function AppUpdateBanner() {
 
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>
-          Pembaruan Ebrystore v{latestVersion}
+          Pembaruan Teras Sosial v{latestVersion}
         </Text>
         <Text style={[styles.sub, { color: colors.mutedForeground }]} numberOfLines={1}>
           {isMandatory

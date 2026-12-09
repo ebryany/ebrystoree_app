@@ -1,10 +1,11 @@
 /**
- * Metadata rilis resmi Aplikasi Android Ebrystore (dibangun dengan kunci rilis produksi).
+ * Metadata rilis resmi Aplikasi Android Teras Sosial (dibangun dengan kunci rilis produksi).
  * File APK dilayani langsung dari `/downloads/` oleh Nginx produksi tanpa membebani Node.js.
  */
 export const ANDROID_APP_RELEASE = {
-  version: "1.3.1",
-  versionCode: 10,
+  appName: "Teras Sosial",
+  version: "1.4.0",
+  versionCode: 11,
   minAndroid: "Android 7.0+",
   packageId: "id.my.ebrystore.mobile",
   releaseDate: "2026-12-09",
@@ -13,17 +14,17 @@ export const ANDROID_APP_RELEASE = {
   arm64: {
     label: "Android 64-bit (Rekomendasi)",
     abi: "arm64-v8a",
-    fileName: "Ebrystore-v1.3.1-arm64.apk",
-    href: "/downloads/Ebrystore-v1.3.1-arm64.apk",
+    fileName: "TerasSosial-v1.4.0-arm64.apk",
+    href: "/downloads/TerasSosial-v1.4.0-arm64.apk",
     sizeLabel: "15,94 MB",
-    sha256: "a09fc110099f07fbd2c301a6e0fc2906dd63ea4d496627bab986ddb53dfefbaf",
+    sha256: "720600703d56fe2b8d3c96b31cccfe054a4acf53e34f6d86036f3e683fd282fe",
   },
   armeabiV7a: {
     label: "Android 32-bit (HP lama)",
     abi: "armeabi-v7a",
-    fileName: "Ebrystore-v1.3.1-armeabi-v7a.apk",
-    href: "/downloads/Ebrystore-v1.3.1-armeabi-v7a.apk",
+    fileName: "TerasSosial-v1.4.0-armeabi-v7a.apk",
+    href: "/downloads/TerasSosial-v1.4.0-armeabi-v7a.apk",
     sizeLabel: "15,27 MB",
-    sha256: "998305131d0725d79d236d98a4b0380488bc862273e28e5b362f95bc30e9df0a",
+    sha256: "e039940088639937e4dbfe3a61da9bcba1c40aa9d45ecd71d417519933ce904a",
   },
 } as const;

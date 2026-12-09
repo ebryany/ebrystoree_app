@@ -42,14 +42,14 @@ async function ensureAndroidChannels() {
   );
 
   const channels: Array<{ id: string; name: string }> = [
-    { id: "ebry_general_v2", name: "Notifikasi Umum Ebrystore" },
+    { id: "ebry_general_v2", name: "Notifikasi Umum Teras Sosial" },
     { id: "ebry_social_v2", name: "Aktivitas Sosial Teras & Reels" },
     { id: "ebry_order_v2", name: "Pesanan & Pengiriman" },
     { id: "ebry_payment_v2", name: "Pembayaran QRIS & Transfer" },
     { id: "ebry_credit_v2", name: "Top-Up & Saldo MyPay" },
     { id: "ebry_chat_v2", name: "Chat & Diskusi Toko" },
     { id: "ebry_store_v2", name: "Aktivitas Toko Seller" },
-    { id: "default_v2", name: "Notifikasi Ebrystore" },
+    { id: "default_v2", name: "Notifikasi Teras Sosial" },
   ];
 
   await Promise.all(

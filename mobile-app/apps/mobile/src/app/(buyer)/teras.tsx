@@ -159,7 +159,7 @@ export default function TerasScreen() {
       if (!userId) {
         showToast({
           title: "Masuk diperlukan",
-          message: "Silakan masuk ke akun Ebrystore untuk menyukai atau menyimpan utas.",
+          message: "Silakan masuk ke akun Teras Sosial untuk menyukai atau menyimpan utas.",
           kind: "info",
         });
         router.push("/(auth)/login");
@@ -731,7 +731,7 @@ export default function TerasScreen() {
                   />
                 ) : (
                   <Text style={[styles.avatarInit, { color: monoFg }]}>
-                    {(bootstrap?.user.fullName?.[0] ?? "E").toUpperCase()}
+                    {(bootstrap?.user.fullName?.[0] ?? "T").toUpperCase()}
                   </Text>
                 )}
               </Pressable>
@@ -742,7 +742,7 @@ export default function TerasScreen() {
                   style={{ gap: 1 }}
                 >
                   <Text style={[styles.composeHandle, { color: monoFg }]} numberOfLines={1}>
-                    {userId ? handleDisplayName : "Teras Ebrystore"}
+                    {userId ? handleDisplayName : "Teras Sosial"}
                   </Text>
                   <Text style={[styles.composePlaceholder, { color: monoMuted }]}>
                     {tab === "bounty"
@@ -1179,7 +1179,7 @@ export default function TerasScreen() {
                 description={
                   tab === "bounty"
                     ? "Tulis kebutuhan produk digital atau jasa Anda dengan tagar #dicari agar seller menawarkan solusi."
-                    : "Bagikan karya, ulasan produk digital, atau pertanyaan ke komunitas Ebrystore."
+                    : "Bagikan karya, ulasan produk digital, atau pertanyaan ke komunitas Teras Sosial."
                 }
                 actionLabel={tab === "bounty" ? "Buat permintaan #dicari" : "Tulis utas pertama"}
                 onAction={() => openCompose(tab === "bounty" ? "bounty" : "default")}

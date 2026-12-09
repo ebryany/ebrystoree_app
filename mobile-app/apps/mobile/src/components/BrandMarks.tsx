@@ -25,16 +25,41 @@ export function TerasMark({ size = 20, color }: { size?: number; color?: string 
   );
 }
 
-/** Wordmark monokrom `[TerasMark] Teras` untuk bilah atas Teras. */
+/** Wordmark monokrom `[TerasMark] Teras Sosial` untuk bilah atas aplikasi. */
 export function TerasWordmark({ color }: { color?: string }) {
   const { colors } = useTheme();
   const fg = color ?? colors.foreground;
   return (
     <View style={styles.terasWrap}>
-      <TerasMark size={22} color={fg} />
-      <Text allowFontScaling={false} style={[styles.terasText, { color: fg }]}>
-        Teras
+      <TerasMark size={20} color={fg} />
+      <Text
+        allowFontScaling={false}
+        numberOfLines={1}
+        style={[styles.terasText, { color: fg }]}
+      >
+        Teras Sosial
       </Text>
+    </View>
+  );
+}
+
+/** Emblem geometris bersih Teras Sosial untuk layar autentikasi & header ringkas. */
+export function TerasSosialEmblem({ size = 56 }: { size?: number }) {
+  const { colors } = useTheme();
+  const radius = Math.round(size * 0.28);
+  const markSize = Math.round(size * 0.54);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        backgroundColor: colors.primary,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <TerasMark size={markSize} color={colors.primaryForeground} />
     </View>
   );
 }
@@ -91,7 +116,7 @@ export function TerasReelsIcon({ size = 18, color }: { size?: number; color?: st
  */
 export function EbryWordmark({
   logoUrl,
-  brandName = "Ebrystore",
+  brandName = "Teras Sosial",
   size = 30,
 }: {
   logoUrl?: string | null;
@@ -279,8 +304,8 @@ const styles = StyleSheet.create({
   },
   terasText: {
     fontFamily: FONTS.displayBold,
-    fontSize: 19,
-    letterSpacing: 0,
+    fontSize: 17.5,
+    letterSpacing: -0.25,
     paddingRight: 4,
     includeFontPadding: false,
   },

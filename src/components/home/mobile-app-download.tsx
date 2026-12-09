@@ -137,7 +137,7 @@ export function MobileAppDownloadSection() {
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
               <Smartphone className="size-4" aria-hidden="true" />
-              <span>Aplikasi Android Resmi</span>
+              <span>Aplikasi Android {ANDROID_APP_RELEASE.appName}</span>
             </p>
 
             <ScrollLineMask>
@@ -152,9 +152,9 @@ export function MobileAppDownloadSection() {
 
             <ScrollRevealItem index={0} yOffset={18}>
               <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                Pasang aplikasi Android resmi Ebrystore untuk pengalaman native ringan dengan push
-                notifikasi Firebase real-time, suara notifikasi, transaksi QRIS &amp; Saldo MyPay,
-                serta struk digital instan.
+                Pasang aplikasi Android resmi {ANDROID_APP_RELEASE.appName} untuk pengalaman native
+                ringan dengan login Google &amp; OTP EbryStore, push notifikasi Firebase real-time,
+                transaksi QRIS &amp; Saldo MyPay, serta struk digital instan.
               </p>
             </ScrollRevealItem>
 

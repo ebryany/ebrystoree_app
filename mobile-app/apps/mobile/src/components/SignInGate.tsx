@@ -44,13 +44,13 @@ export function SignInGate({
 
       <View style={styles.actions}>
         <Button
-          label="Masuk ke Ebrystore"
+          label="Masuk ke Teras Sosial"
           trailingIcon={<ArrowRight size={16} color={colors.primaryForeground} />}
           onPress={() => router.push("/(auth)/login")}
           style={styles.btn}
         />
         <Button
-          label="Daftar akun gratis"
+          label="Daftar akun"
           variant="outline"
           onPress={() => router.push("/(auth)/register")}
           style={styles.btn}

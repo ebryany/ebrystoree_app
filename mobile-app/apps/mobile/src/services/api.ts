@@ -17,7 +17,7 @@ const API_BASE = (
     : rawEnvApiUrl || PROD_API_URL
 ).replace(/\/+$/, "");
 
-export const APP_VERSION = "1.3.1";
+export const APP_VERSION = "1.4.0";
 
 /**
  * Cache token akses di RAM (0ms) yang disinkronkan oleh SessionBridge lewat `onAuthStateChange`.
@@ -106,7 +106,7 @@ export async function apiRequest<T>(
   } catch {
     throw new ApiClientError(
       "NETWORK_ERROR",
-      "Tidak dapat terhubung ke server Ebrystore. Periksa koneksi internet Anda lalu coba lagi.",
+      "Tidak dapat terhubung ke server Teras Sosial. Periksa koneksi internet Anda lalu coba lagi.",
       0,
     );
   } finally {
@@ -145,7 +145,7 @@ export async function apiRequest<T>(
     const serverMsg = payload && !payload.ok ? payload.error.message : "";
     const msg =
       res.status === 401 && options?.auth !== false
-        ? "Sesi login diperlukan. Silakan masuk ke akun Ebrystore Anda terlebih dahulu."
+        ? "Sesi login diperlukan. Silakan masuk ke akun Teras Sosial Anda terlebih dahulu."
         : serverMsg || toSafeUiErrorMessage(null, "Permintaan ke server gagal. Coba lagi.");
     throw new ApiClientError(code, msg, res.status);
   }

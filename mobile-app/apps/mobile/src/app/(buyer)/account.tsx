@@ -206,7 +206,7 @@ export default function ThreadsProfileScreen() {
                   />
                 ) : (
                   <Text style={[styles.avatarInit, { color: monoFg }]}>
-                    {(displayName[0] ?? "E").toUpperCase()}
+                    {(displayName[0] ?? "T").toUpperCase()}
                   </Text>
                 )}
               </View>
@@ -307,10 +307,13 @@ export default function ThreadsProfileScreen() {
                 ]}
               >
                 <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
                   style={{
                     fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
-                    fontSize: 13,
+                    fontSize: 12.5,
                     color: active ? monoFg : monoMuted,
+                    includeFontPadding: false,
                   }}
                 >
                   {t.label}
@@ -344,7 +347,7 @@ export default function ThreadsProfileScreen() {
                 description={
                   hasActiveStore
                     ? "Tambahkan produk digital atau layanan jasa agar tampil di tab Etalase profil Anda."
-                    : "Buka toko gratis untuk menjual produk digital dan jasa ber-escrow langsung dari profil Teras."
+                    : "Buka toko gratis untuk menjual produk digital dan jasa ber-escrow langsung dari profil Teras Sosial."
                 }
                 actionLabel={hasActiveStore ? "Kelola Katalog Toko" : "Buka Toko Seller"}
                 onAction={() =>

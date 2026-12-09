@@ -128,7 +128,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
       if (!currentUserId) {
         showToast({
           title: "Masuk untuk membalas",
-          message: "Silakan masuk ke akun Ebrystore untuk ikut berdiskusi di Teras.",
+          message: "Silakan masuk ke akun Teras Sosial untuk ikut berdiskusi.",
           kind: "info",
         });
         router.push("/(auth)/login");
@@ -224,7 +224,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
     const url = `https://app.ebrystore.my.id/dashboard/thread/${item.id}`;
     try {
       await Share.share({
-        message: `${item.authorName} di Teras Ebrystore: "${item.body.slice(0, 120)}" ${url}`,
+        message: `${item.authorName} di Teras Sosial: "${item.body.slice(0, 120)}" ${url}`,
         url,
       });
     } catch {

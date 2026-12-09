@@ -322,7 +322,7 @@ export default function SettingsScreen() {
             <Text style={[styles.headerSub, { color: colors.mutedForeground }]} numberOfLines={1}>
               {metaHeader
                 ? metaHeader.subtitle
-                : "Profil Teras, privasi, dan akun Ebrystore."}
+                : "Profil, privasi, dan akun Teras Sosial."}
             </Text>
           </View>
         </View>

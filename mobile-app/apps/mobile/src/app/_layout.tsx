@@ -160,24 +160,13 @@ function RootNavigator({
     void SplashScreen.hideAsync().catch(() => {});
   }, [appReady]);
 
-  if (!fontsReady) {
-    // Tunggu TTF kustom (PlusJakartaSans/BricolageGrotesque) selesai terdaftar sebelum
-    // mount <Stack> pertama kali agar Fabric Android/ColorOS menghitung lebar teks dengan
-    // metrik font asli (mencegah pemotongan 1-2 karakter terakhir di layar awal), sambil tetap
-    // menjalankan hidrasi sesi secara paralel di balik SplashScreen native.
-    return (
-      <>
-        <StatusBar style={isDark ? "light" : "dark"} />
-        <SessionBridge onHydrated={onHydrated} />
-        <View style={{ flex: 1, backgroundColor: colors.background }} />
-      </>
-    );
-  }
-
-  const stackNode = (
+  const innerContent = !fontsReady ? (
+    // Tunggu TTF kustom selesai terdaftar sebelum mount <Stack> pertama kali agar Fabric
+    // menghitung lebar teks dengan metrik font asli, sementara <SessionBridge> tetap mounted
+    // tunggal di atas percabangan (tidak pernah unmount/remount saat font selesai!).
+    <View style={{ flex: 1, backgroundColor: colors.background }} />
+  ) : (
     <>
-      <StatusBar style={isDark ? "light" : "dark"} />
-      <SessionBridge onHydrated={onHydrated} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -224,6 +213,14 @@ function RootNavigator({
       <QuickCheckoutSheetHost />
       <TopupBottomSheetHost />
       <FeedbackHost />
+    </>
+  );
+
+  const stackNode = (
+    <>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <SessionBridge onHydrated={onHydrated} />
+      {innerContent}
     </>
   );
 

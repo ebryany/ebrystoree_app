@@ -2,6 +2,26 @@
 
 ## Belum dirilis
 
+### Aplikasi Android Teras Sosial v1.4.0 (`versionCode 11`): Rebrand Penuh Teras Sosial, Redesain Halaman Masuk & Daftar 3 Tombol Ringkas, & Perbaikan P0 Boot/Cache/Tab
+
+- **Rebrand Identitas Aplikasi Android ke Teras Sosial ([app.json](mobile-app/apps/mobile/app.json), [strings.xml](mobile-app/apps/mobile/android/app/src/main/res/values/strings.xml), [build.gradle](mobile-app/apps/mobile/android/app/build.gradle), [BrandMarks.tsx](mobile-app/apps/mobile/src/components/BrandMarks.tsx), [TerasHeaderAndDrawer.tsx](mobile-app/apps/mobile/src/components/TerasHeaderAndDrawer.tsx), [SiteHeader.tsx](mobile-app/apps/mobile/src/components/SiteHeader.tsx), [SignInGate.tsx](mobile-app/apps/mobile/src/components/SignInGate.tsx), [AppUpdateBanner.tsx](mobile-app/apps/mobile/src/components/AppUpdateBanner.tsx), [home.tsx](mobile-app/apps/mobile/src/app/home.tsx), [(buyer)/teras.tsx](mobile-app/apps/mobile/src/app/%28buyer%29/teras.tsx), [(buyer)/account.tsx](mobile-app/apps/mobile/src/app/%28buyer%29/account.tsx), [(seller)/index.tsx](mobile-app/apps/mobile/src/app/%28seller%29/index.tsx), [settings.tsx](mobile-app/apps/mobile/src/app/settings.tsx), [TerasPostCard.tsx](mobile-app/apps/mobile/src/components/TerasPostCard.tsx), [TopupBottomSheet.tsx](mobile-app/apps/mobile/src/components/TopupBottomSheet.tsx), [api.ts](mobile-app/apps/mobile/src/services/api.ts), [push.ts](mobile-app/apps/mobile/src/services/push.ts), [googleAuth.ts](mobile-app/apps/mobile/src/services/googleAuth.ts))**:
+  - Mengubah nama tampilan aplikasi launcher Android & seluruh header/emblem/notifikasi dalam aplikasi menjadi **Teras Sosial** (`TerasSosialEmblem` + `TerasWordmark`), dengan tetap mempertahankan `applicationId = id.my.ebrystore.mobile` dan keystore produksi `CN=Ebrystore` (`00:F2:CC:FD:...CD:6B:05`) agar pembaruan langsung dari `v1.3.1` serta Google Sign-In tetap kompatibel tanpa uninstall.
+  - Memperlebar slot tengah header (`minWidth: 78`) & menambahkan `allowFontScaling={false}` pada tab/pill untuk mencegah pemotongan teks pada perangkat Android 15 ColorOS, serta melipat `StoreReadinessCard` secara default pada toko aktif.
+- **Redesain Halaman Login & Daftar 3 Tombol Ringkas Tanpa Deskripsi + OTP EbryStore ([login.tsx](mobile-app/apps/mobile/src/app/%28auth%29/login.tsx))**:
+  - Menata ulang autentikasi menjadi alur progresif 3 langkah yang bersih:
+    - Langkah 1 (Pemilihan metode): 3 tombol seragam berbaris tunggal tanpa subteks deskripsi di dalam tombol — mode Masuk: **Login ke Google**, **Login via WhatsApp**, **Login via Email**; mode Daftar: **Daftar dengan Google**, **Daftar via WhatsApp**, **Daftar via Email**.
+    - Langkah 2 (Formulir kanal fokus): formulir ringkas khusus nomor WhatsApp atau email sesuai tombol yang dipilih.
+    - Langkah 3 (Verifikasi): layar 6-digit **Verifikasi OTP EbryStore** (dikirim melalui WhatsApp atau Email) dengan kirim ulang terhitung.
+- **Perbaikan P0 Boot, Cache Persisten, & Lazy Tab Mounting ([_layout.tsx](mobile-app/apps/mobile/src/app/_layout.tsx), [queryCache.ts](mobile-app/apps/mobile/src/services/queryCache.ts), [(buyer)/_layout.tsx](mobile-app/apps/mobile/src/app/%28buyer%29/_layout.tsx), [(seller)/_layout.tsx](mobile-app/apps/mobile/src/app/%28seller%29/_layout.tsx))**:
+  - Memindahkan `<SessionBridge>` ke luar percabangan `fontsReady` agar hanya di-mount satu kali (menghilangkan double-mount session saat startup).
+  - Menambahkan `"catalog-home"` & `"seller-overview"` ke `PERSIST_PREFIXES` cache lokal dan mengaktifkan `lazy: true` (serta `freezeOnBlur: true` pada tab seller) menggunakan token tema `colors`.
+- **Rilis APK Produksi & Sinkronisasi Metadata Web / Mobile API ([mobile-app-release.ts](src/lib/mobile-app-release.ts), [mobile-app-download.tsx](src/components/home/mobile-app-download.tsx), [app.ts](mobile-app/apps/api/src/app.ts), [api.test.ts](mobile-app/apps/api/src/__tests__/api.test.ts))**:
+  - Memperbarui `/v1/app/config` (`latestVersion: "1.4.0"`) dan tautan unduh halaman beranda ke biner bertanda tangan v2+v3 (`CN=Ebrystore`, `PERMISSIONS_CLEAN=True`, `HAS_PROD_API=True`, `HAS_LOOPBACK_3100=False`):
+    - `TerasSosial-v1.4.0-arm64.apk` (`15,94 MB` / `16.718.512` byte, SHA-256 `720600703d56fe2b8d3c96b31cccfe054a4acf53e34f6d86036f3e683fd282fe`)
+    - `TerasSosial-v1.4.0-armeabi-v7a.apk` (`15,27 MB` / `16.011.942` byte, SHA-256 `e039940088639937e4dbfe3a61da9bcba1c40aa9d45ecd71d417519933ce904a`)
+- **Verifikasi lokal & rilis (9 Des 2026)**:
+  - `pnpm -r typecheck`: `0` error (`shared`, `api`, `mobile`); `pnpm -r test`: `39/39` lulus (`shared` 7/7 + `api` 32/32); `pnpm --filter @ebrystore/api build`: lulus; `aapt2` + `apksigner` v2+v3 + audit bundle Hermes APK: lolos penuh; website `npm run typecheck`, `vitest` (`hero.test.tsx`, `e2e-marketplace-rekber-notif-admin.test.ts`, `auth-page.test.tsx`), dan `NITRO_PRESET='node-server' npm run build`: lulus. Status deploy: VPS `43.156.83.235` (APK `/downloads/`, Mobile API `mobile-api-20261209-02`, Web `ebrystore-20261209-03`).
+
 ### Redesain Hero Section Beranda Web & Perbaikan SSR Hydration / Cart Snapshot
 
 - **Redesain Terstruktur Hero Section Beranda ([hero.tsx](src/components/home/hero.tsx), [hero.test.tsx](src/components/home/hero.test.tsx))**:

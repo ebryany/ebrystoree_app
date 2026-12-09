@@ -125,7 +125,7 @@ export function TerasHeaderAndDrawer({
         <View style={styles.sideLeft}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Buka menu Teras"
+            accessibilityLabel="Buka menu Teras Sosial"
             onPress={() => setDrawerOpen(true)}
             style={styles.slotBtn}
           >
@@ -135,7 +135,7 @@ export function TerasHeaderAndDrawer({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Teras"
+          accessibilityLabel="Teras Sosial"
           onPress={onBrandPress}
           disabled={!onBrandPress}
           style={styles.centerBrand}
@@ -234,7 +234,7 @@ export function TerasHeaderAndDrawer({
                       />
                     ) : (
                       <Text style={[styles.avatarInit, { color: monoFg }]}>
-                        {(bootstrap?.user.fullName?.[0] ?? "E").toUpperCase()}
+                        {(bootstrap?.user.fullName?.[0] ?? "T").toUpperCase()}
                       </Text>
                     )}
                   </Pressable>
@@ -282,10 +282,10 @@ export function TerasHeaderAndDrawer({
                 ) : (
                   <View style={{ gap: 10 }}>
                     <Text style={[styles.displayName, { color: monoFg }]}>
-                      Selamat datang di Teras
+                      Selamat datang di Teras Sosial
                     </Text>
                     <Text style={[styles.handle, { color: monoMuted, lineHeight: 19 }]}>
-                      Masuk untuk membagikan utas, berdiskusi, dan berbelanja produk digital & jasa.
+                      Bagikan utas, berdiskusi, dan belanja produk digital serta jasa dalam satu ruang.
                     </Text>
                     <View style={{ flexDirection: "row", gap: 8 }}>
                       <Pressable
@@ -540,7 +540,7 @@ function SocialMenuItem({
 
 const styles = StyleSheet.create({
   header: {
-    height: 52,
+    height: 54,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -548,13 +548,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sideLeft: {
-    minWidth: 88,
+    minWidth: 78,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-start",
   },
   sideRight: {
-    minWidth: 88,
+    minWidth: 78,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",

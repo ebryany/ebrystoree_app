@@ -45,7 +45,7 @@ import { appAlert } from "./FeedbackHost";
  */
 export function SiteHeader({
   logoUrl,
-  brandName = "Ebrystore",
+  brandName = "Teras Sosial",
   variant = "public",
 }: {
   logoUrl?: string | null;
@@ -106,7 +106,7 @@ export function SiteHeader({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Beranda Ebrystore"
+          accessibilityLabel="Beranda Teras Sosial"
           onPress={() => router.push("/home" as never)}
           style={styles.brandBtn}
         >
@@ -360,7 +360,7 @@ export function SiteHeader({
                   <View style={styles.navList}>
                     <DrawerNavItem
                       icon={<TerasMark size={18} color={colors.primary} />}
-                      title="Kembali ke Teras"
+                      title="Kembali ke Teras Sosial"
                       subtitle="Buka lini masa kreator & akun pembeli"
                       onPress={() => go("/(buyer)/teras")}
                     />
@@ -404,7 +404,7 @@ export function SiteHeader({
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.userName, { color: colors.foreground }]} numberOfLines={1}>
-                            {bootstrap?.user.fullName ?? "Akun Ebrystore"}
+                            {bootstrap?.user.fullName ?? "Akun Teras Sosial"}
                           </Text>
                           <Text style={[styles.userEmail, { color: colors.mutedForeground }]} numberOfLines={1}>
                             {bootstrap?.user.email ?? ""}
@@ -490,7 +490,7 @@ export function SiteHeader({
                   <View style={styles.navList}>
                     <DrawerNavItem
                       icon={<TerasMark size={18} color={colors.primary} />}
-                      title="Teras"
+                      title="Teras Sosial"
                       subtitle="Feed kreator, klip, diskusi, & etalase"
                       highlight
                       onPress={() => go("/(buyer)/teras")}

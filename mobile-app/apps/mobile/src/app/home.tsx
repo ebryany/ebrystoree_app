@@ -160,7 +160,7 @@ export default function PublicHomeScreen() {
       <TerasHeaderAndDrawer scrolled={scrolled} onBrandPress={handleBrandPress} />
       <AppUpdateBanner />
 
-      {/* Flush Threads Mode Switcher: Marketplace | Teras Sosial */}
+      {/* Mode Switcher Bersih: Marketplace | Teras Sosial */}
       <View
         style={[
           styles.modeTabsRow,
@@ -210,7 +210,10 @@ export default function PublicHomeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Cari produk, jasa, atau toko"
             onPress={() => router.push("/modals/omni-search")}
-            style={[styles.searchPill, { backgroundColor: colors.surface }]}
+            style={[
+              styles.searchPill,
+              { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
+            ]}
           >
             <Search size={17} color={colors.mutedForeground} strokeWidth={2} />
             <Text
@@ -636,7 +639,7 @@ export default function PublicHomeScreen() {
             <Text style={[styles.sellerStripTitle, { color: colors.foreground }]}>
               {hasActiveStore
                 ? `Kelola ${bootstrap?.store?.name ?? "Toko Saya"}`
-                : "Buka Toko Seller di Ebrystore"}
+                : "Buka Toko di Teras Sosial"}
             </Text>
             <Text style={[styles.sellerStripSub, { color: colors.mutedForeground }]}>
               {hasActiveStore

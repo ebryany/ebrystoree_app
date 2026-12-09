@@ -14,6 +14,7 @@ const MAX_AGE_MS = 1000 * 60 * 60 * 12; // 12 jam
  * Data sensitif privat (kode lisensi, detail chat, bukti pembayaran) tidak pernah di-cache ke disk.
  */
 const PERSIST_PREFIXES = new Set([
+  "catalog-home",
   "teras-feed",
   "teras-notes",
   "catalog-products",
@@ -23,6 +24,7 @@ const PERSIST_PREFIXES = new Set([
   "home-stores",
   "bootstrap",
   "buyer-orders",
+  "seller-overview",
 ]);
 
 type StoredEnvelope = {

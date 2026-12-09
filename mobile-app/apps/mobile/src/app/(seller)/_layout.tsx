@@ -14,12 +14,12 @@ import { useSessionStore } from "../../store/sessionStore";
  *   membungkus ikon + label, tanpa garis kaku di atas bilah.
  */
 function SellerBottomNav({ activeRouteName }: { activeRouteName: string }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const unreadSellerChats = useSessionStore((s) => s.bootstrap?.badges.unreadSellerChats ?? 0);
   const pendingSellerOrders = useSessionStore((s) => s.bootstrap?.badges.pendingSellerOrders ?? 0);
 
-  const activePillBg = isDark ? "rgba(115, 209, 202, 0.14)" : "rgba(0, 63, 66, 0.09)";
+  const activePillBg = colors.surfaceSelected;
 
   const items = [
     {
@@ -133,6 +133,8 @@ export default function SellerTabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        lazy: true,
+        freezeOnBlur: true,
       }}
       tabBar={({ state }) => {
         const current = state.routes[state.index]?.name ?? "index";
