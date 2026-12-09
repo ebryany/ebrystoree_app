@@ -221,7 +221,11 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     // Center feed: desktop Search + Buat Kiriman bar, Stories/Notes card, inline quick composer, modular elevated cards
     expect(feedSrc).toContain('layoutId="teras-active-tab-line"');
     expect(feedSrc).toContain('layoutId="teras-desktop-tab-pill"');
+    expect(feedSrc).toContain("teras-tab-pill");
     expect(feedSrc).toContain("bg-primary");
+    const stylesSrc = readFileSync("src/styles.css", "utf8");
+    expect(stylesSrc).toContain('.teras-tab-pill[aria-selected="true"]');
+    expect(stylesSrc).toContain("color: var(--color-primary-foreground);");
     expect(feedSrc).toContain("terasHeaderHidden");
     expect(feedSrc).toContain("Buat Kiriman");
     expect(feedSrc).toContain('variant="card"');

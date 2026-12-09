@@ -1957,8 +1957,12 @@ dialog.teras-sheet-dialog[open]::backdrop {
   position: relative;
 }
 
-.teras-tab-btn[aria-selected="true"] {
+.teras-tab-btn:not(.teras-tab-pill)[aria-selected="true"] {
   color: var(--color-foreground);
+}
+
+.teras-tab-pill[aria-selected="true"] {
+  color: var(--color-primary-foreground);
 }
 
 .teras-tab-btn[aria-selected="true"]::after {
@@ -1969,8 +1973,9 @@ dialog.teras-sheet-dialog[open]::backdrop {
   border-radius: 9999px 9999px 0 0;
 }
 
-/* When spring layoutId underline is rendered inside Teras tabs, keep a single indicator */
-.teras-tab-btn--motion[aria-selected="true"]::after {
+/* When spring layoutId pill/underline is rendered inside Teras tabs, keep a single indicator */
+.teras-tab-btn--motion[aria-selected="true"]::after,
+.teras-tab-pill[aria-selected="true"]::after {
   display: none;
 }
 
@@ -1980,13 +1985,18 @@ dialog.teras-sheet-dialog[open]::backdrop {
     box-shadow: none;
   }
 
-  .teras-tab-btn[aria-selected="true"]::after {
+  .teras-tab-btn:not(.teras-tab-pill)[aria-selected="true"]::after {
     border-block-end: 2.5px solid Highlight;
   }
 
-  .teras-tab-btn--motion[aria-selected="true"]::after {
+  .teras-tab-btn--motion:not(.teras-tab-pill)[aria-selected="true"]::after {
     display: block;
     border-block-end: 2.5px solid Highlight;
+  }
+
+  .teras-tab-pill[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 

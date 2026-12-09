@@ -15,6 +15,8 @@
   - Sticky pill category bar `scroll-snap`, kartu postingan berjarak lega dengan anti-overflow, serta **Floating Capsule Bottom Dock** baru (5 slot berlabel: *Teras*, *Jelajah*, tombol `+` ink-teal pusat, *Chat*, *Profil* ber-avatar mini) dengan safe-area inset & `scroll-padding-bottom` WCAG 2.4.11.
 - **Kontrak Pengujian ([teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
   - Memperbarui kontrak tata letak Teras ke arsitektur 3-kolom & mobile capsule dock baru sambil tetap menjaga seluruh invariant anti-slop, nol em-dash, anti-overflow mobile, dan baseline E2E.
+- **Perbaikan Kontras Tab Pil Aktif ([styles.css](src/styles.css), [threads-feed.tsx](src/components/threads/threads-feed.tsx))**:
+  - Memisahkan gaya `.teras-tab-pill[aria-selected="true"]` (`color: var(--color-primary-foreground)`) dari `.teras-tab-btn:not(.teras-tab-pill)[aria-selected="true"]` agar aturan CSS unlayered lama tidak menimpa warna teks putih di atas pil aktif `bg-primary`.
 
 ### Redesain Apple-Style AI SaaS Dashboard (`/as/ai`) & Integrasi AI Agent di Scale Produk (`/as/scale/ai-advisor`) serta Security SOC (`/as/see/securityserv/ai-analyst`)
 

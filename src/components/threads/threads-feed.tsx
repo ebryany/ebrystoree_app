@@ -895,7 +895,7 @@ export function ThreadsFeedView() {
                         } as ScrollIntoViewOptions);
                       }}
                       className={cn(
-                        "teras-tab-btn teras-tab-btn--motion ios-press relative inline-flex min-h-9 shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "teras-tab-btn teras-tab-btn--motion teras-tab-pill ios-press relative inline-flex min-h-9 shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected
                           ? "font-semibold text-primary-foreground"
                           : "bg-surface/85 font-medium text-muted-foreground hover:text-foreground",
@@ -1113,7 +1113,7 @@ export function ThreadsFeedView() {
                         } as ScrollIntoViewOptions);
                       }}
                       className={cn(
-                        "teras-tab-btn teras-tab-btn--motion ios-press relative inline-flex h-8 shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "teras-tab-btn teras-tab-btn--motion teras-tab-pill ios-press relative inline-flex h-8 shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected
                           ? "font-semibold text-primary-foreground"
                           : "font-medium text-muted-foreground hover:text-foreground",
