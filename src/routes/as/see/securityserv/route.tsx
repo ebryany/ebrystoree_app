@@ -42,6 +42,7 @@ import {
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
 import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
+import { getPublicWebsiteHref } from "@/lib/portal-domains";
 import { SocCommandPalette } from "@/components/security-soc/soc-ui";
 import { PortalSwitchSpinner, usePortalSwitch } from "@/components/security/portal-switcher";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
@@ -595,7 +596,7 @@ function SecuritySocLayout() {
                       <p className="px-1 text-[10.5px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
                         Pindah Portal
                       </p>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
                           disabled={switchingTo === "admin"}
@@ -606,6 +607,17 @@ function SecuritySocLayout() {
                           className="soc-focus-ring flex min-h-11 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent/60 px-2 text-[11px] font-medium text-sidebar-foreground hover:bg-sidebar-accent"
                         >
                           Admin
+                        </button>
+                        <button
+                          type="button"
+                          disabled={switchingTo === "ai"}
+                          onClick={() => {
+                            setMobileOpen(false);
+                            void switchPortal("ai", "/as/ai");
+                          }}
+                          className="soc-focus-ring flex min-h-11 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent/60 px-2 text-[11px] font-medium text-sidebar-foreground hover:bg-sidebar-accent"
+                        >
+                          AI System
                         </button>
                         <button
                           type="button"
@@ -768,6 +780,20 @@ function SecuritySocLayout() {
                       </div>
                     </DropdownMenuItem>
                     <DropdownMenuItem
+                      disabled={switchingTo === "ai"}
+                      onSelect={() => void switchPortal("ai", "/as/ai")}
+                      className="min-h-10 cursor-pointer gap-2.5"
+                    >
+                      <PortalSwitchSpinner
+                        active={switchingTo === "ai"}
+                        fallback={<ExternalLink className="size-3.5 text-muted-foreground" />}
+                      />
+                      <div>
+                        <p className="text-xs font-semibold">AI System</p>
+                        <p className="text-[11px] text-muted-foreground">Control plane Web &amp; Mobile</p>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       disabled={switchingTo === "studio"}
                       onSelect={() => void switchPortal("studio", "/see/studio")}
                       className="min-h-10 cursor-pointer gap-2.5"
@@ -783,7 +809,7 @@ function SecuritySocLayout() {
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild className="min-h-10 cursor-pointer gap-2.5">
-                      <a href="/" target="_blank" rel="noopener noreferrer">
+                      <a href={getPublicWebsiteHref("/")} target="_blank" rel="noopener noreferrer">
                         <Globe className="size-3.5 text-muted-foreground" aria-hidden="true" />
                         <span className="text-xs font-medium">Buka Storefront Publik</span>
                       </a>

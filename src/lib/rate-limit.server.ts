@@ -70,6 +70,15 @@ const DEFAULT_POLICIES = {
   "wa.resend": { limit: 20, windowSeconds: 300 },
   "admin.ai.test": { limit: 10, windowSeconds: 300 },
   "admin.ai.image_generate": { limit: 40, windowSeconds: 3600 },
+  "admin.ai.config_write": { limit: 20, windowSeconds: 300 },
+  "admin.ai.list_missing": { limit: 30, windowSeconds: 300 },
+  "admin.ai.knowledge_sync": { limit: 10, windowSeconds: 300 },
+  "ai.guest.ip": { limit: 5, windowSeconds: 600 },
+  "ai.buyer.turn": { limit: 15, windowSeconds: 300 },
+  "ai.seller.turn": { limit: 25, windowSeconds: 300 },
+  "ai.admin.turn": { limit: 40, windowSeconds: 300 },
+  "ai.session.create": { limit: 10, windowSeconds: 3600 },
+  "ai.proposal.create": { limit: 20, windowSeconds: 3600 },
   "admin.testimonial.write": { limit: 60, windowSeconds: 300 },
   "admin.testimonial.upload": { limit: 25, windowSeconds: 300 },
 } as const;
@@ -108,10 +117,23 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "wa.resend",
   "admin.ai.test",
   "admin.ai.image_generate",
+  "admin.ai.config_write",
+  "admin.ai.list_missing",
+  "admin.ai.knowledge_sync",
+  "ai.guest.ip",
+  "ai.buyer.turn",
+  "ai.seller.turn",
+  "ai.admin.turn",
+  "ai.session.create",
+  "ai.proposal.create",
   "admin.testimonial.upload",
   "push.web_test",
   "social.tip",
 ]);
+
+export function getFailClosedRateLimitBuckets(): RateLimitBucket[] {
+  return Array.from(FAIL_CLOSED_BUCKETS);
+}
 
 export type RateLimitResult = {
   ok: false;

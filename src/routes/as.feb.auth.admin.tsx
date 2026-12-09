@@ -40,8 +40,15 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/as/feb/auth/admin")({
-  validateSearch: (s: Record<string, unknown>): { portal?: "admin" | "security" | "scale" } => ({
-    portal: s["portal"] === "security" ? "security" : s["portal"] === "scale" ? "scale" : undefined,
+  validateSearch: (s: Record<string, unknown>): { portal?: "admin" | "security" | "scale" | "ai" } => ({
+    portal:
+      s["portal"] === "security"
+        ? "security"
+        : s["portal"] === "scale"
+          ? "scale"
+          : s["portal"] === "ai"
+            ? "ai"
+            : undefined,
   }),
   head: () => ({
     meta: [
@@ -76,12 +83,14 @@ function AdminPortalLoginPage() {
 
   const hostKind =
     typeof window !== "undefined" ? portalKindFromHost(window.location.hostname) : null;
-  const resolvedTargetPortal: "admin" | "security" | "scale" =
-    search.portal === "scale" || hostKind === "scale"
-      ? "scale"
-      : search.portal === "security" || hostKind === "security"
-        ? "security"
-        : "admin";
+  const resolvedTargetPortal: "admin" | "security" | "scale" | "ai" =
+    search.portal === "ai" || hostKind === "ai"
+      ? "ai"
+      : search.portal === "scale" || hostKind === "scale"
+        ? "scale"
+        : search.portal === "security" || hostKind === "security"
+          ? "security"
+          : "admin";
 
   const { data: config } = useQuery({
     queryKey: ["admin-portal-config"],
@@ -232,7 +241,7 @@ function AdminPortalLoginPage() {
     accessToken: string,
     refreshToken: string,
     handoffUrl?: string | null,
-    targetPortal: "admin" | "studio" | "security" | "scale" = resolvedTargetPortal,
+    targetPortal: "admin" | "studio" | "security" | "scale" | "ai" = resolvedTargetPortal,
   ) {
     if (handoffUrl && isTrustedPortalHandoffUrl(handoffUrl)) {
       toast.success("Autentikasi admin berhasil. Mengarahkan ke subdomain portal...");

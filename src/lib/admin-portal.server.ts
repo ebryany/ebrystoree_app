@@ -224,7 +224,11 @@ export function isAdminPortalAccount(access: {
   isSuperAdmin: boolean;
   permissions: string[];
 }): boolean {
-  return access.isSuperAdmin || access.permissions.includes("admin.dashboard.view");
+  return (
+    access.isSuperAdmin ||
+    access.permissions.includes("admin.dashboard.view") ||
+    access.permissions.includes("ai.dashboard.view")
+  );
 }
 
 /** Cegah `/auth` atau `/auth/callback` mengarahkan pengguna ke rute admin atau portal rahasia. */
@@ -235,9 +239,9 @@ export function sanitizeUserNextPath(path: string | undefined): string | undefin
     normalized === "/admin" ||
     normalized.startsWith("/admin/") ||
     normalized.startsWith("/admin?") ||
-    normalized === "/as/feb/auth/admin" ||
-    normalized.startsWith("/as/feb/auth/admin/") ||
-    normalized.startsWith("/as/feb/auth/admin?") ||
+    normalized === "/as" ||
+    normalized.startsWith("/as/") ||
+    normalized.startsWith("/as?") ||
     normalized === "/see" ||
     normalized.startsWith("/see/") ||
     normalized.startsWith("/see?")

@@ -160,6 +160,7 @@ export const reportUnauthorizedRouteAccess = createServerFn({ method: "POST" })
           "social_admin",
           "security_soc",
           "scale_portal",
+          "ai_portal",
           "operator",
           "seller",
         ]),
@@ -185,7 +186,23 @@ export const reportUnauthorizedRouteAccess = createServerFn({ method: "POST" })
       .eq("id", ctx.userId)
       .maybeSingle();
 
-    const isAdminArea = data.area === "admin" || data.area === "see" || data.area === "social_admin";
+    const isAdminArea =
+      data.area === "admin" ||
+      data.area === "see" ||
+      data.area === "social_admin" ||
+      data.area === "security_soc" ||
+      data.area === "scale_portal" ||
+      data.area === "ai_portal";
+    const routeTemplate =
+      data.area === "social_admin"
+        ? "/see/as/socialadmin/*"
+        : data.area === "security_soc"
+          ? "/as/see/securityserv/*"
+          : data.area === "scale_portal"
+            ? "/as/scale/*"
+            : data.area === "ai_portal"
+              ? "/as/ai/*"
+              : `/${data.area}/*`;
     const result = await recordSecurityEvent({
       eventType: isAdminArea ? "forbidden_admin_access" : "forbidden_role_access",
       severity: isAdminArea ? "HIGH" : "MEDIUM",
@@ -195,8 +212,7 @@ export const reportUnauthorizedRouteAccess = createServerFn({ method: "POST" })
       actorEmail: (profile?.email as string | null) ?? null,
       httpMethod: "GET",
       endpoint: cleanRoute,
-      routeTemplate:
-        data.area === "social_admin" ? "/see/as/socialadmin/*" : `/${data.area}/*`,
+      routeTemplate,
       actionName: "route.guard.denied",
       statusCode: 403,
       reasonCode: "SENSITIVE_ROUTE_DENIED",

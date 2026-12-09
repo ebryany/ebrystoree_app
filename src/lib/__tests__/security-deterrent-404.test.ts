@@ -261,6 +261,7 @@ describe("Friendly anti-hack 404 page aligned with Home navbar & footer", () => 
       "src/routes/_authenticated/operator.tsx",
       "src/routes/as/see/securityserv/route.tsx",
       "src/routes/as/scale/route.tsx",
+      "src/routes/as/ai/route.tsx",
       "src/routes/see/as/socialadmin/route.tsx",
       "src/routes/see/_dashboard/route.tsx",
       "src/routes/as.portal-handoff.tsx",

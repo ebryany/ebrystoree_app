@@ -240,17 +240,23 @@ function RootComponent() {
   }, [router, queryClient]);
 
   const isDeterrentPath = isSecurityDeterrentPath(pathname);
+  const lowerPath = pathname.toLowerCase();
+  const isInternalPortalAnalyticsSkip =
+    lowerPath === "/admin" ||
+    lowerPath.startsWith("/admin/") ||
+    lowerPath === "/as" ||
+    lowerPath.startsWith("/as/") ||
+    lowerPath === "/see" ||
+    lowerPath.startsWith("/see/");
 
-  // Analitik: catat satu page_view per perpindahan halaman. Dijalankan di root
-  // supaya berlaku untuk semua halaman tanpa menambah kode di setiap route.
-  // Halaman yang punya makna khusus (produk, jasa, artikel, checkout) mengirim
-  // event tambahan sendiri dari komponennya.
+  // Analitik: catat satu page_view per perpindahan halaman publik/pelanggan.
+  // Path portal internal dikecualikan agar tidak pernah terkirim ke endpoint analitik publik.
   useEffect(() => {
-    if (isDeterrentPath) return;
+    if (isDeterrentPath || isInternalPortalAnalyticsSkip) return;
     void import("@/lib/analytics-track").then(({ trackEvent }) =>
       trackEvent("page_view", pathname),
     );
-  }, [pathname, isDeterrentPath]);
+  }, [pathname, isDeterrentPath, isInternalPortalAnalyticsSkip]);
 
   const settingsValues = ((settings as any)?.values ?? {}) as Record<string, any>;
   const customAccent =

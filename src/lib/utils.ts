@@ -137,8 +137,8 @@ export function safeUserNextPath(value: unknown): string | null {
     if (
       candidate === "/admin" ||
       candidate.startsWith("/admin/") ||
-      candidate === "/as/feb/auth/admin" ||
-      candidate.startsWith("/as/feb/auth/admin/") ||
+      candidate === "/as" ||
+      candidate.startsWith("/as/") ||
       candidate === "/see" ||
       candidate.startsWith("/see/")
     ) {

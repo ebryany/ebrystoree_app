@@ -112,6 +112,8 @@ export const saveAiImageConfig = createServerFn({ method: "POST" })
     if (!(await hasPerm(ctx, "settings.manage"))) {
       return { ok: false as const, error: "Anda tidak memiliki izin mengubah pengaturan AI." };
     }
+    const limited = await enforceRateLimit(ctx.userId, "admin.ai.config_write");
+    if (limited) return { ok: false as const, error: limited.error };
 
     const ai = await import("./ai-product-image.server");
     const baseUrl = ai.normalizeAiImageBaseUrl(data.baseUrl);
@@ -322,6 +324,8 @@ export const listMissingProductImages = createServerFn({ method: "GET" })
       if (!(await hasPerm(ctx, "products.update"))) {
         return { ok: false as const, error: "Anda tidak memiliki izin mengubah produk.", items: [] as MissingProductImageItem[] };
       }
+      const limited = await enforceRateLimit(ctx.userId, "admin.ai.list_missing");
+      if (limited) return { ok: false as const, error: limited.error, items: [] as MissingProductImageItem[] };
       const { data: rows, error } = await (supabaseAdmin as any)
         .from("digital_products")
         .select("id, name, slug, price, discount_price, status, thumbnail_url, categories(name)")
@@ -346,6 +350,8 @@ export const listMissingProductImages = createServerFn({ method: "GET" })
     if (!(await hasPerm(ctx, "settings.manage")) || !(await hasPerm(ctx, "payments.verify"))) {
       return { ok: false as const, error: "Anda tidak memiliki izin mengelola katalog reseller.", items: [] as MissingProductImageItem[] };
     }
+    const limitedReseller = await enforceRateLimit(ctx.userId, "admin.ai.list_missing");
+    if (limitedReseller) return { ok: false as const, error: limitedReseller.error, items: [] as MissingProductImageItem[] };
     const { data: rawState, error: stateErr } = await supabaseAdmin.rpc("lhie_reseller_admin_state", {
       _actor_id: ctx.userId,
     });
@@ -392,9 +398,6 @@ export const generateAndApplyProductImage = createServerFn({ method: "POST" })
   .validator((input: unknown) => generateAndApplySchema.parse(input))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
-    const limited = await enforceRateLimit(ctx.userId, "admin.ai.image_generate");
-    if (limited) return { ok: false as const, error: limited.error };
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const ai = await import("./ai-product-image.server");
 
@@ -402,6 +405,8 @@ export const generateAndApplyProductImage = createServerFn({ method: "POST" })
       if (!(await hasPerm(ctx, "products.update"))) {
         return { ok: false as const, error: "Anda tidak memiliki izin mengubah produk." };
       }
+      const limited = await enforceRateLimit(ctx.userId, "admin.ai.image_generate");
+      if (limited) return { ok: false as const, error: limited.error };
       const { data: prod, error: prodErr } = await (supabaseAdmin as any)
         .from("digital_products")
         .select("id, name, slug, short_description, description, price, discount_price, categories(name)")
@@ -465,6 +470,8 @@ export const generateAndApplyProductImage = createServerFn({ method: "POST" })
     if (!(await hasPerm(ctx, "settings.manage")) || !(await hasPerm(ctx, "payments.verify"))) {
       return { ok: false as const, error: "Anda tidak memiliki izin mengelola katalog reseller." };
     }
+    const limitedReseller = await enforceRateLimit(ctx.userId, "admin.ai.image_generate");
+    if (limitedReseller) return { ok: false as const, error: limitedReseller.error };
     const { data: rawState, error: stateErr } = await supabaseAdmin.rpc("lhie_reseller_admin_state", {
       _actor_id: ctx.userId,
     });

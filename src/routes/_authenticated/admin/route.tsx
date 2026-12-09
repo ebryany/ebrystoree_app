@@ -650,6 +650,19 @@ function AdminLayout() {
                       </DropdownMenuItem>
                     ) : null}
                     {data.isSuperAdmin ||
+                    data.permissions.includes("ai.dashboard.view") ||
+                    data.permissions.includes("ai.agents.manage") ||
+                    data.permissions.includes("ai.budget.manage") ? (
+                      <DropdownMenuItem
+                        className="min-h-10"
+                        disabled={switchingTo === "ai"}
+                        onSelect={() => void switchPortal("ai", "/as/ai")}
+                      >
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                        AI System (aisystem)
+                      </DropdownMenuItem>
+                    ) : null}
+                    {data.isSuperAdmin ||
                     data.permissions.includes("security.events.read") ||
                     data.permissions.includes("security.events.view") ||
                     data.permissions.includes("audit_logs.view") ? (

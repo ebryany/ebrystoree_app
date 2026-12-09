@@ -19,6 +19,9 @@
  * - Mode `reseller` bersifat white-label: tidak pernah menyertakan kata supplier (`lhie`)
  *   dan tidak menanam nominal harga tetap pada gambar karena tiap reseller bebas mengatur harga.
  */
+import { lookup } from "node:dns/promises";
+import net from "node:net";
+import { isPrivateOrReservedIp, type DnsResolver } from "./promo-security.server";
 import { clearServerCache, getOrLoad } from "./server-cache.server";
 
 export const AI_IMAGE_DEFAULT_BASE_URL = "https://router.ebrystore.my.id/v1";
@@ -80,13 +83,79 @@ export type GenerateProductImageResult =
 const CONFIG_CACHE_NS = "ai-image-cfg";
 const CONFIG_TTL_MS = 20_000;
 const GENERATE_TIMEOUT_MS = 75_000;
+const TOTAL_GENERATE_DEADLINE_MS = 85_000;
 const TEST_TIMEOUT_MS = 12_000;
 const MAX_RAW_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 3 * 1024 * 1024;
 
 const PRIVATE_HOST_RE =
-  /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|::1|\[::1\]|172\.(1[6-9]|2\d|3[01])\.)/i;
+  /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1|\[::1\]|172\.(1[6-9]|2\d|3[01])\.|\[?f[cd][0-9a-f]{2}:|\[?fe[89ab][0-9a-f]:|\[?::ffff:)/i;
 const MODEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{1,100}$/;
+
+const defaultAiDnsResolver: DnsResolver = async (hostname) => {
+  const results = await lookup(hostname, { all: true });
+  return results.map((r) => ({ address: r.address }));
+};
+
+function isSafeHttpsPublicUrlObject(u: URL): boolean {
+  if (u.protocol !== "https:") return false;
+  if (u.username || u.password) return false;
+  if (u.port && u.port !== "443") return false;
+  const host = u.hostname.toLowerCase();
+  const bareHost = host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+  if (
+    !bareHost ||
+    net.isIP(bareHost) !== 0 ||
+    PRIVATE_HOST_RE.test(host) ||
+    bareHost === "localhost" ||
+    bareHost.endsWith(".local") ||
+    bareHost.endsWith(".internal") ||
+    bareHost.endsWith(".localhost") ||
+    /^\d+$/.test(bareHost)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Validasi anti-SSRF lengkap sebelum outbound HTTP (HTTPS port 443, tolak host/IP privat,
+ * serta resolusi DNS nyata + blokir IP privat/reserved termasuk IPv6 ULA & CGNAT).
+ */
+export async function verifySafeAiOutboundUrl(
+  rawUrl: string,
+  resolver?: DnsResolver,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return { ok: false, error: "Format URL 9Router/AI tidak valid." };
+  }
+  if (!isSafeHttpsPublicUrlObject(parsed)) {
+    return {
+      ok: false,
+      error: "URL harus HTTPS publik (port 443) tanpa kredensial atau host privat.",
+    };
+  }
+  const shouldResolveDns = Boolean(resolver) || !process.env.VITEST;
+  if (shouldResolveDns) {
+    const resolveFn = resolver ?? defaultAiDnsResolver;
+    const records = await resolveFn(parsed.hostname.toLowerCase()).catch(() => []);
+    if (records.length === 0) {
+      return { ok: false, error: "Gagal memverifikasi alamat DNS tujuan AI." };
+    }
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        return {
+          ok: false,
+          error: "Tujuan URL mengarah ke alamat IP internal yang diblokir.",
+        };
+      }
+    }
+  }
+  return { ok: true, url: `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "") };
+}
 
 export function clearAiImageConfigCache() {
   clearServerCache(CONFIG_CACHE_NS);
@@ -99,17 +168,13 @@ export function maskAiImageKey(apiKey: string): string | null {
   return `${trimmed.slice(0, 6)}••••${trimmed.slice(-4)}`;
 }
 
-/** Validasi ketat Base URL 9Router (wajib HTTPS publik, tanpa kredensial atau host privat). */
+/** Validasi ketat Base URL 9Router (wajib HTTPS publik port 443, tanpa kredensial atau host privat). */
 export function normalizeAiImageBaseUrl(raw: string | null | undefined): string | null {
   const input = (raw ?? "").trim();
   if (!input) return AI_IMAGE_DEFAULT_BASE_URL;
   try {
     const u = new URL(input);
-    if (u.protocol !== "https:") return null;
-    if (u.username || u.password) return null;
-    if (!u.hostname || PRIVATE_HOST_RE.test(u.hostname) || u.hostname.endsWith(".local")) {
-      return null;
-    }
+    if (!isSafeHttpsPublicUrlObject(u)) return null;
     return `${u.origin}${u.pathname}`.replace(/\/+$/, "");
   } catch {
     return null;
@@ -224,7 +289,9 @@ export async function loadAiImageConfig(): Promise<AiImageConfig | null> {
   };
 
   if (process.env.VITEST) return load();
-  return getOrLoad(CONFIG_CACHE_NS, "effective", CONFIG_TTL_MS, load);
+  return getOrLoad(CONFIG_CACHE_NS, "effective", CONFIG_TTL_MS, load, {
+    shouldCache: (val) => val !== null,
+  });
 }
 
 /* ============================== Prompt Template Ebrystore ============================== */
@@ -473,15 +540,43 @@ function isSafeExternalImageUrl(raw: unknown): raw is string {
   if (typeof raw !== "string" || !raw.trim()) return false;
   try {
     const u = new URL(raw.trim());
-    if (u.protocol !== "https:") return false;
-    if (u.username || u.password) return false;
-    if (!u.hostname || PRIVATE_HOST_RE.test(u.hostname) || u.hostname.endsWith(".local")) {
-      return false;
-    }
-    return true;
+    return isSafeHttpsPublicUrlObject(u);
   } catch {
     return false;
   }
+}
+
+async function readResponseBytesBounded(res: Response, maxBytes: number): Promise<Buffer | null> {
+  const declaredLen = Number(res.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+    return null;
+  }
+  const reader = res.body?.getReader();
+  if (!reader) {
+    const arr = await res.arrayBuffer();
+    if (arr.byteLength <= 0 || arr.byteLength > maxBytes) return null;
+    return Buffer.from(arr);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => {});
+    return null;
+  }
+  if (total <= 0) return null;
+  return Buffer.concat(chunks.map((c) => Buffer.from(c.buffer, c.byteOffset, c.byteLength)), total);
 }
 
 async function extractImageBufferFromResponse(payload: any): Promise<Buffer | null> {
@@ -492,11 +587,11 @@ async function extractImageBufferFromResponse(payload: any): Promise<Buffer | nu
     return buf.length > 0 && buf.length <= MAX_RAW_IMAGE_BYTES ? buf : null;
   }
   if (first && isSafeExternalImageUrl(first.url)) {
+    const verified = await verifySafeAiOutboundUrl(first.url);
+    if (!verified.ok) return null;
     const res = await fetchWithTimeout(first.url, { method: "GET" }, 20_000);
     if (!res.ok) return null;
-    const arr = await res.arrayBuffer();
-    if (arr.byteLength <= 0 || arr.byteLength > MAX_RAW_IMAGE_BYTES) return null;
-    return Buffer.from(arr);
+    return readResponseBytesBounded(res, MAX_RAW_IMAGE_BYTES);
   }
   return null;
 }
@@ -508,7 +603,7 @@ async function compressAiImageToWebpBase64(rawBytes: Buffer): Promise<string> {
   const webpBytes = await sharp(rawBytes, { failOn: "error", limitInputPixels: 32_000_000 })
     .rotate()
     .resize({ width: 1440, height: 1440, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 86, effort: 4 })
+    .webp({ quality: 94, effort: 2 })
     .toBuffer();
   return webpBytes.toString("base64");
 }
@@ -522,14 +617,26 @@ export async function testAiRouterConnection(override?: {
   | { ok: false; error: string; httpStatus?: number }
 > {
   const stored = await loadAiImageConfig();
-  const baseUrl = normalizeAiImageBaseUrl(override?.baseUrl) ?? stored?.baseUrl ?? AI_IMAGE_DEFAULT_BASE_URL;
+  const hasExplicitOverrideUrl = typeof override?.baseUrl === "string" && override.baseUrl.trim().length > 0;
+  const normalizedOverride = hasExplicitOverrideUrl ? normalizeAiImageBaseUrl(override?.baseUrl) : null;
+  if (hasExplicitOverrideUrl && !normalizedOverride) {
+    return {
+      ok: false,
+      error: "Base URL 9Router harus berupa alamat HTTPS publik yang valid (port 443).",
+    };
+  }
+  const baseUrl = normalizedOverride ?? stored?.baseUrl ?? AI_IMAGE_DEFAULT_BASE_URL;
+  const verifiedUrl = await verifySafeAiOutboundUrl(baseUrl);
+  if (!verifiedUrl.ok) {
+    return { ok: false, error: verifiedUrl.error };
+  }
   const apiKey = (override?.apiKey?.trim() || stored?.apiKey || "").trim();
   if (!apiKey) {
     return { ok: false, error: "API Key 9Router belum diatur." };
   }
   try {
     const res = await fetchWithTimeout(
-      `${baseUrl}/models`,
+      `${verifiedUrl.url}/models`,
       {
         method: "GET",
         headers: {
@@ -592,21 +699,41 @@ export async function generateEbrystoreProductImage(
     };
   }
 
+  const verifiedBase = await verifySafeAiOutboundUrl(cfg.baseUrl);
+  if (!verifiedBase.ok) {
+    return {
+      ok: false,
+      error: verifiedBase.error,
+      triedModels: [],
+    };
+  }
+
   const prompt = buildEbrystoreProductImagePrompt(input, cfg.customInstructions);
   const triedModels: string[] = [];
   const startedAt = Date.now();
+  const deadlineAt = startedAt + TOTAL_GENERATE_DEADLINE_MS;
   let lastError = "Semua model gambar AI gagal merespons.";
 
   for (const model of cfg.models) {
+    const remainingBeforeModel = deadlineAt - Date.now();
+    if (remainingBeforeModel < 4_000) {
+      lastError = "Batas waktu total pembuatan gambar AI tercapai.";
+      break;
+    }
     triedModels.push(model);
     const sizesToTry: AiImageSize[] =
       cfg.size === "1536x1024" ? ["1536x1024", "1024x1024"] : ["1024x1024"];
 
     for (let sIdx = 0; sIdx < sizesToTry.length; sIdx++) {
       const targetSize = sizesToTry[sIdx];
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs < 3_000) {
+        lastError = "Batas waktu total pembuatan gambar AI tercapai.";
+        break;
+      }
       try {
         const res = await fetchWithTimeout(
-          `${cfg.baseUrl}/images/generations`,
+          `${verifiedBase.url}/images/generations`,
           {
             method: "POST",
             headers: {
@@ -620,7 +747,7 @@ export async function generateEbrystoreProductImage(
               n: 1,
             }),
           },
-          GENERATE_TIMEOUT_MS,
+          Math.min(GENERATE_TIMEOUT_MS, remainingMs),
         );
 
         if (res.status === 401 || res.status === 403) {

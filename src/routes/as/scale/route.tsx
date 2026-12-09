@@ -547,6 +547,14 @@ function ScalePortalLayout() {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       className="min-h-10 rounded-xl"
+                      disabled={switchingTo === "ai"}
+                      onSelect={() => void switchPortal("ai", "/as/ai")}
+                    >
+                      <ExternalLink className="size-4" aria-hidden="true" />
+                      AI System (aisystem)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-10 rounded-xl"
                       disabled={switchingTo === "security"}
                       onSelect={() => void switchPortal("security", "/as/see/securityserv")}
                     >

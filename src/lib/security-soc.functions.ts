@@ -280,31 +280,8 @@ export const getSocRateLimitMonitor = createServerFn({ method: "GET" })
       .sort((a, b) => b.hits - a.hits)
       .slice(0, 80);
 
-    const failClosedBuckets = [
-      "admin.login.ip",
-      "admin.login.account",
-      "user.signup.ip",
-      "password.change",
-      "order.create",
-      "payment.proof",
-      "refund.request",
-      "qris.create",
-      "topup.create",
-      "po.create",
-      "seller.payout",
-      "admin.payout.decision",
-      "admin.payment.decision",
-      "admin.broadcast",
-      "social.tip",
-      "push.web_test",
-      "mcp.upload",
-      "promo.ai.generate",
-      "promo.video.render",
-      "promo.publish",
-      "promo.oauth.connect",
-      "promo.stock.import",
-      "promo.comment.reply",
-    ];
+    const { getFailClosedRateLimitBuckets } = await import("./rate-limit.server");
+    const failClosedBuckets = getFailClosedRateLimitBuckets();
 
     return {
       forbidden: false as const,

@@ -450,6 +450,18 @@ function GrowthLayout() {
                   Admin Cockpit
                 </Button>
               ) : null}
+              {data.adminPortalVerified ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="hidden min-h-11 xl:inline-flex"
+                  disabled={switchingTo === "ai"}
+                  onClick={() => void switchPortal("ai", "/as/ai")}
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  AI System
+                </Button>
+              ) : null}
               {canSwitchSoc ? (
                 <Button
                   type="button"

@@ -373,6 +373,18 @@ export function SocCommandPalette({
             },
           },
           {
+            id: "portal:ai",
+            group: "Pindah Portal",
+            label: "AI System Control Plane",
+            description: "Pindah ke pusat kendali agen AI Web & Aplikasi (/as/ai).",
+            icon: ExternalLink,
+            keywords: ["portal", "ai", "agent", "aisystem", "9router"],
+            run: () => {
+              closeAndReset();
+              onSwitchPortal("ai", "/as/ai");
+            },
+          },
+          {
             id: "portal:studio",
             group: "Pindah Portal",
             label: "Studio Promosi",

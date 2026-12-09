@@ -86,7 +86,7 @@ async function evaluatePortalMfaChallenge(params: {
   accessToken: string;
   refreshToken: string;
   portalScope: "admin" | "see";
-  targetPortal: "admin" | "studio" | "security" | "scale";
+  targetPortal: "admin" | "studio" | "security" | "scale" | "ai";
   endpoint: string;
   actorEmail: string;
 }): Promise<
@@ -199,7 +199,7 @@ async function evaluatePortalMfaChallenge(params: {
 async function maybeMintCrossHostHandoff(params: {
   userId: string;
   portalScope: "admin" | "see";
-  targetPortal: "admin" | "studio" | "security" | "scale";
+  targetPortal: "admin" | "studio" | "security" | "scale" | "ai";
   targetPath?: string;
   accessToken: string;
   refreshToken: string;
@@ -316,7 +316,7 @@ const adminLoginSchema = z.object({
   /** Honeypot anti-bot: wajib kosong untuk pengguna manusia. */
   website: z.string().max(200).optional(),
   turnstileToken: z.string().max(2048).optional(),
-  targetPortal: z.enum(["admin", "security", "scale"]).optional(),
+  targetPortal: z.enum(["admin", "security", "scale", "ai"]).optional(),
 });
 
 export const adminPortalSignIn = createServerFn({ method: "POST" })
@@ -432,12 +432,14 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
     const { host } = await getRequestHostAndUa();
     const { portalKindFromHost } = await import("./portal-domains");
     const hostKind = portalKindFromHost(host);
-    const resolvedTarget: "admin" | "security" | "scale" =
-      data.targetPortal === "scale" || hostKind === "scale"
-        ? "scale"
-        : data.targetPortal === "security" || hostKind === "security"
-          ? "security"
-          : "admin";
+    const resolvedTarget: "admin" | "security" | "scale" | "ai" =
+      data.targetPortal === "ai" || hostKind === "ai"
+        ? "ai"
+        : data.targetPortal === "scale" || hostKind === "scale"
+          ? "scale"
+          : data.targetPortal === "security" || hostKind === "security"
+            ? "security"
+            : "admin";
 
     // Periksa apakah akun admin mengaktifkan Supabase MFA (TOTP 2FA) — wajib fail-closed!
     const mfaOutcome = await evaluatePortalMfaChallenge({
@@ -499,7 +501,7 @@ const adminMfaSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9]{6}$/, "Kode verifikasi harus 6 digit angka."),
-  targetPortal: z.enum(["admin", "studio", "security", "scale"]).optional(),
+  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai"]).optional(),
 });
 
 export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
@@ -602,18 +604,20 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
 
     const { portalKindFromHost } = await import("./portal-domains");
     const hostKind = portalKindFromHost(host);
-    const resolvedTarget: "admin" | "studio" | "security" | "scale" =
+    const resolvedTarget: "admin" | "studio" | "security" | "scale" | "ai" =
       ticket.portalScope === "see"
         ? "studio"
-        : data.targetPortal === "scale" ||
-            ticket.targetPortal === "scale" ||
-            hostKind === "scale"
-          ? "scale"
-          : data.targetPortal === "security" ||
-              ticket.targetPortal === "security" ||
-              hostKind === "security"
-            ? "security"
-            : "admin";
+        : data.targetPortal === "ai" || ticket.targetPortal === "ai" || hostKind === "ai"
+          ? "ai"
+          : data.targetPortal === "scale" ||
+              ticket.targetPortal === "scale" ||
+              hostKind === "scale"
+            ? "scale"
+            : data.targetPortal === "security" ||
+                ticket.targetPortal === "security" ||
+                hostKind === "security"
+              ? "security"
+              : "admin";
     const handoffUrl = await maybeMintCrossHostHandoff({
       userId,
       portalScope: ticket.portalScope,
@@ -1120,7 +1124,7 @@ export const changeMyPassword = createServerFn({ method: "POST" })
 /* --------------------- Cross-Portal Zero-Leak Handoff --------------------- */
 
 const crossPortalHandoffSchema = z.object({
-  targetPortal: z.enum(["admin", "studio", "security", "scale"]),
+  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai"]),
   targetPath: z.string().max(240).optional(),
   refreshToken: z.string().min(5).max(4096),
 });
@@ -1174,6 +1178,23 @@ export const createCrossPortalHandoff = createServerFn({ method: "POST" })
         return {
           ok: false as const,
           error: "Sesi ini tidak memiliki izin membuka Portal Scale Produk.",
+        };
+      }
+    }
+
+    if (data.targetPortal === "ai") {
+      const canAi =
+        portalState.adminVerified &&
+        (access.isSuperAdmin ||
+          access.permissions.includes("ai.dashboard.view") ||
+          access.permissions.includes("ai.agents.manage") ||
+          access.permissions.includes("ai.budget.manage") ||
+          access.permissions.includes("ai.approvals.review") ||
+          access.permissions.includes("ai.knowledge.manage"));
+      if (!canAi) {
+        return {
+          ok: false as const,
+          error: "Sesi ini tidak memiliki izin membuka Portal AI System.",
         };
       }
     }

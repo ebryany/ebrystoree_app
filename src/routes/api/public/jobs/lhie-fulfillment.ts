@@ -4,25 +4,19 @@ export const Route = createFileRoute("/api/public/jobs/lhie-fulfillment")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { timingSafeEqual } = await import("node:crypto");
-        const expected = Buffer.from(process.env["JOBS_CRON_TOKEN"] ?? "");
-        const provided = Buffer.from(
-          request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] ?? "",
-        );
-        if (
-          !expected.length ||
-          provided.length !== expected.length ||
-          !timingSafeEqual(expected, provided)
-        ) {
+        const { authorizeInternalCronRequest } = await import("@/lib/cron-auth.server");
+        if (!authorizeInternalCronRequest(request)) {
           const { recordSecurityEvent } = await import("@/lib/security-event.server");
           await recordSecurityEvent({
-            eventType: "cron_unauthorized_attempt",
+            eventType: "invalid_internal_job_token",
             severity: "HIGH",
-            category: "access_denial",
+            category: "security_violation",
+            ipAddress: request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip"),
+            userAgent: request.headers.get("user-agent"),
             endpoint: "/api/public/jobs/lhie-fulfillment",
             httpMethod: "POST",
             statusCode: 401,
-            reasonCode: "INVALID_CRON_TOKEN",
+            reasonCode: "INVALID_JOBS_TOKEN",
             sourceSystem: "internal_job",
           });
           return Response.json({ error: "Unauthorized" }, { status: 401 });

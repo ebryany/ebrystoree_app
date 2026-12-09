@@ -142,6 +142,8 @@ function isPrivatePortalPath(url: string, requestHost = ""): boolean {
       pathname === "/as/portal-handoff" ||
       pathname === "/as/scale" ||
       pathname.startsWith("/as/scale/") ||
+      pathname === "/as/ai" ||
+      pathname.startsWith("/as/ai/") ||
       pathname === "/as/see/securityserv" ||
       pathname.startsWith("/as/see/securityserv/") ||
       pathname === "/see" ||

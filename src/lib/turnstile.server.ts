@@ -9,6 +9,8 @@
  * - Fail-closed pada error jaringan, HTTP non-2xx, atau JSON tidak valid.
  */
 
+import { PORTAL_HOSTS } from "./portal-domains";
+
 export const DEFAULT_TURNSTILE_SITE_KEY = "0x4AAAAAAGgTiqyJfd0jxmGy";
 
 export type TurnstileAction = "login" | "signup" | "admin_login" | "growth_login";
@@ -49,23 +51,8 @@ export function resolveTurnstileExpectedHostnames(): Set<string> {
       });
     return new Set(parsed);
   }
-  return new Set(
-    isProd
-      ? [
-          "app.ebrystore.my.id",
-          "dash-sysadmin.ebrystore.my.id",
-          "studio-sys.ebrystore.my.id",
-          "syssecurity-system.ebrystore.my.id",
-        ]
-      : [
-          "localhost",
-          "127.0.0.1",
-          "app.ebrystore.my.id",
-          "dash-sysadmin.ebrystore.my.id",
-          "studio-sys.ebrystore.my.id",
-          "syssecurity-system.ebrystore.my.id",
-        ],
-  );
+  const prodHosts = Object.values(PORTAL_HOSTS);
+  return new Set(isProd ? prodHosts : ["localhost", "127.0.0.1", ...prodHosts]);
 }
 
 export async function verifyTurnstileToken(params: {
