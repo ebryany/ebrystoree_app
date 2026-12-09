@@ -135,7 +135,9 @@ const POLICY_OPTIONS: Array<{
 ];
 
 /**
- * Iconic top-of-feed Threads inline prompt ("Apa yang baru?") + 1-tap Reel & Produk shortcuts.
+ * Kartu komposer cepat di atas linimasa (sintesis Referensi 2 & 3 dengan style Ebrystore):
+ * - Desktop (`md+`): kartu elevated dengan input prompt + tombol Posting + baris chip aksi cepat (Foto, Reels, Produk, Cari Jasa).
+ * - Mobile (`< md`): bilah kartu ringkas ramah sentuh dengan akses cepat Posting, Reels, dan Produk.
  */
 export function InlineThreadPrompt({
   me,
@@ -149,9 +151,13 @@ export function InlineThreadPrompt({
   onOpenWithCommerce: () => void;
 }) {
   return (
-    <div className="hidden border-b border-border/65 px-5 py-3 md:block">
-      <div className="flex items-center gap-3">
+    <section
+      aria-label="Buat kiriman baru"
+      className="rounded-2xl border border-border/75 bg-card p-3.5 shadow-[var(--elev-1)] sm:p-4"
+    >
+      <div className="flex items-center gap-2.5 sm:gap-3">
         <AuthorAvatar
+          authorId={me?.id}
           displayName={me?.displayName ?? "Anda"}
           avatarUrl={me?.avatarUrl ?? null}
           size="md"
@@ -159,39 +165,58 @@ export function InlineThreadPrompt({
         <button
           type="button"
           onClick={onOpenCompose}
-          className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-1 text-left text-[14.5px] text-muted-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-center rounded-full border border-border/75 bg-surface/75 px-4 text-left text-[13.5px] text-muted-foreground transition-colors hover:border-border hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[14px]"
         >
-          <span className="truncate">Apa yang baru?</span>
+          <span className="truncate">Apa yang baru? Bagikan karya atau produk...</span>
         </button>
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onOpenReel}
-            aria-label="Buat Video Reels"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
-          >
-            <TerasReelsIcon className="size-[16px]" />
-            <span>Reels</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenWithCommerce}
-            aria-label="Posting dengan produk atau jasa"
-            className="ios-press hidden min-h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
-          >
-            <TerasProductIcon className="size-[16px]" />
-            <span>Produk</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenCompose}
-            className="ios-press ml-1 inline-flex h-9 shrink-0 items-center rounded-full bg-foreground px-4 text-[12.5px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Posting
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenCompose}
+          className="ios-press hidden h-10 shrink-0 items-center rounded-full bg-primary px-4.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+        >
+          Posting
+        </button>
       </div>
-    </div>
+
+      <div className="mt-3 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain border-t border-border/55 pt-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button
+          type="button"
+          onClick={onOpenCompose}
+          aria-label="Unggah foto atau tulis utas"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface/85 px-3 text-[12px] font-semibold text-foreground/85 transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ImagePlus className="size-4 text-primary" aria-hidden="true" />
+          <span>Foto</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenReel}
+          aria-label="Buat Video Reels"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface/85 px-3 text-[12px] font-semibold text-foreground/85 transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <TerasReelsIcon className="size-4 text-primary" />
+          <span>Reels</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenWithCommerce}
+          aria-label="Posting dengan produk atau jasa"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface/85 px-3 text-[12px] font-semibold text-foreground/85 transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <TerasProductIcon className="size-4 text-primary" />
+          <span>Produk &amp; Jasa</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenCompose}
+          aria-label="Buat polling komunitas"
+          className="ios-press hidden min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface/85 px-3 text-[12px] font-semibold text-foreground/85 transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+        >
+          <BarChart3 className="size-4 text-primary" aria-hidden="true" />
+          <span>Polling</span>
+        </button>
+      </div>
+    </section>
   );
 }
 

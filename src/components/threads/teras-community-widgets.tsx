@@ -83,7 +83,7 @@ export function TerasWeeklyHypeSpotlight() {
   return (
     <section
       aria-labelledby="teras-hype-spotlight-heading"
-      className="teras-ios-glass-card overflow-hidden"
+      className="overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
         <h2
@@ -186,8 +186,8 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
       aria-labelledby={compact ? "teras-starter-packs-mobile" : "teras-starter-packs-desktop"}
       className={cn(
         compact
-          ? "min-w-0 max-w-full border-b border-border/50 py-3.5 xl:hidden"
-          : "teras-ios-glass-card overflow-hidden",
+          ? "min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card py-3.5 shadow-[var(--elev-1)] xl:hidden"
+          : "overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]",
       )}
     >
       <div
@@ -222,7 +222,7 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
               key={pack.id}
               className={cn(
                 compact
-                  ? "teras-ios-glass-card flex w-[256px] shrink-0 snap-start flex-col justify-between gap-2.5 p-3.5"
+                  ? "flex w-[256px] shrink-0 snap-start flex-col justify-between gap-2.5 rounded-2xl border border-border/70 bg-surface/55 p-3.5"
                   : "space-y-2.5 px-4 py-3.5",
               )}
             >
@@ -275,7 +275,7 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
                     "ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-65",
                     allFollowed
                       ? "border border-border/80 bg-transparent text-muted-foreground"
-                      : "bg-foreground text-background hover:opacity-90",
+                      : "bg-primary text-primary-foreground hover:opacity-92",
                   )}
                 >
                   {busy ? (

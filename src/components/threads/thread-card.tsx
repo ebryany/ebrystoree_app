@@ -278,21 +278,22 @@ function ThreadMediaStrip({
   onOpenLightbox?: (items: SocialMediaItem[], index: number) => void;
 }) {
   if (!media.length) return null;
+
   if (media.length === 1) {
     const first = media[0];
     return (
-      <div className="relative mt-2.5 inline-block max-w-full overflow-hidden rounded-2xl border border-border/75 bg-surface">
+      <div className="relative mt-2.5 overflow-hidden rounded-2xl border border-border/70 bg-surface">
         <button
           type="button"
           onClick={() => onOpenLightbox?.(media, 0)}
-          className="block max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <img
             src={optimizedMediaUrl(first.url, 800)}
             alt={first.alt || "Foto utas"}
             loading="lazy"
             decoding="async"
-            className="max-h-[440px] w-auto max-w-full object-cover"
+            className="max-h-[460px] w-full object-cover transition-transform duration-200 hover:scale-[1.01] motion-reduce:transition-none"
           />
         </button>
         {hotspots.length > 0 ? (
@@ -302,31 +303,105 @@ function ThreadMediaStrip({
     );
   }
 
-  return (
-    <div className="mt-2.5 flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {media.map((item, idx) => (
-        <div
-          key={`${item.url}-${idx}`}
-          className="relative h-56 w-[224px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border/75 bg-surface sm:h-64 sm:w-[252px]"
-        >
-          <button
-            type="button"
-            onClick={() => onOpenLightbox?.(media, idx)}
-            className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+  if (media.length === 2) {
+    return (
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:gap-2">
+        {media.map((item, idx) => (
+          <div
+            key={`${item.url}-${idx}`}
+            className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-surface"
           >
-            <img
-              src={optimizedMediaUrl(item.url, 640)}
-              alt={item.alt || `Foto ${idx + 1}`}
-              loading="lazy"
-              decoding="async"
-              className="size-full object-cover transition-transform duration-200 hover:scale-[1.02] motion-reduce:transition-none"
-            />
-          </button>
-          {idx === 0 && hotspots.length > 0 ? (
-            <ThreadPhotoHotspotsOverlay hotspots={hotspots} readOnly={readOnly} />
-          ) : null}
-        </div>
-      ))}
+            <button
+              type="button"
+              onClick={() => onOpenLightbox?.(media, idx)}
+              className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <img
+                src={optimizedMediaUrl(item.url, 640)}
+                alt={item.alt || `Foto ${idx + 1}`}
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover transition-transform duration-200 hover:scale-[1.02] motion-reduce:transition-none"
+              />
+            </button>
+            {idx === 0 && hotspots.length > 0 ? (
+              <ThreadPhotoHotspotsOverlay hotspots={hotspots} readOnly={readOnly} />
+            ) : null}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (media.length === 3) {
+    return (
+      <div className="mt-2.5 grid h-[248px] grid-cols-[1.35fr_1fr] grid-rows-2 gap-1.5 sm:h-[312px] sm:gap-2">
+        {media.map((item, idx) => (
+          <div
+            key={`${item.url}-${idx}`}
+            className={cn(
+              "relative overflow-hidden rounded-2xl border border-border/70 bg-surface",
+              idx === 0 && "row-span-2",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => onOpenLightbox?.(media, idx)}
+              className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <img
+                src={optimizedMediaUrl(item.url, idx === 0 ? 800 : 480)}
+                alt={item.alt || `Foto ${idx + 1}`}
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover transition-transform duration-200 hover:scale-[1.02] motion-reduce:transition-none"
+              />
+            </button>
+            {idx === 0 && hotspots.length > 0 ? (
+              <ThreadPhotoHotspotsOverlay hotspots={hotspots} readOnly={readOnly} />
+            ) : null}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const visible = media.slice(0, 4);
+  const extraCount = media.length - 4;
+
+  return (
+    <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:gap-2">
+      {visible.map((item, idx) => {
+        const showOverflowBadge = idx === 3 && extraCount > 0;
+        return (
+          <div
+            key={`${item.url}-${idx}`}
+            className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-surface"
+          >
+            <button
+              type="button"
+              onClick={() => onOpenLightbox?.(media, idx)}
+              className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <img
+                src={optimizedMediaUrl(item.url, 640)}
+                alt={item.alt || `Foto ${idx + 1}`}
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover transition-transform duration-200 hover:scale-[1.02] motion-reduce:transition-none"
+              />
+              {showOverflowBadge ? (
+                <span className="absolute inset-0 grid place-items-center bg-black/55 font-display text-lg font-bold text-white">
+                  +{extraCount}
+                </span>
+              ) : null}
+            </button>
+            {idx === 0 && hotspots.length > 0 ? (
+              <ThreadPhotoHotspotsOverlay hotspots={hotspots} readOnly={readOnly} />
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -545,6 +620,7 @@ export const ThreadCard = memo(function ThreadCard({
   connectBottom = false,
   readOnly = false,
   allowInlineReplies = true,
+  variant = "flat",
 }: {
   post: ThreadPostItem;
   actions: ThreadCardActions;
@@ -555,6 +631,8 @@ export const ThreadCard = memo(function ThreadCard({
   /** Public unauthenticated preview mode (`/t/$id` or `/u/$handle`). */
   readOnly?: boolean;
   allowInlineReplies?: boolean;
+  /** Mode kartu elevated modular di linimasa utama vs flat pada daftar berantai / detail utas. */
+  variant?: "card" | "flat";
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -814,13 +892,17 @@ export const ThreadCard = memo(function ThreadCard({
     post.author.verificationTier && post.author.verificationTier !== "none",
   );
 
+  const isCard = variant === "card" && !connectTop && !connectBottom;
+
   return (
     <article
       aria-label={`Utas dari ${post.author.displayName}`}
       className={cn(
-        "relative min-w-0 max-w-full overflow-x-clip px-4 py-3 transition-colors sm:px-5 sm:py-3.5",
-        !connectBottom && "border-b border-border/45",
-        focal && "bg-white dark:bg-[#0a0a0a]",
+        "relative min-w-0 max-w-full overflow-x-clip transition-colors",
+        isCard
+          ? "rounded-2xl border border-border/75 bg-card p-3.5 shadow-[var(--elev-1)] sm:p-4.5"
+          : cn("px-4 py-3 sm:px-5 sm:py-3.5", !connectBottom && "border-b border-border/45"),
+        focal && "bg-card",
       )}
     >
       {/* Pinned / Official Notice header */}
@@ -898,115 +980,139 @@ export const ThreadCard = memo(function ThreadCard({
 
         {/* Right content column */}
         <div className="min-w-0">
-          {/* Header row bergaya Meta Threads: handle + badge + timestamp rapat di kiri, opsi di kanan */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1">
-              <Link
-                to="/u/$handle"
-                params={{ handle: post.author.handle }}
-                className="truncate rounded-xs text-[14.5px] font-semibold leading-snug tracking-[-0.012em] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {post.author.handle}
-              </Link>
+          {/* Header row: nama + handle + badge + timestamp rapat di kiri, tombol Ikuti & opsi di kanan */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <Link
+                  to="/u/$handle"
+                  params={{ handle: post.author.handle }}
+                  className="truncate rounded-xs font-display text-[14px] font-bold leading-snug tracking-[-0.012em] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {isCard ? post.author.displayName : post.author.handle}
+                </Link>
 
-              {hasVerificationTier ? (
-                <SocialVerificationBadge
-                  tier={post.author.verificationTier}
-                  label={post.author.verificationLabel}
-                  size="xs"
-                />
-              ) : post.author.verifiedStore ? (
-                <BadgeCheck
-                  className="size-3.5 shrink-0 text-primary"
-                  aria-label="Toko terverifikasi"
-                />
-              ) : null}
+                {hasVerificationTier ? (
+                  <SocialVerificationBadge
+                    tier={post.author.verificationTier}
+                    label={post.author.verificationLabel}
+                    size="xs"
+                  />
+                ) : post.author.verifiedStore ? (
+                  <BadgeCheck
+                    className="size-3.5 shrink-0 text-primary"
+                    aria-label="Toko terverifikasi"
+                  />
+                ) : null}
 
-              <Link
-                to={readOnly ? "/t/$id" : "/dashboard/thread/$id"}
-                params={{ id: post.targetPostId }}
-                className="shrink-0 rounded-xs pl-0.5 text-[13.5px] font-normal leading-snug tabular-nums text-muted-foreground/75 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                title={new Date(post.createdAt).toLocaleString("id-ID", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              >
-                {formatRelativeThreadTime(post.createdAt)}
-              </Link>
+                {isCard ? (
+                  <span className="truncate text-[12.5px] font-medium text-muted-foreground">
+                    @{post.author.handle}
+                  </span>
+                ) : null}
+
+                <span aria-hidden="true" className="text-muted-foreground/55">
+                  ·
+                </span>
+
+                <Link
+                  to={readOnly ? "/t/$id" : "/dashboard/thread/$id"}
+                  params={{ id: post.targetPostId }}
+                  className="shrink-0 rounded-xs text-[12.5px] font-normal leading-snug tabular-nums text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  title={new Date(post.createdAt).toLocaleString("id-ID", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                >
+                  {formatRelativeThreadTime(post.createdAt)}
+                </Link>
+              </div>
             </div>
 
-            {!readOnly ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Opsi utas"
-                    className="-my-1.5 -mr-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <MoreHorizontal className="size-[18px]" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
-                  <DropdownMenuItem
-                    className="min-h-10 gap-2.5 rounded-xl"
-                    onSelect={() => actions.onBookmark(post)}
-                  >
-                    <Bookmark className="size-4" />
-                    {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="min-h-10 gap-2.5 rounded-xl"
-                    onSelect={handleShareClick}
-                  >
-                    <Copy className="size-4" /> Bagikan / Kartu PNG
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                    <Link to="/u/$handle" params={{ handle: post.author.handle }}>
-                      <UserCheck className="size-4" /> Profil @{post.author.handle}
-                    </Link>
-                  </DropdownMenuItem>
-                  {post.author.verifiedStore ? (
-                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                      <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
-                        <Store className="size-4" /> Kunjungi toko
-                      </Link>
-                    </DropdownMenuItem>
-                  ) : null}
-                  {!post.author.isSelf ? (
+            <div className="flex shrink-0 items-center gap-1">
+              {isCard && !readOnly && !post.author.isSelf && !post.author.isFollowedByMe ? (
+                <button
+                  type="button"
+                  onClick={() => actions.onFollow(post.author.id)}
+                  className="ios-press hidden h-7 items-center rounded-full border border-border/80 bg-surface/80 px-2.5 text-[11.5px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+                >
+                  Ikuti
+                </button>
+              ) : null}
+
+              {!readOnly ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Opsi utas"
+                      className="-my-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground/80 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <MoreHorizontal className="size-[18px]" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
                     <DropdownMenuItem
                       className="min-h-10 gap-2.5 rounded-xl"
-                      onSelect={() => actions.onFollow(post.author.id)}
+                      onSelect={() => actions.onBookmark(post)}
                     >
-                      {post.author.isFollowedByMe ? (
-                        <>
-                          <UserCheck className="size-4" /> Berhenti mengikuti
-                        </>
-                      ) : (
-                        <>
-                          <UserPlus className="size-4" /> Ikuti @{post.author.handle}
-                        </>
-                      )}
+                      <Bookmark className="size-4" />
+                      {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
                     </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuSeparator />
-                  {post.author.isSelf ? (
                     <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
-                      onSelect={() => setConfirmDeleteOpen(true)}
+                      className="min-h-10 gap-2.5 rounded-xl"
+                      onSelect={handleShareClick}
                     >
-                      <Trash2 className="size-4" /> Hapus utas
+                      <Copy className="size-4" /> Bagikan / Kartu PNG
                     </DropdownMenuItem>
-                  ) : actions.onReport ? (
-                    <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
-                      onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
-                    >
-                      <Flag className="size-4" /> Laporkan utas
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                      <Link to="/u/$handle" params={{ handle: post.author.handle }}>
+                        <UserCheck className="size-4" /> Profil @{post.author.handle}
+                      </Link>
                     </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+                    {post.author.verifiedStore ? (
+                      <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                        <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
+                          <Store className="size-4" /> Kunjungi toko
+                        </Link>
+                      </DropdownMenuItem>
+                    ) : null}
+                    {!post.author.isSelf ? (
+                      <DropdownMenuItem
+                        className="min-h-10 gap-2.5 rounded-xl"
+                        onSelect={() => actions.onFollow(post.author.id)}
+                      >
+                        {post.author.isFollowedByMe ? (
+                          <>
+                            <UserCheck className="size-4" /> Berhenti mengikuti
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="size-4" /> Ikuti @{post.author.handle}
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    {post.author.isSelf ? (
+                      <DropdownMenuItem
+                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                        onSelect={() => setConfirmDeleteOpen(true)}
+                      >
+                        <Trash2 className="size-4" /> Hapus utas
+                      </DropdownMenuItem>
+                    ) : actions.onReport ? (
+                      <DropdownMenuItem
+                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                        onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
+                      >
+                        <Flag className="size-4" /> Laporkan utas
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
           </div>
 
           {/* Baris 2 opsional: mikro byline toko terverifikasi atau pembeli terverifikasi */}

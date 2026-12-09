@@ -193,8 +193,8 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(activeStripSrc).not.toContain("ring-2 ring-primary/45");
   });
 
-  it("enforces Meta Threads-style social-first layout and native solid mobile dock", () => {
-    // Minimalist mobile top bar on Teras with TerasWordmark, asymmetric 2-line SocialMenuIcon, and left social drawer
+  it("enforces modern 3-column desktop social hub & new floating capsule mobile UX", () => {
+    // Modern mobile top bar on Teras with TerasWordmark, SocialMenuIcon, quick search, and left social drawer
     expect(siteHeaderSrc).toContain("socialMobileHeader");
     expect(siteHeaderSrc).toContain("teras-site-header");
     expect(siteHeaderSrc).toContain("<TerasWordmark />");
@@ -204,33 +204,52 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(brandSrc).toContain("export function SocialMenuIcon");
     expect(socialDrawerSrc).toContain("<TerasUtilityStrip />");
     expect(socialDrawerSrc).toContain("ebrystore.theme");
-    // Monochrome spring tab underline, mobile scroll-reactive header, and desktop editorial canvas
+
+    // Desktop 3-column left rail: real 3-stat mini profile + Ebrystore primary active pill + real Followed contacts
+    expect(navRailSrc).toContain("myPostsCount");
+    expect(navRailSrc).toContain("followedContacts");
+    expect(navRailSrc).toContain("Ringkasan profil Anda");
+    expect(navRailSrc).toContain("Kreator dan toko yang diikuti");
+    expect(navRailSrc).toContain("bg-primary shadow-xs");
+
+    // Desktop 3-column right rail: real Messages/Chat Toko panel + MiniChatDock trigger + Suggestions + Saldo
+    expect(rightRailSrc).toContain("listMyInquiries");
+    expect(rightRailSrc).toContain("openMiniChat");
+    expect(rightRailSrc).toContain("Saran untuk Anda");
+    expect(rightRailSrc).toContain("Saldo Ebrystore");
+
+    // Center feed: desktop Search + Buat Kiriman bar, Stories/Notes card, inline quick composer, modular elevated cards
     expect(feedSrc).toContain('layoutId="teras-active-tab-line"');
-    expect(feedSrc).toContain("bg-foreground");
+    expect(feedSrc).toContain('layoutId="teras-desktop-tab-pill"');
+    expect(feedSrc).toContain("bg-primary");
     expect(feedSrc).toContain("terasHeaderHidden");
-    expect(feedSrc).toContain("sm:rounded-t-[24px]");
-    // Feed starts cleanly below tabs without top wallet strip; in-feed suggestions include follow action
+    expect(feedSrc).toContain("Buat Kiriman");
+    expect(feedSrc).toContain('variant="card"');
     expect(feedSrc).not.toContain("<TerasUtilityStrip />");
     expect(feedSrc).toContain("onFollow={(uid) => void handleFollow(uid)}");
-    // No duplicate inline composer on mobile (< md) and clean Meta Threads monochrome composer modal
-    expect(composerSrc).toContain("hidden border-b border-border/65 px-5 py-3 md:block");
-    expect(composerSrc).toContain("Utas baru");
+
+    // Inline quick composer with quick action pills (Foto, Reels, Produk & Jasa, Polling)
     expect(composerSrc).toContain("Apa yang baru?");
+    expect(composerSrc).toContain("Utas baru");
+    expect(composerSrc).toContain("Produk &amp; Jasa");
     expect(composerSrc).not.toContain("<Zap");
     expect(composerSrc).not.toContain("emerald-");
     expect(composerSrc).not.toContain("ManyChat");
-    // In-feed "Saran untuk diikuti" horizontal cards instead of fake Stories bar at top of feed
+
+    // In-feed "Saran untuk diikuti" horizontal cards on < xl
     expect(activeStripSrc).toContain("Saran untuk diikuti");
     expect(activeStripSrc).toContain("teras-avatar-rail");
     expect(activeStripSrc).toContain('size="rail"');
-    // Solid native mobile dock with filled active icons, calm flush `+` tile (no giant FAB), and accurate order badge
+
+    // New floating capsule mobile dock with accessible labels, safe-area padding, primary `+` button, and real badges
     const mobileDockSrc = navRailSrc.slice(navRailSrc.indexOf("export function ThreadsMobileDock"));
     expect(dashboardLayoutSrc).toContain("pendingOrdersCount={pendingOrdersCount}");
     expect(mobileDockSrc).toContain("pendingOrdersCount");
     expect(mobileDockSrc).not.toContain("{unread > 0 ?");
     expect(mobileDockSrc).not.toContain("ios-glass-bar");
     expect(mobileDockSrc).toContain("DockHomeIcon");
-    expect(mobileDockSrc).toContain("h-10 w-12 place-items-center rounded-xl");
+    expect(mobileDockSrc).toContain("teras-mobile-dock");
+    expect(mobileDockSrc).toContain("h-10 w-12 place-items-center rounded-xl bg-primary");
   });
 
   it("keeps every new and updated Teras/Chat/Quick-Checkout/Library UI file free of em dashes", () => {
@@ -282,13 +301,13 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(composerSrc).toContain("Kartu gosok voucher");
     expect(composerSrc).toContain("Slider Sebelum / Sesudah");
 
-    // Paket 2 Polish UI/UX Teras x iOS Glass & Mobile
+    // Paket 2 Polish UI/UX Teras & Mobile
     expect(threadDetailSrc).toContain("teras-ios-glass-bar sticky top-[56px]");
     expect(threadDetailSrc).toContain("handleInlineReplySubmit");
     expect(threadDetailSrc).toContain('aria-label="Memuat detail utas"');
     expect(cardSrc).toContain('aria-label={post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}');
-    expect(rightRailSrc).toContain("teras-ios-glass-card");
-    expect(activeStripSrc).toContain("teras-ios-glass-card");
+    expect(rightRailSrc).toContain("rounded-2xl border border-border/75 bg-card");
+    expect(activeStripSrc).toContain("rounded-2xl border border-border/75 bg-card");
     expect(navRailSrc).toContain("ebry:teras-scroll-top");
     expect(feedSrc).toContain("ebry:teras-scroll-top");
     expect(feedSrc).toContain('aria-label="Topik aktif Teras"');
@@ -359,12 +378,13 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       "utf8",
     );
 
-    // ThreadCard clips horizontal card bleed safely without breaking sticky ancestors, and wraps/compacts action bar on mobile
+    // ThreadCard clips horizontal card bleed safely without breaking sticky ancestors, adapts multi-photo mosaic (2-up, 3-up collage, 2x2), and wraps/compacts action bar on mobile
     expect(cardSrc).toContain("min-w-0 max-w-full overflow-x-clip");
     expect(cardSrc).toContain(
       "-ml-1 mt-1.5 flex max-w-[calc(100%+0.25rem)] flex-wrap items-center gap-x-0.5 gap-y-1",
     );
-    expect(cardSrc).toContain("overscroll-x-contain pb-1 snap-x snap-mandatory");
+    expect(cardSrc).toContain("grid-cols-[1.35fr_1fr] grid-rows-2");
+    expect(cardSrc).toContain("+{extraCount}");
 
     // ThreadHypeButton hides "Hype" label on narrow mobile screens (< sm) when count is 0, matching "Traktir"
     expect(communityWidgetsSrc).toContain('<span className="hidden sm:inline">Hype</span>');

@@ -26,12 +26,13 @@ export function TerasActiveStrip({
   return (
     <section
       aria-label="Saran kreator dan toko untuk diikuti"
-      className="min-w-0 max-w-full border-b border-border/45 py-3.5 xl:hidden"
+      className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card py-3.5 shadow-[var(--elev-1)] xl:hidden"
     >
-      <div className="mb-2.5 flex items-center justify-between px-4 sm:px-5">
-        <h2 className="text-[13px] font-semibold text-muted-foreground">Saran untuk diikuti</h2>
+      <div className="mb-2.5 flex items-center justify-between px-4">
+        <h2 className="font-display text-[13px] font-bold text-foreground">Saran untuk diikuti</h2>
+        <span className="text-[11px] font-medium text-muted-foreground">Kreator &amp; toko</span>
       </div>
-      <div className="teras-avatar-rail flex min-w-0 max-w-full items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-4 pr-8 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="teras-avatar-rail flex min-w-0 max-w-full items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-4 pr-8 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {creators.map((creator) => {
           const label = creator.verifiedStore?.name ?? creator.displayName;
           const hasTier = Boolean(creator.verificationTier && creator.verificationTier !== "none");
@@ -40,12 +41,12 @@ export function TerasActiveStrip({
           return (
             <div
               key={creator.id}
-              className="teras-ios-glass-card flex w-[142px] shrink-0 flex-col items-center px-3 pb-3 pt-3.5 text-center"
+              className="flex w-[144px] shrink-0 snap-start flex-col items-center rounded-2xl border border-border/70 bg-surface/55 px-3 pb-3 pt-3.5 text-center"
             >
               <Link
                 to="/u/$handle"
                 params={{ handle: creator.handle }}
-                className="group flex w-full flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+                className="group flex w-full flex-col items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="relative inline-flex">
                   <AuthorAvatar
@@ -85,10 +86,10 @@ export function TerasActiveStrip({
                     onFollow(creator.id);
                   }}
                   className={cn(
-                    "ios-press mt-2.5 inline-flex h-8 w-full items-center justify-center rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "ios-press mt-2.5 inline-flex h-8 w-full items-center justify-center rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isFollowed
-                      ? "border border-border bg-transparent text-muted-foreground hover:text-foreground"
-                      : "bg-foreground text-background hover:opacity-90",
+                      ? "border border-border bg-card text-muted-foreground hover:text-foreground"
+                      : "bg-primary text-primary-foreground hover:opacity-92",
                   )}
                 >
                   {isFollowed ? "Mengikuti" : "Ikuti"}

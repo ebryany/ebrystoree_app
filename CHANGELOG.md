@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Redesain Teras Sosial Media Web (Desktop 3-Kolom Modern & Pengalaman Mobile Baru)
+
+- **Backend Ringan Profil & Kontak Diikuti ([social-threads.functions.ts](src/lib/social-threads.functions.ts))**:
+  - Memperluas `getSocialBootstrap` secara paralel dengan `myPostsCount` (jumlah kiriman aktif nyata milik pengguna) dan `followedContacts` (hingga 6 akun diikuti nyata) tanpa menambah round-trip ekstra, lengkap dengan fallback aman.
+- **Desktop 3-Kolom Social Hub dalam Style Ebrystore ([dashboard.tsx](src/routes/_authenticated/dashboard.tsx), [threads-nav-rail.tsx](src/components/threads/threads-nav-rail.tsx), [threads-right-rail.tsx](src/components/threads/threads-right-rail.tsx), [threads-feed.tsx](src/components/threads/threads-feed.tsx), [styles.css](src/styles.css))**:
+  - **Kolom Kiri (`ThreadsDesktopRail`)**: Kartu mini profil dengan 3 statistik real (`Kiriman`, `Pengikut`, `Mengikuti`), kartu navigasi dengan pil aktif ink-teal (`bg-primary text-primary-foreground`), kartu daftar akun **Diikuti** lengkap dengan indikator online realtime, serta tautan footer ringkas.
+  - **Kolom Tengah (`ThreadsFeedView`, `TerasNotesStrip`, `InlineThreadPrompt`, `ThreadCard`)**: Baris pencarian kapsul + tombol `+ Buat Kiriman`, kartu **Catatan 24 Jam** (horizontal `scroll-snap` rings dengan komposer inline tanpa pop-up), kartu komposer cepat dengan 4 chip aksi (*Foto*, *Reels*, *Produk & Jasa*, *Polling*), header `Linimasa` + segmented pill switcher (`Untuk Anda`, `Mengikuti`, `Reels`, `Etalase`, `Dicari`), kartu postingan modular elevated (`variant="card"`), dan **Smart Adaptive Multi-Photo Mosaic** (1-up penuh, 2-up sejajar, 3-up kolase asimetris 1 besar + 2 bertumpuk, 4+ grid 2x2 dengan badge `+N`).
+  - **Kolom Kanan (`ThreadsRightRail`)**: Panel **Pesan / Chat Toko** real dari `listMyInquiries` (pencarian lokal, tab `Utama` & `Belum dibaca`, klik membuka floating `MiniChatDock`), **Saran untuk Anda** (kreator & toko + tombol `Ikuti`), kartu **Saldo Ebrystore** + `Top up`, `TerasWeeklyHypeSpotlight`, `TerasStarterPacksPanel`, dan `Topik aktif`.
+- **Pengalaman Mobile Web Baru ([site-header.tsx](src/components/site-header.tsx), [threads-nav-rail.tsx](src/components/threads/threads-nav-rail.tsx), [threads-feed.tsx](src/components/threads/threads-feed.tsx), [teras-active-strip.tsx](src/components/threads/teras-active-strip.tsx), [teras-community-widgets.tsx](src/components/threads/teras-community-widgets.tsx))**:
+  - Top bar mobile ramping ber-scroll-reactive dengan menu drawer, `TerasWordmark`, tombol Cari cepat, dan `NotificationBell` (>= 44px).
+  - Sticky pill category bar `scroll-snap`, kartu postingan berjarak lega dengan anti-overflow, serta **Floating Capsule Bottom Dock** baru (5 slot berlabel: *Teras*, *Jelajah*, tombol `+` ink-teal pusat, *Chat*, *Profil* ber-avatar mini) dengan safe-area inset & `scroll-padding-bottom` WCAG 2.4.11.
+- **Kontrak Pengujian ([teras-superapp-ux.test.ts](src/lib/__tests__/teras-superapp-ux.test.ts))**:
+  - Memperbarui kontrak tata letak Teras ke arsitektur 3-kolom & mobile capsule dock baru sambil tetap menjaga seluruh invariant anti-slop, nol em-dash, anti-overflow mobile, dan baseline E2E.
+
 ### Redesain Apple-Style AI SaaS Dashboard (`/as/ai`) & Integrasi AI Agent di Scale Produk (`/as/scale/ai-advisor`) serta Security SOC (`/as/see/securityserv/ai-analyst`)
 
 - **Redesain Apple-Style AI SaaS Control Plane ([route.tsx](src/routes/as/ai/route.tsx), [index.tsx](src/routes/as/ai/index.tsx), [ai-system.functions.ts](src/lib/ai-system.functions.ts))**:

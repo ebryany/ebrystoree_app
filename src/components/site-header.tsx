@@ -267,54 +267,70 @@ export function SiteHeader({
           floatingDesktop
             ? "border-b border-border/80 bg-card/90 lg:max-w-6xl lg:rounded-2xl lg:border lg:border-border/90 lg:bg-card/88 lg:shadow-[0_14px_38px_-18px_oklch(0.18_0.04_205/20%)] lg:backdrop-blur-xl dark:lg:shadow-[0_16px_40px_-18px_oklch(0_0_0/55%)]"
             : socialMobileHeader
-              ? "bg-white/95 dark:bg-[#0a0a0a]/95 md:border-b md:border-border/80 md:bg-card/90"
+              ? "border-b border-border/60 bg-card/95 md:border-b md:border-border/80 md:bg-card/90"
               : "border-b border-border/80 bg-card/90",
         )}
       >
-        {/* Minimalist Meta Threads / Instagram mobile top bar khusus Teras (< md) */}
+        {/* Top bar mobile modern baru khusus Teras (< md): ramah jempol, ringkas, akses cepat Cari + Notifikasi */}
         {socialMobileHeader ? (
-          <div className="grid h-12 w-full grid-cols-[44px_minmax(0,1fr)_44px] items-center px-2 md:hidden">
-            <Button
-              ref={socialMenuTriggerRef}
-              variant="ghost"
-              size="icon"
-              className="relative min-h-11 min-w-11 rounded-full text-foreground/90 hover:bg-foreground/[0.06] hover:text-foreground"
-              aria-label={
-                mobileMenuBadge
-                  ? `Buka menu Teras, ${mobileMenuBadge} perlu tindakan`
-                  : "Buka menu Teras"
-              }
-              aria-expanded={open}
-              aria-controls={drawerId}
-              onClick={() => handleDrawerOpenChange(!open)}
-            >
-              <SocialMenuIcon />
-              {mobileMenuBadge ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold leading-none text-destructive-foreground ring-2 ring-white dark:ring-[#0a0a0a]"
-                >
-                  {mobileMenuBadge > 9 ? "9+" : mobileMenuBadge}
-                </span>
-              ) : null}
-            </Button>
-
-            <Link
-              to="/dashboard"
-              onClick={() => {
-                if (pathname === "/dashboard" || pathname === "/dashboard/") {
-                  window.scrollTo({ top: 0, behavior: "smooth" });
+          <div className="flex h-13 w-full items-center justify-between gap-2 px-2.5 md:hidden">
+            <div className="flex min-w-0 items-center gap-1">
+              <Button
+                ref={socialMenuTriggerRef}
+                variant="ghost"
+                size="icon"
+                className="relative min-h-11 min-w-11 shrink-0 rounded-full text-foreground/90 hover:bg-surface hover:text-foreground"
+                aria-label={
+                  mobileMenuBadge
+                    ? `Buka menu Teras, ${mobileMenuBadge} perlu tindakan`
+                    : "Buka menu Teras"
                 }
-              }}
-              aria-label="Teras, gulir ke atas"
-              className="mx-auto inline-flex min-h-11 items-center justify-center rounded-full px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <TerasWordmark />
-            </Link>
+                aria-expanded={open}
+                aria-controls={drawerId}
+                onClick={() => handleDrawerOpenChange(!open)}
+              >
+                <SocialMenuIcon />
+                {mobileMenuBadge ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9.5px] font-bold leading-none text-destructive-foreground ring-2 ring-card"
+                  >
+                    {mobileMenuBadge > 9 ? "9+" : mobileMenuBadge}
+                  </span>
+                ) : null}
+              </Button>
 
-            <div className="flex items-center justify-end">
+              <Link
+                to="/dashboard"
+                onClick={() => {
+                  if (pathname === "/dashboard" || pathname === "/dashboard/") {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+                aria-label="Teras, gulir ke atas"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-1.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <TerasWordmark />
+              </Link>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenOmniSearch) {
+                    onOpenOmniSearch();
+                  } else {
+                    setSearchOpen(true);
+                  }
+                }}
+                aria-label="Cari di Teras dan katalog"
+                className="ios-press grid size-11 place-items-center rounded-full text-foreground/85 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Search className="size-[19px]" strokeWidth={2} aria-hidden="true" />
+              </button>
               {user ? (
-                <NotificationBell className="text-foreground/90 hover:bg-foreground/[0.06] hover:text-foreground" />
+                <NotificationBell className="text-foreground/90 hover:bg-surface hover:text-foreground" />
               ) : null}
             </div>
           </div>

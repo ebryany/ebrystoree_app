@@ -95,10 +95,10 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh w-full max-w-full flex-col overflow-x-clip bg-white md:bg-[#fafafa] dark:bg-[#0a0a0a] md:dark:bg-[#050505]">
+    <div className="flex min-h-dvh w-full max-w-full flex-col overflow-x-clip bg-surface/75 dark:bg-background">
       <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
-      {/* Bilah navigasi bergaya iPadOS untuk tablet (md..lg) */}
+      {/* Bilah navigasi ringkas untuk tablet (md..lg) */}
       <div className="ios-glass-bar sticky top-[56px] z-30 hidden border-b border-border/80 md:block lg:hidden">
         <nav
           aria-label="Menu akun"
@@ -110,12 +110,11 @@ function DashboardLayout() {
               to={tab.to}
               activeOptions={{ exact: "exact" in tab }}
               activeProps={{
-                className:
-                  "bg-foreground text-background shadow-xs dark:bg-primary dark:text-primary-foreground",
+                className: "bg-primary text-primary-foreground shadow-xs",
               }}
               inactiveProps={{
                 className:
-                  "bg-transparent text-muted-foreground hover:bg-surface hover:text-foreground",
+                  "bg-transparent text-muted-foreground hover:bg-card hover:text-foreground",
               }}
               className="ios-press inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -125,8 +124,8 @@ function DashboardLayout() {
         </nav>
       </div>
 
-      {/* Unified Desktop Sidebar Rail dengan rangka terkunci 100% identik di semua rute /dashboard/* */}
-      <div className="mx-auto flex w-full min-w-0 max-w-[1340px] flex-1 items-start pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-8 lg:px-7 lg:pt-5">
+      {/* Unified Desktop 3-Column Social Hub Shell untuk seluruh rute /dashboard/* */}
+      <div className="mx-auto flex w-full min-w-0 max-w-[1380px] flex-1 items-start pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-6 lg:px-6 lg:pt-5">
         <ThreadsDesktopRail
           unread={unread}
           unreadOrders={unreadOrders}
@@ -164,7 +163,12 @@ function DashboardLayout() {
       ) : null}
 
       {!isChatThreadMobile ? (
-        <ThreadsMobileDock pendingOrdersCount={pendingOrdersCount} unreadChats={unreadChats} />
+        <ThreadsMobileDock
+          pendingOrdersCount={pendingOrdersCount}
+          unreadChats={unreadChats}
+          userDisplayName={railDisplayName}
+          userAvatarUrl={railAvatarUrl}
+        />
       ) : null}
 
       <QuickCheckoutHost />

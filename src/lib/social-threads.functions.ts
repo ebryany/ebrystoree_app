@@ -1338,6 +1338,8 @@ export const getSocialBootstrap = createServerFn({ method: "GET" })
         return {
           setupRequired: true as const,
           me: null as SocialAuthor | null,
+          myPostsCount: 0,
+          followedContacts: [] as SocialAuthor[],
           trendingTags: [] as TrendingHashtag[],
           suggestedCreators: [] as SuggestedCreator[],
         };
@@ -1345,23 +1347,35 @@ export const getSocialBootstrap = createServerFn({ method: "GET" })
 
       const supabaseAdmin = await getAdminDb();
 
-      const [meMap, recentPostsRes, activeStoresRes, myFollowingRes] = await Promise.all([
-        hydrateAuthors([userId], userId),
-        supabaseAdmin
-          .from("social_posts")
-          .select("hashtags")
-          .is("deleted_at", null)
-          .gte("created_at", new Date(Date.now() - 14 * 86_400_000).toISOString())
-          .limit(250),
-        supabaseAdmin
-          .from("stores")
-          .select("owner_id")
-          .eq("status", "active")
-          .neq("owner_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(12),
-        supabaseAdmin.from("social_follows").select("following_id").eq("follower_id", userId),
-      ]);
+      const [meMap, myPostsCountRes, recentPostsRes, activeStoresRes, myFollowingRes] =
+        await Promise.all([
+          hydrateAuthors([userId], userId),
+          supabaseAdmin
+            .from("social_posts")
+            .select("id", { count: "exact", head: true })
+            .eq("author_id", userId)
+            .is("parent_id", null)
+            .is("deleted_at", null),
+          supabaseAdmin
+            .from("social_posts")
+            .select("hashtags")
+            .is("deleted_at", null)
+            .gte("created_at", new Date(Date.now() - 14 * 86_400_000).toISOString())
+            .limit(250),
+          supabaseAdmin
+            .from("stores")
+            .select("owner_id")
+            .eq("status", "active")
+            .neq("owner_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(12),
+          supabaseAdmin
+            .from("social_follows")
+            .select("following_id")
+            .eq("follower_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(60),
+        ]);
 
       const tagCounts = new Map<string, number>();
       for (const row of (recentPostsRes.data ?? []) as Array<{ hashtags?: string[] }>) {
@@ -1374,9 +1388,11 @@ export const getSocialBootstrap = createServerFn({ method: "GET" })
         .slice(0, 6)
         .map(([tag, count]) => ({ tag, count }));
 
-      const alreadyFollowing = new Set<string>(
-        (myFollowingRes.data ?? []).map((r: any) => r.following_id),
-      );
+      const followingIdsOrdered = ((myFollowingRes.data ?? []) as Array<{ following_id?: string }>)
+        .map((r) => r.following_id)
+        .filter((uid): uid is string => Boolean(uid && uid !== userId));
+      const alreadyFollowing = new Set<string>(followingIdsOrdered);
+      const contactCandidateIds = followingIdsOrdered.slice(0, 6);
 
       const { data: activePosters } = await supabaseAdmin
         .from("social_profiles")
@@ -1394,14 +1410,20 @@ export const getSocialBootstrap = createServerFn({ method: "GET" })
         .filter((uid) => uid && uid !== userId && !alreadyFollowing.has(uid))
         .slice(0, 5);
 
-      const suggestedMap = await hydrateAuthors(candidateIds, userId);
+      const hydrateIds = Array.from(new Set([...candidateIds, ...contactCandidateIds]));
+      const hydratedMap = hydrateIds.length ? await hydrateAuthors(hydrateIds, userId) : new Map();
       const suggestedCreators = candidateIds
-        .map((uid) => suggestedMap.get(uid))
+        .map((uid) => hydratedMap.get(uid))
+        .filter((a): a is SocialAuthor => Boolean(a));
+      const followedContacts = contactCandidateIds
+        .map((uid) => hydratedMap.get(uid))
         .filter((a): a is SocialAuthor => Boolean(a));
 
       return {
         setupRequired: false as const,
         me: meMap.get(userId) ?? null,
+        myPostsCount: Number(myPostsCountRes.count ?? 0),
+        followedContacts,
         trendingTags,
         suggestedCreators,
       };
@@ -1410,6 +1432,8 @@ export const getSocialBootstrap = createServerFn({ method: "GET" })
         return {
           setupRequired: true as const,
           me: null,
+          myPostsCount: 0,
+          followedContacts: [] as SocialAuthor[],
           trendingTags: [],
           suggestedCreators: [],
         };
@@ -1417,6 +1441,8 @@ export const getSocialBootstrap = createServerFn({ method: "GET" })
       return {
         setupRequired: false as const,
         me: null,
+        myPostsCount: 0,
+        followedContacts: [] as SocialAuthor[],
         trendingTags: [],
         suggestedCreators: [],
       };

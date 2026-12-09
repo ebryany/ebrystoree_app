@@ -4,14 +4,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "motion/react";
 import {
+  BadgeCheck,
+  Compass,
   Film,
   Heart,
   MessageSquarePlus,
   Plus,
   Repeat,
-  Search,
   Settings,
   Store,
+  Users,
   Wallet,
 } from "lucide-react";
 
@@ -25,17 +27,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getMyStore } from "@/lib/seller.functions";
 import { getSocialBootstrap } from "@/lib/social-threads.functions";
+import { formatCompactCount } from "@/lib/social-threads.shared";
 import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
+import { SocialVerificationBadge } from "./social-verification-badge";
 import { SocialMenuIcon } from "./teras-brand";
+import { AuthorAvatar } from "./thread-card";
 
 function DockHomeIcon({ active }: { active: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-[23px] shrink-0"
+      className="size-[21px] shrink-0"
       fill={active ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={active ? 1.5 : 1.9}
+      strokeWidth={active ? 1.55 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -49,10 +54,10 @@ function SocialBellIcon({ active }: { active: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-[23px] shrink-0"
+      className="size-[21px] shrink-0"
       fill="none"
       stroke="currentColor"
-      strokeWidth={active ? 1.5 : 1.9}
+      strokeWidth={active ? 1.55 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -74,10 +79,10 @@ function DockChatIcon({ active }: { active: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-[23px] shrink-0"
+      className="size-[21px] shrink-0"
       fill={active ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={active ? 1.5 : 1.9}
+      strokeWidth={active ? 1.55 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -91,7 +96,7 @@ function SocialBagIcon({ active }: { active: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-[23px] shrink-0"
+      className="size-[21px] shrink-0"
       fill="none"
       stroke="currentColor"
       strokeLinecap="round"
@@ -101,7 +106,7 @@ function SocialBagIcon({ active }: { active: boolean }) {
       <path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5" strokeWidth={active ? 2.1 : 1.9} />
       <path
         fill={active ? "currentColor" : "none"}
-        strokeWidth={active ? 1.5 : 1.9}
+        strokeWidth={active ? 1.55 : 1.9}
         d="M5.6 8.5h12.8a1.6 1.6 0 0 1 1.59 1.44l.72 7.2A3 3 0 0 1 17.73 20.5H6.27a3 3 0 0 1-2.98-3.36l.72-7.2A1.6 1.6 0 0 1 5.6 8.5Z"
       />
     </svg>
@@ -112,10 +117,10 @@ function SocialLibraryIcon({ active }: { active: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-[22px] shrink-0"
+      className="size-[20px] shrink-0"
       fill={active ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={active ? 1.25 : 1.9}
+      strokeWidth={active ? 1.3 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -132,7 +137,7 @@ function SocialQuillIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-[18px] shrink-0"
+      className="size-[17px] shrink-0"
       fill="none"
       stroke="currentColor"
       strokeWidth={2.05}
@@ -151,7 +156,7 @@ function DockProfileIcon({ active }: { active: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-6"
+      className="size-[21px]"
       fill={active ? "currentColor" : "none"}
       stroke="currentColor"
       strokeWidth={active ? 1.6 : 1.9}
@@ -169,10 +174,12 @@ function RailProfileAvatar({
   displayName,
   avatarUrl,
   active,
+  size = "sm",
 }: {
   displayName: string;
   avatarUrl: string | null;
   active: boolean;
+  size?: "sm" | "dock";
 }) {
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -187,10 +194,13 @@ function RailProfileAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        "relative z-10 grid size-6 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-bold transition-shadow",
+        "relative z-10 grid shrink-0 place-items-center overflow-hidden rounded-full text-[10.5px] font-bold transition-shadow",
+        size === "dock" ? "size-[22px]" : "size-6",
         active
-          ? "bg-foreground text-background ring-2 ring-foreground ring-offset-2 ring-offset-white dark:ring-offset-[#0a0a0a]"
-          : "bg-foreground/[0.09] text-foreground/85 ring-1 ring-foreground/15 dark:bg-white/[0.12] dark:ring-white/15",
+          ? size === "dock"
+            ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1 ring-offset-card"
+            : "bg-primary-foreground text-primary ring-2 ring-primary-foreground/75"
+          : "bg-surface text-foreground/85 ring-1 ring-border",
       )}
     >
       {safeImg ? (
@@ -211,9 +221,10 @@ function RailProfileAvatar({
 }
 
 /**
- * Navigasi kiri bergaya media sosial modern (Threads / Instagram / X Web) untuk seluruh `/dashboard/*`:
- * - Ikon dual-state (outline saat idle, solid filled saat aktif) + avatar mini pengguna di menu Profil.
- * - `xl+`: label teks rapi + pengelompokan halus Sosial & Belanja; `lg`: rail kompak berbasis ikon.
+ * Kolom kiri Desktop Teras Sosial 3-kolom modern (sintesis referensi + style Ebrystore):
+ * - Kartu Mini Profil dengan 3 statistik real (Kiriman, Pengikut, Mengikuti).
+ * - Kartu Navigasi dengan pil aktif ink-teal solid (`bg-primary text-primary-foreground`).
+ * - Kartu Kontak / Akun Diikuti real lengkap dengan indikator online & tautan cepat.
  */
 export function ThreadsDesktopRail({
   unread = 0,
@@ -243,7 +254,7 @@ export function ThreadsDesktopRail({
     staleTime: 5 * 60_000,
   });
   const { data: bootstrap } = useQuery({
-    queryKey: ["threads-bootstrap"],
+    queryKey: ["social-bootstrap"],
     queryFn: () => fetchBootstrap(),
     staleTime: 60_000,
   });
@@ -253,8 +264,11 @@ export function ThreadsDesktopRail({
     | undefined;
   const storeActive = storeRecord?.status === "active";
   const storeResellerEnabled = storeActive && Boolean(storeRecord?.reseller_enabled);
-  const resolvedName = bootstrap?.me?.displayName || userDisplayName;
-  const resolvedAvatar = bootstrap?.me?.avatarUrl || userAvatarUrl;
+  const me = bootstrap?.me ?? null;
+  const myPostsCount = bootstrap?.myPostsCount ?? 0;
+  const followedContacts = bootstrap?.followedContacts ?? [];
+  const resolvedName = me?.displayName || userDisplayName;
+  const resolvedAvatar = me?.avatarUrl || userAvatarUrl;
 
   const isHome =
     pathname === "/dashboard" ||
@@ -297,10 +311,10 @@ export function ThreadsDesktopRail({
 
   const navItemClass = (active: boolean) =>
     cn(
-      "ios-press group relative flex min-h-11 items-center justify-center gap-3.5 rounded-lg px-3 text-[15px] tracking-[-0.015em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3.5",
+      "ios-press group relative flex min-h-11 items-center justify-center gap-3 rounded-xl px-3 text-[14px] tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3.5",
       active
-        ? "font-bold text-foreground"
-        : "font-medium text-foreground/65 hover:bg-foreground/[0.045] hover:text-foreground dark:hover:bg-white/[0.06]",
+        ? "font-semibold text-primary-foreground"
+        : "font-medium text-foreground/75 hover:bg-surface hover:text-foreground",
     );
 
   const activeHalo = (
@@ -308,247 +322,424 @@ export function ThreadsDesktopRail({
       layoutId="teras-desktop-nav-pill"
       transition={pillTransition}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 rounded-lg bg-foreground/[0.055] dark:bg-white/[0.08]"
+      className="pointer-events-none absolute inset-0 rounded-xl bg-primary shadow-xs"
     />
   );
 
   return (
     <aside
       aria-label="Navigasi utama akun"
-      className="sticky top-[80px] hidden h-[calc(100dvh-5.5rem)] w-[68px] shrink-0 flex-col pb-4 lg:flex xl:w-[228px]"
+      className="sticky top-[80px] hidden max-h-[calc(100dvh-5.5rem)] w-[72px] shrink-0 flex-col gap-3.5 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] lg:flex xl:w-[264px] [&::-webkit-scrollbar]:hidden"
     >
-      <nav aria-label="Menu utama" className="flex flex-col gap-1">
-        {/* Kelompok inti media sosial Teras */}
-        <Link
-          to="/dashboard"
-          title="Beranda Teras"
-          aria-label="Beranda Teras"
-          aria-current={isHome ? "page" : undefined}
-          onClick={(e) => {
-            if (pathname === "/dashboard" || pathname === "/dashboard/") {
-              e.preventDefault();
-              window.dispatchEvent(new CustomEvent("ebry:teras-scroll-top"));
-            }
-          }}
-          className={navItemClass(isHome)}
-        >
-          {isHome ? activeHalo : null}
-          <span className="relative z-10 shrink-0">
-            <DockHomeIcon active={isHome} />
-          </span>
-          <span className="relative z-10 hidden truncate xl:inline">Beranda</span>
-        </Link>
-
-        <Link
-          to="/dashboard/notifikasi"
-          search={notifSearch}
-          title="Notifikasi"
-          aria-label={totalUnread > 0 ? `Notifikasi, ${totalUnread} belum dibaca` : "Notifikasi"}
-          aria-current={isNotif ? "page" : undefined}
-          className={navItemClass(isNotif)}
-        >
-          {isNotif ? activeHalo : null}
-          <span className="relative z-10 shrink-0">
-            <SocialBellIcon active={isNotif} />
-            {totalUnread > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground xl:hidden">
-                {totalUnread > 9 ? "9+" : totalUnread}
-              </span>
-            ) : null}
-          </span>
-          <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">Notifikasi</span>
-          {totalUnread > 0 ? (
-            <span className="relative z-10 hidden h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-primary-foreground xl:grid">
-              {totalUnread > 99 ? "99+" : totalUnread}
-            </span>
-          ) : null}
-        </Link>
-
+      {/* 1. Kartu Mini Profil & 3 Statistik Real (xl+) */}
+      <section
+        aria-label="Ringkasan profil Anda"
+        className="hidden rounded-2xl border border-border/75 bg-card p-4 shadow-[var(--elev-1)] xl:block"
+      >
         <Link
           to="/dashboard/profil"
-          title="Profil Saya"
-          aria-label="Profil Saya"
-          aria-current={isProfile ? "page" : undefined}
-          className={navItemClass(isProfile)}
+          className="group flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {isProfile ? activeHalo : null}
-          <RailProfileAvatar
+          <AuthorAvatar
+            authorId={me?.id}
             displayName={resolvedName}
             avatarUrl={resolvedAvatar}
-            active={isProfile}
+            size="lg"
           />
-          <span className="relative z-10 hidden truncate xl:inline">Profil</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1">
+              <p className="truncate font-display text-[14.5px] font-bold leading-tight text-foreground group-hover:underline">
+                {resolvedName}
+              </p>
+              {me?.verificationTier && me.verificationTier !== "none" ? (
+                <SocialVerificationBadge
+                  tier={me.verificationTier}
+                  label={me.verificationLabel}
+                  size="xs"
+                />
+              ) : me?.verifiedStore ? (
+                <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              ) : null}
+            </div>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {me?.handle ? `@${me.handle}` : "Profil Teras"}
+            </p>
+          </div>
         </Link>
 
-        <div className="mx-2 my-1.5 border-t border-border/50 xl:mx-3" aria-hidden="true" />
+        {me ? (
+          <div className="mt-3.5 grid grid-cols-3 divide-x divide-border/65 rounded-xl bg-surface/75 py-2.5 text-center">
+            <Link
+              to="/dashboard/profil"
+              className="px-1 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-l-xl"
+            >
+              <p className="font-display text-[14.5px] font-bold leading-none tabular-nums text-foreground">
+                {formatCompactCount(myPostsCount)}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-muted-foreground">Kiriman</p>
+            </Link>
+            <Link
+              to="/dashboard/profil"
+              className="px-1 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <p className="font-display text-[14.5px] font-bold leading-none tabular-nums text-foreground">
+                {formatCompactCount(me.followersCount)}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-muted-foreground">Pengikut</p>
+            </Link>
+            <Link
+              to="/dashboard/disukai"
+              className="px-1 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-r-xl"
+            >
+              <p className="font-display text-[14.5px] font-bold leading-none tabular-nums text-foreground">
+                {formatCompactCount(me.followingCount)}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-muted-foreground">Mengikuti</p>
+            </Link>
+          </div>
+        ) : null}
+      </section>
 
-        {/* Kelompok transaksi, chat toko, & pustaka produk */}
-        <Link
-          to="/dashboard/chat"
-          title="Chat Toko"
-          aria-label={unreadChats > 0 ? `Chat Toko, ${unreadChats} belum dibaca` : "Chat Toko"}
-          aria-current={isChat ? "page" : undefined}
-          className={navItemClass(isChat)}
-        >
-          {isChat ? activeHalo : null}
-          <span className="relative z-10 shrink-0">
-            <DockChatIcon active={isChat} />
+      {/* 2. Kartu Navigasi Utama */}
+      <div className="rounded-2xl border border-border/75 bg-card p-2 shadow-[var(--elev-1)]">
+        <nav aria-label="Menu utama" className="flex flex-col gap-1">
+          <Link
+            to="/dashboard"
+            title="Beranda Teras"
+            aria-label="Beranda Teras"
+            aria-current={isHome ? "page" : undefined}
+            onClick={(e) => {
+              if (pathname === "/dashboard" || pathname === "/dashboard/") {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent("ebry:teras-scroll-top"));
+              }
+            }}
+            className={navItemClass(isHome)}
+          >
+            {isHome ? activeHalo : null}
+            <span className="relative z-10 shrink-0">
+              <DockHomeIcon active={isHome} />
+            </span>
+            <span className="relative z-10 hidden truncate xl:inline">Beranda</span>
+          </Link>
+
+          <Link
+            to="/dashboard/notifikasi"
+            search={notifSearch}
+            title="Notifikasi"
+            aria-label={totalUnread > 0 ? `Notifikasi, ${totalUnread} belum dibaca` : "Notifikasi"}
+            aria-current={isNotif ? "page" : undefined}
+            className={navItemClass(isNotif)}
+          >
+            {isNotif ? activeHalo : null}
+            <span className="relative z-10 shrink-0">
+              <SocialBellIcon active={isNotif} />
+              {totalUnread > 0 ? (
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-card xl:hidden">
+                  {totalUnread > 9 ? "9+" : totalUnread}
+                </span>
+              ) : null}
+            </span>
+            <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">
+              Notifikasi
+            </span>
+            {totalUnread > 0 ? (
+              <span
+                className={cn(
+                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums xl:grid",
+                  isNotif
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-primary text-primary-foreground",
+                )}
+              >
+                {totalUnread > 99 ? "99+" : totalUnread}
+              </span>
+            ) : null}
+          </Link>
+
+          <Link
+            to="/dashboard/chat"
+            title="Chat Toko"
+            aria-label={unreadChats > 0 ? `Chat Toko, ${unreadChats} belum dibaca` : "Chat Toko"}
+            aria-current={isChat ? "page" : undefined}
+            className={navItemClass(isChat)}
+          >
+            {isChat ? activeHalo : null}
+            <span className="relative z-10 shrink-0">
+              <DockChatIcon active={isChat} />
+              {unreadChats > 0 ? (
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-card xl:hidden">
+                  {unreadChats > 9 ? "9+" : unreadChats}
+                </span>
+              ) : null}
+            </span>
+            <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">
+              Chat Toko
+            </span>
             {unreadChats > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground xl:hidden">
+              <span
+                className={cn(
+                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums xl:grid",
+                  isChat
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-primary text-primary-foreground",
+                )}
+              >
                 {unreadChats > 9 ? "9+" : unreadChats}
               </span>
             ) : null}
-          </span>
-          <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">Chat Toko</span>
-          {unreadChats > 0 ? (
-            <span className="relative z-10 hidden h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-primary-foreground xl:grid">
-              {unreadChats > 9 ? "9+" : unreadChats}
-            </span>
-          ) : null}
-        </Link>
+          </Link>
 
-        <Link
-          to="/dashboard/pesanan"
-          search={{ filter: "all" }}
-          title="Pesanan Saya"
-          aria-label={
-            pendingOrdersCount > 0
-              ? `Pesanan Saya, ${pendingOrdersCount} aktif`
-              : "Pesanan Saya"
-          }
-          aria-current={isOrders ? "page" : undefined}
-          className={navItemClass(isOrders)}
-        >
-          {isOrders ? activeHalo : null}
-          <span className="relative z-10 shrink-0">
-            <SocialBagIcon active={isOrders} />
+          <Link
+            to="/dashboard/pesanan"
+            search={{ filter: "all" }}
+            title="Pesanan Saya"
+            aria-label={
+              pendingOrdersCount > 0
+                ? `Pesanan Saya, ${pendingOrdersCount} aktif`
+                : "Pesanan Saya"
+            }
+            aria-current={isOrders ? "page" : undefined}
+            className={navItemClass(isOrders)}
+          >
+            {isOrders ? activeHalo : null}
+            <span className="relative z-10 shrink-0">
+              <SocialBagIcon active={isOrders} />
+              {pendingOrdersCount > 0 ? (
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-bold tabular-nums text-background ring-2 ring-card xl:hidden">
+                  {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
+                </span>
+              ) : null}
+            </span>
+            <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">Pesanan</span>
             {pendingOrdersCount > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-bold tabular-nums text-background xl:hidden">
+              <span
+                className={cn(
+                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums xl:grid",
+                  isOrders
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-surface text-foreground",
+                )}
+              >
                 {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
               </span>
             ) : null}
-          </span>
-          <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">Pesanan</span>
-          {pendingOrdersCount > 0 ? (
-            <span className="relative z-10 hidden h-5 min-w-5 place-items-center rounded-full bg-foreground/[0.09] px-1.5 text-[11px] font-semibold tabular-nums text-foreground dark:bg-white/[0.12] xl:grid">
-              {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
-            </span>
-          ) : null}
-        </Link>
+          </Link>
 
-        <Link
-          to="/dashboard/produk-saya"
-          title="Produk Saya"
-          aria-label="Produk Saya"
-          aria-current={isProducts ? "page" : undefined}
-          className={navItemClass(isProducts)}
-        >
-          {isProducts ? activeHalo : null}
-          <span className="relative z-10 shrink-0">
-            <SocialLibraryIcon active={isProducts} />
-          </span>
-          <span className="relative z-10 hidden truncate xl:inline">Produk Saya</span>
-        </Link>
-      </nav>
-
-      {/* Tombol komposer monokrom crisp bergaya sosial */}
-      <div className="mt-4">
-        <button
-          type="button"
-          onClick={handleComposeClick}
-          title="Tulis Kiriman atau Reels Baru"
-          aria-label="Tulis Kiriman atau Reels Baru"
-          className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-3 text-[14.5px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-4"
-        >
-          <SocialQuillIcon />
-          <span className="hidden xl:inline">Tulis Kiriman</span>
-        </button>
-      </div>
-
-      {/* Menu toko & lainnya di bagian bawah */}
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-border/50 pt-3">
-        <Link
-          to="/seller"
-          title={storeActive ? "Dashboard Toko" : "Buka Toko"}
-          aria-label={storeActive ? "Dashboard Toko" : "Buka Toko"}
-          className="ios-press flex min-h-11 items-center justify-center gap-3.5 rounded-lg px-3 text-[14.5px] font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.045] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.06] xl:justify-start xl:px-3.5"
-        >
-          <Store className="size-[21px] shrink-0 text-primary" strokeWidth={1.9} aria-hidden="true" />
-          <span className="hidden truncate xl:inline">
-            {storeActive ? "Dashboard Toko" : "Buka Toko"}
-          </span>
-        </Link>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              title="Menu Lainnya"
-              aria-label="Menu akun lainnya"
-              className={navItemClass(isMoreActive)}
-            >
-              {isMoreActive ? activeHalo : null}
-              <SocialMenuIcon className="relative z-10 size-[21px] shrink-0" />
-              <span className="relative z-10 hidden truncate xl:inline">Lainnya</span>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="right"
-            align="end"
-            className="w-56 rounded-2xl border border-border/80 p-1.5 shadow-[var(--elev-2)]"
+          <Link
+            to="/dashboard/produk-saya"
+            title="Produk Saya"
+            aria-label="Produk Saya"
+            aria-current={isProducts ? "page" : undefined}
+            className={navItemClass(isProducts)}
           >
-            <DropdownMenuLabel className="px-2.5 text-xs font-semibold text-muted-foreground">
-              Menu Lainnya
-            </DropdownMenuLabel>
-            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-              <Link to="/dashboard/disukai">
-                <Heart className="size-4" /> Disukai &amp; Diikuti
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-              <Link to="/dashboard/po">
-                <MessageSquarePlus className="size-4" /> PO Custom
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-              <Link to="/dashboard/pengaturan">
-                <Settings className="size-4" /> Pengaturan Akun
-              </Link>
-            </DropdownMenuItem>
-            {storeActive ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                  <Link to="/seller/keuangan">
-                    <Wallet className="size-4" /> Keuangan Toko
-                  </Link>
-                </DropdownMenuItem>
-                {storeResellerEnabled ? (
+            {isProducts ? activeHalo : null}
+            <span className="relative z-10 shrink-0">
+              <SocialLibraryIcon active={isProducts} />
+            </span>
+            <span className="relative z-10 hidden truncate xl:inline">Produk Saya</span>
+          </Link>
+
+          <Link
+            to="/dashboard/profil"
+            title="Profil Saya"
+            aria-label="Profil Saya"
+            aria-current={isProfile ? "page" : undefined}
+            className={navItemClass(isProfile)}
+          >
+            {isProfile ? activeHalo : null}
+            <RailProfileAvatar
+              displayName={resolvedName}
+              avatarUrl={resolvedAvatar}
+              active={isProfile}
+            />
+            <span className="relative z-10 hidden truncate xl:inline">Profil</span>
+          </Link>
+
+          <div className="mx-2 my-1 border-t border-border/60" aria-hidden="true" />
+
+          <Link
+            to="/seller"
+            title={storeActive ? "Dashboard Toko" : "Buka Toko"}
+            aria-label={storeActive ? "Dashboard Toko" : "Buka Toko"}
+            className="ios-press flex min-h-11 items-center justify-center gap-3 rounded-xl px-3 text-[14px] font-medium text-foreground/80 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3.5"
+          >
+            <Store className="size-[20px] shrink-0 text-primary" strokeWidth={1.9} aria-hidden="true" />
+            <span className="hidden truncate xl:inline">
+              {storeActive ? "Dashboard Toko" : "Buka Toko"}
+            </span>
+          </Link>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                title="Menu Lainnya"
+                aria-label="Menu akun lainnya"
+                className={navItemClass(isMoreActive)}
+              >
+                {isMoreActive ? activeHalo : null}
+                <SocialMenuIcon className="relative z-10 size-[20px] shrink-0" />
+                <span className="relative z-10 hidden truncate xl:inline">Lainnya</span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="right"
+              align="end"
+              className="w-56 rounded-2xl border border-border/80 p-1.5 shadow-[var(--elev-2)]"
+            >
+              <DropdownMenuLabel className="px-2.5 text-xs font-semibold text-muted-foreground">
+                Menu Lainnya
+              </DropdownMenuLabel>
+              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                <Link to="/dashboard/disukai">
+                  <Heart className="size-4" /> Disukai &amp; Diikuti
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                <Link to="/dashboard/po">
+                  <MessageSquarePlus className="size-4" /> PO Custom
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                <Link to="/dashboard/pengaturan">
+                  <Settings className="size-4" /> Pengaturan Akun
+                </Link>
+              </DropdownMenuItem>
+              {storeActive ? (
+                <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
-                    <Link to="/seller/produk/reseller">
-                      <Repeat className="size-4" /> Tambah Produk Otomatis
+                    <Link to="/seller/keuangan">
+                      <Wallet className="size-4" /> Keuangan Toko
                     </Link>
                   </DropdownMenuItem>
-                ) : null}
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+                  {storeResellerEnabled ? (
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                      <Link to="/seller/produk/reseller">
+                        <Repeat className="size-4" /> Tambah Produk Otomatis
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </nav>
+
+        {/* Tombol komposer cepat di rail kiri (terutama berguna saat di luar Beranda / di lg rail) */}
+        <div className="mt-2.5 border-t border-border/60 pt-2.5">
+          <button
+            type="button"
+            onClick={handleComposeClick}
+            title="Tulis Kiriman atau Reels Baru"
+            aria-label="Tulis Kiriman atau Reels Baru"
+            className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-3 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-4"
+          >
+            <SocialQuillIcon />
+            <span className="hidden xl:inline">Tulis Kiriman</span>
+          </button>
+        </div>
       </div>
+
+      {/* 3. Kartu Kontak / Akun Diikuti Real (xl+, referensi kolom kiri) */}
+      <section
+        aria-label="Kreator dan toko yang diikuti"
+        className="hidden rounded-2xl border border-border/75 bg-card p-3.5 shadow-[var(--elev-1)] xl:block"
+      >
+        <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
+          <h2 className="inline-flex items-center gap-1.5 font-display text-[13px] font-semibold text-foreground">
+            <Users className="size-3.5 text-primary" aria-hidden="true" />
+            <span>Diikuti</span>
+          </h2>
+          {followedContacts.length > 0 ? (
+            <Link
+              to="/dashboard/disukai"
+              className="text-[11.5px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+            >
+              Lihat semua
+            </Link>
+          ) : null}
+        </div>
+
+        {followedContacts.length > 0 ? (
+          <ul className="space-y-1">
+            {followedContacts.slice(0, 5).map((contact) => (
+              <li key={contact.id}>
+                <Link
+                  to="/u/$handle"
+                  params={{ handle: contact.handle }}
+                  className="group flex min-h-11 items-center gap-2.5 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <AuthorAvatar
+                    authorId={contact.id}
+                    displayName={contact.displayName}
+                    avatarUrl={contact.avatarUrl}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <span className="truncate text-[13px] font-semibold text-foreground group-hover:underline">
+                        {contact.verifiedStore?.name ?? contact.displayName}
+                      </span>
+                      {contact.verificationTier && contact.verificationTier !== "none" ? (
+                        <SocialVerificationBadge
+                          tier={contact.verificationTier}
+                          label={contact.verificationLabel}
+                          size="xs"
+                        />
+                      ) : contact.verifiedStore ? (
+                        <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                      ) : null}
+                    </div>
+                    <p className="truncate text-[11.5px] text-muted-foreground">
+                      @{contact.handle}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-0.5 text-xs leading-relaxed text-muted-foreground">
+            Ikuti kreator atau toko dari linimasa dan panel saran untuk melihat daftar kontak Anda
+            di sini.
+          </p>
+        )}
+      </section>
+
+      {/* Footer mikro informatif (xl+) */}
+      <footer className="hidden flex-wrap items-center gap-x-2.5 gap-y-1 px-2 text-[11px] text-muted-foreground xl:flex">
+        <Link to="/bantuan" className="hover:text-foreground hover:underline">
+          Bantuan
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/kebijakan-privasi" className="hover:text-foreground hover:underline">
+          Privasi
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/syarat-ketentuan" className="hover:text-foreground hover:underline">
+          Ketentuan
+        </Link>
+      </footer>
     </aside>
   );
 }
 
 /**
- * Native social bottom tab dock bergaya Meta Threads / Instagram untuk mobile (`< md`):
- * permukaan solid monokrom, ikon filled saat aktif, tombol `+` lembut sejajar tanpa FAB mencuat.
+ * Floating capsule mobile bottom navigation dock baru (`< md`):
+ * target sentuh >= 48px, label mikro jelas, safe-area aware, tombol `+` ink-teal di pusat jempol.
  */
 export function ThreadsMobileDock({
   pendingOrdersCount = 0,
   unreadChats = 0,
+  userDisplayName = "Akun",
+  userAvatarUrl = null,
 }: {
   pendingOrdersCount?: number;
   unreadChats?: number;
+  userDisplayName?: string;
+  userAvatarUrl?: string | null;
 }) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -580,16 +771,18 @@ export function ThreadsMobileDock({
 
   const slotClass = (active: boolean) =>
     cn(
-      "ios-press relative flex min-h-12 items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-      active ? "text-foreground" : "text-muted-foreground/75 hover:text-foreground",
+      "ios-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      active
+        ? "font-bold text-primary"
+        : "font-medium text-muted-foreground hover:text-foreground",
     );
 
   return (
-    <nav
-      aria-label="Navigasi Teras mobile"
-      className="teras-mobile-dock fixed inset-x-0 bottom-0 z-40 border-t border-border/45 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:hidden"
-    >
-      <div className="mx-auto grid h-[52px] max-w-lg grid-cols-5 items-center">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] md:hidden">
+      <nav
+        aria-label="Navigasi Teras mobile"
+        className="teras-mobile-dock pointer-events-auto mx-auto grid h-[60px] max-w-md grid-cols-5 items-center rounded-2xl border px-1.5"
+      >
         <Link
           to="/dashboard"
           aria-label="Beranda Teras"
@@ -603,7 +796,7 @@ export function ThreadsMobileDock({
           className={slotClass(isHome)}
         >
           <DockHomeIcon active={isHome} />
-          <span className="sr-only">Teras</span>
+          <span>Teras</span>
         </Link>
 
         <button
@@ -612,8 +805,8 @@ export function ThreadsMobileDock({
           aria-label="Cari di Teras dan katalog"
           className={slotClass(false)}
         >
-          <Search className="size-[22px]" strokeWidth={1.95} aria-hidden="true" />
-          <span className="sr-only">Cari</span>
+          <Compass className="size-[21px]" strokeWidth={1.9} aria-hidden="true" />
+          <span>Jelajah</span>
         </button>
 
         <div className="flex items-center justify-center">
@@ -621,9 +814,9 @@ export function ThreadsMobileDock({
             type="button"
             onClick={handleComposeClick}
             aria-label="Buat kiriman atau Reels baru"
-            className="ios-press grid h-10 w-12 place-items-center rounded-xl bg-foreground/[0.07] text-foreground/80 transition-colors hover:bg-foreground/[0.12] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.1]"
+            className="ios-press grid h-10 w-12 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <Plus className="size-[22px]" strokeWidth={2.25} aria-hidden="true" />
+            <Plus className="size-[22px]" strokeWidth={2.35} aria-hidden="true" />
           </button>
         </div>
 
@@ -636,12 +829,12 @@ export function ThreadsMobileDock({
           <span className="relative">
             <DockChatIcon active={isChat} />
             {unreadChats > 0 ? (
-              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-white dark:ring-[#0a0a0a]">
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-card">
                 {unreadChats > 9 ? "9+" : unreadChats}
               </span>
             ) : null}
           </span>
-          <span className="sr-only">Chat</span>
+          <span>Chat</span>
         </Link>
 
         <Link
@@ -655,18 +848,27 @@ export function ThreadsMobileDock({
           className={slotClass(isProfile)}
         >
           <span className="relative">
-            <DockProfileIcon active={isProfile} />
+            {userAvatarUrl ? (
+              <RailProfileAvatar
+                displayName={userDisplayName}
+                avatarUrl={userAvatarUrl}
+                active={isProfile}
+                size="dock"
+              />
+            ) : (
+              <DockProfileIcon active={isProfile} />
+            )}
             {pendingOrdersCount > 0 ? (
               <span
-                className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-white dark:ring-[#0a0a0a]"
+                className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card"
                 aria-hidden="true"
               />
             ) : null}
           </span>
-          <span className="sr-only">Profil</span>
+          <span>Profil</span>
         </Link>
-      </div>
-    </nav>
+      </nav>
+    </div>
   );
 }
 

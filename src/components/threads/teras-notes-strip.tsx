@@ -153,11 +153,21 @@ export function TerasNotesStrip({
   return (
     <section
       aria-label="Catatan Teras 24 jam"
-      className="min-w-0 max-w-full border-b border-border/55 bg-background/60"
+      className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]"
     >
+      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-0.5 sm:px-4.5">
+        <h2 className="font-display text-[13px] font-bold tracking-[-0.01em] text-foreground">
+          Catatan 24 Jam
+        </h2>
+        <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+          {communityNotes.length > 0
+            ? `${communityNotes.length + (myNote ? 1 : 0)} aktif`
+            : "Status singkat"}
+        </span>
+      </div>
       <div
         className={cn(
-          "flex min-w-0 max-w-full items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3.5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden",
+          "flex min-w-0 max-w-full items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3.5 pt-2.5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] sm:px-4.5 [&::-webkit-scrollbar]:hidden",
           showRailFade && "teras-avatar-rail",
         )}
       >
@@ -167,7 +177,7 @@ export function TerasNotesStrip({
           onClick={openMyEditor}
           aria-expanded={editorOpen}
           aria-label={myNote ? "Ubah catatan 24 jam Anda" : "Tulis catatan 24 jam di Teras"}
-          className="ios-press group flex w-[84px] shrink-0 snap-start flex-col items-center text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl"
+          className="ios-press group flex w-[84px] shrink-0 snap-start flex-col items-center rounded-2xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <div className="relative mb-1.5 flex min-h-[42px] w-full items-end justify-center">
             <div
@@ -176,11 +186,11 @@ export function TerasNotesStrip({
                 myNote
                   ? "font-medium text-foreground"
                   : "text-muted-foreground group-hover:text-foreground",
-                editorOpen && "border-foreground/35 ring-1 ring-foreground/15",
+                editorOpen && "border-primary/50 ring-1 ring-primary/25",
               )}
             >
               {myNote?.mood ? (
-                <span className="mb-0.5 block truncate text-[9.5px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                <span className="mb-0.5 block truncate text-[9.5px] font-semibold uppercase tracking-[0.04em] text-primary">
                   {MOOD_LABEL[myNote.mood]}
                 </span>
               ) : null}
@@ -191,23 +201,30 @@ export function TerasNotesStrip({
           </div>
 
           <div className="relative">
-            <AuthorAvatar
-              authorId={me.id}
-              displayName={me.displayName}
-              avatarUrl={me.avatarUrl}
-              size="rail"
-            />
+            <span
+              className={cn(
+                "block rounded-full p-[2px]",
+                myNote ? "ring-2 ring-primary/80" : "ring-1 ring-border",
+              )}
+            >
+              <AuthorAvatar
+                authorId={me.id}
+                displayName={me.displayName}
+                avatarUrl={me.avatarUrl}
+                size="rail"
+              />
+            </span>
             {!myNote ? (
               <span
                 aria-hidden="true"
-                className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full border-2 border-background bg-foreground text-background shadow-xs transition-opacity group-hover:opacity-90"
+                className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xs transition-opacity group-hover:opacity-90"
               >
-                <Plus className="size-3" strokeWidth={2.5} />
+                <Plus className="size-3" strokeWidth={2.6} />
               </span>
             ) : null}
           </div>
           <span className="mt-1.5 w-full truncate text-[11.5px] font-semibold text-foreground">
-            Catatan Anda
+            {myNote ? "Catatan Anda" : "Tambah"}
           </span>
         </button>
 
@@ -224,17 +241,17 @@ export function TerasNotesStrip({
               onClick={() => handleSelectCommunityNote(note)}
               aria-expanded={isSelected}
               aria-label={`Lihat catatan 24 jam dari @${note.author.handle}`}
-              className="ios-press group flex w-[84px] shrink-0 snap-start flex-col items-center text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl"
+              className="ios-press group flex w-[84px] shrink-0 snap-start flex-col items-center rounded-2xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="relative mb-1.5 flex min-h-[42px] w-full items-end justify-center">
                 <div
                   className={cn(
                     "teras-note-bubble relative max-w-[84px] px-2.5 py-1.5 text-[11px] font-medium leading-[1.25] text-foreground transition-colors",
-                    isSelected && "border-foreground/40 ring-1 ring-foreground/20",
+                    isSelected && "border-primary/50 ring-1 ring-primary/25",
                   )}
                 >
                   {note.mood ? (
-                    <span className="mb-0.5 block truncate text-[9.5px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                    <span className="mb-0.5 block truncate text-[9.5px] font-semibold uppercase tracking-[0.04em] text-primary">
                       {MOOD_LABEL[note.mood]}
                     </span>
                   ) : null}
@@ -243,14 +260,21 @@ export function TerasNotesStrip({
               </div>
 
               <div className="relative">
-                <AuthorAvatar
-                  authorId={note.author.id}
-                  displayName={note.author.displayName}
-                  avatarUrl={note.author.avatarUrl}
-                  size="rail"
-                />
+                <span
+                  className={cn(
+                    "block rounded-full p-[2px] transition-shadow",
+                    isSelected ? "ring-2 ring-primary" : "ring-2 ring-primary/65",
+                  )}
+                >
+                  <AuthorAvatar
+                    authorId={note.author.id}
+                    displayName={note.author.displayName}
+                    avatarUrl={note.author.avatarUrl}
+                    size="rail"
+                  />
+                </span>
                 {hasTier ? (
-                  <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-background ring-1 ring-border/70">
+                  <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-card ring-1 ring-border/70">
                     <SocialVerificationBadge
                       tier={note.author.verificationTier}
                       label={note.author.verificationLabel}
@@ -258,7 +282,7 @@ export function TerasNotesStrip({
                     />
                   </span>
                 ) : note.author.verifiedStore ? (
-                  <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-background ring-1 ring-border/70">
+                  <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-card ring-1 ring-border/70">
                     <BadgeCheck className="size-3.5 text-primary" aria-hidden="true" />
                   </span>
                 ) : null}
