@@ -98,11 +98,27 @@ Dokumen ini menjadi **daftar kontrak terproteksi Batch A-D Dashboard Admin & `/a
 
 ---
 
+## Domain 6 (Ekstensi 2026-12-10, Rating `9.3 / 10`, LIVE): Full Redesain Cockpit Detail Seller (`/admin/seller/$id`)
+
+**Referensi Rilis:** GitHub `main` commit `addf63f`, VPS Produksi `43.156.83.235` rilis `ebrystore-20261210-02` (tanpa migrasi SQL baru).
+**Skill wajib jika disentuh:** `ebrystore-orchestrator`, `ebrystore-frontend-engineering`, `ebrystore-backend-api`, `ebrystore-security-engineering`, `antislop`, `antislop-ui`, `antislop-layoutmobile`, `antislop-human`, `modern-web-guidance`.
+**File Terkunci (8 file):**
+- `src/lib/admin-seller.functions.ts`
+- `src/routes/_authenticated/admin/seller.$id.tsx`
+- `src/components/admin/seller-detail/shared.tsx`, `src/components/admin/seller-detail/header-and-overview.tsx`, `src/components/admin/seller-detail/catalog-and-orders.tsx`, `src/components/admin/seller-detail/finance-and-reviews.tsx`, `src/components/admin/seller-detail/governance-and-audit.tsx`
+- `src/lib/__tests__/admin-seller-detail-redesign.test.ts`
+
+### Invariant yang Dilindungi
+- **Server functions & Security by Design**: `getStoreDetailWorkbench`, `listStoreCatalogForAdmin`, `listStoreFinanceOpsForAdmin`, `listStoreReviewsAndAuditForAdmin`, dan `sendSellerNoticeFromAdmin` wajib menggunakan `guard(ctx, ...)` + Zod `.strict()`; `maskBankNumber` selalu menyamarkan nomor rekening pada `seller_bank_accounts` dan `withdrawals`; `withdrawals` & `payoutSummary` terkunci di `payouts.view`; `audit_logs` terkunci di `audit_logs.view` atau `sellers.manage`; `sendSellerNoticeFromAdmin` wajib `sellers.manage`, `enforceRateLimit(ctx.userId, "admin.seller.decision")`, `action_url: "/seller"`, `metadata.target_url: "/seller"`, dan `write_audit_log`.
+- **UI/UX & Anti-Slop**: Header Komando + 5 KPI (`StatStrip`) + 6 tab single-row scrollable deep-link (`?tab=ringkasan|katalog|pesanan|keuangan|ulasan|kelola`) dengan indikator `border-b-2` dan navigasi panah keyboard berbasis fokus aktual; Checklist Kesiapan Toko nyata; `CopyInlineControl` (`role="status"` di luar `<button>`, `\u00A0` VoiceOver); `ResponsiveTableWrap` (`tabIndex={0}`, `role="region"`); seluruh konfirmasi berisiko memakai `<AlertDialogCancel autoFocus>`; `getPublicWebsiteHref` tetap ada di `seller.$id.tsx`; 0 em-dash, 0 `Sparkles`, 0 warna non-palet; kontrol suspend tetap diblokir untuk `is_platform = true` dan status `rejected`.
+
+---
+
 ## Regression Gate Wajib (Jika Ada Perubahan Bersinggungan atas Izin Pemilik)
 
 ```powershell
 node --max-old-space-size=4096 .\node_modules\typescript\bin\tsc --noEmit --pretty false
-npx.cmd vitest run src/lib/__tests__/admin-dashboard-hardening-20261209.test.ts src/lib/__tests__/admin-redesign-cockpit.test.ts src/lib/__tests__/e2e-marketplace-rekber-notif-admin.test.ts src/lib/__tests__/admin-platform-scope.test.ts src/lib/__tests__/admin-jasa-redesign.test.ts src/lib/__tests__/admin-sidebar-badges.test.ts src/lib/__tests__/order-monitoring.test.tsx src/lib/__tests__/marketplace-service.test.ts src/lib/__tests__/withdrawal-sql-contract.test.ts src/lib/__tests__/withdrawal-invariants.test.ts src/lib/__tests__/withdrawal-fee.test.ts src/lib/__tests__/escrow-invariants.test.ts src/lib/__tests__/digital-receipt.test.ts src/lib/__tests__/whatsapp-openwa.test.ts src/lib/__tests__/reseller-auto-products.test.ts src/lib/__tests__/lhie-admin-credentials.test.ts src/lib/__tests__/authz.test.ts src/lib/__tests__/api-security-monitoring.test.ts
+npx.cmd vitest run src/lib/__tests__/admin-seller-detail-redesign.test.ts src/lib/__tests__/admin-dashboard-hardening-20261209.test.ts src/lib/__tests__/admin-redesign-cockpit.test.ts src/lib/__tests__/e2e-marketplace-rekber-notif-admin.test.ts src/lib/__tests__/admin-platform-scope.test.ts src/lib/__tests__/admin-jasa-redesign.test.ts src/lib/__tests__/admin-sidebar-badges.test.ts src/lib/__tests__/order-monitoring.test.tsx src/lib/__tests__/marketplace-service.test.ts src/lib/__tests__/withdrawal-sql-contract.test.ts src/lib/__tests__/withdrawal-invariants.test.ts src/lib/__tests__/withdrawal-fee.test.ts src/lib/__tests__/escrow-invariants.test.ts src/lib/__tests__/digital-receipt.test.ts src/lib/__tests__/whatsapp-openwa.test.ts src/lib/__tests__/reseller-auto-products.test.ts src/lib/__tests__/lhie-admin-credentials.test.ts src/lib/__tests__/authz.test.ts src/lib/__tests__/api-security-monitoring.test.ts
 npm run build:push-worker
 $env:NITRO_PRESET='node-server'; npm run build
 ```

@@ -109,6 +109,13 @@ export async function runPostOrderSettlementHooks(opts: {
       orderId = (pay?.order_id as string | null) ?? null;
     }
     if (orderId) {
+      // Auto-Struk Social Proof -> Instagram via Composio MCP (fail-safe, tidak mengganggu settlement)
+      try {
+        const { enqueueSocialReceiptForOrder } = await import("./wa-social-receipt.server");
+        await enqueueSocialReceiptForOrder(orderId);
+      } catch (err) {
+        console.error("[post-settle] social receipt gagal:", (err as Error)?.message);
+      }
       // Tandai notifikasi `order.created` / `academic.order_created` yang sudah usang sebagai terbaca
       // agar tidak tersisa sebagai badge unread ganda setelah pesanan lunas.
       try {

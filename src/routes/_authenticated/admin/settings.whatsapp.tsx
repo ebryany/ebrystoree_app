@@ -46,6 +46,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { WaCommerceTab } from "@/components/admin/whatsapp/WaCommerceTab";
+import { WaSocialReceiptTab } from "@/components/admin/whatsapp/WaSocialReceiptTab";
+import { loadWaCommerceAdmin } from "@/lib/wa-commerce-admin.functions";
 import {
   controlWhatsAppSession,
   loadWhatsAppAdmin,
@@ -69,12 +72,14 @@ export const Route = createFileRoute("/_authenticated/admin/settings/whatsapp")(
   component: WhatsAppGatewaySettingsPage,
 });
 
-type MainTab = "connection" | "templates" | "logs";
+type MainTab = "connection" | "templates" | "logs" | "commerce" | "social-receipt";
 
 const MAIN_TABS: Array<{ id: MainTab; label: string }> = [
   { id: "connection", label: "Koneksi & Pairing" },
   { id: "templates", label: "Aturan & 11 Template" },
   { id: "logs", label: "Tes & Log Pengiriman" },
+  { id: "commerce", label: "WA Commerce & CS" },
+  { id: "social-receipt", label: "Auto-Struk Instagram" },
 ];
 
 const EVENT_LABELS: Record<string, string> = Object.fromEntries(
@@ -150,6 +155,7 @@ function WhatsAppGatewaySettingsPage() {
   const qc = useQueryClient();
   const canManage = useCan("settings.manage");
   const fetchAdmin = useServerFn(loadWhatsAppAdmin);
+  const fetchCommerce = useServerFn(loadWaCommerceAdmin);
   const saveCfgFn = useServerFn(saveWhatsAppConfig);
   const sessionFn = useServerFn(controlWhatsAppSession);
   const testSendFn = useServerFn(sendTestWhatsApp);
@@ -186,6 +192,18 @@ function WhatsAppGatewaySettingsPage() {
       if (!snap || snap.forbidden) return false;
       const st = snap.session?.status;
       return st === "qr_ready" || st === "initializing" || st === "authenticating" ? 4_000 : 20_000;
+    },
+  });
+
+  const commerceQ = useQuery({
+    queryKey: ["admin-wa-commerce"],
+    queryFn: () => fetchCommerce({}),
+    enabled: tab === "commerce" || tab === "social-receipt",
+    refetchInterval: (query) => {
+      if (tab !== "commerce" && tab !== "social-receipt") return false;
+      const snap = query.state.data;
+      if (!snap || snap.forbidden) return false;
+      return snap.csSession?.status === "qr_ready" ? 4_000 : 20_000;
     },
   });
 
@@ -648,12 +666,54 @@ function WhatsAppGatewaySettingsPage() {
         ]}
       />
 
-      <StatusTabs
-        label="Navigasi Pengaturan WhatsApp Gateway"
-        value={tab}
-        onChange={(next) => setTab(next as MainTab)}
-        options={MAIN_TABS.map((t) => ({ value: t.id, label: t.label }))}
-      />
+      <div
+        role="tablist"
+        aria-label="Navigasi Pengaturan WhatsApp Gateway"
+        className="flex items-center gap-1 overflow-x-auto border-b border-border pb-px [scroll-snap-type:inline_proximity]"
+        onKeyDown={(e) => {
+          const idx = MAIN_TABS.findIndex((t) => t.id === tab);
+          if (idx < 0) return;
+          let nextIdx: number | null = null;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % MAIN_TABS.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + MAIN_TABS.length) % MAIN_TABS.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = MAIN_TABS.length - 1;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            const nextTab = MAIN_TABS[nextIdx]!;
+            setTab(nextTab.id);
+            const btn = document.getElementById(`wa-tab-${nextTab.id}`);
+            btn?.focus();
+            btn?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }
+        }}
+      >
+        {MAIN_TABS.map((t) => {
+          const selected = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              id={`wa-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              onClick={(ev) => {
+                setTab(t.id);
+                ev.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+              }}
+              className={cn(
+                "relative flex-none scroll-ml-2 whitespace-nowrap px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selected
+                  ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-primary after:content-['']"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* ================================================================= */}
       {/* TAB 1: KONEKSI, QR CODE & 8-DIGIT PAIRING                         */}
@@ -1447,6 +1507,50 @@ function WhatsAppGatewaySettingsPage() {
               </table>
             </div>
           </section>
+        </div>
+      ) : null}
+
+      {/* ================================================================= */}
+      {/* TAB 4: WA COMMERCE & CS (SESI TERPISAH, GUEST CHECKOUT & INBOX)   */}
+      {/* ================================================================= */}
+      {tab === "commerce" ? (
+        <div role="tabpanel" aria-labelledby="wa-tab-commerce">
+          {commerceQ.isLoading ? (
+            <AdminLoading label="Memuat pengaturan WA Commerce..." />
+          ) : commerceQ.isError || !commerceQ.data ? (
+            <AdminError message="Gagal memuat konfigurasi WA Commerce." />
+          ) : commerceQ.data.forbidden ? (
+            <ForbiddenState permission="settings.view" />
+          ) : (
+            <WaCommerceTab
+              canManage={canManage}
+              data={commerceQ.data}
+              onRefetch={() => void commerceQ.refetch()}
+              isFetching={commerceQ.isFetching}
+            />
+          )}
+        </div>
+      ) : null}
+
+      {/* ================================================================= */}
+      {/* TAB 5: AUTO-STRUK SOCIAL PROOF -> INSTAGRAM (COMPOSIO MCP)        */}
+      {/* ================================================================= */}
+      {tab === "social-receipt" ? (
+        <div role="tabpanel" aria-labelledby="wa-tab-social-receipt">
+          {commerceQ.isLoading ? (
+            <AdminLoading label="Memuat pengaturan Auto-Struk Instagram..." />
+          ) : commerceQ.isError || !commerceQ.data ? (
+            <AdminError message="Gagal memuat pengaturan Auto-Struk Instagram." />
+          ) : commerceQ.data.forbidden ? (
+            <ForbiddenState permission="settings.view" />
+          ) : (
+            <WaSocialReceiptTab
+              canManage={canManage}
+              data={commerceQ.data}
+              onRefetch={() => void commerceQ.refetch()}
+              isFetching={commerceQ.isFetching}
+            />
+          )}
         </div>
       ) : null}
     </div>

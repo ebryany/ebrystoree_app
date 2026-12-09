@@ -9,6 +9,8 @@
  * - Pesan error yang dikembalikan disanitasi agar API key/detail internal tidak bocor.
  */
 
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 export type OpenWaSessionStatus =
   | "created"
   | "initializing"
@@ -344,6 +346,7 @@ export async function sendOpenWaText(
   sessionId: string,
   chatId: string,
   text: string,
+  opts?: { quotedMessageId?: string | null },
 ): Promise<{ messageId: string; timestamp: number }> {
   const env = readOpenWaRuntimeEnv();
   if (!env) throw new OpenWaError("OPENWA_API_KEY belum dikonfigurasi di server.", 503, "OPENWA_UNCONFIGURED");
@@ -356,8 +359,178 @@ export async function sendOpenWaText(
         chatId,
         text,
         linkPreview: false,
+        ...(opts?.quotedMessageId ? { quotedMessageId: opts.quotedMessageId } : {}),
       },
       timeoutMs: 20_000,
     },
   );
+}
+
+export type OpenWaMediaInput = {
+  chatId: string;
+  base64?: string;
+  url?: string;
+  mimetype?: string;
+  filename?: string;
+  caption?: string;
+  quotedMessageId?: string | null;
+};
+
+export async function sendOpenWaImage(
+  sessionId: string,
+  input: OpenWaMediaInput,
+): Promise<{ messageId: string; timestamp: number }> {
+  const env = readOpenWaRuntimeEnv();
+  if (!env) throw new OpenWaError("OPENWA_API_KEY belum dikonfigurasi di server.", 503, "OPENWA_UNCONFIGURED");
+  if (!input.base64 && !input.url) {
+    throw new OpenWaError("Media gambar wajib menyertakan base64 atau url.", 400, "OPENWA_INVALID_MEDIA");
+  }
+  return openWaRequest<{ messageId: string; timestamp: number }>(
+    env,
+    `/api/sessions/${encodeURIComponent(sessionId)}/messages/send-image`,
+    {
+      method: "POST",
+      body: {
+        chatId: input.chatId,
+        ...(input.base64 ? { base64: input.base64 } : {}),
+        ...(input.url ? { url: input.url } : {}),
+        ...(input.mimetype ? { mimetype: input.mimetype } : {}),
+        ...(input.filename ? { filename: input.filename } : {}),
+        ...(input.caption ? { caption: input.caption.slice(0, 1024) } : {}),
+        ...(input.quotedMessageId ? { quotedMessageId: input.quotedMessageId } : {}),
+      },
+      timeoutMs: 25_000,
+    },
+  );
+}
+
+export type OpenWaAlbumItemInput = {
+  base64?: string;
+  url?: string;
+  mimetype?: string;
+  filename?: string;
+  caption?: string;
+};
+
+export async function sendOpenWaAlbum(
+  sessionId: string,
+  chatId: string,
+  items: OpenWaAlbumItemInput[],
+): Promise<{ messageIds?: string[]; messageId?: string }> {
+  const env = readOpenWaRuntimeEnv();
+  if (!env) throw new OpenWaError("OPENWA_API_KEY belum dikonfigurasi di server.", 503, "OPENWA_UNCONFIGURED");
+  const cleanItems = items.filter((item) => item.base64 || item.url).slice(0, 4);
+  if (cleanItems.length < 2) {
+    throw new OpenWaError("Album membutuhkan minimal 2 gambar.", 400, "OPENWA_INVALID_ALBUM");
+  }
+  return openWaRequest<{ messageIds?: string[]; messageId?: string }>(
+    env,
+    `/api/sessions/${encodeURIComponent(sessionId)}/messages/send-album`,
+    {
+      method: "POST",
+      body: {
+        chatId,
+        items: cleanItems.map((it) => ({
+          ...(it.base64 ? { base64: it.base64 } : {}),
+          ...(it.url ? { url: it.url } : {}),
+          ...(it.mimetype ? { mimetype: it.mimetype } : {}),
+          ...(it.filename ? { filename: it.filename } : {}),
+          ...(it.caption ? { caption: it.caption.slice(0, 1024) } : {}),
+        })),
+      },
+      timeoutMs: 30_000,
+    },
+  );
+}
+
+export type OpenWaWebhookDTO = {
+  id: string;
+  sessionId?: string;
+  url: string;
+  events: string[];
+  active: boolean;
+  retryCount?: number;
+  createdAt?: string;
+};
+
+export async function listOpenWaWebhooks(sessionId: string): Promise<OpenWaWebhookDTO[]> {
+  const env = readOpenWaRuntimeEnv();
+  if (!env) return [];
+  const data = await openWaRequest<OpenWaWebhookDTO[] | { data?: OpenWaWebhookDTO[] }>(
+    env,
+    `/api/sessions/${encodeURIComponent(sessionId)}/webhooks`,
+  );
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.data)) return data.data;
+  return [];
+}
+
+export async function createOpenWaWebhook(
+  sessionId: string,
+  input: { url: string; events: string[]; secret: string; active?: boolean; retryCount?: number },
+): Promise<OpenWaWebhookDTO> {
+  const env = readOpenWaRuntimeEnv();
+  if (!env) throw new OpenWaError("OPENWA_API_KEY belum dikonfigurasi di server.", 503, "OPENWA_UNCONFIGURED");
+  return openWaRequest<OpenWaWebhookDTO>(
+    env,
+    `/api/sessions/${encodeURIComponent(sessionId)}/webhooks`,
+    {
+      method: "POST",
+      body: {
+        url: input.url,
+        events: input.events,
+        secret: input.secret,
+        active: input.active ?? true,
+        retryCount: input.retryCount ?? 3,
+      },
+      timeoutMs: 15_000,
+    },
+  );
+}
+
+export async function deleteOpenWaWebhook(sessionId: string, webhookId: string): Promise<void> {
+  const env = readOpenWaRuntimeEnv();
+  if (!env) throw new OpenWaError("OPENWA_API_KEY belum dikonfigurasi di server.", 503, "OPENWA_UNCONFIGURED");
+  await openWaRequest(
+    env,
+    `/api/sessions/${encodeURIComponent(sessionId)}/webhooks/${encodeURIComponent(webhookId)}`,
+    { method: "DELETE", timeoutMs: 15_000 },
+  );
+}
+
+export async function testOpenWaWebhook(
+  sessionId: string,
+  webhookId: string,
+): Promise<{ success?: boolean; statusCode?: number; error?: string }> {
+  const env = readOpenWaRuntimeEnv();
+  if (!env) throw new OpenWaError("OPENWA_API_KEY belum dikonfigurasi di server.", 503, "OPENWA_UNCONFIGURED");
+  return openWaRequest<{ success?: boolean; statusCode?: number; error?: string }>(
+    env,
+    `/api/sessions/${encodeURIComponent(sessionId)}/webhooks/${encodeURIComponent(webhookId)}/test`,
+    { method: "POST", timeoutMs: 15_000 },
+  );
+}
+
+/**
+ * Verifikasi fail-closed signature webhook OpenWA (`X-OpenWA-Signature: sha256=<hex>`).
+ * Mengembalikan `false` jika secret kosong, header hilang, format salah, atau HMAC tidak cocok.
+ */
+export function verifyOpenWaWebhookSignature(
+  rawBody: string,
+  signatureHeader: string | null | undefined,
+  secret: string | null | undefined,
+): boolean {
+  const cleanSecret = (secret ?? "").trim();
+  const cleanSig = (signatureHeader ?? "").trim();
+  if (!cleanSecret || !cleanSig) return false;
+  if (!cleanSig.startsWith("sha256=")) return false;
+
+  const providedHex = cleanSig.slice("sha256=".length);
+  if (!/^[a-f0-9]{64}$/i.test(providedHex)) return false;
+
+  const expectedHex = createHmac("sha256", cleanSecret).update(rawBody, "utf8").digest("hex");
+  const a = Buffer.from(providedHex.toLowerCase(), "hex");
+  const b = Buffer.from(expectedHex.toLowerCase(), "hex");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }

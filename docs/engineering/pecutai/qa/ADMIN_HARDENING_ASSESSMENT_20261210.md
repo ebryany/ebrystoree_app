@@ -53,7 +53,23 @@
 
 ---
 
+---
+
+## Addendum Evaluasi: Full Redesain Cockpit Detail Seller (`/admin/seller/$id`) (2026-12-10)
+
+**Status:** VERIFIED & LIVE DI PRODUKSI
+**Referensi Rilis:** commit `addf63f` di `origin/main`, rilis VPS `ebrystore-20261210-02` (tanpa migrasi SQL baru), serta aktivasi live `TURNSTILE_SECRET` (fail-closed `siteverify` terverifikasi) & `CLOUDFLARE_API_TOKEN` (scoped minimal zone `ebrystore.my.id`, 6 endpoint Cloudflare Edge HTTP 200) di `/srv/ebrystore/app/.env`.
+**Rating Addendum: `9.3 / 10`** *(Production-Ready & Live Verified)*
+
+| Dimensi Addendum | Skor | Kekuatan Terverifikasi | Alasan Belum 10/10 |
+| :--- | :---: | :--- | :--- |
+| **1. Arsitektur UI/UX & Anti-Slop (`/admin/seller/$id`)** | **9.4 / 10** | Header Komando + Strip Identitas + 5 KPI nyata + 6 tab single-row scrollable deep-link (`?tab=...`), Checklist Kesiapan Toko untuk seller baru di-ACC, pemisahan 5 komponen modular (`src/components/admin/seller-detail/`), 0 em-dash, 0 `Sparkles`, 0 warna non-palet, patuh `modern-web-guidance` (`tabs`, `responsive-table`, `copy-button`, `dialog`). | Belum diambil bukti tangkapan layar/uji klik visual browser terautentikasi di viewport 390px & desktop pada halaman live. |
+| **2. Backend Operasional & Security by Design** | **9.5 / 10** | 5 server function baru ber-Zod `.strict()` + RBAC granular (`sellers.view`, `payouts.view`, `audit_logs.view`, `sellers.manage`), `maskBankNumber` selalu menyamarkan rekening, `sendSellerNoticeFromAdmin` rate-limited + `action_url: "/seller"` + `write_audit_log`, 0 regresi Baseline 1 & Baseline 2. | Belum ada skenario E2E pengiriman notifikasi peringatan seller lintas 2 sesi (Admin -> Dashboard Seller). |
+| **3. Verifikasi & Rilis Live** | **9.0 / 10** | `tsc --noEmit` 0 error (2m50s), ESLint `--quiet` 0 error, 7 suite Vitest (`53/53` tes lulus termasuk `admin-seller-detail-redesign.test.ts` 5/5, `e2e-marketplace-rekber-notif-admin.test.ts` 14/14, `admin-dashboard-hardening-20261209.test.ts` 15/15, `admin-redesign-cockpit.test.ts` 5/5), Nitro build exit 0, rilis `ebrystore-20261210-02` aktif HTTP 200 (termasuk origin SSR `/admin/seller/1d3661cc-00f9-483d-b1f3-8e98b3547a5b`). | 5 suite Vitest lama di luar scope masih tersisa dari sebelum sesi ini. |
+
+---
+
 ## Rekomendasi Peningkatan Menuju 9.5+ / 10
 
-1. **Uji Klik Browser Live Terautentikasi**: verifikasi visual responsif `/admin/pengerjaan`, alur takedown jasa tayang, maker-checker payout `transferred` lintas 2 akun staf, dan pratinjau PDF di produksi.
+1. **Uji Klik Browser Live Terautentikasi**: verifikasi visual responsif `/admin/pengerjaan`, `/admin/seller/$id` (6 tab & peringatan seller), alur takedown jasa tayang, maker-checker payout `transferred` lintas 2 akun staf, dan pratinjau PDF di produksi.
 2. **Pembersihan 5 Suite Vitest Pra-Eksis di Luar Scope**: selesaikan drift pada 5 suite lama di luar pekerjaan ini pada sesi terpisah agar seluruh test suite global 100% hijau.

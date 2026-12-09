@@ -235,15 +235,37 @@ async function hasActiveRefund(orderId: string): Promise<boolean> {
   return Boolean(data && data.length > 0);
 }
 
-async function loadRecipientProfile(userId: string): Promise<ProfileLookupRow | null> {
+async function loadRecipientProfile(
+  userId: string,
+  orderId?: string,
+): Promise<ProfileLookupRow | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (supabaseAdmin as any)
+  const sb = supabaseAdmin as any;
+  const { data } = await sb
     .from("profiles")
     .select("id, full_name, phone, whatsapp_notifications_enabled")
     .eq("id", userId)
     .maybeSingle();
-  return (data as ProfileLookupRow | null) ?? null;
+  if (data) return data as ProfileLookupRow;
+
+  // Fallback WA Guest Checkout: ambil nomor WA langsung dari `wa_cs_orders` untuk pesanan ini
+  if (orderId) {
+    const { data: guest } = await sb
+      .from("wa_cs_orders")
+      .select("phone_digits, guest_name")
+      .eq("order_id", orderId)
+      .maybeSingle();
+    if (guest?.phone_digits) {
+      return {
+        id: userId,
+        full_name: (guest.guest_name as string | null) ?? "Pembeli WhatsApp",
+        phone: String(guest.phone_digits),
+        whatsapp_notifications_enabled: true,
+      };
+    }
+  }
+  return null;
 }
 
 async function loadOrderWithItems(orderId: string): Promise<OrderLookupRow | null> {
@@ -887,7 +909,10 @@ async function claimAndSendEntityEvent(params: {
     return { ok: true, skipped: true, reason: "already_logged" };
   }
 
-  const recipient = await loadRecipientProfile(recipientId);
+  const recipient = await loadRecipientProfile(
+    recipientId,
+    entityType === "order" ? entityId : undefined,
+  );
   const digits = normalizeWhatsAppDigits(recipient?.phone);
   const maskedPhone = maskWhatsAppPhone(recipient?.phone);
   const templateLabel = event.replace(/\./g, "-");

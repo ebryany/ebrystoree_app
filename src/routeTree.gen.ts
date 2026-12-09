@@ -164,6 +164,7 @@ import { Route as ApiPublicJobsWaDispatchRouteImport } from './routes/api/public
 import { Route as ApiPublicOgImageSplatRouteImport } from './routes/api/public/og-image.$'
 import { Route as ApiPublicServiceMediaSplatRouteImport } from './routes/api/public/service-media.$'
 import { Route as ApiPublicSocialReelSplatRouteImport } from './routes/api/public/social-reel.$'
+import { Route as ApiPublicWaWebhookRouteImport } from './routes/api/public/wa/webhook'
 import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$'
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
 import { Route as AsSeeSecurityservIndexRouteImport } from './routes/as/see/securityserv/index'
@@ -1072,6 +1073,11 @@ const ApiPublicSocialReelSplatRoute =
     path: '/api/public/social-reel/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWaWebhookRoute = ApiPublicWaWebhookRouteImport.update({
+  id: '/api/public/wa/webhook',
+  path: '/api/public/wa/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1CatalogSplatRoute = ApiV1CatalogSplatRouteImport.update({
   id: '/api/v1/catalog/$',
   path: '/api/v1/catalog/$',
@@ -1493,6 +1499,7 @@ export interface FileRoutesByFullPath {
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
+  '/api/public/wa/webhook': typeof ApiPublicWaWebhookRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
   '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
@@ -1688,6 +1695,7 @@ export interface FileRoutesByTo {
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
+  '/api/public/wa/webhook': typeof ApiPublicWaWebhookRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
   '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
@@ -1897,6 +1905,7 @@ export interface FileRoutesById {
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
+  '/api/public/wa/webhook': typeof ApiPublicWaWebhookRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
   '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
@@ -2106,6 +2115,7 @@ export interface FileRouteTypes {
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
+    | '/api/public/wa/webhook'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
     | '/as/see/securityserv/access'
@@ -2301,6 +2311,7 @@ export interface FileRouteTypes {
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
+    | '/api/public/wa/webhook'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
     | '/as/see/securityserv/access'
@@ -2509,6 +2520,7 @@ export interface FileRouteTypes {
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
+    | '/api/public/wa/webhook'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
     | '/as/see/securityserv/access'
@@ -2625,6 +2637,7 @@ export interface RootRouteChildren {
   ApiPublicOgImageSplatRoute: typeof ApiPublicOgImageSplatRoute
   ApiPublicServiceMediaSplatRoute: typeof ApiPublicServiceMediaSplatRoute
   ApiPublicSocialReelSplatRoute: typeof ApiPublicSocialReelSplatRoute
+  ApiPublicWaWebhookRoute: typeof ApiPublicWaWebhookRoute
   ApiV1CatalogSplatRoute: typeof ApiV1CatalogSplatRoute
   AsFebAuthAdminRoute: typeof AsFebAuthAdminRoute
   ApiPublicIntegrationsJiofarmDemandRoute: typeof ApiPublicIntegrationsJiofarmDemandRoute
@@ -3721,6 +3734,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSocialReelSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/wa/webhook': {
+      id: '/api/public/wa/webhook'
+      path: '/api/public/wa/webhook'
+      fullPath: '/api/public/wa/webhook'
+      preLoaderRoute: typeof ApiPublicWaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/catalog/$': {
       id: '/api/v1/catalog/$'
       path: '/api/v1/catalog/$'
@@ -4596,6 +4616,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOgImageSplatRoute: ApiPublicOgImageSplatRoute,
   ApiPublicServiceMediaSplatRoute: ApiPublicServiceMediaSplatRoute,
   ApiPublicSocialReelSplatRoute: ApiPublicSocialReelSplatRoute,
+  ApiPublicWaWebhookRoute: ApiPublicWaWebhookRoute,
   ApiV1CatalogSplatRoute: ApiV1CatalogSplatRoute,
   AsFebAuthAdminRoute: AsFebAuthAdminRoute,
   ApiPublicIntegrationsJiofarmDemandRoute:
