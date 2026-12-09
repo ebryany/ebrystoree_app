@@ -1,6 +1,7 @@
 import {
   Activity,
   AlertTriangle,
+  Bot,
   CheckSquare,
   CreditCard,
   Database,
@@ -47,6 +48,13 @@ export const SECURITY_SOC_NAV_GROUPS: SocNavGroup[] = [
         icon: Shield,
         exact: true,
         keywords: ["overview", "ringkasan", "postur", "soc"],
+      },
+      {
+        to: "/as/see/securityserv/ai-analyst",
+        label: "AI Security Analyst",
+        description: "Analisis AI menyeluruh atas 6 domain keamanan, RLS, webhook, rate-limit, & OWASP LLM.",
+        icon: Bot,
+        keywords: ["ai", "analyst", "soc", "ancaman", "postur", "owasp", "guardrail"],
       },
     ],
   },

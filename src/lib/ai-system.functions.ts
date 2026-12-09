@@ -41,12 +41,14 @@ export const getAiControlPlaneOverview = createServerFn({ method: "GET" })
     const { getActiveWebAiInflight, loadAiSystemSnapshot } = await import("./ai-system.server");
     const snapshot = await loadAiSystemSnapshot();
 
+    const sevenDaysAgo = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
     const [
       controlPlaneRes,
       proposalsRes,
       docsCountRes,
       chunksCountRes,
       runsTodayRes,
+      usage7dRes,
     ] = await Promise.all([
       (supabaseAdmin as any).rpc("ai_admin_list_control_plane"),
       (supabaseAdmin as any)
@@ -68,8 +70,42 @@ export const getAiControlPlaneOverview = createServerFn({ method: "GET" })
         .from("ai_runs")
         .select("id, agent_key, channel, status, model_used, prompt_tokens, completion_tokens, cost_microusd, error_code, created_at")
         .order("created_at", { ascending: false })
-        .limit(30),
+        .limit(50),
+      (supabaseAdmin as any)
+        .from("ai_usage_ledger")
+        .select("usage_day, tokens_delta, cost_microusd_delta")
+        .eq("subject_type", "global")
+        .gte("usage_day", sevenDaysAgo)
+        .limit(1000),
     ]);
+
+    const dayBuckets = new Map<string, { tokens: number; costMicrousd: number }>();
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(Date.now() - i * 86_400_000);
+      const isoDay = d.toISOString().slice(0, 10);
+      dayBuckets.set(isoDay, { tokens: 0, costMicrousd: 0 });
+    }
+    for (const row of (usage7dRes.data ?? []) as Array<Record<string, unknown>>) {
+      const dayKey = String(row.usage_day ?? "").slice(0, 10);
+      const bucket = dayBuckets.get(dayKey);
+      if (!bucket) continue;
+      bucket.tokens += Number(row.tokens_delta ?? 0);
+      bucket.costMicrousd += Number(row.cost_microusd_delta ?? 0);
+    }
+    const dailyUsageSeries = Array.from(dayBuckets.entries()).map(([day, val]) => {
+      const parsed = new Date(`${day}T00:00:00Z`);
+      const label = Number.isNaN(parsed.getTime())
+        ? day.slice(5)
+        : parsed.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+      const safeCostMicrousd = Math.max(0, Math.round(val.costMicrousd));
+      return {
+        day,
+        label,
+        tokens: Math.max(0, Math.round(val.tokens)),
+        costMicrousd: safeCostMicrousd,
+        costUsd: Number((safeCostMicrousd / 1_000_000).toFixed(4)),
+      };
+    });
 
     const cpData =
       controlPlaneRes.data && typeof controlPlaneRes.data === "object"
@@ -175,6 +211,7 @@ export const getAiControlPlaneOverview = createServerFn({ method: "GET" })
         activeDocuments: Number(docsCountRes.count ?? 0),
         activeChunks: Number(chunksCountRes.count ?? 0),
       },
+      dailyUsageSeries,
     };
   });
 

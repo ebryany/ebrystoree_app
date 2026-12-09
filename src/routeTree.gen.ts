@@ -89,6 +89,7 @@ import { Route as AsAiGuardrailsRouteImport } from './routes/as/ai/guardrails'
 import { Route as AsAiKnowledgeRouteImport } from './routes/as/ai/knowledge'
 import { Route as AsAiMobileRouteImport } from './routes/as/ai/mobile'
 import { Route as AsScaleIndexRouteImport } from './routes/as/scale/index'
+import { Route as AsScaleAiAdvisorRouteImport } from './routes/as/scale/ai-advisor'
 import { Route as AsScaleAnalitikRouteImport } from './routes/as/scale/analitik'
 import { Route as AsScaleEscrowRouteImport } from './routes/as/scale/escrow'
 import { Route as AsScaleFraudRouteImport } from './routes/as/scale/fraud'
@@ -167,6 +168,7 @@ import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
 import { Route as AsSeeSecurityservIndexRouteImport } from './routes/as/see/securityserv/index'
 import { Route as AsSeeSecurityservAccessRouteImport } from './routes/as/see/securityserv/access'
+import { Route as AsSeeSecurityservAiAnalystRouteImport } from './routes/as/see/securityserv/ai-analyst'
 import { Route as AsSeeSecurityservAlertsRouteImport } from './routes/as/see/securityserv/alerts'
 import { Route as AsSeeSecurityservAuditRouteImport } from './routes/as/see/securityserv/audit'
 import { Route as AsSeeSecurityservAuthRouteImport } from './routes/as/see/securityserv/auth'
@@ -643,6 +645,11 @@ const AsScaleIndexRoute = AsScaleIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AsScaleRouteRoute,
 } as any)
+const AsScaleAiAdvisorRoute = AsScaleAiAdvisorRouteImport.update({
+  id: '/ai-advisor',
+  path: '/ai-advisor',
+  getParentRoute: () => AsScaleRouteRoute,
+} as any)
 const AsScaleAnalitikRoute = AsScaleAnalitikRouteImport.update({
   id: '/analitik',
   path: '/analitik',
@@ -1085,6 +1092,12 @@ const AsSeeSecurityservAccessRoute = AsSeeSecurityservAccessRouteImport.update({
   path: '/access',
   getParentRoute: () => AsSeeSecurityservRouteRoute,
 } as any)
+const AsSeeSecurityservAiAnalystRoute =
+  AsSeeSecurityservAiAnalystRouteImport.update({
+    id: '/ai-analyst',
+    path: '/ai-analyst',
+    getParentRoute: () => AsSeeSecurityservRouteRoute,
+  } as any)
 const AsSeeSecurityservAlertsRoute = AsSeeSecurityservAlertsRouteImport.update({
   id: '/alerts',
   path: '/alerts',
@@ -1415,6 +1428,7 @@ export interface FileRoutesByFullPath {
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
+  '/as/scale/ai-advisor': typeof AsScaleAiAdvisorRoute
   '/as/scale/analitik': typeof AsScaleAnalitikRoute
   '/as/scale/escrow': typeof AsScaleEscrowRoute
   '/as/scale/fraud': typeof AsScaleFraudRoute
@@ -1482,6 +1496,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
   '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
+  '/as/see/securityserv/ai-analyst': typeof AsSeeSecurityservAiAnalystRoute
   '/as/see/securityserv/alerts': typeof AsSeeSecurityservAlertsRoute
   '/as/see/securityserv/audit': typeof AsSeeSecurityservAuditRoute
   '/as/see/securityserv/auth': typeof AsSeeSecurityservAuthRoute
@@ -1608,6 +1623,7 @@ export interface FileRoutesByTo {
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
+  '/as/scale/ai-advisor': typeof AsScaleAiAdvisorRoute
   '/as/scale/analitik': typeof AsScaleAnalitikRoute
   '/as/scale/escrow': typeof AsScaleEscrowRoute
   '/as/scale/fraud': typeof AsScaleFraudRoute
@@ -1675,6 +1691,7 @@ export interface FileRoutesByTo {
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
   '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
+  '/as/see/securityserv/ai-analyst': typeof AsSeeSecurityservAiAnalystRoute
   '/as/see/securityserv/alerts': typeof AsSeeSecurityservAlertsRoute
   '/as/see/securityserv/audit': typeof AsSeeSecurityservAuditRoute
   '/as/see/securityserv/auth': typeof AsSeeSecurityservAuthRoute
@@ -1815,6 +1832,7 @@ export interface FileRoutesById {
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
+  '/as/scale/ai-advisor': typeof AsScaleAiAdvisorRoute
   '/as/scale/analitik': typeof AsScaleAnalitikRoute
   '/as/scale/escrow': typeof AsScaleEscrowRoute
   '/as/scale/fraud': typeof AsScaleFraudRoute
@@ -1882,6 +1900,7 @@ export interface FileRoutesById {
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
   '/as/see/securityserv/access': typeof AsSeeSecurityservAccessRoute
+  '/as/see/securityserv/ai-analyst': typeof AsSeeSecurityservAiAnalystRoute
   '/as/see/securityserv/alerts': typeof AsSeeSecurityservAlertsRoute
   '/as/see/securityserv/audit': typeof AsSeeSecurityservAuditRoute
   '/as/see/securityserv/auth': typeof AsSeeSecurityservAuthRoute
@@ -2022,6 +2041,7 @@ export interface FileRouteTypes {
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
+    | '/as/scale/ai-advisor'
     | '/as/scale/analitik'
     | '/as/scale/escrow'
     | '/as/scale/fraud'
@@ -2089,6 +2109,7 @@ export interface FileRouteTypes {
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
     | '/as/see/securityserv/access'
+    | '/as/see/securityserv/ai-analyst'
     | '/as/see/securityserv/alerts'
     | '/as/see/securityserv/audit'
     | '/as/see/securityserv/auth'
@@ -2215,6 +2236,7 @@ export interface FileRouteTypes {
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
+    | '/as/scale/ai-advisor'
     | '/as/scale/analitik'
     | '/as/scale/escrow'
     | '/as/scale/fraud'
@@ -2282,6 +2304,7 @@ export interface FileRouteTypes {
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
     | '/as/see/securityserv/access'
+    | '/as/see/securityserv/ai-analyst'
     | '/as/see/securityserv/alerts'
     | '/as/see/securityserv/audit'
     | '/as/see/securityserv/auth'
@@ -2421,6 +2444,7 @@ export interface FileRouteTypes {
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
+    | '/as/scale/ai-advisor'
     | '/as/scale/analitik'
     | '/as/scale/escrow'
     | '/as/scale/fraud'
@@ -2488,6 +2512,7 @@ export interface FileRouteTypes {
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
     | '/as/see/securityserv/access'
+    | '/as/see/securityserv/ai-analyst'
     | '/as/see/securityserv/alerts'
     | '/as/see/securityserv/audit'
     | '/as/see/securityserv/auth'
@@ -3171,6 +3196,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AsScaleIndexRouteImport
       parentRoute: typeof AsScaleRouteRoute
     }
+    '/as/scale/ai-advisor': {
+      id: '/as/scale/ai-advisor'
+      path: '/ai-advisor'
+      fullPath: '/as/scale/ai-advisor'
+      preLoaderRoute: typeof AsScaleAiAdvisorRouteImport
+      parentRoute: typeof AsScaleRouteRoute
+    }
     '/as/scale/analitik': {
       id: '/as/scale/analitik'
       path: '/analitik'
@@ -3715,6 +3747,13 @@ declare module '@tanstack/react-router' {
       path: '/access'
       fullPath: '/as/see/securityserv/access'
       preLoaderRoute: typeof AsSeeSecurityservAccessRouteImport
+      parentRoute: typeof AsSeeSecurityservRouteRoute
+    }
+    '/as/see/securityserv/ai-analyst': {
+      id: '/as/see/securityserv/ai-analyst'
+      path: '/ai-analyst'
+      fullPath: '/as/see/securityserv/ai-analyst'
+      preLoaderRoute: typeof AsSeeSecurityservAiAnalystRouteImport
       parentRoute: typeof AsSeeSecurityservRouteRoute
     }
     '/as/see/securityserv/alerts': {
@@ -4342,6 +4381,7 @@ const AsAiRouteRouteWithChildren = AsAiRouteRoute._addFileChildren(
 )
 
 interface AsScaleRouteRouteChildren {
+  AsScaleAiAdvisorRoute: typeof AsScaleAiAdvisorRoute
   AsScaleAnalitikRoute: typeof AsScaleAnalitikRoute
   AsScaleEscrowRoute: typeof AsScaleEscrowRoute
   AsScaleFraudRoute: typeof AsScaleFraudRoute
@@ -4356,6 +4396,7 @@ interface AsScaleRouteRouteChildren {
 }
 
 const AsScaleRouteRouteChildren: AsScaleRouteRouteChildren = {
+  AsScaleAiAdvisorRoute: AsScaleAiAdvisorRoute,
   AsScaleAnalitikRoute: AsScaleAnalitikRoute,
   AsScaleEscrowRoute: AsScaleEscrowRoute,
   AsScaleFraudRoute: AsScaleFraudRoute,
@@ -4438,6 +4479,7 @@ const SeeDashboardRouteRouteWithChildren =
 
 interface AsSeeSecurityservRouteRouteChildren {
   AsSeeSecurityservAccessRoute: typeof AsSeeSecurityservAccessRoute
+  AsSeeSecurityservAiAnalystRoute: typeof AsSeeSecurityservAiAnalystRoute
   AsSeeSecurityservAlertsRoute: typeof AsSeeSecurityservAlertsRoute
   AsSeeSecurityservAuditRoute: typeof AsSeeSecurityservAuditRoute
   AsSeeSecurityservAuthRoute: typeof AsSeeSecurityservAuthRoute
@@ -4456,6 +4498,7 @@ interface AsSeeSecurityservRouteRouteChildren {
 const AsSeeSecurityservRouteRouteChildren: AsSeeSecurityservRouteRouteChildren =
   {
     AsSeeSecurityservAccessRoute: AsSeeSecurityservAccessRoute,
+    AsSeeSecurityservAiAnalystRoute: AsSeeSecurityservAiAnalystRoute,
     AsSeeSecurityservAlertsRoute: AsSeeSecurityservAlertsRoute,
     AsSeeSecurityservAuditRoute: AsSeeSecurityservAuditRoute,
     AsSeeSecurityservAuthRoute: AsSeeSecurityservAuthRoute,

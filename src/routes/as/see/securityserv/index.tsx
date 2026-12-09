@@ -6,6 +6,7 @@ import {
   Activity,
   ArrowRight,
   Ban,
+  Bot,
   CheckCircle2,
   Cloud,
   ExternalLink,
@@ -302,6 +303,32 @@ function SocCommandCenterPage() {
 
   return (
     <div className="space-y-6">
+      {/* Banner AI Security Operations Analyst */}
+      <section
+        aria-label="AI Security Operations Analyst"
+        className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+            <Bot className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-display text-sm font-semibold text-foreground sm:text-base">
+              AI Security Operations Analyst (Lintas 6 Domain)
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Skor postur {res.postureScore}/100 · {kpis.criticalHigh24h} sinyal critical/high (24j) · {kpis.openAlertsCount} alert terbuka. Jalankan audit menyeluruh seluruh sistem keamanan Ebrystore dengan AI SOC read-only.
+            </p>
+          </div>
+        </div>
+        <Button asChild className="min-h-10 shrink-0 gap-2 rounded-lg">
+          <Link to={"/as/see/securityserv/ai-analyst" as never}>
+            Buka AI SOC Analyst
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      </section>
+
       {/* ==================================================================== */}
       {/* 1. EXECUTIVE TRIAGE HERO (8-Col Live Radar + 4-Col Posture Gauge)    */}
       {/* ==================================================================== */}

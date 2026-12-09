@@ -85,9 +85,10 @@ function parseChatAgentParam(raw: unknown): ChatAgentKey | undefined {
 }
 
 export const Route = createFileRoute("/as/ai/chat")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    agent: parseChatAgentParam(search.agent),
-  }),
+  validateSearch: (search: Record<string, unknown>): { agent?: ChatAgentKey } => {
+    const parsed = parseChatAgentParam(search.agent);
+    return parsed ? { agent: parsed } : {};
+  },
   component: AiChatWorkspacePage,
 });
 

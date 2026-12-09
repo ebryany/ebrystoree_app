@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
   Landmark,
   ShieldCheck,
   TrendingUp,
@@ -252,6 +253,38 @@ function ScalePulsePage() {
           icon={<Users className="size-4" aria-hidden="true" />}
         />
       </div>
+
+      {/* Banner AI Profit Advisor */}
+      <ScaleCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3.5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/12 text-primary">
+            <Bot className="size-5" aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-display text-base font-semibold tracking-[-0.02em] text-foreground">
+                AI Profit &amp; Anti-Loss Advisor
+              </p>
+              <ScaleStatusPill tone={anyGuardrailLoss || res.negativeMarginTotalCount > 0 ? "danger" : "ok"}>
+                {anyGuardrailLoss
+                  ? `${guardrailDigital.lossCount + guardrailService.lossCount} titik rawan rugi`
+                  : res.negativeMarginTotalCount > 0
+                    ? `${res.negativeMarginTotalCount} order margin negatif`
+                    : "Margin dasar aman"}
+              </ScaleStatusPill>
+            </div>
+            <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+              Audit otomatis konfigurasi biaya layanan, komisi digital/jasa, biaya gateway, OPEX, dan simulasi tarif anti-rugi berbasis data transaksi aktual Anda.
+            </p>
+          </div>
+        </div>
+        <Button asChild className="min-h-11 shrink-0 gap-2 rounded-full px-5">
+          <Link to={"/as/scale/ai-advisor" as never}>
+            Buka AI Profit Advisor
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      </ScaleCard>
 
       {/* Guardrail 8 Titik Harga (Live) */}
       <ScaleCard contain className="space-y-4">

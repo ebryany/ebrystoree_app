@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  Bot,
   Calculator,
   CreditCard,
   Landmark,
@@ -42,6 +43,15 @@ export const SCALE_NAV_GROUPS: ScaleNavGroup[] = [
         icon: Activity,
         exact: true,
         keywords: ["pulse", "ringkasan", "owner", "break even", "boncos", "overview"],
+      },
+      {
+        to: "/as/scale/ai-advisor",
+        label: "AI Profit Advisor",
+        shortLabel: "AI Profit",
+        domainCode: "AI-P",
+        description: "Analisis laba marketplace, deteksi boncos, & saran konfigurasi tarif anti-rugi",
+        icon: Bot,
+        keywords: ["ai", "advisor", "profit", "keuntungan", "anti rugi", "boncos", "rekomendasi"],
       },
     ],
   },

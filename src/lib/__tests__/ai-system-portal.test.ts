@@ -242,6 +242,8 @@ describe("Phase 1 SQL Migration & Control Plane UI Security Contracts", () => {
       "src/lib/ai-guardrails.server.ts",
       "src/lib/ai-system.server.ts",
       "src/lib/ai-system.functions.ts",
+      "src/lib/scale-ai.functions.ts",
+      "src/lib/soc-ai.functions.ts",
       "src/components/ai-system/ai-portal-ui.tsx",
       "src/components/ai-system/ai-markdown.tsx",
       "src/routes/as/ai/route.tsx",
@@ -253,6 +255,8 @@ describe("Phase 1 SQL Migration & Control Plane UI Security Contracts", () => {
       "src/routes/as/ai/approvals.tsx",
       "src/routes/as/ai/guardrails.tsx",
       "src/routes/as/ai/budget.tsx",
+      "src/routes/as/scale/ai-advisor.tsx",
+      "src/routes/as/see/securityserv/ai-analyst.tsx",
     ];
     for (const file of files) {
       const content = readFileSync(file, "utf8");
@@ -293,10 +297,24 @@ describe("Phase 1 SQL Migration & Control Plane UI Security Contracts", () => {
     const aiFns = readFileSync("src/lib/ai-system.functions.ts", "utf8");
     expect(aiFns).toContain("sendAiChatMessage");
     expect(aiFns).toContain("runAiAgentQuickTest");
+    expect(aiFns).toContain("dailyUsageSeries");
     expect(aiFns).toContain('eq("user_id", ctx.userId)');
     expect(aiFns).toContain('rpc("ai_begin_run"');
     expect(aiFns).toContain('rpc("ai_finish_run"');
     expect(aiFns).not.toContain("safety_flags,");
+
+    const scaleAiFns = readFileSync("src/lib/scale-ai.functions.ts", "utf8");
+    expect(scaleAiFns).toContain("assertScaleAiAccess");
+    expect(scaleAiFns).toContain('enforceRateLimit(ctx.userId, "ai.admin.turn")');
+    expect(scaleAiFns).toContain("RECOMMENDED_ANTI_BONCOS_POLICY");
+    expect(scaleAiFns).toContain("wrapUntrustedData");
+
+    const socAiFns = readFileSync("src/lib/soc-ai.functions.ts", "utf8");
+    expect(socAiFns).toContain("assertSocAiAccess");
+    expect(socAiFns).toContain('enforceRateLimit(ctx.userId, "ai.admin.turn")');
+    expect(socAiFns).toContain("security_catalog_snapshot");
+    expect(socAiFns).toContain("getFailClosedRateLimitBuckets");
+    expect(socAiFns).toContain("wrapUntrustedData");
 
     const maint = readFileSync("src/components/maintenance-gate.tsx", "utf8");
     expect(maint).toContain('"/as/ai"');

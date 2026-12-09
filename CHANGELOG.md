@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Redesain Apple-Style AI SaaS Dashboard (`/as/ai`) & Integrasi AI Agent di Scale Produk (`/as/scale/ai-advisor`) serta Security SOC (`/as/see/securityserv/ai-analyst`)
+
+- **Redesain Apple-Style AI SaaS Control Plane ([route.tsx](src/routes/as/ai/route.tsx), [index.tsx](src/routes/as/ai/index.tsx), [ai-system.functions.ts](src/lib/ai-system.functions.ts))**:
+  - Memperbarui shell `/as/ai` dengan kanvas Apple macOS (`#f5f5f7` / dark `#0a0d0f`), sticky translucent header (`backdrop-blur-xl`), desktop sidebar collapsible + pintasan `Ctrl+K` / `[`, serta menu portal langsung ke Scale Profit AI & SOC AI Analyst.
+  - Meredesain Command Center `/as/ai` dengan hero control surface translucent (mematuhi batas dosis glassmorphism maks 2 elemen), Budget Ring harian SVG, grafik Recharts `AreaChart` pemakaian token & biaya 7 hari nyata dari `public.ai_usage_ledger`, matriks Jaringan Agen AI lintas 4 portal, switch iOS `role="switch"` 5 permukaan, dan Quick Ask bar auto-grow ber-`<AiMarkdown>`.
+- **AI Profit & Anti-Loss Advisor di Scale Produk ([scale-ai.functions.ts](src/lib/scale-ai.functions.ts), [ai-advisor.tsx](src/routes/as/scale/ai-advisor.tsx), [scale-nav.ts](src/lib/scale-nav.ts), [scale/index.tsx](src/routes/as/scale/index.tsx))**:
+  - Menambahkan modul `AI Profit Advisor` (`AI-P`) dan banner live di Daily Owner Pulse untuk menganalisis laba bersih aktual, cakupan OPEX, titik harga rawan boncos gateway (`SennPayy`/`Midtrans`/`SumoPod`), backtest selisih laba dengan `RECOMMENDED_ANTI_BONCOS_POLICY`, item katalog di bawah batas aman Rp10.000, tabel perbandingan konfigurasi saat ini vs rekomendasi anti-rugi, serta konsol strategi profit 9Router read-only.
+- **AI Security Operations Analyst di Security SOC ([soc-ai.functions.ts](src/lib/soc-ai.functions.ts), [ai-analyst.tsx](src/routes/as/see/securityserv/ai-analyst.tsx), [security-soc-nav.ts](src/lib/security-soc-nav.ts), [securityserv/index.tsx](src/routes/as/see/securityserv/index.tsx))**:
+  - Menambahkan modul `AI Security Analyst` dan banner live di Command Center SOC yang mengagregasi telemetri nyata lintas 6 domain (`Auth & Portal`, `Database & RLS`, `Commerce & Webhook`, `Teras Sosial`, `AI System & Guardrails`, `Rate Limit & IP Block`) beserta 4 playbook investigasi 1-klik, konsol analis read-only ber-DLP scrubber, serta tabel top endpoint dan jenis event 24 jam.
+
 ### Full Redesain AI Agent Studio (`/as/ai/agents`) & Halaman AI Chat Bergaya ChatGPT/Gemini (`/as/ai/chat`)
 
 - **Full Redesain AI Agent Studio ([agents.tsx](src/routes/as/ai/agents.tsx), [ai-nav.ts](src/lib/ai-nav.ts), [route.tsx](src/routes/as/ai/route.tsx))**:
