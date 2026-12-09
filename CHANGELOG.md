@@ -19,7 +19,7 @@
     - `TerasSosial-v1.4.2-arm64.apk` (`15,96 MB` / `16.735.112` byte, SHA-256 `b9c05d0be86f8dfc79ea7fdb2e67af4553b119c65575065d5221c6230b75cf5d`)
     - `TerasSosial-v1.4.2-armeabi-v7a.apk` (`15,29 MB` / `16.028.542` byte, SHA-256 `d47122c8bdbfc1e768f55c90fd14d152fe3afa6d1d185ff4fd2b7d6b7f92289e`)
 - **Verifikasi lokal & rilis (9 Des 2026)**:
-  - `pnpm -r test` (`@ebrystore/shared` `7/7` + `@ebrystore/api` `36/36`): lulus; `pnpm -r typecheck`: `0` error; `pnpm --filter @ebrystore/api build`: lulus; audit `aapt2` + `apksigner` v2+v3 + Hermes bundle APK: lolos penuh; website `vitest` (`hero.test.tsx`, `e2e-marketplace-rekber-notif-admin.test.ts`) dan `NITRO_PRESET='node-server' npm run build`: lulus. Status deploy: VPS `43.156.83.235` (APK `/downloads/`, Mobile API `mobile-api-20261209-04`, Web `ebrystore-20261209-05`).
+  - `pnpm -r test` (`@ebrystore/shared` `7/7` + `@ebrystore/api` `36/36`): lulus; `pnpm -r typecheck`: `0` error; `pnpm --filter @ebrystore/api build`: lulus; audit `aapt2` + `apksigner` v2+v3 + Hermes bundle APK: lolos penuh; website `vitest` (`hero.test.tsx`, `e2e-marketplace-rekber-notif-admin.test.ts`) dan `NITRO_PRESET='node-server' npm run build`: lulus. Status deploy: VPS `43.156.83.235` (APK `/downloads/`, Mobile API `mobile-api-20261209-05`, Web `ebrystore-20261209-05`).
 
 ### Aplikasi Android Teras Sosial v1.4.1 (`versionCode 12`): Full Redesain Beranda Tamu Sebelum Login (Editorial Teras Sosial + Etalase Live)
 

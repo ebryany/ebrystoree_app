@@ -1891,7 +1891,6 @@ describe("@ebrystore/api security & business logic contracts", () => {
                 slug: "toko-sendiri",
                 logo_url: null,
                 created_at: "2026-01-01T00:00:00Z",
-                owner_id: "seller-owner-1",
               },
               categories: { name: "Template", slug: "template" },
               product_variants: [
@@ -1900,6 +1899,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
               ],
             },
           },
+          stores: { data: { owner_id: "seller-owner-1" } },
           digital_product_files: { data: null, error: null, count: 0 },
           product_reviews: { data: [] },
           product_likes: { data: null, count: 0 },

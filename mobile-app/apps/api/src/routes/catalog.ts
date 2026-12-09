@@ -346,7 +346,7 @@ export function catalogRoutes() {
     const { data: product, error } = await anonSb
       .from("digital_products")
       .select(
-        "id, slug, name, short_description, description, usage_notes, download_limit, validity_days, price, discount_price, thumbnail_url, delivery_mode, code_kind, reseller_catalog_id, available_stock, sold_count, store_id, stores(id, name, slug, logo_url, created_at, owner_id), categories(name, slug), product_variants(id, name, price, discount_price, sort_order, is_active)",
+        "id, slug, name, short_description, description, usage_notes, download_limit, validity_days, price, discount_price, thumbnail_url, delivery_mode, code_kind, reseller_catalog_id, available_stock, sold_count, store_id, stores(id, name, slug, logo_url, created_at), categories(name, slug), product_variants(id, name, price, discount_price, sort_order, is_active)",
       )
       .eq("slug", slug)
       .eq("status", "published")
@@ -358,6 +358,7 @@ export function catalogRoutes() {
 
     const storeId = (product.store_id as string | null) ?? null;
     const deliveryMode = String(product.delivery_mode ?? "shared");
+    const adminSb = c.get("supabaseFactory").admin();
     const [
       reviewsRes,
       likesCountRes,
@@ -366,6 +367,7 @@ export function catalogRoutes() {
       storeProdsRes,
       supplierRes,
       sharedFileCountRes,
+      storeOwnerRes,
     ] = await Promise.all([
       anonSb
         .from("product_reviews")
@@ -411,6 +413,9 @@ export function catalogRoutes() {
             .eq("is_active", true)
             .is("assigned_entitlement_id", null)
         : Promise.resolve({ count: null, error: null }),
+      viewerId && storeId && adminSb
+        ? adminSb.from("stores").select("owner_id").eq("id", storeId).maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
 
     const reviewList = (reviewsRes.data ?? []) as any[];
@@ -428,8 +433,8 @@ export function catalogRoutes() {
       slug?: string;
       logo_url?: string | null;
       created_at?: string | null;
-      owner_id?: string | null;
     }>(product.stores);
+    const storeOwnerId = ((storeOwnerRes as any)?.data?.owner_id as string | null) ?? null;
     const catRel = unwrapRelation<{ name?: string | null; slug?: string | null }>(product.categories);
 
     const storeProdRows = Array.isArray(storeProdsRes.data) ? (storeProdsRes.data as any[]) : [];
@@ -463,7 +468,7 @@ export function catalogRoutes() {
         : (sharedFileCountRes as any)?.error
           ? true
           : Number((sharedFileCountRes as any)?.count ?? 0) > 0;
-    const isOwnProduct = Boolean(viewerId && storeRel?.owner_id && String(storeRel.owner_id) === viewerId);
+    const isOwnProduct = Boolean(viewerId && storeOwnerId && String(storeOwnerId) === viewerId);
 
     const baseProductCard = applySupplierStockToCard(
       mapProductCard({ ...product, rating_avg: ratingAvg }),
