@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Star, Store } from "lucide-react";
+import { Pause, Play, Star, Store } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
+import { ProgressiveBlurEdge } from "@/components/home/motion-primitives";
 import { Marquee } from "@/components/ui/marquee";
 import { listRecentReviews, type PublicReview } from "@/lib/reviews.functions";
 import { cn } from "@/lib/utils";
@@ -41,7 +43,7 @@ function ReviewCard({ review }: { review: PublicReview }) {
   const body = review.body?.trim() || review.title?.trim() || "Memberi penilaian tanpa catatan.";
 
   const inner = (
-    <figure className="flex h-full w-[17rem] flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+    <figure className="ebry-transition-card flex h-full w-[17rem] flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <span
@@ -95,6 +97,7 @@ function ReviewCard({ review }: { review: PublicReview }) {
 }
 
 export function ReviewMarqueeSection() {
+  const [paused, setPaused] = useState(false);
   const fetchReviews = useServerFn(listRecentReviews);
   const { data } = useQuery({
     queryKey: ["home-review-marquee"],
@@ -116,28 +119,50 @@ export function ReviewMarqueeSection() {
 
   return (
     <section aria-labelledby="review-pembeli-heading">
-      <div className="mb-5">
-        <h2
-          id="review-pembeli-heading"
-          className="font-display text-xl font-bold tracking-tight sm:text-2xl"
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2
+            id="review-pembeli-heading"
+            className="font-display text-xl font-bold tracking-tight sm:text-2xl"
+          >
+            Kata pembeli
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {data?.total && data.total > reviews.length
+              ? `${reviews.length} dari ${data.total} ulasan terbaru.`
+              : "Ulasan pembeli terhadap toko tempat mereka membeli."}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPaused((p) => !p)}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Kata pembeli
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {data?.total && data.total > reviews.length
-            ? `${reviews.length} dari ${data.total} ulasan terbaru.`
-            : "Ulasan pembeli terhadap toko tempat mereka membeli."}
-        </p>
+          {paused ? (
+            <>
+              <Play className="size-3.5 text-primary" aria-hidden="true" />
+              <span>Putar ulasan</span>
+            </>
+          ) : (
+            <>
+              <Pause className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>Jeda ulasan</span>
+            </>
+          )}
+        </button>
       </div>
 
-      <div className="relative flex flex-col gap-3 [mask-image:linear-gradient(90deg,transparent,black_5%,black_95%,transparent)]">
-        <Marquee pauseOnHover repeat={1} durationSeconds={28} gap="1rem">
+      <div className="relative flex flex-col gap-3">
+        <ProgressiveBlurEdge direction="left" />
+        <ProgressiveBlurEdge direction="right" />
+        <Marquee pauseOnHover paused={paused} repeat={1} durationSeconds={28} gap="1rem">
           {firstRow.map((review) => (
             <ReviewCard key={`a-${review.id}`} review={review} />
           ))}
         </Marquee>
         {useTwoRows ? (
-          <Marquee reverse pauseOnHover repeat={1} durationSeconds={28} gap="1rem">
+          <Marquee reverse pauseOnHover paused={paused} repeat={1} durationSeconds={28} gap="1rem">
             {secondRow.map((review) => (
               <ReviewCard key={`b-${review.id}`} review={review} />
             ))}

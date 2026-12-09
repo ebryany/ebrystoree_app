@@ -1,6 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
-
+import { SlidingNumber, SpotlightCard } from "@/components/home/motion-primitives";
 import {
   ScrollHairline,
   ScrollLineMask,
@@ -9,61 +7,10 @@ import {
 } from "@/components/home/scroll-choreography";
 import type { HomeEcosystemStats } from "@/lib/catalog.functions";
 
-function AnimatedNumber({ value }: { value: number }) {
-  const reduced = useReducedMotion();
-  const [display, setDisplay] = useState(value);
-  const elRef = useRef<HTMLSpanElement | null>(null);
-  const animatedRef = useRef(false);
-
-  useEffect(() => {
-    setDisplay(value);
-  }, [value]);
-
-  useEffect(() => {
-    if (reduced || value <= 1 || animatedRef.current) return;
-    const node = elRef.current;
-    if (!node || typeof IntersectionObserver === "undefined") return;
-
-    let rafId = 0;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting) || animatedRef.current) return;
-        animatedRef.current = true;
-        observer.disconnect();
-        const startVal = Math.max(0, Math.floor(value * 0.55));
-        const startTime = performance.now();
-        const duration = 580;
-        const tick = (now: number) => {
-          const progress = Math.min(1, (now - startTime) / duration);
-          const eased = 1 - Math.pow(1 - progress, 3);
-          setDisplay(Math.round(startVal + (value - startVal) * eased));
-          if (progress < 1) {
-            rafId = window.requestAnimationFrame(tick);
-          }
-        };
-        rafId = window.requestAnimationFrame(tick);
-      },
-      { threshold: 0.2 },
-    );
-
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [reduced, value]);
-
-  return (
-    <span ref={elRef} className="tabular-nums">
-      {display.toLocaleString("id-ID")}
-    </span>
-  );
-}
-
 /**
  * Strip telemetri editorial terbuka tanpa kotak card maupun blok gelap pembungkus.
- * Menampilkan angka nyata dari server (getHomeEcosystemStats) dengan animasi scroll
- * bertahap serta fallback mekanisme aktif bila hitungan masih 0.
+ * Menampilkan angka nyata dari server (getHomeEcosystemStats) dengan SlidingNumber
+ * (SSR plain text) & scroll-driven reveal 1:1 serta fallback mekanisme aktif bila hitungan masih 0.
  */
 export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats | null }) {
   const productCount = stats?.productCount ?? 0;
@@ -74,7 +21,7 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
   const metrics = [
     {
       key: "products",
-      value: productCount > 0 ? <AnimatedNumber value={productCount} /> : "Auto-Delivery",
+      value: productCount > 0 ? <SlidingNumber value={productCount} /> : "Auto-Delivery",
       label:
         productCount > 0
           ? "Produk digital aktif siap unduh langsung dari akun."
@@ -82,7 +29,7 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
     },
     {
       key: "services",
-      value: serviceCount > 0 ? <AnimatedNumber value={serviceCount} /> : "Escrow Jasa",
+      value: serviceCount > 0 ? <SlidingNumber value={serviceCount} /> : "Escrow Jasa",
       label:
         serviceCount > 0
           ? "Layanan jasa aktif dengan lingkup kerja dan revisi tertulis."
@@ -90,7 +37,7 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
     },
     {
       key: "stores",
-      value: activeStoreCount > 0 ? <AnimatedNumber value={activeStoreCount} /> : "Kurasi Toko",
+      value: activeStoreCount > 0 ? <SlidingNumber value={activeStoreCount} /> : "Kurasi Toko",
       label:
         activeStoreCount > 0
           ? "Toko aktif terverifikasi siap dihubungi lewat chat."
@@ -98,7 +45,7 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
     },
     {
       key: "threads",
-      value: publicThreadCount > 0 ? <AnimatedNumber value={publicThreadCount} /> : "QRIS & Saldo",
+      value: publicThreadCount > 0 ? <SlidingNumber value={publicThreadCount} /> : "QRIS & Saldo",
       label:
         publicThreadCount > 0
           ? "Utas publik di Teras yang menghubungkan diskusi komunitas dengan produk katalog."
@@ -133,30 +80,32 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
 
         <ScrollHairline delay={0.1} className="mt-10" />
 
-        {/* 4 kolom metrik murni tanpa card */}
-        <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-          {metrics.map((item, idx) => (
-            <ScrollRevealItem
-              key={item.key}
-              index={idx + 1}
-              stepDelay={0.08}
-              yOffset={28}
-              className={`flex flex-col justify-between py-6 sm:px-6 sm:py-8 ${
-                idx === 0 ? "sm:pl-0" : ""
-              } ${idx >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""} ${
-                idx % 2 === 1 ? "sm:border-l sm:border-border" : ""
-              } ${idx === metrics.length - 1 ? "lg:pr-0" : ""}`}
-            >
-              <dt className="sr-only">{item.key}</dt>
-              <dd className="font-display text-4xl font-bold tracking-[-0.035em] text-primary sm:text-[2.75rem]">
-                {item.value}
-              </dd>
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                {item.label}
-              </p>
-            </ScrollRevealItem>
-          ))}
-        </dl>
+        {/* 4 kolom metrik murni dengan sorotan kursor halus (SpotlightCard) */}
+        <SpotlightCard>
+          <dl className="relative z-10 grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+            {metrics.map((item, idx) => (
+              <ScrollRevealItem
+                key={item.key}
+                index={idx + 1}
+                stepDelay={0.08}
+                yOffset={28}
+                className={`flex flex-col justify-between py-6 sm:px-6 sm:py-8 ${
+                  idx === 0 ? "sm:pl-0" : ""
+                } ${idx >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""} ${
+                  idx % 2 === 1 ? "sm:border-l sm:border-border" : ""
+                } ${idx === metrics.length - 1 ? "lg:pr-0" : ""}`}
+              >
+                <dt className="sr-only">{item.key}</dt>
+                <dd className="font-display text-4xl font-bold tracking-[-0.035em] text-primary sm:text-[2.75rem]">
+                  {item.value}
+                </dd>
+                <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  {item.label}
+                </p>
+              </ScrollRevealItem>
+            ))}
+          </dl>
+        </SpotlightCard>
 
         <ScrollHairline delay={0.28} />
 

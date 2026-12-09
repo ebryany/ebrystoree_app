@@ -2454,3 +2454,182 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   }
 }
 
+/* ==========================================================================
+   SaaS Modern Landing System:
+   - PatternCraft architectural grid & FeralUI calm ink-teal/ivory mesh (0 KB JS)
+   - Native CSS Scroll-Driven Animations 1:1 linear (modern-web-guidance)
+   - Motion Primitives (BorderTrail, Spotlight) & transitions.dev micro-interactions
+   ========================================================================== */
+
+.ebry-patterncraft-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--color-border) 68%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklch, var(--color-border) 68%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 38px 38px;
+  mask-image: radial-gradient(76% 68% at 50% 24%, #000 32%, transparent 100%);
+  -webkit-mask-image: radial-gradient(76% 68% at 50% 24%, #000 32%, transparent 100%);
+}
+
+.dark .ebry-patterncraft-grid {
+  background-image:
+    linear-gradient(to right, oklch(1 0 0 / 7%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 7%) 1px, transparent 1px);
+}
+
+.ebry-feral-mesh {
+  background-image:
+    radial-gradient(54% 48% at 18% 12%, oklch(0.52 0.098 195 / 11%) 0%, transparent 72%),
+    radial-gradient(48% 42% at 84% 18%, oklch(0.82 0.15 82 / 8%) 0%, transparent 70%),
+    radial-gradient(64% 52% at 50% 88%, oklch(0.33 0.062 200 / 7%) 0%, transparent 74%);
+}
+
+.dark .ebry-feral-mesh {
+  background-image:
+    radial-gradient(54% 48% at 18% 12%, oklch(0.8 0.09 190 / 12%) 0%, transparent 72%),
+    radial-gradient(48% 42% at 84% 18%, oklch(0.82 0.15 82 / 7%) 0%, transparent 70%),
+    radial-gradient(64% 52% at 50% 88%, oklch(0.68 0.1 192 / 8%) 0%, transparent 74%);
+}
+
+/* Native CSS Scroll-Driven Animations 1:1 linear (tanpa time-based easing) */
+@keyframes ebry-scroll-progress-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ebry-view-reveal-linear {
+  from {
+    opacity: 0.18;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ebry-hairline-draw-linear {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .ebry-scroll-progress-bar {
+      animation: ebry-scroll-progress-x auto linear both;
+      animation-timeline: scroll(root block);
+      will-change: transform;
+    }
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .ebry-scroll-view-reveal {
+      animation: ebry-view-reveal-linear auto linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% cover 24%;
+    }
+
+    .ebry-scroll-hairline-draw {
+      transform-origin: left;
+      animation: ebry-hairline-draw-linear auto linear both;
+      animation-timeline: view(block);
+      animation-range: entry 4% cover 30%;
+    }
+  }
+}
+
+/* Motion Primitives: BorderTrail ink-teal halus via CSS offset-path */
+@keyframes ebry-border-trail-orbit {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.ebry-border-trail-beam {
+  position: absolute;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklch, var(--color-primary) 92%, transparent) 0%,
+    color-mix(in oklch, var(--color-accent) 45%, transparent) 45%,
+    transparent 74%
+  );
+  offset-path: rect(0 auto auto 0 round 1rem);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (offset-path: rect(0 auto auto 0 round 1rem)) {
+    .ebry-border-trail-beam {
+      opacity: 0.9;
+      animation: ebry-border-trail-orbit 7.5s linear infinite;
+    }
+  }
+}
+
+/* Motion Primitives: SpotlightCard radial follow via CSS vars (hover-capable pointers only) */
+.ebry-spotlight-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  background: radial-gradient(
+    260px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    color-mix(in oklch, var(--color-primary) 9%, transparent) 0%,
+    transparent 72%
+  );
+}
+
+@media (hover: hover) {
+  .ebry-spotlight-surface:hover::before {
+    opacity: 1;
+  }
+}
+
+/* transitions.dev: crisp compositor card lift & border accent */
+.ebry-transition-card {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .ebry-transition-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklch, var(--color-primary) 38%, var(--color-border));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ebry-transition-card {
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .ebry-transition-card:hover {
+    transform: none;
+  }
+}
+
+

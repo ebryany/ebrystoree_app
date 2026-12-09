@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { TerasMark } from "@/components/threads/teras-brand";
+import { BorderTrail, SlidingNumber, SpotlightCard } from "@/components/home/motion-primitives";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import type { HomeEcosystemStats } from "@/lib/catalog.functions";
 import { ANDROID_APP_RELEASE } from "@/lib/mobile-app-release";
@@ -342,7 +343,14 @@ export function HomeHero({
       aria-labelledby="hero-heading"
       className="relative overflow-x-clip border-b border-border bg-card"
     >
-      <div className="ebry-saas-hero-wash mx-auto w-full max-w-7xl px-4 pb-8 pt-10 sm:px-6 sm:pb-12 sm:pt-14 lg:border-x lg:border-border/70 lg:px-10 lg:pb-14 lg:pt-16 2xl:max-w-[88rem]">
+      {/* Latar PatternCraft architectural grid + FeralUI calm ink-teal/ivory mesh (CSS murni, 0 KB JS) */}
+      <div
+        aria-hidden="true"
+        className="ebry-patterncraft-grid pointer-events-none absolute inset-0"
+      />
+      <div aria-hidden="true" className="ebry-feral-mesh pointer-events-none absolute inset-0" />
+
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-8 pt-10 sm:px-6 sm:pb-12 sm:pt-14 lg:border-x lg:border-border/70 lg:px-10 lg:pb-14 lg:pt-16 2xl:max-w-[88rem]">
         {/* Poros Tengah Editorial: Judul, Subjudul, dan Aksi Utama */}
         <div className="mx-auto max-w-4xl text-center">
           <h1
@@ -364,25 +372,31 @@ export function HomeHero({
             {isAuthenticated ? (
               <Link
                 to="/dashboard"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <span>Buka Teras</span>
-                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                <ArrowRight
+                  className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
               </Link>
             ) : (
               <Link
                 to="/auth"
                 search={{ mode: "daftar" }}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <span>Daftar gratis</span>
-                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                <ArrowRight
+                  className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
               </Link>
             )}
 
             <a
               href="#etalase-langsung"
-              className="inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="ebry-transition-card inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-card/95 px-5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               Jelajahi katalog
             </a>
@@ -424,11 +438,17 @@ export function HomeHero({
                 {catalogTotal > 0 ? (
                   <>
                     <strong className="font-semibold text-foreground">
-                      {catalogTotal.toLocaleString("id-ID")} produk &amp; jasa
+                      <SlidingNumber value={catalogTotal} suffix=" produk & jasa" />
                     </strong>
-                    {activeStores > 0
-                      ? ` dari ${activeStores.toLocaleString("id-ID")} toko terverifikasi`
-                      : " siap dipesan lewat QRIS & Saldo"}
+                    {activeStores > 0 ? (
+                      <SlidingNumber
+                        value={activeStores}
+                        prefix=" dari "
+                        suffix=" toko terverifikasi"
+                      />
+                    ) : (
+                      " siap dipesan lewat QRIS & Saldo"
+                    )}
                   </>
                 ) : (
                   <>
@@ -483,10 +503,11 @@ export function HomeHero({
           </div>
         </div>
 
-        {/* Dock 3-Pilar Terstruktur (Satu Bingkai Arsitektural Rendah, Nol Kartu Mengambang) */}
-        <div className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border border-border bg-card sm:mt-10">
+        {/* Dock 3-Pilar Terstruktur dengan BorderTrail ink-teal halus & SpotlightCard per pilar */}
+        <SpotlightCard className="mx-auto mt-8 max-w-5xl rounded-2xl border border-border bg-card/95 shadow-[var(--elev-1)] sm:mt-10">
+          <BorderTrail size={84} />
           {/* Header Tipis Dock: Identitas Brand + Navigasi Cepat ke Pratinjau */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface/65 px-4 py-2.5 sm:px-5">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface/65 px-4 py-2.5 sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-card">
                 {logoUrl ? (
@@ -513,15 +534,18 @@ export function HomeHero({
 
             <a
               href="#pilar-ekosistem"
-              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Lihat pratinjau</span>
-              <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+              <ArrowRight
+                className="size-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             </a>
           </div>
 
           {/* Grid 3 Kolom Deterministik: 1 kolom di mobile, 3 kolom simetris di md+ */}
-          <div className="grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+          <div className="relative z-10 grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
             {HERO_PILLARS.map((pillar) => {
               const selected = activePillar === pillar.key;
               const isChat = pillar.key === "chat";
@@ -535,7 +559,7 @@ export function HomeHero({
                   aria-pressed={selected}
                   className={cn(
                     "group relative flex w-full min-w-0 flex-col items-start px-4 py-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:px-5 sm:py-5",
-                    selected ? "bg-surface-selected/60" : "bg-card hover:bg-surface/70",
+                    selected ? "bg-surface-selected/60" : "bg-card/90 hover:bg-surface/70",
                   )}
                 >
                   {/* Garis indikator aktif fungsional di sisi atas sel */}
@@ -550,7 +574,7 @@ export function HomeHero({
                   <div className="flex w-full items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "grid size-9 shrink-0 place-items-center rounded-xl",
+                        "grid size-9 shrink-0 place-items-center rounded-xl transition-transform duration-150 group-hover:scale-[1.03] motion-reduce:transition-none",
                         isChat
                           ? "bg-chat-out text-wa-brand"
                           : isTeras
@@ -586,7 +610,7 @@ export function HomeHero({
               );
             })}
           </div>
-        </div>
+        </SpotlightCard>
       </div>
     </section>
   );

@@ -27,6 +27,7 @@ import { ProductTabs, type ProductTab } from "@/components/home/product-tabs";
 import { PromoDealsShelf } from "@/components/home/promo-deals-shelf";
 import { SectionHeader } from "@/components/home/section-header";
 import { ScrollRevealItem, ScrollRevealSection } from "@/components/home/scroll-choreography";
+import { ScrollProgressBar } from "@/components/home/motion-primitives";
 import { RecentlyViewedShelf } from "@/components/ebry/recently-viewed-shelf";
 import { priceDetails } from "@/lib/format";
 import {
@@ -192,6 +193,8 @@ function Beranda() {
 
   return (
     <PageShell>
+      {/* Indikator progres gulir 1:1 berbasis CSS Scroll-Driven Animations */}
+      <ScrollProgressBar />
       {/* Babak 1: Panggung SaaS 3-Pilar (Teras & Klip, Marketplace Digital & Jasa, Chat Toko) */}
       <HomeHero
         isAuthenticated={Boolean(user)}

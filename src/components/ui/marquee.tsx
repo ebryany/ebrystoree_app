@@ -22,6 +22,7 @@ export function Marquee({
   className,
   reverse = false,
   pauseOnHover = false,
+  paused = false,
   vertical = false,
   repeat = 4,
   durationSeconds = 40,
@@ -32,6 +33,8 @@ export function Marquee({
   className?: string;
   reverse?: boolean;
   pauseOnHover?: boolean;
+  /** Jeda manual dari tombol kontrol pengguna (WCAG 2.2.2 Pause, Stop, Hide). */
+  paused?: boolean;
   vertical?: boolean;
   repeat?: number;
   /** Durasi satu putaran penuh, dalam detik. */
@@ -46,6 +49,7 @@ export function Marquee({
     "animate-marquee-reverse flex-row": !vertical && reverse,
     "animate-marquee-vertical-reverse flex-col": vertical && reverse,
     "group-hover:[animation-play-state:paused]": pauseOnHover,
+    "[animation-play-state:paused]": paused,
     "motion-reduce:animate-none": true,
   });
 

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +28,7 @@ import { SaasEtalaseHeader } from "./saas-etalase-header";
 import { SellerJoinSection } from "./home-hero";
 import { FaqSection, TrackingPreviewSection } from "./sections";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
+import { ScrollProgressBar, SlidingNumber } from "@/components/home/motion-primitives";
 import { homeBannerSlides } from "@/lib/website-settings";
 
 beforeEach(() => {
@@ -246,5 +248,44 @@ describe("ShimmerButton opt-in link composition", () => {
     expect(html).toContain("inset-[var(--cut)]");
     expect(html).not.toContain("<button");
     expect(html).not.toContain('type="button"');
+  });
+});
+
+describe("Modern SaaS Home Motion System (PatternCraft, FeralUI, Motion Primitives & CSS Scroll-Driven)", () => {
+  it("renders PatternCraft grid, FeralUI mesh, BorderTrail, ScrollProgressBar, and SSR-safe SlidingNumber without em dashes", () => {
+    const heroHtml = renderToStaticMarkup(<HomeHero />);
+    expect(heroHtml).toContain("ebry-patterncraft-grid");
+    expect(heroHtml).toContain("ebry-feral-mesh");
+    expect(heroHtml).toContain("ebry-border-trail-beam");
+    expect(heroHtml).toContain("ebry-spotlight-surface");
+
+    const progressHtml = renderToStaticMarkup(<ScrollProgressBar />);
+    expect(progressHtml).toContain("ebry-scroll-progress-bar");
+
+    const numHtml = renderToStaticMarkup(
+      <SlidingNumber value={1250} prefix="Total " suffix=" produk" />,
+    );
+    expect(numHtml).toContain("Total 1.250 produk");
+
+    const stylesSrc = readFileSync("src/styles.css", "utf8");
+    expect(stylesSrc).toContain("animation-timeline: scroll(root block)");
+    expect(stylesSrc).toContain("animation-timeline: view(block)");
+    expect(stylesSrc).toContain(
+      "@supports ((animation-timeline: view()) and (animation-range: entry))",
+    );
+    expect(stylesSrc).toContain(".ebry-patterncraft-grid");
+    expect(stylesSrc).toContain(".ebry-feral-mesh");
+    expect(stylesSrc).toContain(".ebry-transition-card");
+
+    const primitivesSrc = readFileSync("src/components/home/motion-primitives.tsx", "utf8");
+    const choreoSrc = readFileSync("src/components/home/scroll-choreography.tsx", "utf8");
+    const marqueeSectionSrc = readFileSync(
+      "src/components/home/review-marquee-section.tsx",
+      "utf8",
+    );
+    expect(primitivesSrc).not.toContain("\u2014");
+    expect(choreoSrc).not.toContain("\u2014");
+    expect(marqueeSectionSrc).toContain("Jeda ulasan");
+    expect(marqueeSectionSrc).toContain("Putar ulasan");
   });
 });

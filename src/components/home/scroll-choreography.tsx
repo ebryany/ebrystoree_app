@@ -7,31 +7,36 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 
 import { cn } from "@/lib/utils";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-const SAAS_EASE = [0.16, 1, 0.3, 1] as const;
-
-type RevealPhase = "ssr" | "hidden" | "visible";
+type RevealPhase = "ssr" | "native" | "hidden" | "visible";
 
 const RevealGroupContext = createContext<{
   phase: RevealPhase;
   reduced: boolean;
 }>({ phase: "ssr", reduced: false });
 
+function supportsNativeViewTimeline(): boolean {
+  if (typeof CSS === "undefined" || typeof CSS.supports !== "function") return false;
+  return CSS.supports("(animation-timeline: view()) and (animation-range: entry)");
+}
+
 /**
- * Kontainer scroll-reveal bergaya SaaS yang aman untuk SSR & hydration:
+ * Kontainer scroll-driven modern untuk Landing Page SaaS Ebrystore:
  * - Di SSR: langsung terlihat penuh (tidak pernah menyisakan opacity: 0 di HTML statis).
- * - Di browser: elemen di bawah lipatan viewport disiapkan di posisi awal, lalu langsung
- *   beranimasi halus dengan kurva eksponensial begitu masuk layar saat pengguna menggulir.
+ * - Di browser modern (Chrome/Edge/Safari/Firefox Baseline 2026): menyerahkan gerak ke
+ *   CSS Scroll-Driven Animations (`animation-timeline: view()` + `linear` 1:1 di compositor thread GPU,
+ *   tanpa time-based easing dan tanpa listener JS).
+ * - Di browser lama: fallback ringan berbasis IntersectionObserver tanpa durasi easing yang lambat.
  */
 export function ScrollRevealSection({
   children,
   className,
-  amount = 0.12,
+  amount = 0.1,
   once = true,
 }: {
   children: ReactNode;
@@ -48,6 +53,12 @@ export function ScrollRevealSection({
       setPhase("visible");
       return;
     }
+
+    if (supportsNativeViewTimeline()) {
+      setPhase("native");
+      return;
+    }
+
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       setPhase("visible");
@@ -55,7 +66,7 @@ export function ScrollRevealSection({
     }
 
     const rect = el.getBoundingClientRect();
-    const alreadyInView = rect.top < window.innerHeight * 0.9 && rect.bottom > 0;
+    const alreadyInView = rect.top < window.innerHeight * 0.92 && rect.bottom > 0;
     if (alreadyInView) {
       setPhase("visible");
       if (once) return;
@@ -74,7 +85,7 @@ export function ScrollRevealSection({
           }
         }
       },
-      { threshold: amount, rootMargin: "0px 0px -40px 0px" },
+      { threshold: amount, rootMargin: "0px 0px -24px 0px" },
     );
 
     observer.observe(el);
@@ -91,11 +102,11 @@ export function ScrollRevealSection({
 }
 
 /**
- * Reveal teks editorial dengan clip-mask (judul meluncur naik halus saat di-scroll).
+ * Reveal judul editorial 1:1 mengikuti scroll (`ebry-scroll-view-reveal` linear)
+ * dengan fallback compositor cepat pada browser tanpa `animation-timeline: view()`.
  */
 export function ScrollLineMask({
   children,
-  delay = 0,
   className,
 }: {
   children: ReactNode;
@@ -108,31 +119,28 @@ export function ScrollLineMask({
     return <div className={className}>{children}</div>;
   }
 
+  if (phase === "native") {
+    return <div className={cn("ebry-scroll-view-reveal", className)}>{children}</div>;
+  }
+
   const isVisible = phase === "visible";
 
   return (
-    <div className={cn("overflow-hidden", className)}>
-      <motion.div
-        initial={false}
-        animate={isVisible ? { y: "0%", opacity: 1 } : { y: "105%", opacity: 0.01 }}
-        transition={{
-          duration: 0.72,
-          delay: isVisible ? delay : 0,
-          ease: SAAS_EASE,
-        }}
-        className="will-change-[transform,opacity]"
-      >
-        {children}
-      </motion.div>
-    </div>
+    <motion.div
+      initial={false}
+      animate={isVisible ? { y: 0, opacity: 1 } : { y: 14, opacity: 0.05 }}
+      transition={{ duration: 0.2, ease: "linear" }}
+      className={cn("will-change-[transform,opacity]", className)}
+    >
+      {children}
+    </motion.div>
   );
 }
 
 /**
- * Garis tipis arsitektur 1px yang menggambar dirinya dari kiri ke kanan saat di-scroll.
+ * Garis arsitektur 1px yang menggambar dari kiri ke kanan 1:1 mengikuti scroll (`view()` linear).
  */
 export function ScrollHairline({
-  delay = 0.08,
   className,
 }: {
   delay?: number;
@@ -144,6 +152,15 @@ export function ScrollHairline({
     return <div aria-hidden="true" className={cn("h-px w-full bg-border", className)} />;
   }
 
+  if (phase === "native") {
+    return (
+      <div
+        aria-hidden="true"
+        className={cn("ebry-scroll-hairline-draw h-px w-full bg-border", className)}
+      />
+    );
+  }
+
   const isVisible = phase === "visible";
 
   return (
@@ -151,11 +168,7 @@ export function ScrollHairline({
       aria-hidden="true"
       initial={false}
       animate={{ scaleX: isVisible ? 1 : 0 }}
-      transition={{
-        duration: 0.85,
-        delay: isVisible ? delay : 0,
-        ease: SAAS_EASE,
-      }}
+      transition={{ duration: 0.22, ease: "linear" }}
       style={{ transformOrigin: "left" }}
       className={cn("h-px w-full bg-border will-change-transform", className)}
     />
@@ -163,13 +176,11 @@ export function ScrollHairline({
 }
 
 /**
- * Item stagger presisi yang meluncur naik secara bertahap begitu section masuk viewport.
+ * Item reveal scroll-driven 1:1 (tanpa time-based stagger/easing yang lambat).
  */
 export function ScrollRevealItem({
   children,
-  index = 0,
-  stepDelay = 0.075,
-  yOffset = 34,
+  yOffset = 20,
   className,
 }: {
   children: ReactNode;
@@ -184,17 +195,17 @@ export function ScrollRevealItem({
     return <div className={className}>{children}</div>;
   }
 
+  if (phase === "native") {
+    return <div className={cn("ebry-scroll-view-reveal", className)}>{children}</div>;
+  }
+
   const isVisible = phase === "visible";
 
   return (
     <motion.div
       initial={false}
-      animate={isVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
-      transition={{
-        duration: 0.66,
-        delay: isVisible ? Math.min(index, 8) * stepDelay : 0,
-        ease: SAAS_EASE,
-      }}
+      animate={isVisible ? { opacity: 1, y: 0 } : { opacity: 0.05, y: Math.min(yOffset, 20) }}
+      transition={{ duration: 0.2, ease: "linear" }}
       className={cn("will-change-[transform,opacity]", className)}
     >
       {children}
@@ -203,8 +214,8 @@ export function ScrollRevealItem({
 }
 
 /**
- * Gerak perspektif 3D langsung tersinkron ke scrollbar (useScroll + useSpring):
- * elemen meluncur naik dan membuka sudut 3D-nya secara halus saat digulir masuk.
+ * Gerak perspektif 3D langsung tersinkron 1:1 ke scrollbar (`useScroll` + `useTransform` langsung,
+ * tanpa delay easing / lag spring): setiap piksel scroll langsung membuka sudut 3D bingkai pratinjau.
  */
 export function ScrollDepthFrame({
   children,
@@ -220,15 +231,9 @@ export function ScrollDepthFrame({
     offset: ["start end", "center center"],
   });
 
-  const smooth = useSpring(scrollYProgress, {
-    stiffness: 140,
-    damping: 26,
-    mass: 0.35,
-  });
-
-  const rotateX = useTransform(smooth, [0, 1], [8, 0]);
-  const y = useTransform(smooth, [0, 1], [42, 0]);
-  const scale = useTransform(smooth, [0, 1], [0.955, 1]);
+  const rotateX = useTransform(scrollYProgress, [0, 1], [6, 0]);
+  const y = useTransform(scrollYProgress, [0, 1], [28, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.97, 1]);
 
   if (reduced) {
     return <div className={className}>{children}</div>;

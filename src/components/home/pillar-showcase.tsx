@@ -17,6 +17,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import type { HomePillarKey } from "@/components/home/hero";
 import { EbryWebglSurface } from "@/components/home/ebry-webgl-surface";
+import { SpotlightCard } from "@/components/home/motion-primitives";
 import {
   ScrollDepthFrame,
   ScrollHairline,
@@ -250,13 +251,14 @@ export function PillarShowcase({
             </ScrollRevealItem>
           </div>
 
-          {/* Kolom Kanan: Satu bingkai produk bersih tanpa kotak gelap pembungkus */}
+          {/* Kolom Kanan: Satu bingkai produk bersih dengan sorotan kursor halus (SpotlightCard) */}
           <ScrollDepthFrame>
-            <div
-              role="tabpanel"
-              aria-labelledby={`${baseId}-tab-${current.key}`}
-              className="overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[var(--elev-2)] backdrop-blur-sm"
-            >
+            <SpotlightCard className="rounded-2xl border border-border bg-card/95 shadow-[var(--elev-2)] backdrop-blur-sm">
+              <div
+                role="tabpanel"
+                aria-labelledby={`${baseId}-tab-${current.key}`}
+                className="relative z-10"
+              >
               <AnimatePresence mode="wait" initial={false}>
                 {activePillar === "teras" ? (
                   <motion.div
@@ -264,9 +266,7 @@ export function PillarShowcase({
                     initial={reduced ? false : { opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={reduced ? undefined : { opacity: 0, y: -10 }}
-                    transition={
-                      reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
-                    }
+                    transition={reduced ? { duration: 0 } : { duration: 0.18, ease: "linear" }}
                     className="divide-y divide-border"
                   >
                     {/* Utas Teras */}
@@ -373,9 +373,7 @@ export function PillarShowcase({
                     initial={reduced ? false : { opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={reduced ? undefined : { opacity: 0, y: -10 }}
-                    transition={
-                      reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
-                    }
+                    transition={reduced ? { duration: 0 } : { duration: 0.18, ease: "linear" }}
                     className="divide-y divide-border"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
@@ -498,9 +496,7 @@ export function PillarShowcase({
                     initial={reduced ? false : { opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={reduced ? undefined : { opacity: 0, y: -10 }}
-                    transition={
-                      reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
-                    }
+                    transition={reduced ? { duration: 0 } : { duration: 0.18, ease: "linear" }}
                   >
                     <header className="flex items-center justify-between gap-2 border-b border-wa-border bg-wa-chrome px-4 py-3 sm:px-5">
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -601,7 +597,8 @@ export function PillarShowcase({
                   </motion.div>
                 ) : null}
               </AnimatePresence>
-            </div>
+              </div>
+            </SpotlightCard>
           </ScrollDepthFrame>
         </div>
       </ScrollRevealSection>

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, BarChart3, MessagesSquare, ShieldCheck, Store, Wallet } from "lucide-react";
 
 import { EbryWebglSurface } from "@/components/home/ebry-webgl-surface";
+import { SpotlightCard } from "@/components/home/motion-primitives";
 import {
   ScrollHairline,
   ScrollLineMask,
@@ -49,6 +50,15 @@ export function SellerJoinSection({
       aria-labelledby="seller-join-heading"
       className="relative overflow-hidden border-t border-border pt-14 sm:pt-20"
     >
+      {/* Latar PatternCraft grid & FeralUI mesh tipis menyatu dengan permukaan Three.js */}
+      <div
+        aria-hidden="true"
+        className="ebry-patterncraft-grid pointer-events-none absolute inset-0 opacity-70"
+      />
+      <div
+        aria-hidden="true"
+        className="ebry-feral-mesh pointer-events-none absolute inset-0 opacity-85"
+      />
       {/* Gelombang 3D Three.js transparan menyatu langsung dengan latar halaman */}
       <EbryWebglSurface activePillar="teras" className="opacity-75 lg:left-[42%]" />
 
@@ -100,41 +110,43 @@ export function SellerJoinSection({
 
         <ScrollHairline delay={0.12} className="mt-10" />
 
-        {/* 4 manfaat bernomor terbuka tanpa card box */}
-        <ol className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-          {PERKS.map((perk, i) => (
-            <li
-              key={perk.title}
-              className={`py-6 sm:px-6 sm:py-8 ${i === 0 ? "sm:pl-0" : ""} ${
-                i >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""
-              } ${i % 2 === 1 ? "sm:border-l sm:border-border" : ""} ${
-                i === PERKS.length - 1 ? "lg:pr-0" : ""
-              }`}
-            >
-              <ScrollRevealItem index={i + 1} stepDelay={0.075} yOffset={26}>
-                <div className="flex items-center justify-between gap-2">
-                  <perk.icon
-                    className="size-4 text-primary"
-                    aria-hidden="true"
-                    strokeWidth={1.75}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"
-                  >
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                </div>
-                <p className="mt-4 font-display text-sm font-bold text-foreground sm:text-base">
-                  {perk.title}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                  {perk.body}
-                </p>
-              </ScrollRevealItem>
-            </li>
-          ))}
-        </ol>
+        {/* 4 manfaat bernomor terbuka dengan sorotan kursor halus (SpotlightCard) */}
+        <SpotlightCard>
+          <ol className="relative z-10 grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+            {PERKS.map((perk, i) => (
+              <li
+                key={perk.title}
+                className={`py-6 sm:px-6 sm:py-8 ${i === 0 ? "sm:pl-0" : ""} ${
+                  i >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""
+                } ${i % 2 === 1 ? "sm:border-l sm:border-border" : ""} ${
+                  i === PERKS.length - 1 ? "lg:pr-0" : ""
+                }`}
+              >
+                <ScrollRevealItem index={i + 1} stepDelay={0.075} yOffset={26}>
+                  <div className="flex items-center justify-between gap-2">
+                    <perk.icon
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"
+                    >
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <p className="mt-4 font-display text-sm font-bold text-foreground sm:text-base">
+                    {perk.title}
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    {perk.body}
+                  </p>
+                </ScrollRevealItem>
+              </li>
+            ))}
+          </ol>
+        </SpotlightCard>
 
         {/* Bukti nyata: toko yang benar-benar punya jasa tayang */}
         {stores.length > 0 ? (
@@ -154,7 +166,7 @@ export function SellerJoinSection({
                     <Link
                       to="/toko/$slug"
                       params={{ slug: store.slug }}
-                      className="inline-flex min-h-11 items-center rounded-control border border-border bg-card/85 px-3.5 text-xs font-semibold text-foreground backdrop-blur-sm transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="ebry-transition-card inline-flex min-h-11 items-center rounded-control border border-border bg-card/90 px-3.5 text-xs font-semibold text-foreground backdrop-blur-sm hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {store.name}
                     </Link>

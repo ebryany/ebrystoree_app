@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Modernisasi Animasi Scroll & Latar SaaS Halaman Home (`/`) — Paket 1 (Motion Primitives, transitions.dev, PatternCraft/FeralUI CSS & Native CSS Scroll-Driven 1:1)
+
+- **Native CSS Scroll-Driven Animations 1:1 & Latar Arsitektural CSS Murni ([styles.css](src/styles.css), [scroll-choreography.tsx](src/components/home/scroll-choreography.tsx), [DESIGN.md](DESIGN.md))**:
+  - Memindahkan animasi scroll reveal (`ScrollRevealSection`, `ScrollLineMask`, `ScrollHairline`, `ScrollRevealItem`) dari time-based easing lambat ke **CSS Scroll-Driven Animations (`animation-timeline: view(block)` + `animation-range: entry` + `linear`)** yang terkunci 1:1 dengan posisi scrollbar di GPU compositor thread, lengkap dengan `@supports`, `@media (prefers-reduced-motion: no-preference)`, dan fallback SSR-safe.
+  - Memperbarui `ScrollDepthFrame` ke sinkronisasi `useScroll` + `useTransform` 1:1 langsung tanpa lag easing, serta menambahkan latar CSS murni 0 KB JS `.ebry-patterncraft-grid` (grid arsitektural bermask radial) dan `.ebry-feral-mesh` (soft ink-teal/ivory/amber mesh Light & Dark), plus `.ebry-transition-card` ala `transitions.dev`.
+  - Menyelaraskan [DESIGN.md](DESIGN.md) dengan stack tipografi aktual (`Sora`, `Manrope`, `JetBrains Mono`) dan standar adopsi library serta scroll-driven motion.
+- **Kit Motion Primitives Lokal & Upgrade Seksi Landing Page ([motion-primitives.tsx](src/components/home/motion-primitives.tsx), [hero.tsx](src/components/home/hero.tsx), [pillar-showcase.tsx](src/components/home/pillar-showcase.tsx), [ecosystem-capsules.tsx](src/components/home/ecosystem-capsules.tsx), [home-hero.tsx](src/components/home/home-hero.tsx), [review-marquee-section.tsx](src/components/home/review-marquee-section.tsx), [marquee.tsx](src/components/ui/marquee.tsx), [index.tsx](src/routes/index.tsx), [hero.test.tsx](src/components/home/hero.test.tsx))**:
+  - Membuat kit lokal 0 dependency baru (`ScrollProgressBar`, `SlidingNumber` SSR-safe, `BorderTrail` ink-teal via CSS `offset-path`, `SpotlightCard` 0 re-render via CSS custom properties, `TransitionPanel`, dan `ProgressiveBlurEdge`).
+  - Menerapkan latar PatternCraft + FeralUI mesh, `SlidingNumber`, `BorderTrail`, & `SpotlightCard` di Hero & CTA Seller; memasang `ScrollProgressBar` 2px di puncak `/`; menerapkan `SpotlightCard` & transisi 180ms linear di `PillarShowcase` serta `SlidingNumber` di `EcosystemCapsules`; menambahkan tombol **Jeda / Putar ulasan** (WCAG 2.2.2) + `ProgressiveBlurEdge` di `ReviewMarqueeSection`.
+
 ### Redesain Teras Sosial Media Web (Desktop 3-Kolom Modern & Pengalaman Mobile Baru)
 
 - **Backend Ringan Profil & Kontak Diikuti ([social-threads.functions.ts](src/lib/social-threads.functions.ts))**:

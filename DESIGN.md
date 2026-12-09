@@ -29,35 +29,35 @@ tidak dihitung. **Tidak ada hue baru** tanpa kebutuhan semantik (danger, warning
 
 ## Tipografi
 
-Stack existing (Geist/Inter family). Angka data selalu `tabular-nums`. Uppercase
-tracking-wide hanya untuk label kecil (dt, KPI label), tidak untuk heading panjang.
+Stack aktual di `src/styles.css`: **Sora** (`--font-display`), **Manrope** (`--font-sans`), dan **JetBrains Mono** (`--font-mono`). Angka data selalu `tabular-nums`. Uppercase tracking-wide hanya untuk label kecil (dt, KPI label), tidak untuk heading panjang.
 
 ## Motion (purpose test wajib)
 
-- **Dipakai**: CountUp pada 1-3 angka hero (mengarahkan mata ke metrik utama);
-  fade/translate ≤200ms untuk pergantian state; hover/focus states pada semua kontrol.
-- **Dilarang**: stagger template ke semua elemen, parallax di halaman data, bounce,
-  glow beranimasi.
-- Semua animasi hormat `prefers-reduced-motion` (widget `CountUp` sudah contohnya).
+- **Dipakai**:
+  - **CSS Scroll-Driven Animations 1:1 (`animation-timeline: view()` & `scroll()` dengan timing `linear`)** pada landing page `/` untuk scroll progress hairline, reveal section, dan hairline draw di GPU compositor thread tanpa time-based easing yang melambat. Wajib dibungkus `@media (prefers-reduced-motion: no-preference)` dan `@supports ((animation-timeline: view()) and (animation-range: entry))`.
+  - **Motion Primitives lokal (`src/components/home/motion-primitives.tsx`)**: `SlidingNumber` (SSR plain text) pada angka nyata hero & metrik, `BorderTrail` ink-teal hemat (maks 1 elemen fokus per viewport), `SpotlightCard` khusus perangkat pointer-hover, `TransitionPanel` (<= 200ms) untuk ganti tab, dan `ProgressiveBlurEdge`.
+  - **Micro-interaction CSS (`transitions.dev` pattern)**: hover lift/border crisp (<= 180ms) dan tombol **Jeda / Putar** (WCAG 2.2.2) pada marquee atau latar bergerak.
+- **Dilarang**: stagger template lambat ke semua elemen, parallax di halaman data, bounce, neon glow beranimasi, atau scroll hijacking yang memblokir scroll native.
+- Semua animasi hormat `prefers-reduced-motion` dan tidak pernah menyisakan `opacity: 0` di SSR maupun browser lama.
 
 ## Tekstur & Background
 
-- Halaman data: **tanpa** background animasi. Pola statis inline (SVG/CSS) hanya boleh
-  di zona dekoratif yang ditunjuk: band header halaman ("Perlu ditangani"), empty-state
-  well — opasitas rendah, tidak menembus area angka.
-- Dilarang: CDN eksternal (CSP self-only), gambar gradient berat, animasi JS untuk
-  background.
+- **Landing page (`/`)**: Pola **PatternCraft** (grid arsitektural CSS murni bermask radial) dan wash **FeralUI** (soft radial mesh warna resmi Ink-Teal + Ivory + Amber tipis, 0 KB JS) di Hero & CTA Seller.
+- **Halaman data**: **tanpa** background animasi. Pola statis inline (SVG/CSS) hanya boleh di zona dekoratif yang ditunjuk dengan opasitas rendah, tidak menembus area angka.
+- Dilarang: CDN eksternal (CSP self-only), gambar gradient berat, animasi JS untuk background, atau duplikasi library WebGL baru.
 
 ## Adopsi Library (purpose test per library)
 
 | Library | Keputusan | Dipakai untuk |
 |---|---|---|
-| motion (terpasang, 13.5) | ✅ Aktif | CountUp, transisi state halus |
-| motion-primitives.com | ✅ Referensi pola | Port pola komponen (copy pattern, tulis ulang ke token Ebrystore) |
-| ui-layouts.com | ✅ Referensi pola | Sama — komponen shadcn-style dipelajari lalu disesuaikan |
-| transitions.dev / beautifului.dev | ⚠️ Per komponen | Hanya jika lolos purpose test & selaras token |
-| uiverse.io | ⚠️ Hati-hati | Mayoritas melanggar (glow, pill semuanya); hindari kecuali ada alasan tertulis |
-| neat / feralui / patterncraft | ⚠️ Inspirasi statis | Pola pattern dipindah ke inline SVG/CSS, zona dekoratif saja |
+| motion (terpasang, 13.5) | Aktif | `SlidingNumber`, `TransitionPanel`, `ScrollDepthFrame` scrubbed 1:1 |
+| motion-primitives.com | Diport ke lokal | `src/components/home/motion-primitives.tsx` (0 dependency baru, 100% token Ebrystore) |
+| transitions.dev | Diport ke CSS | `.ebry-transition-card`, `.ebry-cta-sheen`, transisi tab/disclosure compositor murni |
+| patterncraft.store & feralui.dev | Diport ke CSS | `.ebry-patterncraft-grid` & `.ebry-feral-mesh` di `src/styles.css` (Light & Dark) |
+| ui-layouts.com | Pola selektif | Pola marquee (`src/components/ui/marquee.tsx`) + sticky/depth scroll showcase |
+| beautifului.dev | Khusus portal AI | Hanya relevan untuk `/as/ai/chat`, bukan landing page publik `/` |
+| neat.firecms.co | Tidak diinstall | Redundan dengan `EbryWebglSurface` (Three.js existing) dan berat di mobile |
+| uiverse.io | Ditolak | Rawan inkonsistensi visual, neon glow AI slop, dan aksesibilitas lemah |
 
 Aturan porting: komponen dari library ditulis ulang memakai token + komponen UI
 existing (Radix/shadcn), bukan ditempel mentah — supaya palet, radius, dan aksesibilitas
