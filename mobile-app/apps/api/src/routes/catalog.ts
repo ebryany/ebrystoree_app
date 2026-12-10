@@ -9,7 +9,7 @@ import {
   type ServiceCardDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
-import { getHotCache, setHotCache } from "../lib/hot-cache.js";
+import { getHotCacheAsync, setHotCache } from "../lib/hot-cache.js";
 import { loadMobileAiRuntimeConfig } from "../lib/ai-runtime.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
@@ -115,11 +115,12 @@ export function catalogRoutes() {
 
   app.get("/home", async (c) => {
     const cacheKey = "catalog:home";
-    const cached = getHotCache<Record<string, unknown>>(cacheKey);
+    const cached = await getHotCacheAsync<Record<string, unknown>>(cacheKey, 15_000);
     if (cached) {
-      c.header("X-Cache", "HIT");
-      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
-      return ok(c, cached);
+      c.header("X-Cache", `HIT-${cached.layer}`);
+      c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+      c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+      return ok(c, cached.value);
     }
 
     const sb = c.get("supabaseFactory").anon();
@@ -265,7 +266,8 @@ export function catalogRoutes() {
     };
     setHotCache(cacheKey, payload, 15_000);
     c.header("X-Cache", "MISS");
-    c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+    c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+    c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
     return ok(c, payload);
   });
 
@@ -279,11 +281,15 @@ export function catalogRoutes() {
         ? `catalog:products:${category ?? ""}:${official ?? ""}:${discount ?? ""}:${sort}:${limit}`
         : null;
     if (cacheKey) {
-      const cached = getHotCache<{ items: ProductCardDTO[]; nextCursor: string | null }>(cacheKey);
+      const cached = await getHotCacheAsync<{ items: ProductCardDTO[]; nextCursor: string | null }>(
+        cacheKey,
+        15_000,
+      );
       if (cached) {
-        c.header("X-Cache", "HIT");
-        c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
-        return ok(c, cached.items, { nextCursor: cached.nextCursor });
+        c.header("X-Cache", `HIT-${cached.layer}`);
+        c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+        c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+        return ok(c, cached.value.items, { nextCursor: cached.value.nextCursor });
       }
     }
     const sb = c.get("supabaseFactory").anon();
@@ -330,7 +336,8 @@ export function catalogRoutes() {
     if (cacheKey) {
       setHotCache(cacheKey, { items: enriched, nextCursor }, 15_000);
       c.header("X-Cache", "MISS");
-      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+      c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+      c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
     }
     return ok(c, enriched, { nextCursor });
   });
@@ -531,11 +538,12 @@ export function catalogRoutes() {
     const q = (c.req.query("q") ?? "").trim();
     const cacheKey = !q ? "catalog:services:all" : null;
     if (cacheKey) {
-      const cached = getHotCache<ServiceCardDTO[]>(cacheKey);
+      const cached = await getHotCacheAsync<ServiceCardDTO[]>(cacheKey, 15_000);
       if (cached) {
-        c.header("X-Cache", "HIT");
-        c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
-        return ok(c, cached);
+        c.header("X-Cache", `HIT-${cached.layer}`);
+        c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+        c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+        return ok(c, cached.value);
       }
     }
     let query = reader
@@ -554,7 +562,8 @@ export function catalogRoutes() {
     if (cacheKey) {
       setHotCache(cacheKey, mapped, 15_000);
       c.header("X-Cache", "MISS");
-      c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
+      c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+      c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
     }
     return ok(c, mapped);
   });
@@ -762,14 +771,14 @@ export function catalogRoutes() {
     if (q.length < 2) return ok(c, { products: [], services: [], stores: [] });
 
     const cacheKey = `catalog:search:${q.toLowerCase()}`;
-    const cached = getHotCache<{
+    const cached = await getHotCacheAsync<{
       products: ProductCardDTO[];
       services: ServiceCardDTO[];
       stores: Array<{ id: string; name: string; slug: string; logoUrl: string | null }>;
-    }>(cacheKey);
+    }>(cacheKey, 15_000);
     if (cached) {
-      c.header("X-Cache", "HIT");
-      return ok(c, cached);
+      c.header("X-Cache", `HIT-${cached.layer}`);
+      return ok(c, cached.value);
     }
 
     const sb = c.get("supabaseFactory").anon();

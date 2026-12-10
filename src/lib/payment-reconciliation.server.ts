@@ -79,6 +79,13 @@ export async function runPostOrderSettlementHooks(opts: {
   orderId?: string | null;
   paymentId?: string | null;
 }): Promise<void> {
+  const {
+    enqueueDigiflazzReconcileJob,
+    enqueueEmailDispatchJob,
+    enqueueTelegramDispatchJob,
+    enqueueWaDispatchJob,
+  } = await import("./job-queue.server");
+
   // Pemicu fulfillment Digiflazz PPOB sebelum kirim Email/WA agar SN langsung masuk struk bila instan
   try {
     const { triggerDigiflazzFulfillmentForOrder } = await import("./digiflazz-runtime.server");
@@ -86,24 +93,55 @@ export async function runPostOrderSettlementHooks(opts: {
       orderId: opts.orderId ?? null,
       paymentId: opts.paymentId ?? null,
     });
+    // Jadwalkan pengecekan lanjutan 15 detik via BullMQ bila transaksi PPOB masih pending
+    void enqueueDigiflazzReconcileJob({
+      kind: "reconcile",
+      orderId: opts.orderId ?? null,
+      paymentId: opts.paymentId ?? null,
+      limit: 10,
+      delayMs: 15_000,
+    });
   } catch (err) {
     console.error("[post-settle] digiflazz fulfillment gagal:", (err as Error)?.message);
+    void enqueueDigiflazzReconcileJob({
+      kind: "fulfill",
+      orderId: opts.orderId ?? null,
+      paymentId: opts.paymentId ?? null,
+      delayMs: 5_000,
+    });
   }
   try {
-    const { dispatchServiceOrderAlerts } = await import("./telegram.server");
-    await dispatchServiceOrderAlerts();
+    const queued = await enqueueTelegramDispatchJob();
+    if (!queued) {
+      const { dispatchServiceOrderAlerts } = await import("./telegram.server");
+      await dispatchServiceOrderAlerts();
+    }
   } catch (err) {
     console.error("[post-settle] telegram dispatch gagal:", (err as Error)?.message);
   }
   try {
-    const { dispatchEmails } = await import("./email-dispatch.server");
-    await dispatchEmails(10);
+    const queued = await enqueueEmailDispatchJob({
+      kind: "dispatch",
+      limit: 10,
+      orderId: opts.orderId ?? null,
+    });
+    if (!queued) {
+      const { dispatchEmails } = await import("./email-dispatch.server");
+      await dispatchEmails(10);
+    }
   } catch (err) {
     console.error("[post-settle] email dispatch gagal:", (err as Error)?.message);
   }
   try {
-    const { dispatchWhatsAppOrders } = await import("./wa-dispatch.server");
-    await dispatchWhatsAppOrders(10);
+    const queued = await enqueueWaDispatchJob({
+      kind: "orders",
+      limit: 10,
+      orderId: opts.orderId ?? null,
+    });
+    if (!queued) {
+      const { dispatchWhatsAppOrders } = await import("./wa-dispatch.server");
+      await dispatchWhatsAppOrders(10);
+    }
   } catch (err) {
     console.error("[post-settle] whatsapp dispatch gagal:", (err as Error)?.message);
   }

@@ -15,6 +15,7 @@
     "@hono/node-server": "^1.14.2",
     "@supabase/supabase-js": "^2.49.4",
     "hono": "^4.7.11",
+    "ioredis": "^6.1.1",
     "nodemailer": "^10.6.4",
     "zod": "^3.24.4"
   },

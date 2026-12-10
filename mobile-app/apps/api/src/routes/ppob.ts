@@ -11,6 +11,7 @@ import {
   type PpobResellerContextDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
+import { getHotCacheAsync, setHotCache, withSingleflight } from "../lib/hot-cache.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import { extractClientIp } from "../lib/soc-telemetry.js";
 import { inquirePlnCustomerMobile } from "../lib/digiflazz.js";
@@ -98,9 +99,54 @@ export function ppobRoutes() {
     const userId = c.get("userId");
     const sb = c.get("sb");
     const admin = c.get("supabaseFactory").admin();
+    const PUBLIC_CATALOG_CACHE_KEY = "ppob:public-catalog:v1";
 
+    // Jalur publik tamu: layani dari L1/Valkey L2 + singleflight + Cloudflare Edge Cache
+    if (!userId) {
+      const cached = await getHotCacheAsync<PpobCatalogResponseDTO>(
+        PUBLIC_CATALOG_CACHE_KEY,
+        25_000,
+      );
+      if (cached) {
+        c.header("X-Cache", `HIT-${cached.layer}`);
+        c.header("Vary", "Authorization, Accept-Encoding");
+        c.header("Cache-Control", "public, max-age=20, s-maxage=30, stale-while-revalidate=60");
+        c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+        return ok(c, cached.value);
+      }
+
+      const dto = await withSingleflight(PUBLIC_CATALOG_CACHE_KEY, async () => {
+        const reader = admin ?? sb;
+        const pub = await reader.rpc("digiflazz_public_catalog");
+        if (pub.error || !pub.data) return null;
+        const parsed = catalogResponseRawSchema.safeParse(pub.data);
+        if (!parsed.success) return null;
+        return toCatalogDto(parsed.data);
+      });
+
+      if (!dto) {
+        c.header("Cache-Control", "no-store");
+        return ok(c, {
+          serviceActive: false,
+          storefrontPath: "/terasppob",
+          reseller: null,
+          items: [],
+        } satisfies PpobCatalogResponseDTO);
+      }
+
+      if (dto.items.length > 0) {
+        setHotCache(PUBLIC_CATALOG_CACHE_KEY, dto, 25_000, 60_000);
+      }
+      c.header("X-Cache", "MISS");
+      c.header("Vary", "Authorization, Accept-Encoding");
+      c.header("Cache-Control", "public, max-age=20, s-maxage=30, stale-while-revalidate=60");
+      c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+      return ok(c, dto);
+    }
+
+    // Jalur pengguna terautentikasi: selalu privat (bisa memuat harga khusus Reseller Digiflazz)
     let rawData: unknown = null;
-    if (userId && admin) {
+    if (admin) {
       const res = await admin.rpc("digiflazz_catalog_for_user", { _user_id: userId });
       if (!res.error && res.data) {
         rawData = res.data;
@@ -131,7 +177,9 @@ export function ppobRoutes() {
       } satisfies PpobCatalogResponseDTO);
     }
 
-    c.header("Cache-Control", userId ? "private, max-age=15" : "public, max-age=25");
+    c.header("Vary", "Authorization");
+    c.header("Cache-Control", "private, max-age=15");
+    c.header("CDN-Cache-Control", "private, no-store");
     return ok(c, toCatalogDto(parsed.data));
   });
 

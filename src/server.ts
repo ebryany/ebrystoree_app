@@ -478,6 +478,15 @@ export default {
       return applySecurityHeaders(normalized, requestId, request.url, requestHost);
     } catch (error) {
       console.error(`[server] requestId=${requestId}`, error);
+      void import("./lib/observability.server")
+        .then(({ captureServerException }) =>
+          captureServerException(error, {
+            requestId,
+            path: pathname,
+            method: request.method,
+          }),
+        )
+        .catch(() => {});
       recordHttpRequestTelemetry({
         ip: clientIp,
         path: pathname,

@@ -1,8 +1,16 @@
+import { createHash } from "node:crypto";
 import { resolvePublicMediaUrl } from "./media.js";
+import { redisDel, redisGetString, redisSetStringPx } from "./redis.js";
 
 const AVATAR_PREFIX = "/api/public/avatar/";
 const SIGNED_CACHE_MAX = 1000;
 const OAUTH_CACHE_MAX = 1000;
+const L2_SIGNED_TTL_MS = 18 * 60_000;
+
+function avatarL2Key(relPath: string): string {
+  const digest = createHash("sha256").update(relPath).digest("hex").slice(0, 28);
+  return `ebry:mob:avatar:${digest}`;
+}
 
 const signedAvatarCache = new Map<string, { url: string | null; expiresAt: number }>();
 const oauthAvatarCache = new Map<string, { url: string | null; expiresAt: number }>();
@@ -133,14 +141,30 @@ export async function resolveUserAvatarMap(
   }
 
   const freshlySigned = new Map<string, string>();
+  const uniquePathsToCheck = Array.from(new Set(pathsToSign));
+  const pathsMissingL2: string[] = [];
+
+  if (uniquePathsToCheck.length > 0) {
+    await Promise.all(
+      uniquePathsToCheck.map(async (relPath) => {
+        const remote = await redisGetString(avatarL2Key(relPath));
+        if (remote && isStrictHttpsAvatarUrl(remote)) {
+          cachedSigned.set(relPath, remote);
+          setBoundedCache(signedAvatarCache, SIGNED_CACHE_MAX, relPath, remote, now + L2_SIGNED_TTL_MS);
+        } else {
+          pathsMissingL2.push(relPath);
+        }
+      }),
+    );
+  }
+
   const [, oauthMap] = await Promise.all([
-    pathsToSign.length > 0 && admin?.storage?.from
+    pathsMissingL2.length > 0 && admin?.storage?.from
       ? (async () => {
           try {
-            const uniquePaths = Array.from(new Set(pathsToSign));
             const { data: signed } = await admin.storage
               .from("avatars")
-              .createSignedUrls(uniquePaths, 1800);
+              .createSignedUrls(pathsMissingL2, 1800);
             const seen = new Set<string>();
             for (const item of (signed ?? []) as Array<{ path?: string; signedUrl?: string }>) {
               if (item.path && item.signedUrl) {
@@ -153,9 +177,10 @@ export async function resolveUserAvatarMap(
                   item.signedUrl,
                   now + 20 * 60_000,
                 );
+                void redisSetStringPx(avatarL2Key(item.path), item.signedUrl, L2_SIGNED_TTL_MS);
               }
             }
-            for (const p of uniquePaths) {
+            for (const p of pathsMissingL2) {
               if (!seen.has(p)) {
                 setBoundedCache(signedAvatarCache, SIGNED_CACHE_MAX, p, null, now + 60_000);
               }
@@ -209,8 +234,15 @@ export async function resolveSingleUserAvatar(
 export function invalidateUserAvatarCache(userId: string): void {
   oauthAvatarCache.delete(userId);
   const prefix = `${userId}/`;
+  const l2Keys: string[] = [];
   for (const key of signedAvatarCache.keys()) {
-    if (key.startsWith(prefix)) signedAvatarCache.delete(key);
+    if (key.startsWith(prefix)) {
+      signedAvatarCache.delete(key);
+      l2Keys.push(avatarL2Key(key));
+    }
+  }
+  if (l2Keys.length > 0) {
+    void redisDel(...l2Keys);
   }
 }
 

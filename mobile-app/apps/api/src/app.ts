@@ -6,6 +6,7 @@ import type { ApiAppEnv } from "./middleware/auth.js";
 import { idempotencyGuard } from "./middleware/idempotency.js";
 import type { SupabaseFactory } from "./lib/supabase.js";
 import { fail, ok } from "./lib/response.js";
+import { captureMobileException } from "./lib/observability.js";
 import {
   emitMobileSecurityEvent,
   extractClientIp,
@@ -133,7 +134,8 @@ export function createApp(deps: {
       isOtpEmailConfigured(admin),
       loadMobileAiRuntimeConfig(admin),
     ]);
-    c.header("Cache-Control", "public, max-age=15, stale-while-revalidate=30");
+    c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+    c.header("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=60");
     const cfg: AppRuntimeConfigDTO = {
       latestVersion: aiRuntime.releaseConfig.latestVersion || LATEST_APP_VERSION,
       minVersion: aiRuntime.releaseConfig.minVersion || MIN_APP_VERSION,
@@ -166,17 +168,11 @@ export function createApp(deps: {
   app.notFound((c) => fail(c, "NOT_FOUND", "Endpoint tidak ditemukan.", 404));
   app.onError((err, c) => {
     const requestId = c.get("requestId") ?? "unknown";
-    console.error(
-      JSON.stringify({
-        ts: new Date().toISOString(),
-        service: "ebrystore-mobile-api",
-        level: "error",
-        event: "unhandled_error",
-        requestId,
-        path: c.req.path,
-        message: err instanceof Error ? err.message : String(err),
-      }),
-    );
+    captureMobileException(err, {
+      requestId,
+      path: c.req.path,
+      method: c.req.method,
+    });
     return fail(c, "INTERNAL_ERROR", "Terjadi kesalahan di server. Coba lagi sebentar.", 500);
   });
 

@@ -160,6 +160,7 @@ import { Route as ApiPublicJobsDigitalpediaReconcileRouteImport } from './routes
 import { Route as ApiPublicJobsEmailDispatchRouteImport } from './routes/api/public/jobs/email-dispatch'
 import { Route as ApiPublicJobsLhieFulfillmentRouteImport } from './routes/api/public/jobs/lhie-fulfillment'
 import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/public/jobs/push-dispatch'
+import { Route as ApiPublicJobsRuntimeHealthRouteImport } from './routes/api/public/jobs/runtime-health'
 import { Route as ApiPublicJobsSennpayyReconcileRouteImport } from './routes/api/public/jobs/sennpayy-reconcile'
 import { Route as ApiPublicJobsShopeepayReconcileRouteImport } from './routes/api/public/jobs/shopeepay-reconcile'
 import { Route as ApiPublicJobsTelegramDispatchRouteImport } from './routes/api/public/jobs/telegram-dispatch'
@@ -1054,6 +1055,12 @@ const ApiPublicJobsPushDispatchRoute =
     path: '/api/public/jobs/push-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsRuntimeHealthRoute =
+  ApiPublicJobsRuntimeHealthRouteImport.update({
+    id: '/api/public/jobs/runtime-health',
+    path: '/api/public/jobs/runtime-health',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsSennpayyReconcileRoute =
   ApiPublicJobsSennpayyReconcileRouteImport.update({
     id: '/api/public/jobs/sennpayy-reconcile',
@@ -1522,6 +1529,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
+  '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -1722,6 +1730,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
+  '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -1936,6 +1945,7 @@ export interface FileRoutesById {
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
+  '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -2150,6 +2160,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
+    | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
@@ -2350,6 +2361,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
+    | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
@@ -2563,6 +2575,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
     | '/api/public/jobs/push-dispatch'
+    | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/telegram-dispatch'
@@ -2683,6 +2696,7 @@ export interface RootRouteChildren {
   ApiPublicJobsEmailDispatchRoute: typeof ApiPublicJobsEmailDispatchRoute
   ApiPublicJobsLhieFulfillmentRoute: typeof ApiPublicJobsLhieFulfillmentRoute
   ApiPublicJobsPushDispatchRoute: typeof ApiPublicJobsPushDispatchRoute
+  ApiPublicJobsRuntimeHealthRoute: typeof ApiPublicJobsRuntimeHealthRoute
   ApiPublicJobsSennpayyReconcileRoute: typeof ApiPublicJobsSennpayyReconcileRoute
   ApiPublicJobsShopeepayReconcileRoute: typeof ApiPublicJobsShopeepayReconcileRoute
   ApiPublicJobsTelegramDispatchRoute: typeof ApiPublicJobsTelegramDispatchRoute
@@ -3760,6 +3774,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsPushDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/runtime-health': {
+      id: '/api/public/jobs/runtime-health'
+      path: '/api/public/jobs/runtime-health'
+      fullPath: '/api/public/jobs/runtime-health'
+      preLoaderRoute: typeof ApiPublicJobsRuntimeHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/sennpayy-reconcile': {
       id: '/api/public/jobs/sennpayy-reconcile'
       path: '/api/public/jobs/sennpayy-reconcile'
@@ -4696,6 +4717,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsEmailDispatchRoute: ApiPublicJobsEmailDispatchRoute,
   ApiPublicJobsLhieFulfillmentRoute: ApiPublicJobsLhieFulfillmentRoute,
   ApiPublicJobsPushDispatchRoute: ApiPublicJobsPushDispatchRoute,
+  ApiPublicJobsRuntimeHealthRoute: ApiPublicJobsRuntimeHealthRoute,
   ApiPublicJobsSennpayyReconcileRoute: ApiPublicJobsSennpayyReconcileRoute,
   ApiPublicJobsShopeepayReconcileRoute: ApiPublicJobsShopeepayReconcileRoute,
   ApiPublicJobsTelegramDispatchRoute: ApiPublicJobsTelegramDispatchRoute,
