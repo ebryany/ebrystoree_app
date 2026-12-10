@@ -1,6 +1,8 @@
 import { NativeModules, Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
+import type { NotificationCategoryDTO, NotificationSeverityDTO } from "@ebrystore/shared";
+import { hapticError, hapticLight, hapticSuccess, hapticTick } from "./haptics";
 
 export type SoundEffect = "notification" | "success" | "tick" | "error";
 
@@ -162,4 +164,49 @@ export function playAppSound(
   if (native?.play) {
     native.play(kind, opts?.volume ?? DEFAULT_VOLUMES[kind]);
   }
+}
+
+const ALERT_DEDUP_MS = 15_000;
+const alertPlayedAt = new Map<string, number>();
+
+/**
+ * Tandai bahwa notifikasi `id` sudah memicu suara/haptik. Mengembalikan `true` hanya pada
+ * pemanggilan pertama dalam 15 detik, sehingga push foreground dan Realtime tidak berbunyi ganda.
+ */
+export function markNotificationAlertPlayed(id: string | null | undefined): boolean {
+  if (!id) return true;
+  const now = Date.now();
+  for (const [key, at] of alertPlayedAt) {
+    if (now - at > ALERT_DEDUP_MS) alertPlayedAt.delete(key);
+  }
+  if (alertPlayedAt.has(id)) return false;
+  alertPlayedAt.set(id, now);
+  return true;
+}
+
+/** Isyarat suara + haptik yang sesuai kategori dan tingkat urgensi notifikasi. */
+export function playNotificationCategoryCue(
+  category: NotificationCategoryDTO | null | undefined,
+  severity: NotificationSeverityDTO | null | undefined,
+): void {
+  if (severity === "urgent" || severity === "warning") {
+    playAppSound("error");
+    hapticError();
+    return;
+  }
+  if (category === "social") {
+    playAppSound("tick", { volume: 0.5 });
+    hapticTick();
+    return;
+  }
+  if (
+    severity === "positive" &&
+    (category === "finance" || category === "order" || category === "transaction")
+  ) {
+    playAppSound("success");
+    hapticSuccess();
+    return;
+  }
+  playAppSound("notification");
+  hapticLight();
 }

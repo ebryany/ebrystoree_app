@@ -30,8 +30,12 @@ function useSkeletonPulse(): Animated.Value {
         if (active) setReduceMotion(Boolean(enabled));
       })
       .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
+      if (active) setReduceMotion(Boolean(enabled));
+    });
     return () => {
       active = false;
+      sub.remove();
     };
   }, []);
 
@@ -79,13 +83,8 @@ function ShimmerBar({
   tone?: "default" | "dark";
   style?: ViewStyle;
 }) {
-  const { isDark } = useTheme();
-  const bg =
-    tone === "dark"
-      ? "rgba(255, 255, 255, 0.14)"
-      : isDark
-        ? "#232328"
-        : "#E8E8EE";
+  const { colors } = useTheme();
+  const bg = tone === "dark" ? "rgba(255, 255, 255, 0.14)" : colors.surfaceSelected;
 
   return (
     <Animated.View
@@ -173,11 +172,12 @@ export function ThreadFeedSkeleton({ count = 4 }: { count?: number }) {
 
 /** Skeleton layar penuh gelap 9:16 khusus tab Reels (anti flash putih). */
 export function ReelFullScreenSkeleton({ height = 560 }: { height?: number }) {
+  const { colors } = useTheme();
   const opacity = useSkeletonPulse();
   return (
     <View
       accessibilityLabel="Memuat klip Reels"
-      style={[styles.reelWrap, { height }]}
+      style={[styles.reelWrap, { height, backgroundColor: colors.vaultBg }]}
     >
       {/* Indikator tenang di tengah layar */}
       <View style={styles.reelCenter}>
@@ -214,8 +214,12 @@ export function ReelFullScreenSkeleton({ height = 560 }: { height?: number }) {
  * (menggunakan pasangan baris `flex: 1`, bukan persentase rapuh `48.3%`).
  */
 export function ProductGridSkeleton({ count = 4 }: { count?: number }) {
-  const { colors } = useTheme();
   const opacity = useSkeletonPulse();
+  return <ProductGridSkeletonBody count={count} opacity={opacity} />;
+}
+
+function ProductGridSkeletonBody({ count, opacity }: { count: number; opacity: Animated.Value }) {
+  const { colors } = useTheme();
   const rowCount = Math.ceil(Math.max(2, count) / 2);
 
   return (
@@ -356,7 +360,7 @@ export function StoreDetailSkeleton() {
         <ShimmerBar opacity={opacity} height={58} radius={RADIUS.card} style={{ flex: 1 }} />
       </View>
 
-      <ProductGridSkeleton count={4} />
+      <ProductGridSkeletonBody count={4} opacity={opacity} />
     </View>
   );
 }
@@ -594,7 +598,7 @@ export function SellerDashboardSkeleton() {
           { backgroundColor: colors.card, borderColor: colors.border },
         ]}
       >
-        <ListRowSkeleton rows={3} />
+        <ListRowSkeletonBody rows={3} opacity={opacity} />
       </View>
     </View>
   );
@@ -602,8 +606,12 @@ export function SellerDashboardSkeleton() {
 
 /** Skeleton baris daftar hairline (formulir, sheet top-up, pre-order, dsb.). */
 export function ListRowSkeleton({ rows = 4 }: { rows?: number }) {
-  const { colors } = useTheme();
   const opacity = useSkeletonPulse();
+  return <ListRowSkeletonBody rows={rows} opacity={opacity} />;
+}
+
+function ListRowSkeletonBody({ rows, opacity }: { rows: number; opacity: Animated.Value }) {
+  const { colors } = useTheme();
 
   return (
     <View accessibilityLabel="Memuat daftar">
@@ -789,7 +797,6 @@ const styles = StyleSheet.create({
   },
   reelWrap: {
     width: "100%",
-    backgroundColor: "#08080A",
     position: "relative",
     justifyContent: "center",
     alignItems: "center",

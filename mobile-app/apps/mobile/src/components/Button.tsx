@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { FONTS, RADIUS, SPACING } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeProvider";
+import { hapticLight } from "../services/haptics";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
 
@@ -36,7 +37,7 @@ export function Button({
   const palette = {
     primary: { bg: colors.primary, fg: colors.primaryForeground, border: colors.primary },
     secondary: { bg: colors.secondary, fg: colors.secondaryForeground, border: colors.secondary },
-    outline: { bg: colors.card, fg: colors.foreground, border: colors.border },
+    outline: { bg: colors.card, fg: colors.foreground, border: colors.borderStrong },
     ghost: { bg: "transparent", fg: colors.foreground, border: "transparent" },
     destructive: { bg: colors.destructive, fg: colors.destructiveForeground, border: colors.destructive },
   }[variant];
@@ -45,15 +46,19 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
-      onPress={onPress}
+      onPress={() => {
+        hapticLight();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.base,
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
           opacity: disabled ? 0.48 : 1,
-          transform: [{ scale: pressed ? 0.97 : 1 }],
+          transform: [{ scale: pressed ? 0.975 : 1 }],
         },
         style,
       ]}

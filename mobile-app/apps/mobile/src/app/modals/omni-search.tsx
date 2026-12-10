@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -8,21 +8,22 @@ import {
   BadgeCheck,
   Briefcase,
   ChevronRight,
+  ClipboardList,
   Hash,
   Package,
   Search,
-  Sparkles,
+  Smartphone,
   Store,
   Tag,
   X,
 } from "lucide-react-native";
-import type { ProductCardDTO, ServiceCardDTO } from "@ebrystore/shared";
+import type { ProductCardDTO, ServiceCardDTO, TerasPostDTO } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
 import { ProductCard } from "../../components/ProductCard";
 import { ServiceCard } from "../../components/ServiceCard";
-import { EmptyState } from "../../components/States";
+import { EmptyState, ErrorState, InlineLoader } from "../../components/States";
 
 interface StoreSearchHit {
   id: string;
@@ -32,6 +33,12 @@ interface StoreSearchHit {
 }
 
 const DISCOVERY_LINKS = [
+  {
+    title: "TerasPPOB",
+    sub: "Pulsa, paket data, token PLN, e-wallet & top-up game",
+    icon: Smartphone,
+    href: "/terasppob",
+  },
   {
     title: "Produk Digital",
     sub: "Akun, kode lisensi, & file siap unduh otomatis",
@@ -59,7 +66,7 @@ const DISCOVERY_LINKS = [
   {
     title: "Ajukan PO Custom",
     sub: "Minta produk atau layanan sesuai kebutuhan khusus",
-    icon: Sparkles,
+    icon: ClipboardList,
     href: "/po",
   },
 ] as const;
@@ -68,12 +75,24 @@ const DISCOVERY_LINKS = [
  * Full Redesign Omni-Search bergaya Meta Threads:
  * - Header pill pencarian + tombol "Batal"
  * - Pintasan penjelajahan cepat edge-to-edge saat kueri kosong
- * - Hasil dikelompokkan bersih: Toko, Produk Digital, Jasa Seller.
+ * - Hasil dikelompokkan bersih: Toko, Produk Digital, Jasa Seller, Utas Teras.
  */
 export default function OmniSearchModal() {
   const { colors } = useTheme();
   const [q, setQ] = useState("");
-  const clean = q.trim();
+  const [debouncedQ, setDebouncedQ] = useState("");
+
+  useEffect(() => {
+    const trimmed = q.trim();
+    if (trimmed.length < 2) {
+      setDebouncedQ("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedQ(trimmed), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const clean = debouncedQ;
 
   const searchQ = useQuery({
     queryKey: ["omni-search", clean],
@@ -86,12 +105,33 @@ export default function OmniSearchModal() {
         }>(`/v1/catalog/search?q=${encodeURIComponent(clean)}`, { auth: false })
       ).data,
     enabled: clean.length >= 2,
+    staleTime: 30_000,
   });
 
+  const threadsQ = useQuery({
+    queryKey: ["omni-search-teras", clean],
+    queryFn: async () =>
+      (
+        await apiRequest<TerasPostDTO[]>(
+          `/v1/teras/feed?q=${encodeURIComponent(clean)}&limit=8`,
+          { auth: false },
+        )
+      ).data,
+    enabled: clean.length >= 2,
+    staleTime: 30_000,
+  });
+
+  const threads = threadsQ.data ?? [];
   const products = searchQ.data?.products ?? [];
   const services = searchQ.data?.services ?? [];
   const stores = searchQ.data?.stores ?? [];
   const totalHits = products.length + services.length + stores.length;
+  const everythingSettled = !searchQ.isPending && !threadsQ.isPending;
+  const nothingFound =
+    everythingSettled &&
+    !searchQ.isError &&
+    !threadsQ.isError &&
+    totalHits + threads.length === 0;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
@@ -102,12 +142,18 @@ export default function OmniSearchModal() {
             autoFocus
             value={q}
             onChangeText={setQ}
-            placeholder="Cari produk, jasa, atau toko..."
+            placeholder="Cari produk, jasa, toko, atau utas..."
             placeholderTextColor={colors.mutedForeground}
             style={[styles.input, { color: colors.foreground }]}
           />
           {q ? (
-            <Pressable onPress={() => setQ("")} style={{ padding: 4 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hapus kata kunci"
+              hitSlop={12}
+              onPress={() => setQ("")}
+              style={{ padding: 4 }}
+            >
               <X size={15} color={colors.mutedForeground} />
             </Pressable>
           ) : null}
@@ -191,7 +237,7 @@ export default function OmniSearchModal() {
               <ChevronRight size={17} color={colors.mutedForeground} />
             </Pressable>
           </View>
-        ) : totalHits === 0 && !searchQ.isPending ? (
+        ) : nothingFound ? (
           <EmptyState
             title={`Tidak ada hasil untuk "${clean}"`}
             description="Coba kata kunci lain atau ajukan kebutuhan lewat PO Custom."
@@ -203,6 +249,14 @@ export default function OmniSearchModal() {
           />
         ) : (
           <View style={{ gap: 20 }}>
+            {searchQ.isPending ? <InlineLoader label="Mencari katalog..." /> : null}
+            {searchQ.isError ? (
+              <ErrorState
+                title="Katalog belum bisa dimuat"
+                description="Periksa koneksi Anda lalu coba lagi."
+                onRetry={() => void searchQ.refetch()}
+              />
+            ) : null}
             {stores.length > 0 ? (
               <View style={{ gap: 6 }}>
                 <Text style={[styles.secTitle, { color: colors.foreground }]}>
@@ -286,6 +340,77 @@ export default function OmniSearchModal() {
                 </View>
               </View>
             ) : null}
+
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.secTitle, { color: colors.foreground }]}>
+                {threads.length > 0 ? `Utas Teras (${threads.length})` : "Utas Teras"}
+              </Text>
+              {threadsQ.isPending ? (
+                <InlineLoader label="Mencari utas..." />
+              ) : threadsQ.isError ? (
+                <ErrorState
+                  title="Utas belum bisa dimuat"
+                  description="Periksa koneksi Anda lalu coba lagi."
+                  onRetry={() => void threadsQ.refetch()}
+                />
+              ) : threads.length === 0 ? (
+                <Text style={[styles.threadEmpty, { color: colors.mutedForeground }]}>
+                  {`Belum ada utas yang cocok dengan "${clean}".`}
+                </Text>
+              ) : (
+                threads.map((post) => (
+                  <Pressable
+                    key={post.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Buka utas ${post.authorHandle ? `@${post.authorHandle}` : post.authorName}`}
+                    onPress={() => {
+                      router.back();
+                      router.push(`/thread/${post.id}`);
+                    }}
+                    style={({ pressed }) => [
+                      styles.threadRow,
+                      { borderBottomColor: colors.border },
+                      pressed && { backgroundColor: colors.surfaceSelected },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.threadAvatar,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                      ]}
+                    >
+                      {post.authorAvatarUrl ? (
+                        <Image
+                          source={{ uri: post.authorAvatarUrl }}
+                          style={{ width: "100%", height: "100%" }}
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
+                        />
+                      ) : (
+                        <Text style={[styles.threadInitial, { color: colors.foreground }]}>
+                          {(post.authorName?.[0] ?? "E").toUpperCase()}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text
+                        style={[styles.threadHandle, { color: colors.foreground }]}
+                        numberOfLines={1}
+                      >
+                        {post.authorHandle ? `@${post.authorHandle}` : post.authorName}
+                      </Text>
+                      <Text
+                        style={[styles.threadBody, { color: colors.mutedForeground }]}
+                        numberOfLines={2}
+                      >
+                        {post.body}
+                      </Text>
+                    </View>
+                    <ChevronRight size={17} color={colors.mutedForeground} />
+                  </Pressable>
+                ))
+              )}
+            </View>
           </View>
         )}
       </ScrollView>
@@ -318,7 +443,7 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
   },
   cancelBtn: {
-    height: 40,
+    height: 44,
     justifyContent: "center",
     paddingHorizontal: 4,
   },
@@ -386,6 +511,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  threadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  threadAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  threadInitial: { fontFamily: FONTS.displayBold, fontSize: 15 },
+  threadHandle: { fontFamily: FONTS.bodySemi, fontSize: 14 },
+  threadBody: { fontFamily: FONTS.body, fontSize: 13, lineHeight: 18 },
+  threadEmpty: { fontFamily: FONTS.body, fontSize: 13, paddingVertical: 8 },
   storeName: { fontFamily: FONTS.bodySemi, fontSize: 14 },
   storeSlug: { fontFamily: FONTS.mono, fontSize: 11.5 },
   grid: {

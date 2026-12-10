@@ -1,6 +1,7 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   ScrollView,
   Share,
@@ -36,6 +37,8 @@ import {
   type TerasPostDTO,
 } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
+import { hapticMedium, hapticTick } from "../services/haptics";
+import { terasThreadUrl } from "../services/terasUtils";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { openQuickCheckout } from "./QuickCheckoutSheet";
@@ -62,6 +65,32 @@ export interface TerasPostCardProps {
   onDelete?: (postId: string) => void;
   onSelectTag?: (tag: string) => void;
   onExpandReel?: (post: TerasPostDTO) => void;
+  /** Bila diberikan, tombol balas membuka sheet balasan (menggantikan balasan inline). */
+  onOpenComments?: (post: TerasPostDTO) => void;
+  /** Bila diberikan, tombol titik tiga membuka menu sheet (menggantikan dialog lama). */
+  onOpenMenu?: (post: TerasPostDTO) => void;
+  /** Bila diberikan, tombol bagikan membuka share sheet. */
+  onOpenShare?: (post: TerasPostDTO) => void;
+  /** Bila diberikan, ketukan tunggal pada foto membuka lightbox pada indeks itu. */
+  onOpenMedia?: (post: TerasPostDTO, index: number) => void;
+  /** Apakah kartu sedang terlihat di layar. Dipakai untuk menjeda video; kosong berarti tidak diatur. */
+  isVisible?: boolean;
+}
+
+const ACTION_HIT_SLOP = { top: 12, bottom: 12, left: 6, right: 8 } as const;
+const DOUBLE_TAP_MS = 280;
+const SINGLE_TAP_DELAY_MS = 240;
+
+function useBounce() {
+  const scale = useRef(new Animated.Value(1)).current;
+  const run = useCallback(() => {
+    scale.setValue(1);
+    Animated.sequence([
+      Animated.spring(scale, { toValue: 1.28, speed: 40, bounciness: 14, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, speed: 24, bounciness: 8, useNativeDriver: true }),
+    ]).start();
+  }, [scale]);
+  return { scale, run };
 }
 
 /**
@@ -83,13 +112,45 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   onDelete,
   onSelectTag,
   onExpandReel,
+  onOpenComments,
+  onOpenMenu,
+  onOpenShare,
+  onOpenMedia,
+  isVisible,
 }: TerasPostCardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const queryClient = useQueryClient();
 
   const [expanded, setExpanded] = useState(false);
   const [inlineOpen, setInlineOpen] = useState(false);
   const [replyDraft, setReplyDraft] = useState("");
+
+  // FlashList mendaur ulang komponen: saat kartu dipakai untuk kiriman lain, reset state lokal
+  // pada render yang sama agar tidak sempat menampilkan state kiriman sebelumnya.
+  const [seenId, setSeenId] = useState(item.id);
+  if (seenId !== item.id) {
+    setSeenId(item.id);
+    setExpanded(false);
+    setInlineOpen(false);
+    setReplyDraft("");
+  }
+
+  const likeBounce = useBounce();
+  const repostBounce = useBounce();
+  const saveBounce = useBounce();
+  const heartBurst = useRef(new Animated.Value(0)).current;
+  const lastMediaTapRef = useRef(0);
+  const mediaTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (mediaTapTimerRef.current) clearTimeout(mediaTapTimerRef.current);
+    },
+    [],
+  );
+
+  // Balasan inline hanya dipakai bila host tidak menyediakan sheet balasan (mis. halaman akun).
+  const inlineEnabled = enableInlineReplies && !onOpenComments;
 
   const monoFg = colors.foreground;
   const monoMuted = colors.mutedForeground;
@@ -119,7 +180,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
     queryKey: ["teras-inline-replies", item.id],
     queryFn: async () =>
       (await apiRequest<TerasPostDTO[]>(`/v1/teras/posts/${item.id}/replies?limit=20`)).data,
-    enabled: enableInlineReplies && inlineOpen,
+    enabled: inlineEnabled && inlineOpen,
     staleTime: 15_000,
   });
 
@@ -221,7 +282,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   });
 
   const handleShare = useCallback(async () => {
-    const url = `https://app.ebrystore.my.id/dashboard/thread/${item.id}`;
+    const url = terasThreadUrl(item.id);
     try {
       await Share.share({
         message: `${item.authorName} di Teras Sosial: "${item.body.slice(0, 120)}" ${url}`,
@@ -233,16 +294,65 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   }, [item.authorName, item.body, item.id]);
 
   const handleToggleInlineReplies = useCallback(() => {
-    if (enableInlineReplies) {
+    hapticTick();
+    if (onOpenComments) {
+      onOpenComments(item);
+      return;
+    }
+    if (inlineEnabled) {
       setInlineOpen((prev) => !prev);
       return;
     }
     if (onOpenThread) onOpenThread(item.id);
     else router.push(`/thread/${item.id}`);
-  }, [enableInlineReplies, item.id, onOpenThread]);
+  }, [inlineEnabled, item, onOpenComments, onOpenThread]);
+
+  const handleShareTap = useCallback(() => {
+    hapticTick();
+    if (onOpenShare) onOpenShare(item);
+    else void handleShare();
+  }, [handleShare, item, onOpenShare]);
+
+  const triggerHeartBurst = useCallback(() => {
+    heartBurst.setValue(0);
+    Animated.sequence([
+      Animated.spring(heartBurst, { toValue: 1, friction: 5, tension: 130, useNativeDriver: true }),
+      Animated.timing(heartBurst, { toValue: 0, duration: 240, delay: 200, useNativeDriver: true }),
+    ]).start();
+  }, [heartBurst]);
+
+  const handleMediaTap = useCallback(
+    (index: number) => {
+      const now = Date.now();
+      if (now - lastMediaTapRef.current < DOUBLE_TAP_MS) {
+        lastMediaTapRef.current = 0;
+        if (mediaTapTimerRef.current) {
+          clearTimeout(mediaTapTimerRef.current);
+          mediaTapTimerRef.current = null;
+        }
+        hapticMedium();
+        triggerHeartBurst();
+        if (!item.likedByMe) onEngage(item.id, "like");
+        return;
+      }
+      lastMediaTapRef.current = now;
+      mediaTapTimerRef.current = setTimeout(() => {
+        mediaTapTimerRef.current = null;
+        lastMediaTapRef.current = 0;
+        if (onOpenMedia) onOpenMedia(item, index);
+        else if (onOpenThread) onOpenThread(item.id);
+      }, SINGLE_TAP_DELAY_MS);
+    },
+    [item, onEngage, onOpenMedia, onOpenThread, triggerHeartBurst],
+  );
 
   const handleOpenPostMenu = useCallback(() => {
-    const url = `https://app.ebrystore.my.id/dashboard/thread/${item.id}`;
+    hapticTick();
+    if (onOpenMenu) {
+      onOpenMenu(item);
+      return;
+    }
+    const url = terasThreadUrl(item.id);
     const buttons: Array<{
       text: string;
       style?: "default" | "cancel" | "destructive";
@@ -284,7 +394,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
     }
     buttons.push({ text: "Tutup", style: "cancel" });
     appAlert(item.authorHandle ? `@${item.authorHandle}` : item.authorName, "Opsi utas Teras", buttons);
-  }, [currentUserId, handleShare, isMine, item.authorHandle, item.authorName, item.body, item.id, onDelete]);
+  }, [currentUserId, handleShare, isMine, item, onDelete, onOpenMenu]);
 
   const handleSubmitInlineReply = useCallback(() => {
     const clean = replyDraft.trim();
@@ -347,12 +457,12 @@ export const TerasPostCard = React.memo(function TerasPostCard({
                 style={[
                   styles.followBadge,
                   {
-                    backgroundColor: colors.primary,
+                    backgroundColor: colors.brandInk,
                     borderColor: colors.terasCanvas,
                   },
                 ]}
               >
-                <Plus size={11} color={colors.primaryForeground} strokeWidth={3} />
+                <Plus size={11} color={colors.brandInkForeground} strokeWidth={3} />
               </Pressable>
             ) : null}
           </View>
@@ -400,7 +510,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
                   e.stopPropagation();
                   handleOpenPostMenu();
                 }}
-                style={styles.deleteBtn}
+                style={styles.menuBtn}
               >
                 <MoreHorizontal size={17} color={monoMuted} />
               </Pressable>
@@ -471,49 +581,84 @@ export const TerasPostCard = React.memo(function TerasPostCard({
 
           {/* Pemutar Klip Reels Native (Media3 ExoPlayer + Ekspansi Layar Penuh) */}
           {item.postKind === "reel" || item.videoUrl ? (
-            <InlineReelPlayer item={item} borderColor={monoBorder} onExpand={onExpandReel} />
+            <InlineReelPlayer
+              item={item}
+              borderColor={monoBorder}
+              onExpand={onExpandReel}
+              isVisible={isVisible}
+            />
           ) : null}
 
-          {/* Galeri Foto Utas */}
-          {mediaList.length === 1 ? (
-            <View
-              style={[
-                styles.singleMediaWrap,
-                { borderColor: monoBorder, backgroundColor: surfaceBg },
-              ]}
-            >
-              <Image
-                source={{ uri: mediaList[0]!.url }}
-                style={styles.singleMediaImg}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={120}
-              />
-            </View>
-          ) : mediaList.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.multiMediaRow}
-            >
-              {mediaList.map((m, idx) => (
-                <View
-                  key={`${m.url}-${idx}`}
+          {/* Galeri Foto Utas: ketuk dua kali untuk menyukai, ketuk sekali untuk membuka pratinjau */}
+          {mediaList.length > 0 ? (
+            <View style={styles.mediaHost}>
+              {mediaList.length === 1 ? (
+                <Pressable
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={mediaList[0]!.alt?.trim() || "Buka foto kiriman"}
+                  accessibilityHint="Ketuk dua kali dengan cepat untuk menyukai"
+                  onPress={() => handleMediaTap(0)}
                   style={[
-                    styles.multiMediaBox,
+                    styles.singleMediaWrap,
                     { borderColor: monoBorder, backgroundColor: surfaceBg },
                   ]}
                 >
                   <Image
-                    source={{ uri: m.url }}
-                    style={styles.multiMediaImg}
+                    source={{ uri: mediaList[0]!.url }}
+                    style={styles.singleMediaImg}
                     contentFit="cover"
                     cachePolicy="memory-disk"
                     transition={120}
                   />
-                </View>
-              ))}
-            </ScrollView>
+                </Pressable>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.multiMediaRow}
+                >
+                  {mediaList.map((m, idx) => (
+                    <Pressable
+                      key={`${m.url}-${idx}`}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel={m.alt?.trim() || `Foto ${idx + 1} dari ${mediaList.length}`}
+                      onPress={() => handleMediaTap(idx)}
+                      style={[
+                        styles.multiMediaBox,
+                        { borderColor: monoBorder, backgroundColor: surfaceBg },
+                      ]}
+                    >
+                      <Image
+                        source={{ uri: m.url }}
+                        style={styles.multiMediaImg}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={120}
+                      />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.heartBurst,
+                  {
+                    opacity: heartBurst,
+                    transform: [
+                      {
+                        scale: heartBurst.interpolate({
+                          inputRange: [0, 0.5, 1],
+                          outputRange: [0.4, 1.2, 1],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <Heart size={84} color={colors.destructive} fill={colors.destructive} />
+              </Animated.View>
+            </View>
           ) : null}
 
           {/* Kartu Bounty / Dicari */}
@@ -612,10 +757,10 @@ export const TerasPostCard = React.memo(function TerasPostCard({
                     storeSlug: attachedProd.storeSlug,
                   });
                 }}
-                style={[styles.commerceBuyBtn, { backgroundColor: colors.primary }]}
+                style={[styles.commerceBuyBtn, { backgroundColor: colors.brandInk }]}
               >
-                <ShoppingBag size={13} color={colors.primaryForeground} />
-                <Text style={[styles.commerceBuyText, { color: colors.primaryForeground }]}>
+                <ShoppingBag size={13} color={colors.brandInkForeground} />
+                <Text style={[styles.commerceBuyText, { color: colors.brandInkForeground }]}>
                   Beli
                 </Text>
               </Pressable>
@@ -682,9 +827,9 @@ export const TerasPostCard = React.memo(function TerasPostCard({
                     storeSlug: attachedSvc.storeSlug,
                   });
                 }}
-                style={[styles.commerceBuyBtn, { backgroundColor: colors.primary }]}
+                style={[styles.commerceBuyBtn, { backgroundColor: colors.brandInk }]}
               >
-                <Text style={[styles.commerceBuyText, { color: colors.primaryForeground }]}>
+                <Text style={[styles.commerceBuyText, { color: colors.brandInkForeground }]}>
                   Pesan
                 </Text>
               </Pressable>
@@ -694,25 +839,32 @@ export const TerasPostCard = React.memo(function TerasPostCard({
           {/* Baris Interaksi Sosial Bergaya Threads */}
           <View style={styles.postActions}>
             <Pressable
-              accessibilityLabel="Sukai kiriman"
+              accessibilityRole="button"
+              accessibilityLabel={item.likedByMe ? "Batal sukai kiriman" : "Sukai kiriman"}
+              accessibilityState={{ selected: item.likedByMe }}
+              hitSlop={ACTION_HIT_SLOP}
               onPress={(e) => {
                 e.stopPropagation();
+                hapticTick();
+                if (!item.likedByMe) likeBounce.run();
                 onEngage(item.id, "like");
               }}
-              style={({ pressed }) => [styles.actBtn, pressed && { transform: [{ scale: 0.9 }] }]}
+              style={styles.actBtn}
             >
-              <Heart
-                size={18}
-                strokeWidth={1.85}
-                color={item.likedByMe ? colors.destructive : monoMuted}
-                fill={item.likedByMe ? colors.destructive : "none"}
-              />
+              <Animated.View style={{ transform: [{ scale: likeBounce.scale }] }}>
+                <Heart
+                  size={19}
+                  strokeWidth={1.85}
+                  color={item.likedByMe ? colors.destructive : monoMuted}
+                  fill={item.likedByMe ? colors.destructive : "none"}
+                />
+              </Animated.View>
               {item.likesCount > 0 ? (
                 <Text
                   style={[
                     styles.actCount,
                     TYPOGRAPHY.tabular,
-                    { color: item.likedByMe ? colors.destructive : monoMuted },
+                    { color: item.likedByMe ? colors.destructiveText : monoMuted },
                   ]}
                 >
                   {item.likesCount}
@@ -721,7 +873,13 @@ export const TerasPostCard = React.memo(function TerasPostCard({
             </Pressable>
 
             <Pressable
-              accessibilityLabel="Balas komentar langsung"
+              accessibilityRole="button"
+              accessibilityLabel={
+                onOpenComments
+                  ? `Buka balasan, ${effectiveRepliesCount} balasan`
+                  : "Balas komentar langsung"
+              }
+              hitSlop={ACTION_HIT_SLOP}
               onPress={(e) => {
                 e.stopPropagation();
                 handleToggleInlineReplies();
@@ -729,7 +887,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
               style={styles.actBtn}
             >
               <MessageCircle
-                size={18}
+                size={19}
                 strokeWidth={inlineOpen ? 2.2 : 1.85}
                 color={inlineOpen ? monoFg : monoMuted}
               />
@@ -747,24 +905,31 @@ export const TerasPostCard = React.memo(function TerasPostCard({
             </Pressable>
 
             <Pressable
-              accessibilityLabel="Repost ke pengikut"
+              accessibilityRole="button"
+              accessibilityLabel={item.repostedByMe ? "Batalkan repost" : "Repost ke pengikut"}
+              accessibilityState={{ selected: Boolean(item.repostedByMe) }}
+              hitSlop={ACTION_HIT_SLOP}
               onPress={(e) => {
                 e.stopPropagation();
+                hapticTick();
+                if (!item.repostedByMe) repostBounce.run();
                 onEngage(item.id, "repost");
               }}
-              style={({ pressed }) => [styles.actBtn, pressed && { transform: [{ scale: 0.9 }] }]}
+              style={styles.actBtn}
             >
-              <Repeat2
-                size={18}
-                strokeWidth={1.85}
-                color={item.repostedByMe ? colors.success : monoMuted}
-              />
+              <Animated.View style={{ transform: [{ scale: repostBounce.scale }] }}>
+                <Repeat2
+                  size={19}
+                  strokeWidth={1.85}
+                  color={item.repostedByMe ? colors.successText : monoMuted}
+                />
+              </Animated.View>
               {(item.repostsCount ?? 0) > 0 ? (
                 <Text
                   style={[
                     styles.actCount,
                     TYPOGRAPHY.tabular,
-                    { color: item.repostedByMe ? colors.success : monoMuted },
+                    { color: item.repostedByMe ? colors.successText : monoMuted },
                   ]}
                 >
                   {item.repostsCount}
@@ -773,30 +938,39 @@ export const TerasPostCard = React.memo(function TerasPostCard({
             </Pressable>
 
             <Pressable
-              accessibilityLabel="Simpan kiriman"
+              accessibilityRole="button"
+              accessibilityLabel={item.bookmarkedByMe ? "Hapus dari simpanan" : "Simpan kiriman"}
+              accessibilityState={{ selected: item.bookmarkedByMe }}
+              hitSlop={ACTION_HIT_SLOP}
               onPress={(e) => {
                 e.stopPropagation();
+                hapticTick();
+                if (!item.bookmarkedByMe) saveBounce.run();
                 onEngage(item.id, "bookmark");
-              }}
-              style={({ pressed }) => [styles.actBtn, pressed && { transform: [{ scale: 0.9 }] }]}
-            >
-              <Bookmark
-                size={17}
-                strokeWidth={1.85}
-                color={item.bookmarkedByMe ? monoFg : monoMuted}
-                fill={item.bookmarkedByMe ? monoFg : "none"}
-              />
-            </Pressable>
-
-            <Pressable
-              accessibilityLabel="Bagikan tautan utas"
-              onPress={(e) => {
-                e.stopPropagation();
-                void handleShare();
               }}
               style={styles.actBtn}
             >
-              <Share2 size={16.5} strokeWidth={1.85} color={monoMuted} />
+              <Animated.View style={{ transform: [{ scale: saveBounce.scale }] }}>
+                <Bookmark
+                  size={18}
+                  strokeWidth={1.85}
+                  color={item.bookmarkedByMe ? monoFg : monoMuted}
+                  fill={item.bookmarkedByMe ? monoFg : "none"}
+                />
+              </Animated.View>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Bagikan tautan utas"
+              hitSlop={ACTION_HIT_SLOP}
+              onPress={(e) => {
+                e.stopPropagation();
+                handleShareTap();
+              }}
+              style={styles.actBtn}
+            >
+              <Share2 size={17.5} strokeWidth={1.85} color={monoMuted} />
             </Pressable>
           </View>
         </View>
@@ -859,7 +1033,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
       ) : null}
 
       {/* Bagian Balasan Inline Terbuka + Garis Vertikal Bersambung + Input Balas Cepat */}
-      {enableInlineReplies && inlineOpen ? (
+      {inlineEnabled && inlineOpen ? (
         <View style={styles.inlineTreeWrap}>
           {inlineRepliesQ.isPending ? (
             <View style={styles.inlineLoadingRow}>
@@ -970,15 +1144,15 @@ export const TerasPostCard = React.memo(function TerasPostCard({
                   style={[
                     styles.inlineSendBtn,
                     {
-                      backgroundColor: colors.primary,
+                      backgroundColor: colors.brandInk,
                       opacity: !replyDraft.trim() || inlineReplyMut.isPending ? 0.35 : 1,
                     },
                   ]}
                 >
                   {inlineReplyMut.isPending ? (
-                    <ActivityIndicator size="small" color={colors.primaryForeground} />
+                    <ActivityIndicator size="small" color={colors.brandInkForeground} />
                   ) : (
-                    <SendHorizontal size={14} color={colors.primaryForeground} strokeWidth={2.2} />
+                    <SendHorizontal size={14} color={colors.brandInkForeground} strokeWidth={2.2} />
                   )}
                 </Pressable>
               </View>
@@ -989,7 +1163,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
                 </Pressable>
                 {onOpenThread ? (
                   <Pressable onPress={() => onOpenThread(item.id)} hitSlop={6}>
-                    <Text style={[styles.inlineFootLink, { color: isDark ? "#D4D4D8" : "#3F3F46" }]}>
+                    <Text style={[styles.inlineFootLink, { color: monoFg }]}>
                       Buka halaman utas
                     </Text>
                   </Pressable>
@@ -1094,8 +1268,21 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.body,
     fontSize: 12.5,
   },
-  deleteBtn: {
-    padding: 4,
+  menuBtn: {
+    width: 44,
+    height: 44,
+    marginVertical: -12,
+    marginRight: -12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mediaHost: {
+    position: "relative",
+  },
+  heartBurst: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
   },
   authorStoreChip: {
     alignSelf: "flex-start",
@@ -1138,36 +1325,6 @@ const styles = StyleSheet.create({
   tagText: {
     fontFamily: FONTS.bodyMedium,
     fontSize: 11.5,
-  },
-  reelCard: {
-    width: "100%",
-    height: 220,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
-    justifyContent: "flex-end",
-  },
-  reelPoster: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  reelOverlay: {
-    padding: 12,
-    backgroundColor: "rgba(0,0,0,0.36)",
-  },
-  reelBadge: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(0,0,0,0.65)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.full,
-  },
-  reelBadgeText: {
-    color: "#FFFFFF",
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
   },
   singleMediaWrap: {
     width: "100%",

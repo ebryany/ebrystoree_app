@@ -17,7 +17,7 @@ const API_BASE = (
     : rawEnvApiUrl || PROD_API_URL
 ).replace(/\/+$/, "");
 
-export const APP_VERSION = "1.4.2";
+export const APP_VERSION = "1.4.3";
 
 /**
  * Cache token akses di RAM (0ms) yang disinkronkan oleh SessionBridge lewat `onAuthStateChange`.
@@ -62,6 +62,7 @@ export async function apiRequest<T>(
     auth?: boolean;
     signal?: AbortSignal;
     idempotencyKey?: string;
+    timeoutMs?: number;
   },
 ): Promise<{ data: T; meta?: Record<string, unknown> }> {
   const method = options?.method ?? "GET";
@@ -86,7 +87,11 @@ export async function apiRequest<T>(
   }
 
   const timeoutCtrl = new AbortController();
-  const timeoutId = setTimeout(() => timeoutCtrl.abort(), 12_000);
+  const effectiveTimeoutMs =
+    typeof options?.timeoutMs === "number" && Number.isFinite(options.timeoutMs)
+      ? Math.min(90_000, Math.max(3_000, Math.round(options.timeoutMs)))
+      : 12_000;
+  const timeoutId = setTimeout(() => timeoutCtrl.abort(), effectiveTimeoutMs);
   if (options?.signal) {
     if (options.signal.aborted) {
       timeoutCtrl.abort();

@@ -156,11 +156,38 @@ export default function SellerOverviewScreen() {
         <SiteHeader variant="seller" />
         <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
           <EmptyState
-            title={bootstrap.store ? `Status toko: ${bootstrap.store.status}` : "Anda belum memiliki toko"}
-            description="Ajukan buka toko gratis untuk mulai menjual produk digital dan layanan jasa dengan sistem rekber otomatis."
-            actionLabel={bootstrap.store ? "Lihat pengajuan toko" : "Buka Toko Seller"}
+            title={
+              bootstrap.store
+                ? bootstrap.store.status === "pending"
+                  ? "Toko menunggu verifikasi"
+                  : bootstrap.store.status === "rejected"
+                    ? "Pengajuan toko perlu perbaikan"
+                    : bootstrap.store.status === "suspended"
+                      ? "Toko ditangguhkan"
+                      : "Toko belum aktif"
+                : "Anda belum memiliki toko"
+            }
+            description={
+              bootstrap.store
+                ? bootstrap.store.status === "pending"
+                  ? "Admin sedang meninjau profil toko Anda. Dashboard seller terbuka setelah toko disetujui."
+                  : bootstrap.store.status === "rejected"
+                    ? "Pengajuan toko belum dapat disetujui. Perbaiki data toko lalu ajukan ulang."
+                    : bootstrap.store.status === "suspended"
+                      ? "Akses dashboard seller dihentikan sementara. Lihat alasan dan langkah lanjutannya di halaman status toko."
+                      : "Dashboard seller terbuka setelah toko Anda aktif."
+                : "Ajukan buka toko gratis untuk mulai menjual produk digital dan layanan jasa dengan sistem rekber otomatis."
+            }
+            actionLabel={
+              bootstrap.store
+                ? bootstrap.store.status === "rejected"
+                  ? "Perbaiki pengajuan toko"
+                  : "Lihat status toko"
+                : "Buka Toko Seller"
+            }
             onAction={() => router.push("/onboarding-store")}
           />
+
         </View>
       </SafeAreaView>
     );

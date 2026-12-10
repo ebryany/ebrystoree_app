@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system";
 import type { QueryClient } from "@tanstack/react-query";
+import { clearPpobRecentTargetsMobile } from "./ppobRecent";
 
 const CACHE_FILE =
   Platform.OS !== "web" && FileSystem.cacheDirectory
@@ -149,6 +150,7 @@ export async function clearQueryDiskCache(): Promise<void> {
     } else if (CACHE_FILE) {
       await FileSystem.deleteAsync(CACHE_FILE, { idempotent: true });
     }
+    await clearPpobRecentTargetsMobile();
   } catch {
     // Non-fatal
   }

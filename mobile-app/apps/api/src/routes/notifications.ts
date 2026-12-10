@@ -1,62 +1,40 @@
 import { Hono } from "hono";
 import {
-  resolveMobileDeepLink,
+  classifyNotification,
+  formatIDR,
+  resolveNotificationFallbackRoute,
   uuidSchema,
-  type NotificationCategoryDTO,
-  type NotificationIconKindDTO,
   type NotificationItemDTO,
 } from "@ebrystore/shared";
 import { requireAuth, type ApiAppEnv } from "../middleware/auth.js";
 import { resolveUserAvatarMap } from "../lib/avatars.js";
 import { fail, ok } from "../lib/response.js";
 
-function classifyNotification(
-  typeRaw: string,
-  metadata: Record<string, unknown> | null,
-): { category: NotificationCategoryDTO; iconKind: NotificationIconKindDTO } {
-  const t = typeRaw.toLowerCase();
-  const action = typeof metadata?.action === "string" ? metadata.action.toLowerCase() : "";
+const REFERENCE_CODE_RE = /\b(?:EBS|PO|TOP)-[A-Z0-9][A-Z0-9-]{2,}\b/;
 
-  if (t.startsWith("social.like") || action === "hype" || action === "tip") {
-    return { category: "social", iconKind: "like" };
+function extractReferenceCode(
+  metadata: Record<string, unknown> | null,
+  ...texts: Array<string | null | undefined>
+): string | null {
+  if (metadata) {
+    for (const value of Object.values(metadata)) {
+      if (typeof value !== "string") continue;
+      const m = REFERENCE_CODE_RE.exec(value);
+      if (m) return m[0];
+    }
   }
-  if (t.startsWith("social.follow")) {
-    return { category: "social", iconKind: "follow" };
+  for (const text of texts) {
+    if (!text) continue;
+    const m = REFERENCE_CODE_RE.exec(text);
+    if (m) return m[0];
   }
-  if (t.startsWith("social.repost")) {
-    return { category: "social", iconKind: "repost" };
-  }
-  if (t.startsWith("social.mention")) {
-    return { category: "social", iconKind: "mention" };
-  }
-  if (t.startsWith("social.reply") || t.startsWith("social.quote") || t.startsWith("social_thread")) {
-    return { category: "social", iconKind: "reply" };
-  }
-  if (t.startsWith("social_moderation") || t.startsWith("social_sanction")) {
-    return { category: "social", iconKind: "moderation" };
-  }
-  if (t.startsWith("social")) {
-    return { category: "social", iconKind: "reply" };
-  }
-  if (t.includes("chat") || t.includes("product_inquiry") || t.includes("message") || t.includes("po_message")) {
-    return { category: "chat", iconKind: "chat" };
-  }
-  if (t.includes("credit") || t.includes("topup") || t.includes("wallet") || t.includes("payout") || t.includes("saldo")) {
-    return { category: "transaction", iconKind: "wallet" };
-  }
-  if (t.includes("payment") || t.includes("qris") || t.includes("proof") || t.includes("invoice") || t.includes("refund")) {
-    return { category: "transaction", iconKind: "payment" };
-  }
-  if (t.includes("store") || t.includes("seller")) {
-    return { category: "transaction", iconKind: "store" };
-  }
-  if (t.includes("order") || t.includes("service") || t.includes("delivery") || t.includes("pesanan")) {
-    return { category: "transaction", iconKind: "order" };
-  }
-  if (t.includes("moderation") || t.includes("reject") || t.includes("suspend")) {
-    return { category: "system", iconKind: "moderation" };
-  }
-  return { category: "system", iconKind: "info" };
+  return null;
+}
+
+function extractAmountLabel(metadata: Record<string, unknown> | null): string | null {
+  const amount = metadata?.amount;
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) return null;
+  return formatIDR(amount);
 }
 
 function extractActorId(metadata: Record<string, unknown> | null): string | null {
@@ -107,7 +85,7 @@ export function notificationRoutes() {
     const slice = hasMore ? rows.slice(0, limit) : rows;
     const nextCursor = hasMore ? String(slice[slice.length - 1]?.created_at ?? "") : null;
 
-    // Batch-resolve foto profil & nama pengirim notifikasi (gaya Facebook, tanpa N+1)
+    // Batch-resolve foto profil & nama pengirim notifikasi (tanpa N+1)
     const actorIds = Array.from(
       new Set(
         slice
@@ -161,27 +139,50 @@ export function notificationRoutes() {
         n.metadata && typeof n.metadata === "object" && !Array.isArray(n.metadata)
           ? (n.metadata as Record<string, unknown>)
           : null;
+      const type = String(n.type ?? "info");
+      const title = String(n.title ?? "Notifikasi");
+      const body = String(n.message ?? n.body ?? "");
+      const relatedType = typeof n.related_type === "string" && n.related_type ? n.related_type : null;
+      const relatedId = n.related_id != null && String(n.related_id) ? String(n.related_id) : null;
       const target =
-        (n.action_url as string | null) ??
-        (typeof meta?.target_url === "string" ? meta.target_url : null);
+        (n.action_url as string | null) ||
+        (typeof meta?.target_url === "string" ? meta.target_url : null) ||
+        null;
       const actorId = extractActorId(meta);
       const actorName =
         (typeof meta?.actor_name === "string" && meta.actor_name.trim()) ||
         (actorId ? actorNameMap.get(actorId) ?? null : null);
       const actorAvatarUrl = actorId ? actorAvatarMap.get(actorId) ?? null : null;
-      const { category, iconKind } = classifyNotification(String(n.type ?? "info"), meta);
+      const { category, iconKind, severity, ctaLabel, channelHint } = classifyNotification(
+        type,
+        meta,
+        relatedType,
+      );
 
       return {
         id: String(n.id),
-        type: String(n.type ?? "info"),
-        title: String(n.title ?? "Notifikasi"),
-        body: String(n.message ?? n.body ?? ""),
+        type,
+        title,
+        body,
         actorName,
         actorAvatarUrl,
         category,
         iconKind,
+        severity,
+        relatedType,
+        relatedId,
+        amountLabel: extractAmountLabel(meta),
+        referenceCode: extractReferenceCode(meta, body, title),
+        ctaLabel,
+        channelHint,
         actionUrl: target,
-        mobileRoute: resolveMobileDeepLink(target),
+        mobileRoute: resolveNotificationFallbackRoute({
+          type,
+          relatedType,
+          relatedId,
+          actionUrl: n.action_url as string | null,
+          metadata: meta,
+        }),
         readAt: (n.read_at as string | null) ?? null,
         createdAt: String(n.created_at),
       };

@@ -21,6 +21,21 @@ export function safeExternalHref(raw: string | null | undefined): string | null 
   }
 }
 
+const BLOCKED_PORTAL_PREFIXES = [
+  "/admin",
+  "/operator",
+  "/as/see",
+  "/as/ai",
+  "/as/scale",
+  "/as/portal-handoff",
+  "/as/feb",
+  "/see/as",
+];
+
+function isBlockedPortalPath(path: string): boolean {
+  return BLOCKED_PORTAL_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
 /**
  * Validasi ketat `action_url` notifikasi dari server/FCM menjadi rute Expo Router internal.
  * Menolak skema berbahaya, URL eksternal, traversal (`..`), maupun portal admin/operator.
@@ -34,15 +49,8 @@ export function resolveMobileDeepLink(actionUrl: string | null | undefined): str
   const [pathname] = raw.split(/[?#]/, 1);
   const path = pathname.replace(/\/+$/, "") || "/";
 
-  // Portal admin/operator/SOC dilarang di aplikasi mobile publik.
-  if (
-    path.startsWith("/admin") ||
-    path.startsWith("/operator") ||
-    path.startsWith("/as/see") ||
-    path.startsWith("/see/as")
-  ) {
-    return null;
-  }
+  // Portal admin/operator/SOC/AI/Scale dilarang di aplikasi mobile publik.
+  if (isBlockedPortalPath(path)) return null;
 
   // Buyer routes
   if (path === "/dashboard") return "/(buyer)/teras";
@@ -52,6 +60,12 @@ export function resolveMobileDeepLink(actionUrl: string | null | undefined): str
   if (path === "/dashboard/pesanan") return "/(buyer)/orders";
   if (path === "/dashboard/chat") return "/(buyer)/chat";
   if (path === "/dashboard/po") return "/po";
+  if (path === "/onboarding-store" || path === "/buka-toko" || path === "/seller/onboarding") {
+    return "/onboarding-store";
+  }
+
+  const buyerPo = /^\/dashboard\/po\/([^/]+)$/.exec(path);
+  if (buyerPo && UUID_RE.test(buyerPo[1])) return "/po";
   if (path === "/dashboard/profil") return "/(buyer)/account";
 
   const buyerOrder = /^\/dashboard\/pesanan\/([^/]+)$/.exec(path);
@@ -74,12 +88,21 @@ export function resolveMobileDeepLink(actionUrl: string | null | undefined): str
   if (path === "/seller/jasa-pesanan") return "/(seller)/orders?tab=services";
   if (path === "/seller/produk" || path === "/seller/jasa") return "/(seller)/catalog";
   if (path === "/seller/chat") return "/(seller)/chat";
-  if (path === "/seller/keuangan") return "/(seller)/finance";
+  if (path === "/seller/keuangan" || path === "/seller/penarikan") return "/(seller)/finance";
+
+  const sellerOrder = /^\/seller\/pesanan\/([^/]+)$/.exec(path);
+  if (sellerOrder && UUID_RE.test(sellerOrder[1])) return "/(seller)/orders?tab=products";
+
+  const sellerServiceOrder = /^\/seller\/jasa-pesanan\/([^/]+)$/.exec(path);
+  if (sellerServiceOrder && UUID_RE.test(sellerServiceOrder[1])) {
+    return "/(seller)/orders?tab=services";
+  }
 
   const sellerChat = /^\/seller\/chat\/([^/]+)$/.exec(path);
   if (sellerChat && UUID_RE.test(sellerChat[1])) return `/chat/${sellerChat[1]}?mode=seller`;
 
   // Public storefront routes
+  if (path === "/terasppob") return "/terasppob";
   const prod = /^\/produk\/([^/]+)$/.exec(path);
   if (prod && SLUG_RE.test(prod[1])) return `/product/${prod[1]}`;
 
@@ -90,6 +113,88 @@ export function resolveMobileDeepLink(actionUrl: string | null | undefined): str
   if (store && SLUG_RE.test(store[1])) return `/store/${store[1]}`;
 
   return null;
+}
+
+function metaString(meta: Record<string, unknown> | null | undefined, key: string): string {
+  const v = meta?.[key];
+  return typeof v === "string" ? v.trim() : "";
+}
+
+export interface NotificationRouteInput {
+  type?: string | null;
+  relatedType?: string | null;
+  relatedId?: string | null;
+  actionUrl?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+/**
+ * Menentukan rute mobile untuk satu notifikasi: `action_url`, lalu `metadata.target_url`,
+ * lalu fallback aman berdasarkan `related_type`/`related_id` yang tervalidasi.
+ * Hasilnya selalu rute internal tetap atau `null`; portal admin/operator diblokir.
+ */
+export function resolveNotificationFallbackRoute(input: NotificationRouteInput): string | null {
+  const meta =
+    input.metadata && typeof input.metadata === "object" && !Array.isArray(input.metadata)
+      ? input.metadata
+      : null;
+  const type = (input.type ?? "").toLowerCase();
+  const targetUrl = metaString(meta, "target_url");
+
+  if (type.startsWith("admin") || type.startsWith("operator")) return null;
+  for (const url of [input.actionUrl ?? "", targetUrl]) {
+    const path = url.trim().split(/[?#]/, 1)[0] ?? "";
+    if (path && isBlockedPortalPath(path)) return null;
+  }
+
+  const direct = resolveMobileDeepLink(input.actionUrl ?? null) ?? resolveMobileDeepLink(targetUrl);
+  if (direct) return direct;
+
+  const relatedType = (input.relatedType ?? "").trim().toLowerCase();
+  const relatedId = (input.relatedId ?? "").trim();
+  const hasUuid = UUID_RE.test(relatedId);
+  const recipientRole = metaString(meta, "recipient_role").toLowerCase();
+  const isSeller = recipientRole === "seller" || type.startsWith("seller.");
+  const isService = type.includes("service") || relatedType === "service_order";
+
+  switch (relatedType) {
+    case "store":
+      return type.includes("approved") ? "/(seller)" : "/onboarding-store";
+    case "social_post":
+      return hasUuid ? `/thread/${relatedId}` : "/(buyer)/teras";
+    case "social_profile":
+      return "/(buyer)/account";
+    case "product_inquiry":
+      if (hasUuid) return `/chat/${relatedId}?mode=${isSeller ? "seller" : "customer"}`;
+      return isSeller ? "/(seller)/chat" : "/(buyer)/chat";
+    case "payment":
+    case "refund": {
+      const orderId = metaString(meta, "order_id");
+      return UUID_RE.test(orderId) ? `/order/${orderId}` : "/wallet";
+    }
+    case "credit_ledger":
+    case "credit_topups":
+    case "credit_topup":
+      return "/wallet";
+    case "payout":
+      return "/(seller)/finance";
+    case "custom_order":
+    case "po_payment":
+      return "/po";
+    case "digital_product":
+    case "product": {
+      const slug = metaString(meta, "slug");
+      return slug && SLUG_RE.test(slug) ? `/product/${slug}` : "/(seller)/catalog";
+    }
+    case "order":
+    case "service_order":
+    case "digital_order":
+      if (isSeller) return isService ? "/(seller)/orders?tab=services" : "/(seller)/orders";
+      if (hasUuid) return isService ? `/service-order/${relatedId}` : `/order/${relatedId}`;
+      return "/(buyer)/orders";
+    default:
+      return null;
+  }
 }
 
 const OFF_PLATFORM_RE =
@@ -163,6 +268,18 @@ const RPC_ERROR_MAP: Record<string, string> = {
   RATE_LIMITED: "Terlalu banyak permintaan. Coba lagi sebentar.",
   PRICE_CHANGED: "Harga layanan baru saja diperbarui. Muat ulang halaman sebelum melanjutkan.",
   VERSION_CONFLICT: "Data telah diperbarui pihak lain. Muat ulang halaman sebelum menyimpan.",
+  SLUG_TAKEN: "Alamat URL toko (slug) sudah dipakai toko lain. Silakan pilih alamat lain.",
+  INVALID_STORE_NAME: "Nama toko harus berisi 3 hingga 80 karakter.",
+  INVALID_STORE_SLUG:
+    "Slug toko harus 3 hingga 60 karakter huruf kecil, angka, atau tanda hubung (-).",
+  PPOB_SERVICE_PAUSED: "Layanan TerasPPOB sedang dalam pemeliharaan sementara. Coba lagi nanti.",
+  PPOB_SKU_UNAVAILABLE: "Produk ini sedang tidak tersedia atau gangguan dari operator. Pilih nominal lain.",
+  PPOB_SKU_IN_CUTOFF:
+    "Produk sedang berada pada jam cut-off harian operator. Coba kembali setelah jam cut-off berakhir.",
+  PPOB_RESELLER_DAILY_LIMIT:
+    "Batas transaksi harian Reseller Digiflazz Anda telah tercapai. Hubungi admin untuk penyesuaian limit.",
+  INVALID_TARGET_NUMBER: "Nomor tujuan tidak valid. Periksa kembali nomor HP atau ID pelanggan Anda.",
+  SKU_NOT_FOUND: "Produk PPOB tidak ditemukan di katalog.",
 };
 
 const RPC_ERROR_ENTRIES = Object.entries(RPC_ERROR_MAP).sort((a, b) => b[0].length - a[0].length);

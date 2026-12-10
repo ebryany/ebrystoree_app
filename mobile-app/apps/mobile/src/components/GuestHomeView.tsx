@@ -22,6 +22,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  Smartphone,
   Star,
 } from "lucide-react-native";
 import {
@@ -35,6 +36,7 @@ import {
   type TerasPostDTO,
 } from "@ebrystore/shared";
 import { useTheme } from "../theme/ThemeProvider";
+import { hapticTick } from "../services/haptics";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { TerasMark } from "./BrandMarks";
 import { ProductCard } from "./ProductCard";
@@ -60,6 +62,9 @@ export interface GuestHomeViewProps {
   isHomePending: boolean;
   isHomeError: boolean;
   isCatPending: boolean;
+  /** Galat saat memuat produk per kategori/diskon (opsional agar pemanggil lama tetap valid). */
+  catProductsError?: boolean;
+  onRetryCatProducts?: () => void;
   onRetryHome: () => void;
   services: ServiceCardDTO[];
   popularStores: CatalogStoreSummaryDTO[];
@@ -71,7 +76,7 @@ export interface GuestHomeViewProps {
   onOpenService: (id: string) => void;
 }
 
-type PillarKey = "teras" | "products" | "services";
+type PillarKey = "teras" | "products" | "services" | "ppob";
 
 const PILLARS: Array<{
   key: PillarKey;
@@ -104,9 +109,18 @@ const PILLARS: Array<{
     index: "03",
     label: "Jasa",
     description:
-      "Pesan jasa seller terverifikasi dengan dana ditahan di rekber otomatis sampai hasil kerja Anda setujui.",
+      "Pesan jasa dari seller dengan dana ditahan di rekber sampai hasil kerja Anda setujui.",
     actionLabel: "Lihat jasa ber-escrow",
     href: "/catalog?tab=services",
+  },
+  {
+    key: "ppob",
+    index: "04",
+    label: "PPOB",
+    description:
+      "Isi pulsa, paket data, token listrik PLN, saldo e-wallet, dan voucher game langsung ke operator tanpa biaya admin.",
+    actionLabel: "Buka TerasPPOB",
+    href: "/terasppob",
   },
 ];
 
@@ -130,6 +144,8 @@ export function GuestHomeView({
   isHomePending,
   isHomeError,
   isCatPending,
+  catProductsError = false,
+  onRetryCatProducts,
   onRetryHome,
   services,
   popularStores,
@@ -140,36 +156,43 @@ export function GuestHomeView({
   onOpenProduct,
   onOpenService,
 }: GuestHomeViewProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [activePillar, setActivePillar] = useState<PillarKey>("teras");
 
-  // Single-run entrance motion untuk Hero saja (hormat Reduce Motion, tanpa loop tak berujung)
-  const heroOpacity = useRef(new Animated.Value(1)).current;
-  const heroTranslateY = useRef(new Animated.Value(0)).current;
+  // Masuk sekali untuk hero: teks tidak pernah hilang (mulai 0.92, bukan 0) dan
+  // gerakan dilewati bila Reduce Motion aktif.
+  const heroOpacity = useRef(new Animated.Value(0.92)).current;
+  const heroTranslateY = useRef(new Animated.Value(8)).current;
 
   useEffect(() => {
     let active = true;
+    const settle = () => {
+      heroOpacity.setValue(1);
+      heroTranslateY.setValue(0);
+    };
     void AccessibilityInfo.isReduceMotionEnabled()
       .then((reduced) => {
-        if (!active || reduced) return;
-        heroOpacity.setValue(0);
-        heroTranslateY.setValue(10);
+        if (!active) return;
+        if (reduced) {
+          settle();
+          return;
+        }
         Animated.parallel([
           Animated.timing(heroOpacity, {
             toValue: 1,
-            duration: 220,
+            duration: 240,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
           Animated.timing(heroTranslateY, {
             toValue: 0,
-            duration: 220,
+            duration: 240,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
         ]).start();
       })
-      .catch(() => {});
+      .catch(settle);
     return () => {
       active = false;
     };
@@ -226,6 +249,10 @@ export function GuestHomeView({
     }
     return { spotlightProduct: spotlight, gridPairs: pairs };
   }, [displayedProducts, productTab]);
+
+  // Nomor urut hanya bila server benar-benar mengirim daftar terlaris (bukan cadangan featured).
+  const popularRanked = productTab === "popular" && bestSellers.length > 0;
+  const gridRankStart = spotlightProduct ? 2 : 1;
 
   const currentPillar = PILLARS.find((p) => p.key === activePillar) ?? PILLARS[0]!;
   const heroStoreBadges = useMemo(() => popularStores.slice(0, 3), [popularStores]);
@@ -329,7 +356,7 @@ export function GuestHomeView({
               style={[styles.proofText, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
               numberOfLines={2}
             >
-              {realProofSegments.join(" · ")}
+              {realProofSegments.join(" Â· ")}
             </Text>
           </View>
         ) : null}
@@ -377,17 +404,20 @@ export function GuestHomeView({
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={`${pillar.label}: ${pillar.description}`}
-                  onPress={() => setActivePillar(pillar.key)}
-                  style={[
+                  onPress={() => {
+                    if (!active) hapticTick();
+                    setActivePillar(pillar.key);
+                  }}
+                  style={({ pressed }) => [
                     styles.pillarTab,
                     {
                       backgroundColor: active ? colors.card : "transparent",
                       borderTopColor: active ? colors.brandInk : "transparent",
+                      opacity: pressed ? 0.8 : 1,
                     },
                   ]}
                 >
                   <Text
-                    allowFontScaling={false}
                     style={[
                       styles.pillarIndex,
                       TYPOGRAPHY.tabular,
@@ -397,7 +427,6 @@ export function GuestHomeView({
                     {pillar.index}
                   </Text>
                   <Text
-                    allowFontScaling={false}
                     numberOfLines={1}
                     style={[
                       styles.pillarLabel,
@@ -432,6 +461,8 @@ export function GuestHomeView({
                   <TerasMark size={14} color={colors.brandInk} />
                 ) : currentPillar.key === "products" ? (
                   <ShoppingBag size={14} color={colors.brandInk} strokeWidth={2.1} />
+                ) : currentPillar.key === "ppob" ? (
+                  <Smartphone size={14} color={colors.brandInk} strokeWidth={2.1} />
                 ) : (
                   <ShieldCheck size={14} color={colors.brandInk} strokeWidth={2.1} />
                 )}
@@ -463,7 +494,6 @@ export function GuestHomeView({
             style={styles.sectionLinkBtn}
           >
             <Text
-              allowFontScaling={false}
               style={[styles.sectionLinkText, { color: colors.brandInk }]}
             >
               Buka Teras
@@ -683,7 +713,7 @@ export function GuestHomeView({
               <Text
                 style={[styles.sectionSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
               >
-                {activeProductsCount} produk siap kirim otomatis
+                {activeProductsCount} produk aktif
               </Text>
             ) : null}
           </View>
@@ -694,7 +724,6 @@ export function GuestHomeView({
             style={styles.sectionLinkBtn}
           >
             <Text
-              allowFontScaling={false}
               style={[styles.sectionLinkText, { color: colors.brandInk }]}
             >
               Katalog
@@ -721,17 +750,20 @@ export function GuestHomeView({
                 key={tab.key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                onPress={() => onSelectProductTab(tab.key)}
-                style={[
+                onPress={() => {
+                  if (!active) hapticTick();
+                  onSelectProductTab(tab.key);
+                }}
+                style={({ pressed }) => [
                   styles.filterChip,
                   {
                     backgroundColor: active ? colors.brandInk : colors.surface,
                     borderColor: active ? colors.brandInk : colors.border,
+                    opacity: pressed ? 0.82 : 1,
                   },
                 ]}
               >
                 <Text
-                  allowFontScaling={false}
                   numberOfLines={1}
                   style={[
                     styles.filterChipText,
@@ -751,17 +783,20 @@ export function GuestHomeView({
                 key={cat.id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                onPress={() => onSelectProductTab(active ? "newest" : cat.slug)}
-                style={[
+                onPress={() => {
+                  hapticTick();
+                  onSelectProductTab(active ? "newest" : cat.slug);
+                }}
+                style={({ pressed }) => [
                   styles.filterChip,
                   {
                     backgroundColor: active ? colors.brandInk : colors.surface,
                     borderColor: active ? colors.brandInk : colors.border,
+                    opacity: pressed ? 0.82 : 1,
                   },
                 ]}
               >
                 <Text
-                  allowFontScaling={false}
                   numberOfLines={1}
                   style={[
                     styles.filterChipText,
@@ -783,6 +818,12 @@ export function GuestHomeView({
             title="Etalase belum dapat dimuat"
             description="Terjadi kendala saat mengambil produk. Coba muat ulang beberapa saat lagi."
             onRetry={onRetryHome}
+          />
+        ) : catProductsError && productTab !== "newest" && productTab !== "popular" ? (
+          <ErrorState
+            title="Produk filter ini belum dapat dimuat"
+            description="Periksa koneksi Anda lalu coba lagi, atau kembali ke daftar terbaru."
+            onRetry={onRetryCatProducts}
           />
         ) : displayedProducts.length === 0 ? (
           <EmptyState
@@ -832,17 +873,19 @@ export function GuestHomeView({
                     <Text
                       style={[
                         styles.spotlightTag,
-                        { color: spotlightPricing.hasDiscount ? colors.destructive : colors.brandInk },
+                        { color: spotlightPricing.hasDiscount ? colors.destructiveText : colors.brandInk },
                       ]}
                     >
                       {spotlightPricing.hasDiscount
                         ? `Hemat ${spotlightPricing.discountPercent}%`
-                        : productTab === "popular"
-                          ? "Paling diminati"
-                          : "Sorotan terbaru"}
+                        : popularRanked
+                          ? "Terlaris #1"
+                          : productTab === "popular"
+                            ? "Paling diminati"
+                            : "Sorotan terbaru"}
                     </Text>
                     {spotlightProduct.isOfficial ? (
-                      <BadgeCheck size={13.5} color={colors.brandInk} />
+                      <Text style={[styles.spotlightOfficial, { color: colors.brandInk }]}>Official</Text>
                     ) : null}
                   </View>
 
@@ -909,7 +952,7 @@ export function GuestHomeView({
                   <View style={styles.gridCol}>
                     <ProductCard
                       item={left}
-                      rank={productTab === "popular" ? pairIdx * 2 + 2 : undefined}
+                      rank={popularRanked ? pairIdx * 2 + gridRankStart : undefined}
                       onPress={() => onOpenProduct(left.slug)}
                     />
                   </View>
@@ -917,7 +960,7 @@ export function GuestHomeView({
                     {right ? (
                       <ProductCard
                         item={right}
-                        rank={productTab === "popular" ? pairIdx * 2 + 3 : undefined}
+                        rank={popularRanked ? pairIdx * 2 + gridRankStart + 1 : undefined}
                         onPress={() => onOpenProduct(right.slug)}
                       />
                     ) : null}
@@ -948,7 +991,6 @@ export function GuestHomeView({
               style={styles.sectionLinkBtn}
             >
               <Text
-                allowFontScaling={false}
                 style={[styles.sectionLinkText, { color: colors.brandInk }]}
               >
                 Semua
@@ -961,6 +1003,8 @@ export function GuestHomeView({
             {services.map((svc, idx) => (
               <Pressable
                 key={svc.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Buka jasa ${svc.name} dari ${svc.storeName}`}
                 onPress={() => onOpenService(svc.id)}
                 style={({ pressed }) => [
                   styles.svcRow,
@@ -995,7 +1039,7 @@ export function GuestHomeView({
                     style={[styles.svcStore, { color: colors.mutedForeground }]}
                     numberOfLines={1}
                   >
-                    {svc.storeName} · {svc.categoryName || "Jasa seller"}
+                    {svc.storeName} Â· {svc.categoryName || "Jasa seller"}
                   </Text>
                   <Text style={[styles.svcTitle, { color: colors.foreground }]} numberOfLines={2}>
                     {svc.name}
@@ -1011,7 +1055,7 @@ export function GuestHomeView({
                     >
                       {svc.durationDays ?? 1} hari
                     </Text>
-                    <Text style={{ color: colors.mutedForeground }}>·</Text>
+                    <Text style={{ color: colors.mutedForeground }}>Â·</Text>
                     <ShieldCheck size={11.5} color={colors.brandInk} />
                     <Text style={[styles.svcMetaText, { color: colors.brandInk }]}>Rekber</Text>
                   </View>
@@ -1041,7 +1085,7 @@ export function GuestHomeView({
                         storeSlug: svc.storeSlug,
                       });
                     }}
-                    hitSlop={4}
+                    hitSlop={6}
                     style={({ pressed }) => [
                       styles.svcOrderBtn,
                       {
@@ -1051,7 +1095,6 @@ export function GuestHomeView({
                     ]}
                   >
                     <Text
-                      allowFontScaling={false}
                       style={[styles.svcOrderText, { color: colors.primaryForeground }]}
                     >
                       Pesan
@@ -1125,7 +1168,6 @@ export function GuestHomeView({
                   >
                     {st.name}
                   </Text>
-                  <BadgeCheck size={13.5} color={colors.brandInk} />
                 </View>
                 <Text
                   style={[
@@ -1135,7 +1177,7 @@ export function GuestHomeView({
                   ]}
                   numberOfLines={1}
                 >
-                  {st.productCount > 0 ? `${st.productCount} produk aktif` : "Toko terverifikasi"}
+                  {st.productCount > 0 ? `${st.productCount} produk` : "Etalase toko"}
                 </Text>
                 <View
                   style={[
@@ -1147,7 +1189,6 @@ export function GuestHomeView({
                   ]}
                 >
                   <Text
-                    allowFontScaling={false}
                     style={[styles.storeVisitText, { color: colors.foreground }]}
                   >
                     Kunjungi
@@ -1166,14 +1207,14 @@ export function GuestHomeView({
             styles.closingCard,
             {
               backgroundColor: colors.vaultBg,
-              borderColor: isDark ? "rgba(255, 255, 255, 0.14)" : "transparent",
+              borderColor: colors.vaultPillBg,
             },
           ]}
         >
-          <Text style={styles.closingTitle}>Mulai di Teras Sosial dalam satu menit</Text>
-          <Text style={styles.closingBody}>
-            Masuk dengan Google atau OTP EbryStore lewat WhatsApp dan email. Simpan produk, chat
-            toko, atau buka toko Anda sendiri.
+          <Text style={[styles.closingTitle, { color: colors.vaultFg }]}>Gabung ke Teras Sosial</Text>
+          <Text style={[styles.closingBody, { color: colors.vaultMuted }]}>
+            Masuk dengan Google atau kode OTP lewat WhatsApp dan email. Simpan produk, chat toko,
+            atau buka toko Anda sendiri.
           </Text>
 
           <View style={styles.closingActions}>
@@ -1183,10 +1224,16 @@ export function GuestHomeView({
               onPress={() => router.push("/(auth)/register")}
               style={({ pressed }) => [
                 styles.closingPrimaryBtn,
-                { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+                {
+                  backgroundColor: colors.brandInk,
+                  opacity: pressed ? 0.9 : 1,
+                  transform: [{ scale: pressed ? 0.985 : 1 }],
+                },
               ]}
             >
-              <Text style={styles.closingPrimaryText}>Daftar akun gratis</Text>
+              <Text style={[styles.closingPrimaryText, { color: colors.brandInkForeground }]}>
+                Daftar akun gratis
+              </Text>
             </Pressable>
 
             <Pressable
@@ -1195,10 +1242,11 @@ export function GuestHomeView({
               onPress={() => router.push("/help")}
               style={({ pressed }) => [
                 styles.closingSecondaryBtn,
+                { backgroundColor: colors.vaultPillBg, borderColor: colors.vaultMuted },
                 { opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Text style={styles.closingSecondaryText}>Bantuan</Text>
+              <Text style={[styles.closingSecondaryText, { color: colors.vaultFg }]}>Bantuan</Text>
             </Pressable>
           </View>
         </View>
@@ -1473,7 +1521,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    minHeight: 36,
+    minHeight: 44,
     borderRadius: 9,
     borderWidth: 1,
     paddingHorizontal: 10,
@@ -1552,6 +1600,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 6,
+  },
+  spotlightOfficial: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
   },
   spotlightTag: {
     fontFamily: FONTS.bodyBold,
@@ -1651,7 +1703,7 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
   },
   svcOrderBtn: {
-    minHeight: 42,
+    minHeight: 44,
     minWidth: 74,
     paddingHorizontal: 14,
     borderRadius: 10,
@@ -1706,7 +1758,7 @@ const styles = StyleSheet.create({
   storeVisitPill: {
     marginTop: 4,
     width: "100%",
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: "center",
@@ -1733,13 +1785,11 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 26,
     letterSpacing: -0.4,
-    color: "#F5F5F7",
   },
   closingBody: {
     fontFamily: FONTS.body,
     fontSize: 13.5,
     lineHeight: 20,
-    color: "#C7C7CC",
   },
   closingActions: {
     flexDirection: "row",
@@ -1753,7 +1803,6 @@ const styles = StyleSheet.create({
     minWidth: 148,
     minHeight: 48,
     borderRadius: 12,
-    backgroundColor: "#5EEAD4",
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -1761,7 +1810,6 @@ const styles = StyleSheet.create({
   closingPrimaryText: {
     fontFamily: FONTS.bodyBold,
     fontSize: 14,
-    color: "#0A0A0A",
   },
   closingSecondaryBtn: {
     flex: 0.9,
@@ -1769,8 +1817,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
     paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
@@ -1778,6 +1824,5 @@ const styles = StyleSheet.create({
   closingSecondaryText: {
     fontFamily: FONTS.bodySemi,
     fontSize: 14,
-    color: "#F5F5F7",
   },
 });

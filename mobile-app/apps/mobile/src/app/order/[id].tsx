@@ -17,6 +17,7 @@ import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
   Banknote,
@@ -35,6 +36,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Smartphone,
   Store,
   Upload,
   Wallet,
@@ -43,6 +45,7 @@ import {
   formatIDR,
   safeExternalHref,
   toSafeUiErrorMessage,
+  type BuyerPpobJobDTO,
   type EntitlementDTO,
   type ManualPaymentAccountDTO,
   type QrisInvoiceDTO,
@@ -97,6 +100,7 @@ type OrderDetailResponse = {
   }>;
   store?: { id: string; name: string; slug: string | null } | null;
   supplierProgress?: string | null;
+  ppobJob?: BuyerPpobJobDTO | null;
   manualAccount?: ManualPaymentAccountDTO;
   availableMethods?: {
     qris: boolean;
@@ -184,6 +188,17 @@ export default function OrderDetailScreen() {
     enabled: Boolean(id),
     refetchInterval: (query) => {
       const sp = query.state.data?.supplierProgress;
+      const pj = query.state.data?.ppobJob;
+      const ordStatus = query.state.data?.order?.status;
+      const isPpobPending = Boolean(
+        pj &&
+          (pj.state === "queued" || pj.state === "dispatching" || pj.state === "pending") &&
+          ordStatus &&
+          ordStatus !== "awaiting_payment" &&
+          ordStatus !== "cancelled" &&
+          ordStatus !== "expired",
+      );
+      if (isPpobPending) return 4_000;
       return sp === "awaiting_approval" || sp === "approved" || sp === "processing" ? 4_000 : false;
     },
   });
@@ -196,6 +211,7 @@ export default function OrderDetailScreen() {
   const refunds = orderQ.data?.refunds ?? [];
   const store = orderQ.data?.store ?? null;
   const supplierProgress = orderQ.data?.supplierProgress ?? null;
+  const ppobJob = orderQ.data?.ppobJob ?? null;
   const manualAccount = orderQ.data?.manualAccount;
   const availableMethods = orderQ.data?.availableMethods ?? {
     qris: true,
@@ -232,12 +248,21 @@ export default function OrderDetailScreen() {
       creditUsed,
       amountDue,
       total: totalAmount,
-      storeName: store?.name ?? "Ebrystore",
+      storeName: store?.name ?? (ppobJob ? "TerasPPOB · Ebrystore" : "Ebrystore"),
       buyerName,
       paymentNumber: latestPayment?.payment_number ? String(latestPayment.payment_number) : null,
       paymentMethod: latestPayment?.method ? String(latestPayment.method) : null,
       paymentProvider: latestPayment?.provider ? String(latestPayment.provider) : null,
       paymentStatus: latestPayment?.status ? String(latestPayment.status) : null,
+      ppob: ppobJob
+        ? {
+            customerNo: ppobJob.customerNo,
+            customerLabel: ppobJob.customerLabel,
+            providerSn: ppobJob.providerSn,
+            refId: ppobJob.refId,
+            state: ppobJob.state,
+          }
+        : null,
       items: (order.order_items ?? []).map((it: any) => ({
         id: it.id ? String(it.id) : undefined,
         title: String(it.title ?? it.name_snapshot ?? "Produk"),
@@ -255,6 +280,7 @@ export default function OrderDetailScreen() {
     amountDue,
     totalAmount,
     store?.name,
+    ppobJob,
     buyerName,
     latestPayment?.payment_number,
     latestPayment?.method,
@@ -1650,6 +1676,218 @@ export default function OrderDetailScreen() {
               </View>
             ) : null}
 
+            {/* 5b. Status Pengisian TerasPPOB & Serial Number / Token PLN (SN) */}
+            {ppobJob && isPaidOrLater ? (
+              <View style={[styles.section, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.secTitle, { color: colors.foreground }]}>
+                  Status TerasPPOB
+                </Text>
+
+                {(() => {
+                  const isOk = ppobJob.state === "succeeded";
+                  const isRefunded = ppobJob.state === "failed_refunded";
+                  const isReview = ppobJob.state === "review";
+                  const isBusy = !isOk && !isRefunded && !isReview;
+                  const sn = ppobJob.providerSn?.trim() ?? "";
+
+                  const bannerBg = isOk
+                    ? colors.successSoft
+                    : isRefunded
+                      ? colors.destructiveSoft
+                      : isReview
+                        ? colors.warningSoft
+                        : colors.brandInkSoft;
+                  const bannerFg = isOk
+                    ? colors.successText
+                    : isRefunded
+                      ? colors.destructiveText
+                      : isReview
+                        ? colors.warningText
+                        : colors.brandInk;
+                  const bannerTitle = isOk
+                    ? "Pengisian Berhasil"
+                    : isRefunded
+                      ? "Gagal · Dana Dikembalikan ke Saldo"
+                      : isReview
+                        ? "Sedang Diverifikasi Tim Admin"
+                        : "Memproses Pengisian ke Provider";
+                  const bannerDesc = isOk
+                    ? "Produk PPOB telah terkirim ke nomor tujuan Anda. Simpan SN/Token di bawah sebagai bukti resmi."
+                    : isRefunded
+                      ? "Operator mengembalikan status gagal permanen. Dana otomatis dikembalikan ke Saldo Ebrystore Anda."
+                      : isReview
+                        ? "Transaksi membutuhkan pengecekan manual terhadap provider agar dana dan pengisian tetap aman."
+                        : "Pembayaran diterima. Sistem sedang mengirim transaksi ke operator dan memperbarui SN otomatis.";
+
+                  return (
+                    <View style={{ gap: 12 }}>
+                      <View
+                        style={[
+                          styles.ppobStatusBox,
+                          { backgroundColor: bannerBg, borderColor: colors.border },
+                        ]}
+                      >
+                        <View style={styles.ppobStatusHead}>
+                          {isBusy ? (
+                            <ActivityIndicator size="small" color={bannerFg} />
+                          ) : isOk ? (
+                            <CheckCircle2 size={16} color={bannerFg} strokeWidth={2.2} />
+                          ) : isRefunded ? (
+                            <RotateCcw size={16} color={bannerFg} strokeWidth={2.2} />
+                          ) : (
+                            <AlertTriangle size={16} color={bannerFg} strokeWidth={2.2} />
+                          )}
+                          <Text style={[styles.ppobStatusTitle, { color: bannerFg }]}>
+                            {bannerTitle}
+                          </Text>
+                        </View>
+                        <Text style={[styles.ppobStatusDesc, { color: colors.foreground }]}>
+                          {bannerDesc}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.ppobMetaCard,
+                          { backgroundColor: colors.surface, borderColor: colors.border },
+                        ]}
+                      >
+                        <View style={styles.ppobMetaRow}>
+                          <View style={styles.ppobMetaKeyRow}>
+                            <Smartphone size={13} color={colors.mutedForeground} />
+                            <Text style={[styles.ppobMetaKey, { color: colors.mutedForeground }]}>
+                              Nomor Tujuan
+                            </Text>
+                          </View>
+                          <Text style={[styles.ppobMetaMono, { color: colors.foreground }]}>
+                            {ppobJob.customerNo}
+                          </Text>
+                        </View>
+
+                        {ppobJob.customerLabel ? (
+                          <View
+                            style={[
+                              styles.ppobMetaRow,
+                              { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                            ]}
+                          >
+                            <Text style={[styles.ppobMetaKey, { color: colors.mutedForeground }]}>
+                              Nama Pelanggan
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              style={[styles.ppobMetaVal, { color: colors.foreground }]}
+                            >
+                              {ppobJob.customerLabel}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        <View
+                          style={[
+                            styles.ppobMetaRow,
+                            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                          ]}
+                        >
+                          <Text style={[styles.ppobMetaKey, { color: colors.mutedForeground }]}>
+                            Produk
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.ppobMetaVal, { color: colors.foreground }]}
+                          >
+                            {ppobJob.displayName || ppobJob.buyerSkuCode}
+                          </Text>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.ppobMetaRow,
+                            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                          ]}
+                        >
+                          <Text style={[styles.ppobMetaKey, { color: colors.mutedForeground }]}>
+                            Ref Provider
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.ppobMetaRef, { color: colors.mutedForeground }]}
+                          >
+                            {ppobJob.refId}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {sn ? (
+                        <View
+                          style={[
+                            styles.ppobSnCard,
+                            { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder },
+                          ]}
+                        >
+                          <View style={styles.ppobSnTop}>
+                            <Text style={[styles.ppobSnLabel, { color: colors.brandInk }]}>
+                              SERIAL NUMBER / TOKEN (SN)
+                            </Text>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel="Salin Serial Number atau Token"
+                              onPress={async () => {
+                                await Clipboard.setStringAsync(sn);
+                                flashCheckPill("SN / Token disalin", {
+                                  loadingLabel: "Menyalin...",
+                                });
+                              }}
+                              style={({ pressed }) => [
+                                styles.ppobSnCopyBtn,
+                                {
+                                  backgroundColor: colors.card,
+                                  borderColor: colors.border,
+                                  opacity: pressed ? 0.78 : 1,
+                                },
+                              ]}
+                            >
+                              <Copy size={13} color={colors.foreground} />
+                              <Text style={[styles.ppobSnCopyText, { color: colors.foreground }]}>
+                                Salin SN
+                              </Text>
+                            </Pressable>
+                          </View>
+                          <View
+                            style={[
+                              styles.ppobSnValueBox,
+                              { backgroundColor: colors.card, borderColor: colors.border },
+                            ]}
+                          >
+                            <Text
+                              selectable
+                              style={[styles.ppobSnValue, { color: colors.foreground }]}
+                            >
+                              {sn}
+                            </Text>
+                          </View>
+                        </View>
+                      ) : isBusy ? (
+                        <Pressable
+                          disabled={orderQ.isRefetching}
+                          onPress={() => void orderQ.refetch()}
+                          style={[
+                            styles.outlinePillBtn,
+                            { backgroundColor: colors.card, borderColor: colors.border },
+                          ]}
+                        >
+                          <RefreshCw size={14} color={colors.foreground} />
+                          <Text style={[styles.outlinePillBtnText, { color: colors.foreground }]}>
+                            {orderQ.isRefetching ? "Memeriksa status..." : "Perbarui Status & SN"}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  );
+                })()}
+              </View>
+            ) : null}
+
             {/* 6. Akses Produk Digital (Unduhan / Kode Lisensi) */}
             {entitlements.length > 0 ? (
               <View style={[styles.section, { borderBottomColor: colors.border }]}>
@@ -2365,4 +2603,102 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   presetChipText: { fontFamily: FONTS.bodySemi, fontSize: 12 },
+  ppobStatusBox: {
+    padding: 12,
+    borderRadius: RADIUS.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  ppobStatusHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  ppobStatusTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13.5,
+  },
+  ppobStatusDesc: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  ppobMetaCard: {
+    borderRadius: RADIUS.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+  },
+  ppobMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  ppobMetaKeyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  ppobMetaKey: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+  },
+  ppobMetaVal: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13,
+    textAlign: "right",
+    flexShrink: 1,
+  },
+  ppobMetaMono: {
+    fontFamily: FONTS.monoSemi,
+    fontSize: 13.5,
+    textAlign: "right",
+  },
+  ppobMetaRef: {
+    fontFamily: FONTS.mono,
+    fontSize: 11.5,
+    textAlign: "right",
+    flexShrink: 1,
+  },
+  ppobSnCard: {
+    padding: 12,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    gap: 10,
+  },
+  ppobSnTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  ppobSnLabel: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 11,
+    letterSpacing: 0.7,
+  },
+  ppobSnCopyBtn: {
+    minHeight: 34,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.control,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  ppobSnCopyText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12,
+  },
+  ppobSnValueBox: {
+    padding: 12,
+    borderRadius: RADIUS.control,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  ppobSnValue: {
+    fontFamily: FONTS.monoSemi,
+    fontSize: 15,
+    letterSpacing: 0.5,
+  },
 });

@@ -21,7 +21,7 @@ import {
   JetBrainsMono_500Medium,
   JetBrainsMono_600SemiBold,
 } from "@expo-google-fonts/jetbrains-mono";
-import type { UserBootstrapDTO } from "@ebrystore/shared";
+import type { NotificationItemDTO, TerasPostDTO, UserBootstrapDTO } from "@ebrystore/shared";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { configureGlobalTypography } from "../theme/configureText";
 import { supabase } from "../services/supabase";
@@ -118,18 +118,38 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
     else if (!userId) setBootstrap(null);
   }, [bootQ.data, userId, setBootstrap]);
 
-  // Background prefetch tab inti agar perpindahan ke Reels, Notifikasi, & Chat terasa 0ms
+  // Background prefetch tab inti dengan bentuk infinite yang cocok dengan layar Teras & Notifikasi
   useEffect(() => {
     const timer = setTimeout(() => {
-      void queryClient.prefetchQuery({
-        queryKey: ["teras-feed", "reels", "", "", userId],
-        queryFn: async () => (await apiRequest("/v1/teras/feed?tab=reels")).data,
+      void queryClient.prefetchInfiniteQuery({
+        queryKey: ["teras-feed", "reels", "", "", userId] as const,
+        initialPageParam: null as string | null,
+        getNextPageParam: (last) => last.nextCursor ?? undefined,
+        queryFn: async () => {
+          const res = await apiRequest<TerasPostDTO[]>("/v1/teras/feed?tab=reels");
+          const nextCursor =
+            typeof res.meta?.nextCursor === "string" && res.meta.nextCursor
+              ? res.meta.nextCursor
+              : null;
+          return { items: Array.isArray(res.data) ? res.data : [], nextCursor };
+        },
         staleTime: 30_000,
       });
       if (userId) {
-        void queryClient.prefetchQuery({
-          queryKey: ["notifications"],
-          queryFn: async () => (await apiRequest("/v1/notifications?limit=40")).data,
+        void queryClient.prefetchInfiniteQuery({
+          queryKey: ["notifications", "list", userId] as const,
+          initialPageParam: null as string | null,
+          getNextPageParam: (last) => last.nextCursor ?? undefined,
+          queryFn: async () => {
+            const res = await apiRequest<NotificationItemDTO[]>("/v1/notifications?limit=30");
+            const cursor = res.meta?.nextCursor;
+            const unread = res.meta?.unreadCount;
+            return {
+              items: Array.isArray(res.data) ? res.data : [],
+              nextCursor: typeof cursor === "string" && cursor ? cursor : null,
+              unreadCount: typeof unread === "number" ? unread : null,
+            };
+          },
           staleTime: 25_000,
         });
       }
@@ -179,6 +199,7 @@ function RootNavigator({
         <Stack.Screen name="index" />
         <Stack.Screen name="home" />
         <Stack.Screen name="catalog" />
+        <Stack.Screen name="terasppob" />
         <Stack.Screen name="help" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="(auth)" />

@@ -72,6 +72,11 @@ export function idempotencyGuard(): MiddlewareHandler<ApiAppEnv> {
     try {
       await next();
       const res = c.res;
+      const contentType = res?.headers.get("content-type") ?? "";
+      if (contentType.toLowerCase().includes("text/event-stream")) {
+        store.delete(cacheKey);
+        return;
+      }
       if (res && res.status >= 200 && res.status < 500) {
         const cloned = res.clone();
         const body = await cloned.text();
@@ -79,7 +84,7 @@ export function idempotencyGuard(): MiddlewareHandler<ApiAppEnv> {
           state: "done",
           status: res.status,
           body,
-          contentType: res.headers.get("content-type") ?? "application/json; charset=UTF-8",
+          contentType: contentType || "application/json; charset=UTF-8",
           expiresAt: Date.now() + TTL_MS,
         });
       } else {

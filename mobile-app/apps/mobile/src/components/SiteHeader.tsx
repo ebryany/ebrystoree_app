@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,6 +30,8 @@ import {
 } from "lucide-react-native";
 import { supabase } from "../services/supabase";
 import { revokeDevicePushToken } from "../services/push";
+import { clearQueryDiskCache } from "../services/queryCache";
+import { hapticTick } from "../services/haptics";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { useCartStore } from "../store/cartStore";
@@ -38,6 +39,7 @@ import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { Button } from "./Button";
 import { EbryWordmark, TerasMark } from "./BrandMarks";
 import { appAlert } from "./FeedbackHost";
+import { SideDrawer } from "./SideDrawer";
 
 /**
  * Porting 1:1 dari `src/components/site-header.tsx` (viewport mobile `< md`)
@@ -85,6 +87,7 @@ export function SiteHeader({
         onPress: async () => {
           setDrawerOpen(false);
           await revokeDevicePushToken();
+          await clearQueryDiskCache();
           await supabase.auth.signOut();
           clearSession();
           router.replace("/home" as never);
@@ -151,7 +154,7 @@ export function SiteHeader({
                   <Bell size={20} color={colors.foreground} strokeWidth={1.9} />
                   {unreadNotif > 0 ? (
                     <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
-                      <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: "#FFFFFF" }]}>
+                      <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: colors.destructiveForeground }]}>
                         {unreadNotif > 9 ? "9+" : unreadNotif}
                       </Text>
                     </View>
@@ -185,7 +188,7 @@ export function SiteHeader({
               <Bell size={20} color={colors.foreground} strokeWidth={1.9} />
               {unreadNotif > 0 ? (
                 <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
-                  <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: "#FFFFFF" }]}>
+                  <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: colors.destructiveForeground }]}>
                     {unreadNotif > 9 ? "9+" : unreadNotif}
                   </Text>
                 </View>
@@ -196,13 +199,16 @@ export function SiteHeader({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Buka menu navigasi"
-            onPress={() => setDrawerOpen(true)}
+            onPress={() => {
+              hapticTick();
+              setDrawerOpen(true);
+            }}
             style={styles.iconBtn}
           >
             <Menu size={22} color={colors.foreground} strokeWidth={1.95} />
             {variant === "seller" && sellerAlertTotal > 0 ? (
               <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
-                <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: "#FFFFFF" }]}>
+                <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: colors.destructiveForeground }]}>
                   {sellerAlertTotal > 9 ? "9+" : sellerAlertTotal}
                 </Text>
               </View>
@@ -211,33 +217,21 @@ export function SiteHeader({
         </View>
       </View>
 
-      {/* Right-hand MobileNavDrawer persis seperti `site-header.tsx` lines 732-953 */}
-      <Modal
+      {/* Drawer navigasi kanan: meluncur dari kanan, tutup dengan geser kanan */}
+      <SideDrawer
         visible={drawerOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDrawerOpen(false)}
+        onClose={() => setDrawerOpen(false)}
+        side="right"
+        maxWidth={340}
+        backgroundColor={colors.card}
       >
-        <View style={styles.backdrop}>
-          <Pressable
-            accessibilityLabel="Tutup menu"
-            onPress={() => setDrawerOpen(false)}
-            style={StyleSheet.absoluteFill}
-          />
-          <View
-            style={[
-              styles.drawerSheet,
-              {
-                backgroundColor: colors.card,
-                borderLeftColor: colors.border,
-              },
-            ]}
-          >
+        <View style={styles.drawerInner}>
             <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
               <EbryWordmark logoUrl={logoUrl} brandName={brandName} size={28} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Tutup menu navigasi"
+                hitSlop={4}
                 onPress={() => setDrawerOpen(false)}
                 style={[styles.closeBtn, { backgroundColor: colors.surface }]}
               >
@@ -566,9 +560,8 @@ export function SiteHeader({
                 </>
               )}
             </View>
-          </View>
         </View>
-      </Modal>
+      </SideDrawer>
     </>
   );
 }
@@ -625,7 +618,7 @@ function DrawerNavItem({
       </View>
       {badge > 0 ? (
         <View style={[styles.navBadge, { backgroundColor: colors.destructive }]}>
-          <Text style={[styles.navBadgeText, TYPOGRAPHY.tabular]}>{badge}</Text>
+          <Text style={[styles.navBadgeText, TYPOGRAPHY.tabular, { color: colors.destructiveForeground }]}>{badge}</Text>
         </View>
       ) : (
         <ChevronRight size={16} color={colors.mutedForeground} />
@@ -674,17 +667,8 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodyBold,
     fontSize: 9.5,
   },
-  backdrop: {
+  drawerInner: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    flexDirection: "row",
-    justifyContent: "flex-end",
-  },
-  drawerSheet: {
-    width: "88%",
-    maxWidth: 340,
-    height: "100%",
-    borderLeftWidth: 1,
   },
   drawerHeader: {
     height: 56,
@@ -695,8 +679,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
@@ -712,7 +696,7 @@ const styles = StyleSheet.create({
   },
   drawerSearchBtn: {
     flex: 1,
-    height: 40,
+    minHeight: 44,
     borderRadius: RADIUS.panel,
     borderWidth: 1,
     flexDirection: "row",
@@ -725,8 +709,8 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
   },
   drawerSquareBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.panel,
     borderWidth: 1,
     alignItems: "center",
@@ -759,7 +743,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    paddingHorizontal: 9,
+    minHeight: 44,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.control,
     borderWidth: 1,
@@ -770,8 +755,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   quickCell: {
-    width: "48.3%",
-    minHeight: 38,
+    flexGrow: 1,
+    flexBasis: "46%",
+    minHeight: 44,
     borderRadius: RADIUS.control,
     borderWidth: 1,
     paddingHorizontal: 10,

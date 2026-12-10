@@ -1,5 +1,5 @@
-import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import {
@@ -16,6 +16,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { openQuickCheckout } from "./QuickCheckoutSheet";
 import { appAlert } from "./FeedbackHost";
+import { hapticLight } from "../services/haptics";
 
 /**
  * Porting 1:1 dari `ServiceTile` (`src/components/home/service-tile.tsx`):
@@ -35,7 +36,11 @@ export const ServiceCard = React.memo(function ServiceCard({
   const userId = useSessionStore((s) => s.userId);
   const storeInitial = (item.storeName.trim()[0] ?? "T").toUpperCase();
 
+  const [startingChat, setStartingChat] = useState(false);
+  const chatLockRef = useRef(false);
+
   async function handleChatStore() {
+    if (chatLockRef.current) return;
     if (!userId) {
       router.push("/(auth)/login");
       return;
@@ -44,6 +49,9 @@ export const ServiceCard = React.memo(function ServiceCard({
       onPress();
       return;
     }
+    chatLockRef.current = true;
+    setStartingChat(true);
+    hapticLight();
     try {
       const res = await apiRequest<{ inquiryId: string }>("/v1/chats/start", {
         method: "POST",
@@ -59,6 +67,9 @@ export const ServiceCard = React.memo(function ServiceCard({
       }
     } catch (err) {
       appAlert("Gagal membuka chat", toSafeUiErrorMessage(err));
+    } finally {
+      chatLockRef.current = false;
+      setStartingChat(false);
     }
   }
 
@@ -72,7 +83,13 @@ export const ServiceCard = React.memo(function ServiceCard({
         },
       ]}
     >
-      <Pressable onPress={onPress} style={{ flex: 1 }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${formatIDR(item.price)}, ${item.durationDays ?? 1} hari, ${item.revisionLimit ?? 1} revisi, toko ${item.storeName}`}
+        accessibilityHint="Buka detail jasa"
+        style={({ pressed }) => [{ flex: 1 }, pressed && styles.pressed]}
+      >
         <View
           style={[
             styles.thumbWrap,
@@ -142,17 +159,25 @@ export const ServiceCard = React.memo(function ServiceCard({
 
           <Pressable
             disabled={!item.storeSlug}
+            accessibilityRole="button"
+            accessibilityLabel={`Buka toko ${item.storeName}`}
+            hitSlop={{ top: 8, bottom: 8 }}
             onPress={(e) => {
               e.stopPropagation();
               if (item.storeSlug) router.push(`/store/${item.storeSlug}`);
             }}
-            style={[styles.storeFooter, { borderTopColor: colors.border }]}
+            style={({ pressed }) => [
+              styles.storeFooter,
+              { borderTopColor: colors.border },
+              pressed && styles.pressed,
+            ]}
           >
             {item.storeLogoUrl ? (
               <Image
                 source={{ uri: item.storeLogoUrl }}
                 style={[styles.storeAvatar, { borderColor: colors.border }]}
                 contentFit="cover"
+                cachePolicy="memory-disk"
               />
             ) : (
               <View style={[styles.storeInitial, { backgroundColor: colors.surfaceSelected }]}>
@@ -173,19 +198,27 @@ export const ServiceCard = React.memo(function ServiceCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Chat toko ${item.storeName}`}
+          accessibilityState={{ busy: startingChat, disabled: startingChat }}
+          disabled={startingChat}
           onPress={() => void handleChatStore()}
-          style={[
+          style={({ pressed }) => [
             styles.chatIconBtn,
             { backgroundColor: colors.card, borderColor: colors.border },
+            pressed && styles.pressed,
           ]}
         >
-          <MessagesSquare size={16} color={colors.foreground} strokeWidth={1.9} />
+          {startingChat ? (
+            <ActivityIndicator size="small" color={colors.foreground} />
+          ) : (
+            <MessagesSquare size={16} color={colors.foreground} strokeWidth={1.9} />
+          )}
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Pesan jasa ${item.name}`}
-          onPress={() =>
+          onPress={() => {
+            hapticLight();
             openQuickCheckout({
               kind: "service",
               id: item.id,
@@ -197,9 +230,13 @@ export const ServiceCard = React.memo(function ServiceCard({
               storeId: item.storeId,
               storeName: item.storeName,
               storeSlug: item.storeSlug,
-            })
-          }
-          style={[styles.orderBtn, { backgroundColor: colors.primary }]}
+            });
+          }}
+          style={({ pressed }) => [
+            styles.orderBtn,
+            { backgroundColor: colors.primary },
+            pressed && styles.pressed,
+          ]}
         >
           <Text style={[styles.orderBtnText, { color: colors.primaryForeground }]}>
             Pesan jasa
@@ -211,6 +248,7 @@ export const ServiceCard = React.memo(function ServiceCard({
 });
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
   card: {
     flex: 1,
     borderRadius: RADIUS.panel,
@@ -250,7 +288,7 @@ const styles = StyleSheet.create({
   },
   categoryText: {
     fontFamily: FONTS.bodySemi,
-    fontSize: 10.5,
+    fontSize: 11,
   },
   body: {
     padding: 10.5,
@@ -282,7 +320,7 @@ const styles = StyleSheet.create({
   },
   slaText: {
     fontFamily: FONTS.bodyMedium,
-    fontSize: 10.5,
+    fontSize: 11,
   },
   trustRow: {
     flexDirection: "row",
@@ -292,7 +330,7 @@ const styles = StyleSheet.create({
   trustText: {
     flex: 1,
     fontFamily: FONTS.bodyMedium,
-    fontSize: 10.5,
+    fontSize: 11,
   },
   storeFooter: {
     marginTop: "auto",
@@ -332,8 +370,8 @@ const styles = StyleSheet.create({
     paddingBottom: 10.5,
   },
   chatIconBtn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    minHeight: 44,
     borderRadius: RADIUS.control,
     borderWidth: 1,
     alignItems: "center",
@@ -341,7 +379,7 @@ const styles = StyleSheet.create({
   },
   orderBtn: {
     flex: 1,
-    minHeight: 38,
+    minHeight: 44,
     borderRadius: RADIUS.control,
     alignItems: "center",
     justifyContent: "center",

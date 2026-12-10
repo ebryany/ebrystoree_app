@@ -1206,6 +1206,141 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect(json.data[0].mobileRoute).toBe("/thread/550e8400-e29b-41d4-a716-446655440088");
   });
 
+  it("splits notifications into order, finance, chat, store, and system with severity, cta, and fallback routes", async () => {
+    clearSocIpBlockCache();
+    const orderId = "550e8400-e29b-41d4-a716-446655440091";
+    const inquiryId = "550e8400-e29b-41d4-a716-446655440092";
+    const created = new Date().toISOString();
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          security_ip_blocks: { data: [] },
+          notifications: {
+            data: [
+              {
+                id: "n-order",
+                type: "order.cancelled",
+                title: "Pesanan dibatalkan",
+                message: "Pesanan EBS-20261210-0042 dibatalkan karena melewati batas bayar.",
+                related_type: "order",
+                related_id: orderId,
+                action_url: null,
+                metadata: null,
+                read_at: null,
+                created_at: created,
+              },
+              {
+                id: "n-pay",
+                type: "payment.rejected",
+                title: "Pembayaran ditolak",
+                message: "Bukti transfer tidak sesuai.",
+                related_type: "payment",
+                related_id: "550e8400-e29b-41d4-a716-446655440093",
+                action_url: null,
+                metadata: { amount: 125000, order_id: orderId },
+                read_at: null,
+                created_at: created,
+              },
+              {
+                id: "n-chat",
+                type: "po_message",
+                title: "Pesan baru",
+                message: "Halo, kapan siap?",
+                related_type: "product_inquiry",
+                related_id: inquiryId,
+                action_url: null,
+                metadata: { recipient_role: "seller" },
+                read_at: null,
+                created_at: created,
+              },
+              {
+                id: "n-store",
+                type: "store.approved",
+                title: "Toko disetujui",
+                message: "Toko Anda sudah aktif.",
+                related_type: "store",
+                related_id: "550e8400-e29b-41d4-a716-446655440094",
+                action_url: null,
+                metadata: null,
+                read_at: null,
+                created_at: created,
+              },
+              {
+                id: "n-tip",
+                type: "social.reply",
+                title: "Tip masuk",
+                message: "Anda menerima tip.",
+                related_type: null,
+                related_id: null,
+                action_url: null,
+                metadata: { action: "tip", amount: 5000 },
+                read_at: null,
+                created_at: created,
+              },
+              {
+                id: "n-bad-amount",
+                type: "credit.topup_success",
+                title: "Top up berhasil",
+                message: "Saldo bertambah.",
+                related_type: "credit_topups",
+                related_id: "550e8400-e29b-41d4-a716-446655440095",
+                action_url: null,
+                metadata: { amount: -10 },
+                read_at: null,
+                created_at: created,
+              },
+            ],
+          },
+        },
+      }),
+    });
+
+    const res = await app.request("/v1/notifications", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    const byId = Object.fromEntries(json.data.map((n: any) => [n.id, n]));
+
+    expect(byId["n-order"]).toMatchObject({
+      category: "order",
+      severity: "warning",
+      ctaLabel: "Lihat pesanan",
+      referenceCode: "EBS-20261210-0042",
+      relatedType: "order",
+      relatedId: orderId,
+      mobileRoute: `/order/${orderId}`,
+      amountLabel: null,
+    });
+    expect(byId["n-pay"]).toMatchObject({
+      category: "finance",
+      severity: "urgent",
+      mobileRoute: `/order/${orderId}`,
+    });
+    expect(byId["n-pay"].amountLabel).toMatch(/125\.000/);
+    expect(byId["n-chat"]).toMatchObject({
+      category: "chat",
+      iconKind: "chat",
+      mobileRoute: `/chat/${inquiryId}?mode=seller`,
+    });
+    expect(byId["n-store"]).toMatchObject({
+      category: "store",
+      severity: "positive",
+      mobileRoute: "/(seller)",
+    });
+    expect(byId["n-tip"]).toMatchObject({
+      category: "finance",
+      iconKind: "wallet",
+      severity: "positive",
+      ctaLabel: "Cek saldo",
+      channelHint: "credit",
+      mobileRoute: null,
+    });
+    expect(byId["n-tip"].amountLabel).toMatch(/5\.000/);
+    expect(byId["n-bad-amount"].amountLabel).toBeNull();
+    expect(byId["n-bad-amount"].mobileRoute).toBe("/wallet");
+  });
+
   it("cryptographically verifies RS256 Google ID tokens with nonce and rejects tampered/wrong-aud/unverified tokens", async () => {
     clearGoogleJwksCacheForTest();
     const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -1558,7 +1693,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect((await replayRes.json()).error.code).toBe("OTP_ALREADY_USED");
   });
 
-  it("records non-PII native Google client diagnostics and exposes v1.4.2 versioned APK config", async () => {
+  it("records non-PII native Google client diagnostics and exposes v1.4.3 versioned APK config", async () => {
     clearSocIpBlockCache();
     const rpcEvents: Array<{ name: string; args: unknown }> = [];
     const app = createApp({
@@ -1574,7 +1709,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
       body: JSON.stringify({
         code: "GMS_16_CM_REJECTED",
         engine: "bridge",
-        appVersion: "1.4.2",
+        appVersion: "1.4.3",
         platform: "android",
       }),
     });
@@ -1592,8 +1727,8 @@ describe("@ebrystore/api security & business logic contracts", () => {
     const cfgRes = await app.request("/v1/app/config");
     expect(cfgRes.status).toBe(200);
     const cfg = (await cfgRes.json()).data;
-    expect(cfg.latestVersion).toBe("1.4.2");
-    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.2-arm64.apk");
+    expect(cfg.latestVersion).toBe("1.4.3");
+    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.3-arm64.apk");
   });
 
   it("enforces exact RPC contract on apply_credit_to_order (_max_credit always sent) and caps partial credit to keep valid QRIS remainder", async () => {
@@ -1934,5 +2069,245 @@ describe("@ebrystore/api security & business logic contracts", () => {
     });
     expect(checkoutRes.status).toBe(400);
     expect((await checkoutRes.json()).error.code).toBe("FILE_UNAVAILABLE");
+  });
+
+  it("serves GET /v1/ppob/catalog for guest & reseller without modal leak, blocks anonymous POST /v1/ppob/orders, and returns ppobJob SN in GET /v1/orders/:id", async () => {
+    const rpcCalls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+    const orderId = "550e8400-e29b-41d4-a716-446655440199";
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        user: { id: "user-ppob-1", email: "reseller@ebry.id" },
+        rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+        fromMap: {
+          orders: {
+            data: {
+              id: orderId,
+              order_number: "EBS-20261210-000999",
+              order_type: "digital_product",
+              status: "completed",
+              subtotal: 10800,
+              discount_total: 0,
+              admin_fee: 0,
+              total: 10800,
+              credit_used: 10800,
+              amount_due: 0,
+              customer_note: "TerasPPOB: Telkomsel 10.000 (081234567890)",
+              expired_at: null,
+              paid_at: "2026-12-10T10:00:00Z",
+              completed_at: "2026-12-10T10:00:05Z",
+              cancelled_at: null,
+              cancellation_reason: null,
+              created_at: "2026-12-10T09:59:55Z",
+              order_items: [
+                {
+                  id: "oi-1",
+                  name_snapshot: "Telkomsel 10.000 (081234567890)",
+                  quantity: 1,
+                  unit_price: 10800,
+                  total: 10800,
+                  item_type: "digital_product",
+                  product_id: null,
+                  marketplace_service_id: null,
+                  store_id: null,
+                  store_name_snapshot: "TerasPPOB",
+                },
+              ],
+            },
+          },
+          digital_entitlements: { data: [] },
+          payments: { data: [] },
+          order_status_histories: { data: [] },
+          refunds: { data: [] },
+          system_settings: { data: [] },
+        },
+        rpcMap: {
+          digiflazz_public_catalog: {
+            data: {
+              service_active: true,
+              storefront_path: "/terasppob",
+              items: [
+                {
+                  buyer_sku_code: "tsel10",
+                  display_name: "Telkomsel 10.000",
+                  category: "Pulsa",
+                  brand: "TELKOMSEL",
+                  type: "Umum",
+                  selling_price_idr: "11500",
+                  provider_ready: true,
+                  in_cutoff: false,
+                  start_cut_off: "23:45",
+                  end_cut_off: "00:15",
+                  multi: true,
+                  description: "Pulsa reguler",
+                  sort_order: 1,
+                },
+              ],
+            },
+          },
+          digiflazz_catalog_for_user: {
+            data: {
+              service_active: true,
+              storefront_path: "/terasppob",
+              reseller: {
+                enabled: true,
+                tier: "gold",
+                daily_limit_idr: "5000000",
+                today_spend_idr: "120000",
+              },
+              items: [
+                {
+                  buyer_sku_code: "tsel10",
+                  display_name: "Telkomsel 10.000",
+                  category: "Pulsa",
+                  brand: "TELKOMSEL",
+                  type: "Umum",
+                  selling_price_idr: "10800",
+                  retail_price_idr: "11500",
+                  provider_ready: true,
+                  in_cutoff: false,
+                  start_cut_off: "23:45",
+                  end_cut_off: "00:15",
+                  multi: true,
+                  description: "Pulsa reguler",
+                  sort_order: 1,
+                },
+              ],
+            },
+          },
+          digiflazz_create_ppob_order: {
+            data: {
+              order_id: orderId,
+              order_number: "EBS-20261210-000999",
+              payment_id: "550e8400-e29b-41d4-a716-446655440200",
+              payment_number: "PAY-20261210-000999",
+              total: 10800,
+              reseller_applied: true,
+              duplicate: false,
+            },
+          },
+          apply_credit_to_order: {
+            data: { settled: true, amount_due: 0, credit_used: 10800 },
+          },
+          digiflazz_get_buyer_order_job: {
+            data: {
+              ref_id: "DFZ-TEST-001",
+              buyer_sku_code: "tsel10",
+              customer_no: "081234567890",
+              display_name: "Telkomsel 10.000",
+              brand: "TELKOMSEL",
+              category: "Pulsa",
+              customer_label: null,
+              state: "succeeded",
+              provider_status: "Sukses",
+              provider_rc: "00",
+              provider_message: "Transaksi Sukses",
+              provider_sn: "SN-998877665544",
+              dispatched_at: "2026-12-10T10:00:01Z",
+              completed_at: "2026-12-10T10:00:05Z",
+              updated_at: "2026-12-10T10:00:05Z",
+            },
+          },
+        },
+      }),
+    });
+
+    // 1. Guest catalog works without auth & leaks zero cost fields
+    const guestCat = await app.request("/v1/ppob/catalog");
+    expect(guestCat.status).toBe(200);
+    const guestJson = await guestCat.json();
+    expect(guestJson.data.serviceActive).toBe(true);
+    expect(guestJson.data.reseller).toBeNull();
+    expect(guestJson.data.items[0].sellingPriceIdr).toBe(11500);
+    expect("price_idr" in guestJson.data.items[0]).toBe(false);
+    expect("max_cost_idr" in guestJson.data.items[0]).toBe(false);
+
+    // 2. Authenticated catalog resolves Reseller Digiflazz pricing & tier
+    const authCat = await app.request("/v1/ppob/catalog", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(authCat.status).toBe(200);
+    const authJson = await authCat.json();
+    expect(authJson.data.reseller).toEqual({
+      enabled: true,
+      tier: "gold",
+      dailyLimitIdr: 5000000,
+      todaySpendIdr: 120000,
+    });
+    expect(authJson.data.items[0].sellingPriceIdr).toBe(10800);
+    expect(authJson.data.items[0].retailPriceIdr).toBe(11500);
+
+    // 3. Fail-closed 401 on anonymous PPOB order creation
+    const anonOrder = await app.request("/v1/ppob/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        buyerSkuCode: "tsel10",
+        customerNo: "081234567890",
+        idempotencyKey: "ppob-anon-123456",
+      }),
+    });
+    expect(anonOrder.status).toBe(401);
+
+    // 4. Rejects invalid target phone number before hitting DB RPC
+    const badTarget = await app.request("/v1/ppob/orders", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        buyerSkuCode: "tsel10",
+        customerNo: "12345",
+        categoryHint: "Pulsa",
+        idempotencyKey: "ppob-bad-123456",
+      }),
+    });
+    expect(badTarget.status).toBe(400);
+    expect((await badTarget.json()).error.code).toBe("INVALID_TARGET_NUMBER");
+
+    // 5. Rejects invalid PLN inquiry format
+    const badPln = await app.request("/v1/ppob/inquire-pln", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerNo: "123" }),
+    });
+    expect(badPln.status).toBe(400);
+
+    // 6. Authenticated PPOB order with credit payment succeeds & calls post-settlement hooks
+    const okOrder = await app.request("/v1/ppob/orders", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        buyerSkuCode: "tsel10",
+        customerNo: "+6281234567890",
+        categoryHint: "Pulsa",
+        idempotencyKey: "ppob-ok-12345678",
+        payWithCredit: true,
+      }),
+    });
+    expect(okOrder.status).toBe(201);
+    const okOrderJson = await okOrder.json();
+    expect(okOrderJson.data.settledWithCredit).toBe(true);
+    expect(okOrderJson.data.resellerApplied).toBe(true);
+    expect(rpcCalls.some((c) => c.name === "digiflazz_create_ppob_order")).toBe(true);
+    expect(rpcCalls.some((c) => c.name === "apply_credit_to_order")).toBe(true);
+
+    // 7. Order detail returns live ppobJob with Serial Number (SN)
+    const detailRes = await app.request(`/v1/orders/${orderId}`, {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(detailRes.status).toBe(200);
+    const detailJson = await detailRes.json();
+    expect(detailJson.data.ppobJob).toEqual(
+      expect.objectContaining({
+        refId: "DFZ-TEST-001",
+        customerNo: "081234567890",
+        state: "succeeded",
+        providerSn: "SN-998877665544",
+      }),
+    );
   });
 });

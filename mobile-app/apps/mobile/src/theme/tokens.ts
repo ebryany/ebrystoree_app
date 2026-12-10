@@ -23,12 +23,15 @@ export interface EbryPalette {
   accent: string;
   accentForeground: string;
   border: string;
+  borderStrong: string;
   destructive: string;
   destructiveForeground: string;
   destructiveSoft: string;
+  destructiveText: string;
   success: string;
   successForeground: string;
   successSoft: string;
+  successText: string;
   warning: string;
   warningForeground: string;
   warningSoft: string;
@@ -36,6 +39,7 @@ export interface EbryPalette {
   info: string;
   infoForeground: string;
   infoSoft: string;
+  infoText: string;
   aurora: string;
   auroraForeground: string;
   price: string;
@@ -63,6 +67,13 @@ export interface EbryPalette {
   brandInkForeground: string;
   brandInkSoft: string;
   brandInkBorder: string;
+  // Aksen kategori notifikasi (kontras teruji AA terhadap kanvas)
+  notifSocial: string;
+  notifOrder: string;
+  notifFinance: string;
+  notifChat: string;
+  notifStore: string;
+  notifAlert: string;
 }
 
 export const LIGHT_PALETTE: EbryPalette = {
@@ -80,20 +91,24 @@ export const LIGHT_PALETTE: EbryPalette = {
   mutedForeground: "#68686E",
   accent: "#101010",
   accentForeground: "#FFFFFF",
-  border: "rgba(10, 10, 10, 0.09)",
+  border: "rgba(10, 10, 10, 0.14)",
+  borderStrong: "rgba(10, 10, 10, 0.24)",
   destructive: "#DC2626",
   destructiveForeground: "#FFFFFF",
-  destructiveSoft: "rgba(220, 38, 38, 0.09)",
+  destructiveSoft: "#FDECEC",
+  destructiveText: "#B91C1C",
   success: "#15803D",
   successForeground: "#FFFFFF",
-  successSoft: "rgba(21, 128, 61, 0.10)",
-  warning: "#D97706",
+  successSoft: "#E8F5EC",
+  successText: "#166534",
+  warning: "#B45309",
   warningForeground: "#FFFFFF",
   warningSoft: "rgba(217, 119, 6, 0.13)",
   warningText: "#92400E",
   info: "#0284C7",
   infoForeground: "#FFFFFF",
-  infoSoft: "rgba(2, 132, 199, 0.10)",
+  infoSoft: "#E6F3FA",
+  infoText: "#0369A1",
   aurora: "#EAB308",
   auroraForeground: "#0A0A0A",
   price: "#0A0A0A",
@@ -116,6 +131,12 @@ export const LIGHT_PALETTE: EbryPalette = {
   brandInkForeground: "#FFFFFF",
   brandInkSoft: "#EEF7F7",
   brandInkBorder: "rgba(15, 81, 86, 0.24)",
+  notifSocial: "#E11D48",
+  notifOrder: "#0F5156",
+  notifFinance: "#059669",
+  notifChat: "#0284C7",
+  notifStore: "#4F46E5",
+  notifAlert: "#DC2626",
 };
 
 export const DARK_PALETTE: EbryPalette = {
@@ -133,20 +154,24 @@ export const DARK_PALETTE: EbryPalette = {
   mutedForeground: "#8E8E93",
   accent: "#F5F5F7",
   accentForeground: "#0A0A0A",
-  border: "rgba(255, 255, 255, 0.10)",
-  destructive: "#EF4444",
+  border: "rgba(255, 255, 255, 0.14)",
+  borderStrong: "rgba(255, 255, 255, 0.24)",
+  destructive: "#DC2626",
   destructiveForeground: "#FFFFFF",
-  destructiveSoft: "rgba(239, 68, 68, 0.16)",
+  destructiveSoft: "#2C1518",
+  destructiveText: "#FCA5A5",
   success: "#34D399",
   successForeground: "#051B11",
-  successSoft: "rgba(52, 211, 153, 0.15)",
+  successSoft: "#0E2A1E",
+  successText: "#6EE7B7",
   warning: "#FBBF24",
   warningForeground: "#1C1400",
   warningSoft: "rgba(251, 191, 36, 0.16)",
   warningText: "#FBBF24",
   info: "#38BDF8",
   infoForeground: "#041621",
-  infoSoft: "rgba(56, 189, 248, 0.16)",
+  infoSoft: "#0D2434",
+  infoText: "#7DD3FC",
   aurora: "#FACC15",
   auroraForeground: "#0A0A0A",
   price: "#F5F5F7",
@@ -169,6 +194,12 @@ export const DARK_PALETTE: EbryPalette = {
   brandInkForeground: "#0A0A0A",
   brandInkSoft: "#10282A",
   brandInkBorder: "rgba(94, 234, 212, 0.28)",
+  notifSocial: "#FB7185",
+  notifOrder: "#5EEAD4",
+  notifFinance: "#34D399",
+  notifChat: "#38BDF8",
+  notifStore: "#818CF8",
+  notifAlert: "#F87171",
 };
 
 export const SPACING = {

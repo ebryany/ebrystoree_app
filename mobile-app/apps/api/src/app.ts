@@ -14,6 +14,7 @@ import {
   isMobileHoneypotPath,
 } from "./lib/soc-telemetry.js";
 import { loadMobileSocialFlags } from "./lib/social-governance.js";
+import { loadMobileAiRuntimeConfig } from "./lib/ai-runtime.js";
 import { PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID } from "./lib/google-oidc.js";
 import { isOtpEmailConfigured, isOtpWhatsAppConfigured } from "./lib/otp-delivery.js";
 import { authRoutes, type AuthRouteDeps } from "./routes/auth.js";
@@ -26,10 +27,11 @@ import { terasRoutes } from "./routes/teras.js";
 import { sellerRoutes } from "./routes/seller.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { paymentRoutes } from "./routes/payments.js";
+import { ppobRoutes } from "./routes/ppob.js";
 
-const LATEST_APP_VERSION = "1.4.2";
+const LATEST_APP_VERSION = "1.4.3";
 const MIN_APP_VERSION = "1.0.0";
-const APK_DOWNLOAD_URL = "https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.2-arm64.apk";
+const APK_DOWNLOAD_URL = "https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.3-arm64.apk";
 
 export function createApp(deps: {
   supabaseFactory: SupabaseFactory;
@@ -123,18 +125,19 @@ export function createApp(deps: {
   // Idempotency guard untuk seluruh mutasi POST yang membawa header `Idempotency-Key`
   app.use("/v1/*", idempotencyGuard());
 
-  // Runtime config endpoint sinkron dengan Social Studio kill-switches, auth channels, & versi APK
+  // Runtime config endpoint sinkron dengan Social Studio kill-switches, AI Control Plane, auth channels, & versi APK
   app.get("/v1/app/config", async (c) => {
     const admin = c.get("supabaseFactory").admin();
-    const [socialFlags, emailOtp] = await Promise.all([
+    const [socialFlags, emailOtp, aiRuntime] = await Promise.all([
       loadMobileSocialFlags(admin),
       isOtpEmailConfigured(admin),
+      loadMobileAiRuntimeConfig(admin),
     ]);
     c.header("Cache-Control", "public, max-age=15, stale-while-revalidate=30");
     const cfg: AppRuntimeConfigDTO = {
-      latestVersion: LATEST_APP_VERSION,
-      minVersion: MIN_APP_VERSION,
-      apkDownloadUrl: APK_DOWNLOAD_URL,
+      latestVersion: aiRuntime.releaseConfig.latestVersion || LATEST_APP_VERSION,
+      minVersion: aiRuntime.releaseConfig.minVersion || MIN_APP_VERSION,
+      apkDownloadUrl: aiRuntime.releaseConfig.apkDownloadUrl || APK_DOWNLOAD_URL,
       googleWebClientId: PRIMARY_MOBILE_GOOGLE_WEB_CLIENT_ID,
       authChannels: {
         googleNative: true,
@@ -142,6 +145,7 @@ export function createApp(deps: {
         whatsappOtp: isOtpWhatsAppConfigured(),
       },
       socialFlags,
+      aiFlags: aiRuntime.aiFlags,
     };
     return ok(c, cfg);
   });
@@ -156,7 +160,8 @@ export function createApp(deps: {
     .route("/v1/teras", terasRoutes())
     .route("/v1/seller", sellerRoutes())
     .route("/v1/notifications", notificationRoutes())
-    .route("/v1/payments", paymentRoutes());
+    .route("/v1/payments", paymentRoutes())
+    .route("/v1/ppob", ppobRoutes());
 
   app.notFound((c) => fail(c, "NOT_FOUND", "Endpoint tidak ditemukan.", 404));
   app.onError((err, c) => {

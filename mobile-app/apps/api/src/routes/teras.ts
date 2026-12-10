@@ -31,6 +31,7 @@ import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import { checkMobileSocialWriteGuard } from "../lib/social-governance.js";
+import { loadMobileAiRuntimeConfig, rankForYouTerasPosts } from "../lib/ai-runtime.js";
 import {
   checkAtomicDbRateLimit,
   emitMobileSecurityEvent,
@@ -600,6 +601,12 @@ export function terasRoutes() {
       const slice = hasMore ? rows.slice(0, limit) : rows;
       const items = await hydratePosts(reader, sb, slice, userId);
       const nextCursor = hasMore ? String(slice[slice.length - 1]?.created_at ?? "") : null;
+      if (tab === "for_you" && !cursor && !q && !tag) {
+        const aiRuntime = await loadMobileAiRuntimeConfig(c.get("supabaseFactory").admin());
+        if (!aiRuntime.killSwitch && aiRuntime.pathAFlags.smartFeedRanking) {
+          return { items: rankForYouTerasPosts(items), nextCursor };
+        }
+      }
       return { items, nextCursor };
     };
 
@@ -1380,6 +1387,15 @@ export function terasRoutes() {
     const sb = c.get("sb");
     const admin = c.get("supabaseFactory").admin() ?? sb;
     const userId = c.get("userId");
+
+    const guard = await checkMobileSocialWriteGuard({
+      admin: c.get("supabaseFactory").admin(),
+      c,
+      userId,
+      action: "post",
+      textToScan: body.data.body,
+    });
+    if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
 
     const { data: existing } = await admin
       .from("social_posts")

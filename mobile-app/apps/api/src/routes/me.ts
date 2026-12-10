@@ -3,6 +3,7 @@ import {
   applySellerSchema,
   registerPushTokenSchema,
   revokePushTokenSchema,
+  toSafeUiErrorMessage,
   updateProfileSchema,
   uploadBase64ImageSchema,
   type UserBootstrapDTO,
@@ -13,6 +14,7 @@ import { invalidateHotCacheByPrefix } from "../lib/hot-cache.js";
 import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
+import { checkMobileSocialWriteGuard } from "../lib/social-governance.js";
 
 export function meRoutes() {
   const app = new Hono<ApiAppEnv>();
@@ -222,6 +224,18 @@ export function meRoutes() {
         );
       }
 
+      const guard = await checkMobileSocialWriteGuard({
+        admin: c.get("supabaseFactory").admin(),
+        c,
+        userId,
+        action: "profile_update",
+        handle: requestedHandle,
+        textToScan: [body.data.fullName, body.data.bio].filter(Boolean).join(" "),
+      });
+      if (!guard.ok) {
+        return fail(c, guard.code, guard.message, guard.status);
+      }
+
       const { data: existingSoc } = await admin
         .from("social_profiles")
         .select("user_id, handle, verification_lock_handle")
@@ -416,7 +430,14 @@ export function meRoutes() {
       _contact_email: body.data.contactEmail ?? null,
     });
 
-    if (error) return fail(c, "APPLY_SELLER_FAILED", error.message, 400);
+    if (error) {
+      return fail(
+        c,
+        "APPLY_SELLER_FAILED",
+        toSafeUiErrorMessage(error, "Pengajuan toko belum dapat diproses. Coba lagi sebentar."),
+        400,
+      );
+    }
     return ok(c, data, undefined, 201);
   });
 

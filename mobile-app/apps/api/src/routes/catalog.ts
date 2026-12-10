@@ -10,6 +10,7 @@ import {
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
 import { getHotCache, setHotCache } from "../lib/hot-cache.js";
+import { loadMobileAiRuntimeConfig } from "../lib/ai-runtime.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import {
@@ -756,21 +757,63 @@ export function catalogRoutes() {
     });
   });
 
-  app.get("/search", async (c) => {
-    const q = (c.req.query("q") ?? "").trim();
+  app.get("/search", rateLimit("catalog.search", 60, 60_000), async (c) => {
+    const q = (c.req.query("q") ?? "").trim().slice(0, 120);
     if (q.length < 2) return ok(c, { products: [], services: [], stores: [] });
 
+    const cacheKey = `catalog:search:${q.toLowerCase()}`;
+    const cached = getHotCache<{
+      products: ProductCardDTO[];
+      services: ServiceCardDTO[];
+      stores: Array<{ id: string; name: string; slug: string; logoUrl: string | null }>;
+    }>(cacheKey);
+    if (cached) {
+      c.header("X-Cache", "HIT");
+      return ok(c, cached);
+    }
+
     const sb = c.get("supabaseFactory").anon();
-    const reader = c.get("supabaseFactory").admin() ?? sb;
+    const admin = c.get("supabaseFactory").admin();
+    const reader = admin ?? sb;
+    const aiRuntime = await loadMobileAiRuntimeConfig(admin);
+
+    // Path A: Gunakan search_products_fts (GIN tsvector Indonesian) lebih dulu, fallback aman ke ILIKE
+    let ftsProductIds: string[] = [];
+    if (aiRuntime.pathAFlags.ftsSearchUpgrade && typeof (sb as any).rpc === "function") {
+      try {
+        const ftsRes = await (sb as any).rpc("search_products_fts", {
+          _query: q,
+          _limit: 12,
+          _offset: 0,
+        });
+        if (!ftsRes?.error && Array.isArray(ftsRes?.data) && ftsRes.data.length > 0) {
+          ftsProductIds = ftsRes.data.map((r: any) => String(r.id)).filter(Boolean);
+        }
+      } catch {
+        // Fallback aman ke pencarian ILIKE standar
+      }
+    }
+
+    const productsPromise =
+      ftsProductIds.length > 0
+        ? sb
+            .from("digital_products")
+            .select(PRODUCT_CARD_SELECT)
+            .in("id", ftsProductIds)
+            .eq("status", "published")
+            .eq("moderation_status", "approved")
+            .is("deleted_at", null)
+        : sb
+            .from("digital_products")
+            .select(PRODUCT_CARD_SELECT)
+            .eq("status", "published")
+            .eq("moderation_status", "approved")
+            .is("deleted_at", null)
+            .ilike("name", `%${q}%`)
+            .limit(12);
+
     const [productsRes, servicesRes, storesRes] = await Promise.all([
-      sb
-        .from("digital_products")
-        .select(PRODUCT_CARD_SELECT)
-        .eq("status", "published")
-        .eq("moderation_status", "approved")
-        .is("deleted_at", null)
-        .ilike("name", `%${q}%`)
-        .limit(12),
+      productsPromise,
       reader
         .from("marketplace_services")
         .select(SERVICE_CARD_SELECT)
@@ -788,12 +831,20 @@ export function catalogRoutes() {
         .limit(6),
     ]);
 
+    let productRows = (productsRes.data ?? []) as any[];
+    if (ftsProductIds.length > 0 && productRows.length > 1) {
+      const rankPos = new Map(ftsProductIds.map((id, idx) => [id, idx]));
+      productRows = [...productRows].sort(
+        (a, b) => (rankPos.get(String(a.id)) ?? 999) - (rankPos.get(String(b.id)) ?? 999),
+      );
+    }
+
     const enrichedSearchProducts = await enrichProductCardsWithSupplierStock(
       sb,
-      (productsRes.data ?? []).map(mapProductCard),
+      productRows.map(mapProductCard),
     );
 
-    return ok(c, {
+    const payload = {
       products: enrichedSearchProducts,
       services: (servicesRes.data ?? []).map(mapServiceCard),
       stores: (storesRes.data ?? []).map((s: any) => ({
@@ -802,7 +853,11 @@ export function catalogRoutes() {
         slug: String(s.slug),
         logoUrl: resolvePublicMediaUrl(s.logo_url),
       })),
-    });
+    };
+
+    setHotCache(cacheKey, payload, 60_000, 120_000);
+    c.header("X-Cache", "MISS");
+    return ok(c, payload);
   });
 
   app.post("/reviews", requireAuth(), rateLimit("review.create", 10, 60_000), async (c) => {

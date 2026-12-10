@@ -19,6 +19,10 @@ import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import { emitMobileSecurityEvent } from "../lib/soc-telemetry.js";
+import {
+  detectObfuscatedOffPlatformScamMobile,
+  loadMobileAiRuntimeConfig,
+} from "../lib/ai-runtime.js";
 
 const MESSAGE_PAGE_SIZE = 50;
 const CHAT_BUCKET = "chat-attachments";
@@ -463,7 +467,11 @@ export function chatRoutes() {
       senderRole = "seller";
     }
 
-    if (body.data.body && detectOffPlatformRisk(body.data.body)) {
+    const hasOffPlatformRisk =
+      Boolean(body.data.body) &&
+      (detectOffPlatformRisk(body.data.body) || detectObfuscatedOffPlatformScamMobile(body.data.body));
+
+    if (hasOffPlatformRisk) {
       emitMobileSecurityEvent({
         admin: c.get("supabaseFactory").admin(),
         c,
@@ -511,6 +519,35 @@ export function chatRoutes() {
 
     if (error || !inserted) {
       return fail(c, "CHAT_SEND_FAILED", error, 400, "Pesan gagal dikirim.");
+    }
+
+    // Path A Anti-Scam System Pill (dirender native oleh ChatComponents.tsx v1.4.2 via Realtime)
+    const adminClient = c.get("supabaseFactory").admin();
+    if (hasOffPlatformRisk && adminClient) {
+      void (async () => {
+        try {
+          const aiRuntime = await loadMobileAiRuntimeConfig(adminClient);
+          if (aiRuntime.killSwitch || !aiRuntime.pathAFlags.chatAntiScamSystemPill) return;
+          const sinceIso = new Date(Date.now() - 10 * 60_000).toISOString();
+          const { data: recentSys } = await adminClient
+            .from("product_inquiry_messages")
+            .select("id")
+            .eq("inquiry_id", id)
+            .eq("is_system", true)
+            .gte("created_at", sinceIso)
+            .limit(1);
+          if (Array.isArray(recentSys) && recentSys.length > 0) return;
+          await adminClient.from("product_inquiry_messages").insert({
+            inquiry_id: id,
+            sender_id: userId,
+            sender_role: "admin",
+            is_system: true,
+            body: "Peringatan Keamanan Ebrystore: Tetap bertransaksi melalui pembayaran dan rekber resmi di aplikasi agar dana Anda terlindungi. Hindari transfer langsung ke rekening atau nomor pribadi di luar platform.",
+          });
+        } catch {
+          /* fail-safe: jangan mengganggu balasan pesan utama */
+        }
+      })();
     }
 
     return ok(

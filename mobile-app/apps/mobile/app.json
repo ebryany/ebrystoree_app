@@ -2,7 +2,7 @@
   "expo": {
     "name": "Teras Sosial",
     "slug": "ebrystore-mobile",
-    "version": "1.4.2",
+    "version": "1.4.3",
     "orientation": "portrait",
     "scheme": "ebrystore",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "id.my.ebrystore.mobile",
-      "versionCode": 13,
+      "versionCode": 14,
       "icon": "./assets/icon.png",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -59,7 +59,10 @@
         {
           "color": "#0A0A0A",
           "sounds": [
-            "./assets/sounds/ebry_notif.wav"
+            "./assets/sounds/ebry_notif.wav",
+            "./assets/sounds/ebry_success.wav",
+            "./assets/sounds/ebry_tick.wav",
+            "./assets/sounds/ebry_error.wav"
           ]
         }
       ]

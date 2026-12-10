@@ -1,10 +1,59 @@
 import { useEffect } from "react";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { resolveMobileDeepLink } from "@ebrystore/shared";
+import {
+  classifyNotification,
+  resolveNotificationFallbackRoute,
+  type NotificationCategoryDTO,
+  type NotificationIconKindDTO,
+} from "@ebrystore/shared";
 import { supabase } from "./supabase";
-import { playAppSound } from "./sounds";
+import { markNotificationAlertPlayed, playAppSound, playNotificationCategoryCue } from "./sounds";
 import { showToast } from "../components/FeedbackHost";
+
+/** Notifikasi `order.created` milik pembeli dipicu oleh checkout yang baru ia jalankan sendiri. */
+const SELF_TRIGGERED_TYPES = new Set(["order.created", "academic.order_created"]);
+
+const CATEGORY_CHIP: Record<NotificationCategoryDTO, string> = {
+  social: "Sosial",
+  order: "Pesanan",
+  finance: "Saldo",
+  chat: "Chat",
+  store: "Toko",
+  system: "Info",
+  transaction: "Pesanan",
+};
+
+function toastChip(
+  category: NotificationCategoryDTO,
+  iconKind: NotificationIconKindDTO,
+  urgent: boolean,
+): string {
+  if (urgent && category === "system") return "Penting";
+  if (iconKind === "payment") return "Pembayaran";
+  return CATEGORY_CHIP[category];
+}
+
+function toastActionLabel(
+  category: NotificationCategoryDTO,
+  iconKind: NotificationIconKindDTO,
+): string {
+  switch (category) {
+    case "order":
+    case "transaction":
+      return "Lihat pesanan";
+    case "finance":
+      return "Cek saldo";
+    case "chat":
+      return "Balas chat";
+    case "store":
+      return "Lihat toko";
+    case "social":
+      return iconKind === "follow" ? "Lihat profil" : "Buka utas";
+    default:
+      return "Lihat detail";
+  }
+}
 
 /**
  * Langganan Supabase Realtime khusus ruang percakapan aktif (pesan baru & baca).
@@ -64,45 +113,61 @@ export function useUserRealtimeBadges(userId: string | null | undefined) {
         (payload) => {
           if (payload.eventType === "INSERT") {
             const row = payload.new as {
+              id?: string | null;
               title?: string | null;
               message?: string | null;
               body?: string | null;
               action_url?: string | null;
               type?: string | null;
+              related_type?: string | null;
+              related_id?: string | null;
+              metadata?: Record<string, unknown> | null;
             } | null;
-            const kindType = String(row?.type ?? "").toLowerCase();
-            const isPaymentEvent =
-              kindType.includes("paid") ||
-              kindType.includes("topup") ||
-              kindType.includes("completed");
-            const badgeTone = kindType.startsWith("social.like")
-              ? "like"
-              : kindType.startsWith("social.follow")
-                ? "follow"
-                : kindType.startsWith("social.repost")
-                  ? "repost"
-                  : kindType.startsWith("social")
-                    ? "reply"
-                    : kindType.includes("chat") || kindType.includes("inquiry")
-                      ? "chat"
-                      : kindType.includes("topup") || kindType.includes("credit") || kindType.includes("wallet")
-                        ? "wallet"
-                        : kindType.includes("order") || kindType.includes("paid")
-                          ? "order"
-                          : "info";
-            playAppSound(isPaymentEvent ? "success" : "notification");
-            if (row?.title) {
-              const targetRoute = resolveMobileDeepLink(row.action_url ?? null);
+            const typeLower = String(row?.type ?? "").toLowerCase();
+            const meta =
+              row?.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+                ? row.metadata
+                : null;
+            const { category, iconKind, severity } = classifyNotification(
+              typeLower,
+              meta,
+              row?.related_type ?? null,
+            );
+
+            // Banner `order.created` milik pembeli berasal dari checkout yang baru ia jalankan.
+            let selfTriggered = false;
+            let selfUnsure = false;
+            if (SELF_TRIGGERED_TYPES.has(typeLower)) {
+              const actorId = typeof meta?.actor_id === "string" ? meta.actor_id : null;
+              const role = typeof meta?.recipient_role === "string" ? meta.recipient_role : null;
+              if (actorId === userId || role === "buyer") selfTriggered = true;
+              else if (!actorId && !role) selfUnsure = true;
+            }
+
+            if (!selfTriggered && row?.title) {
+              // Suara dan haptik sekali saja per notifikasi, dan dilewati bila asal pemicunya tak pasti.
+              if (!selfUnsure && markNotificationAlertPlayed(row.id ?? null)) {
+                playNotificationCategoryCue(category, severity);
+              }
+              const targetRoute = resolveNotificationFallbackRoute({
+                type: typeLower,
+                relatedType: row.related_type ?? null,
+                relatedId: row.related_id ?? null,
+                actionUrl: row.action_url ?? null,
+                metadata: meta,
+              });
               const msgText = (row.message ?? row.body ?? "").trim();
+              const urgent = severity === "urgent" || severity === "warning";
               showToast({
                 title: String(row.title),
                 message: msgText || undefined,
-                kind: isPaymentEvent ? "success" : "info",
-                badgeTone,
+                kind: urgent ? "error" : severity === "positive" ? "success" : "info",
+                badgeTone: iconKind,
+                categoryLabel: toastChip(category, iconKind, urgent),
                 silent: true,
                 ...(targetRoute
                   ? {
-                      actionLabel: "Ketuk untuk melihat",
+                      actionLabel: toastActionLabel(category, iconKind),
                       onAction: () => router.push(targetRoute as never),
                     }
                   : {}),

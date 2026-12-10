@@ -10,6 +10,7 @@ import {
   Clock,
   Plus,
   ReceiptText,
+  Smartphone,
 } from "lucide-react-native";
 import { formatIDR, type PendingTopupDTO } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
@@ -112,6 +113,19 @@ export default function WalletScreen() {
                   <Plus size={16} color={colors.primaryForeground} strokeWidth={2.3} />
                   <Text style={[styles.primaryPillText, { color: colors.primaryForeground }]}>
                     Top up saldo
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => router.push("/terasppob" as never)}
+                  style={[
+                    styles.outlinePill,
+                    { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder },
+                  ]}
+                >
+                  <Smartphone size={15} color={colors.brandInk} />
+                  <Text style={[styles.outlinePillText, { color: colors.brandInk }]}>
+                    TerasPPOB
                   </Text>
                 </Pressable>
 

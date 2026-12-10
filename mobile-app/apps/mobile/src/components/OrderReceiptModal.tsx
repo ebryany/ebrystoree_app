@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
-  Modal,
   Pressable,
   ScrollView,
   Share,
@@ -25,6 +24,8 @@ import {
 } from "lucide-react-native";
 import { formatIDR } from "@ebrystore/shared";
 import { playAppSound } from "../services/sounds";
+import { hapticSuccess } from "../services/haptics";
+import { SocialBottomSheet } from "./SocialBottomSheet";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { TerasMark } from "./BrandMarks";
@@ -55,6 +56,13 @@ export interface OrderReceiptData {
   paymentMethod?: string | null;
   paymentProvider?: string | null;
   paymentStatus?: string | null;
+  ppob?: {
+    customerNo: string;
+    customerLabel?: string | null;
+    providerSn?: string | null;
+    refId?: string | null;
+    state?: string | null;
+  } | null;
   items: OrderReceiptLineItem[];
 }
 
@@ -165,6 +173,9 @@ function buildShareReceiptText(data: OrderReceiptData): string {
     `Toko        : ${data.storeName || "Ebrystore"}`,
     `Metode      : ${method}`,
     `Status      : ${state.label.toUpperCase()}`,
+    ...(data.ppob?.customerNo ? [`Tujuan      : ${data.ppob.customerNo}`] : []),
+    ...(data.ppob?.customerLabel ? [`Pelanggan   : ${data.ppob.customerLabel}`] : []),
+    ...(data.ppob?.providerSn?.trim() ? [`SN / Token  : ${data.ppob.providerSn.trim()}`] : []),
     "------------------------------",
     ...data.items.map((it) => `${it.quantity}x ${it.title} = ${formatIDR(it.total)}`),
     ...(data.discountTotal > 0 ? [`Diskon       : -${formatIDR(data.discountTotal)}`] : []),
@@ -276,33 +287,28 @@ export function OrderReceiptModal({
 
   useEffect(() => {
     if (!visible || !data) return;
-    setStage("loading");
     contentOpacity.setValue(0);
     checkScale.setValue(0.45);
-
-    const delay = celebrateAfterPayment ? 560 : 240;
-    const timer = setTimeout(() => {
-      setStage("ready");
-      if (celebrateAfterPayment) {
-        playAppSound("success");
-        completeActionPill(null, "Pembayaran berhasil · Struk siap dilihat", { silent: true });
-      }
-      Animated.parallel([
-        Animated.spring(checkScale, {
-          toValue: 1,
-          friction: 5,
-          tension: 180,
-          useNativeDriver: true,
-        }),
-        Animated.timing(contentOpacity, {
-          toValue: 1,
-          duration: 220,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, delay);
-
-    return () => clearTimeout(timer);
+    // Tanpa jeda buatan: struk langsung tampil, animasi centang tetap berjalan.
+    setStage("ready");
+    if (celebrateAfterPayment) {
+      playAppSound("success");
+      hapticSuccess();
+      completeActionPill(null, "Pembayaran berhasil · Struk siap dilihat", { silent: true });
+    }
+    Animated.parallel([
+      Animated.spring(checkScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
   }, [visible, data, celebrateAfterPayment, checkScale, contentOpacity]);
 
   if (!data) return null;
@@ -334,35 +340,14 @@ export function OrderReceiptModal({
   }
 
   return (
-    <Modal
+    <SocialBottomSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Struk Transaksi Resmi"
+      maxHeightRatio={0.9}
+      scrollable={false}
     >
-      <View style={styles.overlay}>
-        <Pressable accessibilityLabel="Tutup struk" onPress={onClose} style={styles.backdrop} />
-        <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.handleWrap}>
-            <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
-          </View>
-
-          <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
-            <View style={styles.headerLeft}>
-              <ReceiptText size={17} color={colors.foreground} />
-              <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
-                Struk Transaksi Resmi
-              </Text>
-            </View>
-            <Pressable
-              accessibilityLabel="Tutup struk"
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.surface }]}
-            >
-              <X size={17} color={colors.foreground} />
-            </Pressable>
-          </View>
+      <View style={styles.receiptBody}>
 
           {stage === "loading" ? (
             <View style={styles.loadingState}>
@@ -524,6 +509,65 @@ export function OrderReceiptModal({
                       </Pressable>
                     </>
                   ) : null}
+
+                  {data.ppob?.customerNo ? (
+                    <>
+                      <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                      <View style={styles.copyRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.copyLabel, { color: colors.mutedForeground }]}>
+                            Nomor Tujuan PPOB
+                          </Text>
+                          <Text
+                            style={[styles.copyVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}
+                            numberOfLines={1}
+                          >
+                            {data.ppob.customerNo}
+                            {data.ppob.customerLabel ? ` · ${data.ppob.customerLabel}` : ""}
+                          </Text>
+                        </View>
+                      </View>
+                    </>
+                  ) : null}
+
+                  {data.ppob?.providerSn?.trim() ? (
+                    <>
+                      <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                      <Pressable
+                        onPress={async () => {
+                          await Clipboard.setStringAsync(data.ppob?.providerSn?.trim() ?? "");
+                          flashCheckPill("SN / Token disalin", { loadingLabel: "Menyalin..." });
+                        }}
+                        style={styles.copyRow}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.copyLabel, { color: colors.mutedForeground }]}>
+                            Serial Number / Token (SN)
+                          </Text>
+                          <Text
+                            selectable
+                            style={[
+                              styles.copyVal,
+                              { fontFamily: FONTS.monoSemi, color: colors.foreground },
+                            ]}
+                          >
+                            {data.ppob.providerSn.trim()}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.copyMiniBtn,
+                            { backgroundColor: colors.card, borderColor: colors.border },
+                          ]}
+                        >
+                          <Copy size={12.5} color={colors.foreground} />
+                          <Text style={[styles.copyMiniText, { color: colors.foreground }]}>
+                            Salin
+                          </Text>
+                        </View>
+                      </Pressable>
+                    </>
+                  ) : null}
                 </View>
 
                 {/* Grup 2: Rincian Transaksi */}
@@ -647,9 +691,8 @@ export function OrderReceiptModal({
               </View>
             </Animated.View>
           )}
-        </View>
       </View>
-    </Modal>
+    </SocialBottomSheet>
   );
 }
 
@@ -732,6 +775,9 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
+  },
+  receiptBody: {
+    flexShrink: 1,
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,

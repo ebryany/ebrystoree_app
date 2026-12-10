@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,16 +14,19 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, ImagePlus, Save, Store, X } from "lucide-react-native";
+import { Camera, ImagePlus, Save, Store, Trash2, X } from "lucide-react-native";
 import { toSafeUiErrorMessage } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
-import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
+import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
 import { SurfaceCard } from "../../components/SurfaceCard";
 import { Button } from "../../components/Button";
 import { CardSkeleton, ErrorState } from "../../components/States";
 import { showToast } from "../../components/FeedbackHost";
 import { pickImageAsBase64 } from "../../utils/pickImageBase64";
+import { hapticLight } from "../../services/haptics";
+
+type AssetKind = "logo" | "banner";
 
 export default function SellerStoreFormModal() {
   const { colors } = useTheme();
@@ -55,7 +60,7 @@ export default function SellerStoreFormModal() {
   }, [storeQ.data, hydrated]);
 
   const uploadAssetMut = useMutation({
-    mutationFn: async (kind: "logo" | "banner") => {
+    mutationFn: async (kind: AssetKind) => {
       const picked = await pickImageAsBase64(3 * 1024 * 1024);
       if (!picked) return null;
       const res = (
@@ -80,7 +85,7 @@ export default function SellerStoreFormModal() {
       }
       showToast({
         title: res.kind === "logo" ? "Logo toko terunggah" : "Banner toko terunggah",
-        message: "Klik Simpan untuk menerapkan perubahan ke halaman publik toko.",
+        message: "Ketuk Simpan untuk menerapkan perubahan ke halaman publik toko.",
         kind: "success",
       });
     },
@@ -92,6 +97,32 @@ export default function SellerStoreFormModal() {
       });
     },
   });
+
+  const uploadingKind: AssetKind | null = uploadAssetMut.isPending
+    ? (uploadAssetMut.variables ?? null)
+    : null;
+
+  function startUpload(kind: AssetKind) {
+    if (uploadAssetMut.isPending) return;
+    hapticLight();
+    uploadAssetMut.mutate(kind);
+  }
+
+  function removeAsset(kind: AssetKind) {
+    hapticLight();
+    if (kind === "logo") {
+      setLogoPath("");
+      setLogoPreview(null);
+    } else {
+      setBannerPath("");
+      setBannerPreview(null);
+    }
+    showToast({
+      title: kind === "logo" ? "Logo dihapus dari formulir" : "Banner dihapus dari formulir",
+      message: "Ketuk Simpan untuk menerapkan perubahan.",
+      kind: "info",
+    });
+  }
 
   const saveMut = useMutation({
     mutationFn: async () => {
@@ -131,10 +162,18 @@ export default function SellerStoreFormModal() {
     },
   });
 
+  const busy = saveMut.isPending || uploadAssetMut.isPending;
+  const canSave = hydrated && name.trim().length >= 3 && !busy;
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <Pressable accessibilityLabel="Tutup" onPress={() => router.back()} style={styles.closeBtn}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tutup"
+          onPress={() => router.back()}
+          style={styles.closeBtn}
+        >
           <X size={20} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.title, { color: colors.foreground }]}>Edit Profil Toko</Text>
@@ -142,144 +181,237 @@ export default function SellerStoreFormModal() {
           label="Simpan"
           icon={<Save size={15} color={colors.primaryForeground} />}
           loading={saveMut.isPending}
-          disabled={!hydrated || name.trim().length < 3}
+          disabled={!canSave}
           onPress={() => saveMut.mutate()}
         />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {storeQ.isPending ? (
-          <CardSkeleton rows={3} />
-        ) : storeQ.isError ? (
-          <ErrorState onRetry={() => void storeQ.refetch()} />
-        ) : (
-          <>
-            {/* Banner & Logo Toko */}
-            <SurfaceCard style={{ gap: 12 }}>
-              <Text style={[styles.secTitle, { color: colors.foreground }]}>
-                Visual Etalase Toko
-              </Text>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          {storeQ.isPending ? (
+            <CardSkeleton rows={3} />
+          ) : storeQ.isError ? (
+            <ErrorState onRetry={() => void storeQ.refetch()} />
+          ) : (
+            <>
+              <SurfaceCard style={{ gap: 12 }}>
+                <Text style={[styles.secTitle, { color: colors.foreground }]}>
+                  Visual Etalase Toko
+                </Text>
 
-              <Pressable
-                onPress={() => uploadAssetMut.mutate("banner")}
-                disabled={uploadAssetMut.isPending}
-                style={[
-                  styles.bannerPicker,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                {bannerPreview ? (
-                  <Image source={{ uri: bannerPreview }} style={styles.fullImg} contentFit="cover" />
-                ) : (
-                  <View style={{ alignItems: "center", gap: 4 }}>
-                    <ImagePlus size={22} color={colors.primary} />
-                    <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
-                      Unggah Banner Toko
-                    </Text>
-                  </View>
-                )}
-              </Pressable>
-
-              <View style={styles.logoRow}>
                 <Pressable
-                  onPress={() => uploadAssetMut.mutate("logo")}
+                  accessibilityRole="button"
+                  accessibilityLabel={bannerPreview ? "Ganti banner toko" : "Unggah banner toko"}
+                  onPress={() => startUpload("banner")}
                   disabled={uploadAssetMut.isPending}
                   style={[
-                    styles.logoCircle,
-                    { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
+                    styles.bannerPicker,
+                    { backgroundColor: colors.surface, borderColor: colors.borderStrong },
                   ]}
                 >
-                  {logoPreview ? (
-                    <Image source={{ uri: logoPreview }} style={styles.fullImg} contentFit="cover" />
-                  ) : uploadAssetMut.isPending ? (
-                    <ActivityIndicator color={colors.primary} />
+                  {bannerPreview ? (
+                    <Image source={{ uri: bannerPreview }} style={styles.fullImg} contentFit="cover" />
                   ) : (
-                    <Store size={24} color={colors.primary} />
+                    <View style={{ alignItems: "center", gap: 4 }}>
+                      <ImagePlus size={22} color={colors.brandInk} />
+                      <Text
+                        style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}
+                      >
+                        Unggah Banner Toko
+                      </Text>
+                    </View>
                   )}
+                  {uploadingKind === "banner" ? (
+                    <View style={[styles.uploadOverlay, { backgroundColor: colors.background }]}>
+                      <ActivityIndicator color={colors.brandInk} />
+                      <Text style={[styles.overlayText, { color: colors.foreground }]}>
+                        Mengunggah banner
+                      </Text>
+                    </View>
+                  ) : null}
                 </Pressable>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: colors.foreground }}>
-                    Logo Toko
-                  </Text>
-                  <Text style={{ fontFamily: FONTS.body, fontSize: 12, color: colors.mutedForeground }}>
-                    Tampil di halaman `/toko/{storeQ.data?.slug}` dan semua kartu produk Anda.
-                  </Text>
+
+                <View style={styles.assetActions}>
                   <Pressable
-                    onPress={() => uploadAssetMut.mutate("logo")}
-                    style={styles.inlineUploadBtn}
+                    accessibilityRole="button"
+                    onPress={() => startUpload("banner")}
+                    disabled={uploadAssetMut.isPending}
+                    style={styles.assetBtn}
                   >
-                    <Camera size={14} color={colors.primary} />
-                    <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary }}>
-                      Pilih Foto Logo
+                    <Camera size={14} color={colors.brandInk} />
+                    <Text style={[styles.assetBtnText, { color: colors.brandInk }]}>
+                      {bannerPreview ? "Ganti banner" : "Pilih banner"}
                     </Text>
                   </Pressable>
+                  {bannerPreview || bannerPath ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Hapus banner toko"
+                      onPress={() => removeAsset("banner")}
+                      disabled={uploadAssetMut.isPending}
+                      style={styles.assetBtn}
+                    >
+                      <Trash2 size={14} color={colors.destructiveText} />
+                      <Text style={[styles.assetBtnText, { color: colors.destructiveText }]}>Hapus</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
-              </View>
-            </SurfaceCard>
 
-            <SurfaceCard style={{ gap: 12 }}>
-              <Text style={[styles.secTitle, { color: colors.foreground }]}>Detail Toko</Text>
+                <View style={styles.logoRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={logoPreview ? "Ganti logo toko" : "Unggah logo toko"}
+                    onPress={() => startUpload("logo")}
+                    disabled={uploadAssetMut.isPending}
+                    style={[
+                      styles.logoCircle,
+                      { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
+                    ]}
+                  >
+                    {logoPreview ? (
+                      <Image source={{ uri: logoPreview }} style={styles.fullImg} contentFit="cover" />
+                    ) : (
+                      <Store size={24} color={colors.brandInk} />
+                    )}
+                    {uploadingKind === "logo" ? (
+                      <View style={[styles.uploadOverlay, { backgroundColor: colors.background }]}>
+                        <ActivityIndicator color={colors.brandInk} />
+                      </View>
+                    ) : null}
+                  </Pressable>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: colors.foreground }}
+                    >
+                      Logo Toko
+                    </Text>
+                    <Text
+                      style={{ fontFamily: FONTS.body, fontSize: 12, color: colors.mutedForeground }}
+                    >
+                      Tampil di halaman /toko/{storeQ.data?.slug} dan semua kartu produk Anda.
+                    </Text>
+                    <View style={styles.assetActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => startUpload("logo")}
+                        disabled={uploadAssetMut.isPending}
+                        style={styles.assetBtn}
+                      >
+                        <Camera size={14} color={colors.brandInk} />
+                        <Text style={[styles.assetBtnText, { color: colors.brandInk }]}>
+                          {logoPreview ? "Ganti logo" : "Pilih logo"}
+                        </Text>
+                      </Pressable>
+                      {logoPreview || logoPath ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Hapus logo toko"
+                          onPress={() => removeAsset("logo")}
+                          disabled={uploadAssetMut.isPending}
+                          style={styles.assetBtn}
+                        >
+                          <Trash2 size={14} color={colors.destructiveText} />
+                          <Text style={[styles.assetBtnText, { color: colors.destructiveText }]}>
+                            Hapus
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+              </SurfaceCard>
 
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: colors.foreground }]}>Nama toko *</Text>
-                <TextInput
-                  value={name}
-                  onChangeText={setName}
-                  maxLength={80}
-                  placeholder="Nama toko Anda"
-                  placeholderTextColor={colors.mutedForeground}
-                  style={[
-                    styles.input,
-                    { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground },
-                  ]}
-                />
-              </View>
+              <SurfaceCard style={{ gap: 12 }}>
+                <Text style={[styles.secTitle, { color: colors.foreground }]}>Detail Toko</Text>
 
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: colors.foreground }]}>Deskripsi toko</Text>
-                <TextInput
-                  value={description}
-                  onChangeText={setDescription}
-                  multiline
-                  maxLength={1000}
-                  placeholder="Ceritakan spesialisasi produk digital dan layanan jasa toko Anda..."
-                  placeholderTextColor={colors.mutedForeground}
-                  style={[
-                    styles.textarea,
-                    { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground },
-                  ]}
-                />
-              </View>
+                <View style={styles.field}>
+                  <View style={styles.labelRow}>
+                    <Text style={[styles.label, { color: colors.foreground }]}>Nama toko *</Text>
+                    <Text style={[styles.counter, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
+                      {name.length}/80
+                    </Text>
+                  </View>
+                  <TextInput
+                    value={name}
+                    onChangeText={setName}
+                    maxLength={80}
+                    placeholder="Nama toko Anda"
+                    placeholderTextColor={colors.mutedForeground}
+                    returnKeyType="next"
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: hydrated && name.trim().length < 3 ? colors.destructive : colors.border,
+                        color: colors.foreground,
+                      },
+                    ]}
+                  />
+                  {hydrated && name.trim().length < 3 ? (
+                    <Text style={[styles.errorText, { color: colors.destructiveText }]}>
+                      Nama toko minimal 3 karakter.
+                    </Text>
+                  ) : null}
+                </View>
 
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: colors.foreground }]}>
-                  Kontak WhatsApp toko (opsional)
-                </Text>
-                <TextInput
-                  value={contactPhone}
-                  onChangeText={setContactPhone}
-                  keyboardType="phone-pad"
-                  maxLength={30}
-                  placeholder="0812xxxxxxxx"
-                  placeholderTextColor={colors.mutedForeground}
-                  style={[
-                    styles.input,
-                    { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground },
-                  ]}
-                />
-              </View>
-            </SurfaceCard>
+                <View style={styles.field}>
+                  <View style={styles.labelRow}>
+                    <Text style={[styles.label, { color: colors.foreground }]}>Deskripsi toko</Text>
+                    <Text style={[styles.counter, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
+                      {description.length}/1000
+                    </Text>
+                  </View>
+                  <TextInput
+                    value={description}
+                    onChangeText={setDescription}
+                    multiline
+                    maxLength={1000}
+                    placeholder="Ceritakan spesialisasi produk digital dan layanan jasa toko Anda..."
+                    placeholderTextColor={colors.mutedForeground}
+                    style={[
+                      styles.textarea,
+                      { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground },
+                    ]}
+                  />
+                </View>
 
-            <Button
-              label="Simpan Perubahan Toko"
-              icon={<Save size={16} color={colors.primaryForeground} />}
-              loading={saveMut.isPending}
-              disabled={name.trim().length < 3}
-              onPress={() => saveMut.mutate()}
-            />
-          </>
-        )}
-      </ScrollView>
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: colors.foreground }]}>
+                    Kontak WhatsApp toko (opsional)
+                  </Text>
+                  <TextInput
+                    value={contactPhone}
+                    onChangeText={setContactPhone}
+                    keyboardType="phone-pad"
+                    maxLength={30}
+                    placeholder="0812xxxxxxxx"
+                    placeholderTextColor={colors.mutedForeground}
+                    style={[
+                      styles.input,
+                      { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground },
+                    ]}
+                  />
+                </View>
+              </SurfaceCard>
+
+              <Button
+                label="Simpan Perubahan Toko"
+                icon={<Save size={16} color={colors.primaryForeground} />}
+                loading={saveMut.isPending}
+                disabled={!canSave}
+                onPress={() => saveMut.mutate()}
+              />
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -314,6 +446,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   fullImg: { width: "100%", height: "100%" },
+  uploadOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.86,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  overlayText: { fontFamily: FONTS.bodySemi, fontSize: 12 },
   logoRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -328,15 +468,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  inlineUploadBtn: {
+  assetActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingVertical: 2,
-    alignSelf: "flex-start",
+    flexWrap: "wrap",
+    columnGap: 14,
   },
+  assetBtn: {
+    minHeight: SPACING.tapMin,
+    minWidth: SPACING.tapMin,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  assetBtnText: { fontFamily: FONTS.bodySemi, fontSize: 12.5 },
   field: { gap: 6 },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
   label: { fontFamily: FONTS.bodySemi, fontSize: 12.5 },
+  counter: { fontFamily: FONTS.mono, fontSize: 11 },
+  errorText: { fontFamily: FONTS.bodyMedium, fontSize: 12 },
   input: {
     minHeight: 44,
     borderWidth: 1,

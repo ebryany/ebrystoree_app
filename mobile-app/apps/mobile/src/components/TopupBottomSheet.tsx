@@ -45,6 +45,8 @@ import {
 import { apiRequest } from "../services/api";
 import { supabase } from "../services/supabase";
 import { playAppSound } from "../services/sounds";
+import { hapticTick } from "../services/haptics";
+import { SocialBottomSheet } from "./SocialBottomSheet";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
@@ -134,27 +136,27 @@ function formatCountdownShort(iso: string | null | undefined, nowMs: number): st
 export function TopupBottomSheetHost() {
   const visible = useTopupSheetStore((s) => s.visible);
   const close = useTopupSheetStore((s) => s.close);
+  // Pertahankan isi selama animasi tutup agar sheet tidak kosong saat meluncur turun.
+  const [bodyMounted, setBodyMounted] = useState(visible);
+  useEffect(() => {
+    if (visible) {
+      setBodyMounted(true);
+      return;
+    }
+    const t = setTimeout(() => setBodyMounted(false), 260);
+    return () => clearTimeout(t);
+  }, [visible]);
 
   return (
-    <Modal
+    <SocialBottomSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={close}
+      onClose={close}
+      keyboardAware
+      scrollable={false}
+      maxHeightRatio={0.86}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.overlay}
-      >
-        <Pressable
-          accessibilityLabel="Tutup jendela top up saldo"
-          onPress={close}
-          style={styles.backdrop}
-        />
-        {visible ? <TopupBottomSheetBody onClose={close} /> : null}
-      </KeyboardAvoidingView>
-    </Modal>
+      {bodyMounted ? <TopupBottomSheetBody embedded onClose={close} /> : null}
+    </SocialBottomSheet>
   );
 }
 
@@ -166,7 +168,14 @@ export function TopupBottomSheetHost() {
  *   panduan 3 langkah ringkas, & tombol Cek Status.
  * - Tahap 3 (Berhasil): Transisi loading singkat ke animasi checklist setelah pembayaran terkonfirmasi.
  */
-export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
+export function TopupBottomSheetBody({
+  onClose,
+  embedded = false,
+}: {
+  onClose: () => void;
+  /** Saat dibungkus SocialBottomSheet: tanpa cangkang, grabber, dan sudut sendiri. */
+  embedded?: boolean;
+}) {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const currentBalance = useSessionStore((s) => s.bootstrap?.wallet.creditBalance ?? 0);
@@ -477,18 +486,24 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
 
   return (
     <View
-      style={[
-        styles.sheet,
-        {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-        },
-      ]}
+      style={
+        embedded
+          ? styles.embeddedShell
+          : [
+              styles.sheet,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]
+      }
     >
       {/* Grabber */}
-      <View style={styles.handleWrap}>
-        <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
-      </View>
+      {embedded ? null : (
+        <View style={styles.handleWrap}>
+          <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
+        </View>
+      )}
 
       {/* Header + 3-Step Indicator */}
       <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
@@ -1062,6 +1077,7 @@ export function TopupBottomSheetBody({ onClose }: { onClose: () => void }) {
                     <Pressable
                       key={item.value}
                       onPress={() => {
+                        hapticTick();
                         setAmountInput(String(item.value));
                       }}
                       style={[
@@ -1385,6 +1401,11 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     flexGrow: 0,
+    flexShrink: 1,
+  },
+  embeddedShell: {
+    flexShrink: 1,
+    overflow: "hidden",
   },
   content: {
     padding: SPACING.block,

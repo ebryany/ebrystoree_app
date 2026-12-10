@@ -400,7 +400,16 @@ export interface WithdrawalPolicyDTO {
   } | null;
 }
 
-export type NotificationCategoryDTO = "social" | "transaction" | "chat" | "system";
+export type NotificationCategoryDTO =
+  | "social"
+  | "order"
+  | "finance"
+  | "chat"
+  | "store"
+  | "system"
+  /** Warisan: server lama masih bisa mengirim kategori gabungan ini. */
+  | "transaction";
+export type NotificationSeverityDTO = "neutral" | "positive" | "warning" | "urgent";
 export type NotificationIconKindDTO =
   | "like"
   | "reply"
@@ -424,6 +433,13 @@ export interface NotificationItemDTO {
   actorAvatarUrl?: string | null;
   category?: NotificationCategoryDTO;
   iconKind?: NotificationIconKindDTO;
+  severity?: NotificationSeverityDTO;
+  relatedType?: string | null;
+  relatedId?: string | null;
+  amountLabel?: string | null;
+  referenceCode?: string | null;
+  ctaLabel?: string | null;
+  channelHint?: string | null;
   actionUrl: string | null;
   mobileRoute: string | null;
   readAt: string | null;
@@ -442,6 +458,18 @@ export interface SocialGovernanceFlagsDTO {
   social_verification_applications_enabled: boolean;
 }
 
+export interface MobileAiFlagsDTO {
+  enabled: boolean;
+  omniSearchAi: boolean;
+  chatSmartReply: boolean;
+  sellerCopilot: boolean;
+  sellerCoverGen: boolean;
+  threadPolisher: boolean;
+  productQa: boolean;
+  orderTroubleshooter: boolean;
+  voiceTranscription: boolean;
+}
+
 export interface AppRuntimeConfigDTO {
   latestVersion: string;
   minVersion: string;
@@ -453,6 +481,7 @@ export interface AppRuntimeConfigDTO {
     whatsappOtp: boolean;
   };
   socialFlags: SocialGovernanceFlagsDTO;
+  aiFlags?: MobileAiFlagsDTO;
 }
 
 export interface MobileAuthSessionDTO {
@@ -474,4 +503,74 @@ export interface RegisterOtpChallengeDTO {
   maskedDestination: string;
   expiresInSec: number;
   resendCooldownSec: number;
+}
+
+/* --------------------- TerasPPOB (Pulsa, Data, PLN, E-Wallet, Game) --------------------- */
+
+export interface PpobCatalogItemDTO {
+  buyerSkuCode: string;
+  displayName: string;
+  category: string;
+  brand: string;
+  type: string;
+  sellingPriceIdr: number;
+  retailPriceIdr?: number;
+  providerReady: boolean;
+  inCutoff: boolean;
+  startCutOff: string;
+  endCutOff: string;
+  multi: boolean;
+  description: string;
+  sortOrder: number;
+}
+
+export interface PpobResellerContextDTO {
+  enabled: boolean;
+  tier: string;
+  dailyLimitIdr: number;
+  todaySpendIdr: number;
+}
+
+export interface PpobCatalogResponseDTO {
+  serviceActive: boolean;
+  storefrontPath: string;
+  reseller: PpobResellerContextDTO | null;
+  items: PpobCatalogItemDTO[];
+}
+
+export interface PpobPlnInquiryDTO {
+  customerNo: string;
+  name: string;
+  segmentPower: string;
+  meterNo: string;
+  subscriberId: string;
+}
+
+export interface BuyerPpobJobDTO {
+  refId: string;
+  buyerSkuCode: string;
+  customerNo: string;
+  displayName: string;
+  brand: string;
+  category: string;
+  customerLabel: string | null;
+  state: "queued" | "dispatching" | "pending" | "succeeded" | "failed_refunded" | "review";
+  providerStatus: string | null;
+  providerRc: string | null;
+  providerMessage: string | null;
+  providerSn: string | null;
+  dispatchedAt: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CreatePpobOrderResponseDTO {
+  orderId: string;
+  orderNumber: string;
+  paymentId: string;
+  paymentNumber: string;
+  total: number;
+  duplicate: boolean;
+  settledWithCredit: boolean;
+  resellerApplied: boolean;
 }

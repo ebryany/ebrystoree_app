@@ -38,6 +38,8 @@ const HONEYPOT_EXACT = new Set([
   "/mcp",
   "/config.json",
   "/admin",
+  "/as/ai",
+  "/as/scale",
 ]);
 
 const HONEYPOT_PREFIXES = [
@@ -46,6 +48,8 @@ const HONEYPOT_PREFIXES = [
   "/pma/",
   "/.git/",
   "/as/see/",
+  "/as/ai/",
+  "/as/scale/",
   "/see/as/",
   "/wp-admin/",
 ];

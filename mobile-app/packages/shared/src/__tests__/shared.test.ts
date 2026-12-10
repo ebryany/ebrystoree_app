@@ -1,17 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
   createDigitalOrderSchema,
+  createPpobOrderMobileSchema,
+  detectIndonesianCarrier,
   detectOffPlatformRisk,
   formatIDR,
+  formatPpobTargetPreview,
+  inquirePlnMobileSchema,
   matchQuickReplies,
+  normalizePpobGroupParam,
+  parsePpobDenomination,
   priceDetails,
   requestWithdrawalSchema,
+  classifyNotification,
   resolveMobileDeepLink,
+  resolveNotificationFallbackRoute,
+  resolvePpobGroup,
   safeExternalHref,
   statusLabel,
   statusTone,
   toSafeUiErrorMessage,
+  validatePpobCustomerNo,
 } from "../index.js";
+
+function route_(actionUrl: string, relatedType: string, relatedId: string): string | null {
+  return resolveNotificationFallbackRoute({ type: "order.paid", relatedType, relatedId, actionUrl });
+}
 
 describe("@ebrystore/shared utils & security guards", () => {
   it("formats IDR and computes effective discount price accurately", () => {
@@ -56,6 +70,123 @@ describe("@ebrystore/shared utils & security guards", () => {
     expect(resolveMobileDeepLink("//evil.com/phish")).toBeNull();
     expect(resolveMobileDeepLink("/dashboard/pesanan/../../admin")).toBeNull();
     expect(resolveMobileDeepLink("/dashboard/pesanan/not-a-uuid")).toBeNull();
+  });
+
+  it("resolves seller, PO, and store-onboarding deep links", () => {
+    const uid = "550e8400-e29b-41d4-a716-446655440000";
+    expect(resolveMobileDeepLink("/seller/penarikan")).toBe("/(seller)/finance");
+    expect(resolveMobileDeepLink(`/seller/pesanan/${uid}`)).toBe("/(seller)/orders?tab=products");
+    expect(resolveMobileDeepLink(`/seller/jasa-pesanan/${uid}`)).toBe("/(seller)/orders?tab=services");
+    expect(resolveMobileDeepLink(`/dashboard/po/${uid}`)).toBe("/po");
+    expect(resolveMobileDeepLink("/onboarding-store")).toBe("/onboarding-store");
+    expect(resolveMobileDeepLink("/buka-toko")).toBe("/onboarding-store");
+    expect(resolveMobileDeepLink("/seller/onboarding")).toBe("/onboarding-store");
+    expect(resolveMobileDeepLink("/seller/pesanan/not-a-uuid")).toBeNull();
+    expect(resolveMobileDeepLink("/dashboard/po/not-a-uuid")).toBeNull();
+  });
+
+  it("resolves notification fallback routes for every related entity type", () => {
+    const uid = "550e8400-e29b-41d4-a716-446655440000";
+    const other = "550e8400-e29b-41d4-a716-446655440001";
+    const route = resolveNotificationFallbackRoute;
+
+    // action_url dan metadata.target_url diutamakan
+    expect(route({ type: "order.paid", actionUrl: `/dashboard/pesanan/${uid}` })).toBe(`/order/${uid}`);
+    expect(route({ type: "x", metadata: { target_url: "/dashboard/saldo" } })).toBe("/wallet");
+
+    // store
+    expect(route({ type: "store.approved", relatedType: "store", relatedId: uid })).toBe("/(seller)");
+    expect(route({ type: "store.rejected", relatedType: "store", relatedId: uid })).toBe("/onboarding-store");
+    // social
+    expect(route({ type: "social.reply", relatedType: "social_post", relatedId: uid })).toBe(`/thread/${uid}`);
+    expect(route({ type: "social.reply", relatedType: "social_post", relatedId: "bukan-uuid" })).toBe(
+      "/(buyer)/teras",
+    );
+    expect(route({ type: "social.follow", relatedType: "social_profile", relatedId: uid })).toBe(
+      "/(buyer)/account",
+    );
+    // chat
+    expect(
+      route({
+        type: "chat.message",
+        relatedType: "product_inquiry",
+        relatedId: uid,
+        metadata: { recipient_role: "seller" },
+      }),
+    ).toBe(`/chat/${uid}?mode=seller`);
+    expect(route({ type: "chat.message", relatedType: "product_inquiry", relatedId: uid })).toBe(
+      `/chat/${uid}?mode=customer`,
+    );
+    // order
+    expect(route({ type: "order.paid", relatedType: "order", relatedId: uid })).toBe(`/order/${uid}`);
+    expect(route({ type: "service.delivered", relatedType: "service_order", relatedId: uid })).toBe(
+      `/service-order/${uid}`,
+    );
+    expect(
+      route({
+        type: "order.created",
+        relatedType: "order",
+        relatedId: uid,
+        metadata: { recipient_role: "seller" },
+      }),
+    ).toBe("/(seller)/orders");
+    // payment / refund
+    expect(
+      route({ type: "payment.paid", relatedType: "payment", relatedId: other, metadata: { order_id: uid } }),
+    ).toBe(`/order/${uid}`);
+    expect(route({ type: "refund.approved", relatedType: "refund", relatedId: other })).toBe("/wallet");
+    // wallet / payout / PO
+    expect(route({ type: "credit.topup", relatedType: "credit_topups", relatedId: uid })).toBe("/wallet");
+    expect(route({ type: "credit.entry", relatedType: "credit_ledger", relatedId: uid })).toBe("/wallet");
+    expect(route({ type: "payout.paid", relatedType: "payout", relatedId: uid })).toBe("/(seller)/finance");
+    expect(route({ type: "po.quote", relatedType: "custom_order", relatedId: uid })).toBe("/po");
+    expect(route({ type: "po.paid", relatedType: "po_payment", relatedId: uid })).toBe("/po");
+    // produk
+    expect(
+      route({ type: "product.approved", relatedType: "digital_product", relatedId: uid, metadata: { slug: "kursus-ui" } }),
+    ).toBe("/product/kursus-ui");
+    expect(
+      route({ type: "product.approved", relatedType: "product", relatedId: uid, metadata: { slug: "../admin" } }),
+    ).toBe("/(seller)/catalog");
+  });
+
+  it("never routes notifications into admin or operator portals", () => {
+    const uid = "550e8400-e29b-41d4-a716-446655440000";
+    expect(route_("/admin/payments", "order", uid)).toBeNull();
+    expect(route_("/operator/tasks", "order", uid)).toBeNull();
+    expect(route_("/as/see/securityserv", "payment", uid)).toBeNull();
+    expect(resolveNotificationFallbackRoute({ type: "admin.alert", relatedType: "order", relatedId: uid })).toBeNull();
+    expect(
+      resolveNotificationFallbackRoute({ type: "order.paid", metadata: { target_url: "/admin/orders" } }),
+    ).toBeNull();
+    expect(resolveNotificationFallbackRoute({ type: "info", relatedType: "unknown" })).toBeNull();
+  });
+
+  it("classifies notification types into categories and severities", () => {
+    expect(classifyNotification("social.like", null)).toMatchObject({ category: "social", iconKind: "like" });
+    expect(classifyNotification("order.paid", null)).toMatchObject({ category: "order", severity: "positive" });
+    expect(classifyNotification("order.cancelled", null)).toMatchObject({ category: "order", severity: "warning" });
+    expect(classifyNotification("order.overdue", null)).toMatchObject({ category: "order", severity: "urgent" });
+    expect(classifyNotification("payment.rejected", null)).toMatchObject({ category: "finance", severity: "urgent" });
+    expect(classifyNotification("credit.topup_success", null)).toMatchObject({ category: "finance", severity: "positive" });
+    expect(classifyNotification("po_message", null)).toMatchObject({ category: "chat", iconKind: "chat" });
+    expect(classifyNotification("seller.profile_updated", null)).toMatchObject({ category: "store" });
+    expect(classifyNotification("social_moderation.removed", null)).toMatchObject({ category: "system", iconKind: "moderation" });
+    expect(classifyNotification("announcement", null)).toMatchObject({ category: "system", severity: "neutral" });
+    expect(classifyNotification("social.reply", { action: "tip" })).toMatchObject({
+      category: "finance",
+      iconKind: "wallet",
+      severity: "positive",
+      ctaLabel: "Cek saldo",
+      channelHint: "credit",
+    });
+  });
+
+  it("maps store onboarding RPC codes to Indonesian messages", () => {
+    expect(toSafeUiErrorMessage("SLUG_TAKEN")).toContain("sudah dipakai toko lain");
+    expect(toSafeUiErrorMessage("INVALID_STORE_NAME")).toContain("3 hingga 80 karakter");
+    expect(toSafeUiErrorMessage("INVALID_STORE_SLUG")).toContain("3 hingga 60 karakter");
+    expect(toSafeUiErrorMessage(new Error("P0001: INVALID_STORE_SLUG"))).toContain("Slug toko");
   });
 
   it("detects off-platform solicitation and sanitizes technical SQL/PostgREST errors", () => {
@@ -103,5 +234,47 @@ describe("@ebrystore/shared utils & security guards", () => {
       idempotencyKey: "wd-key-12345678",
     });
     expect(badWithdraw.success).toBe(false);
+  });
+
+  it("handles TerasPPOB carrier detection, target validation, denomination parsing, deep-links, and safe error mapping", () => {
+    expect(resolveMobileDeepLink("/terasppob")).toBe("/terasppob");
+    expect(normalizePpobGroupParam("pln")).toBe("pln");
+    expect(normalizePpobGroupParam("unknown")).toBe("pulsa");
+    expect(resolvePpobGroup("E-Money", "DANA")).toBe("ewallet");
+    expect(resolvePpobGroup("PLN", "PLN")).toBe("pln");
+
+    expect(detectIndonesianCarrier("+6281234567890")?.canonicalBrand).toBe("TELKOMSEL");
+    expect(detectIndonesianCarrier("085154123456")?.canonicalBrand).toBe("by.U");
+    expect(detectIndonesianCarrier("087712345678")?.canonicalBrand).toBe("XL");
+
+    expect(validatePpobCustomerNo("pulsa", "+62 812-3456-7890")).toEqual({
+      ok: true,
+      normalized: "081234567890",
+    });
+    expect(validatePpobCustomerNo("pulsa", "12345").ok).toBe(false);
+    expect(validatePpobCustomerNo("pln", "530000000001")).toEqual({
+      ok: true,
+      normalized: "530000000001",
+    });
+    expect(validatePpobCustomerNo("pln", "123456").ok).toBe(false);
+    expect(formatPpobTargetPreview("pulsa", "081234567890")).toBe("0812-3456-7890");
+    expect(formatPpobTargetPreview("pln", "530000000001")).toBe("5300 0000 0001");
+
+    const parsedPulsa = parsePpobDenomination("Telkomsel 10.000", "TELKOMSEL", "Pulsa", "Umum");
+    expect(parsedPulsa.headline).toBe("10.000");
+    expect(parsedPulsa.faceValueIdr).toBe(10000);
+
+    expect(inquirePlnMobileSchema.safeParse({ customerNo: "530000000001" }).success).toBe(true);
+    expect(inquirePlnMobileSchema.safeParse({ customerNo: "abc" }).success).toBe(false);
+    expect(
+      createPpobOrderMobileSchema.safeParse({
+        buyerSkuCode: "tsel10",
+        customerNo: "081234567890",
+        idempotencyKey: "ppob-key-12345",
+        payWithCredit: true,
+      }).success,
+    ).toBe(true);
+    expect(toSafeUiErrorMessage("PPOB_RESELLER_DAILY_LIMIT")).toContain("Batas transaksi harian");
+    expect(toSafeUiErrorMessage("PPOB_SKU_IN_CUTOFF")).toContain("cut-off");
   });
 });

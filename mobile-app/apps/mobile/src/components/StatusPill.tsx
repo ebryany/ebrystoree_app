@@ -18,11 +18,11 @@ export function StatusPill({
   const tone: StatusTone = statusTone(value);
 
   const map = {
-    success: { bg: colors.successSoft, fg: colors.success, border: colors.success, Icon: CheckCircle2 },
+    success: { bg: colors.successSoft, fg: colors.successText, border: colors.successText, Icon: CheckCircle2 },
     waiting: { bg: colors.warningSoft, fg: colors.warningText, border: colors.warning, Icon: Clock },
-    progress: { bg: colors.infoSoft, fg: colors.info, border: colors.info, Icon: Loader2 },
-    danger: { bg: colors.destructiveSoft, fg: colors.destructive, border: colors.destructive, Icon: XCircle },
-    info: { bg: colors.infoSoft, fg: colors.info, border: colors.info, Icon: Info },
+    progress: { bg: colors.infoSoft, fg: colors.infoText, border: colors.infoText, Icon: Loader2 },
+    danger: { bg: colors.destructiveSoft, fg: colors.destructiveText, border: colors.destructiveText, Icon: XCircle },
+    info: { bg: colors.infoSoft, fg: colors.infoText, border: colors.infoText, Icon: Info },
     neutral: { bg: colors.muted, fg: colors.mutedForeground, border: colors.border, Icon: AlertTriangle },
   }[tone];
 

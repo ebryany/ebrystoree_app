@@ -9,9 +9,10 @@ import { useTheme } from "../theme/ThemeProvider";
 /**
  * Kartu produk digital bergaya monokrom Teras / Threads:
  * - Media 1:1 di atas `colors.surface`, fallback ikon `Package` + "Produk digital"
- * - Pita status di kiri atas (`Official` / `Terlaris`) & status ketersediaan supplier
- * - Judul 2 baris -> harga tabular -> badge diskon tegas (`-X%`) + harga coret
- * - Rating & jumlah terjual nyata -> baris identitas toko dengan avatar 18px.
+ * - Maksimal dua pita di gambar: kiri atas (peringkat 1-3, Official, atau Terlaris) dan
+ *   kanan atas (persen diskon). Status stok habis berada di kanan bawah.
+ * - Judul 2 baris -> harga tabular -> harga coret
+ * - Rating & jumlah terjual nyata -> baris identitas toko dengan avatar 20px.
  */
 export const ProductCard = React.memo(function ProductCard({
   item,
@@ -27,7 +28,8 @@ export const ProductCard = React.memo(function ProductCard({
   const { colors } = useTheme();
   const pricing = priceDetails(item.price, item.discountPrice);
   const official = Boolean(item.isOfficial);
-  const topSeller = (rank != null && rank <= 3) || item.soldCount >= 10;
+  const topRank = rank != null && rank >= 1 && rank <= 3;
+  const topSeller = item.soldCount >= 10;
   const sellerName = official ? item.storeName || "Ebrystore" : item.storeName;
   const showSeller = !hideSeller && Boolean(sellerName);
   const hasStats = item.ratingAvg > 0 || item.soldCount > 0;
@@ -38,9 +40,31 @@ export const ProductCard = React.memo(function ProductCard({
       item.stockCount != null &&
       item.stockCount < 1;
 
+  // Satu pita kiri: peringkat > Official > Terlaris. Diskon selalu di kanan.
+  const leftRibbon: { label: string; bg: string; fg: string; tabular?: boolean } | null = topRank
+    ? { label: `#${rank}`, bg: colors.foreground, fg: colors.background, tabular: true }
+    : official
+      ? { label: "Official", bg: colors.primary, fg: colors.primaryForeground }
+      : topSeller
+        ? { label: "Terlaris", bg: colors.warning, fg: colors.warningForeground }
+        : null;
+
+  const a11yParts = [
+    item.name,
+    formatIDR(pricing.effectivePrice),
+    pricing.hasDiscount ? `diskon ${pricing.discountPercent} persen` : null,
+    item.ratingAvg > 0 ? `rating ${item.ratingAvg.toFixed(1)}` : null,
+    item.soldCount > 0 ? `${item.soldCount} terjual` : null,
+    showSeller ? `toko ${sellerName}` : null,
+    isSoldOut ? (isSupplier ? "belum tersedia" : "stok habis") : null,
+  ].filter(Boolean);
+
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={a11yParts.join(", ")}
+      accessibilityHint="Buka detail produk"
       style={({ pressed }) => [
         styles.card,
         {
@@ -81,29 +105,31 @@ export const ProductCard = React.memo(function ProductCard({
           </View>
         ) : null}
 
-        {rank || official || topSeller ? (
-          <View style={styles.ribbonStack}>
-            {rank ? (
-              <View style={[styles.ribbon, { backgroundColor: colors.foreground }]}>
-                <Text style={[styles.ribbonText, TYPOGRAPHY.tabular, { color: colors.background }]}>
-                  #{rank}
-                </Text>
-              </View>
-            ) : null}
-            {official ? (
-              <View style={[styles.ribbon, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.ribbonText, { color: colors.primaryForeground }]}>
-                  Official
-                </Text>
-              </View>
-            ) : null}
-            {topSeller ? (
-              <View style={[styles.ribbon, { backgroundColor: colors.warning }]}>
-                <Text style={[styles.ribbonText, { color: colors.warningForeground }]}>
-                  Terlaris
-                </Text>
-              </View>
-            ) : null}
+        {leftRibbon ? (
+          <View style={[styles.ribbonLeft, { backgroundColor: leftRibbon.bg }]}>
+            <Text
+              style={[
+                styles.ribbonText,
+                leftRibbon.tabular ? TYPOGRAPHY.tabular : null,
+                { color: leftRibbon.fg },
+              ]}
+            >
+              {leftRibbon.label}
+            </Text>
+          </View>
+        ) : null}
+
+        {pricing.hasDiscount ? (
+          <View style={[styles.ribbonRight, { backgroundColor: colors.destructive }]}>
+            <Text
+              style={[
+                styles.ribbonText,
+                TYPOGRAPHY.tabular,
+                { color: colors.destructiveForeground },
+              ]}
+            >
+              -{pricing.discountPercent}%
+            </Text>
           </View>
         ) : null}
       </View>
@@ -119,19 +145,12 @@ export const ProductCard = React.memo(function ProductCard({
           </Text>
 
           {pricing.hasDiscount ? (
-            <View style={styles.discountRow}>
-              <View style={[styles.discountPill, { backgroundColor: colors.destructive }]}>
-                <Text style={[styles.discountPillText, TYPOGRAPHY.tabular]}>
-                  -{pricing.discountPercent}%
-                </Text>
-              </View>
-              <Text
-                style={[styles.origPrice, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
-                numberOfLines={1}
-              >
-                {formatIDR(pricing.originalPrice)}
-              </Text>
-            </View>
+            <Text
+              style={[styles.origPrice, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
+              numberOfLines={1}
+            >
+              {formatIDR(pricing.originalPrice)}
+            </Text>
           ) : null}
         </View>
 
@@ -139,14 +158,14 @@ export const ProductCard = React.memo(function ProductCard({
           <View style={styles.statsRow}>
             {item.ratingAvg > 0 ? (
               <View style={styles.ratingInline}>
-                <Star size={11} color={colors.warning} fill={colors.warning} />
+                <Star size={12} color={colors.warning} fill={colors.warning} />
                 <Text style={[styles.statsText, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
                   {item.ratingAvg.toFixed(1)}
                 </Text>
               </View>
             ) : null}
             {item.ratingAvg > 0 && item.soldCount > 0 ? (
-              <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>·</Text>
+              <View style={[styles.statsDot, { backgroundColor: colors.mutedForeground }]} />
             ) : null}
             {item.soldCount > 0 ? (
               <Text style={[styles.statsText, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
@@ -163,6 +182,7 @@ export const ProductCard = React.memo(function ProductCard({
                 source={{ uri: item.storeLogoUrl }}
                 style={[styles.sellerAvatar, { borderColor: colors.border }]}
                 contentFit="cover"
+                cachePolicy="memory-disk"
               />
             ) : official ? (
               <BadgeCheck size={14} color={colors.primary} />
@@ -213,22 +233,27 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodyMedium,
     fontSize: 11,
   },
-  ribbonStack: {
+  ribbonLeft: {
     position: "absolute",
     left: 0,
     top: 8,
-    alignItems: "flex-start",
-    gap: 4,
-  },
-  ribbon: {
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderTopRightRadius: 6,
     borderBottomRightRadius: 6,
   },
+  ribbonRight: {
+    position: "absolute",
+    right: 0,
+    top: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderTopLeftRadius: 6,
+    borderBottomLeftRadius: 6,
+  },
   ribbonText: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 10,
+    fontSize: 11,
   },
   soldOutBadge: {
     position: "absolute",
@@ -249,27 +274,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   priceBlock: {
-    gap: 3,
+    gap: 2,
   },
   price: {
     fontFamily: FONTS.bodyBold,
     fontSize: 14.5,
-  },
-  discountRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 5,
-  },
-  discountPill: {
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  discountPillText: {
-    color: "#FFFFFF",
-    fontFamily: FONTS.bodyBold,
-    fontSize: 10,
   },
   origPrice: {
     fontFamily: FONTS.body,
@@ -286,6 +295,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 3,
   },
+  statsDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+  },
   statsText: {
     fontFamily: FONTS.body,
     fontSize: 11,
@@ -299,21 +313,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sellerAvatar: {
-    width: 18,
-    height: 18,
+    width: 20,
+    height: 20,
     borderRadius: RADIUS.full,
     borderWidth: 1,
   },
   sellerInitialCircle: {
-    width: 18,
-    height: 18,
+    width: 20,
+    height: 20,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
   },
   sellerInitialText: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 9.5,
+    fontSize: 11,
   },
   sellerName: {
     flex: 1,

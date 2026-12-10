@@ -6,13 +6,13 @@ import {
   Modal,
   Platform,
   Pressable,
-  Share,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
   type ViewToken,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -43,6 +43,8 @@ import {
   type TerasPostDTO,
 } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
+import { hapticMedium, hapticTick } from "../services/haptics";
+import { useAppActive, useScreenFocused } from "../services/terasUtils";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { openQuickCheckout } from "./QuickCheckoutSheet";
 import {
@@ -51,6 +53,8 @@ import {
   failActionPill,
   startActionPill,
 } from "./FeedbackHost";
+import { TerasCommentsSheet } from "./TerasCommentsSheet";
+import { TerasReportSheet, TerasShareSheet } from "./TerasPostActionSheet";
 
 function formatCompactCount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")} jt`;
@@ -104,14 +108,38 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
   item,
   borderColor,
   onExpand,
+  isVisible,
 }: {
   item: TerasPostDTO;
   borderColor: string;
   onExpand?: (post: TerasPostDTO) => void;
+  /** Kartu terlihat di layar. Kosong berarti tidak dikelola host (perilaku lama). */
+  isVisible?: boolean;
 }) {
   const [activated, setActivated] = useState(false);
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
+  const focused = useScreenFocused();
+  const appActive = useAppActive();
+
+  // FlashList mendaur ulang kartu: kiriman baru harus mulai dari poster, bukan memutar video lama.
+  const [seenId, setSeenId] = useState(item.id);
+  if (seenId !== item.id) {
+    setSeenId(item.id);
+    setActivated(false);
+    setPaused(false);
+    setMuted(false);
+  }
+
+  // Lepas dekoder video saat kartu keluar dari layar agar feed tetap ringan.
+  useEffect(() => {
+    if (isVisible === false) {
+      setActivated(false);
+      setPaused(false);
+    }
+  }, [isVisible]);
+
+  const effectivePaused = paused || !focused || !appActive;
 
   return (
     <View style={[styles.inlineWrap, { borderColor }]}>
@@ -121,7 +149,7 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
           postId={item.id}
           posterUrl={item.videoPosterUrl ?? null}
           muted={muted}
-          paused={paused}
+          paused={effectivePaused}
           onTogglePause={() => setPaused((p) => !p)}
         />
       ) : (
@@ -182,6 +210,8 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
       <View style={styles.inlineBottomRight}>
         {activated ? (
           <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
             accessibilityLabel={muted ? "Aktifkan suara video" : "Bisukan video"}
             onPress={(e) => {
               e.stopPropagation();
@@ -194,6 +224,8 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
         ) : null}
         {onExpand && item.videoUrl ? (
           <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
             accessibilityLabel="Buka Reels layar penuh"
             onPress={(e) => {
               e.stopPropagation();
@@ -303,6 +335,8 @@ interface ReelSlideItemProps {
   onEngage: (postId: string, action: "like" | "bookmark" | "repost") => void;
   onFollow?: (authorId: string) => void;
   onOpenComments: (postId: string) => void;
+  onOpenShare: (postId: string) => void;
+  onOpenReport: (postId: string) => void;
 }
 
 const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
@@ -316,6 +350,8 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
   onEngage,
   onFollow,
   onOpenComments,
+  onOpenShare,
+  onOpenReport,
 }: ReelSlideItemProps) {
   const [userPaused, setUserPaused] = useState(false);
   const [fastSpeed, setFastSpeed] = useState(false);
@@ -389,6 +425,7 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
         singleTapTimerRef.current = null;
       }
       triggerHeartBurst();
+      hapticMedium();
       if (!item.likedByMe) {
         onEngage(item.id, "like");
       }
@@ -401,18 +438,6 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
       singleTapTimerRef.current = null;
     }, 260);
   }, [item.id, item.likedByMe, onEngage, triggerHeartBurst]);
-
-  const handleShare = useCallback(async () => {
-    const url = `https://app.ebrystore.my.id/dashboard/thread/${item.id}`;
-    try {
-      await Share.share({
-        message: `${item.authorName} di Reels Teras Ebrystore: ${url}`,
-        url,
-      });
-    } catch {
-      // Pengguna membatalkan bagikan
-    }
-  }, [item.authorName, item.id]);
 
   const isMine = Boolean(currentUserId && currentUserId === item.authorId);
   const canFollow = Boolean(!isMine && !item.followedByMe && onFollow);
@@ -526,6 +551,8 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           </Pressable>
           {canFollow ? (
             <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
               accessibilityLabel={`Ikuti ${item.authorName}`}
               onPress={() => onFollow?.(item.authorId)}
               style={styles.railFollowBadge}
@@ -537,7 +564,10 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
 
         <Pressable
           accessibilityLabel="Sukai Reels"
-          onPress={() => onEngage(item.id, "like")}
+          onPress={() => {
+            hapticTick();
+            onEngage(item.id, "like");
+          }}
           style={styles.railBtn}
         >
           <Heart
@@ -590,13 +620,13 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           />
         </Pressable>
 
-        <Pressable accessibilityLabel="Bagikan" onPress={() => void handleShare()} style={styles.railBtn}>
+        <Pressable accessibilityLabel="Bagikan" onPress={() => onOpenShare(item.id)} style={styles.railBtn}>
           <Share2 size={24} color="#FFFFFF" strokeWidth={2} />
         </Pressable>
 
         <Pressable
           accessibilityLabel="Laporkan ke Moderasi"
-          onPress={() => promptReportSocialPost(item.id, currentUserId)}
+          onPress={() => onOpenReport(item.id)}
           style={styles.railBtn}
         >
           <Flag size={20} color="rgba(255,255,255,0.82)" strokeWidth={1.9} />
@@ -722,18 +752,26 @@ export interface FullScreenReelFeedProps {
   reels: TerasPostDTO[];
   containerHeight: number;
   currentUserId: string | null;
+  currentUserName?: string | null;
+  currentUserAvatarUrl?: string | null;
   initialIndex?: number;
   refreshing?: boolean;
   onRefresh?: () => void;
   onEngage: (postId: string, action: "like" | "bookmark" | "repost") => void;
   onFollow?: (authorId: string) => void;
-  onOpenComments: (postId: string) => void;
+  /**
+   * Opsional. Bila kosong, feed membuka sheet balasan sendiri (juga di dalam Modal),
+   * tanpa menutup pemutar.
+   */
+  onOpenComments?: (postId: string) => void;
 }
 
 export function FullScreenReelFeed({
   reels,
   containerHeight,
   currentUserId,
+  currentUserName,
+  currentUserAvatarUrl,
   initialIndex = 0,
   refreshing = false,
   onRefresh,
@@ -744,6 +782,15 @@ export function FullScreenReelFeed({
   const { width } = useWindowDimensions();
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [muted, setMuted] = useState(false);
+  const [commentsId, setCommentsId] = useState<string | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [shareId, setShareId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const focused = useScreenFocused();
+  const appActive = useAppActive();
+  const playbackAllowed = focused && appActive;
 
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 70 }).current;
   const onViewableItemsChanged = useRef(
@@ -757,50 +804,114 @@ export function FullScreenReelFeed({
 
   const slideHeight = Math.max(420, containerHeight);
 
+  const handleToggleMute = useCallback(() => setMuted((m) => !m), []);
+
+  const handleOpenComments = useCallback(
+    (postId: string) => {
+      if (onOpenComments) {
+        onOpenComments(postId);
+        return;
+      }
+      setCommentsId(postId);
+      setCommentsOpen(true);
+    },
+    [onOpenComments],
+  );
+  const handleOpenShare = useCallback((postId: string) => {
+    setShareId(postId);
+    setShareOpen(true);
+  }, []);
+  const handleOpenReport = useCallback((postId: string) => {
+    setReportId(postId);
+    setReportOpen(true);
+  }, []);
+  const closeComments = useCallback(() => setCommentsOpen(false), []);
+  const closeShare = useCallback(() => setShareOpen(false), []);
+  const closeReport = useCallback(() => setReportOpen(false), []);
+
   const renderSlide = useCallback(
     ({ item, index }: { item: TerasPostDTO; index: number }) => (
       <FullScreenReelSlide
         item={item}
         width={width}
         height={slideHeight}
-        isActive={index === activeIndex}
+        isActive={index === activeIndex && playbackAllowed}
         muted={muted}
         currentUserId={currentUserId}
-        onToggleMute={() => setMuted((m) => !m)}
+        onToggleMute={handleToggleMute}
         onEngage={onEngage}
         onFollow={onFollow}
-        onOpenComments={onOpenComments}
+        onOpenComments={handleOpenComments}
+        onOpenShare={handleOpenShare}
+        onOpenReport={handleOpenReport}
       />
     ),
-    [width, slideHeight, activeIndex, muted, currentUserId, onEngage, onFollow, onOpenComments],
+    [
+      width,
+      slideHeight,
+      activeIndex,
+      playbackAllowed,
+      muted,
+      currentUserId,
+      handleToggleMute,
+      onEngage,
+      onFollow,
+      handleOpenComments,
+      handleOpenShare,
+      handleOpenReport,
+    ],
   );
 
+  const commentsPost = commentsId ? (reels.find((r) => r.id === commentsId) ?? null) : null;
+  const sharePost = shareId ? (reels.find((r) => r.id === shareId) ?? null) : null;
+
   return (
-    <FlatList
-      data={reels}
-      keyExtractor={(item) => item.id}
-      renderItem={renderSlide}
-      pagingEnabled
-      snapToInterval={slideHeight}
-      snapToAlignment="start"
-      decelerationRate="fast"
-      showsVerticalScrollIndicator={false}
-      onViewableItemsChanged={onViewableItemsChanged}
-      viewabilityConfig={viewabilityConfig}
-      initialScrollIndex={initialIndex > 0 && initialIndex < reels.length ? initialIndex : undefined}
-      getItemLayout={(_, index) => ({
-        length: slideHeight,
-        offset: slideHeight * index,
-        index,
-      })}
-      windowSize={3}
-      initialNumToRender={1}
-      maxToRenderPerBatch={2}
-      removeClippedSubviews={Platform.OS === "android"}
-      refreshing={refreshing}
-      onRefresh={onRefresh}
-      style={{ flex: 1, backgroundColor: "#000000" }}
-    />
+    <>
+      <FlatList
+        data={reels}
+        keyExtractor={(item) => item.id}
+        renderItem={renderSlide}
+        extraData={activeIndex}
+        pagingEnabled
+        decelerationRate="fast"
+        showsVerticalScrollIndicator={false}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={viewabilityConfig}
+        initialScrollIndex={initialIndex > 0 && initialIndex < reels.length ? initialIndex : undefined}
+        getItemLayout={(_, index) => ({
+          length: slideHeight,
+          offset: slideHeight * index,
+          index,
+        })}
+        windowSize={3}
+        initialNumToRender={1}
+        maxToRenderPerBatch={2}
+        removeClippedSubviews={Platform.OS === "android"}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        style={styles.feedList}
+      />
+      <TerasCommentsSheet
+        visible={commentsOpen}
+        post={commentsPost}
+        currentUserId={currentUserId}
+        currentUserName={currentUserName}
+        currentUserAvatarUrl={currentUserAvatarUrl}
+        onClose={closeComments}
+      />
+      <TerasShareSheet
+        visible={shareOpen}
+        post={sharePost}
+        onClose={closeShare}
+        onEngage={currentUserId ? onEngage : undefined}
+      />
+      <TerasReportSheet
+        visible={reportOpen}
+        postId={reportId}
+        currentUserId={currentUserId}
+        onClose={closeReport}
+      />
+    </>
   );
 }
 
@@ -810,6 +921,8 @@ export function ReelsViewerModal({
   reels,
   initialPostId,
   currentUserId,
+  currentUserName,
+  currentUserAvatarUrl,
   onClose,
   onEngage,
   onFollow,
@@ -818,11 +931,14 @@ export function ReelsViewerModal({
   reels: TerasPostDTO[];
   initialPostId: string | null;
   currentUserId: string | null;
+  currentUserName?: string | null;
+  currentUserAvatarUrl?: string | null;
   onClose: () => void;
   onEngage: (postId: string, action: "like" | "bookmark" | "repost") => void;
   onFollow?: (authorId: string) => void;
 }) {
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const initialIdx = initialPostId
     ? Math.max(0, reels.findIndex((r) => r.id === initialPostId))
     : 0;
@@ -837,24 +953,27 @@ export function ReelsViewerModal({
           containerHeight={height}
           initialIndex={initialIdx}
           currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          currentUserAvatarUrl={currentUserAvatarUrl}
           onEngage={onEngage}
           onFollow={onFollow}
-          onOpenComments={(pid) => {
-            onClose();
-            router.push(`/thread/${pid}`);
-          }}
         />
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Tutup pemutar Reels"
-          onPress={onClose}
-          style={styles.modalCloseBtn}
+          onPress={() => {
+            hapticTick();
+            onClose();
+          }}
+          style={[styles.modalCloseBtn, { top: insets.top + 8 }]}
         >
-          <X size={21} color="#FFFFFF" />
+          <X size={22} color="#FFFFFF" />
         </Pressable>
       </View>
     </Modal>
   );
 }
+
 
 const styles = StyleSheet.create({
   inlineWrap: {
@@ -1128,17 +1247,20 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodyBold,
     fontSize: 11.5,
   },
+  feedList: {
+    flex: 1,
+    backgroundColor: "#000000",
+  },
   modalRoot: {
     flex: 1,
     backgroundColor: "#000000",
   },
   modalCloseBtn: {
     position: "absolute",
-    top: 48,
     left: 14,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(0,0,0,0.58)",
     alignItems: "center",
     justifyContent: "center",

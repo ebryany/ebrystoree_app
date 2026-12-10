@@ -12,6 +12,7 @@ import {
   UserRound,
 } from "lucide-react-native";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
+import { hapticTick } from "../services/haptics";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { useCartStore } from "../store/cartStore";
@@ -108,21 +109,26 @@ export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) 
             accessibilityRole="tab"
             accessibilityLabel={it.label}
             accessibilityState={{ selected: isActive }}
-            onPress={() => router.push(it.href as never)}
-            style={styles.item}
+            onPress={() => {
+              if (isActive) return;
+              hapticTick();
+              router.navigate(it.href as never);
+            }}
+            style={({ pressed }) => [styles.item, pressed && styles.pressedSlot]}
           >
             <View>
               {it.renderIcon(fg, isActive)}
               {it.badge > 0 ? (
                 <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
-                  <Text style={[styles.badgeText, TYPOGRAPHY.tabular]}>
+                  <Text
+                    style={[styles.badgeText, TYPOGRAPHY.tabular, { color: colors.destructiveForeground }]}
+                  >
                     {it.badge > 9 ? "9+" : it.badge}
                   </Text>
                 </View>
               ) : null}
             </View>
             <Text
-              allowFontScaling={false}
               style={[
                 styles.label,
                 {
@@ -172,9 +178,14 @@ export function ThreadsMobileDockStandalone({
       ]}
     >
       <Pressable
+        accessibilityRole="tab"
         accessibilityLabel="Teras"
-        onPress={() => router.navigate("/(buyer)/teras")}
-        style={styles.terasSlot}
+        accessibilityState={{ selected: active === "teras" }}
+        onPress={() => {
+          hapticTick();
+          router.navigate("/(buyer)/teras");
+        }}
+        style={({ pressed }) => [styles.terasSlot, pressed && styles.pressedSlot]}
       >
         <DockHomeIcon
           active={active === "teras"}
@@ -184,27 +195,45 @@ export function ThreadsMobileDockStandalone({
       </Pressable>
 
       <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Cari"
-        onPress={() => router.push("/modals/omni-search")}
-        style={styles.terasSlot}
+        onPress={() => {
+          hapticTick();
+          router.push("/modals/omni-search");
+        }}
+        style={({ pressed }) => [styles.terasSlot, pressed && styles.pressedSlot]}
       >
         <Search size={22} color={monoMuted} strokeWidth={1.95} />
       </Pressable>
 
       <View style={styles.terasSlot}>
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Buat utas baru"
-          onPress={() => router.push(userId ? "/modals/compose-thread" : "/(auth)/login")}
-          style={[styles.composePill, { backgroundColor: colors.terasComposeBg }]}
+          hitSlop={4}
+          onPress={() => {
+            hapticTick();
+            router.push(userId ? "/modals/compose-thread" : "/(auth)/login");
+          }}
+          style={({ pressed }) => [
+            styles.composePill,
+            { backgroundColor: colors.terasComposeBg },
+            pressed && styles.pressedSlot,
+          ]}
         >
           <Plus size={21} color={monoFg} strokeWidth={2.2} />
         </Pressable>
       </View>
 
       <Pressable
+        accessibilityRole="tab"
         accessibilityLabel="Chat toko"
-        onPress={() => router.navigate("/(buyer)/chat")}
-        style={styles.terasSlot}
+        accessibilityState={{ selected: active === "chat" }}
+        onPress={() => {
+          hapticTick();
+          router.navigate("/(buyer)/chat");
+        }}
+        style={({ pressed }) => [styles.terasSlot, pressed && styles.pressedSlot]}
       >
         <View>
           <DockChatIcon
@@ -214,7 +243,7 @@ export function ThreadsMobileDockStandalone({
           />
           {unreadChats > 0 ? (
             <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
-              <Text style={[styles.badgeText, TYPOGRAPHY.tabular]}>
+              <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: colors.destructiveForeground }]}>
                 {unreadChats > 9 ? "9+" : unreadChats}
               </Text>
             </View>
@@ -223,9 +252,14 @@ export function ThreadsMobileDockStandalone({
       </Pressable>
 
       <Pressable
+        accessibilityRole="tab"
         accessibilityLabel="Profil"
-        onPress={() => router.navigate("/(buyer)/account")}
-        style={styles.terasSlot}
+        accessibilityState={{ selected: active === "account" }}
+        onPress={() => {
+          hapticTick();
+          router.navigate("/(buyer)/account");
+        }}
+        style={({ pressed }) => [styles.terasSlot, pressed && styles.pressedSlot]}
       >
         <View>
           <DockProfileIcon
@@ -279,9 +313,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: "#FFFFFF",
     fontFamily: FONTS.bodyBold,
     fontSize: 9.5,
+  },
+  pressedSlot: {
+    transform: [{ scale: 0.92 }],
   },
   terasDock: {
     minHeight: 52,
@@ -298,7 +334,7 @@ const styles = StyleSheet.create({
   },
   composePill: {
     width: 48,
-    height: 36,
+    height: 44,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",

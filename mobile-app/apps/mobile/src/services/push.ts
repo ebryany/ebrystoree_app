@@ -4,11 +4,18 @@ import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { resolveMobileDeepLink } from "@ebrystore/shared";
+import {
+  resolveMobileDeepLink,
+  resolveNotificationFallbackRoute,
+  type NotificationCategoryDTO,
+  type NotificationSeverityDTO,
+} from "@ebrystore/shared";
 import { apiRequest } from "./api";
-import { playAppSound } from "./sounds";
+import { markNotificationAlertPlayed, playNotificationCategoryCue } from "./sounds";
 
 const PUSH_TOKEN_KEY = "ebrystore_active_push_token";
+const CHANNEL_REV_KEY = "ebrystore_push_channels_rev";
+const CHANNEL_REV = "3";
 let activePushToken: string | null = null;
 let handlerConfigured = false;
 
@@ -19,7 +26,8 @@ function ensureForegroundHandler() {
     handleNotification: async () => ({
       shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: true,
+      // Suara diputar sekali lewat dedup (Realtime/received listener), bukan oleh sistem.
+      shouldPlaySound: false,
       shouldSetBadge: true,
     }),
   });
@@ -41,29 +49,117 @@ async function ensureAndroidChannels() {
     legacyChannelIds.map((id) => Notifications.deleteNotificationChannelAsync(id).catch(() => {})),
   );
 
-  const channels: Array<{ id: string; name: string }> = [
-    { id: "ebry_general_v2", name: "Notifikasi Umum Teras Sosial" },
-    { id: "ebry_social_v2", name: "Aktivitas Sosial Teras & Reels" },
-    { id: "ebry_order_v2", name: "Pesanan & Pengiriman" },
-    { id: "ebry_payment_v2", name: "Pembayaran QRIS & Transfer" },
-    { id: "ebry_credit_v2", name: "Top-Up & Saldo MyPay" },
-    { id: "ebry_chat_v2", name: "Chat & Diskusi Toko" },
-    { id: "ebry_store_v2", name: "Aktivitas Toko Seller" },
-    { id: "default_v2", name: "Notifikasi Teras Sosial" },
+  // ID `_v2` harus tetap sama agar cocok dengan worker push di server.
+  const channels: Array<{
+    id: string;
+    name: string;
+    description: string;
+    sound: string;
+    importance: Notifications.AndroidImportance;
+    lightColor: string;
+  }> = [
+    {
+      id: "ebry_general_v2",
+      name: "Umum",
+      description: "Pengumuman dan info akun yang tidak masuk kategori lain.",
+      sound: "ebry_notif.wav",
+      importance: Notifications.AndroidImportance.DEFAULT,
+      lightColor: "#0F5156",
+    },
+    {
+      id: "ebry_social_v2",
+      name: "Teras Sosial",
+      description: "Suka, balasan, pengikut baru, dan sebutan di utas Anda.",
+      sound: "ebry_tick.wav",
+      importance: Notifications.AndroidImportance.DEFAULT,
+      lightColor: "#E11D48",
+    },
+    {
+      id: "ebry_order_v2",
+      name: "Pesanan",
+      description: "Status pesanan produk digital dan jasa, termasuk pengiriman.",
+      sound: "ebry_success.wav",
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: "#0F5156",
+    },
+    {
+      id: "ebry_payment_v2",
+      name: "Pembayaran",
+      description: "Tagihan QRIS, bukti transfer, dan refund.",
+      sound: "ebry_success.wav",
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: "#059669",
+    },
+    {
+      id: "ebry_credit_v2",
+      name: "Saldo",
+      description: "Top up, mutasi saldo, dan penarikan dana.",
+      sound: "ebry_success.wav",
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: "#059669",
+    },
+    {
+      id: "ebry_chat_v2",
+      name: "Chat",
+      description: "Pesan baru dari pembeli, penjual, dan diskusi pesanan khusus.",
+      sound: "ebry_notif.wav",
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: "#0284C7",
+    },
+    {
+      id: "ebry_store_v2",
+      name: "Toko",
+      description: "Status pengajuan toko dan aktivitas toko Anda.",
+      sound: "ebry_notif.wav",
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: "#4F46E5",
+    },
+    {
+      id: "default_v2",
+      name: "Notifikasi lainnya",
+      description: "Pemberitahuan yang tidak punya kategori khusus.",
+      sound: "ebry_notif.wav",
+      importance: Notifications.AndroidImportance.DEFAULT,
+      lightColor: "#0F5156",
+    },
   ];
+
+  // Android tidak mengubah suara/importance kanal yang sudah ada, jadi kanal `_v2`
+  // dihapus lalu dibuat ulang satu kali per revisi konfigurasi (bukan tiap peluncuran,
+  // supaya pengaturan kanal buatan pengguna tidak terhapus berulang).
+  let recreate = true;
+  try {
+    recreate = (await SecureStore.getItemAsync(CHANNEL_REV_KEY)) !== CHANNEL_REV;
+  } catch {
+    recreate = true;
+  }
+  if (recreate) {
+    await Promise.all(
+      channels.map((ch) => Notifications.deleteNotificationChannelAsync(ch.id).catch(() => {})),
+    );
+  }
 
   await Promise.all(
     channels.map((ch) =>
       Notifications.setNotificationChannelAsync(ch.id, {
         name: ch.name,
-        importance: Notifications.AndroidImportance.HIGH,
-        sound: "ebry_notif.wav",
+        description: ch.description,
+        importance: ch.importance,
+        sound: ch.sound,
         enableVibrate: false,
         vibrationPattern: [],
-        lightColor: "#1877F2",
+        lightColor: ch.lightColor,
       }),
     ),
   );
+
+  if (recreate) {
+    try {
+      await SecureStore.setItemAsync(CHANNEL_REV_KEY, CHANNEL_REV);
+    } catch {
+      // Gagal menyimpan revisi hanya berarti kanal dibuat ulang lagi pada peluncuran berikutnya.
+    }
+  }
 }
 
 /**
@@ -155,17 +251,21 @@ function extractValidatedRoute(response: Notifications.NotificationResponse | nu
 
   const relatedType = typeof rawData.relatedType === "string" ? rawData.relatedType : "";
   const relatedId = typeof rawData.relatedId === "string" ? rawData.relatedId.trim() : "";
-  if (relatedType === "order" && relatedId) {
-    return resolveMobileDeepLink(`/dashboard/pesanan/${relatedId}`);
-  }
-  if (relatedType === "service_order" && relatedId) {
-    return resolveMobileDeepLink(`/dashboard/jasa/${relatedId}`);
-  }
   if (relatedType === "topup" || relatedType === "credit") {
     return resolveMobileDeepLink("/dashboard/saldo");
   }
 
-  return null;
+  return resolveNotificationFallbackRoute({
+    type: typeof rawData.type === "string" ? rawData.type : kind,
+    relatedType,
+    relatedId,
+    actionUrl: candidate,
+    metadata: {
+      ...(typeof rawData.recipientRole === "string" ? { recipient_role: rawData.recipientRole } : {}),
+      ...(typeof rawData.orderId === "string" ? { order_id: rawData.orderId } : {}),
+      ...(typeof rawData.slug === "string" ? { slug: rawData.slug } : {}),
+    },
+  });
 }
 
 /**
@@ -200,8 +300,19 @@ export function usePushNotifications(userId: string | null | undefined) {
 
     void Notifications.getLastNotificationResponseAsync().then(handleResponse);
 
-    const receivedSub = Notifications.addNotificationReceivedListener(() => {
-      playAppSound("notification");
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      const data = notification.request.content.data as Record<string, unknown> | undefined;
+      const idRaw = data?.notificationId ?? data?.notification_id ?? data?.id;
+      const alertId = typeof idRaw === "string" ? idRaw.trim() : "";
+      // Tanpa ID notifikasi, suara diserahkan ke Realtime agar tidak berbunyi ganda.
+      if (alertId && markNotificationAlertPlayed(alertId)) {
+        const categoryRaw = typeof data?.category === "string" ? data.category : null;
+        const severityRaw = typeof data?.severity === "string" ? data.severity : null;
+        playNotificationCategoryCue(
+          categoryRaw as NotificationCategoryDTO | null,
+          severityRaw as NotificationSeverityDTO | null,
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     });

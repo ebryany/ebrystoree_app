@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ManualPaymentAccountDTO, TopupMethodDTO } from "@ebrystore/shared";
 import { decryptSettingSecret } from "./crypto.js";
+import { triggerDigiflazzFulfillmentForOrder } from "./digiflazz.js";
 
 const PRIVATE_HOST_RE =
   /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|::1|\[::1\]|172\.(1[6-9]|2\d|3[01])\.)/i;
@@ -999,6 +1000,9 @@ export async function runPostSettlementHooks(
       .eq("related_id", orderId)
       .in("type", ["order.created", "academic.order_created"])
       .is("read_at", null);
+
+    // Picu fulfillment TerasPPOB Digiflazz segera saat order PPOB lunas (skip aman bila non-PPOB)
+    await triggerDigiflazzFulfillmentForOrder(admin, orderId);
   } catch {
     // Non-fatal post-settlement cleanup
   }

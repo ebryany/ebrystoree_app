@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +24,7 @@ import {
   ReceiptText,
   Settings,
   ShoppingBag,
+  Smartphone,
   Store,
   Sun,
   UserRound,
@@ -43,6 +43,8 @@ import { SocialMenuIcon, TerasWordmark } from "./BrandMarks";
 import { TerasUtilityStrip } from "./TerasUtilityStrip";
 import { openTopupSheet } from "./TopupBottomSheet";
 import { appAlert } from "./FeedbackHost";
+import { SideDrawer } from "./SideDrawer";
+import { hapticTick } from "../services/haptics";
 
 /**
  * Header Teras bergaya Meta Threads (52px bersih, logo Teras di tengah,
@@ -86,6 +88,22 @@ export function TerasHeaderAndDrawer({
       bootstrap?.store?.status === "active",
   );
   const hasActiveStore = bootstrap?.store?.status === "active";
+  const storeStatus = bootstrap?.store?.status ?? null;
+  const storeMenuLabel =
+    storeStatus === "active"
+      ? "Kelola Toko"
+      : storeStatus === "pending"
+        ? "Toko: Menunggu verifikasi"
+        : storeStatus === "rejected"
+          ? "Perbaiki pengajuan toko"
+          : storeStatus === "suspended"
+            ? "Toko ditangguhkan"
+            : "Buka Toko";
+
+  function openDrawer() {
+    hapticTick();
+    setDrawerOpen(true);
+  }
 
   function go(href: string) {
     setDrawerOpen(false);
@@ -126,7 +144,8 @@ export function TerasHeaderAndDrawer({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Buka menu Teras Sosial"
-            onPress={() => setDrawerOpen(true)}
+            onPress={openDrawer}
+            hitSlop={2}
             style={styles.slotBtn}
           >
             <SocialMenuIcon size={21} color={monoFg} />
@@ -174,7 +193,7 @@ export function TerasHeaderAndDrawer({
                 <Bell size={20} color={monoFg} strokeWidth={1.9} />
                 {unreadNotif > 0 ? (
                   <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
-                    <Text style={[styles.badgeText, TYPOGRAPHY.tabular]}>
+                    <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: colors.destructiveForeground }]}>
                       {unreadNotif > 9 ? "9+" : unreadNotif}
                     </Text>
                   </View>
@@ -198,7 +217,6 @@ export function TerasHeaderAndDrawer({
               ]}
             >
               <Text
-                allowFontScaling={false}
                 numberOfLines={1}
                 style={[styles.loginPillText, { color: monoFg }]}
               >
@@ -209,23 +227,9 @@ export function TerasHeaderAndDrawer({
         </View>
       </View>
 
-      {/* Left-hand Teras Social Drawer */}
-      <Modal
-        visible={drawerOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDrawerOpen(false)}
-      >
-        <View style={styles.backdrop}>
-          <View
-            style={[
-              styles.drawerSheet,
-              {
-                backgroundColor: colors.terasCanvas,
-                borderRightColor: monoBorder,
-              },
-            ]}
-          >
+      {/* Left-hand Teras Social Drawer: meluncur dari kiri, tutup dengan geser kiri */}
+      <SideDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} side="left">
+        <View style={styles.drawerInner}>
             <ScrollView contentContainerStyle={styles.drawerScroll} showsVerticalScrollIndicator={false}>
               {/* Header Identitas Sosial */}
               <View style={styles.identitySection}>
@@ -251,6 +255,7 @@ export function TerasHeaderAndDrawer({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Tutup menu Teras"
+                    hitSlop={6}
                     onPress={() => setDrawerOpen(false)}
                     style={[styles.closeBtn, { backgroundColor: surfaceBg }]}
                   >
@@ -390,7 +395,7 @@ export function TerasHeaderAndDrawer({
                 />
                 <SocialMenuItem
                   icon={<Store size={19} color={monoFg} strokeWidth={1.9} />}
-                  label={hasActiveStore ? "Kelola Toko" : "Buka Toko"}
+                  label={storeMenuLabel}
                   fg={monoFg}
                   hoverBg={surfaceBg}
                   onPress={() => go(hasActiveStore ? "/(seller)" : "/onboarding-store")}
@@ -413,6 +418,13 @@ export function TerasHeaderAndDrawer({
                   fg={monoFg}
                   hoverBg={surfaceBg}
                   onPress={() => go("/home")}
+                />
+                <SocialMenuItem
+                  icon={<Smartphone size={19} color={colors.brandInk} strokeWidth={2} />}
+                  label="TerasPPOB"
+                  fg={monoFg}
+                  hoverBg={surfaceBg}
+                  onPress={() => go("/terasppob")}
                 />
                 <SocialMenuItem
                   icon={<Package size={19} color={monoFg} strokeWidth={1.9} />}
@@ -460,7 +472,10 @@ export function TerasHeaderAndDrawer({
                   return (
                     <Pressable
                       key={opt.key}
-                      onPress={() => setPreference(opt.key)}
+                      onPress={() => {
+                        hapticTick();
+                        setPreference(opt.key);
+                      }}
                       style={[
                         styles.themeOpt,
                         active && { backgroundColor: colors.primary },
@@ -488,22 +503,16 @@ export function TerasHeaderAndDrawer({
               {userId ? (
                 <Pressable
                   accessibilityLabel="Keluar akun"
+                  hitSlop={4}
                   onPress={handleLogout}
                   style={[styles.logoutIconBtn, { backgroundColor: surfaceBg }]}
                 >
-                  <LogOut size={16} color={colors.destructive} />
+                  <LogOut size={16} color={colors.destructiveText} />
                 </Pressable>
               ) : null}
             </View>
-          </View>
-
-          <Pressable
-            accessibilityLabel="Tutup menu Teras"
-            onPress={() => setDrawerOpen(false)}
-            style={{ flex: 1 }}
-          />
         </View>
-      </Modal>
+      </SideDrawer>
     </>
   );
 }
@@ -570,15 +579,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   slotBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
   },
   miniWalletPill: {
-    height: 30,
-    paddingHorizontal: 9,
+    minHeight: 44,
+    paddingHorizontal: 11,
     borderRadius: RADIUS.full,
     borderWidth: 1,
     flexDirection: "row",
@@ -603,7 +612,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: "#FFFFFF",
     fontFamily: FONTS.bodyBold,
     fontSize: 9.5,
   },
@@ -621,16 +629,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     includeFontPadding: false,
   },
-  backdrop: {
+  drawerInner: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.52)",
-    flexDirection: "row",
-  },
-  drawerSheet: {
-    width: "84%",
-    maxWidth: 328,
-    height: "100%",
-    borderRightWidth: StyleSheet.hairlineWidth,
   },
   drawerScroll: {
     paddingBottom: 24,
@@ -661,8 +661,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   closeBtn: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
@@ -751,7 +751,7 @@ const styles = StyleSheet.create({
   },
   themeTrack: {
     flex: 1,
-    height: 36,
+    height: 44,
     borderRadius: RADIUS.full,
     borderWidth: 1,
     padding: 3,
@@ -772,8 +772,8 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
   },
   logoutIconBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",

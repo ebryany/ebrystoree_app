@@ -551,3 +551,25 @@ export const mobileGoogleDiagnosticSchema = z
     platform: z.enum(["android", "ios", "web"]).default("android"),
   })
   .strict();
+
+/* --------------------- TerasPPOB (Pulsa, Data, Token PLN, E-Wallet, Game) --------------------- */
+
+export const inquirePlnMobileSchema = z
+  .object({
+    customerNo: z
+      .string()
+      .trim()
+      .regex(/^[0-9]{11,13}$/, "Nomor meter / ID pelanggan PLN harus 11 sampai 13 digit angka."),
+  })
+  .strict();
+
+export const createPpobOrderMobileSchema = z
+  .object({
+    buyerSkuCode: z.string().trim().min(1, "Pilih produk PPOB terlebih dahulu.").max(80),
+    customerNo: z.string().trim().min(5, "Nomor tujuan minimal 5 karakter.").max(64),
+    categoryHint: z.string().trim().max(60).optional(),
+    customerLabel: z.string().trim().max(120).optional(),
+    idempotencyKey: z.string().trim().min(8).max(64),
+    payWithCredit: z.boolean().optional(),
+  })
+  .strict();

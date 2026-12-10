@@ -21,6 +21,7 @@ import { decryptSettingSecret } from "../lib/crypto.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import { resolveSupplierAvailability } from "../lib/supplier-stock.js";
+import { loadBuyerPpobJob } from "../lib/digiflazz.js";
 import {
   cancelActiveGatewayQr,
   DIGITALPEDIA_MIN_AMOUNT,
@@ -666,7 +667,7 @@ export function orderRoutes() {
       ),
     );
 
-    const [prodMetaRes, svcMetaRes, supplierProgRes] = await Promise.all([
+    const [prodMetaRes, svcMetaRes, supplierProgRes, ppobJob] = await Promise.all([
       productIds.length > 0
         ? reader
             .from("digital_products")
@@ -682,6 +683,9 @@ export function orderRoutes() {
       rawOrder.paid_at && rawOrder.order_type === "digital_product"
         ? sb.rpc("lhie_order_progress", { _order_id: id })
         : Promise.resolve({ data: null }),
+      rawOrder.order_type === "digital_product"
+        ? loadBuyerPpobJob(admin, id, userId)
+        : Promise.resolve(null),
     ]);
 
     const prodMap = new Map<string, any>(
@@ -762,6 +766,7 @@ export function orderRoutes() {
       refunds: refundsRes.data ?? [],
       store: storeInfo,
       supplierProgress: (supplierProgRes as any)?.data ?? null,
+      ppobJob,
       manualAccount,
       availableMethods: {
         qris: Boolean(dpCfg?.enabled || spCfg?.enabled),

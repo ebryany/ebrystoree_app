@@ -130,6 +130,16 @@ export default function ThreadsProfileScreen() {
   const followersCount = prof?.followersCount ?? bootstrap?.social?.followersCount ?? 0;
   const followingCount = prof?.followingCount ?? bootstrap?.social?.followingCount ?? 0;
   const hasActiveStore = bootstrap?.store?.status === "active";
+  const storeStatus = bootstrap?.store?.status ?? null;
+  const storeLinkLabel = hasActiveStore
+    ? `Dashboard ${bootstrap?.store?.name ?? "Toko"}`
+    : storeStatus === "pending"
+      ? "Toko: Menunggu verifikasi"
+      : storeStatus === "rejected"
+        ? "Perbaiki pengajuan toko"
+        : storeStatus === "suspended"
+          ? "Toko ditangguhkan"
+          : "Buka Toko Seller";
 
   const activePosts: TerasPostDTO[] =
     tab === "threads"
@@ -283,7 +293,7 @@ export default function ThreadsProfileScreen() {
               >
                 <Store size={14} color={colors.primary} />
                 <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary }}>
-                  {hasActiveStore ? `Dashboard ${bootstrap?.store?.name}` : "Buka Toko Seller"}
+                  {storeLinkLabel}
                 </Text>
                 <ArrowUpRight size={13} color={colors.primary} />
               </Pressable>
@@ -347,9 +357,11 @@ export default function ThreadsProfileScreen() {
                 description={
                   hasActiveStore
                     ? "Tambahkan produk digital atau layanan jasa agar tampil di tab Etalase profil Anda."
-                    : "Buka toko gratis untuk menjual produk digital dan jasa ber-escrow langsung dari profil Teras Sosial."
+                    : storeStatus
+                      ? "Etalase tampil di profil setelah toko Anda aktif. Cek status pengajuan toko untuk langkah berikutnya."
+                      : "Buka toko gratis untuk menjual produk digital dan jasa ber-escrow langsung dari profil Teras Sosial."
                 }
-                actionLabel={hasActiveStore ? "Kelola Katalog Toko" : "Buka Toko Seller"}
+                actionLabel={hasActiveStore ? "Kelola Katalog Toko" : storeLinkLabel}
                 onAction={() =>
                   router.push(hasActiveStore ? "/(seller)/catalog" : "/onboarding-store")
                 }
