@@ -2,7 +2,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptSecret, encryptionReady } from "./crypto.server";
 import { DIGIFLAZZ_WEBHOOK_PUBLIC_PATH, classifyDigiflazzRc, getPriceListCooldownRemainingSeconds, isWithinDigiflazzStatusWindow } from "./digiflazz";
-import { getPublicWebsiteHref } from "./portal-domains";
+import { PORTAL_HOSTS } from "./portal-domains";
 import {
   createDigiflazzClient,
   DigiflazzApiError,
@@ -325,6 +325,12 @@ export async function processDigiflazzWebhook(params: {
   }
 
   if (applyErr) {
+    console.error("[digiflazz-webhook] apply_provider_update failed:", {
+      refId: tx.ref_id,
+      outcome,
+      code: applyErr.code,
+      message: applyErr.message,
+    });
     return { httpStatus: 503 as const, body: { ok: false, error: "processing failed" } };
   }
 
@@ -392,7 +398,7 @@ export async function triggerDigiflazzFulfillmentForOrder(target: {
   }
 
   const job = claimed.data;
-  const cbUrl = getPublicWebsiteHref(DIGIFLAZZ_WEBHOOK_PUBLIC_PATH);
+  const cbUrl = `https://${PORTAL_HOSTS.app}${DIGIFLAZZ_WEBHOOK_PUBLIC_PATH}`;
 
   try {
     const tx = await conn.client.createPrepaidTransaction({
@@ -404,23 +410,35 @@ export async function triggerDigiflazzFulfillmentForOrder(target: {
     });
 
     const outcome = classifyDigiflazzRc(tx.rc, tx.status);
-    const { data: applied } = await adminDb().rpc("digiflazz_apply_provider_update", {
-      _ref_id: job.ref_id,
-      _outcome: outcome,
-      _provider_status: tx.status || null,
-      _provider_rc: tx.rc || null,
-      _provider_message: tx.message || null,
-      _provider_sn: tx.sn || null,
-      _actual_cost_idr: typeof tx.price === "number" ? Math.round(tx.price) : null,
-      _buyer_last_saldo:
-        typeof tx.buyer_last_saldo === "number" ? Math.round(tx.buyer_last_saldo) : null,
-      _source: "dispatch",
-    });
+    const { data: applied, error: applyErr } = await adminDb().rpc(
+      "digiflazz_apply_provider_update",
+      {
+        _ref_id: job.ref_id,
+        _outcome: outcome,
+        _provider_status: tx.status || null,
+        _provider_rc: tx.rc || null,
+        _provider_message: tx.message || null,
+        _provider_sn: tx.sn || null,
+        _actual_cost_idr: typeof tx.price === "number" ? Math.round(tx.price) : null,
+        _buyer_last_saldo:
+          typeof tx.buyer_last_saldo === "number" ? Math.round(tx.buyer_last_saldo) : null,
+        _source: "dispatch",
+      },
+    );
+    if (applyErr) {
+      console.error("[digiflazz-dispatch] apply_provider_update failed:", {
+        refId: job.ref_id,
+        outcome,
+        code: applyErr.code,
+        message: applyErr.message,
+      });
+    }
 
     return {
       status: "dispatched" as const,
       outcome,
       state: (applied as { state?: string } | null)?.state ?? outcome,
+      dbError: Boolean(applyErr),
     };
   } catch (err) {
     // Error jaringan / timeout saat dispatch: JANGAN auto-refund!
@@ -465,6 +483,7 @@ export async function runDigiflazzReconcileTick(limit = 10) {
   let succeeded = 0;
   let refunded = 0;
   let review = 0;
+  let dbErrors = 0;
 
   for (const job of parsed.data.items) {
     // Double-check hard-guard 85 hari di sisi Node (defense-in-depth bersama SQL)
@@ -484,18 +503,31 @@ export async function runDigiflazzReconcileTick(limit = 10) {
       });
       checked += 1;
       const outcome = classifyDigiflazzRc(tx.rc, tx.status);
-      const { data: applied } = await adminDb().rpc("digiflazz_apply_provider_update", {
-        _ref_id: job.ref_id,
-        _outcome: outcome,
-        _provider_status: tx.status || null,
-        _provider_rc: tx.rc || null,
-        _provider_message: tx.message || null,
-        _provider_sn: tx.sn || null,
-        _actual_cost_idr: typeof tx.price === "number" ? Math.round(tx.price) : null,
-        _buyer_last_saldo:
-          typeof tx.buyer_last_saldo === "number" ? Math.round(tx.buyer_last_saldo) : null,
-        _source: "poll",
-      });
+      const { data: applied, error: applyErr } = await adminDb().rpc(
+        "digiflazz_apply_provider_update",
+        {
+          _ref_id: job.ref_id,
+          _outcome: outcome,
+          _provider_status: tx.status || null,
+          _provider_rc: tx.rc || null,
+          _provider_message: tx.message || null,
+          _provider_sn: tx.sn || null,
+          _actual_cost_idr: typeof tx.price === "number" ? Math.round(tx.price) : null,
+          _buyer_last_saldo:
+            typeof tx.buyer_last_saldo === "number" ? Math.round(tx.buyer_last_saldo) : null,
+          _source: "poll",
+        },
+      );
+      if (applyErr) {
+        dbErrors += 1;
+        console.error("[digiflazz-reconcile] apply_provider_update failed:", {
+          refId: job.ref_id,
+          outcome,
+          code: applyErr.code,
+          message: applyErr.message,
+        });
+        continue;
+      }
       const finalState = (applied as { state?: string; transitioned_to_succeeded?: boolean } | null)?.state;
       if (finalState === "succeeded") {
         succeeded += 1;
@@ -521,6 +553,7 @@ export async function runDigiflazzReconcileTick(limit = 10) {
     succeeded,
     refunded,
     review,
+    dbErrors,
     escalatedOverdue: parsed.data.escalated_overdue,
   };
 }

@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### Perbaikan Penyelesaian SN & Webhook Digiflazz serta Masthead Anti-Slop `/terasppob`
+
+- **Perbaikan SQL Constraint `digital_order_receipts_check` & Penyelesaian Order ([20261210170000_digiflazz_fix_receipt_accepted_by_and_completion.sql](supabase/migrations/20261210170000_digiflazz_fix_receipt_accepted_by_and_completion.sql))**:
+  - Memperbaiki `public.digiflazz_apply_provider_update` agar meng-upsert `public.digital_order_receipts` dengan `accepted_by = o.user_id` **sebelum** menandai `orders.status = 'completed'`, mencegah rollback `23514` (`digital_order_receipts_check` & trigger `credit_seller_earnings`) yang sebelumnya membuat transaksi Digiflazz `Sukses` tertahan di `pending` tanpa SN.
+  - Menyelaraskan `public.digiflazz_admin_job_action` (`mark_succeeded`) agar verifikasi manual admin juga menyelesaikan order, struk digital (`accepted_by = o.user_id`), histori status, dan notifikasi pembeli.
+- **Perbaikan `cb_url` Absolut, Validasi Error RPC & Dispatch WA ([digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts), [digiflazz.server.ts](src/lib/digiflazz.server.ts), [digiflazz-admin.functions.ts](src/lib/digiflazz-admin.functions.ts), [digiflazz.ts](src/lib/digiflazz.ts))**:
+  - Mengganti `cb_url` server-side dari `getPublicWebsiteHref(...)` (yang mengembalikan path relatif di Node) ke URL HTTPS absolut `https://app.ebrystore.my.id/api/public/suppliers/webhook/digiflazz` serta menambahkan guard `^https://` pada `createPrepaidTransaction` agar callback webhook produksi tidak terblokir path relatif.
+  - Menambahkan pemeriksaan `error: applyErr` dan logging terstruktur pada `reconcile_job`, `runDigiflazzReconcileTick`, `triggerDigiflazzFulfillmentForOrder`, dan `processDigiflazzWebhook`, memicu `dispatchWhatsAppOrders` saat rekonsiliasi/verifikasi manual sukses, serta menampilkan cuplikan SN di pesan hasil Cek Status admin.
+- **Perapian Masthead & Kartu Anti-Slop `/terasppob` ([ppob-hero-strip.tsx](src/components/terasppob/ppob-hero-strip.tsx), [ppob-target-card.tsx](src/components/terasppob/ppob-target-card.tsx), [ppob-nominal-grid.tsx](src/components/terasppob/ppob-nominal-grid.tsx), [ppob-checkout-ticket.tsx](src/components/terasppob/ppob-checkout-ticket.tsx))**:
+  - Menghapus banner blok gelap `bg-primary`, eyebrow badge di atas `<h1>`, checklist 3 ikon generik, garis dekoratif pemotong kotak saldo, glassmorphism, lingkaran langkah (`1`/`2`), dan panah dekoratif; diganti masthead terbuka di kanvas selaras dengan `/produk`, `/bantuan`, dan `/artikel` beserta bilah Saldo Ebrystore datar.
+- **Verifikasi**:
+  - Memperbarui [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts) (`11/11` lulus: mengunci urutan upsert `digital_order_receipts` dengan `accepted_by = o.user_id`, guard `cb_url` HTTPS absolut, `error: applyErr`, dan guard anti-slop `ppob-hero-strip.tsx`).
+  - `eslint --quiet` (0 error), `tsc --noEmit --pretty false` (0 error), 6/6 suite Vitest termasuk seluruh Protected Baseline 1 & 2 (`62/62` tes lulus), dan build produksi Nitro `node-server` (`npm run build` exit code 0).
+  - **Status rilis**: Disetujui pemilik untuk migrasi SQL produksi (`20261210170000`), commit/push ke GitHub `main`, dan deploy rilis VPS `ebrystore-20261210-12`.
+
 ### Modernisasi UI/UX Etalase `/terasppob` (Hero Ink-Teal, Choice Cards Nominal & Tiket Pratinjau Pembayaran)
 
 - **Ekstraksi Nominal, Format Nomor & Riwayat Per-Akun ([terasppob.ts](src/lib/terasppob.ts))**:

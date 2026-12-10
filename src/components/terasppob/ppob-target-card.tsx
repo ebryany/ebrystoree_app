@@ -74,24 +74,16 @@ export function PpobTargetCard({
   const describedByIds = [hintId, showError ? errorId : null].filter(Boolean).join(" ");
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-[var(--elev-1)]">
+    <section className="rounded-xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
-          >
-            1
-          </span>
-          <Label htmlFor={inputId} className="text-sm font-semibold text-foreground">
-            {spec.targetLabel} <span aria-hidden="true" className="text-destructive">*</span>
-          </Label>
-        </div>
+        <Label htmlFor={inputId} className="text-sm font-semibold text-foreground">
+          {spec.targetLabel} <span aria-hidden="true" className="text-destructive">*</span>
+        </Label>
 
         {detectedCarrier ? (
           <Badge
             variant="outline"
-            className="gap-1.5 border-primary/35 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"
+            className="gap-1.5 rounded-control border-primary/35 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
           >
             <Smartphone className="size-3.5" aria-hidden="true" />
             {detectedCarrier.label}
@@ -193,7 +185,7 @@ export function PpobTargetCard({
               key={item}
               type="button"
               onClick={() => onSelectRecent(item)}
-              className="min-h-7 rounded-full border border-border bg-surface px-2.5 font-mono text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-8 rounded-control border border-border bg-surface px-2.5 font-mono text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {item}
             </button>

@@ -1,17 +1,6 @@
 import type { KeyboardEvent, MutableRefObject } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  CheckCircle2,
-  Gamepad2,
-  ShieldCheck,
-  Smartphone,
-  Tag,
-  Wallet,
-  Wifi,
-  Zap,
-} from "lucide-react";
+import { Gamepad2, Smartphone, Tag, Wallet, Wifi, Zap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { formatRupiah } from "@/lib/format";
@@ -51,119 +40,90 @@ export function PpobHeroStrip({
   onTabKeyDown,
 }: PpobHeroStripProps) {
   return (
-    <header className="space-y-4">
-      {/* Banner Fintech Editorial Ink-Teal */}
-      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-primary px-5 py-6 text-primary-foreground shadow-[var(--elev-2)] sm:px-7 sm:py-7">
-        {/* Garis kontur geometris halus sebagai aksen identitas (bukan blur orb) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 hidden w-80 border-l border-primary-foreground/10 sm:block"
-        />
-        <div className="relative grid gap-5 lg:grid-cols-12 lg:items-center">
-          <div className="space-y-3 lg:col-span-8">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em]">
-                TerasPPOB · Ebrystore
-              </span>
-              {loading ? null : serviceActive ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-foreground/20 bg-primary-foreground/15 px-2.5 py-0.5 text-xs font-medium">
-                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  Sistem Aktif 24 Jam
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-foreground/25 bg-primary-foreground/15 px-2.5 py-0.5 text-xs font-medium">
-                  <AlertTriangle className="size-3.5" aria-hidden="true" />
-                  Sedang Pemeliharaan
-                </span>
-              )}
-            </div>
+    <header className="space-y-6">
+      {/* Masthead terbuka di atas kanvas (selaras dengan /produk, /bantuan, /artikel) */}
+      <div className="space-y-3">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm"
+        >
+          <Link
+            to="/"
+            className="inline-flex min-h-9 items-center rounded-md transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Beranda
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="text-foreground">
+            TerasPPOB
+          </span>
+        </nav>
 
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-                Isi Pulsa, Data &amp; Token Listrik Sekejap
-              </h1>
-              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-primary-foreground/85">
-                Deteksi operator otomatis, cek nama pelanggan PLN sebelum bayar, serta Serial Number
-                resmi langsung ke Struk Digital &amp; WhatsApp.
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0">
+            <h1 className="font-display text-[clamp(1.75rem,1.25rem+1.8vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-foreground">
+              TerasPPOB
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Isi pulsa, paket data, token PLN, dan saldo e-wallet langsung ke operator tanpa biaya
+              admin.
+            </p>
+            {!loading && !serviceActive ? (
+              <p className="mt-1.5 text-xs font-medium text-warning-foreground dark:text-warning">
+                Transaksi sedang dijeda sementara untuk pemeliharaan.
               </p>
-            </div>
-
-            <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs text-primary-foreground/85">
-              <li className="inline-flex items-center gap-1.5">
-                <Zap className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Proses otomatis</span>
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Auto-refund bila gagal permanen</span>
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Biaya admin Rp0</span>
-              </li>
-            </ul>
+            ) : null}
           </div>
 
-          {/* Kartu Saldo / Akses Cepat */}
-          <div className="lg:col-span-4">
-            <div className="rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 p-4 backdrop-blur-sm">
-              {isLoggedIn ? (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-foreground/80">
-                      <Wallet className="size-3.5" aria-hidden="true" />
-                      Saldo Ebrystore
-                    </p>
-                    <p className="mt-1 truncate font-display text-xl font-bold tabular-nums">
-                      {formatRupiah(userBalance)}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-primary-foreground/75">
-                      Bayar 1-klik tanpa pindah aplikasi
-                    </p>
-                  </div>
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="secondary"
-                    className="min-h-10 shrink-0 gap-1 rounded-lg bg-primary-foreground text-primary hover:bg-primary-foreground/90"
-                  >
-                    <Link to="/dashboard/saldo">
-                      Isi Saldo
-                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
+          {/* Bilah Saldo Ebrystore datar tanpa kartu bertumpuk */}
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 md:min-w-[270px]">
+            {isLoggedIn ? (
+              <>
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Saldo Ebrystore</p>
+                  <p className="mt-0.5 truncate font-display text-lg font-semibold tabular-nums text-foreground">
+                    {formatRupiah(userBalance)}
+                  </p>
                 </div>
-              ) : (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold">Bayar Instan dengan Akun</p>
-                    <p className="mt-0.5 text-xs text-primary-foreground/80">
-                      Masuk untuk bayar via Saldo, QRIS, &amp; simpan riwayat SN.
-                    </p>
-                  </div>
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="secondary"
-                    className="min-h-10 shrink-0 rounded-lg bg-primary-foreground text-primary hover:bg-primary-foreground/90"
-                  >
-                    <Link to="/auth" search={{ next: "/terasppob" } as never}>
-                      Masuk
-                    </Link>
-                  </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="min-h-10 shrink-0 rounded-control border-border/90 bg-transparent shadow-none hover:bg-surface"
+                >
+                  <Link to="/dashboard/saldo">Isi saldo</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-foreground">Bayar lewat akun</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Pakai Saldo, QRIS, dan simpan riwayat SN.
+                  </p>
                 </div>
-              )}
-            </div>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="min-h-10 shrink-0 rounded-control border-border/90 bg-transparent shadow-none hover:bg-surface"
+                >
+                  <Link to="/auth" search={{ next: "/terasppob" } as never}>
+                    Masuk
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Service Category Dock: single-row scrollable accessible tablist (modern-web-guidance: tabs) */}
+      {/* Tab kategori layanan satu baris yang bisa digeser horizontal */}
       <nav aria-label="Pilih kategori TerasPPOB" className="border-b border-border/80">
         <div
           role="tablist"
           aria-label="Kategori layanan TerasPPOB"
-          className="-mb-px flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mb-px flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {PPOB_GROUPS.map((group, idx) => {
             const selected = activeGroup === group.key;
@@ -184,31 +144,25 @@ export function PpobHeroStrip({
                 onClick={() => onSelectGroup(group.key)}
                 onKeyDown={(e) => onTabKeyDown(e, idx)}
                 className={cn(
-                  "ios-press inline-flex min-h-[48px] shrink-0 items-center gap-2 border-b-2 px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-[46px] shrink-0 items-center gap-2 border-b-2 px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   selected
                     ? "border-primary text-foreground"
                     : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
                 )}
               >
-                <span
-                  aria-hidden="true"
+                <Icon
                   className={cn(
-                    "grid size-7 shrink-0 place-items-center rounded-lg transition-colors",
-                    selected
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-surface text-muted-foreground",
+                    "size-4 shrink-0",
+                    selected ? "text-primary" : "text-muted-foreground",
                   )}
-                >
-                  <Icon className="size-4" />
-                </span>
+                  aria-hidden="true"
+                />
                 <span>{group.shortLabel}</span>
                 {count > 0 ? (
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-                      selected
-                        ? "bg-primary/12 text-primary"
-                        : "bg-muted text-muted-foreground",
+                      "font-mono text-[11px] tabular-nums",
+                      selected ? "text-primary" : "text-muted-foreground/80",
                     )}
                   >
                     {count}

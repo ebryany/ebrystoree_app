@@ -77,21 +77,13 @@ export function PpobNominalGrid({
   }, [visibleItems, effectiveTypeFilter, sortBy]);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-[var(--elev-1)]">
+    <section className="rounded-xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
-          >
-            2
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">Pilih Nominal {spec.label}</h2>
-            <p className="text-xs text-muted-foreground">
-              Menampilkan {sortedItems.length} pilihan · harga final tanpa biaya admin.
-            </p>
-          </div>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Pilih nominal {spec.label}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {sortedItems.length} pilihan tersedia, harga final tanpa biaya admin.
+          </p>
         </div>
 
         {groupItems.length > 4 ? (
@@ -144,7 +136,7 @@ export function PpobNominalGrid({
               type="button"
               onClick={() => onBrandChange(brandFilter === "AUTO" ? "ALL" : "AUTO")}
               className={cn(
-                "min-h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "min-h-9 rounded-control border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 brandFilter === "AUTO"
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-surface text-muted-foreground hover:text-foreground",
@@ -160,7 +152,7 @@ export function PpobNominalGrid({
                 type="button"
                 onClick={() => onBrandChange("ALL")}
                 className={cn(
-                  "min-h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-9 rounded-control border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier)
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-surface text-muted-foreground hover:text-foreground",
@@ -174,7 +166,7 @@ export function PpobNominalGrid({
                   type="button"
                   onClick={() => onBrandChange(b)}
                   className={cn(
-                    "min-h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "min-h-9 rounded-control border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     brandFilter === b
                       ? "border-foreground bg-foreground text-background"
                       : "border-border bg-surface text-muted-foreground hover:text-foreground",
@@ -270,8 +262,8 @@ export function PpobNominalGrid({
                 <label
                   key={item.buyer_sku_code}
                   className={cn(
-                    "ios-press relative flex min-h-[112px] cursor-pointer flex-col justify-between rounded-xl border-2 border-border/80 bg-card p-3.5 transition-colors hover:border-foreground/35 focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1",
-                    "has-[:checked]:border-primary has-[:checked]:bg-surface-selected has-[:checked]:shadow-[var(--elev-2)]",
+                    "relative flex min-h-[112px] cursor-pointer flex-col justify-between rounded-xl border-2 border-border/80 bg-card p-3.5 transition-colors hover:border-foreground/35 focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1",
+                    "has-[:checked]:border-primary has-[:checked]:bg-surface-selected",
                     unavailable && "cursor-not-allowed opacity-55 hover:border-border/80",
                   )}
                 >

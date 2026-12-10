@@ -63,6 +63,69 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(sql).toContain("INSERT INTO public.digital_order_receipts");
       expect(sql).toContain("'transitioned_to_succeeded', true");
     });
+
+    it("enforces accepted_by = o.user_id on digital_order_receipts BEFORE completing orders and uses absolute https cb_url", async () => {
+      const fixSql = readFileSync(
+        "supabase/migrations/20261210170000_digiflazz_fix_receipt_accepted_by_and_completion.sql",
+        "utf8",
+      );
+      const applyFn = fixSql
+        .split("CREATE OR REPLACE FUNCTION public.digiflazz_apply_provider_update")[1]
+        ?.split("CREATE OR REPLACE FUNCTION public.digiflazz_admin_job_action")[0] ?? "";
+      const receiptIdx = applyFn.indexOf("INSERT INTO public.digital_order_receipts");
+      const orderCompleteIdx = applyFn.indexOf("SET status = 'completed'");
+      expect(receiptIdx).toBeGreaterThan(0);
+      expect(orderCompleteIdx).toBeGreaterThan(receiptIdx);
+      expect(applyFn).toContain("accepted_by, accepted_at");
+      expect(applyFn).toContain("VALUES (o.id, now(), 'accepted', o.user_id, now())");
+
+      const manualFn = fixSql
+        .split("CREATE OR REPLACE FUNCTION public.digiflazz_admin_job_action")[1] ?? "";
+      expect(manualFn).toContain("INSERT INTO public.digital_order_receipts");
+      expect(manualFn).toContain("VALUES (o.id, now(), 'accepted', o.user_id, now())");
+
+      const runtimeSrc = readFileSync("src/lib/digiflazz-runtime.server.ts", "utf8");
+      expect(runtimeSrc).toContain("`https://${PORTAL_HOSTS.app}${DIGIFLAZZ_WEBHOOK_PUBLIC_PATH}`");
+      expect(runtimeSrc).not.toContain("getPublicWebsiteHref(DIGIFLAZZ_WEBHOOK_PUBLIC_PATH)");
+      expect(runtimeSrc).toContain("error: applyErr");
+
+      const adminFnSrc = readFileSync("src/lib/digiflazz-admin.functions.ts", "utf8");
+      expect(adminFnSrc).toContain("error: applyErr");
+
+      const { createDigiflazzClient } = await import("@/lib/digiflazz.server");
+      const capturedBodies: Array<Record<string, unknown>> = [];
+      const client = createDigiflazzClient({
+        username: "demo",
+        apiKey: "secretkey",
+        mode: "production",
+        fetcher: (async (_url, init) => {
+          capturedBodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          return new Response(
+            JSON.stringify({
+              data: { ref_id: "DFZ-1", status: "Pending", rc: "03", message: "Pending", sn: "" },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }) as typeof fetch,
+      });
+
+      await client.createPrepaidTransaction({
+        buyerSkuCode: "pre36824181",
+        customerNo: "087782462607",
+        refId: "DFZ-1",
+        cbUrl: "/api/public/suppliers/webhook/digiflazz",
+      });
+      await client.createPrepaidTransaction({
+        buyerSkuCode: "pre36824181",
+        customerNo: "087782462607",
+        refId: "DFZ-2",
+        cbUrl: "https://app.ebrystore.my.id/api/public/suppliers/webhook/digiflazz",
+      });
+      expect(capturedBodies[0]?.cb_url).toBeUndefined();
+      expect(capturedBodies[1]?.cb_url).toBe(
+        "https://app.ebrystore.my.id/api/public/suppliers/webhook/digiflazz",
+      );
+    });
   });
 
   describe("Carrier Auto-Detection, Category Grouping & Target Validation", () => {
@@ -204,6 +267,9 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(hero).toContain('role="tablist"');
       expect(hero).toContain('role="tab"');
       expect(hero).toContain("aria-selected=");
+      expect(hero).not.toContain("bg-primary ");
+      expect(hero).not.toContain("backdrop-blur");
+      expect(hero).not.toContain("ArrowUpRight");
 
       const targetCard = readFileSync("src/components/terasppob/ppob-target-card.tsx", "utf8");
       expect(targetCard).toContain("aria-describedby={describedByIds}");

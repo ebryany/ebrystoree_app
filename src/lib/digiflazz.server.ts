@@ -272,8 +272,8 @@ export function createDigiflazzClient(config: DigiflazzClientConfig) {
       if (typeof params.maxPrice === "number" && params.maxPrice > 0) {
         body.max_price = Math.round(params.maxPrice);
       }
-      if (params.cbUrl) {
-        body.cb_url = params.cbUrl;
+      if (params.cbUrl && /^https:\/\//i.test(params.cbUrl.trim())) {
+        body.cb_url = params.cbUrl.trim();
       }
       if (params.testing || config.mode === "sandbox") {
         body.testing = true;

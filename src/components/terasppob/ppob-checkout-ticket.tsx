@@ -1,13 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Check,
-  ChevronUp,
-  Loader2,
-  QrCode,
-  ShieldCheck,
-  Wallet,
-} from "lucide-react";
+import { Check, ChevronUp, Loader2, QrCode, Wallet } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { formatRupiah } from "@/lib/format";
@@ -66,18 +59,13 @@ export function PpobCheckoutTicket({
         aria-label="Ringkasan tiket pembelian TerasPPOB"
         className="space-y-4 lg:sticky lg:top-20 lg:col-span-5"
       >
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--elev-2)]">
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-[var(--elev-1)]">
           {/* Header Tiket */}
           <div className="flex items-center justify-between gap-3 bg-surface px-5 py-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                Pratinjau Struk
-              </p>
-              <h2 className="font-display text-base font-bold text-foreground">
-                Ringkasan Pembayaran
-              </h2>
-            </div>
-            <span className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground">
+            <h2 className="font-display text-base font-semibold text-foreground">
+              Ringkasan pembayaran
+            </h2>
+            <span className="rounded-control border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
               {spec.shortLabel}
             </span>
           </div>
@@ -138,8 +126,8 @@ export function PpobCheckoutTicket({
             {/* Pilihan Metode Pembayaran (khusus pengguna login) */}
             {isLoggedIn ? (
               <fieldset className="space-y-2">
-                <legend className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Metode Bayar
+                <legend className="text-xs font-medium text-muted-foreground">
+                  Metode pembayaran
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
                   <label
@@ -248,17 +236,11 @@ export function PpobCheckoutTicket({
               )}
             </div>
 
-            {/* Alur Ringkas & Jaminan Auto-Refund */}
-            <div className="rounded-xl border border-border/70 bg-surface/60 p-3 text-xs text-muted-foreground">
-              <p className="flex items-center gap-1.5 font-semibold text-foreground">
-                <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                Garansi Otomatis TerasPPOB
-              </p>
-              <p className="mt-1 leading-relaxed">
-                Lunas langsung diproses ke operator. SN/Token tampil otomatis di Struk Digital, PDF,
-                dan WhatsApp. Gagal permanen langsung dikembalikan ke Saldo Ebrystore.
-              </p>
-            </div>
+            {/* Catatan faktual pengiriman SN & auto-refund */}
+            <p className="border-t border-border/70 pt-3 text-xs leading-relaxed text-muted-foreground">
+              SN/Token tampil otomatis di Struk Digital, PDF, dan WhatsApp setelah lunas. Transaksi
+              gagal permanen dikembalikan ke Saldo Ebrystore.
+            </p>
           </div>
         </div>
       </aside>

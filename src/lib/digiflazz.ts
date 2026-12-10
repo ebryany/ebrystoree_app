@@ -153,7 +153,7 @@ export function classifyDigiflazzRc(
   const normRc = (rc ?? "").trim();
   const normStatus = (status ?? "").trim().toLowerCase();
 
-  if (normRc === "00" && normStatus === "sukses") {
+  if (normRc === "00" && (normStatus === "sukses" || normStatus === "success")) {
     return "success";
   }
   if (normRc === "03" || (normStatus === "pending" && !DIGIFLAZZ_AMBIGUOUS_RCS.has(normRc))) {

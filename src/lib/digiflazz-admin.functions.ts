@@ -700,7 +700,7 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
           maxPrice: Number(job.max_cost_idr) || undefined,
         });
         const outcome = classifyDigiflazzRc(tx.rc, tx.status);
-        await sb.rpc("digiflazz_apply_provider_update", {
+        const { data: applied, error: applyErr } = await sb.rpc("digiflazz_apply_provider_update", {
           _ref_id: job.ref_id,
           _outcome: outcome,
           _provider_status: tx.status || null,
@@ -712,9 +712,29 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
             typeof tx.buyer_last_saldo === "number" ? Math.round(tx.buyer_last_saldo) : null,
           _source: "poll",
         });
+        if (applyErr) {
+          console.error("[digiflazz-admin] apply_provider_update failed:", {
+            refId: job.ref_id,
+            outcome,
+            code: applyErr.code,
+            message: applyErr.message,
+          });
+          return fail(
+            "Status dari Digiflazz terbaca, namun gagal disimpan ke database. Periksa log server.",
+          );
+        }
+        const transitioned = Boolean(
+          (applied as { transitioned_to_succeeded?: boolean } | null)?.transitioned_to_succeeded,
+        );
+        if (transitioned && !process.env.VITEST) {
+          void import("./wa-dispatch.server")
+            .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+            .catch(() => {});
+        }
+        const snPreview = tx.sn?.trim() ? ` · SN: ${tx.sn.trim().slice(0, 60)}` : "";
         return {
           ok: true as const,
-          message: `Status terbaru ${job.ref_id}: ${tx.status || outcome} (rc ${tx.rc || "-"}).`,
+          message: `Status terbaru ${job.ref_id}: ${tx.status || outcome} (rc ${tx.rc || "-"})${snPreview}.`,
         };
       }
 
@@ -722,7 +742,7 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
         if (data.jobAction === "mark_succeeded" && (!data.manualSn || data.manualSn.trim().length < 3)) {
           return fail(ERROR_MESSAGES.SN_REQUIRED);
         }
-        const { error } = await sb.rpc("digiflazz_admin_job_action", {
+        const { data: actionRes, error } = await sb.rpc("digiflazz_admin_job_action", {
           _actor_id: actorId,
           _job_id: data.jobId,
           _action: data.jobAction,
@@ -730,6 +750,15 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
           _manual_sn: data.manualSn ?? null,
         });
         if (error) return fail(mapRpcError(error));
+        if (
+          data.jobAction === "mark_succeeded" &&
+          Boolean((actionRes as { transitioned_to_succeeded?: boolean } | null)?.transitioned_to_succeeded) &&
+          !process.env.VITEST
+        ) {
+          void import("./wa-dispatch.server")
+            .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+            .catch(() => {});
+        }
         return {
           ok: true as const,
           message:
