@@ -131,8 +131,11 @@ describe("WA Commerce - Zero-SSRF Media, QRIS PNG, Guest UUID & Social Receipt Z
     expect(extractSafeCatalogImagePath("https://evil.example/img.jpg")).toBeNull();
 
     expect(isAllowedQrisImageUrl("https://pay.digitalpedia.id/qr/abc.png")).toBe(true);
+    expect(isAllowedQrisImageUrl("https://cdn.zpr0.com/file/CmbAkZPEC1.png")).toBe(true);
+    expect(isAllowedQrisImageUrl("http://cdn.zpr0.com/file/CmbAkZPEC1.png")).toBe(false);
     expect(isAllowedQrisImageUrl("http://pay.digitalpedia.id/qr/abc.png")).toBe(false);
     expect(isAllowedQrisImageUrl("http://169.254.169.254/latest/meta-data")).toBe(false);
+    expect(isAllowedQrisImageUrl("https://127.0.0.1/qr.png")).toBe(false);
     expect(isAllowedQrisImageUrl("https://evil.example/qr.png")).toBe(false);
   });
 

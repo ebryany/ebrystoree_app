@@ -7,6 +7,7 @@
  * 3. Derivasi UUID v5-deterministik untuk guest checkout WhatsApp (zero junk rows di `auth.users`).
  */
 import { createHash } from "node:crypto";
+import { verifySafeAiOutboundUrl } from "./ai-product-image.server";
 
 const SAFE_CATALOG_PATH_RE = /^[A-Za-z0-9/_-]+\.(jpg|jpeg|png|webp|avif)$/i;
 const SAFE_SERVICE_MEDIA_PATH_RE = /^[A-Za-z0-9/_-]+\.(jpg|jpeg|png|webp)$/i;
@@ -17,6 +18,10 @@ const ALLOWED_QRIS_IMAGE_HOSTS = new Set([
   "digitalpedia.id",
   "cdn.digitalpedia.id",
   "qris.digitalpedia.id",
+  "cdn.zpr0.com",
+  "api.qrserver.com",
+  "quickchart.io",
+  "pay.sumopod.com",
 ]);
 
 /**
@@ -164,8 +169,11 @@ export function isAllowedQrisImageUrl(rawUrl: string | null | undefined): boolea
     if (parsed.protocol !== "https:") return false;
     if (parsed.username || parsed.password) return false;
     const host = parsed.hostname.toLowerCase();
+    if (parsed.port && parsed.port !== "443") return false;
     if (ALLOWED_QRIS_IMAGE_HOSTS.has(host)) return true;
     if (host.endsWith(".digitalpedia.id")) return true;
+    if (host.endsWith(".zpr0.com")) return true;
+    if (host.endsWith(".sumopod.com")) return true;
     return false;
   } catch {
     return false;
@@ -198,6 +206,11 @@ export async function renderQrisToWaPngBase64(input: {
   }
 
   if (input.qrImageUrl && isAllowedQrisImageUrl(input.qrImageUrl)) {
+    const safeUrl = await verifySafeAiOutboundUrl(input.qrImageUrl);
+    if (!safeUrl.ok) {
+      console.warn("[wa-media] URL gambar QRIS diblokir anti-SSRF:", safeUrl.error);
+      return null;
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12_000);
     try {
@@ -206,22 +219,47 @@ export async function renderQrisToWaPngBase64(input: {
         redirect: "error",
         signal: controller.signal,
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        console.warn(`[wa-media] gagal unduh gambar QRIS HTTP ${res.status}`);
+        return null;
+      }
       const rawBuf = Buffer.from(await res.arrayBuffer());
       if (!rawBuf.length || rawBuf.length > MAX_MEDIA_BYTES || !hasValidImageMagicBytes(rawBuf)) {
         return null;
       }
-      const sharpMod = await import("sharp");
-      const sharp = sharpMod.default;
-      const pngBuf = await sharp(rawBuf, { failOn: "error" })
-        .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
-        .png({ compressionLevel: 8 })
-        .toBuffer();
-      return {
-        base64: pngBuf.toString("base64"),
-        mimetype: "image/png",
-        filename: "qris-ebrystore.png",
-      };
+      try {
+        const sharpMod = await import("sharp");
+        const sharp = sharpMod.default;
+        // Perbesar nearest-neighbor + quiet-zone putih 28px agar mudah dipindai di WhatsApp Dark Mode
+        const pngBuf = await sharp(rawBuf, { failOn: "error" })
+          .flatten({ background: "#ffffff" })
+          .resize({ width: 600, height: 600, fit: "inside", kernel: "nearest" })
+          .extend({ top: 28, bottom: 28, left: 28, right: 28, background: "#ffffff" })
+          .png({ compressionLevel: 8 })
+          .toBuffer();
+        return {
+          base64: pngBuf.toString("base64"),
+          mimetype: "image/png",
+          filename: "qris-ebrystore.png",
+        };
+      } catch (sharpErr) {
+        console.warn("[wa-media] sharp QRIS gagal, pakai fallback PNG mentah:", (sharpErr as Error)?.message);
+        const isRawPng =
+          rawBuf.length >= 8 &&
+          rawBuf.length <= 2 * 1024 * 1024 &&
+          rawBuf[0] === 0x89 &&
+          rawBuf[1] === 0x50 &&
+          rawBuf[2] === 0x4e &&
+          rawBuf[3] === 0x47;
+        if (isRawPng) {
+          return {
+            base64: rawBuf.toString("base64"),
+            mimetype: "image/png",
+            filename: "qris-ebrystore.png",
+          };
+        }
+        return null;
+      }
     } catch (err) {
       console.error("[wa-media] gagal mengambil gambar QRIS:", (err as Error)?.message);
       return null;

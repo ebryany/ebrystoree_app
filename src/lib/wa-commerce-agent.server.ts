@@ -244,17 +244,18 @@ export async function handleOpenWaWebhookEvent(params: {
         .eq("id", existingSess.id);
       const body = extractInboundText(data);
       if (body) {
-        await sb
-          .from("wa_cs_messages")
-          .insert({
+        try {
+          await sb.from("wa_cs_messages").insert({
             session_id: existingSess.id,
             wa_message_id: waMessageId,
             direction: "out",
             sender_kind: "human_admin",
             message_type: "text",
             body_redacted: scrubAiSensitiveText(body).text.slice(0, 800),
-          })
-          .catch(() => {});
+          });
+        } catch {
+          // fail-safe log human takeover
+        }
       }
     }
     const burst = pendingBursts.get(chatId);

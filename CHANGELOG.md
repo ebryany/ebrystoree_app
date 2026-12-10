@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Perbaikan Pengiriman Gambar QRIS DigitalPedia di WhatsApp (`cdn.zpr0.com`) & Fix `.catch` PostgREST
+
+- **Perbaikan Render Gambar QRIS & Keamanan SSRF ([wa-commerce-media.server.ts](src/lib/wa-commerce-media.server.ts), [wa-commerce-agent.server.ts](src/lib/wa-commerce-agent.server.ts), [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts))**:
+  - Menambahkan host CDN gambar QRIS resmi DigitalPedia (`cdn.zpr0.com`, `*.zpr0.com`) serta `api.qrserver.com`, `quickchart.io`, `pay.sumopod.com`, `*.sumopod.com` ke allowlist `isAllowedQrisImageUrl` dengan verifikasi DNS anti-SSRF (`verifySafeAiOutboundUrl`) dan pembatasan port HTTPS 443, sehingga saat pembeli mengetik `BELI` gambar QRIS langsung terkirim sebagai foto PNG (bukan fallback teks).
+  - Menambahkan upscale nearest-neighbor (`600x600`) + quiet-zone putih 28px via `sharp` (dan fallback aman PNG mentah bila `sharp` gagal) agar QRIS mudah dipindai bahkan di WhatsApp Dark Mode.
+  - Memperbaiki `TypeError: sb.from(...).insert(...).catch is not a function` saat pencatatan human takeover di `handleOpenWaWebhookEvent` dengan blok `try/catch`.
+- **Verifikasi**:
+  - `eslint --quiet` (0 error), `tsc --noEmit` (0 error), 6/6 suite Vitest regresi termasuk Protected Baseline 1 & 2 (`61/61` tes lulus, [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts) `13/13`), dan build produksi Nitro `node-server` (`npm run build` exit code 0, `.output/server/index.mjs` terbentuk).
+  - **Status rilis**: Siap commit/push & deploy rilis VPS `ebrystore-20261210-07` (tanpa migrasi SQL) menunggu persetujuan pemilik.
+
 ### Bot WhatsApp Menu Interaktif Persisten (Mode Default `menu_only` 0 Token, Menu 1-6, Foto, BELI QRIS, & Self-Cancel Anti-IDOR)
 
 - **Migrasi SQL Bot Menu & Pembatalan Order Tamu ([20261210120000_wa_commerce_menu_bot.sql](supabase/migrations/20261210120000_wa_commerce_menu_bot.sql))**:
