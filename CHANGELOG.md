@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Revisi Total TerasPPOB Persis Bahasa Visual & Alur GoPay (Full-Bleed Shell, Ikon Vektor Tajam, Semua Fitur & FAB Tengah)
+
+- **Shell Aplikasi Penuh Mobile & Navigasi Bawah 5 Slot Ber-FAB Tengah ([page-shell.tsx](src/components/page-shell.tsx), [mobile-bottom-nav.tsx](src/components/ebry/mobile-bottom-nav.tsx), [ppob-bottom-nav.tsx](src/components/terasppob/ppob-bottom-nav.tsx), [terasppob.tsx](src/routes/terasppob.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx))**:
+  - Menyembunyikan chrome website (`<SiteHeader>` & `<SiteFooter>`) dan navigasi marketplace generik pada viewport mobile `< lg` di `/terasppob`, diganti shell aplikasi gelap penuh dengan hero sunburst full-bleed sampai tepi atas dan navigasi bawah 5 slot khas GoPay (`Beranda`, `Fitur`, tombol tengah bulat menonjol `+ Top up` yang membuka `TopupBottomSheet`, `Riwayat`, `Toko`).
+  - Menambahkan layar `Semua fitur` (`/terasppob?layar=semua`, [ppob-all-features.tsx](src/components/terasppob/ppob-all-features.tsx)) lengkap dengan pencarian pembayaran, panel `Rekomendasi buatmu` lipat, pil kategori, dan grup fitur, serta seksi `Spesial buat kamu` di Beranda dari promo diskon katalog live.
+- **Ikon Vektor Berlapis Tajam, Emblem Operator Berlatar Putih & Presisi Kartu GoPay ([ppob-icons.tsx](src/components/terasppob/ppob-icons.tsx), [ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx), [ppob-product-screen.tsx](src/components/terasppob/ppob-product-screen.tsx), [ppob-product-cards.tsx](src/components/terasppob/ppob-product-cards.tsx), [ppob-confirm-sheet.tsx](src/components/terasppob/ppob-confirm-sheet.tsx), [styles.css](src/styles.css))**:
+  - Menghapus 8 aset clay 3D lama (`src/assets/ppob/*`) dan menggantinya dengan ikon vektor berlapis tajam (`PpobFeatureIcon`) + pita miring hijau `HEMAT` (`ppob-icon-ribbon`), serta emblem operator berlatar putih bersih (`shape="square"` di kolom input, `shape="circle"` di chip nomor sering dipakai dan Konfirmasi).
+  - Menyamakan kartu input Paket Data/Pulsa (tombol hijau `Kontak`/`Tempel` terpisah, strip info hijau, strip biru-es menyatu di dasar kartu), panel grid PLN/Pulsa (pita oranye berlipat `ppob-ribbon::after`, dasar gradasi emas gelap), serta layar penuh Konfirmasi Pembayaran (kartu tujuan + rincian menyatu, banner lengkung cyan perlindungan Auto-Refund di puncak dock, dan tombol pill hijau berkilau `Bayar Rp...`).
+- **Verifikasi**:
+  - Memperbarui kunci regresi di [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts) (`12/12`), `eslint --quiet` (0 error), `tsc --noEmit --pretty false` (0 error), 7/7 suite Vitest (`64/64` tes lulus termasuk seluruh Protected Baseline 1 & 2), build produksi Nitro `node-server` (`BUILD_EXIT=0`), dan inspeksi tangkapan layar Chrome CDP pada 8 layar (`390x844` semua `scrollWidth=390`, `confirm-open=true` `390x844`, serta desktop `1366x900`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` dan deploy rilis VPS `ebrystore-20261210-18`.
+
 ### Redesain TerasPPOB Gaya Dompet Digital (Hub, Halaman Produk, Konfirmasi Pembayaran Layar Penuh, Ikon 3D & Loading)
 
 - **Alur Multi-Layar Mengikuti Pola Dompet Digital ([ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [terasppob.tsx](src/routes/terasppob.tsx))**:

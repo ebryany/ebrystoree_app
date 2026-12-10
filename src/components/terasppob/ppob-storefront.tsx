@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
+import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
 import { useSession } from "@/hooks/use-session";
 import { getMyCredit } from "@/lib/orders.functions";
 import {
@@ -23,6 +24,8 @@ import {
   getPublicPpobCatalog,
   inquirePlnCustomerForPpob,
 } from "@/lib/terasppob.functions";
+import { PpobAllFeatures } from "./ppob-all-features";
+import { PpobBottomNav } from "./ppob-bottom-nav";
 import { PpobConfirmSheet, type PpobPaymentMode } from "./ppob-confirm-sheet";
 import { PpobHub, type PpobRecentShortcut } from "./ppob-hub";
 import { PpobLoadingOverlay } from "./ppob-loading";
@@ -55,10 +58,19 @@ function generateClientIdempotencyKey(): string {
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
-export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | null }) {
+export function PpobStorefront({
+  activeGroup,
+  activeView = "hub",
+}: {
+  activeGroup: PpobGroupKey | null;
+  activeView?: "hub" | "all";
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useSession();
@@ -96,6 +108,7 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
   const [navLoading, setNavLoading] = useState(false);
   const [pickLoading, setPickLoading] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [topupOpen, setTopupOpen] = useState(false);
   const [contactsSupported, setContactsSupported] = useState(false);
 
   const idempotencyKeyRef = useRef<string>(generateClientIdempotencyKey());
@@ -112,6 +125,10 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
   const resellerCtx = catalogQ.data?.reseller ?? null;
   const spec = activeGroup ? PPOB_GROUP_BY_KEY[activeGroup] : null;
   const userBalance = creditQ.data?.balance ?? 0;
+  const userDisplayName =
+    (typeof user?.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
+    (typeof user?.user_metadata?.name === "string" && user.user_metadata.name.trim()) ||
+    null;
 
   useEffect(() => {
     setContactsSupported(
@@ -122,7 +139,6 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
     };
   }, []);
 
-  // Pindah layar: reset pilihan, pertahankan nomor HP antar kategori berbasis nomor HP.
   useEffect(() => {
     const prev = prevGroupRef.current;
     prevGroupRef.current = activeGroup;
@@ -146,7 +162,7 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
     }
 
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
-  }, [activeGroup]);
+  }, [activeGroup, activeView]);
 
   useEffect(() => {
     if (!user?.id || !activeGroup) {
@@ -186,7 +202,7 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
     }
   }, [targetInput, plnInfo]);
 
-  const { groupCounts, groupDeals } = useMemo(() => {
+  const { groupCounts, groupDeals, featuredDeals } = useMemo(() => {
     const counts: Record<PpobGroupKey, number> = { ...EMPTY_COUNTS };
     const deals: Record<PpobGroupKey, boolean> = {
       pulsa: false,
@@ -196,19 +212,31 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
       games: false,
       lainnya: false,
     };
+    const dealList: Array<{ item: PpobCatalogItem; savings: number }> = [];
     for (const item of items) {
       const group = resolvePpobGroup(item.category, item.brand);
       counts[group] += 1;
-      if (!deals[group] && item.provider_ready && !item.in_cutoff && computePpobPricing(item).isDeal) {
-        deals[group] = true;
+      if (item.provider_ready && !item.in_cutoff) {
+        const p = computePpobPricing(item);
+        if (p.isDeal) {
+          deals[group] = true;
+          dealList.push({ item, savings: p.savings });
+        }
       }
     }
-    return { groupCounts: counts, groupDeals: deals };
+    dealList.sort((a, b) => b.savings - a.savings);
+    return {
+      groupCounts: counts,
+      groupDeals: deals,
+      featuredDeals: dealList.slice(0, 6).map((d) => d.item),
+    };
   }, [items]);
 
   const groupItems = useMemo(
     () =>
-      activeGroup ? items.filter((item) => resolvePpobGroup(item.category, item.brand) === activeGroup) : [],
+      activeGroup
+        ? items.filter((item) => resolvePpobGroup(item.category, item.brand) === activeGroup)
+        : [],
     [items, activeGroup],
   );
 
@@ -233,12 +261,24 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
         void navigate({ to: "/terasppob", search: { kategori: group } as never });
         setNavLoading(false);
       },
-      prefersReducedMotion() ? 120 : 320,
+      prefersReducedMotion() ? 100 : 280,
     );
+  };
+
+  const openAllFeatures = () => {
+    void navigate({ to: "/terasppob", search: { layar: "semua" } as never });
   };
 
   const goBackToHub = () => {
     void navigate({ to: "/terasppob", search: {} as never });
+  };
+
+  const openTopup = () => {
+    if (!user) {
+      void navigate({ to: "/auth", search: { next: "/terasppob" } as never });
+      return;
+    }
+    setTopupOpen(true);
   };
 
   const handleTargetChange = (raw: string) => {
@@ -283,7 +323,9 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
 
   const handlePickContact = async () => {
     try {
-      const res = await (navigator as ContactsNavigator).contacts?.select(["tel"], { multiple: false });
+      const res = await (navigator as ContactsNavigator).contacts?.select(["tel"], {
+        multiple: false,
+      });
       const tel = res?.[0]?.tel?.[0];
       if (tel) {
         handleTargetChange(tel);
@@ -311,7 +353,11 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
       if (!res.ok) {
         setPlnError(res.error);
       } else {
-        setPlnInfo({ customerNo: res.customerNo, name: res.name, segmentPower: res.segmentPower });
+        setPlnInfo({
+          customerNo: res.customerNo,
+          name: res.name,
+          segmentPower: res.segmentPower,
+        });
       }
     } catch {
       setPlnError("Gagal memeriksa ID Pelanggan PLN saat ini.");
@@ -337,7 +383,7 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
     try {
       await Promise.all([
         user ? creditQ.refetch() : Promise.resolve(),
-        wait(prefersReducedMotion() ? 150 : 420),
+        wait(prefersReducedMotion() ? 140 : 380),
       ]);
     } finally {
       setPickLoading(false);
@@ -392,7 +438,9 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
       if (res.settledWithCredit) {
         toast.success(`Lunas pakai saldo. Memproses ${selectedSku.display_name}...`);
       } else {
-        toast.success(`Pesanan ${res.orderNumber} dibuat. Selesaikan pembayaran untuk memproses.`);
+        toast.success(
+          `Pesanan ${res.orderNumber} dibuat. Selesaikan pembayaran untuk memproses.`,
+        );
       }
       setConfirmOpen(false);
       void navigate({ to: "/dashboard/pesanan/$id", params: { id: res.orderId } });
@@ -404,33 +452,23 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
   };
 
   return (
-    <div className="mx-auto min-h-[70dvh] w-full min-w-0 max-w-5xl overflow-x-clip px-4 pb-24 pt-4 sm:px-6 sm:pt-6 lg:pb-14">
+    <div className="min-h-dvh w-full min-w-0 overflow-x-clip lg:mx-auto lg:my-6 lg:min-h-[78dvh] lg:max-w-[960px] lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-[var(--ppob-line)] lg:bg-[var(--ppob-bg)] lg:shadow-[0_24px_60px_oklch(0_0_0/45%)]">
       {spec ? (
         <>
-          {resellerCtx?.enabled ? (
-            <p
-              role="status"
-              className="mx-auto mb-3 flex max-w-3xl flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-[var(--ppob-select)]/30 bg-[var(--ppob-go)]/15 px-3.5 py-2 text-xs text-[var(--ppob-text)]"
-            >
-              <span>
-                Harga Reseller <strong>{resellerCtx.tier.toUpperCase()}</strong> aktif
-              </span>
-              {resellerCtx.daily_limit_idr > 0 ? (
-                <span className="font-mono tabular-nums text-[var(--ppob-muted)]">
-                  Hari ini Rp{resellerCtx.today_spend_idr.toLocaleString("id-ID")} / Rp
-                  {resellerCtx.daily_limit_idr.toLocaleString("id-ID")}
-                </span>
-              ) : null}
-            </p>
-          ) : null}
           <PpobProductScreen
             key={spec.key}
             spec={spec}
             loading={catalogQ.isPending}
             serviceActive={serviceActive}
+            userDisplayName={userDisplayName}
+            reseller={resellerCtx}
             groupItems={groupItems}
             siblingAvailable={
-              spec.key === "pulsa" ? groupCounts.data > 0 : spec.key === "data" ? groupCounts.pulsa > 0 : false
+              spec.key === "pulsa"
+                ? groupCounts.data > 0
+                : spec.key === "data"
+                  ? groupCounts.pulsa > 0
+                  : false
             }
             selectedSkuCode={selectedSkuCode}
             detectedCarrier={detectedCarrier}
@@ -481,23 +519,66 @@ export function PpobStorefront({ activeGroup }: { activeGroup: PpobGroupKey | nu
             submitting={submitting}
             onPaymentModeChange={setPaymentMode}
             onClose={() => setConfirmOpen(false)}
+            onOpenTopup={openTopup}
             onPay={(payWithCredit) => void executeCheckout(payWithCredit)}
           />
         </>
+      ) : activeView === "all" ? (
+        <>
+          <PpobAllFeatures
+            loading={catalogQ.isPending}
+            isLoggedIn={Boolean(user)}
+            groupCounts={groupCounts}
+            groupDeals={groupDeals}
+            onBack={goBackToHub}
+            onOpenGroup={(group) => openGroup(group)}
+            onOpenTopup={openTopup}
+          />
+          <PpobBottomNav
+            active="all"
+            isLoggedIn={Boolean(user)}
+            onGoHub={goBackToHub}
+            onGoAll={openAllFeatures}
+            onOpenTopup={openTopup}
+          />
+        </>
       ) : (
-        <PpobHub
-          loading={catalogQ.isPending}
-          serviceActive={serviceActive}
-          isLoggedIn={Boolean(user)}
-          userBalance={userBalance}
-          balanceLoading={Boolean(user) && creditQ.isPending}
-          groupCounts={groupCounts}
-          groupDeals={groupDeals}
-          reseller={resellerCtx}
-          recentShortcuts={recentShortcuts}
-          onOpenGroup={openGroup}
-        />
+        <>
+          <PpobHub
+            loading={catalogQ.isPending}
+            serviceActive={serviceActive}
+            isLoggedIn={Boolean(user)}
+            userBalance={userBalance}
+            balanceLoading={Boolean(user) && creditQ.isPending}
+            groupCounts={groupCounts}
+            groupDeals={groupDeals}
+            reseller={resellerCtx}
+            recentShortcuts={recentShortcuts}
+            featuredDeals={featuredDeals}
+            onOpenGroup={openGroup}
+            onOpenAllFeatures={openAllFeatures}
+            onOpenTopup={openTopup}
+          />
+          <PpobBottomNav
+            active="hub"
+            isLoggedIn={Boolean(user)}
+            onGoHub={goBackToHub}
+            onGoAll={openAllFeatures}
+            onOpenTopup={openTopup}
+          />
+        </>
       )}
+
+      {user ? (
+        <TopupBottomSheet
+          open={topupOpen}
+          onOpenChange={setTopupOpen}
+          balance={userBalance}
+          onPaid={async () => {
+            await queryClient.invalidateQueries({ queryKey: ["my-credit"] });
+          }}
+        />
+      ) : null}
 
       <PpobLoadingOverlay
         show={navLoading || pickLoading}

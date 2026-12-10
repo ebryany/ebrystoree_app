@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState, type RefObject } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   BookUser,
   CheckCircle2,
   ChevronDown,
   ClipboardPaste,
+  Info,
   Loader2,
   Search,
   SlidersHorizontal,
@@ -14,15 +16,17 @@ import {
 } from "lucide-react";
 
 import {
+  detectIndonesianCarrier,
   formatPpobTargetPreview,
   matchesDetectedCarrier,
   type DetectedCarrier,
   type PpobCatalogItem,
   type PpobGroupKey,
   type PpobGroupSpec,
+  type PpobResellerContext,
 } from "@/lib/terasppob";
 import { cn } from "@/lib/utils";
-import { OperatorBadge, PPOB_GROUP_ICONS, PpobIllustration } from "./ppob-icons";
+import { OperatorBadge, PpobFeatureIcon } from "./ppob-icons";
 import { PpobNominalTile, PpobPackageCard } from "./ppob-product-cards";
 
 export interface PlnVerifiedInfo {
@@ -52,12 +56,14 @@ const chipBase =
   "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]";
 const chipIdle =
   "border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-text)] hover:border-[var(--ppob-line-strong)]";
-const chipActive = "border-[var(--ppob-select)] bg-[var(--ppob-go)]/25 text-[var(--ppob-go-text)]";
+const chipActive = "border-[var(--ppob-select)] bg-[var(--ppob-go)]/20 text-[var(--ppob-go-text)]";
 
 interface PpobProductScreenProps {
   spec: PpobGroupSpec;
   loading: boolean;
   serviceActive: boolean;
+  userDisplayName: string | null;
+  reseller: PpobResellerContext | null;
   groupItems: PpobCatalogItem[];
   siblingAvailable: boolean;
   selectedSkuCode: string | null;
@@ -90,6 +96,8 @@ export function PpobProductScreen({
   spec,
   loading,
   serviceActive,
+  userDisplayName,
+  reseller,
   groupItems,
   siblingAvailable,
   selectedSkuCode,
@@ -124,6 +132,7 @@ export function PpobProductScreen({
   const [search, setSearch] = useState("");
 
   const isPhoneGroup = PHONE_GROUPS.includes(spec.key);
+  const isPln = spec.key === "pln";
   const tileMode = TILE_GROUPS.includes(spec.key);
   const sibling = SIBLING[spec.key];
   const showError = touched && Boolean(error);
@@ -131,14 +140,15 @@ export function PpobProductScreen({
   useEffect(() => {
     if (!detectedCarrier && brandFilter === "AUTO") return;
     if (detectedCarrier && brandFilter !== "AUTO" && brandFilter !== "ALL") {
-      // Nomor baru terdeteksi: kembali ikuti operator nomor agar daftar langsung relevan.
       setBrandFilter("AUTO");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detectedCarrier?.canonicalBrand]);
 
   const availableBrands = useMemo(() => {
-    const brands = Array.from(new Set(groupItems.map((it) => it.brand))).sort((a, b) => a.localeCompare(b));
+    const brands = Array.from(new Set(groupItems.map((it) => it.brand))).sort((a, b) =>
+      a.localeCompare(b),
+    );
     if (!detectedCarrier) return brands;
     const matched = brands.filter((b) => matchesDetectedCarrier(b, detectedCarrier));
     return [...matched, ...brands.filter((b) => !matched.includes(b))];
@@ -177,8 +187,11 @@ export function PpobProductScreen({
   const downItems = visibleItems.filter((it) => !it.provider_ready || it.in_cutoff);
   const mixedBrands = new Set(visibleItems.map((it) => it.brand)).size > 1;
 
-  const fieldBadgeBrand =
-    spec.key === "pln" ? "PLN" : isPhoneGroup && detectedCarrier ? detectedCarrier.canonicalBrand : null;
+  const fieldBadgeBrand = isPln
+    ? "PLN"
+    : isPhoneGroup && detectedCarrier
+      ? detectedCarrier.canonicalBrand
+      : null;
 
   const renderItem = (item: PpobCatalogItem) =>
     tileMode ? (
@@ -200,9 +213,9 @@ export function PpobProductScreen({
     );
 
   return (
-    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl">
-      {/* Bar atas */}
-      <div className="flex items-center justify-between gap-3 pb-3">
+    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-14 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-6 lg:pt-6">
+      {/* Bar atas persis GoPay */}
+      <div className="flex items-center justify-between gap-2 pb-3">
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
@@ -212,17 +225,17 @@ export function PpobProductScreen({
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
-          <h1 className="truncate font-display text-xl font-semibold tracking-tight text-[var(--ppob-text)]">
-            {spec.label}
+          <h1 className="truncate font-display text-xl font-bold tracking-tight text-[var(--ppob-text)]">
+            {isPln ? "PLN" : spec.label}
           </h1>
         </div>
         {sibling && siblingAvailable ? (
           <button
             type="button"
             onClick={() => onSwitchGroup(sibling.key)}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-panel)] py-1 pl-1.5 pr-3.5 text-[13px] font-medium text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-panel)] py-1 pl-2 pr-3.5 text-[13px] font-semibold text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
           >
-            <PpobIllustration src={PPOB_GROUP_ICONS[sibling.key]} className="size-7" />
+            <PpobFeatureIcon kind={sibling.key} className="size-5" />
             {sibling.label}
           </button>
         ) : null}
@@ -231,154 +244,228 @@ export function PpobProductScreen({
       {!loading && !serviceActive ? (
         <p
           role="status"
-          className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--ppob-deal)]/40 bg-[var(--ppob-deal-bg)] px-3.5 py-2.5 text-xs text-[var(--ppob-deal)]"
+          className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--ppob-deal)]/40 bg-[var(--ppob-panel)] px-3.5 py-2.5 text-xs text-[var(--ppob-deal)]"
         >
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           Transaksi TerasPPOB sedang dijeda sementara. Harga tetap bisa dilihat.
         </p>
       ) : null}
 
-      {/* Kartu nomor tujuan */}
-      <section className="rounded-3xl border border-[var(--ppob-line)] bg-[var(--ppob-panel)] p-3.5 sm:p-4">
-        <div className="flex items-stretch gap-2">
-          <div
-            className={cn(
-              "min-w-0 flex-1 rounded-2xl border bg-[var(--ppob-field)] px-3 py-2.5 transition-colors focus-within:border-[var(--ppob-select)] sm:px-3.5",
-              showError ? "border-[var(--ppob-danger)]" : "border-[var(--ppob-line)]",
+      {/* Kartu Input Nomor Tujuan (persis GoPay Screenshot 4 & 9) */}
+      <section className="overflow-hidden rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)]">
+        <div className="p-3.5 sm:p-4">
+          <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "min-w-0 flex-1 rounded-2xl border bg-[var(--ppob-field)] px-3.5 py-2.5 transition-colors focus-within:border-[var(--ppob-select)]",
+                showError ? "border-[var(--ppob-danger)]" : "border-[var(--ppob-line)]",
+              )}
+            >
+              <label htmlFor={inputId} className="block truncate text-xs text-[var(--ppob-muted)]">
+                {isPln
+                  ? "ID Pelanggan / No Meter"
+                  : userDisplayName && targetInput
+                    ? userDisplayName
+                    : detectedCarrier && isPhoneGroup
+                      ? `${spec.targetLabel} · ${detectedCarrier.label}`
+                      : spec.targetLabel}
+              </label>
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <input
+                  ref={inputRef}
+                  id={inputId}
+                  name="customer_no"
+                  type="text"
+                  inputMode={spec.inputMode}
+                  autoComplete={spec.autoComplete}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                  required
+                  value={targetInput}
+                  aria-invalid={showError ? "true" : "false"}
+                  aria-describedby={showError ? errorId : undefined}
+                  onChange={(e) => onChange(e.target.value)}
+                  onBlur={onBlur}
+                  placeholder={isPln ? "Masukkan ID Pelanggan / No..." : spec.targetPlaceholder}
+                  className="h-9 w-full min-w-0 bg-transparent font-display text-[17px] font-bold tabular-nums text-[var(--ppob-text)] outline-none placeholder:font-normal placeholder:text-[var(--ppob-muted)]/65 [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_var(--ppob-field)] [&:-webkit-autofill]:[-webkit-text-fill-color:var(--ppob-text)] sm:text-[19px]"
+                />
+                {targetInput ? (
+                  <button
+                    type="button"
+                    onClick={onClear}
+                    aria-label="Hapus nomor tujuan"
+                    className="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-white/5 hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+                {fieldBadgeBrand ? (
+                  <OperatorBadge brand={fieldBadgeBrand} size={34} shape="square" />
+                ) : null}
+              </div>
+            </div>
+
+            {/* Tombol Kontak / Tempel terpisah persis GoPay */}
+            {!isPln ? (
+              <button
+                type="button"
+                onClick={contactsSupported && isPhoneGroup ? onPickContact : onPaste}
+                className="group flex shrink-0 flex-col items-center gap-1.5 focus-visible:outline-none"
+              >
+                <span className="grid size-11 place-items-center rounded-2xl bg-[var(--ppob-go)] text-white shadow-[0_4px_12px_oklch(0.58_0.19_146/35%)] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ppob-select)]">
+                  {contactsSupported && isPhoneGroup ? (
+                    <BookUser className="size-5" aria-hidden="true" />
+                  ) : (
+                    <ClipboardPaste className="size-5" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="text-[11px] font-medium text-[var(--ppob-muted)]">
+                  {contactsSupported && isPhoneGroup ? "Kontak" : "Tempel"}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onPaste}
+                className="grid size-11 shrink-0 place-items-center rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] text-[var(--ppob-muted)] transition-colors hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                aria-label="Tempel ID Pelanggan PLN"
+              >
+                <ClipboardPaste className="size-5" aria-hidden="true" />
+              </button>
             )}
-          >
-            <label htmlFor={inputId} className="block truncate text-xs text-[var(--ppob-muted)]">
-              {detectedCarrier && isPhoneGroup ? `${spec.targetLabel} · ${detectedCarrier.label}` : spec.targetLabel}
-            </label>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <input
-                ref={inputRef}
-                id={inputId}
-                name="customer_no"
-                type="text"
-                inputMode={spec.inputMode}
-                autoComplete={spec.autoComplete}
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                enterKeyHint="done"
-                required
-                value={targetInput}
-                aria-invalid={showError ? "true" : "false"}
-                aria-describedby={showError ? errorId : undefined}
-                onChange={(e) => onChange(e.target.value)}
-                onBlur={onBlur}
-                placeholder={spec.targetPlaceholder}
-                className="h-9 w-full min-w-0 bg-transparent font-display text-lg font-semibold tabular-nums text-[var(--ppob-text)] outline-none placeholder:font-normal placeholder:text-[var(--ppob-muted)]/60 [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_var(--ppob-field)] [&:-webkit-autofill]:[-webkit-text-fill-color:var(--ppob-text)] sm:text-xl sm:tracking-wide"
-              />
-              {targetInput ? (
+          </div>
+
+          {showError ? (
+            <p
+              id={errorId}
+              className="mt-2.5 flex items-center gap-1.5 px-0.5 text-xs font-medium text-[var(--ppob-danger)]"
+            >
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              {error}
+            </p>
+          ) : isPln && !targetInput ? (
+            <p className="mt-2 px-0.5 text-xs font-medium text-[var(--ppob-danger)]/90">
+              Masukkan 11-13 digit ID Pelanggan / No Meter
+            </p>
+          ) : null}
+
+          {/* Baris Radio Token PLN + tombol Cek Nama (persis GoPay Screenshot 9) */}
+          {spec.supportsPlnInquiry ? (
+            <div className="mt-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ppob-text)]">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-5 place-items-center rounded-full border-2 border-[var(--ppob-select)]"
+                  >
+                    <span className="size-2.5 rounded-full bg-[var(--ppob-select)]" />
+                  </span>
+                  <span>Token Prabayar</span>
+                </div>
                 <button
                   type="button"
-                  onClick={onClear}
-                  aria-label="Hapus nomor tujuan"
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-white/5 hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                  onClick={onPlnInquiry}
+                  disabled={plnChecking || !serviceActive || normalizedTarget.length < 11}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-field)] px-3.5 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <X className="size-4" aria-hidden="true" />
+                  {plnChecking ? (
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Zap className="size-3.5 text-[var(--ppob-deal)]" aria-hidden="true" />
+                  )}
+                  Cek nama PLN
                 </button>
-              ) : null}
-              {fieldBadgeBrand ? <OperatorBadge brand={fieldBadgeBrand} size={32} /> : null}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={contactsSupported && isPhoneGroup ? onPickContact : onPaste}
-            className="flex w-16 shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] text-xs font-medium text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] sm:w-[4.5rem]"
-          >
-            <span className="grid size-9 place-items-center rounded-xl bg-[var(--ppob-go)] text-white">
-              {contactsSupported && isPhoneGroup ? (
-                <BookUser className="size-[18px]" aria-hidden="true" />
-              ) : (
-                <ClipboardPaste className="size-[18px]" aria-hidden="true" />
-              )}
-            </span>
-            {contactsSupported && isPhoneGroup ? "Kontak" : "Tempel"}
-          </button>
-        </div>
-
-        {showError ? (
-          <p id={errorId} className="mt-2 flex items-center gap-1.5 px-1 text-xs font-medium text-[var(--ppob-danger)]">
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-            {error}
-          </p>
-        ) : null}
-
-        {spec.supportsPlnInquiry ? (
-          <div className="mt-3 space-y-2.5">
-            <button
-              type="button"
-              onClick={onPlnInquiry}
-              disabled={plnChecking || !serviceActive || normalizedTarget.length < 11}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--ppob-line-strong)] text-sm font-semibold text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {plnChecking ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Zap className="size-4 text-[var(--ppob-deal)]" aria-hidden="true" />
-              )}
-              Cek nama pelanggan
-            </button>
-            {plnInfo ? (
-              <div
-                role="status"
-                className="flex items-center gap-3 rounded-2xl border border-[var(--ppob-select)]/40 bg-[var(--ppob-go)]/15 px-3.5 py-2.5"
-              >
-                <CheckCircle2 className="size-5 shrink-0 text-[var(--ppob-go-text)]" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[var(--ppob-text)]">{plnInfo.name}</p>
-                  <p className="font-mono text-xs text-[var(--ppob-muted)]">
-                    {formatPpobTargetPreview("pln", plnInfo.customerNo)}
-                    {plnInfo.segmentPower ? ` · ${plnInfo.segmentPower}` : ""}
-                  </p>
-                </div>
               </div>
-            ) : null}
-            {plnError ? (
-              <p role="status" className="rounded-2xl bg-[var(--ppob-deal-bg)] px-3.5 py-2.5 text-xs text-[var(--ppob-deal)]">
-                {plnError}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
 
-        {recentTargets.length > 0 ? (
-          <div className="mt-3.5">
-            <p className="px-1 text-sm font-semibold text-[var(--ppob-text)]">Nomor yang sering dipakai</p>
-            <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {recentTargets.map((value) => {
-                const brand =
-                  spec.key === "pln"
+              {plnInfo ? (
+                <div
+                  role="status"
+                  className="flex items-center gap-3 rounded-2xl border border-[var(--ppob-select)]/40 bg-[var(--ppob-green-tint)] px-3.5 py-2.5"
+                >
+                  <CheckCircle2 className="size-5 shrink-0 text-[var(--ppob-go-text)]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-[var(--ppob-text)]">{plnInfo.name}</p>
+                    <p className="font-mono text-xs text-[var(--ppob-muted)]">
+                      {formatPpobTargetPreview("pln", plnInfo.customerNo)}
+                      {plnInfo.segmentPower ? ` · ${plnInfo.segmentPower}` : ""}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+              {plnError ? (
+                <p
+                  role="status"
+                  className="rounded-xl bg-[var(--ppob-field)] px-3.5 py-2.5 text-xs text-[var(--ppob-deal)]"
+                >
+                  {plnError}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            /* Strip info hijau halus di dalam kartu input (persis GoPay Screenshot 4) */
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[var(--ppob-green-tint)] px-3 py-2 text-xs text-[var(--ppob-go-text)]">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--ppob-go)] text-white">
+                  <Info className="size-3" aria-hidden="true" />
+                </span>
+                <span className="truncate font-medium">
+                  {reseller?.enabled
+                    ? `Harga khusus Reseller ${reseller.tier.toUpperCase()} aktif`
+                    : "Biaya admin Rp0 · Deteksi operator otomatis"}
+                </span>
+              </span>
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            </div>
+          )}
+
+          {/* Nomor yang sering dipakai (logo putih bulat persis GoPay Screenshot 4) */}
+          {recentTargets.length > 0 ? (
+            <div className="mt-3.5">
+              <p className="text-[13px] font-bold text-[var(--ppob-text)]">
+                Nomor yang sering dipakai
+              </p>
+              <div className="mt-2 flex w-full min-w-0 gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {recentTargets.map((value) => {
+                  const brand = isPln
                     ? "PLN"
                     : isPhoneGroup
-                      ? (detectRecentBrand(value) ?? spec.shortLabel)
+                      ? (detectIndonesianCarrier(value)?.canonicalBrand ?? spec.shortLabel)
                       : spec.shortLabel;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => onSelectRecent(value)}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-card)] py-1 pl-1 pr-3.5 font-mono text-[13px] text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
-                  >
-                    <OperatorBadge brand={brand} size={32} />
-                    {value}
-                  </button>
-                );
-              })}
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => onSelectRecent(value)}
+                      className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-card)] py-1 pl-1.5 pr-3.5 font-mono text-[13px] text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                    >
+                      <OperatorBadge brand={brand} size={28} />
+                      {value}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+          ) : null}
+        </div>
+
+        {/* Strip bawah biru-es menyatu di dasar kartu input (persis GoPay Screenshot 4) */}
+        {!isPln ? (
+          <div className="flex items-center gap-2 bg-[var(--ppob-info-strip)] px-4 py-2.5 text-xs font-semibold text-[var(--ppob-info-strip-fg)]">
+            <PpobFeatureIcon kind={spec.key} className="size-4" />
+            <span className="truncate">
+              SN &amp; struk resmi terkirim otomatis ke WA
+            </span>
           </div>
         ) : null}
       </section>
 
-      {/* Filter */}
-      <div className="mt-4 space-y-2">
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+      {/* Filter pills (persis GoPay Screenshot 4 & 5) */}
+      <div className="mt-3.5 space-y-2">
+        <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <label className={cn(chipBase, chipIdle, "relative pr-8")}>
-            <SlidersHorizontal className="size-4" aria-hidden="true" />
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
             <span className="sr-only">Urutkan harga</span>
             <select
               value={sortBy}
@@ -389,7 +476,7 @@ export function PpobProductScreen({
               <option value="price_desc">Termahal</option>
               <option value="default">Urutan toko</option>
             </select>
-            <ChevronDown className="pointer-events-none absolute right-3 size-4" aria-hidden="true" />
+            <ChevronDown className="pointer-events-none absolute right-2.5 size-3.5" aria-hidden="true" />
           </label>
           {hasPriceSplit ? (
             <button
@@ -401,7 +488,7 @@ export function PpobProductScreen({
               &lt; Rp50.000
             </button>
           ) : null}
-          {groupItems.length > 8 ? (
+          {groupItems.length > 6 ? (
             <button
               type="button"
               aria-expanded={searchOpen}
@@ -409,7 +496,7 @@ export function PpobProductScreen({
               onClick={() => setSearchOpen((v) => !v)}
               className={cn(chipBase, searchOpen ? chipActive : chipIdle)}
             >
-              <Search className="size-4" aria-hidden="true" />
+              <Search className="size-3.5" aria-hidden="true" />
               Cari
             </button>
           ) : null}
@@ -431,20 +518,22 @@ export function PpobProductScreen({
               autoFocus
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`Cari ${spec.shortLabel.toLowerCase()}...`}
-              className="h-11 w-full rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-field)] pl-10 pr-4 text-sm text-[var(--ppob-text)] outline-none placeholder:text-[var(--ppob-muted)] focus:border-[var(--ppob-select)]"
+              className="h-11 w-full rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-field)] pl-10 pr-4 text-sm text-[var(--ppob-text)] outline-none placeholder:text-[var(--ppob-muted)] focus:border-[var(--ppob-select)]"
             />
           </search>
         ) : null}
 
         {availableBrands.length > 1 ? (
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               aria-pressed={brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier)}
               onClick={() => setBrandFilter("ALL")}
               className={cn(
                 chipBase,
-                brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier) ? chipActive : chipIdle,
+                brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier)
+                  ? chipActive
+                  : chipIdle,
               )}
             >
               Semua
@@ -452,7 +541,8 @@ export function PpobProductScreen({
             {availableBrands.map((b) => {
               const active =
                 brandFilter === b ||
-                (brandFilter === "AUTO" && Boolean(detectedCarrier && matchesDetectedCarrier(b, detectedCarrier)));
+                (brandFilter === "AUTO" &&
+                  Boolean(detectedCarrier && matchesDetectedCarrier(b, detectedCarrier)));
               return (
                 <button
                   key={b}
@@ -461,7 +551,7 @@ export function PpobProductScreen({
                   onClick={() => setBrandFilter(b)}
                   className={cn(chipBase, "pl-1.5", active ? chipActive : chipIdle)}
                 >
-                  <OperatorBadge brand={b} size={26} className="ring-0" />
+                  <OperatorBadge brand={b} size={24} />
                   {b}
                 </button>
               );
@@ -470,24 +560,26 @@ export function PpobProductScreen({
         ) : null}
       </div>
 
-      {/* Daftar produk */}
-      <section aria-label={`Pilihan ${spec.label}`} className="mt-2">
+      {/* Daftar Produk */}
+      <section aria-label={`Pilihan ${spec.label}`} className="mt-3">
         {loading ? (
-          <div className={cn("grid gap-3 pt-2.5", tileMode ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1")}>
+          <div
+            className={cn(
+              "grid gap-3 pt-2",
+              tileMode ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1",
+            )}
+          >
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
                 key={n}
-                className={cn(
-                  "animate-pulse rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-card)]",
-                  tileMode ? "h-[6.5rem]" : "h-[6.25rem]",
-                )}
+                className="h-[6.5rem] animate-pulse rounded-[18px] border border-[var(--ppob-line)] bg-[var(--ppob-card)]"
               />
             ))}
           </div>
         ) : visibleItems.length === 0 ? (
-          <div className="mt-3 rounded-3xl border border-dashed border-[var(--ppob-line-strong)] px-5 py-10 text-center">
-            <PpobIllustration src={PPOB_GROUP_ICONS[spec.key]} className="mx-auto size-16 opacity-80" />
-            <p className="mt-3 text-sm font-medium text-[var(--ppob-text)]">
+          <div className="mt-3 rounded-[22px] border border-dashed border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)] px-5 py-10 text-center">
+            <PpobFeatureIcon kind={spec.key} className="mx-auto size-14 opacity-90" />
+            <p className="mt-3 text-sm font-semibold text-[var(--ppob-text)]">
               {groupItems.length === 0
                 ? `Produk ${spec.label} belum tersedia.`
                 : "Tidak ada produk yang cocok dengan filter."}
@@ -509,23 +601,33 @@ export function PpobProductScreen({
         ) : (
           <>
             {readyItems.length > 0 ? (
-              <div className={cn("grid gap-x-3 gap-y-1.5", tileMode ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1")}>
-                {readyItems.map(renderItem)}
-              </div>
+              tileMode ? (
+                /* Panel pembungkus gelap untuk grid 2-kolom Pulsa & PLN (persis GoPay Screenshot 9) */
+                <div className="rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)] p-3 sm:p-4">
+                  <div className="grid grid-cols-2 gap-x-2.5 gap-y-2 sm:grid-cols-3 sm:gap-3">
+                    {readyItems.map(renderItem)}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">{readyItems.map(renderItem)}</div>
+              )
             ) : null}
 
             {downItems.length > 0 ? (
               <details
-                className="group mt-4 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-panel)]"
+                className="group mt-3.5 rounded-[20px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)]"
                 open={readyItems.length === 0}
               >
                 <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[13px] font-medium text-[var(--ppob-muted)] hover:text-[var(--ppob-text)] [&::-webkit-details-marker]:hidden">
-                  {downItems.length} produk sedang gangguan atau cut-off
-                  <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+                  <span>{downItems.length} produk sedang gangguan atau cut-off</span>
+                  <ChevronDown
+                    className="size-4 shrink-0 transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
                 </summary>
                 <div
                   className={cn(
-                    "grid gap-x-3 gap-y-1.5 border-t border-[var(--ppob-line)] p-3",
+                    "grid gap-x-2.5 gap-y-2 border-t border-[var(--ppob-line)] p-3",
                     tileMode ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1",
                   )}
                 >
@@ -539,22 +641,3 @@ export function PpobProductScreen({
     </div>
   );
 }
-
-function detectRecentBrand(value: string): string | null {
-  const digits = value.replace(/[^0-9]/g, "");
-  const normalized = digits.startsWith("62") ? `0${digits.slice(2)}` : digits;
-  const prefixes: Array<[string[], string]> = [
-    [["085154", "085155", "085156", "085157", "085158"], "by.U"],
-    [["0811", "0812", "0813", "0821", "0822", "0823", "0851", "0852", "0853"], "TELKOMSEL"],
-    [["0814", "0815", "0816", "0855", "0856", "0857", "0858"], "INDOSAT"],
-    [["0817", "0818", "0819", "0859", "0877", "0878"], "XL"],
-    [["0831", "0832", "0833", "0838"], "AXIS"],
-    [["0895", "0896", "0897", "0898", "0899"], "TRI"],
-    [["0881", "0882", "0883", "0884", "0885", "0886", "0887", "0888", "0889"], "SMARTFREN"],
-  ];
-  for (const [list, brand] of prefixes) {
-    if (list.some((p) => normalized.startsWith(p))) return brand;
-  }
-  return null;
-}
-

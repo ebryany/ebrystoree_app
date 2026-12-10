@@ -256,6 +256,8 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
         "src/routes/terasppob.tsx",
         "src/components/terasppob/ppob-storefront.tsx",
         "src/components/terasppob/ppob-hub.tsx",
+        "src/components/terasppob/ppob-all-features.tsx",
+        "src/components/terasppob/ppob-bottom-nav.tsx",
         "src/components/terasppob/ppob-product-screen.tsx",
         "src/components/terasppob/ppob-product-cards.tsx",
         "src/components/terasppob/ppob-confirm-sheet.tsx",
@@ -283,14 +285,19 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       const route = readFileSync("src/routes/terasppob.tsx", "utf8");
       expect(route).toContain('<PageShell tone="ppob">');
       expect(route).toContain("activeGroup={search.kategori ?? null}");
+      expect(route).toContain('activeView={search.layar === "semua" ? "all" : "hub"}');
 
       const pageShell = readFileSync("src/components/page-shell.tsx", "utf8");
       expect(pageShell).toContain("min-w-0 flex-1");
       expect(pageShell).toContain('"dark ppob-app"');
+      expect(pageShell).toContain("hidden lg:block");
 
       const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
       expect(storefront).toContain("overflow-x-clip");
       expect(storefront).toContain("<PpobLoadingOverlay");
+      expect(storefront).toContain("<PpobBottomNav");
+      expect(storefront).toContain("<PpobAllFeatures");
+      expect(storefront).toContain("<TopupBottomSheet");
       expect(storefront).toContain("prefers-reduced-motion: reduce");
       expect(storefront).toContain("generateClientIdempotencyKey");
       expect(storefront).toContain('"ContactsManager" in window');
@@ -298,7 +305,8 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       const hub = readFileSync("src/components/terasppob/ppob-hub.tsx", "utf8");
       expect(hub).toContain("<h1");
       expect(hub).toContain("ppob-hero");
-      expect(hub).toContain("PpobIllustration");
+      expect(hub).toContain("PpobFeatureIcon");
+      expect(hub).toContain("ppob-icon-ribbon");
       expect(hub).toContain("aria-pressed={hideBalance}");
       expect(hub).not.toContain("backdrop-blur");
 
@@ -330,12 +338,12 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
 
       const css = readFileSync("src/styles.css", "utf8");
       expect(css).toContain(".ppob-app {");
+      expect(css).toContain(".ppob-icon-ribbon {");
       expect(css).toContain("@keyframes ppob-spin");
       expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.ppob-spinner/);
 
       const mobileNav = readFileSync("src/components/ebry/mobile-bottom-nav.tsx", "utf8");
-      const workspaceLine = mobileNav.split("\n").find((l) => l.includes("const WORKSPACE_ROUTE_RE")) ?? "";
-      expect(workspaceLine).not.toContain("terasppob");
+      expect(mobileNav).toMatch(/WORKSPACE_ROUTE_RE[\s\S]*terasppob/);
 
       const slot = readFileSync("src/components/ebry/ppob-receipt-slot.tsx", "utf8");
       expect(slot).toContain('role="status"');

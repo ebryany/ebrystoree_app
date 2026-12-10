@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, QrCode, Wallet, X } from "lucide-react";
+import { ChevronDown, ChevronRight, QrCode, SendHorizontal, ShieldCheck, Wallet, X } from "lucide-react";
 
 import { formatRupiah } from "@/lib/format";
 import {
@@ -31,19 +31,20 @@ interface PpobConfirmSheetProps {
   submitting: boolean;
   onPaymentModeChange: (mode: PpobPaymentMode) => void;
   onClose: () => void;
+  onOpenTopup: () => void;
   onPay: (payWithCredit: boolean) => void;
 }
 
-const panel = "rounded-3xl border border-[var(--ppob-line)] bg-[var(--ppob-panel)]";
+const panel = "rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)]";
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1.5">
-      <dt className="shrink-0 text-sm text-[var(--ppob-muted)]">{label}</dt>
+      <dt className="shrink-0 text-[13px] text-[var(--ppob-muted)]">{label}</dt>
       <dd
         className={cn(
-          "min-w-0 text-right text-sm [overflow-wrap:anywhere]",
-          strong ? "font-semibold text-[var(--ppob-text)]" : "text-[var(--ppob-text)]",
+          "min-w-0 text-right text-[13px] [overflow-wrap:anywhere]",
+          strong ? "font-bold text-[var(--ppob-text)]" : "font-medium text-[var(--ppob-text)]",
         )}
       >
         {value}
@@ -52,6 +53,12 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
+/**
+ * Layar penuh "Konfirmasi pembayaran" persis GoPay Screenshot 7:
+ * kartu tujuan & rincian pembelian menyatu, kartu rincian pembayaran, banner lengkung
+ * perlindungan auto-refund di puncak dock, pemilih sumber dana (merah jika saldo kurang),
+ * dan tombol pill hijau berkilau "Bayar Rp... ➤".
+ */
 export function PpobConfirmSheet({
   open,
   spec,
@@ -66,6 +73,7 @@ export function PpobConfirmSheet({
   submitting,
   onPaymentModeChange,
   onClose,
+  onOpenTopup,
   onPay,
 }: PpobConfirmSheetProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -114,13 +122,20 @@ export function PpobConfirmSheet({
   const canPayCredit = isLoggedIn && Boolean(sku) && userBalance >= price;
   const payWithCredit = paymentMode === "credit" && canPayCredit;
   const shortfall = Math.max(0, price - userBalance);
-  const meta = sku ? parsePpobPackageMeta(sku.display_name, sku.description) : { quota: null, validity: null };
+  const meta = sku
+    ? parsePpobPackageMeta(sku.display_name, sku.description)
+    : { quota: null, validity: null };
   const preview = formatPpobTargetPreview(spec.key, normalizedTarget);
   const badgeBrand =
-    spec.key === "pln" ? "PLN" : detectedCarrier ? detectedCarrier.canonicalBrand : (sku?.brand ?? spec.shortLabel);
+    spec.key === "pln"
+      ? "PLN"
+      : detectedCarrier
+        ? detectedCarrier.canonicalBrand
+        : (sku?.brand ?? spec.shortLabel);
   const description = sku?.description.trim() ?? "";
   const showDescription =
-    Boolean(description) && description.toLowerCase() !== (sku?.display_name ?? "").trim().toLowerCase();
+    Boolean(description) &&
+    description.toLowerCase() !== (sku?.display_name ?? "").trim().toLowerCase();
 
   return (
     <dialog
@@ -134,10 +149,10 @@ export function PpobConfirmSheet({
         if (dialogRef.current) dialogRef.current.returnValue = "";
         onClose();
       }}
-      className="teras-sheet-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[var(--ppob-bg)] p-0 text-[var(--ppob-text)] sm:m-auto sm:h-fit sm:max-h-[90dvh] sm:w-[min(100dvw-2rem,30rem)] sm:rounded-3xl sm:border sm:border-[var(--ppob-line)] sm:shadow-[var(--elev-3)]"
+      className="teras-sheet-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[var(--ppob-bg)] p-0 text-[var(--ppob-text)] sm:m-auto sm:h-fit sm:max-h-[92dvh] sm:w-[min(100dvw-2rem,28rem)] sm:rounded-[28px] sm:border sm:border-[var(--ppob-line)] sm:shadow-[var(--elev-3)]"
     >
       {sku ? (
-        <div className="relative flex h-full flex-col sm:h-auto sm:max-h-[90dvh]">
+        <div className="relative flex h-full flex-col sm:h-auto sm:max-h-[92dvh]">
           <header className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <button
               type="button"
@@ -148,191 +163,234 @@ export function PpobConfirmSheet({
             >
               <X className="size-5" aria-hidden="true" />
             </button>
-            <h2 id={titleId} className="font-display text-lg font-semibold tracking-tight">
+            <h2 id={titleId} className="font-display text-lg font-bold tracking-tight">
               Konfirmasi pembayaran
             </h2>
           </header>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4">
-            <section className={cn(panel, "p-3.5")}>
-              <h3 className="px-0.5 text-xs font-medium text-[var(--ppob-muted)]">Nomor tujuan</h3>
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-6">
+            {/* Kartu 1 menyatu: Nomor tujuan + Rincian pembelian (persis GoPay Screenshot 7) */}
+            <section className={cn(panel, "p-4")}>
+              <h3 className="text-xs font-medium text-[var(--ppob-muted)]">Nomor tujuan</h3>
               <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 py-2.5">
-                <OperatorBadge brand={badgeBrand} size={44} />
+                <OperatorBadge brand={badgeBrand} size={42} />
                 <div className="min-w-0">
-                  <p className="truncate font-display text-base font-semibold tabular-nums">{preview}</p>
+                  <p className="truncate font-display text-[15px] font-bold tabular-nums">
+                    {preview}
+                  </p>
                   <p className="truncate text-xs text-[var(--ppob-muted)]">
                     {plnInfo && plnInfo.customerNo === normalizedTarget
                       ? `${plnInfo.name}${plnInfo.segmentPower ? ` · ${plnInfo.segmentPower}` : ""}`
                       : detectedCarrier
-                        ? `${detectedCarrier.label} · ${spec.label}`
+                        ? `${detectedCarrier.label} · ${normalizedTarget}`
                         : spec.label}
                   </p>
                 </div>
               </div>
+
+              <div className="mt-4 border-t border-[var(--ppob-line)] pt-3.5">
+                <h3 className="font-display text-[15px] font-bold">Rincian pembelian</h3>
+                <dl className="mt-1.5">
+                  <Row label="Jenis produk" value={sku.display_name} strong />
+                  {meta.quota ? <Row label="Rincian kuota" value={meta.quota} /> : null}
+                  {meta.validity ? <Row label="Masa berlaku" value={meta.validity} /> : null}
+                  <Row label="Kategori" value={spec.label} />
+                  {showDescription ? <Row label="Keterangan" value={description} /> : null}
+                </dl>
+              </div>
             </section>
 
+            {/* Kartu 2: Rincian pembayaran */}
             <section className={cn(panel, "px-4 py-3.5")}>
-              <h3 className="font-display text-base font-semibold">Rincian pembelian</h3>
-              <dl className="mt-1.5">
-                <Row label="Produk" value={sku.display_name} strong />
-                {meta.quota ? <Row label="Kuota" value={meta.quota} /> : null}
-                {meta.validity ? <Row label="Masa berlaku" value={meta.validity} /> : null}
-                <Row label="Kategori" value={spec.label} />
-                {showDescription ? <Row label="Keterangan" value={description} /> : null}
-              </dl>
-            </section>
-
-            <section className={cn(panel, "px-4 py-3.5")}>
-              <h3 className="font-display text-base font-semibold">Rincian pembayaran</h3>
+              <h3 className="font-display text-[15px] font-bold">Rincian pembayaran</h3>
               <dl className="mt-1.5">
                 <Row label={`Harga ${spec.shortLabel.toLowerCase()}`} value={formatRupiah(price)} />
                 <div className="flex items-start justify-between gap-4 py-1.5">
-                  <dt className="text-sm text-[var(--ppob-muted)]">Biaya admin</dt>
-                  <dd className="text-sm font-semibold text-[var(--ppob-go-text)]">Gratis</dd>
+                  <dt className="text-[13px] text-[var(--ppob-muted)]">Biaya admin</dt>
+                  <dd className="text-[13px] font-semibold text-[var(--ppob-go-text)]">Gratis</dd>
                 </div>
                 <div className="mt-1.5 flex items-baseline justify-between gap-4 border-t border-dashed border-[var(--ppob-line-strong)] pt-2.5">
-                  <dt className="text-sm font-semibold">Total</dt>
-                  <dd className="font-display text-lg font-bold tabular-nums">{formatRupiah(price)}</dd>
+                  <dt className="text-sm font-bold">Total</dt>
+                  <dd className="font-display text-lg font-bold tabular-nums">
+                    {formatRupiah(price)}
+                  </dd>
                 </div>
               </dl>
             </section>
           </div>
 
-          <footer className="shrink-0 rounded-t-3xl border-t border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 sm:rounded-b-3xl">
-            {isLoggedIn ? (
-              <div className="mb-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)]">
+          {/* Banner lengkung perlindungan transaksi + Dock Bayar persis GoPay Screenshot 7 */}
+          <div className="shrink-0">
+            <div
+              className="-mb-4 flex items-center justify-between gap-3 rounded-t-[24px] px-4 pb-6 pt-3 text-white"
+              style={{ background: "var(--ppob-banner-grad)" }}
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-[#0A6C86]">
+                  <ShieldCheck className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-bold leading-tight">
+                    Dilindungi Auto-Refund 100%
+                  </p>
+                  <p className="truncate text-[11px] text-white/90">
+                    Gagal permanen otomatis kembali ke Saldo
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-black/20 px-2.5 py-1 text-[11px] font-bold">
+                Aktif
+              </span>
+            </div>
+
+            <footer className="relative z-10 rounded-t-[24px] border-t border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 sm:rounded-b-[28px]">
+              {isLoggedIn ? (
+                <div className="mb-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)]">
+                  <button
+                    type="button"
+                    aria-expanded={methodOpen}
+                    aria-controls={methodListId}
+                    onClick={() => setMethodOpen((v) => !v)}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#0EA5E9]/20 text-[#38BDF8]">
+                      {payWithCredit ? (
+                        <Wallet className="size-5" aria-hidden="true" />
+                      ) : (
+                        <QrCode className="size-5" aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">
+                        {payWithCredit ? "Saldo Ebrystore" : "QRIS / Transfer"}
+                      </span>
+                      <span
+                        className={cn(
+                          "block truncate text-xs font-medium",
+                          !canPayCredit ? "text-[var(--ppob-danger)]" : "text-[var(--ppob-muted)]",
+                        )}
+                      >
+                        {payWithCredit
+                          ? `Sisa saldo: ${formatRupiah(userBalance)}`
+                          : !canPayCredit
+                            ? `Sisa saldo: ${formatRupiah(userBalance)} (kurang ${formatRupiah(shortfall)})`
+                            : "Bayar via semua e-wallet & bank"}
+                      </span>
+                    </span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)]">
+                      <ChevronDown
+                        className={cn("size-4 transition-transform", methodOpen && "rotate-180")}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+
+                  {methodOpen ? (
+                    <fieldset
+                      id={methodListId}
+                      className="space-y-1.5 border-t border-[var(--ppob-line)] p-2"
+                    >
+                      <legend className="sr-only">Pilih metode pembayaran</legend>
+                      <label
+                        className={cn(
+                          "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-white/5 has-[:checked]:bg-[var(--ppob-go)]/20",
+                          !canPayCredit && "cursor-not-allowed opacity-60",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="ppob_payment_mode"
+                          value="credit"
+                          checked={payWithCredit}
+                          disabled={!canPayCredit}
+                          onChange={() => {
+                            onPaymentModeChange("credit");
+                            setMethodOpen(false);
+                          }}
+                          className="size-4 accent-[var(--ppob-select)]"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold">Saldo Ebrystore</span>
+                          <span
+                            className={cn(
+                              "block text-xs",
+                              canPayCredit ? "text-[var(--ppob-muted)]" : "text-[var(--ppob-danger)]",
+                            )}
+                          >
+                            Sisa saldo: {formatRupiah(userBalance)}
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-white/5 has-[:checked]:bg-[var(--ppob-go)]/20">
+                        <input
+                          type="radio"
+                          name="ppob_payment_mode"
+                          value="gateway"
+                          checked={!payWithCredit}
+                          onChange={() => {
+                            onPaymentModeChange("gateway");
+                            setMethodOpen(false);
+                          }}
+                          className="size-4 accent-[var(--ppob-select)]"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold">QRIS / Transfer</span>
+                          <span className="block text-xs text-[var(--ppob-muted)]">
+                            Semua e-wallet &amp; mobile banking
+                          </span>
+                        </span>
+                      </label>
+                      {!canPayCredit ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            dialogRef.current?.close();
+                            onOpenTopup();
+                          }}
+                          className="flex min-h-11 w-full items-center justify-between rounded-xl px-2.5 text-sm font-semibold text-[var(--ppob-go-text)] hover:bg-white/5"
+                        >
+                          <span>Isi Saldo Ebrystore</span>
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </fieldset>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* Tombol Pill Hijau Khas GoPay: "Bayar    Rp10.000  ➤" */}
+              {isLoggedIn ? (
                 <button
                   type="button"
-                  aria-expanded={methodOpen}
-                  aria-controls={methodListId}
-                  onClick={() => setMethodOpen((v) => !v)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                  disabled={!serviceActive || submitting}
+                  onClick={() => onPay(payWithCredit)}
+                  style={{ background: "var(--ppob-go-grad)" }}
+                  className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-white shadow-[0_8px_22px_oklch(0.58_0.19_146/40%)] transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ppob-panel)] disabled:cursor-not-allowed disabled:opacity-55"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--ppob-card)]">
-                    {payWithCredit ? (
-                      <Wallet className="size-5 text-[var(--ppob-go-text)]" aria-hidden="true" />
-                    ) : (
-                      <QrCode className="size-5 text-[var(--ppob-go-text)]" aria-hidden="true" />
-                    )}
+                  <span className="text-[16px] font-bold">
+                    {serviceActive ? "Bayar" : "Layanan dijeda"}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">
-                      {payWithCredit ? "Saldo Ebrystore" : "QRIS / Transfer"}
-                    </span>
-                    <span
-                      className={cn(
-                        "block truncate text-xs",
-                        !canPayCredit ? "text-[var(--ppob-danger)]" : "text-[var(--ppob-muted)]",
-                      )}
-                    >
-                      {payWithCredit
-                        ? `Sisa saldo: ${formatRupiah(userBalance)}`
-                        : !canPayCredit
-                          ? `Saldo kurang ${formatRupiah(shortfall)}, bayar via QRIS`
-                          : "Semua e-wallet dan mobile banking"}
-                    </span>
-                  </span>
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--ppob-line)]">
-                    <ChevronDown
-                      className={cn("size-4 transition-transform", methodOpen && "rotate-180")}
-                      aria-hidden="true"
-                    />
+                  <span className="flex items-center gap-2.5 font-display text-[16px] font-bold tabular-nums">
+                    <span>{formatRupiah(price)}</span>
+                    <SendHorizontal className="size-5 fill-current" aria-hidden="true" />
                   </span>
                 </button>
-
-                {methodOpen ? (
-                  <fieldset id={methodListId} className="space-y-1.5 border-t border-[var(--ppob-line)] p-2">
-                    <legend className="sr-only">Pilih metode pembayaran</legend>
-                    <label
-                      className={cn(
-                        "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-white/5 has-[:checked]:bg-[var(--ppob-go)]/20",
-                        !canPayCredit && "cursor-not-allowed opacity-60",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="ppob_payment_mode"
-                        value="credit"
-                        checked={payWithCredit}
-                        disabled={!canPayCredit}
-                        onChange={() => {
-                          onPaymentModeChange("credit");
-                          setMethodOpen(false);
-                        }}
-                        className="size-4 accent-[var(--ppob-select)]"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium">Saldo Ebrystore</span>
-                        <span
-                          className={cn(
-                            "block text-xs",
-                            canPayCredit ? "text-[var(--ppob-muted)]" : "text-[var(--ppob-danger)]",
-                          )}
-                        >
-                          Sisa saldo: {formatRupiah(userBalance)}
-                        </span>
-                      </span>
-                    </label>
-                    <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-white/5 has-[:checked]:bg-[var(--ppob-go)]/20">
-                      <input
-                        type="radio"
-                        name="ppob_payment_mode"
-                        value="gateway"
-                        checked={!payWithCredit}
-                        onChange={() => {
-                          onPaymentModeChange("gateway");
-                          setMethodOpen(false);
-                        }}
-                        className="size-4 accent-[var(--ppob-select)]"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium">QRIS / Transfer</span>
-                        <span className="block text-xs text-[var(--ppob-muted)]">
-                          Semua e-wallet dan mobile banking
-                        </span>
-                      </span>
-                    </label>
-                    {!canPayCredit ? (
-                      <Link
-                        to="/dashboard/saldo"
-                        className="flex min-h-11 items-center justify-between rounded-xl px-2.5 text-sm font-medium text-[var(--ppob-go-text)] hover:bg-white/5"
-                      >
-                        Isi Saldo Ebrystore
-                        <ChevronRight className="size-4" aria-hidden="true" />
-                      </Link>
-                    ) : null}
-                  </fieldset>
-                ) : null}
-              </div>
-            ) : null}
-
-            {isLoggedIn ? (
-              <button
-                type="button"
-                disabled={!serviceActive || submitting}
-                onClick={() => onPay(payWithCredit)}
-                className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[var(--ppob-go)] px-5 text-white shadow-[0_6px_18px_oklch(0.52_0.15_150/35%)] transition-[background-color,transform] duration-150 hover:bg-[var(--ppob-go-hover)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ppob-panel)] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <span className="text-base font-semibold">{serviceActive ? "Bayar" : "Layanan dijeda"}</span>
-                <span className="flex items-center gap-2 font-display text-base font-bold tabular-nums">
-                  {formatRupiah(price)}
-                  <ChevronRight className="size-5" strokeWidth={2.5} aria-hidden="true" />
-                </span>
-              </button>
-            ) : (
-              <Link
-                to="/auth"
-                search={{ next: "/terasppob" } as never}
-                className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[var(--ppob-go)] px-5 text-white transition-colors hover:bg-[var(--ppob-go-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-              >
-                <span className="text-base font-semibold">Masuk untuk bayar</span>
-                <span className="flex items-center gap-2 font-display text-base font-bold tabular-nums">
-                  {formatRupiah(price)}
-                  <ChevronRight className="size-5" strokeWidth={2.5} aria-hidden="true" />
-                </span>
-              </Link>
-            )}
-          </footer>
+              ) : (
+                <Link
+                  to="/auth"
+                  search={{ next: "/terasppob" } as never}
+                  style={{ background: "var(--ppob-go-grad)" }}
+                  className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-white shadow-[0_8px_22px_oklch(0.58_0.19_146/40%)] transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                >
+                  <span className="text-[16px] font-bold">Masuk untuk bayar</span>
+                  <span className="flex items-center gap-2.5 font-display text-[16px] font-bold tabular-nums">
+                    <span>{formatRupiah(price)}</span>
+                    <SendHorizontal className="size-5 fill-current" aria-hidden="true" />
+                  </span>
+                </Link>
+              )}
+            </footer>
+          </div>
 
           <PpobLoadingOverlay show={submitting} label="Memproses pembayaran" className="absolute" />
         </div>

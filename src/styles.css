@@ -1515,27 +1515,34 @@ dialog.teras-sheet-dialog[open]::backdrop {
 }
 
 /*
- * TerasPPOB (/terasppob): kanvas gelap gaya dompet digital.
+ * TerasPPOB (/terasppob): kanvas gelap gaya dompet digital (GoPay-grade).
  * Token dibatasi pada `.ppob-app` agar tidak mengubah halaman lain.
  */
 .ppob-app {
-  --ppob-bg: oklch(0.175 0.008 215);
-  --ppob-panel: oklch(0.225 0.009 215);
-  --ppob-card: oklch(0.275 0.01 215);
-  --ppob-card-foot: oklch(0.205 0.008 215);
-  --ppob-field: oklch(0.2 0.008 215);
-  --ppob-line: oklch(1 0 0 / 9%);
-  --ppob-line-strong: oklch(1 0 0 / 18%);
-  --ppob-text: oklch(0.96 0.004 215);
-  --ppob-muted: oklch(0.74 0.012 215);
-  --ppob-go: oklch(0.52 0.15 150);
-  --ppob-go-hover: oklch(0.47 0.14 150);
-  --ppob-go-text: oklch(0.8 0.17 150);
-  --ppob-select: oklch(0.72 0.17 150);
-  --ppob-hemat: oklch(0.5 0.14 45);
-  --ppob-deal: oklch(0.83 0.14 75);
-  --ppob-deal-bg: oklch(0.31 0.045 62);
-  --ppob-danger: oklch(0.72 0.17 25);
+  --ppob-bg: oklch(0.14 0.004 240);
+  --ppob-panel: oklch(0.205 0.005 240);
+  --ppob-card: oklch(0.245 0.006 240);
+  --ppob-card-foot: oklch(0.165 0.005 240);
+  --ppob-field: oklch(0.17 0.005 240);
+  --ppob-line: oklch(1 0 0 / 8%);
+  --ppob-line-strong: oklch(1 0 0 / 16%);
+  --ppob-text: oklch(0.97 0.002 240);
+  --ppob-muted: oklch(0.68 0.008 240);
+  --ppob-go: oklch(0.58 0.19 146);
+  --ppob-go-hover: oklch(0.53 0.18 146);
+  --ppob-go-grad: linear-gradient(90deg, oklch(0.65 0.2 145) 0%, oklch(0.54 0.18 148) 100%);
+  --ppob-go-text: oklch(0.75 0.19 148);
+  --ppob-select: oklch(0.64 0.19 146);
+  --ppob-green-tint: oklch(0.21 0.045 150);
+  --ppob-ribbon-green: oklch(0.59 0.2 145);
+  --ppob-hemat: oklch(0.61 0.175 46);
+  --ppob-deal: oklch(0.83 0.145 78);
+  --ppob-deal-bg: linear-gradient(180deg, oklch(0.27 0.044 64) 0%, oklch(0.22 0.036 62) 100%);
+  --ppob-info-strip: oklch(0.92 0.032 215);
+  --ppob-info-strip-fg: oklch(0.2 0.015 230);
+  --ppob-banner-grad: linear-gradient(105deg, oklch(0.66 0.13 212) 0%, oklch(0.5 0.11 215) 100%);
+  --ppob-fab-grad: linear-gradient(180deg, oklch(0.73 0.13 218) 0%, oklch(0.53 0.12 218) 100%);
+  --ppob-danger: oklch(0.66 0.21 25);
   color-scheme: dark;
   background-color: var(--ppob-bg);
   color: var(--ppob-text);
@@ -1543,51 +1550,87 @@ dialog.teras-sheet-dialog[open]::backdrop {
 
 .ppob-hero {
   background:
-    repeating-linear-gradient(118deg, oklch(1 0 0 / 4%) 0 1px, transparent 1px 26px),
-    radial-gradient(120% 90% at 100% 0%, oklch(0.55 0.09 192 / 55%) 0%, transparent 60%),
-    linear-gradient(160deg, oklch(0.3 0.06 203) 0%, oklch(0.4 0.075 196) 58%, oklch(0.32 0.06 205) 100%);
+    repeating-conic-gradient(
+      from -8deg at 50% -18%,
+      oklch(1 0 0 / 5.5%) 0deg 3.8deg,
+      transparent 3.8deg 10.5deg
+    ),
+    radial-gradient(95% 85% at 50% 0%, oklch(0.57 0.115 212 / 65%) 0%, transparent 66%),
+    linear-gradient(175deg, oklch(0.36 0.085 212) 0%, oklch(0.45 0.105 215) 52%, oklch(0.31 0.075 216) 100%);
 }
 
 .ppob-ribbon {
   position: absolute;
   inset-block-start: 0;
-  inset-inline-start: 0.625rem;
-  z-index: 1;
-  border-radius: 0.5rem 0.5rem 0.5rem 0.125rem;
+  inset-inline-start: 0;
+  z-index: 2;
+  border-radius: 0.625rem 0.625rem 0.625rem 0.125rem;
   background-color: var(--ppob-hemat);
-  padding: 0.125rem 0.5rem;
+  padding: 0.125rem 0.55rem;
   font-size: 0.6875rem;
   font-weight: 700;
-  line-height: 1.1rem;
-  color: oklch(0.99 0.005 95);
+  line-height: 1.15rem;
+  color: oklch(0.99 0.004 95);
+  box-shadow: 0 2px 6px oklch(0 0 0 / 35%);
+}
+
+.ppob-ribbon::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  inline-size: 0.3rem;
+  block-size: 0.25rem;
+  background-color: oklch(0.42 0.13 44);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.ppob-icon-ribbon {
+  position: absolute;
+  inset-block-end: -0.25rem;
+  inset-inline: -0.2rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--ppob-ribbon-green);
+  padding: 0.0625rem 0.35rem 0.0625rem 0.5rem;
+  font-size: 0.5625rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 0.95rem;
+  text-transform: uppercase;
+  color: oklch(0.99 0.004 95);
+  clip-path: polygon(0.3rem 0, 100% 0, 100% 100%, 0.3rem 100%, 0 50%);
+  box-shadow: 0 2px 6px oklch(0 0 0 / 40%);
 }
 
 .ppob-spinner {
   display: block;
-  inline-size: 3.25rem;
-  block-size: 3.25rem;
+  inline-size: 3.125rem;
+  block-size: 3.125rem;
   border-radius: 9999px;
   background: conic-gradient(
-    oklch(0.66 0.11 192) 0 32%,
-    oklch(0.83 0.15 82) 32% 50%,
-    oklch(0.72 0.17 150) 50% 72%,
-    oklch(0.86 0.06 12) 72% 100%
+    oklch(0.62 0.2 262) 0 28%,
+    oklch(0.75 0.19 148) 28% 54%,
+    oklch(0.86 0.1 12) 54% 76%,
+    oklch(0.87 0.16 92) 76% 100%
   );
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
-  animation: ppob-spin 900ms linear infinite;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 4.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 4.5px));
+  animation: ppob-spin 780ms linear infinite;
 }
 
 .ppob-loading {
-  animation: ppob-fade 140ms ease-out both;
+  animation: ppob-fade 120ms ease-out both;
 }
 
 .ppob-screen-enter {
-  animation: ppob-screen-in 280ms var(--ease-ebry) both;
+  animation: ppob-screen-in 240ms var(--ease-ebry) both;
 }
 
 .ppob-screen-back {
-  animation: ppob-screen-back 280ms var(--ease-ebry) both;
+  animation: ppob-screen-back 240ms var(--ease-ebry) both;
 }
 
 @keyframes ppob-spin {
