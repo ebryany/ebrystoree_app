@@ -282,3 +282,76 @@ export function buildDigiflazzRefId(prefix: "DFZ" | "SBX", entropy: string): str
   const stamp = Date.now().toString(36).toUpperCase();
   return `${prefix}-${stamp}-${safeEntropy}`.slice(0, 48);
 }
+
+export const DIGIFLAZZ_RESELLER_TIERS = ["bronze", "silver", "gold", "vip", "custom"] as const;
+export type DigiflazzResellerTier = (typeof DIGIFLAZZ_RESELLER_TIERS)[number];
+
+export const DIGIFLAZZ_RESELLER_DISCOUNT_MODES = ["fixed", "percent", "at_cost_plus"] as const;
+export type DigiflazzResellerDiscountMode = (typeof DIGIFLAZZ_RESELLER_DISCOUNT_MODES)[number];
+
+export const DIGIFLAZZ_RESELLER_TIER_LABELS: Record<DigiflazzResellerTier, string> = {
+  bronze: "Bronze",
+  silver: "Silver",
+  gold: "Gold",
+  vip: "VIP",
+  custom: "Custom",
+};
+
+export const DIGIFLAZZ_RESELLER_DISCOUNT_MODE_LABELS: Record<DigiflazzResellerDiscountMode, string> = {
+  fixed: "Potongan Flat (Rp)",
+  percent: "Diskon Persentase (%)",
+  at_cost_plus: "Modal Digiflazz + Fee Flat (Rp)",
+};
+
+export const DIGIFLAZZ_RESELLER_TIER_PRESETS: Record<
+  Exclude<DigiflazzResellerTier, "custom">,
+  { discountMode: DigiflazzResellerDiscountMode; discountValue: number; dailyLimitIdr: number }
+> = {
+  bronze: { discountMode: "fixed", discountValue: 200, dailyLimitIdr: 2_000_000 },
+  silver: { discountMode: "fixed", discountValue: 400, dailyLimitIdr: 5_000_000 },
+  gold: { discountMode: "at_cost_plus", discountValue: 250, dailyLimitIdr: 15_000_000 },
+  vip: { discountMode: "at_cost_plus", discountValue: 100, dailyLimitIdr: 0 },
+};
+
+/**
+ * Simulasi harga Reseller Digiflazz di UI (cerminan 1:1 fungsi SQL `digiflazz_private.compute_reseller_price`).
+ * Jaminan keras: harga reseller selalu berada di rentang `[min(retail, modal), retail]` agar owner tidak rugi.
+ */
+export function computeDigiflazzResellerPricePreview(params: {
+  retailPriceIdr: number;
+  costIdr: number;
+  discountMode: DigiflazzResellerDiscountMode;
+  discountValue: number;
+}): {
+  resellerPriceIdr: number;
+  savingsIdr: number;
+  ownerProfitIdr: number;
+  flooredByCost: boolean;
+} {
+  const retail = Math.max(0, Math.round(params.retailPriceIdr));
+  const cost = Math.max(0, Math.round(params.costIdr));
+  const floor = Math.min(retail, cost);
+  const val = Math.max(0, Math.round(params.discountValue));
+
+  if (retail <= 0) {
+    return { resellerPriceIdr: 0, savingsIdr: 0, ownerProfitIdr: 0, flooredByCost: false };
+  }
+
+  let candidate = retail;
+  if (params.discountMode === "fixed") {
+    candidate = retail - val;
+  } else if (params.discountMode === "percent") {
+    const pct = Math.min(100, val);
+    candidate = retail - Math.floor((retail * pct) / 100);
+  } else if (params.discountMode === "at_cost_plus") {
+    candidate = cost + val;
+  }
+
+  const clamped = Math.min(retail, Math.max(floor, candidate));
+  return {
+    resellerPriceIdr: clamped,
+    savingsIdr: Math.max(0, retail - clamped),
+    ownerProfitIdr: Math.max(0, clamped - cost),
+    flooredByCost: candidate < floor,
+  };
+}

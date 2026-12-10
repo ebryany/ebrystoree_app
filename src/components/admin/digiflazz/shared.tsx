@@ -9,6 +9,7 @@ export const DIGIFLAZZ_TAB_KEYS = [
   "koneksi",
   "katalog",
   "antrean",
+  "reseller",
   "sandbox",
   "webhook",
 ] as const;

@@ -253,10 +253,17 @@ export function PpobNominalGrid({
                 item.category,
                 item.type,
               );
-              const realSavings =
-                denom.faceValueIdr !== null && denom.faceValueIdr > item.selling_price_idr
-                  ? denom.faceValueIdr - item.selling_price_idr
+              const resellerSavings =
+                typeof item.retail_price_idr === "number" &&
+                item.retail_price_idr > item.selling_price_idr
+                  ? item.retail_price_idr - item.selling_price_idr
                   : 0;
+              const realSavings =
+                resellerSavings > 0
+                  ? resellerSavings
+                  : denom.faceValueIdr !== null && denom.faceValueIdr > item.selling_price_idr
+                    ? denom.faceValueIdr - item.selling_price_idr
+                    : 0;
 
               return (
                 <label

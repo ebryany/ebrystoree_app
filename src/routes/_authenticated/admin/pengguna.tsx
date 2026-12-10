@@ -1,8 +1,18 @@
-import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Mail, Phone, Plus, ShieldCheck, X } from "lucide-react";
+import {
+  Mail,
+  Package,
+  Pencil,
+  Phone,
+  Plus,
+  ShieldCheck,
+  Smartphone,
+  Wallet,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,17 +25,16 @@ import {
   Pager,
   SearchField,
   StatusTabs,
+  useAccess,
   useCan,
 } from "@/components/admin/admin-ui";
+import { formatRupiah } from "@/components/admin/digiflazz/shared";
 import { formatDateTime } from "@/components/admin/tx-ui";
-import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  OwnerAdjustBalanceDialog,
+  OwnerEditUserDialog,
+  type EditableUserTarget,
+} from "@/components/admin/users/user-edit-dialogs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,6 +45,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -45,7 +63,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ROLE_LABELS } from "@/lib/admin-nav";
+import {
+  enrichAdminUsers,
+  type AdminUserEnrichment,
+} from "@/lib/admin-user-management.functions";
 import { changeUserRole, listAdminUsers } from "@/lib/admin.functions";
+import { DIGIFLAZZ_RESELLER_TIER_LABELS } from "@/lib/digiflazz";
 import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/pengguna")({
@@ -56,10 +79,11 @@ export const Route = createFileRoute("/_authenticated/admin/pengguna")({
       { title: "Pengguna & Peran | Admin Ebrystore" },
       {
         name: "description",
-        content: "Cari pengguna, lihat peran, serta beri atau cabut peran dengan audit penuh.",
+        content:
+          "Cari pengguna, lihat peran, kelola akses Reseller Produk Digital & Digiflazz, serta sesuaikan saldo dengan audit penuh.",
       },
       { property: "og:title", content: "Pengguna & Peran | Admin Ebrystore" },
-      { property: "og:description", content: "Manajemen pengguna dan peran Ebrystore." },
+      { property: "og:description", content: "Manajemen pengguna, reseller, saldo, dan peran Ebrystore." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -86,8 +110,12 @@ type PendingChange = {
 
 function AdminPengguna() {
   const qc = useQueryClient();
+  const { isSuperAdmin } = useAccess();
   const canView = useCan("users.view");
   const canManage = useCan("roles.manage");
+  const canManageSettings = useCan("settings.manage");
+  const canVerifyPayments = useCan("payments.verify");
+  const canOpenDigiflazz = canManageSettings && canVerifyPayments;
   const routeSearch = Route.useSearch();
 
   const [searchInput, setSearchInput] = useState(routeSearch.q ?? "");
@@ -96,6 +124,8 @@ function AdminPengguna() {
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [draftRole, setDraftRole] = useState<Record<string, string>>({});
+  const [editTarget, setEditTarget] = useState<EditableUserTarget | null>(null);
+  const [balanceTarget, setBalanceTarget] = useState<EditableUserTarget | null>(null);
 
   useEffect(() => {
     if (!routeSearch.q) return;
@@ -113,6 +143,7 @@ function AdminPengguna() {
   }, [searchInput]);
 
   const fetchUsers = useServerFn(listAdminUsers);
+  const fetchEnrichment = useServerFn(enrichAdminUsers);
   const change = useServerFn(changeUserRole);
 
   const { data, isPending, error } = useQuery({
@@ -120,6 +151,27 @@ function AdminPengguna() {
     queryFn: () => fetchUsers({ data: { search, role: role as any, page, pageSize: PAGE_SIZE } }),
     enabled: canView,
   });
+
+  const visibleUserIds = useMemo(
+    () => (data && !data.forbidden && !data.error ? data.items.map((u: any) => String(u.userId)) : []),
+    [data],
+  );
+
+  const enrichmentQ = useQuery({
+    queryKey: ["admin-users-enrichment", visibleUserIds],
+    queryFn: () => fetchEnrichment({ data: { userIds: visibleUserIds } }),
+    enabled: canView && visibleUserIds.length > 0,
+  });
+
+  const enrichByUser = useMemo(() => {
+    const map = new Map<string, AdminUserEnrichment>();
+    if (enrichmentQ.data?.ok) {
+      for (const row of enrichmentQ.data.items) {
+        map.set(row.user_id, row);
+      }
+    }
+    return map;
+  }, [enrichmentQ.data]);
 
   const mutation = useMutation({
     mutationFn: (payload: { userId: string; role: string; action: "assign" | "remove" }) =>
@@ -139,12 +191,30 @@ function AdminPengguna() {
 
   if (!canView) return <ForbiddenState permission="users.view" />;
 
+  const toTarget = (u: any): EditableUserTarget => ({
+    userId: u.userId,
+    fullName: u.fullName ?? null,
+    email: u.email ?? null,
+    phone: u.phone ?? null,
+    enrichment: enrichByUser.get(u.userId) ?? null,
+  });
+
   return (
     <div className="space-y-5">
       <AdminPageHeader
         crumb="Pengguna & Peran"
-        title="Pengguna & peran"
-        description="Cari berdasarkan nama atau email, lalu kelola peran. Semua perubahan tercatat di audit log."
+        title="Pengguna, reseller & saldo"
+        description="Cari pengguna, kelola peran, atur status Reseller (Produk Digital & Digiflazz), dan sesuaikan saldo dengan jejak audit penuh."
+        actions={
+          canOpenDigiflazz ? (
+            <Button asChild size="sm" variant="outline" className="min-h-10 gap-1.5">
+              <Link to="/admin/settings/digiflazz" search={{ tab: "reseller" }}>
+                <Smartphone className="size-4" aria-hidden="true" />
+                Daftar Reseller Digiflazz
+              </Link>
+            </Button>
+          ) : null
+        }
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -165,7 +235,7 @@ function AdminPengguna() {
           label="Cari pengguna"
           value={searchInput}
           onChange={setSearchInput}
-          placeholder="Cari nama atau email…"
+          placeholder="Cari nama atau email..."
           className="lg:w-72"
         />
       </div>
@@ -188,6 +258,7 @@ function AdminPengguna() {
               const label = u.email ?? u.userId;
               const available = ROLES.filter((r) => !u.roles.includes(r));
               const isStaff = u.roles.some((r: string) => r !== "customer");
+              const enrich = enrichByUser.get(u.userId);
               return (
                 <li
                   key={u.userId}
@@ -214,6 +285,33 @@ function AdminPengguna() {
                           </span>
                         ) : null}
                       </div>
+
+                      {/* Saldo & Status Reseller */}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 font-mono font-semibold tabular-nums text-foreground">
+                          <Wallet className="size-3 text-primary" aria-hidden="true" />
+                          {formatRupiah(enrich?.balance_idr ?? "0")}
+                        </span>
+                        {enrich?.digital_reseller_enabled ? (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-info/35 bg-info/10 text-[11px] text-info"
+                          >
+                            <Package className="size-3" aria-hidden="true" />
+                            Reseller Digital
+                          </Badge>
+                        ) : null}
+                        {enrich?.digiflazz_reseller_enabled ? (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-success/35 bg-success/10 text-[11px] text-success"
+                          >
+                            <Smartphone className="size-3" aria-hidden="true" />
+                            Digiflazz · {DIGIFLAZZ_RESELLER_TIER_LABELS[enrich.digiflazz_tier]}
+                          </Badge>
+                        ) : null}
+                      </div>
+
                       <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Peran">
                         {u.roles.length === 0 ? (
                           <li className="text-xs text-muted-foreground">Belum punya peran</li>
@@ -251,6 +349,29 @@ function AdminPengguna() {
                       </ul>
                     </div>
                   </div>
+
+                  {isSuperAdmin ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 gap-1.5"
+                        onClick={() => setEditTarget(toTarget(u))}
+                      >
+                        <Pencil className="size-4" aria-hidden="true" />
+                        Edit User
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 gap-1.5"
+                        onClick={() => setBalanceTarget(toTarget(u))}
+                      >
+                        <Wallet className="size-4" aria-hidden="true" />
+                        Edit Saldo
+                      </Button>
+                    </div>
+                  ) : null}
 
                   {canManage && available.length > 0 ? (
                     <div className="flex gap-2">
@@ -296,15 +417,23 @@ function AdminPengguna() {
           </ul>
 
           {/* Desktop High-Density Table */}
-          <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Tabel daftar pengguna, reseller, saldo, dan peran"
+            className="hidden overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block"
+          >
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Pengguna</TableHead>
                   <TableHead>Kontak</TableHead>
+                  <TableHead>Saldo &amp; Reseller</TableHead>
                   <TableHead>Peran Aktif</TableHead>
                   <TableHead>Bergabung</TableHead>
-                  {canManage ? <TableHead className="text-right">Kelola Peran</TableHead> : null}
+                  {canManage || isSuperAdmin ? (
+                    <TableHead className="text-right">Kelola</TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -312,6 +441,7 @@ function AdminPengguna() {
                   const label = u.email ?? u.userId;
                   const available = ROLES.filter((r) => !u.roles.includes(r));
                   const isStaff = u.roles.some((r: string) => r !== "customer");
+                  const enrich = enrichByUser.get(u.userId);
                   return (
                     <TableRow key={u.userId}>
                       <TableCell className="py-2.5">
@@ -327,12 +457,46 @@ function AdminPengguna() {
                                 />
                               ) : null}
                             </p>
+                            {enrich?.store_name ? (
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                Toko: {enrich.store_name}
+                              </p>
+                            ) : null}
                           </div>
                         </div>
                       </TableCell>
                       <TableCell className="py-2.5 text-xs text-muted-foreground">
-                        <p className="max-w-52 truncate text-foreground">{u.email ?? u.userId}</p>
-                        {u.phone ? <p className="tabular-nums">{u.phone}</p> : null}
+                        <p className="max-w-48 truncate text-foreground">{u.email ?? u.userId}</p>
+                        {u.phone ? <p className="font-mono tabular-nums">{u.phone}</p> : null}
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        <p className="font-mono text-xs font-bold tabular-nums text-foreground">
+                          {formatRupiah(enrich?.balance_idr ?? "0")}
+                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {enrich?.digital_reseller_enabled ? (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-info/35 bg-info/10 px-1.5 py-0 text-[10px] font-medium text-info"
+                            >
+                              <Package className="size-2.5" aria-hidden="true" />
+                              Digital
+                            </Badge>
+                          ) : null}
+                          {enrich?.digiflazz_reseller_enabled ? (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-success/35 bg-success/10 px-1.5 py-0 text-[10px] font-medium text-success"
+                            >
+                              <Smartphone className="size-2.5" aria-hidden="true" />
+                              Digiflazz ({DIGIFLAZZ_RESELLER_TIER_LABELS[enrich.digiflazz_tier]})
+                            </Badge>
+                          ) : null}
+                          {!enrich?.digital_reseller_enabled &&
+                          !enrich?.digiflazz_reseller_enabled ? (
+                            <span className="text-[11px] text-muted-foreground">Reguler</span>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell className="py-2.5">
                         <div className="flex flex-wrap gap-1.5">
@@ -374,49 +538,76 @@ function AdminPengguna() {
                       <TableCell className="py-2.5 text-xs text-muted-foreground tabular-nums">
                         {formatDateTime(u.createdAt)}
                       </TableCell>
-                      {canManage ? (
+                      {canManage || isSuperAdmin ? (
                         <TableCell className="py-2.5 text-right">
-                          {available.length > 0 ? (
-                            <div className="ml-auto flex w-56 items-center gap-1.5">
-                              <Select
-                                value={draftRole[u.userId] ?? ""}
-                                onValueChange={(v) => setDraftRole({ ...draftRole, [u.userId]: v })}
-                              >
-                                <SelectTrigger
-                                  className="h-9 min-w-0 flex-1 text-xs"
-                                  aria-label={`Pilih peran untuk ${label}`}
+                          <div className="flex flex-col items-end gap-1.5">
+                            {isSuperAdmin ? (
+                              <div className="flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 gap-1 text-xs"
+                                  onClick={() => setEditTarget(toTarget(u))}
                                 >
-                                  <SelectValue placeholder="Tambah peran" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {available.map((r) => (
-                                    <SelectItem key={r} value={r}>
-                                      {ROLE_LABELS[r] ?? r}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-9 shrink-0"
-                                disabled={!draftRole[u.userId]}
-                                onClick={() =>
-                                  setPending({
-                                    userId: u.userId,
-                                    label,
-                                    role: draftRole[u.userId]!,
-                                    action: "assign",
-                                  })
-                                }
-                              >
-                                <Plus className="size-3.5" aria-hidden="true" />
-                                Beri
-                              </Button>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">Lengkap</span>
-                          )}
+                                  <Pencil className="size-3" aria-hidden="true" />
+                                  Edit User
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 gap-1 text-xs"
+                                  onClick={() => setBalanceTarget(toTarget(u))}
+                                >
+                                  <Wallet className="size-3" aria-hidden="true" />
+                                  Saldo
+                                </Button>
+                              </div>
+                            ) : null}
+
+                            {canManage && available.length > 0 ? (
+                              <div className="flex w-52 items-center gap-1.5">
+                                <Select
+                                  value={draftRole[u.userId] ?? ""}
+                                  onValueChange={(v) =>
+                                    setDraftRole({ ...draftRole, [u.userId]: v })
+                                  }
+                                >
+                                  <SelectTrigger
+                                    className="h-8 min-w-0 flex-1 text-xs"
+                                    aria-label={`Pilih peran untuk ${label}`}
+                                  >
+                                    <SelectValue placeholder="Tambah peran" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {available.map((r) => (
+                                      <SelectItem key={r} value={r}>
+                                        {ROLE_LABELS[r] ?? r}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 shrink-0 text-xs"
+                                  disabled={!draftRole[u.userId]}
+                                  onClick={() =>
+                                    setPending({
+                                      userId: u.userId,
+                                      label,
+                                      role: draftRole[u.userId]!,
+                                      action: "assign",
+                                    })
+                                  }
+                                >
+                                  <Plus className="size-3" aria-hidden="true" />
+                                  Beri
+                                </Button>
+                              </div>
+                            ) : null}
+                          </div>
                         </TableCell>
                       ) : null}
                     </TableRow>
@@ -430,6 +621,13 @@ function AdminPengguna() {
         </>
       )}
 
+      {/* Owner Dialog: Edit User (Profil + 2 Opsi Reseller Digital & Digiflazz) */}
+      <OwnerEditUserDialog target={editTarget} onClose={() => setEditTarget(null)} />
+
+      {/* Owner Dialog: Edit Saldo Pengguna (Ledger-Only + Konfirmasi 2-Langkah) */}
+      <OwnerAdjustBalanceDialog target={balanceTarget} onClose={() => setBalanceTarget(null)} />
+
+      {/* Konfirmasi Ubah Peran */}
       <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -466,7 +664,7 @@ function AdminPengguna() {
               }}
             >
               {mutation.isPending
-                ? "Memproses…"
+                ? "Memproses..."
                 : pending?.action === "remove"
                   ? "Cabut peran"
                   : "Berikan peran"}

@@ -5,6 +5,8 @@ import type { AuthzContext } from "./authz.server";
 import {
   buildDigiflazzRefId,
   classifyDigiflazzRc,
+  DIGIFLAZZ_RESELLER_DISCOUNT_MODES,
+  DIGIFLAZZ_RESELLER_TIERS,
   getStatusPollCooldownRemainingSeconds,
   isWithinDigiflazzStatusWindow,
 } from "./digiflazz";
@@ -281,6 +283,103 @@ export type DigiflazzCatalogRow = z.infer<typeof catalogRowSchema>;
 export type DigiflazzJobRow = z.infer<typeof jobRowSchema>;
 export type DigiflazzWebhookRow = z.infer<typeof webhookRowSchema>;
 export type DigiflazzSandboxRunRow = z.infer<typeof sandboxRowSchema>;
+
+const resellerSampleSkuSchema = z
+  .object({
+    buyer_sku_code: z.string(),
+    display_name: z.string(),
+    cost_idr: z.string(),
+    selling_price_idr: z.string(),
+  })
+  .nullable();
+
+const resellerOverviewSummarySchema = z.object({
+  total_resellers: z.number().int().nonnegative(),
+  active_resellers: z.number().int().nonnegative(),
+  inactive_resellers: z.number().int().nonnegative(),
+  total_balance_idr: z.string(),
+  total_orders: z.number().int().nonnegative(),
+  succeeded_orders: z.number().int().nonnegative(),
+  today_orders: z.number().int().nonnegative(),
+  today_spend_idr: z.string(),
+  total_spend_idr: z.string(),
+  total_savings_idr: z.string(),
+  sample_sku: resellerSampleSkuSchema,
+});
+
+const digiflazzResellerItemSchema = z.object({
+  user_id: uuidSchema,
+  full_name: z.string().nullable(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  roles: z.array(z.string()),
+  store_id: uuidSchema.nullable(),
+  store_name: z.string().nullable(),
+  store_status: z.string().nullable(),
+  digital_reseller_enabled: z.boolean(),
+  enabled: z.boolean(),
+  tier: z.enum(DIGIFLAZZ_RESELLER_TIERS),
+  discount_mode: z.enum(DIGIFLAZZ_RESELLER_DISCOUNT_MODES),
+  discount_value: z.string(),
+  daily_limit_idr: z.string(),
+  note: z.string(),
+  balance_idr: z.string(),
+  total_orders: z.number().int().nonnegative(),
+  succeeded_orders: z.number().int().nonnegative(),
+  pending_orders: z.number().int().nonnegative(),
+  failed_orders: z.number().int().nonnegative(),
+  today_orders: z.number().int().nonnegative(),
+  today_spend_idr: z.string(),
+  total_spend_idr: z.string(),
+  total_savings_idr: z.string(),
+  last_order_at: z.string().nullable(),
+  enabled_at: z.string().nullable(),
+  updated_at: z.string(),
+  user_created_at: z.string(),
+});
+
+const digiflazzResellersOverviewSchema = z.object({
+  summary: resellerOverviewSummarySchema,
+  items: z.array(digiflazzResellerItemSchema),
+});
+
+const resellerDetailJobSchema = z.object({
+  id: uuidSchema,
+  order_id: uuidSchema,
+  order_number: z.string().nullable(),
+  ref_id: z.string(),
+  buyer_sku_code: z.string(),
+  display_name: z.string(),
+  customer_no: z.string(),
+  state: z.enum(["queued", "dispatching", "pending", "succeeded", "failed_refunded", "review"]),
+  provider_status: z.string().nullable(),
+  provider_rc: z.string().nullable(),
+  provider_sn: z.string().nullable(),
+  selling_price_idr: z.string(),
+  actual_cost_idr: z.string().nullable(),
+  retail_price_idr: z.string().nullable(),
+  reseller_discount_idr: z.string().nullable(),
+  created_at: z.string(),
+});
+
+const resellerDetailLedgerSchema = z.object({
+  id: uuidSchema,
+  direction: z.enum(["credit", "debit"]),
+  amount: z.string(),
+  source_type: z.string(),
+  reference: z.string().nullable(),
+  note: z.string().nullable(),
+  created_at: z.string(),
+});
+
+const resellerDetailSchema = z.object({
+  jobs: z.array(resellerDetailJobSchema),
+  ledger: z.array(resellerDetailLedgerSchema),
+});
+
+export type DigiflazzResellerSummary = z.infer<typeof resellerOverviewSummarySchema>;
+export type DigiflazzResellerItem = z.infer<typeof digiflazzResellerItemSchema>;
+export type DigiflazzResellerDetail = z.infer<typeof resellerDetailSchema>;
 
 const ERROR_MESSAGES: Record<string, string> = {
   FORBIDDEN: "Anda memerlukan izin mengelola pengaturan dan memverifikasi pembayaran.",
@@ -773,4 +872,51 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
       console.error("[digiflazz-admin] unexpected error:", err);
       return fail("Terjadi gangguan saat memproses perintah Digiflazz.");
     }
+  });
+
+/** Muat daftar lengkap Reseller Produk Digiflazz beserta metrik transaksi & saldo untuk Tab Reseller. */
+export const loadDigiflazzResellers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (!(await isDigiflazzAdminPermitted(context))) {
+      return fail(ERROR_MESSAGES.FORBIDDEN);
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    const { data, error } = await sb.rpc("digiflazz_admin_resellers_overview", {
+      _actor_id: context.userId,
+    });
+    if (error) {
+      if (error.code === "PGRST202") {
+        return { ok: true as const, schemaReady: false, overview: null };
+      }
+      return fail(mapRpcError(error));
+    }
+    const parsed = digiflazzResellersOverviewSchema.safeParse(data);
+    if (!parsed.success) {
+      return fail("Format data daftar reseller Digiflazz tidak sesuai.");
+    }
+    return { ok: true as const, schemaReady: true, overview: parsed.data };
+  });
+
+/** Muat riwayat 15 transaksi PPOB & 15 mutasi saldo terakhir milik satu Reseller Digiflazz. */
+export const loadDigiflazzResellerDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ userId: uuidSchema }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    if (!(await isDigiflazzAdminPermitted(context))) {
+      return fail(ERROR_MESSAGES.FORBIDDEN);
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    const { data: raw, error } = await sb.rpc("digiflazz_admin_reseller_detail", {
+      _actor_id: context.userId,
+      _user_id: data.userId,
+    });
+    if (error) return fail(mapRpcError(error));
+    const parsed = resellerDetailSchema.safeParse(raw);
+    if (!parsed.success) {
+      return fail("Format detail riwayat reseller tidak sesuai.");
+    }
+    return { ok: true as const, detail: parsed.data };
   });

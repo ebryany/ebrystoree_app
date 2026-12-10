@@ -7,6 +7,7 @@ import {
   resolvePpobGroup,
   validatePpobCustomerNo,
   type PpobCatalogItem,
+  type PpobResellerContext,
 } from "./terasppob";
 
 type Ctx = { supabase: any; userId: string };
@@ -18,6 +19,7 @@ const publicCatalogRowSchema = z.object({
   brand: z.string(),
   type: z.string(),
   selling_price_idr: z.string(),
+  retail_price_idr: z.string().optional(),
   provider_ready: z.boolean(),
   in_cutoff: z.boolean(),
   start_cut_off: z.string(),
@@ -30,6 +32,15 @@ const publicCatalogRowSchema = z.object({
 const publicCatalogResponseSchema = z.object({
   service_active: z.boolean(),
   storefront_path: z.string(),
+  reseller: z
+    .object({
+      enabled: z.boolean(),
+      tier: z.string(),
+      daily_limit_idr: z.string(),
+      today_spend_idr: z.string(),
+    })
+    .nullable()
+    .optional(),
   items: z.array(publicCatalogRowSchema),
 });
 
@@ -51,6 +62,7 @@ const PPOB_ERROR_MAP: Record<string, string> = {
   PPOB_SERVICE_PAUSED: "Layanan TerasPPOB sedang dalam pemeliharaan sementara. Coba lagi nanti.",
   PPOB_SKU_UNAVAILABLE: "Produk ini sedang tidak tersedia atau gangguan dari operator. Pilih nominal lain.",
   PPOB_SKU_IN_CUTOFF: "Produk sedang berada pada jam cut-off harian operator. Silakan coba kembali setelah jam cut-off berakhir.",
+  PPOB_RESELLER_DAILY_LIMIT: "Batas transaksi harian Reseller Digiflazz Anda telah tercapai. Hubungi admin untuk penyesuaian limit.",
   INVALID_TARGET_NUMBER: "Nomor tujuan tidak valid. Periksa kembali nomor HP atau ID pelanggan Anda.",
   INVALID_IDEMPOTENCY_KEY: "Permintaan checkout tidak valid. Muat ulang halaman lalu coba lagi.",
   SKU_NOT_FOUND: "Produk tidak ditemukan di katalog.",
@@ -104,6 +116,7 @@ export const getPublicPpobCatalog = createServerFn({ method: "GET" }).handler(as
     return {
       serviceActive: parsed.data.service_active,
       storefrontPath: parsed.data.storefront_path,
+      reseller: null as PpobResellerContext | null,
       items,
     };
   };
@@ -111,6 +124,94 @@ export const getPublicPpobCatalog = createServerFn({ method: "GET" }).handler(as
   if (process.env.VITEST) return load();
   return getOrLoad("terasppob", "public-catalog", 30_000, load);
 });
+
+/** Muat katalog `/terasppob` khusus pengguna login (menerapkan harga khusus bila Reseller Digiflazz aktif). */
+export const getPpobCatalogForBuyer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = context as Ctx;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    const { data, error } = await sb.rpc("digiflazz_catalog_for_user", {
+      _user_id: ctx.userId,
+    });
+    if (error || !data) {
+      // Fallback aman bila migrasi belum diterapkan
+      const fallback = await sb.rpc("digiflazz_public_catalog");
+      const parsedFallback = publicCatalogResponseSchema.safeParse(fallback.data);
+      if (!parsedFallback.success) {
+        return {
+          serviceActive: false,
+          storefrontPath: "/terasppob",
+          reseller: null as PpobResellerContext | null,
+          items: [] as PpobCatalogItem[],
+        };
+      }
+      return {
+        serviceActive: parsedFallback.data.service_active,
+        storefrontPath: parsedFallback.data.storefront_path,
+        reseller: null as PpobResellerContext | null,
+        items: parsedFallback.data.items.map((row) => ({
+          buyer_sku_code: row.buyer_sku_code,
+          display_name: row.display_name,
+          category: row.category,
+          brand: row.brand,
+          type: row.type,
+          selling_price_idr: Number.parseInt(row.selling_price_idr, 10) || 0,
+          provider_ready: row.provider_ready,
+          in_cutoff: row.in_cutoff,
+          start_cut_off: row.start_cut_off,
+          end_cut_off: row.end_cut_off,
+          multi: row.multi,
+          description: row.description,
+          sort_order: row.sort_order,
+        })),
+      };
+    }
+
+    const parsed = publicCatalogResponseSchema.safeParse(data);
+    if (!parsed.success) {
+      return {
+        serviceActive: false,
+        storefrontPath: "/terasppob",
+        reseller: null as PpobResellerContext | null,
+        items: [] as PpobCatalogItem[],
+      };
+    }
+
+    const items: PpobCatalogItem[] = parsed.data.items.map((row) => ({
+      buyer_sku_code: row.buyer_sku_code,
+      display_name: row.display_name,
+      category: row.category,
+      brand: row.brand,
+      type: row.type,
+      selling_price_idr: Number.parseInt(row.selling_price_idr, 10) || 0,
+      retail_price_idr: row.retail_price_idr ? Number.parseInt(row.retail_price_idr, 10) || 0 : undefined,
+      provider_ready: row.provider_ready,
+      in_cutoff: row.in_cutoff,
+      start_cut_off: row.start_cut_off,
+      end_cut_off: row.end_cut_off,
+      multi: row.multi,
+      description: row.description,
+      sort_order: row.sort_order,
+    }));
+
+    const reseller: PpobResellerContext | null = parsed.data.reseller
+      ? {
+          enabled: parsed.data.reseller.enabled,
+          tier: parsed.data.reseller.tier,
+          daily_limit_idr: Number.parseInt(parsed.data.reseller.daily_limit_idr, 10) || 0,
+          today_spend_idr: Number.parseInt(parsed.data.reseller.today_spend_idr, 10) || 0,
+        }
+      : null;
+
+    return {
+      serviceActive: parsed.data.service_active,
+      storefrontPath: parsed.data.storefront_path,
+      reseller,
+      items,
+    };
+  });
 
 /** Cek nama & daya pelanggan PLN Prabayar (rate-limited + cache 10 menit anti rc 86). */
 export const inquirePlnCustomerForPpob = createServerFn({ method: "POST" })

@@ -7,6 +7,7 @@ export interface PpobCatalogItem {
   brand: string;
   type: string;
   selling_price_idr: number;
+  retail_price_idr?: number;
   provider_ready: boolean;
   in_cutoff: boolean;
   start_cut_off: string;
@@ -14,6 +15,13 @@ export interface PpobCatalogItem {
   multi: boolean;
   description: string;
   sort_order: number;
+}
+
+export interface PpobResellerContext {
+  enabled: boolean;
+  tier: string;
+  daily_limit_idr: number;
+  today_spend_idr: number;
 }
 
 export interface BuyerPpobJob {

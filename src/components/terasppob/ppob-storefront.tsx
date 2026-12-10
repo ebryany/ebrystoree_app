@@ -22,6 +22,7 @@ import {
 } from "@/lib/terasppob";
 import {
   createPpobOrder,
+  getPpobCatalogForBuyer,
   getPublicPpobCatalog,
   inquirePlnCustomerForPpob,
 } from "@/lib/terasppob.functions";
@@ -47,13 +48,14 @@ export function PpobStorefront({
   const { user } = useSession();
 
   const fetchCatalog = useServerFn(getPublicPpobCatalog);
+  const fetchBuyerCatalog = useServerFn(getPpobCatalogForBuyer);
   const fetchCredit = useServerFn(getMyCredit);
   const runPlnInquiry = useServerFn(inquirePlnCustomerForPpob);
   const runCreateOrder = useServerFn(createPpobOrder);
 
   const catalogQ = useQuery({
-    queryKey: ["terasppob-catalog"],
-    queryFn: () => fetchCatalog(),
+    queryKey: ["terasppob-catalog", user?.id ?? "guest"],
+    queryFn: () => (user ? fetchBuyerCatalog() : fetchCatalog()),
     staleTime: 30_000,
   });
 
@@ -89,6 +91,7 @@ export function PpobStorefront({
 
   const items = catalogQ.data?.items ?? [];
   const serviceActive = catalogQ.data?.serviceActive ?? false;
+  const resellerCtx = catalogQ.data?.reseller ?? null;
   const spec = PPOB_GROUP_BY_KEY[activeGroup];
   const userBalance = creditQ.data?.balance ?? 0;
 
@@ -349,6 +352,24 @@ export function PpobStorefront({
         onSelectGroup={selectGroup}
         onTabKeyDown={handleTabKeyDown}
       />
+
+      {resellerCtx?.enabled ? (
+        <div
+          role="status"
+          className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-2.5 text-xs text-foreground"
+        >
+          <span>
+            Harga khusus <strong>Reseller Digiflazz ({resellerCtx.tier.toUpperCase()})</strong> aktif
+            pada katalog di bawah ini.
+          </span>
+          {resellerCtx.daily_limit_idr > 0 ? (
+            <span className="font-mono text-muted-foreground tabular-nums">
+              Terpakai hari ini: Rp{resellerCtx.today_spend_idr.toLocaleString("id-ID")} / Rp
+              {resellerCtx.daily_limit_idr.toLocaleString("id-ID")}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       {!catalogQ.isPending && !serviceActive ? (
         <div

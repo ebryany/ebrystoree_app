@@ -11,6 +11,7 @@ import {
   PauseCircle,
   PlayCircle,
   RefreshCw,
+  Users,
   Webhook,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ import {
 import { DigiflazzCatalogTab } from "@/components/admin/digiflazz/catalog-tab";
 import { DigiflazzConnectionTab } from "@/components/admin/digiflazz/connection-tab";
 import { DigiflazzQueueTab } from "@/components/admin/digiflazz/queue-tab";
+import { DigiflazzResellersTab } from "@/components/admin/digiflazz/resellers-tab";
 import { DigiflazzSandboxTab } from "@/components/admin/digiflazz/sandbox-tab";
 import {
   DIGIFLAZZ_TAB_KEYS,
@@ -82,6 +84,7 @@ const TAB_META: Array<{
   { key: "koneksi", label: "Koneksi & Kebijakan", icon: KeyRound },
   { key: "katalog", label: "Katalog & Margin", icon: Package },
   { key: "antrean", label: "Antrean & Rekonsiliasi", icon: ListChecks },
+  { key: "reseller", label: "Reseller Digiflazz", icon: Users },
   { key: "sandbox", label: "Sandbox Tester", icon: FlaskConical },
   { key: "webhook", label: "Log Webhook", icon: Webhook },
 ];
@@ -366,6 +369,8 @@ function DigiflazzSupplierPage() {
                 onCommand={runCommand}
               />
             ) : null}
+
+            {activeTab === "reseller" ? <DigiflazzResellersTab /> : null}
 
             {activeTab === "sandbox" ? (
               <DigiflazzSandboxTab
