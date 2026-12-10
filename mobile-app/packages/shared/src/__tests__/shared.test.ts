@@ -10,6 +10,7 @@ import {
   matchQuickReplies,
   normalizePpobGroupParam,
   parsePpobDenomination,
+  parsePpobPackageMeta,
   priceDetails,
   requestWithdrawalSchema,
   classifyNotification,
@@ -263,6 +264,23 @@ describe("@ebrystore/shared utils & security guards", () => {
     const parsedPulsa = parsePpobDenomination("Telkomsel 10.000", "TELKOMSEL", "Pulsa", "Umum");
     expect(parsedPulsa.headline).toBe("10.000");
     expect(parsedPulsa.faceValueIdr).toBe(10000);
+
+    expect(parsePpobPackageMeta("Flash 2.5GB 5 Hari", "Kuota internet 2.5 GB aktif 5 hari")).toEqual({
+      quota: "2,5 GB",
+      validity: "5 hari",
+    });
+    expect(parsePpobPackageMeta("Data Unlimited 10GB", "Masa aktif 28 hari nasional")).toEqual({
+      quota: "10 GB",
+      validity: "28 hari",
+    });
+    expect(parsePpobPackageMeta("Paket Harian 500MB", "Berlaku 24 jam")).toEqual({
+      quota: "500 MB",
+      validity: "24 jam",
+    });
+    expect(parsePpobPackageMeta("Token PLN 20.000", "Token listrik prabayar")).toEqual({
+      quota: null,
+      validity: null,
+    });
 
     expect(inquirePlnMobileSchema.safeParse({ customerNo: "530000000001" }).success).toBe(true);
     expect(inquirePlnMobileSchema.safeParse({ customerNo: "abc" }).success).toBe(false);

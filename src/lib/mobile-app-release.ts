@@ -4,8 +4,8 @@
  */
 export const ANDROID_APP_RELEASE = {
   appName: "Teras Sosial",
-  version: "1.4.3",
-  versionCode: 14,
+  version: "1.4.4",
+  versionCode: 15,
   minAndroid: "Android 7.0+",
   packageId: "id.my.ebrystore.mobile",
   releaseDate: "2026-12-10",
@@ -14,17 +14,17 @@ export const ANDROID_APP_RELEASE = {
   arm64: {
     label: "Android 64-bit (Rekomendasi)",
     abi: "arm64-v8a",
-    fileName: "TerasSosial-v1.4.3-arm64.apk",
-    href: "/downloads/TerasSosial-v1.4.3-arm64.apk",
-    sizeLabel: "16,04 MB",
-    sha256: "cc4422a4d52da4884769662d56810528427f973e07d1083368ea2ee2d3d5ff2c",
+    fileName: "TerasSosial-v1.4.4-arm64.apk",
+    href: "/downloads/TerasSosial-v1.4.4-arm64.apk",
+    sizeLabel: "16,07 MB",
+    sha256: "6497bf903a46930f0be2b03adc9384e17965e6261b7be1807980551d02dbd13b",
   },
   armeabiV7a: {
     label: "Android 32-bit (HP lama)",
     abi: "armeabi-v7a",
-    fileName: "TerasSosial-v1.4.3-armeabi-v7a.apk",
-    href: "/downloads/TerasSosial-v1.4.3-armeabi-v7a.apk",
-    sizeLabel: "15,37 MB",
-    sha256: "23b18775c7f6bfdc38bcc9533fa33047369ea380cad01a77cd6b542aef4869ba",
+    fileName: "TerasSosial-v1.4.4-armeabi-v7a.apk",
+    href: "/downloads/TerasSosial-v1.4.4-armeabi-v7a.apk",
+    sizeLabel: "15,40 MB",
+    sha256: "4907381897189c5013e5496d21cee625bc1825a1e01376172e5a95c45f7fbce6",
   },
 } as const;

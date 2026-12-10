@@ -1693,7 +1693,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
     expect((await replayRes.json()).error.code).toBe("OTP_ALREADY_USED");
   });
 
-  it("records non-PII native Google client diagnostics and exposes v1.4.3 versioned APK config", async () => {
+  it("records non-PII native Google client diagnostics and exposes v1.4.4 versioned APK config", async () => {
     clearSocIpBlockCache();
     const rpcEvents: Array<{ name: string; args: unknown }> = [];
     const app = createApp({
@@ -1709,7 +1709,7 @@ describe("@ebrystore/api security & business logic contracts", () => {
       body: JSON.stringify({
         code: "GMS_16_CM_REJECTED",
         engine: "bridge",
-        appVersion: "1.4.3",
+        appVersion: "1.4.4",
         platform: "android",
       }),
     });
@@ -1727,8 +1727,8 @@ describe("@ebrystore/api security & business logic contracts", () => {
     const cfgRes = await app.request("/v1/app/config");
     expect(cfgRes.status).toBe(200);
     const cfg = (await cfgRes.json()).data;
-    expect(cfg.latestVersion).toBe("1.4.3");
-    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.3-arm64.apk");
+    expect(cfg.latestVersion).toBe("1.4.4");
+    expect(cfg.apkDownloadUrl).toBe("https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.4-arm64.apk");
   });
 
   it("enforces exact RPC contract on apply_credit_to_order (_max_credit always sent) and caps partial credit to keep valid QRIS remainder", async () => {

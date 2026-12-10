@@ -1,51 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
+  Animated,
+  BackHandler,
+  Easing,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowUpDown,
-  BadgePercent,
-  Check,
-  CheckCircle2,
-  ClipboardPaste,
-  Clock,
-  Gamepad2,
-  Plus,
-  QrCode,
-  Search,
-  Smartphone,
-  Tag,
-  Wallet,
-  Wifi,
-  X,
-  Zap,
-} from "lucide-react-native";
-import {
   detectIndonesianCarrier,
-  formatIDR,
-  formatPpobTargetPreview,
-  matchesDetectedCarrier,
   normalizePpobGroupParam,
   normalizePpobTargetInput,
-  parsePpobDenomination,
   PPOB_GROUP_BY_KEY,
-  PPOB_GROUPS,
   resolvePpobGroup,
   toSafeUiErrorMessage,
   validatePpobCustomerNo,
@@ -61,28 +32,24 @@ import {
   readRecentPpobTargetsMobile,
   saveRecentPpobTargetMobile,
 } from "../services/ppobRecent";
-import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
-import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
-import { SocialBottomSheet } from "../components/SocialBottomSheet";
-import { EmptyState, ErrorState, ProductGridSkeleton } from "../components/States";
 import { openTopupSheet } from "../components/TopupBottomSheet";
 import { appAlert, flashCheckPill, showToast } from "../components/FeedbackHost";
+import { PpobAllFeaturesView } from "../components/terasppob/PpobAllFeaturesView";
+import { PpobBottomNav } from "../components/terasppob/PpobBottomNav";
+import {
+  PpobConfirmModal,
+  type MobilePpobPaymentMode,
+} from "../components/terasppob/PpobConfirmModal";
+import { PpobHubView, type MobileRecentShortcut } from "../components/terasppob/PpobHubView";
+import { PpobLoadingOverlay } from "../components/terasppob/PpobLoadingOverlay";
+import { PpobProductView } from "../components/terasppob/PpobProductView";
+import { computeMobilePpobPricing, GOPAY } from "../components/terasppob/ppobTheme";
 
-const CONTENT_MAX_WIDTH = 860;
-const HIT = { top: 4, bottom: 4, left: 4, right: 4 } as const;
+type PpobViewKey = "hub" | "all" | "product";
 
-const GROUP_ICONS: Record<PpobGroupKey, typeof Smartphone> = {
-  pulsa: Smartphone,
-  data: Wifi,
-  pln: Zap,
-  ewallet: Wallet,
-  games: Gamepad2,
-  lainnya: Tag,
-};
-
-type PaymentMethodKey = "credit" | "qris";
-type SortOrderKey = "cheapest" | "highest";
+const PHONE_GROUPS: PpobGroupKey[] = ["pulsa", "data", "ewallet"];
+const SHORTCUT_GROUPS: PpobGroupKey[] = ["pulsa", "data", "pln", "ewallet"];
 
 function makeIdempotencyKey(): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -91,54 +58,85 @@ function makeIdempotencyKey(): string {
 
 export default function TerasPpobScreen() {
   const { group: groupParam } = useLocalSearchParams<{ group?: string }>();
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
 
   const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
   const walletBalance = bootstrap?.wallet.creditBalance ?? 0;
+  const userDisplayName = bootstrap?.user.fullName?.trim() || null;
+  const userDefaultPhone = bootstrap?.user.phone?.trim() || "";
 
   const scrollRef = useRef<ScrollView>(null);
   const targetInputRef = useRef<TextInput>(null);
   const idempotencyKeyRef = useRef<string>(makeIdempotencyKey());
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenFade = useRef(new Animated.Value(1)).current;
+  const screenShift = useRef(new Animated.Value(0)).current;
 
+  const [view, setView] = useState<PpobViewKey>(() => (groupParam ? "product" : "hub"));
   const [activeGroup, setActiveGroup] = useState<PpobGroupKey>(() =>
     normalizePpobGroupParam(groupParam),
   );
   const [targetInput, setTargetInput] = useState("");
-  const [targetFocused, setTargetFocused] = useState(false);
+  const [targetTouched, setTargetTouched] = useState(false);
   const [targetError, setTargetError] = useState<string | null>(null);
-  const [brandFilter, setBrandFilter] = useState<string>("AUTO");
-  const [skuSearch, setSkuSearch] = useState("");
-  const [sortOrder, setSortOrder] = useState<SortOrderKey>("cheapest");
   const [selectedSkuCode, setSelectedSkuCode] = useState<string | null>(null);
   const [recentTargets, setRecentTargets] = useState<string[]>([]);
+  const [recentShortcuts, setRecentShortcuts] = useState<MobileRecentShortcut[]>([]);
 
-  // Verifikasi pelanggan PLN Prabayar
   const [plnInfo, setPlnInfo] = useState<PpobPlnInquiryDTO | null>(null);
   const [plnError, setPlnError] = useState<string | null>(null);
 
-  // Sheet konfirmasi bayar
+  const [transitionBusy, setTransitionBusy] = useState(false);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodKey>("credit");
+  const [paymentMode, setPaymentMode] = useState<MobilePpobPaymentMode>("credit");
+
+  const clearPendingTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearPendingTimer, [clearPendingTimer]);
+
+  const animateScreenIn = useCallback(() => {
+    screenFade.setValue(0.84);
+    screenShift.setValue(10);
+    Animated.parallel([
+      Animated.timing(screenFade, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(screenShift, {
+        toValue: 0,
+        duration: 210,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [screenFade, screenShift]);
 
   // Sinkronkan query param `?group=` saat dibuka dari pintasan Home
   useEffect(() => {
-    if (groupParam) {
-      const parsed = normalizePpobGroupParam(groupParam);
-      setActiveGroup(parsed);
-      setBrandFilter("AUTO");
-      setSkuSearch("");
-      setSelectedSkuCode(null);
-      setTargetError(null);
-      setPlnInfo(null);
-      setPlnError(null);
+    if (!groupParam) return;
+    const parsed = normalizePpobGroupParam(groupParam);
+    setActiveGroup(parsed);
+    setView("product");
+    setSelectedSkuCode(null);
+    setTargetError(null);
+    setTargetTouched(false);
+    setPlnInfo(null);
+    setPlnError(null);
+    if (PHONE_GROUPS.includes(parsed) && userDefaultPhone) {
+      setTargetInput((prev) => prev || normalizePpobTargetInput(parsed, userDefaultPhone));
     }
-  }, [groupParam]);
+  }, [groupParam, userDefaultPhone]);
 
-  // Muat riwayat nomor terakhir per akun & kategori
+  // Muat riwayat nomor terakhir untuk grup aktif
   useEffect(() => {
     let alive = true;
     void readRecentPpobTargetsMobile(userId, activeGroup).then((list) => {
@@ -148,6 +146,38 @@ export default function TerasPpobScreen() {
       alive = false;
     };
   }, [userId, activeGroup]);
+
+  // Muat 4 shortcut terbaru lintas kategori untuk layar Hub
+  const loadHubShortcuts = useCallback(async () => {
+    if (!userId) {
+      setRecentShortcuts([]);
+      return;
+    }
+    const collected: MobileRecentShortcut[] = [];
+    const seen = new Set<string>();
+    for (const grp of SHORTCUT_GROUPS) {
+      const list = await readRecentPpobTargetsMobile(userId, grp);
+      for (const value of list) {
+        const key = `${grp}:${value}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const brand =
+          grp === "pln"
+            ? "PLN"
+            : PHONE_GROUPS.includes(grp)
+              ? (detectIndonesianCarrier(value)?.canonicalBrand ?? PPOB_GROUP_BY_KEY[grp].shortLabel)
+              : PPOB_GROUP_BY_KEY[grp].shortLabel;
+        collected.push({ group: grp, value, brand });
+        if (collected.length >= 4) break;
+      }
+      if (collected.length >= 4) break;
+    }
+    setRecentShortcuts(collected);
+  }, [userId]);
+
+  useEffect(() => {
+    void loadHubShortcuts();
+  }, [loadHubShortcuts]);
 
   const catalogQ = useQuery({
     queryKey: ["ppob-catalog", userId ?? "guest"],
@@ -165,10 +195,9 @@ export default function TerasPpobScreen() {
   const serviceActive = catalog?.serviceActive ?? false;
   const reseller = catalog?.reseller?.enabled ? catalog.reseller : null;
   const spec = PPOB_GROUP_BY_KEY[activeGroup];
-  const numCols = width >= 720 ? 3 : 2;
 
-  const groupCounts = useMemo(() => {
-    const map: Record<PpobGroupKey, number> = {
+  const { groupCounts, groupDeals, featuredDeals } = useMemo(() => {
+    const counts: Record<PpobGroupKey, number> = {
       pulsa: 0,
       data: 0,
       pln: 0,
@@ -176,10 +205,34 @@ export default function TerasPpobScreen() {
       games: 0,
       lainnya: 0,
     };
+    const deals: Record<PpobGroupKey, boolean> = {
+      pulsa: false,
+      data: false,
+      pln: false,
+      ewallet: false,
+      games: false,
+      lainnya: false,
+    };
+    const dealItems: Array<{ item: PpobCatalogItemDTO; savings: number }> = [];
+
     for (const item of items) {
-      map[resolvePpobGroup(item.category, item.brand)] += 1;
+      const grp = resolvePpobGroup(item.category, item.brand);
+      counts[grp] += 1;
+      if (item.providerReady && !item.inCutoff) {
+        const p = computeMobilePpobPricing(item);
+        if (p.isDeal) {
+          deals[grp] = true;
+          dealItems.push({ item, savings: p.savings });
+        }
+      }
     }
-    return map;
+
+    dealItems.sort((a, b) => b.savings - a.savings);
+    return {
+      groupCounts: counts,
+      groupDeals: deals,
+      featuredDeals: dealItems.slice(0, 6).map((d) => d.item),
+    };
   }, [items]);
 
   const groupItems = useMemo(
@@ -187,77 +240,71 @@ export default function TerasPpobScreen() {
     [items, activeGroup],
   );
 
-  const availableBrands = useMemo(() => {
-    const set = new Set<string>();
-    for (const it of groupItems) {
-      if (it.brand.trim()) set.add(it.brand.trim());
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, "id"));
-  }, [groupItems]);
+  const selectedItem = useMemo(
+    () => items.find((it) => it.buyerSkuCode === selectedSkuCode) ?? null,
+    [items, selectedSkuCode],
+  );
 
   const detectedCarrier = useMemo(
     () => (spec.usesPhoneCarrier ? detectIndonesianCarrier(targetInput) : null),
     [spec.usesPhoneCarrier, targetInput],
   );
 
-  const visibleItems = useMemo(() => {
-    const q = skuSearch.trim().toLowerCase();
-    const list = groupItems.filter((item) => {
-      if (brandFilter === "AUTO") {
-        if (detectedCarrier && !matchesDetectedCarrier(item.brand, detectedCarrier)) {
-          return false;
-        }
-      } else if (brandFilter !== "ALL") {
-        if (item.brand.trim().toLowerCase() !== brandFilter.toLowerCase()) {
-          return false;
-        }
-      }
-      if (q) {
-        const hay = `${item.displayName} ${item.brand} ${item.type} ${item.description}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    return [...list].sort((a, b) => {
-      const aReady = a.providerReady && !a.inCutoff ? 1 : 0;
-      const bReady = b.providerReady && !b.inCutoff ? 1 : 0;
-      if (aReady !== bReady) return bReady - aReady;
-      if (sortOrder === "highest") {
-        return b.sellingPriceIdr - a.sellingPriceIdr;
-      }
-      return a.sellingPriceIdr - b.sellingPriceIdr;
-    });
-  }, [groupItems, brandFilter, detectedCarrier, skuSearch, sortOrder]);
-
-  const itemRows = useMemo(() => {
-    const rows: PpobCatalogItemDTO[][] = [];
-    for (let i = 0; i < visibleItems.length; i += numCols) {
-      rows.push(visibleItems.slice(i, i + numCols));
-    }
-    return rows;
-  }, [visibleItems, numCols]);
-
-  const selectedItem = useMemo(
-    () => visibleItems.find((it) => it.buyerSkuCode === selectedSkuCode) ?? null,
-    [visibleItems, selectedSkuCode],
-  );
-
-  // Bersihkan pilihan jika SKU tidak lagi masuk filter aktif
-  useEffect(() => {
-    if (selectedSkuCode && !visibleItems.some((it) => it.buyerSkuCode === selectedSkuCode)) {
-      setSelectedSkuCode(null);
-    }
-  }, [selectedSkuCode, visibleItems]);
-
   const normalizedTarget = useMemo(
     () => normalizePpobTargetInput(activeGroup, targetInput),
     [activeGroup, targetInput],
   );
-  const formattedTarget = useMemo(
-    () => formatPpobTargetPreview(activeGroup, targetInput),
-    [activeGroup, targetInput],
-  );
+
+  const handleRefresh = useCallback(() => {
+    void catalogQ.refetch();
+    if (userId) {
+      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
+    }
+  }, [catalogQ, queryClient, userId]);
+
+  const handleGoBack = useCallback(() => {
+    hapticTick();
+    clearPendingTimer();
+    setConfirmLoading(false);
+    setTransitionBusy(false);
+    if (confirmOpen) {
+      if (!checkoutMut.isPending) setConfirmOpen(false);
+      return true;
+    }
+    if (view !== "hub") {
+      setView("hub");
+      setSelectedSkuCode(null);
+      animateScreenIn();
+      return true;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/home" as never);
+    }
+    return true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [animateScreenIn, clearPendingTimer, confirmOpen, view]);
+
+  // Android hardware back handler agar navigasi Hub -> Produk -> Modal mulus seperti GoPay
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (confirmOpen) {
+        if (!checkoutMut.isPending) setConfirmOpen(false);
+        return true;
+      }
+      if (view !== "hub") {
+        setView("hub");
+        setSelectedSkuCode(null);
+        animateScreenIn();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [animateScreenIn, confirmOpen, view]);
 
   const plnInquiryMut = useMutation({
     mutationFn: async (customerNo: string) =>
@@ -311,6 +358,7 @@ export default function TerasPpobScreen() {
 
       const updatedRecents = await saveRecentPpobTargetMobile(userId, activeGroup, savedTarget);
       setRecentTargets(updatedRecents);
+      void loadHubShortcuts();
 
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
@@ -334,17 +382,95 @@ export default function TerasPpobScreen() {
     },
   });
 
-  const handleSelectGroup = useCallback((next: PpobGroupKey) => {
+  const openGroupScreen = useCallback(
+    (nextGroup: PpobGroupKey, prefill?: string, withSpinner = true) => {
+      hapticTick();
+      clearPendingTimer();
+
+      const apply = () => {
+        setActiveGroup(nextGroup);
+        setSelectedSkuCode(null);
+        setTargetError(null);
+        setTargetTouched(false);
+        setPlnInfo(null);
+        setPlnError(null);
+        idempotencyKeyRef.current = makeIdempotencyKey();
+
+        if (typeof prefill === "string" && prefill.trim()) {
+          setTargetInput(normalizePpobTargetInput(nextGroup, prefill));
+        } else if (PHONE_GROUPS.includes(nextGroup)) {
+          // Pertahankan nomor HP yang sedang diketik saat beralih antara Pulsa <-> Paket Data
+          const keepCurrent =
+            PHONE_GROUPS.includes(activeGroup) && targetInput.trim().length > 0;
+          if (!keepCurrent) {
+            setTargetInput(
+              userDefaultPhone ? normalizePpobTargetInput(nextGroup, userDefaultPhone) : "",
+            );
+          }
+        } else {
+          setTargetInput("");
+        }
+
+        setView("product");
+        setTransitionBusy(false);
+        animateScreenIn();
+      };
+
+      if (withSpinner) {
+        setTransitionBusy(true);
+        timerRef.current = setTimeout(apply, 210);
+      } else {
+        apply();
+      }
+    },
+    [activeGroup, animateScreenIn, clearPendingTimer, targetInput, userDefaultPhone],
+  );
+
+  const handleOpenAllFeatures = useCallback(() => {
     hapticTick();
-    setActiveGroup(next);
-    setTargetInput("");
-    setTargetError(null);
-    setBrandFilter("AUTO");
-    setSkuSearch("");
-    setSelectedSkuCode(null);
-    setPlnInfo(null);
-    setPlnError(null);
-    idempotencyKeyRef.current = makeIdempotencyKey();
+    setView("all");
+    animateScreenIn();
+  }, [animateScreenIn]);
+
+  const handleGoHub = useCallback(() => {
+    hapticTick();
+    if (view !== "hub") {
+      setView("hub");
+      animateScreenIn();
+    }
+  }, [animateScreenIn, view]);
+
+  const handleOpenTopup = useCallback(() => {
+    hapticTick();
+    if (!userId) {
+      router.push("/(auth)/login");
+      return;
+    }
+    openTopupSheet();
+  }, [userId]);
+
+  const handleGoHistory = useCallback(() => {
+    hapticTick();
+    if (!userId) {
+      router.push("/(auth)/login");
+      return;
+    }
+    router.push("/(buyer)/orders");
+  }, [userId]);
+
+  const handleGoLogin = useCallback(() => {
+    hapticTick();
+    router.push("/(auth)/login");
+  }, []);
+
+  const handleGoStore = useCallback(() => {
+    hapticTick();
+    router.push("/home");
+  }, []);
+
+  const handleGoHelp = useCallback(() => {
+    hapticTick();
+    router.push("/help");
   }, []);
 
   const handleTargetChange = useCallback(
@@ -360,6 +486,13 @@ export default function TerasPpobScreen() {
     [activeGroup],
   );
 
+  const handleBlurTarget = useCallback(() => {
+    if (!targetInput.trim()) return;
+    setTargetTouched(true);
+    const check = validatePpobCustomerNo(activeGroup, targetInput);
+    setTargetError(check.ok ? null : check.error);
+  }, [activeGroup, targetInput]);
+
   const handlePasteTarget = useCallback(async () => {
     hapticTick();
     try {
@@ -370,6 +503,7 @@ export default function TerasPpobScreen() {
       }
       const norm = normalizePpobTargetInput(activeGroup, clip);
       handleTargetChange(norm || clip);
+      setTargetTouched(true);
       flashCheckPill("Nomor ditempel");
     } catch {
       flashCheckPill("Gagal membaca clipboard");
@@ -378,6 +512,7 @@ export default function TerasPpobScreen() {
 
   const handleCheckPln = useCallback(() => {
     hapticLight();
+    setTargetTouched(true);
     const check = validatePpobCustomerNo("pln", targetInput);
     if (!check.ok) {
       setTargetError(check.error);
@@ -387,1693 +522,192 @@ export default function TerasPpobScreen() {
     plnInquiryMut.mutate(check.normalized);
   }, [plnInquiryMut, targetInput]);
 
-  const handleOpenConfirm = useCallback(() => {
-    hapticLight();
-    if (!serviceActive) {
-      appAlert(
-        "Layanan sedang dijeda",
-        "TerasPPOB sedang dalam pemeliharaan sementara. Silakan coba beberapa saat lagi.",
-      );
-      return;
-    }
-    const validated = validatePpobCustomerNo(activeGroup, targetInput);
-    if (!validated.ok) {
-      setTargetError(validated.error);
-      scrollRef.current?.scrollTo({ y: 0, animated: true });
-      setTimeout(() => targetInputRef.current?.focus(), 220);
-      return;
-    }
-    if (!selectedItem) {
-      showToast({
-        title: "Pilih nominal dahulu",
-        message: "Ketuk salah satu nominal produk di daftar sebelum melanjutkan.",
-        kind: "info",
-      });
-      return;
-    }
-    if (!userId) {
-      appAlert(
-        "Masuk untuk melanjutkan",
-        "Masuk ke akun Ebrystore Anda untuk membayar dengan Saldo atau QRIS dan menyimpan riwayat SN.",
-        [
-          { text: "Nanti", style: "cancel" },
-          { text: "Masuk sekarang", onPress: () => router.push("/(auth)/login") },
-        ],
-      );
-      return;
-    }
+  const handlePickSku = useCallback(
+    (item: PpobCatalogItemDTO) => {
+      hapticLight();
+      setTargetTouched(true);
+      const validated = validatePpobCustomerNo(activeGroup, targetInput);
+      if (!validated.ok) {
+        setTargetError(validated.error);
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+        setTimeout(() => targetInputRef.current?.focus(), 200);
+        return;
+      }
+      setTargetError(null);
+      setSelectedSkuCode(item.buyerSkuCode);
+      idempotencyKeyRef.current = makeIdempotencyKey();
 
-    const canCoverWithCredit = walletBalance >= selectedItem.sellingPriceIdr;
-    setPaymentMethod(canCoverWithCredit ? "credit" : "qris");
-    idempotencyKeyRef.current = makeIdempotencyKey();
-    setConfirmOpen(true);
-  }, [activeGroup, selectedItem, serviceActive, targetInput, userId, walletBalance]);
+      // Sorot border hijau pada kartu terpilih lalu putar spinner 4-warna khas GoPay sebelum layar konfirmasi
+      clearPendingTimer();
+      setConfirmLoading(true);
+      if (userId) {
+        void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      }
 
-  const creditSufficient = Boolean(selectedItem && walletBalance >= selectedItem.sellingPriceIdr);
-  const creditShortfall = selectedItem
-    ? Math.max(0, selectedItem.sellingPriceIdr - walletBalance)
-    : 0;
-  const dailyLimitPct =
-    reseller && reseller.dailyLimitIdr > 0
-      ? Math.min(100, Math.round((reseller.todaySpendIdr / reseller.dailyLimitIdr) * 100))
-      : 0;
+      timerRef.current = setTimeout(() => {
+        const freshBalance =
+          useSessionStore.getState().bootstrap?.wallet.creditBalance ?? walletBalance;
+        setPaymentMode(userId && freshBalance >= item.sellingPriceIdr ? "credit" : "qris");
+        setConfirmLoading(false);
+        setConfirmOpen(true);
+      }, 310);
+    },
+    [activeGroup, clearPendingTimer, queryClient, targetInput, userId, walletBalance],
+  );
+
+  const siblingAvailable =
+    activeGroup === "pulsa"
+      ? groupCounts.data > 0
+      : activeGroup === "data"
+        ? groupCounts.pulsa > 0
+        : false;
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-      {/* Top Bar 52px Monokrom Bersih */}
-      <View
+    <View style={styles.root}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
+
+      <Animated.View
         style={[
-          styles.topBar,
-          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          hitSlop={HIT}
-          onPress={() => router.back()}
-          style={styles.backBtn}
-        >
-          <ArrowLeft size={21} color={colors.foreground} strokeWidth={2} />
-        </Pressable>
-
-        <Text accessibilityRole="header" style={[styles.topTitle, { color: colors.foreground }]}>
-          TerasPPOB
-        </Text>
-
-        {userId ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Saldo ${formatIDR(walletBalance)}. Ketuk untuk top up`}
-            hitSlop={HIT}
-            onPress={() => {
-              hapticTick();
-              openTopupSheet();
-            }}
-            style={({ pressed }) => [
-              styles.walletChip,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.78 : 1,
-              },
-            ]}
-          >
-            <Wallet size={13} color={colors.brandInk} strokeWidth={2.2} />
-            <Text
-              numberOfLines={1}
-              style={[styles.walletChipText, TYPOGRAPHY.tabular, { color: colors.foreground }]}
-            >
-              {formatIDR(walletBalance)}
-            </Text>
-            <Plus size={12} color={colors.mutedForeground} strokeWidth={2.5} />
-          </Pressable>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Masuk akun"
-            hitSlop={HIT}
-            onPress={() => router.push("/(auth)/login")}
-            style={({ pressed }) => [
-              styles.loginPill,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.loginPillText, { color: colors.foreground }]}>Masuk</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {/* Tab Kategori Horizontal Single-Row dengan Indikator Bawah 2px */}
-      <View
-        style={[
-          styles.tabBarWrap,
-          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
-        ]}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabBarContent}
-        >
-          {PPOB_GROUPS.map((g) => {
-            const active = activeGroup === g.key;
-            const Icon = GROUP_ICONS[g.key];
-            const count = groupCounts[g.key];
-            return (
-              <Pressable
-                key={g.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={g.label}
-                onPress={() => handleSelectGroup(g.key)}
-                style={({ pressed }) => [
-                  styles.catTab,
-                  {
-                    borderBottomColor: active ? colors.brandInk : "transparent",
-                    opacity: pressed ? 0.72 : 1,
-                  },
-                ]}
-              >
-                <Icon
-                  size={16}
-                  color={active ? colors.brandInk : colors.mutedForeground}
-                  strokeWidth={active ? 2.2 : 1.9}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.catTabLabel,
-                    {
-                      color: active ? colors.foreground : colors.mutedForeground,
-                      fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
-                    },
-                  ]}
-                >
-                  {g.shortLabel}
-                </Text>
-                {count > 0 ? (
-                  <Text
-                    style={[
-                      styles.catTabCount,
-                      TYPOGRAPHY.tabular,
-                      { color: active ? colors.brandInk : colors.mutedForeground },
-                    ]}
-                  >
-                    {count}
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          ref={scrollRef}
-          style={{ flex: 1, backgroundColor: colors.terasCanvas }}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 132 + insets.bottom }]}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl
-              refreshing={catalogQ.isRefetching}
-              onRefresh={() => {
-                void catalogQ.refetch();
-                if (userId) void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
-              }}
-              tintColor={colors.brandInk}
-              colors={[colors.brandInk]}
-            />
-          }
-        >
-          <View style={styles.inner}>
-            {/* Strip Reseller Digiflazz (hanya tampil bila akun aktif sebagai reseller) */}
-            {reseller ? (
-              <View
-                style={[
-                  styles.resellerStrip,
-                  { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder },
-                ]}
-              >
-                <View style={styles.resellerTopRow}>
-                  <View style={styles.resellerTitleRow}>
-                    <BadgePercent size={16} color={colors.brandInk} strokeWidth={2.2} />
-                    <Text style={[styles.resellerTitle, { color: colors.brandInk }]}>
-                      Harga Reseller · Tier {reseller.tier.toUpperCase()}
-                    </Text>
-                  </View>
-                  {reseller.dailyLimitIdr > 0 ? (
-                    <Text
-                      style={[
-                        styles.resellerLimitMeta,
-                        TYPOGRAPHY.tabular,
-                        { color: colors.foreground },
-                      ]}
-                    >
-                      {formatIDR(reseller.todaySpendIdr)} / {formatIDR(reseller.dailyLimitIdr)}
-                    </Text>
-                  ) : (
-                    <Text style={[styles.resellerLimitMeta, { color: colors.mutedForeground }]}>
-                      Tanpa batas harian
-                    </Text>
-                  )}
-                </View>
-                {reseller.dailyLimitIdr > 0 ? (
-                  <View style={[styles.limitTrack, { backgroundColor: colors.border }]}>
-                    <View
-                      style={[
-                        styles.limitFill,
-                        {
-                          width: `${dailyLimitPct}%`,
-                          backgroundColor:
-                            dailyLimitPct >= 90 ? colors.destructive : colors.brandInk,
-                        },
-                      ]}
-                    />
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-
-            {/* Peringatan Layanan Dijeda */}
-            {!catalogQ.isPending && !catalogQ.isError && !serviceActive ? (
-              <View
-                style={[
-                  styles.noticeBox,
-                  { backgroundColor: colors.warningSoft, borderColor: colors.border },
-                ]}
-              >
-                <AlertTriangle size={17} color={colors.warningText} strokeWidth={2.1} />
-                <Text style={[styles.noticeText, { color: colors.warningText }]}>
-                  Transaksi TerasPPOB sedang dijeda sementara untuk pemeliharaan. Katalog tetap bisa
-                  dilihat.
-                </Text>
-              </View>
-            ) : null}
-
-            {/* 1. Kartu Spotlight Nomor Tujuan */}
-            <View
-              style={[
-                styles.targetCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.targetHeaderRow}>
-                <Text style={[styles.targetLabel, { color: colors.foreground }]}>
-                  {spec.targetLabel}
-                </Text>
-                {detectedCarrier ? (
-                  <View
-                    style={[
-                      styles.carrierPill,
-                      { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder },
-                    ]}
-                  >
-                    <Text style={[styles.carrierPillText, { color: colors.brandInk }]}>
-                      {detectedCarrier.label}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-
-              <Text style={[styles.targetHint, { color: colors.mutedForeground }]}>
-                {spec.targetHint}
-              </Text>
-
-              <View
-                style={[
-                  styles.targetInputRow,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: targetError
-                      ? colors.destructive
-                      : targetFocused
-                        ? colors.brandInk
-                        : colors.borderStrong,
-                  },
-                ]}
-              >
-                <TextInput
-                  ref={targetInputRef}
-                  value={targetInput}
-                  onChangeText={handleTargetChange}
-                  onFocus={() => setTargetFocused(true)}
-                  onBlur={() => setTargetFocused(false)}
-                  placeholder={spec.targetPlaceholder}
-                  placeholderTextColor={colors.mutedForeground}
-                  keyboardType={spec.keyboardType}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  maxLength={64}
-                  accessibilityLabel={spec.targetLabel}
-                  style={[styles.targetInput, { color: colors.foreground }]}
-                />
-
-                {targetInput.length > 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Hapus nomor tujuan"
-                    hitSlop={HIT}
-                    onPress={() => {
-                      hapticTick();
-                      handleTargetChange("");
-                    }}
-                    style={styles.inputIconBtn}
-                  >
-                    <X size={17} color={colors.mutedForeground} strokeWidth={2.2} />
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Tempel nomor dari clipboard"
-                    hitSlop={HIT}
-                    onPress={() => void handlePasteTarget()}
-                    style={({ pressed }) => [
-                      styles.pasteBtn,
-                      {
-                        backgroundColor: colors.card,
-                        borderColor: colors.border,
-                        opacity: pressed ? 0.76 : 1,
-                      },
-                    ]}
-                  >
-                    <ClipboardPaste size={14} color={colors.foreground} strokeWidth={2} />
-                    <Text style={[styles.pasteBtnText, { color: colors.foreground }]}>Tempel</Text>
-                  </Pressable>
-                )}
-              </View>
-
-              {targetError ? (
-                <Text style={[styles.inlineError, { color: colors.destructiveText }]}>
-                  {targetError}
-                </Text>
-              ) : null}
-
-              {/* Tombol Cek ID Pelanggan PLN Prabayar */}
-              {spec.supportsPlnInquiry ? (
-                <View style={styles.plnSection}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Cek nama pelanggan PLN"
-                    disabled={plnInquiryMut.isPending || normalizedTarget.length < 11}
-                    onPress={handleCheckPln}
-                    style={({ pressed }) => [
-                      styles.plnBtn,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.borderStrong,
-                        opacity:
-                          plnInquiryMut.isPending || normalizedTarget.length < 11
-                            ? 0.5
-                            : pressed
-                              ? 0.8
-                              : 1,
-                      },
-                    ]}
-                  >
-                    {plnInquiryMut.isPending ? (
-                      <ActivityIndicator size="small" color={colors.brandInk} />
-                    ) : (
-                      <Zap size={15} color={colors.brandInk} strokeWidth={2.2} />
-                    )}
-                    <Text style={[styles.plnBtnText, { color: colors.foreground }]}>
-                      {plnInquiryMut.isPending ? "Memeriksa ID PLN..." : "Cek Nama Pelanggan PLN"}
-                    </Text>
-                  </Pressable>
-
-                  {plnInfo ? (
-                    <View
-                      style={[
-                        styles.plnVerifiedBox,
-                        { backgroundColor: colors.successSoft, borderColor: colors.border },
-                      ]}
-                    >
-                      <CheckCircle2 size={16} color={colors.successText} strokeWidth={2.2} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.plnVerifiedName, { color: colors.successText }]}>
-                          {plnInfo.name}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.plnVerifiedMeta,
-                            TYPOGRAPHY.tabular,
-                            { color: colors.foreground },
-                          ]}
-                        >
-                          {plnInfo.meterNo}
-                          {plnInfo.segmentPower ? ` · ${plnInfo.segmentPower}` : ""}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {plnError ? (
-                    <Text style={[styles.inlineError, { color: colors.warningText }]}>
-                      {plnError}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {/* Riwayat Nomor Terakhir Per Akun */}
-              {recentTargets.length > 0 ? (
-                <View style={styles.recentWrap}>
-                  <Text style={[styles.recentTitle, { color: colors.mutedForeground }]}>
-                    Terakhir dipakai
-                  </Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.recentRow}
-                  >
-                    {recentTargets.map((num) => (
-                      <Pressable
-                        key={num}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Pakai nomor ${num}`}
-                        onPress={() => {
-                          hapticTick();
-                          handleTargetChange(num);
-                        }}
-                        style={({ pressed }) => [
-                          styles.recentChip,
-                          {
-                            backgroundColor: colors.surface,
-                            borderColor:
-                              normalizedTarget === num ? colors.brandInk : colors.border,
-                            opacity: pressed ? 0.78 : 1,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.recentChipText,
-                            TYPOGRAPHY.tabular,
-                            { color: colors.foreground },
-                          ]}
-                        >
-                          {formatPpobTargetPreview(activeGroup, num)}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                </View>
-              ) : null}
-            </View>
-
-            {/* 2. Kontrol Filter Operator, Pencarian Nominal & Urutan */}
-            <View style={styles.filterSection}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                  Pilih {spec.label}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Urutkan ${sortOrder === "cheapest" ? "terbesar" : "termurah"}`}
-                  hitSlop={HIT}
-                  onPress={() => {
-                    hapticTick();
-                    setSortOrder((prev) => (prev === "cheapest" ? "highest" : "cheapest"));
-                  }}
-                  style={({ pressed }) => [
-                    styles.sortBtn,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.76 : 1,
-                    },
-                  ]}
-                >
-                  <ArrowUpDown size={13} color={colors.foreground} strokeWidth={2} />
-                  <Text style={[styles.sortBtnText, { color: colors.foreground }]}>
-                    {sortOrder === "cheapest" ? "Termurah" : "Terbesar"}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {groupItems.length > 6 ? (
-                <View
-                  style={[
-                    styles.searchBox,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Search size={16} color={colors.mutedForeground} strokeWidth={2} />
-                  <TextInput
-                    value={skuSearch}
-                    onChangeText={setSkuSearch}
-                    placeholder={`Cari nominal atau paket ${spec.shortLabel.toLowerCase()}...`}
-                    placeholderTextColor={colors.mutedForeground}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[styles.searchInput, { color: colors.foreground }]}
-                  />
-                  {skuSearch.length > 0 ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Hapus pencarian"
-                      hitSlop={HIT}
-                      onPress={() => setSkuSearch("")}
-                      style={styles.clearSearchBtn}
-                    >
-                      <X size={15} color={colors.mutedForeground} strokeWidth={2.2} />
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {availableBrands.length > 1 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.brandRow}
-                >
-                  <Pressable
-                    accessibilityRole="tab"
-                    accessibilityState={{
-                      selected:
-                        brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier),
-                    }}
-                    onPress={() => {
-                      hapticTick();
-                      setBrandFilter("ALL");
-                    }}
-                    style={[
-                      styles.brandChip,
-                      {
-                        backgroundColor:
-                          brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier)
-                            ? colors.brandInk
-                            : colors.surface,
-                        borderColor:
-                          brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier)
-                            ? colors.brandInk
-                            : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.brandChipText,
-                        {
-                          color:
-                            brandFilter === "ALL" || (brandFilter === "AUTO" && !detectedCarrier)
-                              ? colors.brandInkForeground
-                              : colors.foreground,
-                        },
-                      ]}
-                    >
-                      Semua
-                    </Text>
-                  </Pressable>
-
-                  {availableBrands.map((brand) => {
-                    const isSelected =
-                      brandFilter === brand ||
-                      (brandFilter === "AUTO" &&
-                        Boolean(detectedCarrier && matchesDetectedCarrier(brand, detectedCarrier)));
-                    return (
-                      <Pressable
-                        key={brand}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: isSelected }}
-                        onPress={() => {
-                          hapticTick();
-                          setBrandFilter((prev) => (prev === brand ? "ALL" : brand));
-                        }}
-                        style={[
-                          styles.brandChip,
-                          {
-                            backgroundColor: isSelected ? colors.brandInk : colors.surface,
-                            borderColor: isSelected ? colors.brandInk : colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.brandChipText,
-                            {
-                              color: isSelected
-                                ? colors.brandInkForeground
-                                : colors.foreground,
-                            },
-                          ]}
-                        >
-                          {brand}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              ) : null}
-            </View>
-
-            {/* 3. Daftar Choice Cards Nominal (Loading / Error / Empty / Grid) */}
-            {catalogQ.isPending ? (
-              <ProductGridSkeleton count={6} />
-            ) : catalogQ.isError ? (
-              <ErrorState
-                title="Katalog TerasPPOB belum dapat dimuat"
-                description="Periksa koneksi internet Anda lalu coba muat ulang."
-                onRetry={() => void catalogQ.refetch()}
-              />
-            ) : visibleItems.length === 0 ? (
-              <EmptyState
-                title={
-                  groupItems.length === 0
-                    ? `Produk ${spec.shortLabel} belum tersedia`
-                    : "Tidak ada nominal yang cocok"
-                }
-                description={
-                  groupItems.length === 0
-                    ? "Admin belum menayangkan SKU untuk kategori ini. Coba kategori lain di atas."
-                    : "Ubah filter operator atau hapus kata kunci pencarian untuk melihat semua pilihan."
-                }
-                actionLabel={
-                  brandFilter !== "ALL" || skuSearch.trim().length > 0
-                    ? "Tampilkan semua"
-                    : undefined
-                }
-                onAction={
-                  brandFilter !== "ALL" || skuSearch.trim().length > 0
-                    ? () => {
-                        setBrandFilter("ALL");
-                        setSkuSearch("");
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <View style={styles.gridRows}>
-                {itemRows.map((row) => (
-                  <View key={row[0]!.buyerSkuCode} style={styles.gridRow}>
-                    {Array.from({ length: numCols }).map((_, colIdx) => {
-                      const item = row[colIdx];
-                      if (!item) {
-                        return <View key={`empty-${colIdx}`} style={styles.gridCol} />;
-                      }
-                      const selected = selectedSkuCode === item.buyerSkuCode;
-                      const unavailable = !item.providerReady || item.inCutoff;
-                      const parsed = parsePpobDenomination(
-                        item.displayName,
-                        item.brand,
-                        item.category,
-                        item.type,
-                      );
-                      const hasResellerDiscount = Boolean(
-                        item.retailPriceIdr && item.retailPriceIdr > item.sellingPriceIdr,
-                      );
-                      const savingsIdr = hasResellerDiscount
-                        ? (item.retailPriceIdr ?? 0) - item.sellingPriceIdr
-                        : parsed.faceValueIdr && parsed.faceValueIdr > item.sellingPriceIdr
-                          ? parsed.faceValueIdr - item.sellingPriceIdr
-                          : 0;
-
-                      return (
-                        <View key={item.buyerSkuCode} style={styles.gridCol}>
-                          <Pressable
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected, disabled: unavailable }}
-                            accessibilityLabel={`${item.displayName}, harga ${formatIDR(item.sellingPriceIdr)}${unavailable ? ", tidak tersedia" : ""}`}
-                            disabled={unavailable}
-                            onPress={() => {
-                              hapticTick();
-                              setSelectedSkuCode(item.buyerSkuCode);
-                              idempotencyKeyRef.current = makeIdempotencyKey();
-                            }}
-                            style={({ pressed }) => [
-                              styles.choiceCard,
-                              {
-                                backgroundColor: selected ? colors.brandInkSoft : colors.card,
-                                borderColor: selected ? colors.brandInk : colors.border,
-                                opacity: unavailable ? 0.5 : pressed ? 0.86 : 1,
-                              },
-                            ]}
-                          >
-                            <View style={styles.choiceTopRow}>
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.choiceBrand, { color: colors.mutedForeground }]}
-                              >
-                                {item.brand}
-                              </Text>
-                              <View
-                                style={[
-                                  styles.checkDot,
-                                  {
-                                    backgroundColor: selected ? colors.brandInk : "transparent",
-                                    borderColor: selected ? colors.brandInk : colors.borderStrong,
-                                  },
-                                ]}
-                              >
-                                {selected ? (
-                                  <Check
-                                    size={11}
-                                    color={colors.brandInkForeground}
-                                    strokeWidth={3}
-                                  />
-                                ) : null}
-                              </View>
-                            </View>
-
-                            <Text
-                              numberOfLines={2}
-                              style={[styles.choiceHeadline, { color: colors.foreground }]}
-                            >
-                              {parsed.headline}
-                            </Text>
-                            <Text
-                              numberOfLines={1}
-                              style={[styles.choiceSub, { color: colors.mutedForeground }]}
-                            >
-                              {parsed.subtitle}
-                            </Text>
-
-                            <View style={styles.choiceFooter}>
-                              {hasResellerDiscount && item.retailPriceIdr ? (
-                                <Text
-                                  style={[
-                                    styles.retailStrike,
-                                    TYPOGRAPHY.tabular,
-                                    { color: colors.mutedForeground },
-                                  ]}
-                                >
-                                  {formatIDR(item.retailPriceIdr)}
-                                </Text>
-                              ) : null}
-
-                              <Text
-                                style={[
-                                  styles.choicePrice,
-                                  TYPOGRAPHY.tabular,
-                                  { color: selected ? colors.brandInk : colors.foreground },
-                                ]}
-                              >
-                                {formatIDR(item.sellingPriceIdr)}
-                              </Text>
-
-                              {unavailable ? (
-                                <Text style={[styles.unavailTag, { color: colors.destructiveText }]}>
-                                  {item.inCutoff
-                                    ? `Cut-off ${item.startCutOff}-${item.endCutOff}`
-                                    : "Gangguan operator"}
-                                </Text>
-                              ) : savingsIdr > 0 ? (
-                                <Text
-                                  style={[
-                                    styles.savingsTag,
-                                    TYPOGRAPHY.tabular,
-                                    { color: colors.successText },
-                                  ]}
-                                >
-                                  Hemat {formatIDR(savingsIdr)}
-                                </Text>
-                              ) : null}
-                            </View>
-                          </Pressable>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      {/* Sticky Bottom Checkout Dock (Safe-Area Aware) */}
-      <View
-        style={[
-          styles.stickyDock,
+          styles.stage,
           {
-            backgroundColor: colors.terasCanvas,
-            borderTopColor: colors.border,
-            paddingBottom: Math.max(insets.bottom, 12),
+            opacity: screenFade,
+            transform: [{ translateY: screenShift }],
           },
         ]}
       >
-        <View style={styles.stickyInner}>
-          <View style={styles.stickySummary}>
-            {selectedItem ? (
-              <>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.stickySkuName, { color: colors.mutedForeground }]}
-                >
-                  {selectedItem.displayName}
-                  {formattedTarget ? ` · ${formattedTarget}` : ""}
-                </Text>
-                <Text
-                  style={[styles.stickyPrice, TYPOGRAPHY.tabular, { color: colors.foreground }]}
-                >
-                  {formatIDR(selectedItem.sellingPriceIdr)}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={[styles.stickySkuName, { color: colors.mutedForeground }]}>
-                  {spec.label}
-                </Text>
-                <Text style={[styles.stickyHint, { color: colors.foreground }]}>
-                  Pilih nominal di atas
-                </Text>
-              </>
-            )}
-          </View>
+        {view === "hub" ? (
+          <PpobHubView
+            loading={catalogQ.isPending}
+            refreshing={catalogQ.isRefetching}
+            catalogError={catalogQ.isError}
+            serviceActive={serviceActive}
+            isLoggedIn={Boolean(userId)}
+            walletBalance={walletBalance}
+            reseller={reseller}
+            groupCounts={groupCounts}
+            groupDeals={groupDeals}
+            recentShortcuts={recentShortcuts}
+            featuredDeals={featuredDeals}
+            onRefresh={handleRefresh}
+            onOpenGroup={(grp, prefill) => openGroupScreen(grp, prefill, true)}
+            onOpenAllFeatures={handleOpenAllFeatures}
+            onOpenTopup={handleOpenTopup}
+            onGoHistory={handleGoHistory}
+            onGoLogin={handleGoLogin}
+            onGoStore={handleGoStore}
+            onGoHelp={handleGoHelp}
+          />
+        ) : view === "all" ? (
+          <PpobAllFeaturesView
+            loading={catalogQ.isPending}
+            groupCounts={groupCounts}
+            groupDeals={groupDeals}
+            onBack={handleGoHub}
+            onOpenGroup={(grp) => openGroupScreen(grp, undefined, true)}
+            onOpenTopup={handleOpenTopup}
+            onGoHistory={handleGoHistory}
+            onGoStore={handleGoStore}
+          />
+        ) : (
+          <PpobProductView
+            spec={spec}
+            loading={catalogQ.isPending}
+            refreshing={catalogQ.isRefetching}
+            catalogError={catalogQ.isError}
+            serviceActive={serviceActive}
+            userDisplayName={userDisplayName}
+            reseller={reseller}
+            groupItems={groupItems}
+            siblingAvailable={siblingAvailable}
+            selectedSkuCode={selectedSkuCode}
+            detectedCarrier={detectedCarrier}
+            targetInput={targetInput}
+            normalizedTarget={normalizedTarget}
+            inputRef={targetInputRef}
+            scrollRef={scrollRef}
+            error={targetError}
+            touched={targetTouched}
+            recentTargets={recentTargets}
+            plnChecking={plnInquiryMut.isPending}
+            plnInfo={plnInfo}
+            plnError={plnError}
+            onRefresh={handleRefresh}
+            onBack={handleGoBack}
+            onSwitchGroup={(grp) => openGroupScreen(grp, undefined, true)}
+            onChangeTarget={handleTargetChange}
+            onBlurTarget={handleBlurTarget}
+            onClearTarget={() => {
+              hapticTick();
+              handleTargetChange("");
+              setTargetTouched(false);
+            }}
+            onPasteTarget={() => void handlePasteTarget()}
+            onSelectRecent={(val) => {
+              hapticTick();
+              handleTargetChange(val);
+              setTargetTouched(false);
+            }}
+            onPlnInquiry={handleCheckPln}
+            onPickSku={handlePickSku}
+          />
+        )}
+      </Animated.View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              selectedItem
-                ? `Lanjut bayar ${selectedItem.displayName} sebesar ${formatIDR(selectedItem.sellingPriceIdr)}`
-                : "Lanjut bayar"
-            }
-            disabled={!selectedItem || !serviceActive}
-            onPress={handleOpenConfirm}
-            style={({ pressed }) => [
-              styles.stickyCta,
-              {
-                backgroundColor: colors.brandInk,
-                opacity: !selectedItem || !serviceActive ? 0.45 : pressed ? 0.86 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.stickyCtaText, { color: colors.brandInkForeground }]}>
-              Lanjut bayar
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+      {/* Bottom Nav 5-slot Gelap + FAB Bulat Cyan Menonjol (hanya di Hub & Semua Fitur persis GoPay) */}
+      {view === "hub" || view === "all" ? (
+        <PpobBottomNav
+          active={view}
+          onGoHub={handleGoHub}
+          onGoAll={handleOpenAllFeatures}
+          onOpenTopup={handleOpenTopup}
+          onGoHistory={handleGoHistory}
+          onGoStore={handleGoStore}
+        />
+      ) : null}
 
-      {/* Sheet Konfirmasi Pembayaran TerasPPOB */}
-      <SocialBottomSheet
-        visible={confirmOpen}
+      {/* Spinner 4-warna 60fps khas GoPay untuk transisi kategori & persiapan konfirmasi bayar */}
+      <PpobLoadingOverlay
+        visible={transitionBusy || confirmLoading}
+        accessibilityLabel={confirmLoading ? "Menyiapkan konfirmasi pembayaran" : "Memuat layanan"}
+      />
+
+      {/* Modal Layar Penuh "Konfirmasi pembayaran" */}
+      <PpobConfirmModal
+        open={confirmOpen}
+        spec={spec}
+        sku={selectedItem}
+        normalizedTarget={normalizedTarget}
+        detectedCarrier={detectedCarrier}
+        plnInfo={plnInfo}
+        isLoggedIn={Boolean(userId)}
+        userBalance={walletBalance}
+        serviceActive={serviceActive}
+        paymentMode={paymentMode}
+        submitting={checkoutMut.isPending}
+        onPaymentModeChange={(m) => {
+          hapticTick();
+          setPaymentMode(m);
+        }}
         onClose={() => {
           if (!checkoutMut.isPending) setConfirmOpen(false);
         }}
-        title="Konfirmasi Pembayaran"
-        subtitle="Periksa nomor tujuan sebelum pesanan dikirim ke operator."
-      >
-        {selectedItem ? (
-          <View style={styles.sheetBody}>
-            {/* Rincian Pesanan */}
-            <View
-              style={[
-                styles.sheetSummaryBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.sheetRow}>
-                <Text style={[styles.sheetKey, { color: colors.mutedForeground }]}>Produk</Text>
-                <Text
-                  numberOfLines={2}
-                  style={[styles.sheetVal, { color: colors.foreground }]}
-                >
-                  {selectedItem.displayName}
-                </Text>
-              </View>
-
-              <View style={[styles.sheetDivider, { backgroundColor: colors.border }]} />
-
-              <View style={styles.sheetRow}>
-                <Text style={[styles.sheetKey, { color: colors.mutedForeground }]}>
-                  Nomor Tujuan
-                </Text>
-                <Text style={[styles.sheetMonoVal, { color: colors.foreground }]}>
-                  {formattedTarget || normalizedTarget}
-                </Text>
-              </View>
-
-              {activeGroup === "pln" && plnInfo?.customerNo === normalizedTarget ? (
-                <>
-                  <View style={[styles.sheetDivider, { backgroundColor: colors.border }]} />
-                  <View style={styles.sheetRow}>
-                    <Text style={[styles.sheetKey, { color: colors.mutedForeground }]}>
-                      Pelanggan PLN
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.sheetVal, { color: colors.successText }]}
-                    >
-                      {plnInfo.name}
-                      {plnInfo.segmentPower ? ` (${plnInfo.segmentPower})` : ""}
-                    </Text>
-                  </View>
-                </>
-              ) : null}
-
-              <View style={[styles.sheetDivider, { backgroundColor: colors.border }]} />
-
-              <View style={styles.sheetRow}>
-                <Text style={[styles.sheetKey, { color: colors.mutedForeground }]}>
-                  Biaya Admin
-                </Text>
-                <Text style={[styles.sheetVal, TYPOGRAPHY.tabular, { color: colors.successText }]}>
-                  Rp 0
-                </Text>
-              </View>
-
-              <View style={[styles.sheetDivider, { backgroundColor: colors.border }]} />
-
-              <View style={styles.sheetRow}>
-                <Text style={[styles.sheetTotalKey, { color: colors.foreground }]}>
-                  Total Bayar
-                </Text>
-                <View style={{ alignItems: "flex-end" }}>
-                  {selectedItem.retailPriceIdr &&
-                  selectedItem.retailPriceIdr > selectedItem.sellingPriceIdr ? (
-                    <Text
-                      style={[
-                        styles.retailStrike,
-                        TYPOGRAPHY.tabular,
-                        { color: colors.mutedForeground },
-                      ]}
-                    >
-                      {formatIDR(selectedItem.retailPriceIdr)}
-                    </Text>
-                  ) : null}
-                  <Text
-                    style={[styles.sheetTotalVal, TYPOGRAPHY.tabular, { color: colors.brandInk }]}
-                  >
-                    {formatIDR(selectedItem.sellingPriceIdr)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Pilihan Metode Bayar */}
-            <Text style={[styles.methodHeading, { color: colors.foreground }]}>
-              Metode Pembayaran
-            </Text>
-
-            <View style={{ gap: 10 }}>
-              {/* Opsi 1: Saldo Ebrystore (Instan) */}
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected: paymentMethod === "credit" }}
-                onPress={() => {
-                  hapticTick();
-                  setPaymentMethod("credit");
-                }}
-                style={[
-                  styles.methodCard,
-                  {
-                    backgroundColor:
-                      paymentMethod === "credit" ? colors.brandInkSoft : colors.card,
-                    borderColor:
-                      paymentMethod === "credit" ? colors.brandInk : colors.border,
-                  },
-                ]}
-              >
-                <View style={[styles.methodIconBox, { backgroundColor: colors.surface }]}>
-                  <Wallet size={18} color={colors.brandInk} strokeWidth={2} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.methodTitle, { color: colors.foreground }]}>
-                    Saldo Ebrystore (Instan)
-                  </Text>
-                  <Text
-                    style={[
-                      styles.methodSub,
-                      TYPOGRAPHY.tabular,
-                      { color: creditSufficient ? colors.successText : colors.warningText },
-                    ]}
-                  >
-                    {creditSufficient
-                      ? `Saldo tersedia ${formatIDR(walletBalance)}`
-                      : `Saldo ${formatIDR(walletBalance)} · kurang ${formatIDR(creditShortfall)}`}
-                  </Text>
-                </View>
-                {!creditSufficient ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Isi saldo Ebrystore"
-                    onPress={() => {
-                      setConfirmOpen(false);
-                      openTopupSheet();
-                    }}
-                    style={[
-                      styles.miniTopupBtn,
-                      { backgroundColor: colors.card, borderColor: colors.borderStrong },
-                    ]}
-                  >
-                    <Text style={[styles.miniTopupText, { color: colors.foreground }]}>
-                      Isi saldo
-                    </Text>
-                  </Pressable>
-                ) : (
-                  <View
-                    style={[
-                      styles.radioOuter,
-                      {
-                        borderColor:
-                          paymentMethod === "credit" ? colors.brandInk : colors.borderStrong,
-                      },
-                    ]}
-                  >
-                    {paymentMethod === "credit" ? (
-                      <View style={[styles.radioInner, { backgroundColor: colors.brandInk }]} />
-                    ) : null}
-                  </View>
-                )}
-              </Pressable>
-
-              {/* Opsi 2: QRIS / Transfer */}
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected: paymentMethod === "qris" }}
-                onPress={() => {
-                  hapticTick();
-                  setPaymentMethod("qris");
-                }}
-                style={[
-                  styles.methodCard,
-                  {
-                    backgroundColor: paymentMethod === "qris" ? colors.brandInkSoft : colors.card,
-                    borderColor: paymentMethod === "qris" ? colors.brandInk : colors.border,
-                  },
-                ]}
-              >
-                <View style={[styles.methodIconBox, { backgroundColor: colors.surface }]}>
-                  <QrCode size={18} color={colors.foreground} strokeWidth={2} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.methodTitle, { color: colors.foreground }]}>
-                    QRIS / Transfer
-                  </Text>
-                  <Text style={[styles.methodSub, { color: colors.mutedForeground }]}>
-                    Bayar lewat QRIS otomatis atau transfer bank di halaman pesanan.
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.radioOuter,
-                    {
-                      borderColor:
-                        paymentMethod === "qris" ? colors.brandInk : colors.borderStrong,
-                    },
-                  ]}
-                >
-                  {paymentMethod === "qris" ? (
-                    <View style={[styles.radioInner, { backgroundColor: colors.brandInk }]} />
-                  ) : null}
-                </View>
-              </Pressable>
-            </View>
-
-            {/* Catatan Pengembalian Otomatis */}
-            <View style={[styles.safetyNote, { backgroundColor: colors.surface }]}>
-              <Clock size={14} color={colors.mutedForeground} strokeWidth={2} />
-              <Text style={[styles.safetyNoteText, { color: colors.mutedForeground }]}>
-                Pengisian diproses otomatis setelah lunas. Jika gagal permanen dari operator, dana
-                kembali ke Saldo Ebrystore Anda.
-              </Text>
-            </View>
-
-            {/* Tombol Eksekusi Akhir */}
-            <Pressable
-              accessibilityRole="button"
-              disabled={
-                checkoutMut.isPending || (paymentMethod === "credit" && !creditSufficient)
-              }
-              onPress={() => checkoutMut.mutate(paymentMethod === "credit")}
-              style={({ pressed }) => [
-                styles.confirmBtn,
-                {
-                  backgroundColor: colors.brandInk,
-                  opacity:
-                    checkoutMut.isPending || (paymentMethod === "credit" && !creditSufficient)
-                      ? 0.45
-                      : pressed
-                        ? 0.88
-                        : 1,
-                },
-              ]}
-            >
-              {checkoutMut.isPending ? (
-                <ActivityIndicator size="small" color={colors.brandInkForeground} />
-              ) : (
-                <Text style={[styles.confirmBtnText, { color: colors.brandInkForeground }]}>
-                  {paymentMethod === "credit"
-                    ? `Bayar Instan ${formatIDR(selectedItem.sellingPriceIdr)}`
-                    : `Buat Tagihan QRIS ${formatIDR(selectedItem.sellingPriceIdr)}`}
-                </Text>
-              )}
-            </Pressable>
-          </View>
-        ) : null}
-      </SocialBottomSheet>
-    </SafeAreaView>
+        onOpenTopup={handleOpenTopup}
+        onGoLogin={handleGoLogin}
+        onPay={(payWithCredit) => {
+          hapticLight();
+          checkoutMut.mutate(payWithCredit);
+        }}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  topBar: {
-    height: 52,
-    paddingHorizontal: SPACING.gutter,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  backBtn: {
-    width: SPACING.tapMin,
-    height: SPACING.tapMin,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -8,
-  },
-  topTitle: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 17,
-    letterSpacing: -0.3,
+  root: {
     flex: 1,
+    backgroundColor: GOPAY.bg,
   },
-  walletChip: {
-    minHeight: 34,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    maxWidth: 165,
-  },
-  walletChipText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-  },
-  loginPill: {
-    minHeight: 34,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  loginPillText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13,
-  },
-  tabBarWrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  tabBarContent: {
-    paddingHorizontal: SPACING.block,
-    gap: 4,
-  },
-  catTab: {
-    minHeight: 46,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderBottomWidth: 2,
-  },
-  catTabLabel: {
-    fontSize: 13.5,
-  },
-  catTabCount: {
-    fontFamily: FONTS.mono,
-    fontSize: 11,
-  },
-  scrollContent: {
-    paddingTop: SPACING.block,
-    paddingHorizontal: SPACING.block,
-  },
-  inner: {
-    width: "100%",
-    maxWidth: CONTENT_MAX_WIDTH,
-    alignSelf: "center",
-    gap: SPACING.block,
-  },
-  resellerStrip: {
-    borderRadius: RADIUS.card,
-    borderWidth: 1,
-    padding: 12,
-    gap: 8,
-  },
-  resellerTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  resellerTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  resellerTitle: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13,
-  },
-  resellerLimitMeta: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12,
-  },
-  limitTrack: {
-    height: 5,
-    borderRadius: RADIUS.full,
-    overflow: "hidden",
-  },
-  limitFill: {
-    height: "100%",
-    borderRadius: RADIUS.full,
-  },
-  noticeBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    padding: 12,
-    borderRadius: RADIUS.card,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  noticeText: {
+  stage: {
     flex: 1,
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  targetCard: {
-    borderRadius: RADIUS.panel,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: SPACING.block,
-    gap: 8,
-  },
-  targetHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  targetLabel: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14.5,
-  },
-  carrierPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-  },
-  carrierPillText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11.5,
-  },
-  targetHint: {
-    fontFamily: FONTS.body,
-    fontSize: 12.5,
-    lineHeight: 17,
-  },
-  targetInputRow: {
-    minHeight: 52,
-    borderRadius: RADIUS.control,
-    borderWidth: 1.5,
-    paddingLeft: 14,
-    paddingRight: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  targetInput: {
-    flex: 1,
-    fontFamily: FONTS.monoSemi,
-    fontSize: 17,
-    letterSpacing: 0.4,
-    paddingVertical: 10,
-  },
-  inputIconBtn: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pasteBtn: {
-    minHeight: 36,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  pasteBtnText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-  },
-  inlineError: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  plnSection: {
-    marginTop: 4,
-    gap: 8,
-  },
-  plnBtn: {
-    minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  plnBtnText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13.5,
-  },
-  plnVerifiedBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 11,
-    borderRadius: RADIUS.control,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  plnVerifiedName: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13.5,
-  },
-  plnVerifiedMeta: {
-    fontFamily: FONTS.mono,
-    fontSize: 12,
-    marginTop: 1,
-  },
-  recentWrap: {
-    marginTop: 4,
-    gap: 6,
-  },
-  recentTitle: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 11.5,
-  },
-  recentRow: {
-    gap: 8,
-  },
-  recentChip: {
-    minHeight: 34,
-    paddingHorizontal: 11,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    justifyContent: "center",
-  },
-  recentChipText: {
-    fontFamily: FONTS.mono,
-    fontSize: 12,
-  },
-  filterSection: {
-    gap: 10,
-  },
-  sectionHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  sectionTitle: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 17,
-    letterSpacing: -0.3,
-  },
-  sortBtn: {
-    minHeight: 36,
-    paddingHorizontal: 11,
-    borderRadius: RADIUS.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  sortBtnText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-  },
-  searchBox: {
-    minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: FONTS.body,
-    fontSize: 14,
-    paddingVertical: 8,
-  },
-  clearSearchBtn: {
-    width: 32,
-    height: 32,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandRow: {
-    gap: 8,
-  },
-  brandChip: {
-    minHeight: 36,
-    paddingHorizontal: 13,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    justifyContent: "center",
-  },
-  brandChipText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-  },
-  gridRows: {
-    gap: 10,
-  },
-  gridRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  gridCol: {
-    flex: 1,
-  },
-  choiceCard: {
-    flex: 1,
-    minHeight: 118,
-    borderRadius: RADIUS.card,
-    borderWidth: 2,
-    padding: 12,
-    justifyContent: "space-between",
-    gap: 6,
-  },
-  choiceTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 6,
-  },
-  choiceBrand: {
-    flex: 1,
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  checkDot: {
-    width: 18,
-    height: 18,
-    borderRadius: RADIUS.full,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  choiceHeadline: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 16,
-    lineHeight: 20,
-    letterSpacing: -0.25,
-  },
-  choiceSub: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-  },
-  choiceFooter: {
-    marginTop: 4,
-    gap: 2,
-  },
-  retailStrike: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-    textDecorationLine: "line-through",
-  },
-  choicePrice: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14.5,
-  },
-  savingsTag: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-  },
-  unavailTag: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-  },
-  stickyDock: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
-    paddingHorizontal: SPACING.block,
-  },
-  stickyInner: {
-    width: "100%",
-    maxWidth: CONTENT_MAX_WIDTH,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  stickySummary: {
-    flex: 1,
-    gap: 2,
-  },
-  stickySkuName: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12,
-  },
-  stickyPrice: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 19,
-    letterSpacing: -0.3,
-  },
-  stickyHint: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 14,
-  },
-  stickyCta: {
-    minHeight: 46,
-    paddingHorizontal: 20,
-    borderRadius: RADIUS.control,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stickyCtaText: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14,
-  },
-  sheetBody: {
-    paddingHorizontal: SPACING.block,
-    paddingBottom: 12,
-    gap: 14,
-  },
-  sheetSummaryBox: {
-    borderRadius: RADIUS.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-  },
-  sheetRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingVertical: 10,
-  },
-  sheetDivider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  sheetKey: {
-    fontFamily: FONTS.body,
-    fontSize: 13,
-  },
-  sheetVal: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13.5,
-    textAlign: "right",
-    flexShrink: 1,
-  },
-  sheetMonoVal: {
-    fontFamily: FONTS.monoSemi,
-    fontSize: 14,
-    textAlign: "right",
-  },
-  sheetTotalKey: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14,
-  },
-  sheetTotalVal: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 18,
-  },
-  methodHeading: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14,
-  },
-  methodCard: {
-    borderRadius: RADIUS.card,
-    borderWidth: 2,
-    padding: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  methodIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.control,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  methodTitle: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13.5,
-  },
-  methodSub: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  miniTopupBtn: {
-    minHeight: 34,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
-    justifyContent: "center",
-  },
-  miniTopupText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
-  },
-  radioOuter: {
-    width: 20,
-    height: 20,
-    borderRadius: RADIUS.full,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: RADIUS.full,
-  },
-  safetyNote: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    padding: 10,
-    borderRadius: RADIUS.control,
-  },
-  safetyNoteText: {
-    flex: 1,
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  confirmBtn: {
-    minHeight: 48,
-    borderRadius: RADIUS.control,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  confirmBtnText: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14.5,
   },
 });
