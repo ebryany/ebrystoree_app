@@ -411,7 +411,10 @@ function fail(error: string) {
   return { ok: false as const, error };
 }
 
-function mapRpcError(error: { message?: string; code?: string } | null): string {
+function mapRpcError(
+  error: { message?: string; code?: string } | null,
+  fallback = "Perubahan gagal disimpan. Muat ulang halaman lalu coba lagi.",
+): string {
   if (!error) return "Permintaan gagal diproses.";
   if (error.code === "PGRST202" || (error.message ?? "").includes("digiflazz_")) {
     return "Migrasi database Digiflazz (20261210150000_digiflazz_supplier_pulsa_foundation.sql) belum diterapkan di Supabase aktif.";
@@ -419,7 +422,7 @@ function mapRpcError(error: { message?: string; code?: string } | null): string 
   const clean = (error.message ?? "").replace(/^.*?:\s*/, "").trim();
   if (ERROR_MESSAGES[clean]) return ERROR_MESSAGES[clean];
   console.error("[digiflazz-admin] RPC error:", { code: error.code, message: error.message });
-  return "Perubahan gagal disimpan. Muat ulang halaman lalu coba lagi.";
+  return fallback;
 }
 
 export const loadDigiflazzAdmin = createServerFn({ method: "POST" })
@@ -449,7 +452,9 @@ export const loadDigiflazzAdmin = createServerFn({ method: "POST" })
           state: null,
         };
       }
-      return fail(mapRpcError(error));
+      return fail(
+        mapRpcError(error, "Gagal memuat data pengaturan Digiflazz. Muat ulang halaman lalu coba lagi."),
+      );
     }
 
     const parsed = adminStateSchema.safeParse(data);
@@ -890,7 +895,9 @@ export const loadDigiflazzResellers = createServerFn({ method: "POST" })
       if (error.code === "PGRST202") {
         return { ok: true as const, schemaReady: false, overview: null };
       }
-      return fail(mapRpcError(error));
+      return fail(
+        mapRpcError(error, "Gagal memuat daftar Reseller Digiflazz. Muat ulang halaman lalu coba lagi."),
+      );
     }
     const parsed = digiflazzResellersOverviewSchema.safeParse(data);
     if (!parsed.success) {
@@ -913,7 +920,11 @@ export const loadDigiflazzResellerDetail = createServerFn({ method: "POST" })
       _actor_id: context.userId,
       _user_id: data.userId,
     });
-    if (error) return fail(mapRpcError(error));
+    if (error) {
+      return fail(
+        mapRpcError(error, "Gagal memuat detail riwayat Reseller Digiflazz. Muat ulang halaman lalu coba lagi."),
+      );
+    }
     const parsed = resellerDetailSchema.safeParse(raw);
     if (!parsed.success) {
       return fail("Format detail riwayat reseller tidak sesuai.");

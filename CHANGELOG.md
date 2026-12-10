@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Hotfix Cast Enum `app_role` pada Tab Reseller Digiflazz (`digiflazz_admin_resellers_overview`)
+
+- **Migrasi Hotfix SQL ([20261210190000_fix_digiflazz_resellers_overview_role_cast.sql](supabase/migrations/20261210190000_fix_digiflazz_resellers_overview_role_cast.sql))**:
+  - Memperbaiki error PostgreSQL `42846` (`COALESCE could not convert type text[] to public.app_role[]`) di RPC `public.digiflazz_admin_resellers_overview` dengan cast eksplisit `array_agg(ur.role::text ORDER BY ur.role::text)` sebelum `COALESCE(..., ARRAY[]::text[])`, mempertahankan `SECURITY DEFINER`, `SET search_path = ''`, dan hak akses eksklusif `service_role`.
+- **Fallback Pesan Error Baca & Uji Regresi ([digiflazz-admin.functions.ts](src/lib/digiflazz-admin.functions.ts), [admin-user-reseller-balance.test.ts](src/lib/__tests__/admin-user-reseller-balance.test.ts))**:
+  - Memisahkan pesan fallback `mapRpcError` untuk server function baca (`loadDigiflazzAdmin`, `loadDigiflazzResellers`, `loadDigiflazzResellerDetail`) agar tidak menampilkan pesan simpan saat memuat data tab, serta menambahkan uji regresi pengunci cast `ur.role::text`.
+- **Verifikasi**:
+  - `eslint --quiet` (0 error), `tsc --noEmit --pretty false` (0 error), 6/6 suite Vitest termasuk seluruh Protected Baseline 1 & 2 (`57/57` tes lulus, `admin-user-reseller-balance.test.ts` `7/7`), dan build produksi Nitro `node-server` (`npm run build` exit code 0).
+  - **Status rilis**: Disetujui pemilik untuk migrasi SQL produksi (`20261210190000`), commit/push ke GitHub `main`, dan deploy rilis VPS `ebrystore-20261210-14`.
+
 ### Edit Pengguna Owner (2 Opsi Reseller Digital & Digiflazz + Edit Saldo Ledger) & Tab ke-6 Reseller Digiflazz
 
 - **Migrasi SQL Skema Privat Reseller, Ledger Edit Saldo & Harga Reseller `/terasppob` ([20261210180000_admin_user_reseller_balance_and_digiflazz_resellers.sql](supabase/migrations/20261210180000_admin_user_reseller_balance_and_digiflazz_resellers.sql))**:

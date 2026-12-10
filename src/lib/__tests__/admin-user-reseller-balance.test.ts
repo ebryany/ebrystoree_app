@@ -146,6 +146,23 @@ describe("Owner User Edit (2 Opsi Reseller + Edit Saldo) & Tab Reseller Digiflaz
       expect(createFn).toContain("PPOB_RESELLER_DAILY_LIMIT");
       expect(createFn).toContain("reseller_discount_idr");
     });
+
+    it("casts public.user_roles.role enum to text in digiflazz_admin_resellers_overview hotfix migration", () => {
+      const hotfixSql = readFileSync(
+        "supabase/migrations/20261210190000_fix_digiflazz_resellers_overview_role_cast.sql",
+        "utf8",
+      );
+      expect(hotfixSql).toContain("COALESCE(array_agg(ur.role::text ORDER BY ur.role::text), ARRAY[]::text[])");
+      expect(hotfixSql).not.toContain("array_agg(ur.role ORDER BY ur.role)");
+      expect(hotfixSql).toContain("SECURITY DEFINER");
+      expect(hotfixSql).toContain("SET search_path = ''");
+      expect(hotfixSql).toContain(
+        "REVOKE ALL ON FUNCTION public.digiflazz_admin_resellers_overview(uuid) FROM PUBLIC, anon, authenticated;",
+      );
+      expect(hotfixSql).toContain(
+        "GRANT EXECUTE ON FUNCTION public.digiflazz_admin_resellers_overview(uuid) TO service_role;",
+      );
+    });
   });
 
   describe("Backend Guard, Digiflazz Tab Registration & UI Anti-Slop Contracts", () => {
