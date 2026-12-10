@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### Supplier Pulsa & PPOB Digiflazz Fase 1 (Skema Privat, Buyer API v1, Webhook Fail-Closed, Cron Reconcile & Dashboard Admin `/admin/settings/digiflazz`)
+
+- **Migrasi SQL Skema Privat & Auto-Refund Idempoten ([20261210150000_digiflazz_supplier_pulsa_foundation.sql](supabase/migrations/20261210150000_digiflazz_supplier_pulsa_foundation.sql))**:
+  - Menambahkan skema terisolasi `digiflazz_private` (`REVOKE ALL` dari `PUBLIC`/`anon`/`authenticated`, RLS aktif di seluruh 6 tabel: `control`, `catalog_cache`, `sku_offerings`, `jobs`, `webhook_events`, `sandbox_runs`) dengan target etalase Fase 2 `storefront_path = '/terasppob'` dan opsi default `auto_refund_on_permanent_fail = true`.
+  - Menambahkan 14 RPC `SECURITY DEFINER SET search_path = ''` eksklusif `service_role`, termasuk proteksi rotasi kredensial wajib jeda (`SUPPLIER_PAUSE_REQUIRED`), hard-guard cek status prabayar `< 85` hari dan jeda `>= 65` detik (`age_85d_guard_reached`), serta `digiflazz_auto_refund_order` yang idempoten di `credit_ledger` (`digiflazz_auto_refund:<order_id>`) dan membalik `admin_fee` pada `platform_revenue_ledger`.
+- **Klien Digiflazz API v1, State Machine RC, Webhook & Cron ([digiflazz.ts](src/lib/digiflazz.ts), [digiflazz.server.ts](src/lib/digiflazz.server.ts), [digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts), [webhook.digiflazz.ts](src/routes/api/public/suppliers/webhook.digiflazz.ts), [digiflazz-reconcile.ts](src/routes/api/public/jobs/digiflazz-reconcile.ts))**:
+  - Mengimplementasikan klien `POST https://api.digiflazz.com/v1/*` (`/cek-saldo`, `/price-list`, `/transaction`, `/inquiry-pln`) dengan formula tanda tangan MD5 resmi, evaluasi jendela cut-off WIB (termasuk lintas tengah malam), kalkulator margin float-safe, klasifikasi RC aman (hanya gagal permanen `02`/`43`/`51`/`54`/`55`/`60` yang boleh auto-refund; `01`/`44`/`45`/`99` wajib `review`), dan hard-guard 85 hari di sisi server.
+  - Menambahkan endpoint fail-closed `POST /api/public/suppliers/webhook/digiflazz` (batas payload 64 KiB, `503` jika secret belum diatur, verifikasi `X-Hub-Signature: sha1=<HMAC_SHA1_HEX>` dengan `timingSafeEqual`, `401` + `recordSecurityEvent` jika tidak valid) serta cron rekonsiliasi `POST /api/public/jobs/digiflazz-reconcile` (`JOBS_CRON_TOKEN`).
+- **Halaman Dashboard Admin 5-Tab `/admin/settings/digiflazz` ([admin-nav.ts](src/lib/admin-nav.ts), [digiflazz-admin.functions.ts](src/lib/digiflazz-admin.functions.ts), [settings.digiflazz.tsx](src/routes/_authenticated/admin/settings.digiflazz.tsx), [shared.tsx](src/components/admin/digiflazz/shared.tsx), [connection-tab.tsx](src/components/admin/digiflazz/connection-tab.tsx), [catalog-tab.tsx](src/components/admin/digiflazz/catalog-tab.tsx), [queue-tab.tsx](src/components/admin/digiflazz/queue-tab.tsx), [sandbox-tab.tsx](src/components/admin/digiflazz/sandbox-tab.tsx), [webhook-log-tab.tsx](src/components/admin/digiflazz/webhook-log-tab.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Mendaftarkan menu `"Supplier Pulsa Digiflazz"` di sidebar Pengaturan dengan RBAC ganda (`settings.manage` + `payments.verify`), enkripsi AES-256-GCM, 5 tab single-row scrollable aksesibel (`Koneksi & Kebijakan`, `Katalog & Margin`, `Antrean & Rekonsiliasi`, `Sandbox Tester` ber-preset `087800001230`/`1232`/`1233`/`1234`, dan `Log Webhook`), `CopyInlineControl`, `ResponsiveTableWrap`, serta `<AlertDialogCancel autoFocus>` pada seluruh konfirmasi berisiko.
+- **Verifikasi**:
+  - Menambahkan suite regresi [digiflazz-supplier.test.ts](src/lib/__tests__/digiflazz-supplier.test.ts) (`12/12` lulus).
+  - `tsc --noEmit --pretty false` (0 error), `eslint --quiet` seluruh 15 file Digiflazz + `admin-nav.ts` (0 error), 26 suite Vitest termasuk seluruh Protected Baseline 1 & 2 (`323/323` tes lulus), dan build produksi Nitro `node-server` (`npm run build` exit code 0, `.output/nitro.json` terbentuk).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main`, migrasi SQL Supabase produksi (`20261210150000`), dan deploy rilis VPS `ebrystore-20261210-09`.
+
 ### Gambar Struk Transaksi Resmi & Struk Tagihan QRIS Terpadu di WhatsApp
 
 - **Renderer Gambar Struk Transaksi Resmi ([wa-order-receipt-image.server.ts](src/lib/wa-order-receipt-image.server.ts))**:

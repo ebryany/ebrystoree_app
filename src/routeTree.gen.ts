@@ -126,6 +126,7 @@ import { Route as AuthenticatedAdminSellerIdRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminSellerJasaRouteImport } from './routes/_authenticated/admin/seller.jasa'
 import { Route as AuthenticatedAdminSellerLaporanRouteImport } from './routes/_authenticated/admin/seller.laporan'
 import { Route as AuthenticatedAdminSellerProdukRouteImport } from './routes/_authenticated/admin/seller.produk'
+import { Route as AuthenticatedAdminSettingsDigiflazzRouteImport } from './routes/_authenticated/admin/settings.digiflazz'
 import { Route as AuthenticatedAdminSettingsSecurityRouteImport } from './routes/_authenticated/admin/settings.security'
 import { Route as AuthenticatedAdminSettingsSupplierRouteImport } from './routes/_authenticated/admin/settings.supplier'
 import { Route as AuthenticatedAdminSettingsTransactionsRouteImport } from './routes/_authenticated/admin/settings.transactions'
@@ -153,6 +154,7 @@ import { Route as AuthenticatedSellerProdukResellerRouteImport } from './routes/
 import { Route as ApiMobileV1SplatRouteImport } from './routes/api/mobile/v1/$'
 import { Route as ApiPublicAnalyticsTrackRouteImport } from './routes/api/public/analytics/track'
 import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/public/catalog-image.$'
+import { Route as ApiPublicJobsDigiflazzReconcileRouteImport } from './routes/api/public/jobs/digiflazz-reconcile'
 import { Route as ApiPublicJobsDigitalpediaReconcileRouteImport } from './routes/api/public/jobs/digitalpedia-reconcile'
 import { Route as ApiPublicJobsEmailDispatchRouteImport } from './routes/api/public/jobs/email-dispatch'
 import { Route as ApiPublicJobsLhieFulfillmentRouteImport } from './routes/api/public/jobs/lhie-fulfillment'
@@ -215,6 +217,7 @@ import { Route as ApiPublicIntegrationsJiofarmLinksRouteImport } from './routes/
 import { Route as ApiPublicPaymentsWebhookSennpayyRouteImport } from './routes/api/public/payments/webhook.sennpayy'
 import { Route as ApiPublicPaymentsWebhookShopeepayRouteImport } from './routes/api/public/payments/webhook.shopeepay'
 import { Route as ApiPublicPaymentsWebhookSumopodRouteImport } from './routes/api/public/payments/webhook.sumopod'
+import { Route as ApiPublicSuppliersWebhookDigiflazzRouteImport } from './routes/api/public/suppliers/webhook.digiflazz'
 import { Route as SeeDashboardStudioPostingBaruRouteImport } from './routes/see/_dashboard/studio.posting.baru'
 
 const IndexRoute = IndexRouteImport.update({
@@ -849,6 +852,12 @@ const AuthenticatedAdminSellerProdukRoute =
     path: '/seller/produk',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminSettingsDigiflazzRoute =
+  AuthenticatedAdminSettingsDigiflazzRouteImport.update({
+    id: '/settings/digiflazz',
+    path: '/settings/digiflazz',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminSettingsSecurityRoute =
   AuthenticatedAdminSettingsSecurityRouteImport.update({
     id: '/settings/security',
@@ -1007,6 +1016,12 @@ const ApiPublicCatalogImageSplatRoute =
   ApiPublicCatalogImageSplatRouteImport.update({
     id: '/api/public/catalog-image/$',
     path: '/api/public/catalog-image/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsDigiflazzReconcileRoute =
+  ApiPublicJobsDigiflazzReconcileRouteImport.update({
+    id: '/api/public/jobs/digiflazz-reconcile',
+    path: '/api/public/jobs/digiflazz-reconcile',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicJobsDigitalpediaReconcileRoute =
@@ -1351,6 +1366,12 @@ const ApiPublicPaymentsWebhookSumopodRoute =
     path: '/api/public/payments/webhook/sumopod',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicSuppliersWebhookDigiflazzRoute =
+  ApiPublicSuppliersWebhookDigiflazzRouteImport.update({
+    id: '/api/public/suppliers/webhook/digiflazz',
+    path: '/api/public/suppliers/webhook/digiflazz',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SeeDashboardStudioPostingBaruRoute =
   SeeDashboardStudioPostingBaruRouteImport.update({
     id: '/studio/posting/baru',
@@ -1467,6 +1488,7 @@ export interface FileRoutesByFullPath {
   '/admin/seller/jasa': typeof AuthenticatedAdminSellerJasaRoute
   '/admin/seller/laporan': typeof AuthenticatedAdminSellerLaporanRoute
   '/admin/seller/produk': typeof AuthenticatedAdminSellerProdukRoute
+  '/admin/settings/digiflazz': typeof AuthenticatedAdminSettingsDigiflazzRoute
   '/admin/settings/security': typeof AuthenticatedAdminSettingsSecurityRoute
   '/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
@@ -1488,6 +1510,7 @@ export interface FileRoutesByFullPath {
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
@@ -1564,6 +1587,7 @@ export interface FileRoutesByFullPath {
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
+  '/api/public/suppliers/webhook/digiflazz': typeof ApiPublicSuppliersWebhookDigiflazzRoute
   '/see/studio/posting/baru': typeof SeeDashboardStudioPostingBaruRoute
 }
 export interface FileRoutesByTo {
@@ -1663,6 +1687,7 @@ export interface FileRoutesByTo {
   '/admin/seller/jasa': typeof AuthenticatedAdminSellerJasaRoute
   '/admin/seller/laporan': typeof AuthenticatedAdminSellerLaporanRoute
   '/admin/seller/produk': typeof AuthenticatedAdminSellerProdukRoute
+  '/admin/settings/digiflazz': typeof AuthenticatedAdminSettingsDigiflazzRoute
   '/admin/settings/security': typeof AuthenticatedAdminSettingsSecurityRoute
   '/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
@@ -1684,6 +1709,7 @@ export interface FileRoutesByTo {
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
@@ -1760,6 +1786,7 @@ export interface FileRoutesByTo {
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
+  '/api/public/suppliers/webhook/digiflazz': typeof ApiPublicSuppliersWebhookDigiflazzRoute
   '/see/studio/posting/baru': typeof SeeDashboardStudioPostingBaruRoute
 }
 export interface FileRoutesById {
@@ -1873,6 +1900,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/seller/jasa': typeof AuthenticatedAdminSellerJasaRoute
   '/_authenticated/admin/seller/laporan': typeof AuthenticatedAdminSellerLaporanRoute
   '/_authenticated/admin/seller/produk': typeof AuthenticatedAdminSellerProdukRoute
+  '/_authenticated/admin/settings/digiflazz': typeof AuthenticatedAdminSettingsDigiflazzRoute
   '/_authenticated/admin/settings/security': typeof AuthenticatedAdminSettingsSecurityRoute
   '/_authenticated/admin/settings/supplier': typeof AuthenticatedAdminSettingsSupplierRoute
   '/_authenticated/admin/settings/transactions': typeof AuthenticatedAdminSettingsTransactionsRoute
@@ -1894,6 +1922,7 @@ export interface FileRoutesById {
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
@@ -1970,6 +1999,7 @@ export interface FileRoutesById {
   '/api/public/payments/webhook/sennpayy': typeof ApiPublicPaymentsWebhookSennpayyRoute
   '/api/public/payments/webhook/shopeepay': typeof ApiPublicPaymentsWebhookShopeepayRoute
   '/api/public/payments/webhook/sumopod': typeof ApiPublicPaymentsWebhookSumopodRoute
+  '/api/public/suppliers/webhook/digiflazz': typeof ApiPublicSuppliersWebhookDigiflazzRoute
   '/see/_dashboard/studio/posting/baru': typeof SeeDashboardStudioPostingBaruRoute
 }
 export interface FileRouteTypes {
@@ -2083,6 +2113,7 @@ export interface FileRouteTypes {
     | '/admin/seller/jasa'
     | '/admin/seller/laporan'
     | '/admin/seller/produk'
+    | '/admin/settings/digiflazz'
     | '/admin/settings/security'
     | '/admin/settings/supplier'
     | '/admin/settings/transactions'
@@ -2104,6 +2135,7 @@ export interface FileRouteTypes {
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
+    | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
@@ -2180,6 +2212,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
+    | '/api/public/suppliers/webhook/digiflazz'
     | '/see/studio/posting/baru'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -2279,6 +2312,7 @@ export interface FileRouteTypes {
     | '/admin/seller/jasa'
     | '/admin/seller/laporan'
     | '/admin/seller/produk'
+    | '/admin/settings/digiflazz'
     | '/admin/settings/security'
     | '/admin/settings/supplier'
     | '/admin/settings/transactions'
@@ -2300,6 +2334,7 @@ export interface FileRouteTypes {
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
+    | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
@@ -2376,6 +2411,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
+    | '/api/public/suppliers/webhook/digiflazz'
     | '/see/studio/posting/baru'
   id:
     | '__root__'
@@ -2488,6 +2524,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/seller/jasa'
     | '/_authenticated/admin/seller/laporan'
     | '/_authenticated/admin/seller/produk'
+    | '/_authenticated/admin/settings/digiflazz'
     | '/_authenticated/admin/settings/security'
     | '/_authenticated/admin/settings/supplier'
     | '/_authenticated/admin/settings/transactions'
@@ -2509,6 +2546,7 @@ export interface FileRouteTypes {
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
     | '/api/public/catalog-image/$'
+    | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
@@ -2585,6 +2623,7 @@ export interface FileRouteTypes {
     | '/api/public/payments/webhook/sennpayy'
     | '/api/public/payments/webhook/shopeepay'
     | '/api/public/payments/webhook/sumopod'
+    | '/api/public/suppliers/webhook/digiflazz'
     | '/see/_dashboard/studio/posting/baru'
   fileRoutesById: FileRoutesById
 }
@@ -2626,6 +2665,7 @@ export interface RootRouteChildren {
   ApiMobileV1SplatRoute: typeof ApiMobileV1SplatRoute
   ApiPublicAnalyticsTrackRoute: typeof ApiPublicAnalyticsTrackRoute
   ApiPublicCatalogImageSplatRoute: typeof ApiPublicCatalogImageSplatRoute
+  ApiPublicJobsDigiflazzReconcileRoute: typeof ApiPublicJobsDigiflazzReconcileRoute
   ApiPublicJobsDigitalpediaReconcileRoute: typeof ApiPublicJobsDigitalpediaReconcileRoute
   ApiPublicJobsEmailDispatchRoute: typeof ApiPublicJobsEmailDispatchRoute
   ApiPublicJobsLhieFulfillmentRoute: typeof ApiPublicJobsLhieFulfillmentRoute
@@ -2645,6 +2685,7 @@ export interface RootRouteChildren {
   ApiPublicPaymentsWebhookSennpayyRoute: typeof ApiPublicPaymentsWebhookSennpayyRoute
   ApiPublicPaymentsWebhookShopeepayRoute: typeof ApiPublicPaymentsWebhookShopeepayRoute
   ApiPublicPaymentsWebhookSumopodRoute: typeof ApiPublicPaymentsWebhookSumopodRoute
+  ApiPublicSuppliersWebhookDigiflazzRoute: typeof ApiPublicSuppliersWebhookDigiflazzRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3468,6 +3509,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSellerProdukRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/settings/digiflazz': {
+      id: '/_authenticated/admin/settings/digiflazz'
+      path: '/settings/digiflazz'
+      fullPath: '/admin/settings/digiflazz'
+      preLoaderRoute: typeof AuthenticatedAdminSettingsDigiflazzRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/settings/security': {
       id: '/_authenticated/admin/settings/security'
       path: '/settings/security'
@@ -3655,6 +3703,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/catalog-image/$'
       fullPath: '/api/public/catalog-image/$'
       preLoaderRoute: typeof ApiPublicCatalogImageSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/digiflazz-reconcile': {
+      id: '/api/public/jobs/digiflazz-reconcile'
+      path: '/api/public/jobs/digiflazz-reconcile'
+      fullPath: '/api/public/jobs/digiflazz-reconcile'
+      preLoaderRoute: typeof ApiPublicJobsDigiflazzReconcileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/digitalpedia-reconcile': {
@@ -4091,6 +4146,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookSumopodRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/suppliers/webhook/digiflazz': {
+      id: '/api/public/suppliers/webhook/digiflazz'
+      path: '/api/public/suppliers/webhook/digiflazz'
+      fullPath: '/api/public/suppliers/webhook/digiflazz'
+      preLoaderRoute: typeof ApiPublicSuppliersWebhookDigiflazzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/see/_dashboard/studio/posting/baru': {
       id: '/see/_dashboard/studio/posting/baru'
       path: '/studio/posting/baru'
@@ -4126,6 +4188,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminSellerJasaRoute: typeof AuthenticatedAdminSellerJasaRoute
   AuthenticatedAdminSellerLaporanRoute: typeof AuthenticatedAdminSellerLaporanRoute
   AuthenticatedAdminSellerProdukRoute: typeof AuthenticatedAdminSellerProdukRoute
+  AuthenticatedAdminSettingsDigiflazzRoute: typeof AuthenticatedAdminSettingsDigiflazzRoute
   AuthenticatedAdminSettingsSecurityRoute: typeof AuthenticatedAdminSettingsSecurityRoute
   AuthenticatedAdminSettingsSupplierRoute: typeof AuthenticatedAdminSettingsSupplierRoute
   AuthenticatedAdminSettingsTransactionsRoute: typeof AuthenticatedAdminSettingsTransactionsRoute
@@ -4169,6 +4232,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminSellerJasaRoute: AuthenticatedAdminSellerJasaRoute,
     AuthenticatedAdminSellerLaporanRoute: AuthenticatedAdminSellerLaporanRoute,
     AuthenticatedAdminSellerProdukRoute: AuthenticatedAdminSellerProdukRoute,
+    AuthenticatedAdminSettingsDigiflazzRoute:
+      AuthenticatedAdminSettingsDigiflazzRoute,
     AuthenticatedAdminSettingsSecurityRoute:
       AuthenticatedAdminSettingsSecurityRoute,
     AuthenticatedAdminSettingsSupplierRoute:
@@ -4604,6 +4669,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMobileV1SplatRoute: ApiMobileV1SplatRoute,
   ApiPublicAnalyticsTrackRoute: ApiPublicAnalyticsTrackRoute,
   ApiPublicCatalogImageSplatRoute: ApiPublicCatalogImageSplatRoute,
+  ApiPublicJobsDigiflazzReconcileRoute: ApiPublicJobsDigiflazzReconcileRoute,
   ApiPublicJobsDigitalpediaReconcileRoute:
     ApiPublicJobsDigitalpediaReconcileRoute,
   ApiPublicJobsEmailDispatchRoute: ApiPublicJobsEmailDispatchRoute,
@@ -4627,6 +4693,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPaymentsWebhookShopeepayRoute:
     ApiPublicPaymentsWebhookShopeepayRoute,
   ApiPublicPaymentsWebhookSumopodRoute: ApiPublicPaymentsWebhookSumopodRoute,
+  ApiPublicSuppliersWebhookDigiflazzRoute:
+    ApiPublicSuppliersWebhookDigiflazzRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
