@@ -252,7 +252,7 @@ export function PpobProductScreen({
       ) : null}
 
       {/* Kartu Input Nomor Tujuan (persis GoPay Screenshot 4 & 9) */}
-      <section className="overflow-hidden rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)]">
+      <section className="ppob-surface-panel overflow-hidden rounded-[22px]">
         <div className="p-3.5 sm:p-4">
           <div className="flex items-center gap-3">
             <div
@@ -603,7 +603,7 @@ export function PpobProductScreen({
             {readyItems.length > 0 ? (
               tileMode ? (
                 /* Panel pembungkus gelap untuk grid 2-kolom Pulsa & PLN (persis GoPay Screenshot 9) */
-                <div className="rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)] p-3 sm:p-4">
+                <div className="ppob-surface-panel rounded-[22px] p-3 sm:p-4">
                   <div className="grid grid-cols-2 gap-x-2.5 gap-y-2 sm:grid-cols-3 sm:gap-3">
                     {readyItems.map(renderItem)}
                   </div>

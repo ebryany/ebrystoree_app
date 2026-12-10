@@ -68,7 +68,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const s: Record<string, any> = (loaderData as any)?.values ?? {};
     const baseTitle = String(
       s.seo_default_title ??
-        "Ebrystore | Marketplace Produk Digital, Jasa Seller & Komunitas Kreator",
+      "Ebrystore | Marketplace Produk Digital, Jasa Seller & Komunitas Kreator",
     );
     const titleTemplate =
       typeof s.seo_title_template === "string" ? s.seo_title_template.trim() : "";
@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       : baseTitle;
     const description = String(
       s.seo_default_description ??
-        "Belanja produk digital siap unduh, pesan jasa seller dengan escrow aman, dan terhubung lewat Teras, Klip, serta Chat di Ebrystore.",
+      "Belanja produk digital siap unduh, pesan jasa seller dengan escrow aman, dan terhubung lewat Teras, Klip, serta Chat di Ebrystore.",
     );
     const ogTitle = String(s.seo_og_title || title);
     const ogDescription = String(s.seo_og_description || description);
@@ -109,11 +109,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       failureHead ??
       (isDeterrentPath
         ? {
-            meta: [
-              { title: "Halaman tidak ditemukan | Ebrystore" },
-              { name: "robots", content: "noindex" },
-            ],
-          }
+          meta: [
+            { title: "Halaman tidak ditemukan | Ebrystore" },
+            { name: "robots", content: "noindex" },
+          ],
+        }
         : undefined);
     const canonicalHref =
       canonicalBase && !effectiveFailureHead
@@ -146,9 +146,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "twitter:description", content: ogDescription },
         ...(ogImage
           ? [
-              { property: "og:image", content: ogImage },
-              { name: "twitter:image", content: ogImage },
-            ]
+            { property: "og:image", content: ogImage },
+            { name: "twitter:image", content: ogImage },
+          ]
           : []),
         ...(effectiveFailureHead?.meta ?? []),
       ],
@@ -165,9 +165,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
         ...(supabaseOrigin
           ? [
-              { rel: "preconnect", href: supabaseOrigin, crossOrigin: "anonymous" as const },
-              { rel: "dns-prefetch", href: supabaseOrigin },
-            ]
+            { rel: "preconnect", href: supabaseOrigin, crossOrigin: "anonymous" as const },
+            { rel: "dns-prefetch", href: supabaseOrigin },
+          ]
           : []),
         {
           rel: "preload",
@@ -261,8 +261,8 @@ function RootComponent() {
   const settingsValues = ((settings as any)?.values ?? {}) as Record<string, any>;
   const customAccent =
     typeof settingsValues.site_accent_color === "string" &&
-    /^#[0-9a-fA-F]{6}$/.test(settingsValues.site_accent_color) &&
-    settingsValues.site_accent_color.toLowerCase() !== "#0f8f86"
+      /^#[0-9a-fA-F]{6}$/.test(settingsValues.site_accent_color) &&
+      settingsValues.site_accent_color.toLowerCase() !== "#0f8f86"
       ? settingsValues.site_accent_color
       : undefined;
 
@@ -296,7 +296,14 @@ function RootComponent() {
         />
         {/* Disembunyikan saat header dashboard terlihat: notifikasi tampil
             menempel di bawah header (components/ebry/inline-toasts.tsx). */}
-        {inlineToasts ? null : <Toaster position="top-center" />}
+        {inlineToasts ? null : (
+          <div className={pathname.startsWith("/terasppob") ? "dark" : undefined}>
+            <Toaster
+              position="top-center"
+              theme={pathname.startsWith("/terasppob") ? "dark" : undefined}
+            />
+          </div>
+        )}
         {/* Host snackbar sosial media native Teras (bottom-center inverted monochrome pill). */}
         <SocialSnackbarHost />
       </div>

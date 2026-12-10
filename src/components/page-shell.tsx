@@ -9,25 +9,24 @@ export function PageShell({
   tone = "default",
 }: {
   children: ReactNode;
-  /** `ppob`: aplikasi penuh bertema gelap untuk TerasPPOB (mobile bebas chrome web). */
+  /** `ppob`: aplikasi mandiri bertema gelap untuk TerasPPOB (bebas header/footer marketplace di mobile & desktop). */
   tone?: "default" | "ppob";
 }) {
   const isPpob = tone === "ppob";
   return (
-    <div className={cn("flex min-h-screen min-w-0 flex-col", isPpob && "dark ppob-app")}>
+    <div
+      className={cn(
+        "flex min-h-screen min-w-0 flex-col",
+        isPpob && "dark ppob-app ppob-canvas-pattern",
+      )}
+    >
       <a
         href="#konten-utama"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
       >
         Lewati ke konten utama
       </a>
-      {isPpob ? (
-        <div className="hidden lg:block">
-          <SiteHeader />
-        </div>
-      ) : (
-        <SiteHeader />
-      )}
+      {isPpob ? null : <SiteHeader />}
       <main id="konten-utama" className="min-w-0 flex-1">
         {children}
       </main>

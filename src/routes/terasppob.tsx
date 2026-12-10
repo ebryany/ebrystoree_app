@@ -5,17 +5,24 @@ import { RouteError } from "@/components/route-fallback";
 import { PpobStorefront } from "@/components/terasppob/ppob-storefront";
 import { PPOB_GROUP_BY_KEY, type PpobGroupKey } from "@/lib/terasppob";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const Route = createFileRoute("/terasppob")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { kategori?: PpobGroupKey; layar?: "semua" } => {
-    const out: { kategori?: PpobGroupKey; layar?: "semua" } = {};
+  ): { kategori?: PpobGroupKey; layar?: "semua" | "riwayat"; pesanan?: string } => {
+    const out: { kategori?: PpobGroupKey; layar?: "semua" | "riwayat"; pesanan?: string } = {};
+    const rawOrder = search?.pesanan;
+    if (typeof rawOrder === "string" && UUID_RE.test(rawOrder)) {
+      out.pesanan = rawOrder;
+      return out;
+    }
     const raw = search?.kategori;
     if (typeof raw === "string" && raw in PPOB_GROUP_BY_KEY) {
       out.kategori = raw as PpobGroupKey;
     }
-    if (search?.layar === "semua" && !out.kategori) {
-      out.layar = "semua";
+    if ((search?.layar === "semua" || search?.layar === "riwayat") && !out.kategori) {
+      out.layar = search.layar;
     }
     return out;
   },
@@ -45,7 +52,14 @@ function TerasPpobPage() {
     <PageShell tone="ppob">
       <PpobStorefront
         activeGroup={search.kategori ?? null}
-        activeView={search.layar === "semua" ? "all" : "hub"}
+        activeView={
+          search.layar === "semua"
+            ? "all"
+            : search.layar === "riwayat"
+              ? "history"
+              : "hub"
+        }
+        activeOrderId={search.pesanan ?? null}
       />
     </PageShell>
   );

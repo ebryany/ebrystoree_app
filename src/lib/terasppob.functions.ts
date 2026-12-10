@@ -356,3 +356,143 @@ export const createPpobOrder = createServerFn({ method: "POST" })
       settledWithCredit,
     };
   });
+
+export type PpobHistoryOrderItem = {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: string;
+  total: number;
+  paidAt: string | null;
+  createdAt: string;
+  displayName: string;
+  brand: string;
+  category: string;
+  customerNo: string;
+  customerLabel: string | null;
+  jobState: "queued" | "dispatching" | "pending" | "succeeded" | "failed_refunded" | "review" | null;
+  providerSn: string | null;
+  providerMessage: string | null;
+  refId: string | null;
+};
+
+export type PpobHistoryTopupItem = {
+  id: string;
+  direction: string;
+  amount: number;
+  sourceType: string;
+  reference: string | null;
+  note: string | null;
+  createdAt: string;
+};
+
+const listHistoryInputSchema = z
+  .object({
+    limit: z.number().int().min(1).max(30).optional(),
+  })
+  .strict();
+
+/**
+ * Riwayat khusus TerasPPOB (transaksi pulsa/data/PLN/e-wallet/game + riwayat isi saldo).
+ * Dibatasi ketat pada `ctx.userId`, tidak pernah mengekspose harga modal/margin.
+ */
+export const listMyPpobHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => listHistoryInputSchema.parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const limit = data.limit ?? 20;
+
+    const [{ data: itemRows, error: itemErr }, { data: ledgerRows, error: ledgerErr }] =
+      await Promise.all([
+        ctx.supabase
+          .from("order_items")
+          .select(
+            "order_id, name_snapshot, sku_snapshot, total, metadata, created_at, orders!inner(id, user_id, order_number, status, total, paid_at, created_at)",
+          )
+          .eq("store_name_snapshot", "TerasPPOB")
+          .eq("orders.user_id", ctx.userId)
+          .order("created_at", { ascending: false })
+          .limit(limit),
+        ctx.supabase
+          .from("credit_ledger")
+          .select("id, direction, amount, source_type, reference, note, created_at")
+          .order("created_at", { ascending: false })
+          .limit(limit),
+      ]);
+
+    if (itemErr && ledgerErr) {
+      return {
+        orders: [] as PpobHistoryOrderItem[],
+        topups: [] as PpobHistoryTopupItem[],
+        error: "Riwayat transaksi TerasPPOB gagal dimuat." as const,
+      };
+    }
+
+    const rawOrders = Array.isArray(itemRows) ? itemRows : [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sbAdmin = supabaseAdmin as any;
+
+    const hydratedOrders: PpobHistoryOrderItem[] = await Promise.all(
+      rawOrders.map(async (row: any) => {
+        const ord = Array.isArray(row.orders) ? row.orders[0] : row.orders;
+        const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+        const orderId = String(ord?.id ?? row.order_id);
+
+        let job: any = null;
+        try {
+          const { data: jobRow } = await sbAdmin.rpc("digiflazz_get_buyer_order_job", {
+            _order_id: orderId,
+            _user_id: ctx.userId,
+          });
+          if (jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string") {
+            job = jobRow;
+          }
+        } catch {
+          job = null;
+        }
+
+        return {
+          orderId,
+          orderNumber: String(ord?.order_number ?? ""),
+          orderStatus: String(ord?.status ?? "pending"),
+          total: Number(ord?.total ?? row.total ?? 0),
+          paidAt: typeof ord?.paid_at === "string" ? ord.paid_at : null,
+          createdAt: String(ord?.created_at ?? row.created_at ?? ""),
+          displayName: String(
+            job?.display_name || meta.display_name || row.name_snapshot || row.sku_snapshot || "Produk PPOB",
+          ),
+          brand: String(job?.brand || meta.brand || ""),
+          category: String(job?.category || meta.category || ""),
+          customerNo: String(job?.customer_no || meta.customer_no || ""),
+          customerLabel:
+            typeof job?.customer_label === "string"
+              ? job.customer_label
+              : typeof meta.customer_label === "string"
+                ? meta.customer_label
+                : null,
+          jobState: (job?.state ?? null) as PpobHistoryOrderItem["jobState"],
+          providerSn: typeof job?.provider_sn === "string" && job.provider_sn.trim() ? job.provider_sn : null,
+          providerMessage: typeof job?.provider_message === "string" ? job.provider_message : null,
+          refId: typeof job?.ref_id === "string" ? job.ref_id : null,
+        };
+      }),
+    );
+
+    const topups: PpobHistoryTopupItem[] = (Array.isArray(ledgerRows) ? ledgerRows : [])
+      .filter((entry: any) => entry.direction === "credit")
+      .map((entry: any) => ({
+        id: String(entry.id),
+        direction: String(entry.direction),
+        amount: Number(entry.amount ?? 0),
+        sourceType: String(entry.source_type ?? ""),
+        reference: typeof entry.reference === "string" ? entry.reference : null,
+        note: typeof entry.note === "string" ? entry.note : null,
+        createdAt: String(entry.created_at ?? ""),
+      }));
+
+    return {
+      orders: hydratedOrders,
+      topups,
+      error: null,
+    };
+  });

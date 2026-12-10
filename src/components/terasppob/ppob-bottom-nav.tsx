@@ -4,22 +4,24 @@ import { Home, LayoutGrid, Plus, ReceiptText, Store } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface PpobBottomNavProps {
-  active: "hub" | "all";
+  active: "hub" | "all" | "history";
   isLoggedIn: boolean;
   onGoHub: () => void;
   onGoAll: () => void;
+  onGoHistory: () => void;
   onOpenTopup: () => void;
 }
 
 /**
  * Navigasi bawah 5 slot bergaya GoPay dengan tombol tengah bulat menonjol (Top up Saldo)
- * khusus viewport mobile (< lg) pada layar Beranda & Semua Fitur TerasPPOB.
+ * khusus viewport mobile (< lg) pada layar Beranda, Semua Fitur, dan Riwayat TerasPPOB.
  */
 export function PpobBottomNav({
   active,
   isLoggedIn,
   onGoHub,
   onGoAll,
+  onGoHistory,
   onOpenTopup,
 }: PpobBottomNavProps) {
   const itemCls =
@@ -82,8 +84,8 @@ export function PpobBottomNav({
               className="group flex flex-col items-center focus-visible:outline-none"
             >
               <span
-                className="-mt-6 grid size-[54px] place-items-center rounded-full text-white ring-[5px] ring-[#16191D] shadow-[0_6px_18px_oklch(0.6_0.13_218/45%)] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-[var(--ppob-select)]"
-                style={{ background: "var(--ppob-fab-grad)" }}
+                className="-mt-6 grid size-[54px] place-items-center rounded-full text-white ring-[5px] ring-[#16191D] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-[var(--ppob-select)]"
+                style={{ background: "var(--ppob-fab-grad)", boxShadow: "var(--ppob-shadow-fab)" }}
               >
                 <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
               </span>
@@ -99,8 +101,8 @@ export function PpobBottomNav({
               className="group flex flex-col items-center focus-visible:outline-none"
             >
               <span
-                className="-mt-6 grid size-[54px] place-items-center rounded-full text-white ring-[5px] ring-[#16191D] shadow-[0_6px_18px_oklch(0.6_0.13_218/45%)] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-[var(--ppob-select)]"
-                style={{ background: "var(--ppob-fab-grad)" }}
+                className="-mt-6 grid size-[54px] place-items-center rounded-full text-white ring-[5px] ring-[#16191D] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-[var(--ppob-select)]"
+                style={{ background: "var(--ppob-fab-grad)", boxShadow: "var(--ppob-shadow-fab)" }}
               >
                 <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
               </span>
@@ -112,14 +114,25 @@ export function PpobBottomNav({
         </li>
 
         <li className="min-w-0">
-          <Link
-            to={isLoggedIn ? "/dashboard/pesanan" : "/auth"}
-            search={isLoggedIn ? ({ filter: "all" } as never) : ({ next: "/terasppob" } as never)}
-            className={cn(itemCls, "text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]")}
+          <button
+            type="button"
+            onClick={onGoHistory}
+            aria-current={active === "history" ? "page" : undefined}
+            className={cn(
+              itemCls,
+              "w-full",
+              active === "history"
+                ? "text-[#38BDF8]"
+                : "text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
+            )}
           >
-            <ReceiptText className="size-5" strokeWidth={1.8} aria-hidden="true" />
+            <ReceiptText
+              className="size-5"
+              strokeWidth={active === "history" ? 2.3 : 1.8}
+              aria-hidden="true"
+            />
             <span className="truncate leading-none">Riwayat</span>
-          </Link>
+          </button>
         </li>
 
         <li className="min-w-0">

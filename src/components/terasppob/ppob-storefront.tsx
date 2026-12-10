@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
-import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
 import { useSession } from "@/hooks/use-session";
 import { getMyCredit } from "@/lib/orders.functions";
 import {
@@ -27,10 +26,16 @@ import {
 import { PpobAllFeatures } from "./ppob-all-features";
 import { PpobBottomNav } from "./ppob-bottom-nav";
 import { PpobConfirmSheet, type PpobPaymentMode } from "./ppob-confirm-sheet";
+import { PpobDesktopBar, type PpobDesktopNavKey } from "./ppob-desktop-bar";
+import { PpobHelpSheet } from "./ppob-help-sheet";
+import { PpobHistoryView } from "./ppob-history-view";
 import { PpobHub, type PpobRecentShortcut } from "./ppob-hub";
 import { PpobLoadingOverlay } from "./ppob-loading";
+import { PpobSpringStage } from "./ppob-motion";
+import { PpobOrderView } from "./ppob-order-view";
 import { computePpobPricing } from "./ppob-product-cards";
 import { PpobProductScreen, type PlnVerifiedInfo } from "./ppob-product-screen";
+import { PpobTopupSheet } from "./ppob-topup-sheet";
 
 const PHONE_GROUPS: PpobGroupKey[] = ["pulsa", "data", "ewallet"];
 const EMPTY_COUNTS: Record<PpobGroupKey, number> = {
@@ -67,9 +72,11 @@ function prefersReducedMotion(): boolean {
 export function PpobStorefront({
   activeGroup,
   activeView = "hub",
+  activeOrderId = null,
 }: {
   activeGroup: PpobGroupKey | null;
-  activeView?: "hub" | "all";
+  activeView?: "hub" | "all" | "history";
+  activeOrderId?: string | null;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -109,6 +116,7 @@ export function PpobStorefront({
   const [pickLoading, setPickLoading] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [topupOpen, setTopupOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [contactsSupported, setContactsSupported] = useState(false);
 
   const idempotencyKeyRef = useRef<string>(generateClientIdempotencyKey());
@@ -267,6 +275,14 @@ export function PpobStorefront({
 
   const openAllFeatures = () => {
     void navigate({ to: "/terasppob", search: { layar: "semua" } as never });
+  };
+
+  const openHistory = () => {
+    void navigate({ to: "/terasppob", search: { layar: "riwayat" } as never });
+  };
+
+  const openOrder = (orderId: string) => {
+    void navigate({ to: "/terasppob", search: { pesanan: orderId } as never });
   };
 
   const goBackToHub = () => {
@@ -432,18 +448,21 @@ export function PpobStorefront({
       }
 
       setRecentTargets(saveRecentPpobTarget(user.id, activeGroup, check.normalized));
-      await queryClient.invalidateQueries({ queryKey: ["my-orders"] });
-      await queryClient.invalidateQueries({ queryKey: ["my-credit"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["my-orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-credit"] }),
+        queryClient.invalidateQueries({ queryKey: ["terasppob-history"] }),
+      ]);
 
       if (res.settledWithCredit) {
         toast.success(`Lunas pakai saldo. Memproses ${selectedSku.display_name}...`);
       } else {
         toast.success(
-          `Pesanan ${res.orderNumber} dibuat. Selesaikan pembayaran untuk memproses.`,
+          `Pesanan ${res.orderNumber} dibuat. Selesaikan pembayaran QRIS untuk memproses.`,
         );
       }
       setConfirmOpen(false);
-      void navigate({ to: "/dashboard/pesanan/$id", params: { id: res.orderId } });
+      openOrder(res.orderId);
     } catch {
       toast.error("Gagal membuat pesanan TerasPPOB. Coba lagi.");
     } finally {
@@ -451,139 +470,217 @@ export function PpobStorefront({
     }
   };
 
+  const desktopActive: PpobDesktopNavKey = activeOrderId
+    ? "order"
+    : spec
+      ? "product"
+      : activeView === "all"
+        ? "all"
+        : activeView === "history"
+          ? "history"
+          : "hub";
+
   return (
-    <div className="min-h-dvh w-full min-w-0 overflow-x-clip lg:mx-auto lg:my-6 lg:min-h-[78dvh] lg:max-w-[960px] lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-[var(--ppob-line)] lg:bg-[var(--ppob-bg)] lg:shadow-[0_24px_60px_oklch(0_0_0/45%)]">
-      {spec ? (
-        <>
-          <PpobProductScreen
-            key={spec.key}
-            spec={spec}
-            loading={catalogQ.isPending}
-            serviceActive={serviceActive}
-            userDisplayName={userDisplayName}
-            reseller={resellerCtx}
-            groupItems={groupItems}
-            siblingAvailable={
-              spec.key === "pulsa"
-                ? groupCounts.data > 0
-                : spec.key === "data"
-                  ? groupCounts.pulsa > 0
-                  : false
-            }
-            selectedSkuCode={selectedSkuCode}
-            detectedCarrier={detectedCarrier}
-            targetInput={targetInput}
-            normalizedTarget={normalizedTarget}
-            inputRef={targetInputRef}
-            inputId={targetInputId}
-            errorId={targetErrorId}
-            error={targetError}
-            touched={targetTouched}
-            recentTargets={recentTargets}
-            contactsSupported={contactsSupported}
-            plnChecking={plnChecking}
-            plnInfo={plnInfo}
-            plnError={plnError}
-            onBack={goBackToHub}
-            onSwitchGroup={(group) => openGroup(group)}
-            onChange={handleTargetChange}
-            onBlur={handleTargetBlur}
-            onClear={() => {
-              setTargetInput("");
-              setTargetError(null);
-              setPlnInfo(null);
-              setPlnError(null);
-              targetInputRef.current?.focus();
-            }}
-            onPaste={() => void handlePaste()}
-            onPickContact={() => void handlePickContact()}
-            onSelectRecent={(value) => {
-              handleTargetChange(value);
-              setTargetTouched(false);
-              setTargetError(null);
-            }}
-            onPlnInquiry={() => void handlePlnInquiry()}
-            onPickSku={(item) => void handlePickSku(item)}
-          />
-          <PpobConfirmSheet
-            open={confirmOpen}
-            spec={spec}
-            sku={selectedSku}
-            normalizedTarget={normalizedTarget}
-            detectedCarrier={detectedCarrier}
-            plnInfo={plnInfo}
-            isLoggedIn={Boolean(user)}
-            userBalance={userBalance}
-            serviceActive={serviceActive}
-            paymentMode={paymentMode}
-            submitting={submitting}
-            onPaymentModeChange={setPaymentMode}
-            onClose={() => setConfirmOpen(false)}
-            onOpenTopup={openTopup}
-            onPay={(payWithCredit) => void executeCheckout(payWithCredit)}
-          />
-        </>
-      ) : activeView === "all" ? (
-        <>
-          <PpobAllFeatures
-            loading={catalogQ.isPending}
-            isLoggedIn={Boolean(user)}
-            groupCounts={groupCounts}
-            groupDeals={groupDeals}
-            onBack={goBackToHub}
-            onOpenGroup={(group) => openGroup(group)}
-            onOpenTopup={openTopup}
-          />
-          <PpobBottomNav
-            active="all"
-            isLoggedIn={Boolean(user)}
-            onGoHub={goBackToHub}
-            onGoAll={openAllFeatures}
-            onOpenTopup={openTopup}
-          />
-        </>
-      ) : (
-        <>
-          <PpobHub
-            loading={catalogQ.isPending}
-            serviceActive={serviceActive}
-            isLoggedIn={Boolean(user)}
-            userBalance={userBalance}
-            balanceLoading={Boolean(user) && creditQ.isPending}
-            groupCounts={groupCounts}
-            groupDeals={groupDeals}
-            reseller={resellerCtx}
-            recentShortcuts={recentShortcuts}
-            featuredDeals={featuredDeals}
-            onOpenGroup={openGroup}
-            onOpenAllFeatures={openAllFeatures}
-            onOpenTopup={openTopup}
-          />
-          <PpobBottomNav
-            active="hub"
-            isLoggedIn={Boolean(user)}
-            onGoHub={goBackToHub}
-            onGoAll={openAllFeatures}
-            onOpenTopup={openTopup}
-          />
-        </>
-      )}
-
-      {user ? (
-        <TopupBottomSheet
-          open={topupOpen}
-          onOpenChange={setTopupOpen}
-          balance={userBalance}
-          onPaid={async () => {
-            await queryClient.invalidateQueries({ queryKey: ["my-credit"] });
-          }}
-        />
-      ) : null}
-
-      <PpobLoadingOverlay
-        show={navLoading || pickLoading}
-        label={pickLoading ? "Menyiapkan konfirmasi pembayaran" : "Membuka layanan"}
+    <>
+      <PpobDesktopBar
+        active={desktopActive}
+        isLoggedIn={Boolean(user)}
+        userBalance={userBalance}
+        balanceLoading={Boolean(user) && creditQ.isPending}
+        onGoHub={goBackToHub}
+        onGoAll={openAllFeatures}
+        onGoHistory={openHistory}
+        onOpenTopup={openTopup}
       />
-    </div>
+
+      <div className="min-h-dvh w-full min-w-0 overflow-x-clip lg:mx-auto lg:my-6 lg:min-h-[78dvh] lg:max-w-[960px] lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-[var(--ppob-line-strong)] lg:bg-[var(--ppob-bg)] lg:shadow-[var(--ppob-shadow-shell)]">
+        {activeOrderId ? (
+          <>
+            <PpobSpringStage stageKey={`order:${activeOrderId}`} direction="forward">
+              <PpobOrderView
+                orderId={activeOrderId}
+                isLoggedIn={Boolean(user)}
+                onBackHub={goBackToHub}
+                onGoHistory={openHistory}
+                onRepeatOrder={(group, target) => openGroup(group, target)}
+              />
+            </PpobSpringStage>
+            <PpobBottomNav
+              active="history"
+              isLoggedIn={Boolean(user)}
+              onGoHub={goBackToHub}
+              onGoAll={openAllFeatures}
+              onGoHistory={openHistory}
+              onOpenTopup={openTopup}
+            />
+          </>
+        ) : spec ? (
+          <>
+            <PpobSpringStage stageKey={`product:${spec.key}`} direction="forward">
+              <PpobProductScreen
+                key={spec.key}
+                spec={spec}
+                loading={catalogQ.isPending}
+                serviceActive={serviceActive}
+                userDisplayName={userDisplayName}
+                reseller={resellerCtx}
+                groupItems={groupItems}
+                siblingAvailable={
+                  spec.key === "pulsa"
+                    ? groupCounts.data > 0
+                    : spec.key === "data"
+                      ? groupCounts.pulsa > 0
+                      : false
+                }
+                selectedSkuCode={selectedSkuCode}
+                detectedCarrier={detectedCarrier}
+                targetInput={targetInput}
+                normalizedTarget={normalizedTarget}
+                inputRef={targetInputRef}
+                inputId={targetInputId}
+                errorId={targetErrorId}
+                error={targetError}
+                touched={targetTouched}
+                recentTargets={recentTargets}
+                contactsSupported={contactsSupported}
+                plnChecking={plnChecking}
+                plnInfo={plnInfo}
+                plnError={plnError}
+                onBack={goBackToHub}
+                onSwitchGroup={(group) => openGroup(group)}
+                onChange={handleTargetChange}
+                onBlur={handleTargetBlur}
+                onClear={() => {
+                  setTargetInput("");
+                  setTargetError(null);
+                  setPlnInfo(null);
+                  setPlnError(null);
+                  targetInputRef.current?.focus();
+                }}
+                onPaste={() => void handlePaste()}
+                onPickContact={() => void handlePickContact()}
+                onSelectRecent={(value) => {
+                  handleTargetChange(value);
+                  setTargetTouched(false);
+                  setTargetError(null);
+                }}
+                onPlnInquiry={() => void handlePlnInquiry()}
+                onPickSku={(item) => void handlePickSku(item)}
+              />
+            </PpobSpringStage>
+            <PpobConfirmSheet
+              open={confirmOpen}
+              spec={spec}
+              sku={selectedSku}
+              normalizedTarget={normalizedTarget}
+              detectedCarrier={detectedCarrier}
+              plnInfo={plnInfo}
+              isLoggedIn={Boolean(user)}
+              userBalance={userBalance}
+              serviceActive={serviceActive}
+              paymentMode={paymentMode}
+              submitting={submitting}
+              onPaymentModeChange={setPaymentMode}
+              onClose={() => setConfirmOpen(false)}
+              onOpenTopup={openTopup}
+              onPay={(payWithCredit) => void executeCheckout(payWithCredit)}
+            />
+          </>
+        ) : activeView === "history" ? (
+          <>
+            <PpobSpringStage stageKey="history" direction="forward">
+              <PpobHistoryView
+                isLoggedIn={Boolean(user)}
+                onBack={goBackToHub}
+                onOpenOrder={openOrder}
+                onRepeatOrder={(group, target) => openGroup(group, target)}
+                onOpenTopup={openTopup}
+              />
+            </PpobSpringStage>
+            <PpobBottomNav
+              active="history"
+              isLoggedIn={Boolean(user)}
+              onGoHub={goBackToHub}
+              onGoAll={openAllFeatures}
+              onGoHistory={openHistory}
+              onOpenTopup={openTopup}
+            />
+          </>
+        ) : activeView === "all" ? (
+          <>
+            <PpobSpringStage stageKey="all" direction="forward">
+              <PpobAllFeatures
+                loading={catalogQ.isPending}
+                groupCounts={groupCounts}
+                groupDeals={groupDeals}
+                onBack={goBackToHub}
+                onOpenGroup={(group) => openGroup(group)}
+                onOpenTopup={openTopup}
+                onOpenHistory={openHistory}
+              />
+            </PpobSpringStage>
+            <PpobBottomNav
+              active="all"
+              isLoggedIn={Boolean(user)}
+              onGoHub={goBackToHub}
+              onGoAll={openAllFeatures}
+              onGoHistory={openHistory}
+              onOpenTopup={openTopup}
+            />
+          </>
+        ) : (
+          <>
+            <PpobSpringStage stageKey="hub" direction="back">
+              <PpobHub
+                loading={catalogQ.isPending}
+                serviceActive={serviceActive}
+                isLoggedIn={Boolean(user)}
+                userBalance={userBalance}
+                balanceLoading={Boolean(user) && creditQ.isPending}
+                groupCounts={groupCounts}
+                groupDeals={groupDeals}
+                reseller={resellerCtx}
+                recentShortcuts={recentShortcuts}
+                featuredDeals={featuredDeals}
+                onOpenGroup={openGroup}
+                onOpenAllFeatures={openAllFeatures}
+                onOpenHistory={openHistory}
+                onOpenTopup={openTopup}
+                onOpenHelp={() => setHelpOpen(true)}
+              />
+            </PpobSpringStage>
+            <PpobBottomNav
+              active="hub"
+              isLoggedIn={Boolean(user)}
+              onGoHub={goBackToHub}
+              onGoAll={openAllFeatures}
+              onGoHistory={openHistory}
+              onOpenTopup={openTopup}
+            />
+          </>
+        )}
+
+        {user ? (
+          <PpobTopupSheet
+            open={topupOpen}
+            onOpenChange={setTopupOpen}
+            balance={userBalance}
+            onPaid={async () => {
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["my-credit"] }),
+                queryClient.invalidateQueries({ queryKey: ["terasppob-history"] }),
+              ]);
+            }}
+          />
+        ) : null}
+
+        <PpobHelpSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+
+        <PpobLoadingOverlay
+          show={navLoading || pickLoading}
+          label={pickLoading ? "Menyiapkan konfirmasi pembayaran" : "Membuka layanan"}
+        />
+      </div>
+    </>
   );
 }

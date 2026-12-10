@@ -1467,6 +1467,10 @@ dialog.teras-sheet-dialog {
   transition-behavior: allow-discrete;
 }
 
+dialog.teras-sheet-dialog:modal {
+  overscroll-behavior: contain;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   dialog.teras-sheet-dialog {
     transform: translateY(14px);
@@ -1497,6 +1501,8 @@ dialog.teras-sheet-dialog[open] {
 
 dialog.teras-sheet-dialog::backdrop {
   background-color: rgb(0 0 0 / 0);
+  overflow: hidden;
+  overscroll-behavior: contain;
   transition:
     background-color 180ms ease-out,
     display 180ms,
@@ -1505,7 +1511,7 @@ dialog.teras-sheet-dialog::backdrop {
 }
 
 dialog.teras-sheet-dialog[open]::backdrop {
-  background-color: rgb(0 0 0 / 0.48);
+  background-color: rgb(0 0 0 / 0.56);
 }
 
 @starting-style {
@@ -1514,10 +1520,22 @@ dialog.teras-sheet-dialog[open]::backdrop {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  dialog.teras-sheet-dialog,
+  dialog.teras-sheet-dialog::backdrop {
+    transition-duration: 100ms;
+  }
+}
+
 /*
  * TerasPPOB (/terasppob): kanvas gelap gaya dompet digital (GoPay-grade).
  * Token dibatasi pada `.ppob-app` agar tidak mengubah halaman lain.
  */
+html:has(.ppob-app) {
+  color-scheme: dark;
+  background-color: oklch(0.14 0.004 240);
+}
+
 .ppob-app {
   --ppob-bg: oklch(0.14 0.004 240);
   --ppob-panel: oklch(0.205 0.005 240);
@@ -1543,9 +1561,92 @@ dialog.teras-sheet-dialog[open]::backdrop {
   --ppob-banner-grad: linear-gradient(105deg, oklch(0.66 0.13 212) 0%, oklch(0.5 0.11 215) 100%);
   --ppob-fab-grad: linear-gradient(180deg, oklch(0.73 0.13 218) 0%, oklch(0.53 0.12 218) 100%);
   --ppob-danger: oklch(0.66 0.21 25);
+  /* Dedicated TerasPPOB dark-fintech elevation & specular rim system */
+  --ppob-shadow-panel:
+    inset 0 1px 0 oklch(1 0 0 / 6%),
+    0 12px 28px -14px oklch(0 0 0 / 62%),
+    0 2px 6px oklch(0 0 0 / 34%);
+  --ppob-shadow-card:
+    inset 0 1px 0 oklch(1 0 0 / 8%),
+    0 8px 20px -10px oklch(0 0 0 / 56%),
+    0 2px 5px oklch(0 0 0 / 32%);
+  --ppob-shadow-card-hover:
+    inset 0 1px 0 oklch(1 0 0 / 13%),
+    0 14px 30px -12px oklch(0 0 0 / 72%),
+    0 4px 10px oklch(0 0 0 / 40%);
+  --ppob-shadow-tile:
+    inset 0 1px 0 oklch(1 0 0 / 10%),
+    0 6px 14px -6px oklch(0 0 0 / 55%);
+  --ppob-shadow-cta:
+    inset 0 1px 0 oklch(1 0 0 / 28%),
+    0 10px 24px -4px oklch(0.58 0.19 146 / 44%),
+    0 2px 6px oklch(0 0 0 / 36%);
+  --ppob-shadow-fab:
+    inset 0 1px 0 oklch(1 0 0 / 32%),
+    0 10px 24px -2px oklch(0.6 0.13 218 / 50%),
+    0 3px 8px oklch(0 0 0 / 44%);
+  --ppob-shadow-shell:
+    inset 0 1px 0 oklch(1 0 0 / 8%),
+    0 32px 72px -16px oklch(0 0 0 / 74%),
+    0 12px 28px -8px oklch(0 0 0 / 48%);
   color-scheme: dark;
   background-color: var(--ppob-bg);
   color: var(--ppob-text);
+}
+
+/* Subtle dark dot-grid canvas texture (PatternCraft-inspired, zero decorative blobs) */
+.ppob-canvas-pattern {
+  background-image:
+    radial-gradient(circle at 50% 0%, oklch(0.42 0.085 214 / 16%) 0%, transparent 48%),
+    radial-gradient(oklch(1 0 0 / 5.5%) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  background-position: 0 0, 0 0;
+}
+
+.ppob-surface-panel {
+  background-color: var(--ppob-panel);
+  border: 1px solid var(--ppob-line);
+  box-shadow: var(--ppob-shadow-panel);
+}
+
+.ppob-surface-card {
+  background-color: var(--ppob-card);
+  border: 1px solid var(--ppob-line);
+  box-shadow: var(--ppob-shadow-card);
+  transition:
+    transform 150ms var(--ease-ebry),
+    border-color 150ms ease,
+    box-shadow 180ms ease;
+}
+
+.ppob-surface-card:hover {
+  border-color: var(--ppob-line-strong);
+  box-shadow: var(--ppob-shadow-card-hover);
+}
+
+.ppob-surface-tile {
+  background: linear-gradient(180deg, oklch(0.265 0.007 240) 0%, oklch(0.225 0.005 240) 100%);
+  border: 1px solid oklch(1 0 0 / 7%);
+  box-shadow: var(--ppob-shadow-tile);
+}
+
+.ppob-cta-btn {
+  background: var(--ppob-go-grad);
+  box-shadow: var(--ppob-shadow-cta);
+}
+
+.ppob-cta-btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.ppob-copy-tip {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.ppob-copy-tip[data-visible="true"] {
+  opacity: 1;
 }
 
 .ppob-hero {

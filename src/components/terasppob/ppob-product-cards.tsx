@@ -75,11 +75,9 @@ export function PpobNominalTile({
         }`}
         onClick={() => onPick(item)}
         className={cn(
-          "flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[18px] border bg-[var(--ppob-card)] text-left transition-[transform,border-color,box-shadow] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ppob-panel)]",
-          selected
-            ? "border-[var(--ppob-select)] ring-1 ring-[var(--ppob-select)]"
-            : "border-[var(--ppob-line)] hover:border-[var(--ppob-line-strong)]",
-          unavailable && "cursor-not-allowed opacity-50",
+          "ppob-surface-card flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[18px] text-left hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ppob-panel)]",
+          selected && "!border-[var(--ppob-select)] ring-1 ring-[var(--ppob-select)]",
+          unavailable && "cursor-not-allowed opacity-50 hover:translate-y-0",
         )}
       >
         <span className="block min-w-0 px-3.5 pb-2.5 pt-4">
@@ -151,10 +149,8 @@ export function PpobPackageCard({
       {pricing.isDeal && !unavailable ? <span className="ppob-ribbon">Hemat</span> : null}
       <div
         className={cn(
-          "relative overflow-hidden rounded-[20px] border bg-[var(--ppob-card)] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none",
-          selected
-            ? "border-[var(--ppob-select)] ring-1 ring-[var(--ppob-select)]"
-            : "border-[var(--ppob-line)] hover:border-[var(--ppob-line-strong)]",
+          "ppob-surface-card relative overflow-hidden rounded-[20px] motion-reduce:transition-none",
+          selected && "!border-[var(--ppob-select)] ring-1 ring-[var(--ppob-select)]",
           unavailable && "opacity-50",
         )}
       >

@@ -23,6 +23,7 @@ import {
 } from "@/lib/terasppob";
 import { cn } from "@/lib/utils";
 import { OperatorBadge, PpobFeatureIcon, type PpobIconKey } from "./ppob-icons";
+import { PpobSlidingRupiah } from "./ppob-motion";
 import { computePpobPricing } from "./ppob-product-cards";
 
 export interface PpobRecentShortcut {
@@ -44,7 +45,9 @@ interface PpobHubProps {
   featuredDeals: PpobCatalogItem[];
   onOpenGroup: (group: PpobGroupKey, prefill?: string) => void;
   onOpenAllFeatures: () => void;
+  onOpenHistory: () => void;
   onOpenTopup: () => void;
+  onOpenHelp: () => void;
 }
 
 type GridEntry =
@@ -83,13 +86,15 @@ export function PpobHub({
   featuredDeals,
   onOpenGroup,
   onOpenAllFeatures,
+  onOpenHistory,
   onOpenTopup,
+  onOpenHelp,
 }: PpobHubProps) {
   const [hideBalance, setHideBalance] = useState(false);
   const nextAuth = { next: "/terasppob" } as never;
 
   const tileBox =
-    "relative grid size-[58px] place-items-center rounded-[18px] bg-[var(--ppob-card)] transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-active:scale-100";
+    "ppob-surface-tile relative grid size-[58px] place-items-center rounded-[18px] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 motion-reduce:group-active:scale-100";
   const tileCaption =
     "mt-2 line-clamp-2 text-center text-[12px] font-medium leading-[1.2] text-[var(--ppob-text)]";
 
@@ -132,13 +137,14 @@ export function PpobHub({
             </span>
           </div>
 
-          <Link
-            to="/bantuan"
+          <button
+            type="button"
+            onClick={onOpenHelp}
             aria-label="Pusat bantuan TerasPPOB"
             className="grid size-10 shrink-0 place-items-center rounded-full border border-white/25 bg-black/15 text-white transition-colors hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
           >
             <HelpCircle className="size-[18px]" aria-hidden="true" />
-          </Link>
+          </button>
         </div>
 
         {/* Baris Utama: Saldo di kiri + 2 tombol kotak bertumpuk di kanan */}
@@ -152,10 +158,8 @@ export function PpobHub({
                     <span className="text-[2.25rem] font-bold leading-none tracking-tight sm:text-[2.5rem]">
                       {balanceLoading ? (
                         <span className="inline-block h-8 w-24 animate-pulse rounded-md bg-white/15 align-middle" />
-                      ) : hideBalance ? (
-                        "\u2022\u2022\u2022\u2022"
                       ) : (
-                        userBalance.toLocaleString("id-ID")
+                        <PpobSlidingRupiah value={userBalance} hidden={hideBalance} />
                       )}
                     </span>
                   </p>
@@ -214,14 +218,14 @@ export function PpobHub({
                   <PlusCircle className="size-[18px]" aria-hidden="true" />
                   <span>Top up</span>
                 </button>
-                <Link
-                  to="/dashboard/pesanan"
-                  search={{ filter: "all" }}
+                <button
+                  type="button"
+                  onClick={onOpenHistory}
                   className="flex min-h-[54px] w-full flex-col items-center justify-center gap-1 rounded-2xl border border-white/25 bg-black/15 px-2 text-xs font-semibold text-white transition-colors hover:bg-black/25 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                 >
                   <ArrowDown className="size-[18px]" aria-hidden="true" />
                   <span>Riwayat</span>
-                </Link>
+                </button>
               </>
             ) : (
               <>
@@ -276,23 +280,23 @@ export function PpobHub({
         {/* Panel 1: Grid 4x2 Fitur Utama */}
         <section
           aria-label="Layanan TerasPPOB"
-          className="rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-2.5 py-4 sm:px-4"
+          className="ppob-surface-panel rounded-[22px] px-2.5 py-4 sm:px-4"
         >
           <ul role="list" className="grid grid-cols-4 gap-x-1.5 gap-y-4 md:grid-cols-8">
             {HUB_GRID.map((entry) => {
               if (entry.kind === "riwayat") {
                 return (
                   <li key="riwayat" className="min-w-0">
-                    <Link
-                      to={isLoggedIn ? "/dashboard/pesanan" : "/auth"}
-                      search={isLoggedIn ? ({ filter: "all" } as never) : nextAuth}
-                      className="group flex flex-col items-center focus-visible:outline-none"
+                    <button
+                      type="button"
+                      onClick={onOpenHistory}
+                      className="group flex w-full flex-col items-center focus-visible:outline-none"
                     >
                       <span className={tileBox}>
                         <PpobFeatureIcon kind="riwayat" className="size-10" />
                       </span>
                       <span className={tileCaption}>{entry.label}</span>
-                    </Link>
+                    </button>
                   </li>
                 );
               }
@@ -343,7 +347,7 @@ export function PpobHub({
         {/* Panel 2: Akses Cepat Bulat (persis baris avatar/shortcut GoPay) */}
         <section
           aria-label="Akses cepat nomor dan operator"
-          className="rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-3 py-4 sm:px-4"
+          className="ppob-surface-panel rounded-[22px] px-3 py-4 sm:px-4"
         >
           <ul role="list" className="grid grid-cols-4 gap-2">
             {recentShortcuts.length > 0
@@ -420,12 +424,12 @@ export function PpobHub({
                 const p = computePpobPricing(deal);
                 const group = resolvePpobGroup(deal.category, deal.brand);
                 return (
-                  <button
-                    key={deal.buyer_sku_code}
-                    type="button"
-                    onClick={() => onOpenGroup(group)}
-                    className="flex w-[215px] shrink-0 items-center justify-between gap-3 rounded-[20px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)] p-3.5 text-left transition-colors hover:border-[var(--ppob-line-strong)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
-                  >
+                    <button
+                      key={deal.buyer_sku_code}
+                      type="button"
+                      onClick={() => onOpenGroup(group)}
+                      className="ppob-surface-card flex w-[220px] shrink-0 items-center justify-between gap-3 rounded-[20px] p-3.5 text-left hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                    >
                     <div className="min-w-0 flex-1">
                       <span className="block text-[11px] font-semibold text-[var(--ppob-go-text)]">
                         Hemat {formatRupiah(p.savings)}

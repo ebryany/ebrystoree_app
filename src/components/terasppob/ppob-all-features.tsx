@@ -31,12 +31,12 @@ type FilterTab = "all" | "prabayar" | "tagihan" | "hiburan";
 
 interface PpobAllFeaturesProps {
   loading: boolean;
-  isLoggedIn: boolean;
   groupCounts: Record<PpobGroupKey, number>;
   groupDeals: Record<PpobGroupKey, boolean>;
   onBack: () => void;
   onOpenGroup: (group: PpobGroupKey) => void;
   onOpenTopup: () => void;
+  onOpenHistory: () => void;
 }
 
 /**
@@ -44,12 +44,12 @@ interface PpobAllFeaturesProps {
  */
 export function PpobAllFeatures({
   loading,
-  isLoggedIn,
   groupCounts,
   groupDeals,
   onBack,
   onOpenGroup,
   onOpenTopup,
+  onOpenHistory,
 }: PpobAllFeaturesProps) {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<FilterTab>("all");
@@ -74,7 +74,7 @@ export function PpobAllFeatures({
     const empty = Boolean(item.group && !loading && groupCounts[item.group] === 0);
     const hasDeal = Boolean(item.group && !empty && groupDeals[item.group]);
     const boxCls = cn(
-      "relative grid size-[56px] place-items-center rounded-[18px] bg-[var(--ppob-card)] transition-transform duration-150 group-active:scale-95",
+      "ppob-surface-tile relative grid size-[56px] place-items-center rounded-[18px] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0",
       empty && "opacity-45",
     );
     const captionCls = cn(
@@ -84,17 +84,17 @@ export function PpobAllFeatures({
 
     if (item.action === "riwayat") {
       return (
-        <Link
+        <button
           key={item.id}
-          to={isLoggedIn ? "/dashboard/pesanan" : "/auth"}
-          search={isLoggedIn ? ({ filter: "all" } as never) : ({ next: "/terasppob" } as never)}
+          type="button"
+          onClick={onOpenHistory}
           className="group flex flex-col items-center focus-visible:outline-none"
         >
           <span className={boxCls}>
             <PpobFeatureIcon kind={item.icon} className="size-10" />
           </span>
           <span className={captionCls}>{item.label}</span>
-        </Link>
+        </button>
       );
     }
     if (item.action === "toko") {
@@ -169,7 +169,7 @@ export function PpobAllFeatures({
 
       {/* Rekomendasi buatmu (lipat seperti GoPay) */}
       {!query.trim() ? (
-        <section className="mt-4 rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)] p-4">
+        <section className="ppob-surface-panel mt-4 rounded-[22px] p-4">
           <button
             type="button"
             onClick={() => setRecOpen((v) => !v)}
@@ -229,7 +229,7 @@ export function PpobAllFeatures({
           return (
             <section
               key={sec.key}
-              className="rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)] p-4"
+              className="ppob-surface-panel rounded-[22px] p-4"
             >
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-display text-[15px] font-bold text-[var(--ppob-text)]">

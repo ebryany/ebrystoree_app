@@ -35,7 +35,7 @@ interface PpobConfirmSheetProps {
   onPay: (payWithCredit: boolean) => void;
 }
 
-const panel = "rounded-[22px] border border-[var(--ppob-line)] bg-[var(--ppob-panel)]";
+const panel = "ppob-surface-panel rounded-[22px]";
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -149,7 +149,7 @@ export function PpobConfirmSheet({
         if (dialogRef.current) dialogRef.current.returnValue = "";
         onClose();
       }}
-      className="teras-sheet-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[var(--ppob-bg)] p-0 text-[var(--ppob-text)] sm:m-auto sm:h-fit sm:max-h-[92dvh] sm:w-[min(100dvw-2rem,28rem)] sm:rounded-[28px] sm:border sm:border-[var(--ppob-line)] sm:shadow-[var(--elev-3)]"
+      className="teras-sheet-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[var(--ppob-bg)] p-0 text-[var(--ppob-text)] sm:m-auto sm:h-fit sm:max-h-[92dvh] sm:w-[min(100dvw-2rem,28rem)] sm:rounded-[28px] sm:border sm:border-[var(--ppob-line-strong)] sm:shadow-[var(--ppob-shadow-shell)]"
     >
       {sku ? (
         <div className="relative flex h-full flex-col sm:h-auto sm:max-h-[92dvh]">
@@ -163,9 +163,9 @@ export function PpobConfirmSheet({
             >
               <X className="size-5" aria-hidden="true" />
             </button>
-            <h2 id={titleId} className="font-display text-lg font-bold tracking-tight">
+            <h1 id={titleId} className="font-display text-lg font-bold tracking-tight">
               Konfirmasi pembayaran
-            </h2>
+            </h1>
           </header>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-6">
@@ -364,8 +364,7 @@ export function PpobConfirmSheet({
                   type="button"
                   disabled={!serviceActive || submitting}
                   onClick={() => onPay(payWithCredit)}
-                  style={{ background: "var(--ppob-go-grad)" }}
-                  className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-white shadow-[0_8px_22px_oklch(0.58_0.19_146/40%)] transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ppob-panel)] disabled:cursor-not-allowed disabled:opacity-55"
+                  className="ppob-cta-btn flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-white transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ppob-panel)] disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   <span className="text-[16px] font-bold">
                     {serviceActive ? "Bayar" : "Layanan dijeda"}
@@ -379,8 +378,7 @@ export function PpobConfirmSheet({
                 <Link
                   to="/auth"
                   search={{ next: "/terasppob" } as never}
-                  style={{ background: "var(--ppob-go-grad)" }}
-                  className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-white shadow-[0_8px_22px_oklch(0.58_0.19_146/40%)] transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                  className="ppob-cta-btn flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-white transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                 >
                   <span className="text-[16px] font-bold">Masuk untuk bayar</span>
                   <span className="flex items-center gap-2.5 font-display text-[16px] font-bold tabular-nums">
