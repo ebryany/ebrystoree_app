@@ -592,10 +592,40 @@ async function buildDigitalDeliveryItems(
  * Render gambar Struk Transaksi Resmi Ebrystore (`awaiting_payment` atau `paid`) secara best-effort.
  * Mengembalikan `undefined` bila terjadi error agar pengiriman teks notifikasi WA tidak pernah gagal.
  */
+type WaPpobJobSummary = {
+  ref_id: string;
+  buyer_sku_code: string;
+  customer_no: string;
+  display_name: string;
+  brand: string;
+  category: string;
+  customer_label: string | null;
+  state: string;
+  provider_sn: string | null;
+};
+
+async function lookupPpobJobForOrderSafe(order: OrderLookupRow): Promise<WaPpobJobSummary | null> {
+  const firstMeta = order.order_items?.[0]?.metadata;
+  const isPpob = Boolean(firstMeta && firstMeta.ppob === true);
+  if (!isPpob) return null;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabaseAdmin as any).rpc("digiflazz_get_order_job_internal", {
+      _order_id: order.id,
+    });
+    if (error || !data || typeof data !== "object") return null;
+    return data as WaPpobJobSummary;
+  } catch {
+    return null;
+  }
+}
+
 async function buildWaOrderReceiptImageSafe(params: {
   order: OrderLookupRow;
   buyerName?: string | null;
   variant: "awaiting_payment" | "paid";
+  ppobJob?: WaPpobJobSummary | null;
 }): Promise<WaRenderedReceiptImage | undefined> {
   if (process.env.VITEST) return undefined;
 
@@ -701,6 +731,18 @@ async function buildWaOrderReceiptImageSafe(params: {
       rawAmountDue,
     );
 
+    const ppobJob = params.ppobJob !== undefined ? params.ppobJob : await lookupPpobJobForOrderSafe(order);
+    const firstMeta = order.order_items?.[0]?.metadata;
+    const ppobInfo =
+      ppobJob || (firstMeta && firstMeta.ppob === true && typeof firstMeta.customer_no === "string")
+        ? {
+            customerNo: ppobJob?.customer_no ?? String(firstMeta?.customer_no ?? ""),
+            skuCode: ppobJob?.buyer_sku_code ?? (typeof firstMeta?.buyer_sku_code === "string" ? firstMeta.buyer_sku_code : null),
+            serialNumber: ppobJob?.provider_sn ?? null,
+            customerLabel: ppobJob?.customer_label ?? (typeof firstMeta?.customer_label === "string" ? firstMeta.customer_label : null),
+          }
+        : null;
+
     return await renderWaOrderReceiptImage({
       variant,
       orderNumber: order.order_number,
@@ -719,6 +761,7 @@ async function buildWaOrderReceiptImageSafe(params: {
       totalPayable,
       hasUniqueCodeOrFee: gatewayExtraFee > 0 || qrFee > 0 || qrUniqueCode > 0,
       qrPngBase64,
+      ppobInfo,
     });
   } catch {
     return undefined;
@@ -782,8 +825,17 @@ async function buildOrderWhatsAppMessage(params: {
   }
 
   if (event === "order.paid") {
+    const ppobJob = await lookupPpobJobForOrderSafe(order);
     let statusNote = "Pesananmu sedang diproses dan kami akan mengabari begitu siap.";
-    if (order.order_type === "digital_product") {
+    if (ppobJob) {
+      if (ppobJob.state === "succeeded" && ppobJob.provider_sn) {
+        statusNote = `Pengisian TerasPPOB ke ${ppobJob.customer_no} berhasil. SN/Token: ${ppobJob.provider_sn}`;
+      } else if (ppobJob.state === "succeeded") {
+        statusNote = `Pengisian TerasPPOB ke ${ppobJob.customer_no} telah berhasil diproses.`;
+      } else {
+        statusNote = `Pembayaran TerasPPOB lunas. Pengisian ke ${ppobJob.customer_no} sedang diproses dan SN/Token akan segera dikirim begitu selesai.`;
+      }
+    } else if (order.order_type === "digital_product") {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: rec } = await (supabaseAdmin as any)
@@ -804,6 +856,7 @@ async function buildOrderWhatsAppMessage(params: {
       order,
       buyerName: recipient.full_name,
       variant: "paid",
+      ppobJob,
     });
     return {
       templateName: "order-paid",
@@ -827,6 +880,38 @@ async function buildOrderWhatsAppMessage(params: {
   if (event === "digital.ready") {
     if (BLOCKED_ORDER_STATUSES.has(order.status) || (await hasActiveRefund(order.id))) {
       return { skipReason: "order_refund_or_cancelled" };
+    }
+    const ppobJob = await lookupPpobJobForOrderSafe(order);
+    if (ppobJob) {
+      const lines = [
+        `Produk: ${ppobJob.display_name}`,
+        `Tujuan: ${ppobJob.customer_no}`,
+        ...(ppobJob.customer_label ? [`Pelanggan: ${ppobJob.customer_label}`] : []),
+        `Ref: ${ppobJob.ref_id}`,
+        ...(ppobJob.provider_sn ? [`SN / Token: ${ppobJob.provider_sn}`] : []),
+      ];
+      const receiptImage = await buildWaOrderReceiptImageSafe({
+        order,
+        buyerName: recipient.full_name,
+        variant: "paid",
+        ppobJob,
+      });
+      return {
+        templateName: "digital-ready",
+        text: renderWhatsAppTemplate(
+          config.template_digital_ready,
+          {
+            buyer_name: recipientFirst,
+            order_number: order.order_number,
+            product_name: itemName,
+            total,
+            delivery_content: lines.join("\n"),
+            order_url: buyerOrderUrl,
+          },
+          seed,
+        ),
+        ...(receiptImage ? { image: receiptImage } : {}),
+      };
     }
     const items = await buildDigitalDeliveryItems(order, config.send_credentials_in_wa);
     const deliveryContent = formatDigitalDeliverySnippet(items, config.send_credentials_in_wa);

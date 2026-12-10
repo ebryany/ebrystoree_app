@@ -19,6 +19,7 @@ import { Route as KeranjangRouteImport } from './routes/keranjang'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SyaratKetentuanRouteImport } from './routes/syarat-ketentuan'
+import { Route as TerasppobRouteImport } from './routes/terasppob'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as Char91DotwellKnownChar93SecurityChar91DotChar93txtRouteImport } from './routes/[.well-known]/security[.]txt'
@@ -267,6 +268,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const SyaratKetentuanRoute = SyaratKetentuanRouteImport.update({
   id: '/syarat-ketentuan',
   path: '/syarat-ketentuan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TerasppobRoute = TerasppobRouteImport.update({
+  id: '/terasppob',
+  path: '/terasppob',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char91DotmcpChar93ListToolsRoute =
@@ -1389,6 +1395,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
+  '/terasppob': typeof TerasppobRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/as/ai': typeof AsAiRouteRouteWithChildren
   '/as/scale': typeof AsScaleRouteRouteWithChildren
@@ -1600,6 +1607,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
+  '/terasppob': typeof TerasppobRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/.well-known/security.txt': typeof Char91DotwellKnownChar93SecurityChar91DotChar93txtRoute
@@ -1801,6 +1809,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
+  '/terasppob': typeof TerasppobRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/as/ai': typeof AsAiRouteRouteWithChildren
   '/as/scale': typeof AsScaleRouteRouteWithChildren
@@ -2014,6 +2023,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
+    | '/terasppob'
     | '/admin'
     | '/as/ai'
     | '/as/scale'
@@ -2225,6 +2235,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
+    | '/terasppob'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/security.txt'
@@ -2425,6 +2436,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
+    | '/terasppob'
     | '/_authenticated/admin'
     | '/as/ai'
     | '/as/scale'
@@ -2638,6 +2650,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SyaratKetentuanRoute: typeof SyaratKetentuanRoute
+  TerasppobRoute: typeof TerasppobRoute
   AsAiRouteRoute: typeof AsAiRouteRouteWithChildren
   AsScaleRouteRoute: typeof AsScaleRouteRouteWithChildren
   SeeDashboardRouteRoute: typeof SeeDashboardRouteRouteWithChildren
@@ -2758,6 +2771,13 @@ declare module '@tanstack/react-router' {
       path: '/syarat-ketentuan'
       fullPath: '/syarat-ketentuan'
       preLoaderRoute: typeof SyaratKetentuanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terasppob': {
+      id: '/terasppob'
+      path: '/terasppob'
+      fullPath: '/terasppob'
+      preLoaderRoute: typeof TerasppobRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.mcp/list-tools': {
@@ -4640,6 +4660,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SyaratKetentuanRoute: SyaratKetentuanRoute,
+  TerasppobRoute: TerasppobRoute,
   AsAiRouteRoute: AsAiRouteRouteWithChildren,
   AsScaleRouteRoute: AsScaleRouteRouteWithChildren,
   SeeDashboardRouteRoute: SeeDashboardRouteRouteWithChildren,

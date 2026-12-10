@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### TerasPPOB Fase 2 (`/terasppob` Etalase Pembeli, Auto-Dispatch Digiflazz & SN di Struk Digital/PDF/WA)
+
+- **Migrasi SQL Katalog Publik, Checkout Atomik, Dispatch & Penyelesaian SN ([20261210160000_digiflazz_terasppob_storefront_checkout.sql](supabase/migrations/20261210160000_digiflazz_terasppob_storefront_checkout.sql))**:
+  - Menambahkan RPC `public.digiflazz_public_catalog()` (read-only tanpa membocorkan modal `price_idr` / `max_cost_idr` / nama seller), `public.digiflazz_create_ppob_order(...)` (`service_role` only, izin `orders.create`, cut-off WIB `PPOB_SKU_IN_CUTOFF`, advisory lock & idempotensi `payments.idempotency_key`), `public.digiflazz_claim_job_for_dispatch(_order_id)` (transisi atomik `queued -> dispatching` di bawah `FOR UPDATE`), `public.digiflazz_get_buyer_order_job(_order_id, _user_id)` (anti-IDOR, hanya field aman pembeli), dan `public.digiflazz_get_order_job_internal(_order_id)`.
+  - Memperbarui `public.digiflazz_apply_provider_update(...)` agar status sukses `rc = "00"` otomatis menuntaskan `orders.status = 'completed'`, mengisi `digital_order_receipts.ready_at`, mencatat `order_status_histories`, dan mengirim notifikasi SN ke pembeli tanpa mengubah RPC Protected Baseline 1 (`settle_gateway_payment` / `apply_credit_to_order`).
+- **Checkout `/terasppob`, Deteksi Operator, Auto-Dispatch & Struk WA Ber-SN ([terasppob.ts](src/lib/terasppob.ts), [terasppob.functions.ts](src/lib/terasppob.functions.ts), [digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts), [payment-reconciliation.server.ts](src/lib/payment-reconciliation.server.ts), [wa-order-receipt-image.server.ts](src/lib/wa-order-receipt-image.server.ts), [wa-dispatch.server.ts](src/lib/wa-dispatch.server.ts), [orders.functions.ts](src/lib/orders.functions.ts))**:
+  - Menambahkan deteksi operator Indonesia otomatis (`Telkomsel`, `by.U`, `Indosat`, `XL`, `Axis`, `Tri`, `Smartfren`), inquiry pelanggan PLN ber-rate-limit & cache 10 menit, checkout Saldo instan 1-klik atau QRIS/Transfer, pemicu auto-dispatch Digiflazz pada `runPostOrderSettlementHooks` sebelum pengiriman Email/WA, serta kotak sorotan **Serial Number / Token (SN)** pada Struk Gambar WA dan event `order.paid` / `digital.ready`.
+- **UI Etalase `/terasppob`, Navigasi Header & Panel SN Detail Pesanan / Struk PDF ([terasppob.tsx](src/routes/terasppob.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [site-header.tsx](src/components/site-header.tsx), [ppob-receipt-slot.tsx](src/components/ebry/ppob-receipt-slot.tsx), [order-receipt-ticket.tsx](src/components/ebry/order-receipt-ticket.tsx), [dashboard.pesanan.$id.tsx](src/routes/_authenticated/dashboard.pesanan.$id.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Membangun etalase publik `/terasppob` anti-slop dengan tab kategori single-row scrollable, validasi input pasca-interaksi (`blur`/submit), grid nominal radio-card ber-status cut-off/gangguan, panel `PpobReceiptSlot` ber-polling otomatis 4 detik dan tombol salin SN aksesibel di `/dashboard/pesanan/$id`, serta cetakan bagian **Detail Pengisian TerasPPOB** (termasuk SN/Token) di **Unduh Struk PDF**.
+- **Verifikasi**:
+  - Menambahkan suite regresi [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts) (`9/9` lulus, termasuk rendering JPEG Struk WA 20-digit Token PLN).
+  - `tsc --noEmit --pretty false` (0 error), `eslint --quiet` seluruh 14 file Fase 2 (0 error), 16 suite Vitest termasuk Protected Baseline 1 & 2 (`195/195` tes lulus), dan build produksi Nitro `node-server` (`npm run build` exit code 0, `/terasppob` terdaftar di `routeTree.gen.ts`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main`, migrasi SQL Supabase produksi (`20261210160000`), dan deploy rilis VPS `ebrystore-20261210-10`.
+
 ### Supplier Pulsa & PPOB Digiflazz Fase 1 (Skema Privat, Buyer API v1, Webhook Fail-Closed, Cron Reconcile & Dashboard Admin `/admin/settings/digiflazz`)
 
 - **Migrasi SQL Skema Privat & Auto-Refund Idempoten ([20261210150000_digiflazz_supplier_pulsa_foundation.sql](supabase/migrations/20261210150000_digiflazz_supplier_pulsa_foundation.sql))**:

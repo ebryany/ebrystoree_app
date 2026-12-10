@@ -1,0 +1,170 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import {
+  detectIndonesianCarrier,
+  matchesDetectedCarrier,
+  normalizePpobTargetInput,
+  resolvePpobGroup,
+  validatePpobCustomerNo,
+} from "@/lib/terasppob";
+import { renderWaOrderReceiptImage } from "@/lib/wa-order-receipt-image.server";
+
+const FASE2_MIGRATION =
+  "supabase/migrations/20261210160000_digiflazz_terasppob_storefront_checkout.sql";
+
+describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () => {
+  describe("SQL Migration Security & Isolation Contracts", () => {
+    const sql = readFileSync(FASE2_MIGRATION, "utf8");
+
+    it("keeps digiflazz_public_catalog safe without exposing modal cost or max_cost_idr", () => {
+      const fnBody = sql.split("CREATE OR REPLACE FUNCTION public.digiflazz_public_catalog()")[1]
+        ?.split("CREATE OR REPLACE FUNCTION public.digiflazz_create_ppob_order")[0] ?? "";
+      expect(fnBody.length).toBeGreaterThan(100);
+      expect(fnBody).toContain("'selling_price_idr'");
+      expect(fnBody).not.toContain("'price_idr'");
+      expect(fnBody).not.toContain("'max_cost_idr'");
+      expect(fnBody).not.toContain("'seller_name'");
+      expect(fnBody).toContain("GRANT EXECUTE ON FUNCTION public.digiflazz_public_catalog() TO anon, authenticated, service_role;");
+    });
+
+    it("enforces checkout permission, idempotency, cut-off check, and service_role-only execution", () => {
+      expect(sql).toContain("CREATE OR REPLACE FUNCTION public.digiflazz_create_ppob_order");
+      expect(sql).toContain("public.has_permission(_user_id, 'orders.create')");
+      expect(sql).toContain("PPOB_SKU_IN_CUTOFF");
+      expect(sql).toContain("PPOB_SERVICE_PAUSED");
+      expect(sql).toContain("pg_advisory_xact_lock");
+      expect(sql).toContain(
+        "REVOKE ALL ON FUNCTION public.digiflazz_create_ppob_order(uuid, text, text, text, text) FROM PUBLIC, anon, authenticated;",
+      );
+      expect(sql).toContain(
+        "GRANT EXECUTE ON FUNCTION public.digiflazz_create_ppob_order(uuid, text, text, text, text) TO service_role;",
+      );
+    });
+
+    it("guards buyer job lookup against IDOR and locks dispatch atomically", () => {
+      expect(sql).toContain("CREATE OR REPLACE FUNCTION public.digiflazz_claim_job_for_dispatch");
+      expect(sql).toContain("WHERE order_id = o.id AND state = 'queued'");
+      expect(sql).toContain("state = 'dispatching'");
+
+      const buyerFn = sql.split("CREATE OR REPLACE FUNCTION public.digiflazz_get_buyer_order_job")[1]
+        ?.split("CREATE OR REPLACE FUNCTION public.digiflazz_get_order_job_internal")[0] ?? "";
+      expect(buyerFn).toContain("WHERE id = _order_id AND user_id = _user_id");
+      expect(buyerFn).not.toContain("actual_cost_idr");
+      expect(buyerFn).not.toContain("max_cost_idr");
+      expect(buyerFn).not.toContain("buyer_last_saldo");
+    });
+
+    it("completes orders, sets digital_order_receipts.ready_at, and notifies buyer with SN on success", () => {
+      expect(sql).toContain("SET status = 'completed', completed_at = COALESCE(completed_at, now())");
+      expect(sql).toContain("INSERT INTO public.digital_order_receipts");
+      expect(sql).toContain("'transitioned_to_succeeded', true");
+    });
+  });
+
+  describe("Carrier Auto-Detection, Category Grouping & Target Validation", () => {
+    it("detects Indonesian mobile carriers and normalizes +62 prefix", () => {
+      expect(normalizePpobTargetInput("pulsa", "+62 812-3456-7890")).toBe("081234567890");
+      expect(normalizePpobTargetInput("pulsa", "628781234567")).toBe("08781234567");
+      expect(normalizePpobTargetInput("pln", "5300 0000 0001")).toBe("530000000001");
+
+      const tsel = detectIndonesianCarrier("081234567890");
+      expect(tsel?.canonicalBrand).toBe("TELKOMSEL");
+      expect(matchesDetectedCarrier("TELKOMSEL", tsel!)).toBe(true);
+      expect(matchesDetectedCarrier("XL", tsel!)).toBe(false);
+
+      expect(detectIndonesianCarrier("085156123456")?.canonicalBrand).toBe("by.U");
+      expect(detectIndonesianCarrier("085712345678")?.canonicalBrand).toBe("INDOSAT");
+      expect(detectIndonesianCarrier("087800001230")?.canonicalBrand).toBe("XL");
+      expect(detectIndonesianCarrier("083812345678")?.canonicalBrand).toBe("AXIS");
+      expect(detectIndonesianCarrier("089612345678")?.canonicalBrand).toBe("TRI");
+      expect(detectIndonesianCarrier("088212345678")?.canonicalBrand).toBe("SMARTFREN");
+      expect(detectIndonesianCarrier("021123456")).toBeNull();
+    });
+
+    it("maps Digiflazz categories and validates customer target numbers strictly", () => {
+      expect(resolvePpobGroup("Pulsa")).toBe("pulsa");
+      expect(resolvePpobGroup("Data")).toBe("data");
+      expect(resolvePpobGroup("PLN")).toBe("pln");
+      expect(resolvePpobGroup("E-Money")).toBe("ewallet");
+      expect(resolvePpobGroup("Games")).toBe("games");
+
+      expect(validatePpobCustomerNo("pulsa", "+6281234567890")).toEqual({
+        ok: true,
+        normalized: "081234567890",
+      });
+      expect(validatePpobCustomerNo("pulsa", "08123").ok).toBe(false);
+      expect(validatePpobCustomerNo("pln", "530000000001")).toEqual({
+        ok: true,
+        normalized: "530000000001",
+      });
+      expect(validatePpobCustomerNo("pln", "12345").ok).toBe(false);
+    });
+  });
+
+  describe("WhatsApp Receipt Image SN Rendering & Settlement Hook Order", () => {
+    it("renders a valid JPEG WhatsApp receipt image with Nomor Tujuan and 20-digit Token PLN SN", async () => {
+      const rendered = await renderWaOrderReceiptImage({
+        variant: "paid",
+        orderNumber: "EBS-PPOB-20261210",
+        buyerName: "Budi Santoso",
+        timestampIso: "2026-12-10T06:30:00Z",
+        paymentMethodLabel: "Saldo Ebrystore",
+        items: [{ name: "Token PLN 20.000 (530000000001)", quantity: 1, total: 21500 }],
+        subtotal: 21500,
+        adminFee: 0,
+        totalPayable: 21500,
+        ppobInfo: {
+          customerNo: "530000000001",
+          skuCode: "pln20",
+          customerLabel: "BUDI SANTOSO (R1M/900VA)",
+          serialNumber: "1234-5678-9012-3456-7890",
+        },
+      });
+      expect(rendered.mimetype).toBe("image/jpeg");
+      expect(rendered.filename).toBe("struk-lunas-EBS-PPOB-20261210.jpg");
+      const buf = Buffer.from(rendered.base64, "base64");
+      expect(buf.length).toBeGreaterThan(8000);
+      // JPEG magic bytes FF D8 FF
+      expect(buf[0]).toBe(0xff);
+      expect(buf[1]).toBe(0xd8);
+      expect(buf[2]).toBe(0xff);
+    });
+
+    it("triggers Digiflazz fulfillment before WA/Email dispatch inside runPostOrderSettlementHooks", () => {
+      const src = readFileSync("src/lib/payment-reconciliation.server.ts", "utf8");
+      const dfIdx = src.indexOf("triggerDigiflazzFulfillmentForOrder");
+      const waIdx = src.indexOf("dispatchWhatsAppOrders");
+      expect(dfIdx).toBeGreaterThan(0);
+      expect(waIdx).toBeGreaterThan(dfIdx);
+    });
+  });
+
+  describe("Storefront & Receipt UI Anti-Slop & Accessibility Contracts", () => {
+    it("maintains zero em-dash, zero Sparkles, zero off-palette classes, and accessible ARIA patterns", () => {
+      const files = [
+        "src/routes/terasppob.tsx",
+        "src/components/terasppob/ppob-storefront.tsx",
+        "src/components/ebry/ppob-receipt-slot.tsx",
+      ];
+      for (const filePath of files) {
+        const src = readFileSync(filePath, "utf8");
+        expect(src, `${filePath} contains em dash`).not.toContain("\u2014");
+        expect(src, `${filePath} contains Sparkles`).not.toContain("Sparkles");
+        expect(src, `${filePath} contains off-palette color`).not.toMatch(
+          /\b(?:bg|text|border|fill)-(?:amber|emerald|sky|slate|zinc|neutral|red)-[0-9]+\b/,
+        );
+      }
+
+      const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
+      expect(storefront).toContain('role="tablist"');
+      expect(storefront).toContain('role="radiogroup"');
+      expect(storefront).toContain("aria-describedby={describedByIds}");
+      expect(storefront).toContain("aria-invalid=");
+
+      const slot = readFileSync("src/components/ebry/ppob-receipt-slot.tsx", "utf8");
+      expect(slot).toContain('role="status"');
+      expect(slot).toContain("\\u00A0");
+    });
+  });
+});

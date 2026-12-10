@@ -26,6 +26,7 @@ import { LiveOrderTimeline } from "@/components/ebry/live-timeline";
 import { QrisPayment, type QrisProvider } from "@/components/ebry/qris-payment";
 import { ManualPayment } from "@/components/ebry/manual-payment";
 import { DigitalReceiptPanel } from "@/components/ebry/digital-receipt";
+import { PpobReceiptSlot } from "@/components/ebry/ppob-receipt-slot";
 import { OrderReceiptTicket } from "@/components/ebry/order-receipt-ticket";
 import { MarketplaceServiceOrderDetail } from "@/components/ebry/marketplace-service-order";
 import { canSubmitManualProof } from "@/lib/manual-payment";
@@ -80,6 +81,17 @@ function DetailPesanan() {
   const { data, isPending, error } = useQuery({
     queryKey: ["my-order", id],
     queryFn: () => fetchOrder({ data: { id } }),
+    refetchInterval: (query) => {
+      const jobState = query.state.data?.ppobJob?.state;
+      const ordStatus = query.state.data?.order?.status;
+      if (
+        ordStatus === "paid" &&
+        (jobState === "queued" || jobState === "dispatching" || jobState === "pending")
+      ) {
+        return 4_000;
+      }
+      return false;
+    },
   });
   const fetchFulfillment = useServerFn(getOrderFulfillment);
   const reviewResult = useServerFn(reviewJobResult);
@@ -138,6 +150,8 @@ function DetailPesanan() {
   if (!data.order) return <AdminError message="Pesanan tidak ditemukan." />;
 
   const order = data.order;
+  const ppobJob = data.ppobJob ?? null;
+  const isPpobOrder = Boolean(ppobJob);
   const payment = data.payments[0];
   const canPay =
     order.status === "awaiting_payment" &&
@@ -191,8 +205,9 @@ function DetailPesanan() {
   const showQris = qrisEnabled && (useQris || !manualReady);
   const noMethodAvailable = canPay && !manualEligible && !qrisEnabled;
   const canCancel = order.status === "awaiting_payment";
-  const canRefund =
-    order.order_type === "digital_product"
+  const canRefund = isPpobOrder
+    ? false
+    : order.order_type === "digital_product"
       ? order.status === "paid"
       : order.order_type !== "marketplace_service" &&
         [
@@ -832,11 +847,24 @@ function DetailPesanan() {
               paymentMethod={payment?.method ?? null}
               paymentProvider={payment?.provider ?? null}
               paymentStatus={payment?.status ?? null}
+              ppobSummary={
+                ppobJob
+                  ? {
+                      customerNo: ppobJob.customer_no,
+                      skuCode: ppobJob.buyer_sku_code,
+                      customerLabel: ppobJob.customer_label,
+                      serialNumber: ppobJob.provider_sn,
+                      refId: ppobJob.ref_id,
+                    }
+                  : null
+              }
               productAccessSlot={
-                order.order_type === "digital_product" &&
-                ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
-                  order.status,
-                ) ? (
+                ppobJob ? (
+                  <PpobReceiptSlot job={ppobJob} />
+                ) : order.order_type === "digital_product" &&
+                  ["paid", "completed", "refund_requested", "refund_processing", "refunded"].includes(
+                    order.status,
+                  ) ? (
                   <DigitalReceiptPanel orderId={order.id} onConfirmed={refresh}
                     embedded
                     locked={[
@@ -854,9 +882,11 @@ function DetailPesanan() {
                 ) : undefined
               }
               primaryAction={
-                data.entitlements.length > 0
-                  ? { label: "Buka Produk Saya", to: "/dashboard/produk-saya" }
-                  : undefined
+                ppobJob
+                  ? { label: "Beli Lagi di TerasPPOB", to: "/terasppob" }
+                  : data.entitlements.length > 0
+                    ? { label: "Buka Produk Saya", to: "/dashboard/produk-saya" }
+                    : undefined
               }
             />
           </aside>

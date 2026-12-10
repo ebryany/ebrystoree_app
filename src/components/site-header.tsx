@@ -17,6 +17,7 @@ import {
   Package,
   Search,
   ShoppingBag,
+  Smartphone,
   UserRound,
   X,
 } from "lucide-react";
@@ -62,6 +63,7 @@ const DESKTOP_NAV_QUERY = "(min-width: 64rem)";
 const NAV_META: Record<string, { description: string; icon: typeof Package }> = {
   "/produk": { description: "Produk digital siap unduh otomatis", icon: Package },
   "/layanan": { description: "Jasa seller & tim dengan perlindungan escrow", icon: Briefcase },
+  "/terasppob": { description: "Pulsa, paket data, token PLN, dan e-wallet otomatis", icon: Smartphone },
   "/bantuan": { description: "Panduan pemesanan, QRIS, escrow, dan refund", icon: HelpCircle },
   "/artikel": { description: "Catatan produk dan panduan dari Ebrystore", icon: BookOpen },
 };
@@ -119,9 +121,17 @@ export function SiteHeader({
   const homeLinkRef = useRef<HTMLAnchorElement>(null);
   const settings = useWebsiteSettings();
   const navItems = useSiteNav("header", Boolean(user));
-  const primary = navItems.filter(({ url }) => url === "/produk" || url === "/layanan");
+  const hasTerasPpob = navItems.some(({ url }) => url === "/terasppob");
+  const primary = [
+    ...navItems.filter(
+      ({ url }) => url === "/produk" || url === "/layanan" || url === "/terasppob",
+    ),
+    ...(hasTerasPpob
+      ? []
+      : [{ url: "/terasppob", label: "TerasPPOB", open_in_new_tab: false }]),
+  ];
   const secondary = navItems.filter(
-    ({ url }) => !["/dashboard", "/produk", "/layanan"].includes(url),
+    ({ url }) => !["/dashboard", "/produk", "/layanan", "/terasppob"].includes(url),
   );
   const brandName = String(settings.store_name ?? "Ebrystore");
   const logoUrl = String(settings.site_logo_url ?? "");

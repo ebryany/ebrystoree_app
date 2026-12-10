@@ -297,6 +297,14 @@ export type OrderReceiptLineItem = {
   total: number;
 };
 
+export type OrderReceiptPpobSummary = {
+  customerNo: string;
+  skuCode: string;
+  customerLabel?: string | null;
+  serialNumber?: string | null;
+  refId?: string | null;
+};
+
 export type OrderReceiptTicketProps = {
   orderNumber: string;
   status: string;
@@ -312,6 +320,8 @@ export type OrderReceiptTicketProps = {
   paymentMethod?: string | null;
   paymentProvider?: string | null;
   paymentStatus?: string | null;
+  /** Ringkasan TerasPPOB untuk dicetak pada Struk PDF (Nomor Tujuan & SN/Token). */
+  ppobSummary?: OrderReceiptPpobSummary | null;
   /** Slot data produk digital (email/password, kode/link, unduh, & konfirmasi penerimaan) langsung di dalam struk. */
   productAccessSlot?: ReactNode;
   /** CTA utama opsional (contoh: "Buka Produk Saya" atau "Detail Pesanan"). */
@@ -341,6 +351,22 @@ function printOrderTicketPdf(
     ["Metode", methodText],
     ["Status", statusLabel],
   ];
+
+  const ppobRows: Array<[string, string]> = props.ppobSummary
+    ? [
+        ["Nomor Tujuan", props.ppobSummary.customerNo],
+        ...(props.ppobSummary.customerLabel
+          ? [["Nama Pelanggan", props.ppobSummary.customerLabel] as [string, string]]
+          : []),
+        ["Kode Produk", props.ppobSummary.skuCode],
+        ...(props.ppobSummary.refId
+          ? [["Ref Provider", props.ppobSummary.refId] as [string, string]]
+          : []),
+        ...(props.ppobSummary.serialNumber
+          ? [["Serial Number / Token (SN)", props.ppobSummary.serialNumber] as [string, string]]
+          : []),
+      ]
+    : [];
 
   const productRows: Array<[string, string]> = [
     ...props.items.map(
@@ -394,6 +420,14 @@ function printOrderTicketPdf(
     <table>
       ${paymentRows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}
     </table>
+    ${
+      ppobRows.length > 0
+        ? `<h2>Detail Pengisian TerasPPOB</h2>
+    <table>
+      ${ppobRows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td style="font-family:monospace;word-break:break-all;">${escapeHtml(v)}</td></tr>`).join("")}
+    </table>`
+        : ""
+    }
     <h2>Detail Produk</h2>
     <table>
       ${productRows

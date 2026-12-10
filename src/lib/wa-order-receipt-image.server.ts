@@ -17,6 +17,13 @@ export type WaOrderReceiptItemInput = {
   total: number;
 };
 
+export type WaOrderReceiptPpobInfo = {
+  customerNo: string;
+  skuCode?: string | null;
+  serialNumber?: string | null;
+  customerLabel?: string | null;
+};
+
 export type WaOrderReceiptRenderInput = {
   variant: "awaiting_payment" | "paid";
   orderNumber: string;
@@ -33,6 +40,8 @@ export type WaOrderReceiptRenderInput = {
   hasUniqueCodeOrFee?: boolean;
   /** Jika diisi (base64 PNG/JPEG QRIS), dikomposisikan tajam di dalam kartu struk tagihan. */
   qrPngBase64?: string | null;
+  /** Detail transaksi TerasPPOB (Nomor Tujuan & Serial Number / Token PLN). */
+  ppobInfo?: WaOrderReceiptPpobInfo | null;
 };
 
 export type WaRenderedReceiptImage = {
@@ -82,6 +91,8 @@ export async function renderWaOrderReceiptImage(
 ): Promise<WaRenderedReceiptImage> {
   const isPaid = input.variant === "paid";
   const hasQr = !isPaid && Boolean(input.qrPngBase64 && input.qrPngBase64.trim().length > 40);
+  const ppobSn = isPaid ? (input.ppobInfo?.serialNumber?.trim() || "") : "";
+  const hasSnBox = Boolean(ppobSn);
 
   const width = 920;
   const padX = 48;
@@ -100,6 +111,12 @@ export async function renderWaOrderReceiptImage(
     ["Pembeli", truncateText(input.buyerName?.trim() || "Pembeli Ebrystore", 30)],
     ["Metode", truncateText(input.paymentMethodLabel?.trim() || "QRIS Otomatis", 34)],
   ];
+  if (input.ppobInfo?.customerNo) {
+    metaRows.push(["Nomor Tujuan", truncateText(input.ppobInfo.customerNo.trim(), 34), true]);
+  }
+  if (input.ppobInfo?.customerLabel?.trim()) {
+    metaRows.push(["Nama Pelanggan", truncateText(input.ppobInfo.customerLabel.trim(), 32)]);
+  }
   if (!isPaid && input.expiredAtIso) {
     const expWib = formatWibShort(input.expiredAtIso);
     if (expWib) metaRows.push(["Batas Bayar", expWib]);
@@ -108,8 +125,20 @@ export async function renderWaOrderReceiptImage(
   const feeTotal = Math.max(0, Math.round((input.adminFee ?? 0) + (input.gatewayExtraFee ?? 0)));
   const creditUsed = Math.max(0, Math.round(input.creditUsed ?? 0));
 
+  const snLines: string[] = [];
+  if (hasSnBox) {
+    const cleanSn = ppobSn.replace(/\s+/g, " ");
+    if (cleanSn.length <= 36) {
+      snLines.push(cleanSn);
+    } else {
+      snLines.push(cleanSn.slice(0, 36));
+      snLines.push(truncateText(cleanSn.slice(36), 36));
+    }
+  }
+
   const headerSectionH = 264; // Brand bar + Status pill + Big Rupiah Total
   const qrSectionH = hasQr ? 548 : 0; // Perforation + QR box (444px white box) + scan caption
+  const snSectionH = hasSnBox ? (snLines.length > 1 ? 156 : 126) : 0;
   const metaSectionH = 38 + metaRows.length * 46 + 22;
   const itemRowCount = Math.max(1, visibleItems.length) + (extraItemCount > 0 ? 1 : 0);
   const summaryRowCount =
@@ -120,7 +149,7 @@ export async function renderWaOrderReceiptImage(
   const itemsSectionH = 54 + itemRowCount * 42 + 24 + summaryRowCount * 42 + 24;
   const footerH = 82;
 
-  const cardH = headerSectionH + qrSectionH + metaSectionH + itemsSectionH + footerH;
+  const cardH = headerSectionH + qrSectionH + snSectionH + metaSectionH + itemsSectionH + footerH;
   const height = cardTop + cardH + 40;
 
   // Warna semantik mengikuti palet Ebrystore Ink-Teal & OrderReceiptTicket
@@ -144,7 +173,21 @@ export async function renderWaOrderReceiptImage(
   const qrImageX = Math.round((width - qrImageSize) / 2);
   const qrImageY = qrWhiteY + Math.round((qrWhiteSize - qrImageSize) / 2);
 
-  const metaStartY = hasQr ? divider1Y + qrSectionH : divider1Y;
+  const snBoxTop = divider1Y + (hasQr ? qrSectionH : 0) + 22;
+  const metaStartY = divider1Y + qrSectionH + snSectionH;
+
+  const snBlockSvg = hasSnBox
+    ? `
+  <rect x="${innerLeft}" y="${snBoxTop}" width="${innerRight - innerLeft}" height="${snSectionH - 30}" rx="18" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="2" />
+  <text x="${width / 2}" y="${snBoxTop + 34}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="1.2" fill="#0F3D39">SERIAL NUMBER / TOKEN (SN)</text>
+  ${snLines
+    .map(
+      (line, idx) =>
+        `<text x="${width / 2}" y="${snBoxTop + 72 + idx * 32}" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="25" font-weight="700" fill="#0F172A">${escapeXml(line)}</text>`,
+    )
+    .join("\n  ")}
+`
+    : "";
   const metaRowsSvg = metaRows
     .map(([label, val, isMono], idx) => {
       const y = metaStartY + 52 + idx * 46;
@@ -249,6 +292,7 @@ export async function renderWaOrderReceiptImage(
   <circle cx="${cardX + cardW}" cy="${divider1Y}" r="18" fill="#EEF2F3" />
 
   ${qrBlockSvg}
+  ${snBlockSvg}
 
   <!-- Metadata Transaksi -->
   ${metaRowsSvg}

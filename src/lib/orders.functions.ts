@@ -4,6 +4,7 @@ import { z } from "zod";
 import { canSubmitManualProof, PROOF_MAX_BYTES, PROOF_MIME_TYPES } from "./manual-payment";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { DigitalReceipt } from "./digital-receipt";
+import type { BuyerPpobJob } from "./terasppob";
 import { serviceMediaUrl } from "./marketplace-service";
 import { BUYER_ORDER_FILTER_STATUSES } from "./transaction-labels";
 import { collapseRedundantOrderNotifications } from "./order-notification-dedup";
@@ -78,7 +79,7 @@ export const createDigitalOrder = createServerFn({ method: "POST" })
     if (!created.duplicate) {
       void import("./wa-dispatch.server")
         .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
-        .catch(() => {});
+        .catch(() => { });
     }
     return {
       ok: true as const,
@@ -122,7 +123,7 @@ export const createServiceOrder = createServerFn({ method: "POST" })
     if (!created.duplicate) {
       void import("./wa-dispatch.server")
         .then(({ scheduleOrderCreatedWhatsApp }) => scheduleOrderCreatedWhatsApp(created.order_id))
-        .catch(() => {});
+        .catch(() => { });
     }
     return {
       ok: true as const,
@@ -406,9 +407,9 @@ export const listMyOrders = createServerFn({ method: "GET" })
         const [productsRes, servicesRes] = await Promise.all([
           productIds.length > 0
             ? supabaseAdmin
-                .from("digital_products")
-                .select("id, thumbnail_url")
-                .in("id", productIds)
+              .from("digital_products")
+              .select("id, thumbnail_url")
+              .in("id", productIds)
             : Promise.resolve({ data: null }),
           serviceIds.length > 0
             ? supabaseAdmin.from("marketplace_services").select("id, media").in("id", serviceIds)
@@ -515,6 +516,7 @@ export const getMyOrder = createServerFn({ method: "GET" })
         shopeepayAvailable: false,
         sennpayyAvailable: false,
         digitalpediaAvailable: false,
+        ppobJob: null as BuyerPpobJob | null,
         error: "Pesanan tidak ditemukan." as const,
       };
     }
@@ -568,6 +570,43 @@ export const getMyOrder = createServerFn({ method: "GET" })
       helpers.loadPaymentMethods(),
     ]);
 
+    let ppobJob: BuyerPpobJob | null = null;
+    if (order.order_type === "digital_product") {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: jobRow } = await (supabaseAdmin as any).rpc(
+          "digiflazz_get_buyer_order_job",
+          {
+            _order_id: order.id,
+            _user_id: (context as Ctx).userId,
+          },
+        );
+        if (jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string") {
+          ppobJob = {
+            ref_id: String(jobRow.ref_id),
+            buyer_sku_code: String(jobRow.buyer_sku_code ?? ""),
+            customer_no: String(jobRow.customer_no ?? ""),
+            display_name: String(jobRow.display_name ?? ""),
+            brand: String(jobRow.brand ?? ""),
+            category: String(jobRow.category ?? ""),
+            customer_label: typeof jobRow.customer_label === "string" ? jobRow.customer_label : null,
+            state: jobRow.state,
+            provider_status:
+              typeof jobRow.provider_status === "string" ? jobRow.provider_status : null,
+            provider_rc: typeof jobRow.provider_rc === "string" ? jobRow.provider_rc : null,
+            provider_message:
+              typeof jobRow.provider_message === "string" ? jobRow.provider_message : null,
+            provider_sn: typeof jobRow.provider_sn === "string" ? jobRow.provider_sn : null,
+            dispatched_at: typeof jobRow.dispatched_at === "string" ? jobRow.dispatched_at : null,
+            completed_at: typeof jobRow.completed_at === "string" ? jobRow.completed_at : null,
+            updated_at: String(jobRow.updated_at ?? ""),
+          };
+        }
+      } catch {
+        ppobJob = null;
+      }
+    }
+
     return {
       order,
       items: items.data ?? [],
@@ -583,6 +622,7 @@ export const getMyOrder = createServerFn({ method: "GET" })
       sennpayyAvailable: methods.sennpayy,
       digitalpediaAvailable: methods.digitalpedia,
       manualAvailable: methods.manual,
+      ppobJob,
       error: null,
     };
   });
@@ -704,12 +744,12 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     }
     void import("./email-dispatch.server")
       .then(({ dispatchEmails }) => dispatchEmails(5))
-      .catch(() => {});
+      .catch(() => { });
     void import("./wa-dispatch.server")
       .then(({ dispatchOrderCancelledWhatsAppNow }) =>
         dispatchOrderCancelledWhatsAppNow(data.orderId),
       )
-      .catch(() => {});
+      .catch(() => { });
     return { ok: true as const };
   });
 
@@ -794,7 +834,7 @@ export const confirmDigitalReceipt = createServerFn({ method: "POST" })
     }
     void import("./wa-dispatch.server")
       .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
-      .catch(() => {});
+      .catch(() => { });
 
     return { ok: true as const };
   });

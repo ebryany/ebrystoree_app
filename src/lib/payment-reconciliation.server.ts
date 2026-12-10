@@ -79,6 +79,16 @@ export async function runPostOrderSettlementHooks(opts: {
   orderId?: string | null;
   paymentId?: string | null;
 }): Promise<void> {
+  // Pemicu fulfillment Digiflazz PPOB sebelum kirim Email/WA agar SN langsung masuk struk bila instan
+  try {
+    const { triggerDigiflazzFulfillmentForOrder } = await import("./digiflazz-runtime.server");
+    await triggerDigiflazzFulfillmentForOrder({
+      orderId: opts.orderId ?? null,
+      paymentId: opts.paymentId ?? null,
+    });
+  } catch (err) {
+    console.error("[post-settle] digiflazz fulfillment gagal:", (err as Error)?.message);
+  }
   try {
     const { dispatchServiceOrderAlerts } = await import("./telegram.server");
     await dispatchServiceOrderAlerts();

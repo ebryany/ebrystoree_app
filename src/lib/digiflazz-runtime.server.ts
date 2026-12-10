@@ -1,11 +1,8 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptSecret, encryptionReady } from "./crypto.server";
-import {
-  classifyDigiflazzRc,
-  getPriceListCooldownRemainingSeconds,
-  isWithinDigiflazzStatusWindow,
-} from "./digiflazz";
+import { DIGIFLAZZ_WEBHOOK_PUBLIC_PATH, classifyDigiflazzRc, getPriceListCooldownRemainingSeconds, isWithinDigiflazzStatusWindow } from "./digiflazz";
+import { getPublicWebsiteHref } from "./portal-domains";
 import {
   createDigiflazzClient,
   DigiflazzApiError,
@@ -331,10 +328,120 @@ export async function processDigiflazzWebhook(params: {
     return { httpStatus: 503 as const, body: { ok: false, error: "processing failed" } };
   }
 
+  const transitioned = Boolean(
+    (applyData as { transitioned_to_succeeded?: boolean } | null)?.transitioned_to_succeeded,
+  );
+  if (transitioned && !process.env.VITEST) {
+    void import("./wa-dispatch.server")
+      .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+      .catch(() => {});
+  }
+
   return {
     httpStatus: 200 as const,
     body: { ok: true, outcome, result: applyData ?? null },
   };
+}
+
+const claimedJobSchema = z.object({
+  id: z.string().uuid(),
+  order_id: z.string().uuid(),
+  ref_id: z.string(),
+  buyer_sku_code: z.string(),
+  customer_no: z.string(),
+  max_cost_idr: z.string(),
+  selling_price_idr: z.string(),
+  dispatched_at: z.string(),
+});
+
+/**
+ * Picu fulfillment otomatis ke Digiflazz segera setelah pesanan PPOB terkonfirmasi lunas
+ * (Saldo penuh, QRIS gateway, atau transfer manual terverifikasi admin).
+ * Aman dipanggil untuk semua order: langsung skip bila order bukan PPOB atau bukan `queued`.
+ */
+export async function triggerDigiflazzFulfillmentForOrder(target: {
+  orderId?: string | null;
+  paymentId?: string | null;
+}) {
+  let orderId = target.orderId ?? null;
+  if (!orderId && target.paymentId) {
+    const { data: pay } = await adminDb()
+      .from("payments")
+      .select("order_id")
+      .eq("id", target.paymentId)
+      .maybeSingle();
+    orderId = (pay?.order_id as string | null) ?? null;
+  }
+  if (!orderId) return { status: "skipped" as const };
+
+  const conn = await configuredDigiflazzClient();
+  if (!conn || conn.creds.paused) {
+    return { status: "disabled" as const };
+  }
+
+  const { data: claimedRaw, error: claimErr } = await adminDb().rpc(
+    "digiflazz_claim_job_for_dispatch",
+    { _order_id: orderId },
+  );
+  if (claimErr || !claimedRaw) {
+    return { status: "skipped" as const };
+  }
+  const claimed = claimedJobSchema.safeParse(claimedRaw);
+  if (!claimed.success) {
+    return { status: "skipped" as const };
+  }
+
+  const job = claimed.data;
+  const cbUrl = getPublicWebsiteHref(DIGIFLAZZ_WEBHOOK_PUBLIC_PATH);
+
+  try {
+    const tx = await conn.client.createPrepaidTransaction({
+      buyerSkuCode: job.buyer_sku_code,
+      customerNo: job.customer_no,
+      refId: job.ref_id,
+      maxPrice: Number(job.max_cost_idr) || undefined,
+      cbUrl,
+    });
+
+    const outcome = classifyDigiflazzRc(tx.rc, tx.status);
+    const { data: applied } = await adminDb().rpc("digiflazz_apply_provider_update", {
+      _ref_id: job.ref_id,
+      _outcome: outcome,
+      _provider_status: tx.status || null,
+      _provider_rc: tx.rc || null,
+      _provider_message: tx.message || null,
+      _provider_sn: tx.sn || null,
+      _actual_cost_idr: typeof tx.price === "number" ? Math.round(tx.price) : null,
+      _buyer_last_saldo:
+        typeof tx.buyer_last_saldo === "number" ? Math.round(tx.buyer_last_saldo) : null,
+      _source: "dispatch",
+    });
+
+    return {
+      status: "dispatched" as const,
+      outcome,
+      state: (applied as { state?: string } | null)?.state ?? outcome,
+    };
+  } catch (err) {
+    // Error jaringan / timeout saat dispatch: JANGAN auto-refund!
+    // Pindahkan ke `pending` agar cron rekonsiliasi mengecek ulang `ref_id` sama setelah >= 65 detik.
+    const isApiErr = err instanceof DigiflazzApiError;
+    const isAmbiguousTransport = !isApiErr || err.code === "transport" || err.rc === "01";
+    await adminDb().rpc("digiflazz_apply_provider_update", {
+      _ref_id: job.ref_id,
+      _outcome: isAmbiguousTransport ? "pending" : "ambiguous_review",
+      _provider_status: "Pending",
+      _provider_rc: isApiErr ? (err.rc ?? "01") : "01",
+      _provider_message: isAmbiguousTransport
+        ? "Menunggu rekonsiliasi status provider setelah gangguan sambungan."
+        : "Respons provider memerlukan verifikasi admin.",
+      _provider_sn: null,
+      _actual_cost_idr: null,
+      _buyer_last_saldo: null,
+      _source: "dispatch",
+    });
+    return { status: "deferred" as const };
+  }
 }
 
 /** Cron worker rekonsiliasi fallback untuk job `pending` yang belum menerima webhook. */
@@ -389,9 +496,18 @@ export async function runDigiflazzReconcileTick(limit = 10) {
           typeof tx.buyer_last_saldo === "number" ? Math.round(tx.buyer_last_saldo) : null,
         _source: "poll",
       });
-      const finalState = (applied as { state?: string } | null)?.state;
-      if (finalState === "succeeded") succeeded += 1;
-      else if (finalState === "failed_refunded") refunded += 1;
+      const finalState = (applied as { state?: string; transitioned_to_succeeded?: boolean } | null)?.state;
+      if (finalState === "succeeded") {
+        succeeded += 1;
+        if (
+          (applied as { transitioned_to_succeeded?: boolean } | null)?.transitioned_to_succeeded &&
+          !process.env.VITEST
+        ) {
+          void import("./wa-dispatch.server")
+            .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
+            .catch(() => {});
+        }
+      } else if (finalState === "failed_refunded") refunded += 1;
       else if (finalState === "review") review += 1;
     } catch {
       // Gangguan jaringan sementara tidak memicu refund; cron akan mencoba ulang sesuai backoff.
