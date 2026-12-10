@@ -1,4 +1,5 @@
 import {
+  Activity,
   BadgeCheck,
   Banknote,
   BarChart3,
@@ -31,6 +32,7 @@ import {
   Users,
   Wallet,
   Wrench,
+  Zap,
 } from "lucide-react";
 
 import type { AdminBadges } from "@/lib/admin.functions";
@@ -329,11 +331,36 @@ export const adminNav: AdminNavGroup[] = [
         available: true,
         keywords: ["cron", "scheduler", "worker"],
       },
+      {
+        to: "/admin/runtime",
+        label: "Monitor Runtime & QRIS",
+        icon: Activity,
+        permission: "audit_logs.view",
+        available: true,
+        keywords: ["valkey", "redis", "bullmq", "queue", "dlq", "cache", "sentry", "qris", "failover"],
+      },
     ],
   },
   {
     label: "Pengaturan",
     items: [
+      {
+        to: "/admin/terasppob",
+        label: "Bisnis TerasPPOB",
+        icon: Zap,
+        permission: "settings.manage",
+        requiredPermissions: ["settings.manage", "payments.verify"],
+        available: true,
+        keywords: ["terasppob", "profit", "margin", "ppob", "pulsa", "pln", "etalase", "deposit"],
+      },
+      {
+        to: "/admin/mobile-app",
+        label: "Aplikasi Mobile",
+        icon: Smartphone,
+        permission: "settings.view",
+        available: true,
+        keywords: ["apk", "android", "mobile", "versi", "rilis", "update", "teras sosial"],
+      },
       {
         to: "/admin/settings/website",
         label: "Pengaturan Website",

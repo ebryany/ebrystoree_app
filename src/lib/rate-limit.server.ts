@@ -81,6 +81,10 @@ const DEFAULT_POLICIES = {
   "ai.proposal.create": { limit: 20, windowSeconds: 3600 },
   "admin.testimonial.write": { limit: 60, windowSeconds: 300 },
   "admin.testimonial.upload": { limit: 25, windowSeconds: 300 },
+  "admin.runtime.cache_flush": { limit: 15, windowSeconds: 300 },
+  "admin.runtime.queue_retry": { limit: 15, windowSeconds: 300 },
+  "admin.terasppob.config_write": { limit: 20, windowSeconds: 300 },
+  "admin.mobile_release.write": { limit: 15, windowSeconds: 300 },
 } as const;
 
 export type RateLimitBucket = keyof typeof DEFAULT_POLICIES;

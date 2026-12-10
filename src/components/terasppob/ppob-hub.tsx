@@ -45,6 +45,8 @@ interface PpobHubProps {
   balanceLoading: boolean;
   groupCounts: Record<PpobGroupKey, number>;
   groupDeals: Record<PpobGroupKey, boolean>;
+  hiddenGroups?: PpobGroupKey[];
+  announcement?: string;
   reseller: PpobResellerContext | null;
   recentShortcuts: PpobRecentShortcut[];
   recentOrders?: PpobHistoryOrderItem[];
@@ -107,6 +109,8 @@ export function PpobHub({
   balanceLoading,
   groupCounts,
   groupDeals,
+  hiddenGroups = [],
+  announcement = "",
   reseller,
   recentShortcuts,
   recentOrders = [],
@@ -125,6 +129,11 @@ export function PpobHub({
     "ppob-surface-tile relative grid size-[58px] place-items-center rounded-[18px] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 motion-reduce:group-active:scale-100";
   const tileCaption =
     "mt-2 line-clamp-2 text-center text-[12px] font-medium leading-[1.2] text-[var(--ppob-text)]";
+  const hiddenSet = new Set(hiddenGroups);
+  const visibleMobileGrid = HUB_GRID.filter(
+    (entry) => entry.kind !== "group" || !hiddenSet.has(entry.key),
+  );
+  const visibleDesktopServices = DESKTOP_SERVICES.filter((entry) => !hiddenSet.has(entry.key));
 
   return (
     <div className="ppob-screen-back w-full min-w-0 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
@@ -353,13 +362,23 @@ export function PpobHub({
 
         {/* Sheet Gelap Menumpuk Hero di Mobile (< lg); di Desktop mengalir terbuka tanpa background ganda */}
         <div className="relative z-10 -mt-4 space-y-3.5 rounded-t-[26px] bg-[var(--ppob-bg)] px-3.5 pb-24 pt-4 lg:mt-0 lg:space-y-6 lg:rounded-none lg:bg-transparent lg:p-0">
+          {announcement ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-[18px] border border-[var(--ppob-deal)]/40 bg-[var(--ppob-panel)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ppob-deal)]"
+            >
+              <Zap className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{announcement}</span>
+            </div>
+          ) : null}
+
           {/* MOBILE (< lg): Panel 1 Grid 4x2 Ikon GoPay (dipertahankan penuh + Game/Voucher selalu bisa diklik) */}
           <section
             aria-label="Layanan TerasPPOB"
             className="ppob-surface-panel rounded-[22px] px-2.5 py-4 sm:px-4 lg:hidden"
           >
             <ul role="list" className="grid grid-cols-4 gap-x-1.5 gap-y-4">
-              {HUB_GRID.map((entry) => {
+              {visibleMobileGrid.map((entry) => {
                 if (entry.kind === "riwayat") {
                   return (
                     <li key="riwayat" className="min-w-0">
@@ -444,7 +463,7 @@ export function PpobHub({
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              {DESKTOP_SERVICES.map((entry) => {
+              {visibleDesktopServices.map((entry) => {
                 const count = groupCounts[entry.key];
                 const hasDeal = count > 0 && groupDeals[entry.key];
                 return (

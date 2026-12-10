@@ -80,13 +80,20 @@ function mapPpobRpcError(rawMessage: string | null | undefined): string {
 /** Muat katalog publik `/terasppob` (cache 30 detik, tanpa bocoran harga modal). */
 export const getPublicPpobCatalog = createServerFn({ method: "GET" }).handler(async () => {
   const load = async () => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ supabaseAdmin }, { loadTerasPpobStorefrontConfigServer }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./admin-terasppob.functions"),
+    ]);
     const sb = supabaseAdmin as any;
-    const { data, error } = await sb.rpc("digiflazz_public_catalog");
+    const [{ data, error }, storefrontConfig] = await Promise.all([
+      sb.rpc("digiflazz_public_catalog"),
+      loadTerasPpobStorefrontConfigServer(),
+    ]);
     if (error || !data) {
       return {
         serviceActive: false,
         storefrontPath: "/terasppob",
+        storefrontConfig,
         items: [] as PpobCatalogItem[],
       };
     }
@@ -95,6 +102,7 @@ export const getPublicPpobCatalog = createServerFn({ method: "GET" }).handler(as
       return {
         serviceActive: false,
         storefrontPath: "/terasppob",
+        storefrontConfig,
         items: [] as PpobCatalogItem[],
       };
     }
@@ -116,6 +124,7 @@ export const getPublicPpobCatalog = createServerFn({ method: "GET" }).handler(as
     return {
       serviceActive: parsed.data.service_active,
       storefrontPath: parsed.data.storefront_path,
+      storefrontConfig,
       reseller: null as PpobResellerContext | null,
       items,
     };
@@ -130,11 +139,17 @@ export const getPpobCatalogForBuyer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const ctx = context as Ctx;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ supabaseAdmin }, { loadTerasPpobStorefrontConfigServer }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./admin-terasppob.functions"),
+    ]);
     const sb = supabaseAdmin as any;
-    const { data, error } = await sb.rpc("digiflazz_catalog_for_user", {
-      _user_id: ctx.userId,
-    });
+    const [{ data, error }, storefrontConfig] = await Promise.all([
+      sb.rpc("digiflazz_catalog_for_user", {
+        _user_id: ctx.userId,
+      }),
+      loadTerasPpobStorefrontConfigServer(),
+    ]);
     if (error || !data) {
       // Fallback aman bila migrasi belum diterapkan
       const fallback = await sb.rpc("digiflazz_public_catalog");
@@ -143,6 +158,7 @@ export const getPpobCatalogForBuyer = createServerFn({ method: "POST" })
         return {
           serviceActive: false,
           storefrontPath: "/terasppob",
+          storefrontConfig,
           reseller: null as PpobResellerContext | null,
           items: [] as PpobCatalogItem[],
         };
@@ -150,6 +166,7 @@ export const getPpobCatalogForBuyer = createServerFn({ method: "POST" })
       return {
         serviceActive: parsedFallback.data.service_active,
         storefrontPath: parsedFallback.data.storefront_path,
+        storefrontConfig,
         reseller: null as PpobResellerContext | null,
         items: parsedFallback.data.items.map((row) => ({
           buyer_sku_code: row.buyer_sku_code,
@@ -174,6 +191,7 @@ export const getPpobCatalogForBuyer = createServerFn({ method: "POST" })
       return {
         serviceActive: false,
         storefrontPath: "/terasppob",
+        storefrontConfig,
         reseller: null as PpobResellerContext | null,
         items: [] as PpobCatalogItem[],
       };
@@ -208,6 +226,7 @@ export const getPpobCatalogForBuyer = createServerFn({ method: "POST" })
     return {
       serviceActive: parsed.data.service_active,
       storefrontPath: parsed.data.storefront_path,
+      storefrontConfig,
       reseller,
       items,
     };

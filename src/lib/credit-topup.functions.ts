@@ -54,205 +54,31 @@ export const createCreditTopup = createServerFn({ method: "POST" })
     if (limited) return { ok: false as const, error: limited.error };
 
     const { loadPaymentMethods } = await import("./transaction.server");
+    const { buildTopupFailoverOrder, recordGatewayOutcome } = await import(
+      "./payment-gateway-health.server"
+    );
     const methods = await loadPaymentMethods();
-    const chosenProvider =
-      data.provider ??
-      (methods.digitalpediaTopup
-        ? "digitalpedia"
-        : methods.sennpayyTopup && !methods.qris
-          ? "sennpayy"
-          : "sumopod");
-
-    if (chosenProvider === "digitalpedia") {
-      const dp = await import("./digitalpedia.server");
-      const cfg = await dp.loadDigitalpediaConfig();
-      if (!cfg || !methods.digitalpediaTopup) {
-        return {
-          ok: false as const,
-          error: "Pembayaran isi saldo DigitalPedia sedang tidak aktif. Pilih metode lain.",
-        };
-      }
-
-      const { data: topup, error } = await (context as Ctx).supabase.rpc("create_credit_topup", {
-        _amount: data.amount,
-      });
-      if (error || !topup) {
-        const msg = error?.message ?? "";
-        if (msg.includes("AMOUNT_TOO_SMALL"))
-          return { ok: false as const, error: "Minimal isi saldo Rp10.000." };
-        if (msg.includes("AMOUNT_TOO_LARGE"))
-          return { ok: false as const, error: "Maksimal isi saldo Rp1.000.000." };
-        return { ok: false as const, error: "Isi saldo tidak dapat dibuat. Coba lagi." };
-      }
-
-      const created = await dp.createDigitalpediaDeposit(cfg, data.amount);
-      if (!created.ok) {
-        return {
-          ok: true as const,
-          topupNumber: String(topup.topup_number),
-          topupId: String(topup.id),
-          qris: null,
-          error: created.message,
-        };
-      }
-
-      const dep = created.deposit;
-      const safeQrUrl = sanitizeProviderPayUrl(dep.qrImageUrl);
-      const stored: import("./digitalpedia.server").DigitalpediaStoredPayment = {
-        provider: "digitalpedia",
-        depositId: dep.id,
-        references: [dep.id],
-        amount: dep.amount,
-        fee: dep.fee,
-        uniqueCode: dep.uniqueCode,
-        totalPayment: dep.totalPayment,
-        total: dep.totalPayment,
-        payUrl: "",
-        qrImageUrl: safeQrUrl,
-        expiredAt: dep.expiredAt,
-      };
-
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
-        _topup_id: topup.id,
-        _provider: "digitalpedia",
-        _provider_payment_id: dep.id,
-        _payment_url: "",
-        _qr_reference: JSON.stringify(stored),
-      });
-      if (attachError) {
-        console.error("[topup] attach digitalpedia gagal:", attachError.message);
-        await dp.cancelDigitalpediaDeposit(cfg, dep.id).catch(() => {});
-        return { ok: false as const, error: "QRIS dibuat namun gagal disimpan. Coba lagi." };
-      }
-
-      const clientQris: CreditTopupQris = {
-        payUrl: "",
-        amount: stored.amount,
-        fee: stored.fee,
-        total: stored.totalPayment,
-        expiredAt: stored.expiredAt,
-        ...(stored.qrImageUrl ? { qrImageUrl: stored.qrImageUrl } : {}),
-        uniqueCode: stored.uniqueCode,
-        provider: "digitalpedia",
-      };
-
-      return {
-        ok: true as const,
-        topupNumber: String(topup.topup_number),
-        topupId: String(topup.id),
-        qris: clientQris,
-        error: null,
-      };
-    }
-
-    if (chosenProvider === "sennpayy") {
-      const sp = await import("./sennpayy.server");
-      const cfg = await sp.loadSennpayyConfig();
-      if (!cfg || !methods.sennpayyTopup) {
-        return {
-          ok: false as const,
-          error: "Pembayaran isi saldo SennPayy sedang tidak aktif. Pilih metode lain.",
-        };
-      }
-
-      const { data: topup, error } = await (context as Ctx).supabase.rpc("create_credit_topup", {
-        _amount: data.amount,
-      });
-      if (error || !topup) {
-        const msg = error?.message ?? "";
-        if (msg.includes("AMOUNT_TOO_SMALL"))
-          return { ok: false as const, error: "Minimal isi saldo Rp10.000." };
-        if (msg.includes("AMOUNT_TOO_LARGE"))
-          return { ok: false as const, error: "Maksimal isi saldo Rp1.000.000." };
-        return { ok: false as const, error: "Isi saldo tidak dapat dibuat. Coba lagi." };
-      }
-
-      const created = await sp.createSennpayyInvoice(cfg, {
-        externalId: String(topup.topup_number),
-        amount: data.amount,
-        title: `Isi Saldo ${topup.topup_number}`,
-        expiresInMinutes: Math.min(cfg.expiryMinutes, 60),
-      });
-      if (!created.ok) {
-        return {
-          ok: true as const,
-          topupNumber: String(topup.topup_number),
-          topupId: String(topup.id),
-          qris: null,
-          error: created.message,
-        };
-      }
-
-      const inv = created.invoice;
-      const safeInvPayUrl = sanitizeProviderPayUrl(inv.paymentUrl);
-      const safeInvQrUrl = sanitizeProviderPayUrl(inv.qrImageUrl) || null;
-      const stored: import("./sennpayy.server").SennpayyStoredPayment = {
-        provider: "sennpayy",
-        invoiceId: inv.id,
-        externalId: inv.externalId,
-        references: [{ invoiceId: inv.id, externalId: inv.externalId }],
-        sennpayyProvider: inv.provider,
-        amount: inv.amount,
-        fee: inv.feeBearer === "customer" ? inv.feeAmount : 0,
-        feeBearer: inv.feeBearer,
-        payableAmount: inv.payableAmount,
-        netAmount: inv.netAmount,
-        uniqueCode: inv.uniqueCode,
-        total: inv.payableAmount,
-        payUrl: safeInvPayUrl,
-        qrImageUrl: safeInvQrUrl,
-        expiredAt: inv.providerExpiresAt ?? inv.expiresAt,
-        invoiceExpiresAt: inv.expiresAt,
-        isSandbox: cfg.mode === "sandbox",
-      };
-
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
-        _topup_id: topup.id,
-        _provider: "sennpayy",
-        _provider_payment_id: inv.id,
-        _payment_url: safeInvPayUrl,
-        _qr_reference: JSON.stringify(stored),
-      });
-      if (attachError) {
-        console.error("[topup] attach sennpayy gagal:", attachError.message);
-        await sp.cancelSennpayyInvoice(cfg, inv.id).catch(() => {});
-        return { ok: false as const, error: "Invoice dibuat namun gagal disimpan. Coba lagi." };
-      }
-
-      const clientQris: CreditTopupQris = {
-        payUrl: stored.payUrl,
-        amount: stored.amount,
-        fee: stored.fee,
-        total: stored.payableAmount,
-        expiredAt: stored.expiredAt,
-        ...(stored.qrImageUrl ? { qrImageUrl: stored.qrImageUrl } : {}),
-        uniqueCode: stored.uniqueCode,
-        isSandbox: stored.isSandbox,
-        provider: "sennpayy",
-      };
-
-      return {
-        ok: true as const,
-        topupNumber: String(topup.topup_number),
-        topupId: String(topup.id),
-        qris: clientQris,
-        error: null,
-      };
-    }
-
-    const sumopod = await import("./sumopod.server");
-    const cfg = sumopod.sumopodConfig();
-    if (!cfg)
-      return { ok: false as const, error: "Pembayaran QRIS belum dikonfigurasi. Coba lagi nanti." };
-    if (!methods.qris) return { ok: false as const, error: "Pembayaran QRIS sedang tidak aktif." };
-
-    const { data: topup, error } = await (context as Ctx).supabase.rpc("create_credit_topup", {
-      _amount: data.amount,
+    const failoverOrder = buildTopupFailoverOrder({
+      requested: data.provider,
+      enabled: {
+        digitalpedia: Boolean(methods.digitalpediaTopup),
+        sennpayy: Boolean(methods.sennpayyTopup),
+        sumopod: Boolean(methods.qris),
+      },
     });
-    if (error || !topup) {
-      const msg = error?.message ?? "";
+    if (failoverOrder.length === 0) {
+      return {
+        ok: false as const,
+        error: "Pembayaran isi saldo QRIS sedang tidak aktif. Pilih metode transfer manual.",
+      };
+    }
+
+    const { data: topup, error: topupErr } = await (context as Ctx).supabase.rpc(
+      "create_credit_topup",
+      { _amount: data.amount },
+    );
+    if (topupErr || !topup) {
+      const msg = topupErr?.message ?? "";
       if (msg.includes("AMOUNT_TOO_SMALL"))
         return { ok: false as const, error: "Minimal isi saldo Rp10.000." };
       if (msg.includes("AMOUNT_TOO_LARGE"))
@@ -260,51 +86,222 @@ export const createCreditTopup = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Isi saldo tidak dapat dibuat. Coba lagi." };
     }
 
-    const created = await sumopod.createQrisPayment(cfg, String(topup.topup_number), data.amount);
-    if (!created)
-      return {
-        ok: true as const,
-        topupNumber: String(topup.topup_number),
-        topupId: String(topup.id),
-        qris: null,
-        error: "QRIS sedang tidak dapat dibuat. Muat ulang halaman ini untuk mencoba lagi.",
-      };
-
-    const safeSumopodPayUrl = sanitizeProviderPayUrl(created.paymentLinkUrl);
-    const qr = safeSumopodPayUrl ? await sumopod.fetchQrPayload(safeSumopodPayUrl) : null;
-
-    const total = created.amount || data.amount;
-    const qris: StoredTopupQris = {
-      providerPaymentId: created.paymentId,
-      payUrl: safeSumopodPayUrl,
-      amount: created.netAmount || data.amount,
-      fee: created.fee,
-      total,
-      expiredAt:
-        qr?.expiresAt ?? created.expiresAt ?? new Date(Date.now() + 60 * 60_000).toISOString(),
-      ...(qr?.qrString ? { qrString: qr.qrString } : {}),
-      provider: "sumopod",
-    };
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
-      _topup_id: topup.id,
-      _provider: "sumopod",
-      _provider_payment_id: created.paymentId,
-      _payment_url: qris.payUrl,
-      _qr_reference: JSON.stringify(qris),
-    });
-    if (attachError) {
-      console.error("[topup] attach qris gagal:", attachError.message);
-      return { ok: false as const, error: "QRIS dibuat namun gagal disimpan. Coba lagi." };
+    let lastError = "QRIS sedang tidak dapat dibuat. Coba lagi sebentar lagi.";
+
+    for (const provider of failoverOrder) {
+      if (provider === "digitalpedia") {
+        const dp = await import("./digitalpedia.server");
+        const cfg = await dp.loadDigitalpediaConfig();
+        if (!cfg) {
+          lastError = "Pembayaran isi saldo DigitalPedia belum dikonfigurasi.";
+          continue;
+        }
+        const t0 = Date.now();
+        const created = await dp.createDigitalpediaDeposit(cfg, data.amount);
+        recordGatewayOutcome(
+          "digitalpedia",
+          created.ok,
+          Date.now() - t0,
+          created.ok ? null : created.message,
+        );
+        if (!created.ok) {
+          lastError = created.message;
+          continue;
+        }
+
+        const dep = created.deposit;
+        const safeQrUrl = sanitizeProviderPayUrl(dep.qrImageUrl);
+        const stored: import("./digitalpedia.server").DigitalpediaStoredPayment = {
+          provider: "digitalpedia",
+          depositId: dep.id,
+          references: [dep.id],
+          amount: dep.amount,
+          fee: dep.fee,
+          uniqueCode: dep.uniqueCode,
+          totalPayment: dep.totalPayment,
+          total: dep.totalPayment,
+          payUrl: "",
+          qrImageUrl: safeQrUrl,
+          expiredAt: dep.expiredAt,
+        };
+
+        const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
+          _topup_id: topup.id,
+          _provider: "digitalpedia",
+          _provider_payment_id: dep.id,
+          _payment_url: "",
+          _qr_reference: JSON.stringify(stored),
+        });
+        if (attachError) {
+          console.error("[topup] attach digitalpedia gagal:", attachError.message);
+          await dp.cancelDigitalpediaDeposit(cfg, dep.id).catch(() => {});
+          return { ok: false as const, error: "QRIS dibuat namun gagal disimpan. Coba lagi." };
+        }
+
+        const clientQris: CreditTopupQris = {
+          payUrl: "",
+          amount: stored.amount,
+          fee: stored.fee,
+          total: stored.totalPayment,
+          expiredAt: stored.expiredAt,
+          ...(stored.qrImageUrl ? { qrImageUrl: stored.qrImageUrl } : {}),
+          uniqueCode: stored.uniqueCode,
+          provider: "digitalpedia",
+        };
+        return {
+          ok: true as const,
+          topupNumber: String(topup.topup_number),
+          topupId: String(topup.id),
+          qris: clientQris,
+          error: null,
+        };
+      }
+
+      if (provider === "sennpayy") {
+        const sp = await import("./sennpayy.server");
+        const cfg = await sp.loadSennpayyConfig();
+        if (!cfg) {
+          lastError = "Pembayaran isi saldo SennPayy belum dikonfigurasi.";
+          continue;
+        }
+        const t0 = Date.now();
+        const created = await sp.createSennpayyInvoice(cfg, {
+          externalId: String(topup.topup_number),
+          amount: data.amount,
+          title: `Isi Saldo ${topup.topup_number}`,
+          expiresInMinutes: Math.min(cfg.expiryMinutes, 60),
+        });
+        recordGatewayOutcome(
+          "sennpayy",
+          created.ok,
+          Date.now() - t0,
+          created.ok ? null : created.message,
+        );
+        if (!created.ok) {
+          lastError = created.message;
+          continue;
+        }
+
+        const inv = created.invoice;
+        const safeInvPayUrl = sanitizeProviderPayUrl(inv.paymentUrl);
+        const safeInvQrUrl = sanitizeProviderPayUrl(inv.qrImageUrl) || null;
+        const stored: import("./sennpayy.server").SennpayyStoredPayment = {
+          provider: "sennpayy",
+          invoiceId: inv.id,
+          externalId: inv.externalId,
+          references: [{ invoiceId: inv.id, externalId: inv.externalId }],
+          sennpayyProvider: inv.provider,
+          amount: inv.amount,
+          fee: inv.feeBearer === "customer" ? inv.feeAmount : 0,
+          feeBearer: inv.feeBearer,
+          payableAmount: inv.payableAmount,
+          netAmount: inv.netAmount,
+          uniqueCode: inv.uniqueCode,
+          total: inv.payableAmount,
+          payUrl: safeInvPayUrl,
+          qrImageUrl: safeInvQrUrl,
+          expiredAt: inv.providerExpiresAt ?? inv.expiresAt,
+          invoiceExpiresAt: inv.expiresAt,
+          isSandbox: cfg.mode === "sandbox",
+        };
+
+        const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
+          _topup_id: topup.id,
+          _provider: "sennpayy",
+          _provider_payment_id: inv.id,
+          _payment_url: safeInvPayUrl,
+          _qr_reference: JSON.stringify(stored),
+        });
+        if (attachError) {
+          console.error("[topup] attach sennpayy gagal:", attachError.message);
+          await sp.cancelSennpayyInvoice(cfg, inv.id).catch(() => {});
+          return { ok: false as const, error: "Invoice dibuat namun gagal disimpan. Coba lagi." };
+        }
+
+        const clientQris: CreditTopupQris = {
+          payUrl: stored.payUrl,
+          amount: stored.amount,
+          fee: stored.fee,
+          total: stored.payableAmount,
+          expiredAt: stored.expiredAt,
+          ...(stored.qrImageUrl ? { qrImageUrl: stored.qrImageUrl } : {}),
+          uniqueCode: stored.uniqueCode,
+          isSandbox: stored.isSandbox,
+          provider: "sennpayy",
+        };
+        return {
+          ok: true as const,
+          topupNumber: String(topup.topup_number),
+          topupId: String(topup.id),
+          qris: clientQris,
+          error: null,
+        };
+      }
+
+      if (provider === "sumopod") {
+        const sumopod = await import("./sumopod.server");
+        const cfg = sumopod.sumopodConfig();
+        if (!cfg) {
+          lastError = "Pembayaran QRIS SumoPod belum dikonfigurasi.";
+          continue;
+        }
+        const t0 = Date.now();
+        const created = await sumopod.createQrisPayment(cfg, String(topup.topup_number), data.amount);
+        recordGatewayOutcome(
+          "sumopod",
+          Boolean(created),
+          Date.now() - t0,
+          created ? null : "SumoPod createQrisPayment returned null",
+        );
+        if (!created) {
+          lastError = "QRIS sedang tidak dapat dibuat. Muat ulang halaman ini untuk mencoba lagi.";
+          continue;
+        }
+
+        const safeSumopodPayUrl = sanitizeProviderPayUrl(created.paymentLinkUrl);
+        const qr = safeSumopodPayUrl ? await sumopod.fetchQrPayload(safeSumopodPayUrl) : null;
+        const total = created.amount || data.amount;
+        const qris: StoredTopupQris = {
+          providerPaymentId: created.paymentId,
+          payUrl: safeSumopodPayUrl,
+          amount: created.netAmount || data.amount,
+          fee: created.fee,
+          total,
+          expiredAt:
+            qr?.expiresAt ?? created.expiresAt ?? new Date(Date.now() + 60 * 60_000).toISOString(),
+          ...(qr?.qrString ? { qrString: qr.qrString } : {}),
+          provider: "sumopod",
+        };
+
+        const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
+          _topup_id: topup.id,
+          _provider: "sumopod",
+          _provider_payment_id: created.paymentId,
+          _payment_url: qris.payUrl,
+          _qr_reference: JSON.stringify(qris),
+        });
+        if (attachError) {
+          console.error("[topup] attach qris gagal:", attachError.message);
+          return { ok: false as const, error: "QRIS dibuat namun gagal disimpan. Coba lagi." };
+        }
+
+        return {
+          ok: true as const,
+          topupNumber: String(topup.topup_number),
+          topupId: String(topup.id),
+          qris,
+          error: null,
+        };
+      }
     }
 
     return {
       ok: true as const,
       topupNumber: String(topup.topup_number),
       topupId: String(topup.id),
-      qris,
-      error: null,
+      qris: null,
+      error: lastError,
     };
   });
 

@@ -54,11 +54,14 @@ import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminIzinRouteImport } from './routes/_authenticated/admin/izin'
 import { Route as AuthenticatedAdminJobsRouteImport } from './routes/_authenticated/admin/jobs'
 import { Route as AuthenticatedAdminLayananRouteImport } from './routes/_authenticated/admin/layanan'
+import { Route as AuthenticatedAdminMobileAppRouteImport } from './routes/_authenticated/admin/mobile-app'
 import { Route as AuthenticatedAdminNotifikasiRouteImport } from './routes/_authenticated/admin/notifikasi'
 import { Route as AuthenticatedAdminPenggunaRouteImport } from './routes/_authenticated/admin/pengguna'
 import { Route as AuthenticatedAdminProdukRouteImport } from './routes/_authenticated/admin/produk'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin/reports'
 import { Route as AuthenticatedAdminResellerRouteImport } from './routes/_authenticated/admin/reseller'
+import { Route as AuthenticatedAdminRuntimeRouteImport } from './routes/_authenticated/admin/runtime'
+import { Route as AuthenticatedAdminTerasppobRouteImport } from './routes/_authenticated/admin/terasppob'
 import { Route as AuthenticatedAdminTestimoniRouteImport } from './routes/_authenticated/admin/testimoni'
 import { Route as AuthenticatedAdminTopupsRouteImport } from './routes/_authenticated/admin/topups'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
@@ -452,6 +455,12 @@ const AuthenticatedAdminLayananRoute =
     path: '/layanan',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminMobileAppRoute =
+  AuthenticatedAdminMobileAppRouteImport.update({
+    id: '/mobile-app',
+    path: '/mobile-app',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminNotifikasiRoute =
   AuthenticatedAdminNotifikasiRouteImport.update({
     id: '/notifikasi',
@@ -480,6 +489,18 @@ const AuthenticatedAdminResellerRoute =
   AuthenticatedAdminResellerRouteImport.update({
     id: '/reseller',
     path: '/reseller',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminRuntimeRoute =
+  AuthenticatedAdminRuntimeRouteImport.update({
+    id: '/runtime',
+    path: '/runtime',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminTerasppobRoute =
+  AuthenticatedAdminTerasppobRouteImport.update({
+    id: '/terasppob',
+    path: '/terasppob',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminTestimoniRoute =
@@ -1438,11 +1459,14 @@ export interface FileRoutesByFullPath {
   '/admin/izin': typeof AuthenticatedAdminIzinRoute
   '/admin/jobs': typeof AuthenticatedAdminJobsRoute
   '/admin/layanan': typeof AuthenticatedAdminLayananRoute
+  '/admin/mobile-app': typeof AuthenticatedAdminMobileAppRoute
   '/admin/notifikasi': typeof AuthenticatedAdminNotifikasiRoute
   '/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
   '/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/reseller': typeof AuthenticatedAdminResellerRoute
+  '/admin/runtime': typeof AuthenticatedAdminRuntimeRoute
+  '/admin/terasppob': typeof AuthenticatedAdminTerasppobRoute
   '/admin/testimoni': typeof AuthenticatedAdminTestimoniRoute
   '/admin/topups': typeof AuthenticatedAdminTopupsRoute
   '/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
@@ -1642,11 +1666,14 @@ export interface FileRoutesByTo {
   '/admin/izin': typeof AuthenticatedAdminIzinRoute
   '/admin/jobs': typeof AuthenticatedAdminJobsRoute
   '/admin/layanan': typeof AuthenticatedAdminLayananRoute
+  '/admin/mobile-app': typeof AuthenticatedAdminMobileAppRoute
   '/admin/notifikasi': typeof AuthenticatedAdminNotifikasiRoute
   '/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
   '/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/reseller': typeof AuthenticatedAdminResellerRoute
+  '/admin/runtime': typeof AuthenticatedAdminRuntimeRoute
+  '/admin/terasppob': typeof AuthenticatedAdminTerasppobRoute
   '/admin/testimoni': typeof AuthenticatedAdminTestimoniRoute
   '/admin/topups': typeof AuthenticatedAdminTopupsRoute
   '/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
@@ -1854,11 +1881,14 @@ export interface FileRoutesById {
   '/_authenticated/admin/izin': typeof AuthenticatedAdminIzinRoute
   '/_authenticated/admin/jobs': typeof AuthenticatedAdminJobsRoute
   '/_authenticated/admin/layanan': typeof AuthenticatedAdminLayananRoute
+  '/_authenticated/admin/mobile-app': typeof AuthenticatedAdminMobileAppRoute
   '/_authenticated/admin/notifikasi': typeof AuthenticatedAdminNotifikasiRoute
   '/_authenticated/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
   '/_authenticated/admin/produk': typeof AuthenticatedAdminProdukRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/reseller': typeof AuthenticatedAdminResellerRoute
+  '/_authenticated/admin/runtime': typeof AuthenticatedAdminRuntimeRoute
+  '/_authenticated/admin/terasppob': typeof AuthenticatedAdminTerasppobRoute
   '/_authenticated/admin/testimoni': typeof AuthenticatedAdminTestimoniRoute
   '/_authenticated/admin/topups': typeof AuthenticatedAdminTopupsRoute
   '/_authenticated/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
@@ -2069,11 +2099,14 @@ export interface FileRouteTypes {
     | '/admin/izin'
     | '/admin/jobs'
     | '/admin/layanan'
+    | '/admin/mobile-app'
     | '/admin/notifikasi'
     | '/admin/pengguna'
     | '/admin/produk'
     | '/admin/reports'
     | '/admin/reseller'
+    | '/admin/runtime'
+    | '/admin/terasppob'
     | '/admin/testimoni'
     | '/admin/topups'
     | '/dashboard/chat'
@@ -2273,11 +2306,14 @@ export interface FileRouteTypes {
     | '/admin/izin'
     | '/admin/jobs'
     | '/admin/layanan'
+    | '/admin/mobile-app'
     | '/admin/notifikasi'
     | '/admin/pengguna'
     | '/admin/produk'
     | '/admin/reports'
     | '/admin/reseller'
+    | '/admin/runtime'
+    | '/admin/terasppob'
     | '/admin/testimoni'
     | '/admin/topups'
     | '/dashboard/disukai'
@@ -2484,11 +2520,14 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/izin'
     | '/_authenticated/admin/jobs'
     | '/_authenticated/admin/layanan'
+    | '/_authenticated/admin/mobile-app'
     | '/_authenticated/admin/notifikasi'
     | '/_authenticated/admin/pengguna'
     | '/_authenticated/admin/produk'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/reseller'
+    | '/_authenticated/admin/runtime'
+    | '/_authenticated/admin/terasppob'
     | '/_authenticated/admin/testimoni'
     | '/_authenticated/admin/topups'
     | '/_authenticated/dashboard/chat'
@@ -3032,6 +3071,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminLayananRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/mobile-app': {
+      id: '/_authenticated/admin/mobile-app'
+      path: '/mobile-app'
+      fullPath: '/admin/mobile-app'
+      preLoaderRoute: typeof AuthenticatedAdminMobileAppRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/notifikasi': {
       id: '/_authenticated/admin/notifikasi'
       path: '/notifikasi'
@@ -3065,6 +3111,20 @@ declare module '@tanstack/react-router' {
       path: '/reseller'
       fullPath: '/admin/reseller'
       preLoaderRoute: typeof AuthenticatedAdminResellerRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/runtime': {
+      id: '/_authenticated/admin/runtime'
+      path: '/runtime'
+      fullPath: '/admin/runtime'
+      preLoaderRoute: typeof AuthenticatedAdminRuntimeRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/terasppob': {
+      id: '/_authenticated/admin/terasppob'
+      path: '/terasppob'
+      fullPath: '/admin/terasppob'
+      preLoaderRoute: typeof AuthenticatedAdminTerasppobRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/testimoni': {
@@ -4210,11 +4270,14 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminIzinRoute: typeof AuthenticatedAdminIzinRoute
   AuthenticatedAdminJobsRoute: typeof AuthenticatedAdminJobsRoute
   AuthenticatedAdminLayananRoute: typeof AuthenticatedAdminLayananRoute
+  AuthenticatedAdminMobileAppRoute: typeof AuthenticatedAdminMobileAppRoute
   AuthenticatedAdminNotifikasiRoute: typeof AuthenticatedAdminNotifikasiRoute
   AuthenticatedAdminPenggunaRoute: typeof AuthenticatedAdminPenggunaRoute
   AuthenticatedAdminProdukRoute: typeof AuthenticatedAdminProdukRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminResellerRoute: typeof AuthenticatedAdminResellerRoute
+  AuthenticatedAdminRuntimeRoute: typeof AuthenticatedAdminRuntimeRoute
+  AuthenticatedAdminTerasppobRoute: typeof AuthenticatedAdminTerasppobRoute
   AuthenticatedAdminTestimoniRoute: typeof AuthenticatedAdminTestimoniRoute
   AuthenticatedAdminTopupsRoute: typeof AuthenticatedAdminTopupsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
@@ -4254,11 +4317,14 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminIzinRoute: AuthenticatedAdminIzinRoute,
     AuthenticatedAdminJobsRoute: AuthenticatedAdminJobsRoute,
     AuthenticatedAdminLayananRoute: AuthenticatedAdminLayananRoute,
+    AuthenticatedAdminMobileAppRoute: AuthenticatedAdminMobileAppRoute,
     AuthenticatedAdminNotifikasiRoute: AuthenticatedAdminNotifikasiRoute,
     AuthenticatedAdminPenggunaRoute: AuthenticatedAdminPenggunaRoute,
     AuthenticatedAdminProdukRoute: AuthenticatedAdminProdukRoute,
     AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
     AuthenticatedAdminResellerRoute: AuthenticatedAdminResellerRoute,
+    AuthenticatedAdminRuntimeRoute: AuthenticatedAdminRuntimeRoute,
+    AuthenticatedAdminTerasppobRoute: AuthenticatedAdminTerasppobRoute,
     AuthenticatedAdminTestimoniRoute: AuthenticatedAdminTestimoniRoute,
     AuthenticatedAdminTopupsRoute: AuthenticatedAdminTopupsRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,

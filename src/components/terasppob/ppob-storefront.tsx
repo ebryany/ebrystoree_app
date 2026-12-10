@@ -140,6 +140,11 @@ export function PpobStorefront({
   const items = catalogQ.data?.items ?? [];
   const serviceActive = catalogQ.data?.serviceActive ?? false;
   const resellerCtx = catalogQ.data?.reseller ?? null;
+  const storefrontConfig = (catalogQ.data as any)?.storefrontConfig as
+    | { hiddenGroups?: PpobGroupKey[]; announcement?: string }
+    | undefined;
+  const hiddenGroups = storefrontConfig?.hiddenGroups ?? [];
+  const announcement = storefrontConfig?.announcement?.trim() ?? "";
   const spec = activeGroup ? PPOB_GROUP_BY_KEY[activeGroup] : null;
   const userBalance = creditQ.data?.balance ?? 0;
   const userDisplayName =
@@ -623,6 +628,7 @@ export function PpobStorefront({
                 loading={catalogQ.isPending}
                 groupCounts={groupCounts}
                 groupDeals={groupDeals}
+                hiddenGroups={hiddenGroups}
                 onBack={goBackToHub}
                 onOpenGroup={(group) => openGroup(group)}
                 onOpenTopup={openTopup}
@@ -649,6 +655,8 @@ export function PpobStorefront({
                 balanceLoading={Boolean(user) && creditQ.isPending}
                 groupCounts={groupCounts}
                 groupDeals={groupDeals}
+                hiddenGroups={hiddenGroups}
+                announcement={announcement}
                 reseller={resellerCtx}
                 recentShortcuts={recentShortcuts}
                 recentOrders={hubHistoryQ.data?.orders ?? []}

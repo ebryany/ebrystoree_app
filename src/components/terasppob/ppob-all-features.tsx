@@ -33,6 +33,7 @@ interface PpobAllFeaturesProps {
   loading: boolean;
   groupCounts: Record<PpobGroupKey, number>;
   groupDeals: Record<PpobGroupKey, boolean>;
+  hiddenGroups?: PpobGroupKey[];
   onBack: () => void;
   onOpenGroup: (group: PpobGroupKey) => void;
   onOpenTopup: () => void;
@@ -46,6 +47,7 @@ export function PpobAllFeatures({
   loading: _loading,
   groupCounts,
   groupDeals,
+  hiddenGroups = [],
   onBack,
   onOpenGroup,
   onOpenTopup,
@@ -57,12 +59,14 @@ export function PpobAllFeatures({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const hiddenSet = new Set(hiddenGroups);
     return ALL_FEATURES.filter((item) => {
+      if (item.group && hiddenSet.has(item.group)) return false;
       if (tab !== "all" && item.section !== tab) return false;
       if (!q) return true;
       return item.label.toLowerCase().includes(q);
     });
-  }, [query, tab]);
+  }, [query, tab, hiddenGroups]);
 
   const sections: Array<{ key: "prabayar" | "tagihan" | "hiburan"; title: string }> = [
     { key: "prabayar", title: "Pulsa & Paket Data" },

@@ -10,7 +10,7 @@
  */
 import { Queue } from "bullmq";
 import { buildBullMqConnectionOptions, getRedisQueueUrl } from "./redis.server";
-import { logStructured } from "./observability.server";
+import { logStructured, scrubSensitiveString } from "./observability.server";
 
 export const JOB_QUEUES = {
   waDispatch: "ebry-wa-dispatch",
@@ -253,6 +253,81 @@ export async function getJobQueueHealthSnapshot(): Promise<{
   }
 
   return { configured: true, healthy, queues };
+}
+
+export type FailedQueueJobItem = {
+  id: string;
+  queue: JobQueueName;
+  name: string;
+  kind: string | null;
+  orderId: string | null;
+  attemptsMade: number;
+  failedReason: string;
+  timestamp: string | null;
+  finishedOn: string | null;
+};
+
+export async function listFailedQueueJobs(
+  queueName: JobQueueName,
+  limit = 12,
+): Promise<FailedQueueJobItem[]> {
+  const q = getQueue(queueName);
+  if (!q) return [];
+  const cap = Math.max(1, Math.min(limit, 30));
+  try {
+    const jobs = await Promise.race([
+      q.getFailed(0, cap - 1),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("QUEUE_LIST_TIMEOUT")), 1_200),
+      ),
+    ]);
+    return jobs.map((job) => {
+      const payload = job.data && typeof job.data === "object" ? (job.data as Record<string, unknown>) : {};
+      return {
+        id: String(job.id ?? ""),
+        queue: queueName,
+        name: String(job.name ?? "job"),
+        kind: typeof payload.kind === "string" ? payload.kind : null,
+        orderId: typeof payload.orderId === "string" ? payload.orderId : null,
+        attemptsMade: Number(job.attemptsMade ?? 0),
+        failedReason: scrubSensitiveString(String(job.failedReason ?? "Unknown failure")).slice(0, 260),
+        timestamp: typeof job.timestamp === "number" ? new Date(job.timestamp).toISOString() : null,
+        finishedOn: typeof job.finishedOn === "number" ? new Date(job.finishedOn).toISOString() : null,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function retryFailedQueueJobs(
+  queueName: JobQueueName,
+  limit = 20,
+): Promise<{ retried: number; failed: number }> {
+  const q = getQueue(queueName);
+  if (!q) return { retried: 0, failed: 0 };
+  const cap = Math.max(1, Math.min(limit, 50));
+  try {
+    const jobs = await Promise.race([
+      q.getFailed(0, cap - 1),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("QUEUE_RETRY_TIMEOUT")), 1_500),
+      ),
+    ]);
+    let retried = 0;
+    let failed = 0;
+    for (const job of jobs) {
+      try {
+        await job.retry();
+        retried += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    return { retried, failed };
+  } catch {
+    return { retried: 0, failed: 0 };
+  }
 }
 
 export async function closeAllJobQueues(): Promise<void> {
