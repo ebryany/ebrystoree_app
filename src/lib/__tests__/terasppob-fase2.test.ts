@@ -323,6 +323,7 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(hub).toContain("PpobSlidingRupiah");
       expect(hub).toContain("ppob-icon-ribbon");
       expect(hub).toContain("aria-pressed={hideBalance}");
+      expect(hub).not.toContain("disabled={empty}");
       expect(hub).not.toContain("backdrop-blur");
 
       const topup = readFileSync("src/components/terasppob/ppob-topup-sheet.tsx", "utf8");
@@ -331,10 +332,13 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(topup).toContain('closedby: "any"');
       expect(topup).toContain("createCreditTopup");
       expect(topup).toContain("listTopupMethods");
+      expect(topup).toContain("style={{ minWidth: 0 }}");
       expect(topup).not.toContain("backdrop-blur");
 
       const motionMod = readFileSync("src/components/terasppob/ppob-motion.tsx", "utf8");
       expect(motionMod).toContain("useReducedMotion");
+      expect(motionMod).toContain("overflow-y-clip");
+      expect(motionMod).toContain("invisible col-start-1 row-start-1");
       expect(motionMod).toContain('role="status"');
       expect(motionMod).toContain("\\u00A0");
 

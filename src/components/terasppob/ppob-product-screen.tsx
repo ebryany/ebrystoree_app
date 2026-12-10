@@ -213,9 +213,9 @@ export function PpobProductScreen({
     );
 
   return (
-    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-14 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-6 lg:pt-6">
+    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-14 pt-[max(0.75rem,env(safe-area-inset-top))] lg:max-w-none lg:px-0 lg:pt-0">
       {/* Bar atas persis GoPay */}
-      <div className="flex items-center justify-between gap-2 pb-3">
+      <div className="flex items-center justify-between gap-2 pb-3 lg:pb-5">
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
@@ -251,8 +251,10 @@ export function PpobProductScreen({
         </p>
       ) : null}
 
-      {/* Kartu Input Nomor Tujuan (persis GoPay Screenshot 4 & 9) */}
-      <section className="ppob-surface-panel overflow-hidden rounded-[22px]">
+      <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+        <div className="min-w-0 lg:sticky lg:top-[5.5rem] lg:col-span-5">
+          {/* Kartu Input Nomor Tujuan (persis GoPay Screenshot 4 & 9) */}
+          <section className="ppob-surface-panel overflow-hidden rounded-[22px]">
         <div className="p-3.5 sm:p-4">
           <div className="flex items-center gap-3">
             <div
@@ -460,9 +462,11 @@ export function PpobProductScreen({
           </div>
         ) : null}
       </section>
+        </div>
 
+        <div className="min-w-0 lg:col-span-7">
       {/* Filter pills (persis GoPay Screenshot 4 & 5) */}
-      <div className="mt-3.5 space-y-2">
+      <div className="mt-3.5 space-y-2 lg:mt-0">
         <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <label className={cn(chipBase, chipIdle, "relative pr-8")}>
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
@@ -577,14 +581,43 @@ export function PpobProductScreen({
             ))}
           </div>
         ) : visibleItems.length === 0 ? (
-          <div className="mt-3 rounded-[22px] border border-dashed border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)] px-5 py-10 text-center">
-            <PpobFeatureIcon kind={spec.key} className="mx-auto size-14 opacity-90" />
-            <p className="mt-3 text-sm font-semibold text-[var(--ppob-text)]">
+          <div className="ppob-surface-panel mt-3 rounded-[22px] border-dashed px-5 py-10 text-center">
+            <PpobFeatureIcon kind={spec.key} className="mx-auto size-14 opacity-95" />
+            <p className="mt-3 font-display text-sm font-bold text-[var(--ppob-text)]">
               {groupItems.length === 0
-                ? `Produk ${spec.label} belum tersedia.`
+                ? `Katalog ${spec.label} belum diaktifkan.`
                 : "Tidak ada produk yang cocok dengan filter."}
             </p>
-            {groupItems.length > 0 ? (
+            {groupItems.length === 0 ? (
+              <>
+                <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-[var(--ppob-muted)]">
+                  Admin belum mengaktifkan produk {spec.label} di katalog supplier saat ini. Pilih
+                  layanan lain yang sudah aktif di bawah ini.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {(
+                    [
+                      { key: "pulsa", label: "Pulsa" },
+                      { key: "data", label: "Paket Data" },
+                      { key: "pln", label: "Token PLN" },
+                      { key: "ewallet", label: "E-Wallet" },
+                    ] as Array<{ key: PpobGroupKey; label: string }>
+                  )
+                    .filter((item) => item.key !== spec.key)
+                    .map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => onSwitchGroup(item.key)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-3.5 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-select)]/60 hover:bg-white/10"
+                      >
+                        <PpobFeatureIcon kind={item.key} className="size-4" />
+                        {item.label}
+                      </button>
+                    ))}
+                </div>
+              </>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -596,7 +629,7 @@ export function PpobProductScreen({
               >
                 Tampilkan semua produk
               </button>
-            ) : null}
+            )}
           </div>
         ) : (
           <>
@@ -638,6 +671,8 @@ export function PpobProductScreen({
           </>
         )}
       </section>
+        </div>
+      </div>
     </div>
   );
 }

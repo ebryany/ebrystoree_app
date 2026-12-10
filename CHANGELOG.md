@@ -2,6 +2,22 @@
 
 ## Belum dirilis
 
+### Redesain Khusus Desktop TerasPPOB, Perbaikan Saldo & Radio Isi Saldo, Background Kartu Saldo Baru, serta Akses Game & Voucher
+
+- **Perbaikan Bug Mobile (`Isi Saldo` & Angka Saldo Terpotong) ([ppob-topup-sheet.tsx](src/components/terasppob/ppob-topup-sheet.tsx), [ppob-confirm-sheet.tsx](src/components/terasppob/ppob-confirm-sheet.tsx), [ppob-motion.tsx](src/components/terasppob/ppob-motion.tsx))**:
+  - Memperbaiki `<fieldset>` metode pembayaran pada `PpobTopupSheet` (dan pengaman serupa di `PpobConfirmSheet`) dengan `minWidth: 0`, `w-full max-w-full overflow-hidden`, dan `shrink-0` pada input radio sehingga kartu metode pembayaran (`QRIS Otomatis` & Transfer Manual) tidak pernah meluber keluar batas kartu di layar mobile, sekaligus menghilangkan tombol tutup `X` ganda di header fase pilih nominal.
+  - Memperbaiki pemotongan horizontal angka saldo di `PpobSlidingRupiah` (yang sebelumnya memotong angka `0` menjadi `C` akibat `h-[1.06em] overflow-hidden`) menjadi slot CSS grid `inline-grid overflow-y-clip px-[0.02em]` dengan penjaga dimensi glyph `invisible col-start-1 row-start-1` agar setiap digit tampil utuh di semua font & ukuran layar.
+- **Background Baru Kartu Saldo & Akses Klik `Top up Game` / `Voucher` ([styles.css](src/styles.css), [ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx), [ppob-all-features.tsx](src/components/terasppob/ppob-all-features.tsx), [ppob-product-screen.tsx](src/components/terasppob/ppob-product-screen.tsx))**:
+  - Mengganti background garis-garis sunburst `.ppob-hero` dengan gradien mesh gelap obsidian-emerald-sapphire dan pola titik presisi yang lebih bersih dan kontras tinggi untuk angka saldo di mobile maupun desktop.
+  - Melepas `disabled={empty}` pada tombol `Top up Game` dan `Voucher` di Beranda serta `Semua fitur` agar selalu dapat dibuka, lengkap dengan tampilan informatif saat admin belum mengaktifkan SKU kategori tersebut beserta pintasan cepat ke layanan aktif (`Pulsa`, `Paket Data`, `Token PLN`, `E-Wallet`).
+- **Redesain Khusus Dashboard Desktop TerasPPOB (`lg:`, Mobile `< lg` Dipertahankan Penuh) ([ppob-desktop-bar.tsx](src/components/terasppob/ppob-desktop-bar.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx), [ppob-product-screen.tsx](src/components/terasppob/ppob-product-screen.tsx), [ppob-all-features.tsx](src/components/terasppob/ppob-all-features.tsx), [ppob-history-view.tsx](src/components/terasppob/ppob-history-view.tsx), [ppob-order-view.tsx](src/components/terasppob/ppob-order-view.tsx))**:
+  - Memperluas tata letak desktop ke ruang kerja `1220px` 12-kolom: kolom kiri 8-kolom memuat Kartu Dompet Hero, grid bento 3x2 `Pilih layanan` berdeskripsi & indikator jumlah produk aktif, serta grid 3-kolom `Spesial buat kamu`; kolom kanan sticky 4-kolom memuat `Akses cepat operator/nomor`, `Aktivitas terakhir` (dari `listMyPpobHistory`), dan panel `Sistem Otomatis 24 Jam` (`Bantuan` & `Marketplace`).
+  - Memperbarui layar produk desktop menjadi 2-kolom (`5` kolom kiri sticky untuk input nomor tujuan & cek nama PLN + `7` kolom kanan untuk filter & grid nominal) dan layar riwayat menjadi 2-kolom (`8` kolom transaksi PPOB + `4` kolom saldo masuk).
+- **Verifikasi**:
+  - Menambahkan guard regresi di [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts) (`minWidth: 0`, `overflow-y-clip`, `invisible col-start-1 row-start-1`, dan larangan `disabled={empty}`).
+  - `tsc --noEmit --pretty false` (`0` error), `eslint --quiet` (`0` error), 3 suite Vitest (`41/41` tes lulus), Nitro `node-server` build (`BUILD=0`), serta inspeksi tangkapan layar headless Chrome di `1366x900` (desktop 12-kolom Hub & 2-kolom Pulsa) dan `390x844` (mobile Hub, `Top-Up Game` terbuka `/terasppob?kategori=games`, dan Konfirmasi Pembayaran, semua `scrollWidth === innerWidth` dan `errors=0`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` dan deploy rilis VPS `ebrystore-20261211-02` (`43.156.83.235`).
+
 ### Pemisahan Penuh Desain Sistem & Alur Mandiri TerasPPOB (Desktop Shell, Native Top Up, Riwayat, Struk QRIS/SN & Elevation Polish)
 
 - **Isolasi Shell & Desain Sistem Mandiri TerasPPOB ([page-shell.tsx](src/components/page-shell.tsx), [ppob-desktop-bar.tsx](src/components/terasppob/ppob-desktop-bar.tsx), [styles.css](src/styles.css), [ppob-motion.tsx](src/components/terasppob/ppob-motion.tsx), [__root.tsx](src/routes/__root.tsx))**:

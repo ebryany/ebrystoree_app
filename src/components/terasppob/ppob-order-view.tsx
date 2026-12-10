@@ -348,7 +348,7 @@ export function PpobOrderView({
     : "-";
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-2xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-6 lg:pb-12 lg:pt-6">
+    <div className="mx-auto w-full min-w-0 max-w-2xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:max-w-3xl lg:px-0 lg:pb-12 lg:pt-0">
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 pb-3">
         <div className="flex min-w-0 items-center gap-1">

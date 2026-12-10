@@ -19,16 +19,27 @@ export function PpobSlidingRupiah({
   className?: string;
 }) {
   const reduced = useReducedMotion();
-  const formatted = hidden ? "\u2022\u2022\u2022\u2022" : Math.max(0, Math.round(value)).toLocaleString("id-ID");
+  const formatted = hidden
+    ? "\u2022\u2022\u2022\u2022"
+    : Math.max(0, Math.round(value)).toLocaleString("id-ID");
 
-  if (reduced) {
-    return <span className={cn("tabular-nums", className)}>{formatted}</span>;
+  if (reduced || hidden) {
+    return (
+      <span
+        className={cn("inline-block whitespace-nowrap leading-[1.12] tabular-nums", className)}
+        aria-label={hidden ? "Saldo disembunyikan" : `Rp${formatted}`}
+      >
+        {formatted}
+      </span>
+    );
   }
 
   return (
-    <span className={cn("inline-flex items-baseline tabular-nums", className)} aria-label={hidden ? "Saldo disembunyikan" : `Rp${formatted}`}>
+    <span
+      className={cn("inline-flex items-baseline whitespace-nowrap leading-[1.12] tabular-nums", className)}
+      aria-label={`Rp${formatted}`}
+    >
       {formatted.split("").map((ch, idx) => {
-        const key = `${idx}-${ch}`;
         const isDigit = /^[0-9]$/.test(ch);
         if (!isDigit) {
           return (
@@ -41,16 +52,18 @@ export function PpobSlidingRupiah({
           <span
             key={`slot-${idx}`}
             aria-hidden="true"
-            className="relative inline-block h-[1.06em] overflow-hidden align-bottom"
+            className="relative inline-grid place-items-center overflow-y-clip px-[0.02em]"
           >
-            <AnimatePresence mode="popLayout" initial={false}>
+            {/* Penjaga lebar & tinggi glyph asli agar angka tidak pernah terpotong horizontal/vertikal */}
+            <span className="invisible col-start-1 row-start-1 select-none">{ch}</span>
+            <AnimatePresence initial={false}>
               <motion.span
-                key={key}
-                initial={{ y: "65%", opacity: 0 }}
+                key={`${idx}-${ch}`}
+                initial={{ y: "60%", opacity: 0 }}
                 animate={{ y: "0%", opacity: 1 }}
-                exit={{ y: "-65%", opacity: 0 }}
-                transition={{ type: "spring", stiffness: 360, damping: 30, mass: 0.7 }}
-                className="inline-block"
+                exit={{ y: "-60%", opacity: 0 }}
+                transition={{ type: "spring", stiffness: 360, damping: 32, mass: 0.7 }}
+                className="col-start-1 row-start-1 inline-block"
               >
                 {ch}
               </motion.span>

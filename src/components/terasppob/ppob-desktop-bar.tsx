@@ -40,8 +40,8 @@ export function PpobDesktopBar({
     );
 
   return (
-    <header className="sticky top-0 z-30 hidden border-b border-[var(--ppob-line)] bg-[#14171B]/95 lg:block">
-      <div className="mx-auto flex h-16 max-w-[960px] items-center justify-between gap-4 px-2">
+    <header className="sticky top-0 z-30 hidden border-b border-[var(--ppob-line)] bg-[#111418]/95 lg:block">
+      <div className="mx-auto flex h-16 max-w-[1220px] items-center justify-between gap-4 px-6">
         <div className="flex items-center gap-5">
           <button
             type="button"

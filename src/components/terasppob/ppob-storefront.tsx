@@ -22,6 +22,7 @@ import {
   getPpobCatalogForBuyer,
   getPublicPpobCatalog,
   inquirePlnCustomerForPpob,
+  listMyPpobHistory,
 } from "@/lib/terasppob.functions";
 import { PpobAllFeatures } from "./ppob-all-features";
 import { PpobBottomNav } from "./ppob-bottom-nav";
@@ -85,6 +86,7 @@ export function PpobStorefront({
   const fetchCatalog = useServerFn(getPublicPpobCatalog);
   const fetchBuyerCatalog = useServerFn(getPpobCatalogForBuyer);
   const fetchCredit = useServerFn(getMyCredit);
+  const fetchHistory = useServerFn(listMyPpobHistory);
   const runPlnInquiry = useServerFn(inquirePlnCustomerForPpob);
   const runCreateOrder = useServerFn(createPpobOrder);
 
@@ -99,6 +101,13 @@ export function PpobStorefront({
     queryFn: () => fetchCredit({}),
     enabled: Boolean(user),
     staleTime: 15_000,
+  });
+
+  const hubHistoryQ = useQuery({
+    queryKey: ["terasppob-history-preview", user?.id ?? "guest"],
+    queryFn: () => fetchHistory({ data: { limit: 4 } }),
+    enabled: Boolean(user) && !activeGroup && !activeOrderId && activeView === "hub",
+    staleTime: 20_000,
   });
 
   const [targetInput, setTargetInput] = useState("");
@@ -452,6 +461,7 @@ export function PpobStorefront({
         queryClient.invalidateQueries({ queryKey: ["my-orders"] }),
         queryClient.invalidateQueries({ queryKey: ["my-credit"] }),
         queryClient.invalidateQueries({ queryKey: ["terasppob-history"] }),
+        queryClient.invalidateQueries({ queryKey: ["terasppob-history-preview"] }),
       ]);
 
       if (res.settledWithCredit) {
@@ -493,7 +503,7 @@ export function PpobStorefront({
         onOpenTopup={openTopup}
       />
 
-      <div className="min-h-dvh w-full min-w-0 overflow-x-clip lg:mx-auto lg:my-6 lg:min-h-[78dvh] lg:max-w-[960px] lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-[var(--ppob-line-strong)] lg:bg-[var(--ppob-bg)] lg:shadow-[var(--ppob-shadow-shell)]">
+      <div className="min-h-dvh w-full min-w-0 overflow-x-clip lg:mx-auto lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1220px] lg:px-6 lg:py-6">
         {activeOrderId ? (
           <>
             <PpobSpringStage stageKey={`order:${activeOrderId}`} direction="forward">
@@ -641,10 +651,12 @@ export function PpobStorefront({
                 groupDeals={groupDeals}
                 reseller={resellerCtx}
                 recentShortcuts={recentShortcuts}
+                recentOrders={hubHistoryQ.data?.orders ?? []}
                 featuredDeals={featuredDeals}
                 onOpenGroup={openGroup}
                 onOpenAllFeatures={openAllFeatures}
                 onOpenHistory={openHistory}
+                onOpenOrder={openOrder}
                 onOpenTopup={openTopup}
                 onOpenHelp={() => setHelpOpen(true)}
               />

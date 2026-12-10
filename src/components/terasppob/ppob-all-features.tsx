@@ -43,7 +43,7 @@ interface PpobAllFeaturesProps {
  * Layar "Semua fitur" bergaya GoPay (pencarian, rekomendasi lipat, pil kategori, panel grup).
  */
 export function PpobAllFeatures({
-  loading,
+  loading: _loading,
   groupCounts,
   groupDeals,
   onBack,
@@ -71,16 +71,11 @@ export function PpobAllFeatures({
   ];
 
   const renderTile = (item: FeatureItem) => {
-    const empty = Boolean(item.group && !loading && groupCounts[item.group] === 0);
-    const hasDeal = Boolean(item.group && !empty && groupDeals[item.group]);
-    const boxCls = cn(
-      "ppob-surface-tile relative grid size-[56px] place-items-center rounded-[18px] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0",
-      empty && "opacity-45",
-    );
-    const captionCls = cn(
-      "mt-2 line-clamp-2 text-center text-[12px] font-medium leading-[1.2]",
-      empty ? "text-[var(--ppob-muted)]" : "text-[var(--ppob-text)]",
-    );
+    const hasDeal = Boolean(item.group && groupCounts[item.group] > 0 && groupDeals[item.group]);
+    const boxCls =
+      "ppob-surface-tile relative grid size-[56px] place-items-center rounded-[18px] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0";
+    const captionCls =
+      "mt-2 line-clamp-2 text-center text-[12px] font-medium leading-[1.2] text-[var(--ppob-text)]";
 
     if (item.action === "riwayat") {
       return (
@@ -116,12 +111,11 @@ export function PpobAllFeatures({
       <button
         key={item.id}
         type="button"
-        disabled={empty}
         onClick={() => {
           if (item.group) onOpenGroup(item.group);
           else if (item.action === "topup") onOpenTopup();
         }}
-        className="group flex flex-col items-center focus-visible:outline-none disabled:cursor-not-allowed"
+        className="group flex flex-col items-center focus-visible:outline-none"
       >
         <span className={boxCls}>
           <PpobFeatureIcon kind={item.icon} className="size-10" />
@@ -133,7 +127,7 @@ export function PpobAllFeatures({
   };
 
   return (
-    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-6 lg:pb-12 lg:pt-6">
+    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:max-w-none lg:px-0 lg:pb-12 lg:pt-0">
       <div className="flex items-center gap-1 pb-3">
         <button
           type="button"
@@ -222,7 +216,7 @@ export function PpobAllFeatures({
       </div>
 
       {/* Panel per kategori */}
-      <div className="mt-3.5 space-y-3.5">
+      <div className="mt-3.5 space-y-3.5 lg:grid lg:grid-cols-3 lg:gap-5 lg:space-y-0">
         {sections.map((sec) => {
           const list = filtered.filter((f) => f.section === sec.key);
           if (list.length === 0) return null;

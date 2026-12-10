@@ -288,7 +288,8 @@ export function PpobConfirmSheet({
                   {methodOpen ? (
                     <fieldset
                       id={methodListId}
-                      className="space-y-1.5 border-t border-[var(--ppob-line)] p-2"
+                      style={{ minWidth: 0 }}
+                      className="block w-full min-w-0 max-w-full space-y-1.5 border-0 border-t border-[var(--ppob-line)] p-2"
                     >
                       <legend className="sr-only">Pilih metode pembayaran</legend>
                       <label
@@ -307,7 +308,7 @@ export function PpobConfirmSheet({
                             onPaymentModeChange("credit");
                             setMethodOpen(false);
                           }}
-                          className="size-4 accent-[var(--ppob-select)]"
+                          className="size-4 shrink-0 accent-[var(--ppob-select)]"
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold">Saldo Ebrystore</span>
@@ -331,7 +332,7 @@ export function PpobConfirmSheet({
                             onPaymentModeChange("gateway");
                             setMethodOpen(false);
                           }}
-                          className="size-4 accent-[var(--ppob-select)]"
+                          className="size-4 shrink-0 accent-[var(--ppob-select)]"
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold">QRIS / Transfer</span>

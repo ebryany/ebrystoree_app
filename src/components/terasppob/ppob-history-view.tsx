@@ -122,7 +122,7 @@ export function PpobHistoryView({
   const showTopups = filter === "topup" || filter === "all";
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-6 lg:pb-10 lg:pt-6">
+    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:max-w-none lg:px-0 lg:pb-10 lg:pt-0">
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 pb-3">
         <div className="flex min-w-0 items-center gap-1">
@@ -210,10 +210,11 @@ export function PpobHistoryView({
               ))}
             </div>
           ) : (
-            <div className="mt-2 space-y-4">
+            <div className="mt-2 space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:space-y-0">
               {/* Daftar Transaksi TerasPPOB */}
               {filter !== "topup" ? (
-                visibleOrders.length > 0 ? (
+                <div className={cn("min-w-0", showTopups ? "lg:col-span-8" : "lg:col-span-12")}>
+                {visibleOrders.length > 0 ? (
                   <section aria-label="Daftar transaksi TerasPPOB" className="space-y-2.5">
                     {visibleOrders.map((item) => {
                       const status = getOrderVisualStatus(item);
@@ -334,12 +335,19 @@ export function PpobHistoryView({
                       Mulai transaksi
                     </button>
                   </section>
-                )
+                )}
+                </div>
               ) : null}
 
               {/* Riwayat Isi Saldo / Kredit Masuk */}
               {showTopups ? (
-                <section aria-labelledby="ppob-topup-history-title" className="space-y-2.5">
+                <section
+                  aria-labelledby="ppob-topup-history-title"
+                  className={cn(
+                    "min-w-0 space-y-2.5",
+                    filter === "topup" ? "lg:col-span-12" : "lg:sticky lg:top-[5.5rem] lg:col-span-4",
+                  )}
+                >
                   <div className="flex items-center justify-between px-1">
                     <h2
                       id="ppob-topup-history-title"
@@ -390,7 +398,7 @@ export function PpobHistoryView({
               ) : null}
 
               {/* Pintu ke riwayat marketplace lengkap */}
-              <div className="pt-1 text-center">
+              <div className="pt-1 text-center lg:col-span-12">
                 <Link
                   to="/dashboard/pesanan"
                   search={{ filter: "all" } as never}

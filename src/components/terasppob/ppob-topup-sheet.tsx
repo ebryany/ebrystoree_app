@@ -548,15 +548,17 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            disabled={creating || uploadingProof}
-            aria-label="Tutup dialog"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] transition-colors hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
+          {qris || manual ? (
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              disabled={creating || uploadingProof}
+              aria-label="Tutup dialog"
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] transition-colors hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          ) : null}
         </header>
 
         {/* Scrollable Content */}
@@ -955,7 +957,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
               </section>
 
               {/* Blok Pilih Metode */}
-              <section className="ppob-surface-panel rounded-[22px] p-4">
+              <section className="ppob-surface-panel min-w-0 overflow-hidden rounded-[22px] p-4">
                 <h2 className="font-display text-sm font-bold text-[var(--ppob-text)]">
                   Metode pembayaran
                 </h2>
@@ -985,7 +987,10 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                     Belum ada metode isi saldo yang aktif saat ini.
                   </p>
                 ) : (
-                  <fieldset className="mt-3 space-y-2">
+                  <fieldset
+                    style={{ minWidth: 0 }}
+                    className="mt-3 block w-full min-w-0 max-w-full space-y-2 border-0 p-0"
+                  >
                     <legend className="sr-only">Pilih metode isi saldo</legend>
                     {methodOptions.map((opt) => {
                       const checked = methodId === opt.id;
@@ -993,7 +998,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                         <label
                           key={opt.id}
                           className={cn(
-                            "flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2.5 transition-colors",
+                            "flex min-h-14 w-full min-w-0 max-w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl border px-3 py-2.5 transition-colors",
                             checked
                               ? "border-[var(--ppob-select)] bg-[var(--ppob-green-tint)]"
                               : "border-[var(--ppob-line)] bg-[var(--ppob-field)] hover:border-[var(--ppob-line-strong)]",
@@ -1005,7 +1010,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                             value={opt.id}
                             checked={checked}
                             onChange={() => setMethodId(opt.id)}
-                            className="size-4 accent-[var(--ppob-select)]"
+                            className="size-4 shrink-0 accent-[var(--ppob-select)]"
                           />
                           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--ppob-card)] text-[#38BDF8]">
                             {opt.kind === "qris" ? (
@@ -1014,7 +1019,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                               <Building2 className="size-4" aria-hidden="true" />
                             )}
                           </span>
-                          <span className="min-w-0 flex-1">
+                          <span className="min-w-0 flex-1 overflow-hidden">
                             <span className="block truncate text-sm font-bold text-[var(--ppob-text)]">
                               {opt.name}
                             </span>
