@@ -285,3 +285,106 @@ export function validatePpobCustomerNo(
   }
   return { ok: true, normalized };
 }
+
+export interface ParsedPpobDenomination {
+  headline: string;
+  subtitle: string;
+  faceValueIdr: number | null;
+}
+
+/**
+ * Ekstrak nominal utama dari nama SKU (mis. "Telkomsel 10.000" -> headline "10.000", faceValueIdr 10000)
+ * agar kartu pilihan cepat dipindai tanpa mengulang nama operator berkali-kali.
+ */
+export function parsePpobDenomination(
+  displayName: string,
+  brand: string,
+  category: string,
+  type = "",
+): ParsedPpobDenomination {
+  const cleanName = displayName.trim();
+  const group = resolvePpobGroup(category, brand);
+
+  if (group === "pulsa" || group === "pln") {
+    const numMatch = /\b([1-9][0-9]{0,2}(?:\.[0-9]{3})+|[1-9][0-9]{3,6})\b/.exec(cleanName);
+    if (numMatch) {
+      const numericVal = Number.parseInt(numMatch[1].replace(/\./g, ""), 10);
+      if (Number.isFinite(numericVal) && numericVal >= 1000 && numericVal <= 10_000_000) {
+        const formatted = numericVal.toLocaleString("id-ID");
+        const cleanSub =
+          group === "pln"
+            ? "Token Listrik Prabayar"
+            : type && type.toLowerCase() !== "umum"
+              ? `Pulsa ${type}`
+              : "Pulsa Reguler";
+        return {
+          headline: formatted,
+          subtitle: cleanSub,
+          faceValueIdr: numericVal,
+        };
+      }
+    }
+  }
+
+  // Untuk Data / E-Wallet / Game: hapus duplikasi awalan brand bila sudah tampil di micro-label
+  const escapedBrand = brand.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const stripped = escapedBrand
+    ? cleanName.replace(new RegExp(`^${escapedBrand}\\s+`, "i"), "").trim()
+    : cleanName;
+
+  return {
+    headline: stripped || cleanName,
+    subtitle: type && type.toLowerCase() !== "umum" ? type : category,
+    faceValueIdr: null,
+  };
+}
+
+/** Format nomor tujuan agar mudah dicek ulang di ringkasan tiket (mis. 0812-3456-7890). */
+export function formatPpobTargetPreview(group: PpobGroupKey, normalized: string): string {
+  const clean = normalized.trim();
+  if (!clean) return "";
+  if (group === "pulsa" || group === "data" || group === "ewallet") {
+    if (/^[0-9]{9,14}$/.test(clean)) {
+      return clean.replace(/^(\d{4})(\d{4})(\d+)$/, "$1-$2-$3");
+    }
+  }
+  if (group === "pln" && /^[0-9]{11,13}$/.test(clean)) {
+    return clean.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
+  }
+  return clean;
+}
+
+export const PPOB_RECENT_SESSION_PREFIX = "ebrystore.checkout.terasppob.recent.v1";
+
+export function readRecentPpobTargets(userId: string, group: PpobGroupKey): string[] {
+  if (typeof window === "undefined" || !userId) return [];
+  try {
+    const raw = window.sessionStorage.getItem(`${PPOB_RECENT_SESSION_PREFIX}:${userId}:${group}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((v): v is string => typeof v === "string" && v.trim().length >= 5 && v.length <= 64)
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentPpobTarget(userId: string, group: PpobGroupKey, target: string): string[] {
+  if (typeof window === "undefined" || !userId) return [];
+  const clean = target.trim();
+  if (!clean) return readRecentPpobTargets(userId, group);
+  const existing = readRecentPpobTargets(userId, group).filter((item) => item !== clean);
+  const next = [clean, ...existing].slice(0, 4);
+  try {
+    window.sessionStorage.setItem(
+      `${PPOB_RECENT_SESSION_PREFIX}:${userId}:${group}`,
+      JSON.stringify(next),
+    );
+  } catch {
+    // Abaikan bila quota sessionStorage penuh
+  }
+  return next;
+}
+

@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Modernisasi UI/UX Etalase `/terasppob` (Hero Ink-Teal, Choice Cards Nominal & Tiket Pratinjau Pembayaran)
+
+- **Ekstraksi Nominal, Format Nomor & Riwayat Per-Akun ([terasppob.ts](src/lib/terasppob.ts))**:
+  - Menambahkan `parsePpobDenomination` (mengekstrak angka nominal utama seperti `10.000`/`50.000`, sublabel tipe, dan `faceValueIdr` untuk perhitungan badge penghematan nyata `Hemat RpX` hanya saat `selling_price_idr < faceValueIdr`), `formatPpobTargetPreview` (`0812-3456-7890` / `5300 0000 0001`), serta `readRecentPpobTargets` / `saveRecentPpobTarget` yang diisolasi per `user.id` di `sessionStorage` di bawah prefix `ebrystore.checkout.terasppob.recent.v1` agar otomatis dibersihkan saat logout (`clearUserBrowserStorage`).
+- **Arsitektur Komponen Modular `/terasppob` ([ppob-hero-strip.tsx](src/components/terasppob/ppob-hero-strip.tsx), [ppob-target-card.tsx](src/components/terasppob/ppob-target-card.tsx), [ppob-nominal-grid.tsx](src/components/terasppob/ppob-nominal-grid.tsx), [ppob-checkout-ticket.tsx](src/components/terasppob/ppob-checkout-ticket.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx))**:
+  - **Hero & Category Dock**: Banner Ink-Teal (`bg-primary`) dengan status sistem live, 3 indikator manfaat faktual, kartu live **Saldo Ebrystore** + CTA `Isi Saldo` (atau tombol `Masuk`), serta tablist kategori layanan single-row scrollable (`role="tablist"`, `border-b-2` non-warna, navigasi keyboard Arrow/Home/End).
+  - **Kartu Nomor Tujuan Spotlight**: Input monospace tinggi `52px` (`inputMode="tel"|"numeric"`, `autoCorrect="off"`, `spellCheck={false}`), tombol inline **Tempel** & **Hapus (`40px`)**, petunjuk format di atas input, deteksi operator otomatis, cek pelanggan PLN, dan chip **Terakhir**.
+  - **Grid Choice Cards Nominal**: `<fieldset>` + `<label>` membungkus native `<input type="radio" className="sr-only" />` dengan `has-[:checked]:border-primary`, ketebalan `border-2` tetap (0 layout shift), ikon centang ruang-tetap, pencarian `<search>`, filter brand/tipe, dan pengurutan (`Termurah`/`Terbesar`/`Urutan Toko`).
+  - **Tiket Ringkasan & Mobile Dock**: Kartu tiket sticky bergaya perforasi `OrderReceiptTicket`, pemilih metode bayar radio (**Saldo Instan** dengan deteksi kekurangan saldo vs **QRIS / Transfer**), tombol CTA dengan nominal Rupiah tepat, serta floating bottom dock mobile (`pb-safe`) ber-drawer expandable (`aria-expanded`).
+- **Verifikasi**:
+  - Memperbarui [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts) (`10/10` lulus, mencakup `parsePpobDenomination`, `formatPpobTargetPreview`, prefix pembersihan logout, anti-slop, dark-mode guard `text-warning-foreground`, dan kontrak Choice Card ARIA di seluruh 7 file UI TerasPPOB).
+  - `eslint --quiet` (0 error), `tsc --noEmit --pretty false` (0 error), 6/6 suite Vitest termasuk seluruh Protected Baseline 1 & 2 (`61/61` tes lulus), dan build produksi Nitro `node-server` (`npm run build` exit code 0, `.output/nitro.json` terbentuk).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` dan deploy rilis VPS `ebrystore-20261210-11` (tanpa migrasi SQL).
+
 ### TerasPPOB Fase 2 (`/terasppob` Etalase Pembeli, Auto-Dispatch Digiflazz & SN di Struk Digital/PDF/WA)
 
 - **Migrasi SQL Katalog Publik, Checkout Atomik, Dispatch & Penyelesaian SN ([20261210160000_digiflazz_terasppob_storefront_checkout.sql](supabase/migrations/20261210160000_digiflazz_terasppob_storefront_checkout.sql))**:

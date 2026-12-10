@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   detectIndonesianCarrier,
+  formatPpobTargetPreview,
   matchesDetectedCarrier,
   normalizePpobTargetInput,
+  parsePpobDenomination,
+  PPOB_RECENT_SESSION_PREFIX,
   resolvePpobGroup,
   validatePpobCustomerNo,
 } from "@/lib/terasppob";
@@ -100,6 +103,35 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       });
       expect(validatePpobCustomerNo("pln", "12345").ok).toBe(false);
     });
+
+    it("parses denomination headlines, formats target previews, and scopes recent storage under logout-cleared prefix", () => {
+      expect(parsePpobDenomination("Telkomsel 10.000", "TELKOMSEL", "Pulsa", "Umum")).toEqual({
+        headline: "10.000",
+        subtitle: "Pulsa Reguler",
+        faceValueIdr: 10000,
+      });
+      expect(parsePpobDenomination("Telkomsel 50000", "TELKOMSEL", "Pulsa", "Transfer")).toEqual({
+        headline: "50.000",
+        subtitle: "Pulsa Transfer",
+        faceValueIdr: 50000,
+      });
+      expect(parsePpobDenomination("Token PLN 20.000", "PLN", "PLN", "Umum")).toEqual({
+        headline: "20.000",
+        subtitle: "Token Listrik Prabayar",
+        faceValueIdr: 20000,
+      });
+      expect(parsePpobDenomination("GoPay 25.000", "GoPay", "E-Money", "Umum")).toEqual({
+        headline: "25.000",
+        subtitle: "E-Money",
+        faceValueIdr: null,
+      });
+
+      expect(formatPpobTargetPreview("pulsa", "081234567890")).toBe("0812-3456-7890");
+      expect(formatPpobTargetPreview("pln", "530000000001")).toBe("5300 0000 0001");
+      expect(formatPpobTargetPreview("games", "123456789")).toBe("123456789");
+
+      expect(PPOB_RECENT_SESSION_PREFIX.startsWith("ebrystore.checkout.")).toBe(true);
+    });
   });
 
   describe("WhatsApp Receipt Image SN Rendering & Settlement Hook Order", () => {
@@ -141,10 +173,14 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
   });
 
   describe("Storefront & Receipt UI Anti-Slop & Accessibility Contracts", () => {
-    it("maintains zero em-dash, zero Sparkles, zero off-palette classes, and accessible ARIA patterns", () => {
+    it("maintains zero em-dash, zero Sparkles, zero off-palette classes, dark-mode warning guard, and accessible ARIA/Choice-Card patterns", () => {
       const files = [
         "src/routes/terasppob.tsx",
         "src/components/terasppob/ppob-storefront.tsx",
+        "src/components/terasppob/ppob-hero-strip.tsx",
+        "src/components/terasppob/ppob-target-card.tsx",
+        "src/components/terasppob/ppob-nominal-grid.tsx",
+        "src/components/terasppob/ppob-checkout-ticket.tsx",
         "src/components/ebry/ppob-receipt-slot.tsx",
       ];
       for (const filePath of files) {
@@ -154,13 +190,33 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
         expect(src, `${filePath} contains off-palette color`).not.toMatch(
           /\b(?:bg|text|border|fill)-(?:amber|emerald|sky|slate|zinc|neutral|red)-[0-9]+\b/,
         );
+        for (const line of src.split("\n")) {
+          if (line.includes("text-warning-foreground")) {
+            expect(
+              line.includes("dark:text-warning") || line.includes("bg-warning "),
+              `${filePath} missing dark-mode guard for text-warning-foreground: ${line.trim()}`,
+            ).toBe(true);
+          }
+        }
       }
 
-      const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
-      expect(storefront).toContain('role="tablist"');
-      expect(storefront).toContain('role="radiogroup"');
-      expect(storefront).toContain("aria-describedby={describedByIds}");
-      expect(storefront).toContain("aria-invalid=");
+      const hero = readFileSync("src/components/terasppob/ppob-hero-strip.tsx", "utf8");
+      expect(hero).toContain('role="tablist"');
+      expect(hero).toContain('role="tab"');
+      expect(hero).toContain("aria-selected=");
+
+      const targetCard = readFileSync("src/components/terasppob/ppob-target-card.tsx", "utf8");
+      expect(targetCard).toContain("aria-describedby={describedByIds}");
+      expect(targetCard).toContain("aria-invalid=");
+
+      const nominalGrid = readFileSync("src/components/terasppob/ppob-nominal-grid.tsx", "utf8");
+      expect(nominalGrid).toContain("<fieldset");
+      expect(nominalGrid).toContain('type="radio"');
+      expect(nominalGrid).toContain("has-[:checked]:border-primary");
+
+      const ticket = readFileSync("src/components/terasppob/ppob-checkout-ticket.tsx", "utf8");
+      expect(ticket).toContain('type="radio"');
+      expect(ticket).toContain("aria-expanded=");
 
       const slot = readFileSync("src/components/ebry/ppob-receipt-slot.tsx", "utf8");
       expect(slot).toContain('role="status"');
