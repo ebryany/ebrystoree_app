@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Bot WhatsApp Menu Interaktif Persisten (Mode Default `menu_only` 0 Token, Menu 1-6, Foto, BELI QRIS, & Self-Cancel Anti-IDOR)
+
+- **Migrasi SQL Bot Menu & Pembatalan Order Tamu ([20261210120000_wa_commerce_menu_bot.sql](supabase/migrations/20261210120000_wa_commerce_menu_bot.sql))**:
+  - Menambahkan kolom `bot_mode` (default `'menu_only'`, pilihan `'menu_only' | 'hybrid' | 'ai_only'`) dan `menu_welcome_text` ke `wa_private.commerce_config`, serta kolom `menu_state_json jsonb` ke `public.wa_cs_sessions` agar navigasi menu konsisten lintas worker `ebrystore` (3000) dan `ebrystore-worker2` (3001).
+  - Menambahkan RPC `public.wa_set_commerce_bot_mode` (`service_role` only, `settings.manage`) dan `public.cancel_wa_guest_unpaid_order` (`service_role` only, verifikasi kepemilikan `wa_cs_orders.phone_digits` anti-IDOR, lock `FOR UPDATE`, hanya boleh membatalkan pesanan berstatus `awaiting_payment`, menutup `payments`/`invoices` terkait, mencatat `order_status_histories` & `audit_logs`).
+- **Mesin Bot Menu Interaktif 0-Token & Integrasi Runtime ([wa-commerce-menu.server.ts](src/lib/wa-commerce-menu.server.ts), [wa-commerce-checkout.server.ts](src/lib/wa-commerce-checkout.server.ts), [wa-commerce-copy.ts](src/lib/wa-commerce-copy.ts), [wa-commerce-agent.server.ts](src/lib/wa-commerce-agent.server.ts))**:
+  - Menyediakan Menu Utama 1-6: `1` Produk Digital (bernomor + paginasi `L`/`B` + status stok live termasuk supplier), `2` Jasa & Layanan (foto/album contoh + link rekber), `3` Cek & Batalkan Pesanan Saya (`CEK` / `BATAL` tanpa mengunci sesi ke `human_handover`), `4` Stok Ready & Promo Hari Ini, `5` Cara Order, Rekber & Garansi + artikel bantuan, dan `6` Hubungi Admin Manusia.
+  - Hemat kuota kirim OpenWA (1 pesan per aksi: 1 foto ber-caption lengkap dengan opsi `BELI` / angka varian atau 1 QRIS PNG ber-caption lengkap), debounce cepat 700 ms untuk perintah menu, pencarian katalog otomatis untuk teks bebas di mode `menu_only` (`CARI <kata>` atau langsung ketik nama produk), serta escape hatch `MENU`/`0` untuk bangun dari `human_handover`.
+- **Kontrol Mode Bot & Simulator Interaktif di `/admin/settings/whatsapp` ([wa-commerce-admin.functions.ts](src/lib/wa-commerce-admin.functions.ts), [WaCommerceTab.tsx](src/components/admin/whatsapp/WaCommerceTab.tsx), [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts))**:
+  - Menambahkan pemilih Mode Bot (`Full Menu Bot` / `Hybrid` / `AI 9Router Penuh`), pengaturan **Teks Sapaan Menu Utama**, serta simulator dry-run stateful (dengan tombol **Reset State Menu**) tanpa memakan kuota OpenWA, tetap menjaga 100% invarian Baseline 2.
+- **Verifikasi**:
+  - `eslint --quiet` (0 error), `tsc --noEmit` (0 error), 6/6 suite Vitest regresi termasuk Protected Baseline 1 & 2 (`61/61` tes lulus, [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts) `13/13`), `SECRET_HITS=0`, `EM_DASH_HITS=0`, dan build produksi Nitro `node-server` (`npm run build` exit code 0, `.output/server/index.mjs` terbentuk).
+  - **Status rilis**: Siap diterapkan migrasi `20261210120000`, commit/push, dan deploy rilis VPS `ebrystore-20261210-06` menunggu persetujuan pemilik.
+
 ### Upgrade Otak AI 9Router WA Commerce (Perbaikan Cutoff Loop 3-Hop, Konteks Sesi Aktif, Tool FAQ, Pemilih Model 9Router & Simulator)
 
 - **Migrasi SQL Additive Model 9Router WA CS ([20261210110000_wa_commerce_ai_model.sql](supabase/migrations/20261210110000_wa_commerce_ai_model.sql))**:

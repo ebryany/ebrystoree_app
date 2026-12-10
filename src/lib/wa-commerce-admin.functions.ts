@@ -295,6 +295,8 @@ const saveCommerceConfigSchema = z
         "Format ID model 9Router tidak valid.",
       )
       .optional(),
+    bot_mode: z.enum(["menu_only", "hybrid", "ai_only"]).optional(),
+    menu_welcome_text: z.string().max(800).optional(),
     social_receipt_enabled: z.boolean().optional(),
     social_receipt_mode: z.enum(["auto_story", "approval_queue"]).optional(),
     social_receipt_format: z.enum(["story_9_16", "feed_4_5"]).optional(),
@@ -371,10 +373,28 @@ export const saveWaCommerceConfig = createServerFn({ method: "POST" })
       }
     }
 
+    if (data.bot_mode !== undefined || data.menu_welcome_text !== undefined) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: botSaved, error: botErr } = await (supabaseAdmin as any).rpc(
+        "wa_set_commerce_bot_mode",
+        {
+          _actor_id: ctx.userId,
+          _bot_mode: data.bot_mode ?? finalConfig.bot_mode ?? "menu_only",
+          _menu_welcome_text: data.menu_welcome_text ?? null,
+        },
+      );
+      if (!botErr && botSaved) {
+        finalConfig = botSaved as WaCommerceConfigDTO;
+      } else if (botErr && !isMissingSchema(botErr)) {
+        return { ok: false as const, error: "Gagal menyimpan mode Bot Menu WhatsApp." };
+      }
+    }
+
     await writeAdminAudit(ctx.userId, "wa_commerce.config.update", "wa_commerce_config", {
       enabled: data.enabled,
       cs_session_name: data.cs_session_name,
       ai_model: data.ai_model,
+      bot_mode: data.bot_mode,
       social_receipt_enabled: data.social_receipt_enabled,
       social_receipt_mode: data.social_receipt_mode,
     });
@@ -759,10 +779,12 @@ const testAiReplySchema = z
         "Format ID model 9Router tidak valid.",
       )
       .optional(),
+    botModeOverride: z.enum(["menu_only", "hybrid", "ai_only"]).optional(),
+    menuState: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
-/** Uji balasan AI 9Router WA Commerce secara dry-run (tanpa mengirim WA / tanpa kuota OpenWA). */
+/** Uji balasan Bot Menu / AI 9Router WA Commerce secara dry-run (tanpa mengirim WA / tanpa kuota OpenWA). */
 export const testWaCommerceAiReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => testAiReplySchema.parse(data))
@@ -776,6 +798,8 @@ export const testWaCommerceAiReply = createServerFn({ method: "POST" })
     const res = await simulateWaCommerceReply({
       message: data.message,
       modelOverride: data.modelOverride === undefined ? undefined : data.modelOverride || null,
+      botModeOverride: data.botModeOverride,
+      menuState: data.menuState as Parameters<typeof simulateWaCommerceReply>[0]["menuState"],
     });
     return res;
   });

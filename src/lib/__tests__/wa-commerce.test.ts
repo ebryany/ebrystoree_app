@@ -23,6 +23,12 @@ import {
   renderQrisToWaPngBase64,
 } from "../wa-commerce-media.server";
 import { renderSocialReceiptCardJpeg } from "../wa-social-receipt.server";
+import {
+  formatWaMainMenu,
+  isExplicitMenuWakeCommand,
+  isQuickMenuCommand,
+  parseWaMenuState,
+} from "../wa-commerce-menu.server";
 
 describe("WA Commerce - OpenWA Webhook HMAC & Anti-Ban Filters", () => {
   it("memverifikasi X-OpenWA-Signature secara fail-closed", () => {
@@ -188,6 +194,39 @@ describe("WA Commerce - Kontrak SQL & Invarian Anti-Slop UI Baseline 2", () => {
     expect(modelSql).toContain("CREATE OR REPLACE FUNCTION public.wa_set_commerce_ai_model");
     expect(modelSql).toContain("REVOKE ALL ON FUNCTION public.wa_set_commerce_ai_model");
     expect(modelSql).toContain("settings.manage");
+
+    const menuSql = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261210120000_wa_commerce_menu_bot.sql"),
+      "utf8",
+    );
+    expect(menuSql).toContain("bot_mode text NOT NULL DEFAULT 'menu_only'");
+    expect(menuSql).toContain("menu_state_json jsonb NOT NULL DEFAULT '{}'::jsonb");
+    expect(menuSql).toContain("CREATE OR REPLACE FUNCTION public.cancel_wa_guest_unpaid_order");
+    expect(menuSql).toContain("status <> 'awaiting_payment'");
+    expect(menuSql).toContain("REVOKE ALL ON FUNCTION public.cancel_wa_guest_unpaid_order");
+  });
+
+  it("helper Bot Menu Interaktif memformat menu 1-6, mendeteksi perintah cepat & wake MENU/0", () => {
+    const mainMenu = formatWaMainMenu("");
+    expect(mainMenu).toContain("1. Produk Digital");
+    expect(mainMenu).toContain("2. Jasa & Layanan");
+    expect(mainMenu).toContain("3. Cek & Batalkan Pesanan Saya");
+    expect(mainMenu).toContain("4. Stok Ready & Promo Hari Ini");
+    expect(mainMenu).toContain("5. Cara Order, Rekber & Garansi");
+    expect(mainMenu).toContain("6. Hubungi Admin Manusia");
+
+    expect(isQuickMenuCommand("1")).toBe(true);
+    expect(isQuickMenuCommand("BELI 2")).toBe(true);
+    expect(isQuickMenuCommand("BATAL")).toBe(true);
+    expect(isQuickMenuCommand("CARI canva")).toBe(true);
+    expect(isQuickMenuCommand("halo boleh tanya rekomendasi")).toBe(false);
+
+    expect(isExplicitMenuWakeCommand("0")).toBe(true);
+    expect(isExplicitMenuWakeCommand("menu")).toBe(true);
+    expect(isExplicitMenuWakeCommand("halo")).toBe(false);
+
+    expect(parseWaMenuState({ screen: "invalid_screen" }).screen).toBe("main");
+    expect(parseWaMenuState({ screen: "product_detail", activeProductId: "abc" }).screen).toBe("product_detail");
   });
 
   it("prompt 9Router menyuntikkan konteks sesi aktif agar checkout tidak kirim foto berulang", () => {

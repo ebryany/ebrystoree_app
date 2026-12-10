@@ -48,8 +48,16 @@ import {
   formatWaProductPreviewCaption,
   formatWaQrisCaption,
   sanitizeAndDeSlopWaReply,
+  type WaBotMode,
   type WaCommerceConfigDTO,
 } from "./wa-commerce-copy";
+import {
+  handleWaMenuTurn,
+  isExplicitMenuWakeCommand,
+  isQuickMenuCommand,
+  parseWaMenuState,
+  type WaMenuState,
+} from "./wa-commerce-menu.server";
 import {
   loadCatalogImageAsWaJpegBase64,
   loadServiceMediaAsWaJpegBase64,
@@ -325,10 +333,11 @@ export async function handleOpenWaWebhookEvent(params: {
     }
   }
   if (sessionRow.mode === "human_handover") {
-    if (!mutedUntilMs || mutedUntilMs > nowMs) {
+    const wantsMenuWake = isExplicitMenuWakeCommand(inboundText);
+    if (!wantsMenuWake && (!mutedUntilMs || mutedUntilMs > nowMs)) {
       return { handled: true, action: "session_human_handover" };
     }
-    // Masa jeda human handover habis -> kembalikan ke ai_active
+    // Masa jeda habis atau pembeli mengetik MENU/0 -> aktifkan kembali bot menu/AI
     await sb
       .from("wa_cs_sessions")
       .update({ mode: "ai_active", muted_until: null, escalation_reason: null })
@@ -367,21 +376,27 @@ export async function handleOpenWaWebhookEvent(params: {
     return { handled: false, action: "missing_openwa_session_id" };
   }
 
-  // Message Coalescing (Debounce 4 detik agar chat beruntun digabung jadi 1 balasan natural)
+  // Message Coalescing: respons cepat 700ms untuk perintah menu/mode menu_only,
+  // atau debounce normal (default 4 detik) untuk chat percakapan AI beruntun.
+  const effectiveDebounceMs =
+    cfg.bot_mode === "menu_only" || isQuickMenuCommand(inboundText)
+      ? Math.min(cfg.debounce_ms, 700)
+      : cfg.debounce_ms;
+
   const existingBurst = pendingBursts.get(chatId);
   if (existingBurst) {
     clearTimeout(existingBurst.timer);
     existingBurst.messages.push({ text: inboundText, messageId: waMessageId });
     existingBurst.timer = setTimeout(() => {
       void flushPendingBurst(chatId, cfg);
-    }, cfg.debounce_ms);
+    }, effectiveDebounceMs);
     return { handled: true, action: "coalesced_into_burst" };
   }
 
   const burst: PendingBurst = {
     timer: setTimeout(() => {
       void flushPendingBurst(chatId, cfg);
-    }, cfg.debounce_ms),
+    }, effectiveDebounceMs),
     messages: [{ text: inboundText, messageId: waMessageId }],
     sessionId: String(sessionRow.id),
     openWaSessionId: targetSessionId,
@@ -720,6 +735,60 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
     return;
   }
 
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb = supabaseAdmin as any;
+
+  // 1. Jalankan mesin Bot Menu Interaktif terlebih dahulu (0 token AI, instan & multi-worker safe).
+  // Pada mode `menu_only`, seluruh alur navigasi/pencarian/foto/QRIS/batal selesai di sini.
+  const { data: sessMenuRow } = await sb
+    .from("wa_cs_sessions")
+    .select("menu_state_json, hourly_reply_count, hourly_window_start")
+    .eq("id", burst.sessionId)
+    .maybeSingle();
+
+  const currentMenuState = parseWaMenuState(sessMenuRow?.menu_state_json);
+  const menuOutcome = await handleWaMenuTurn({
+    sessionId: burst.sessionId,
+    openWaSessionId: burst.openWaSessionId,
+    chatId: burst.chatId,
+    phoneDigits: burst.phoneDigits,
+    pushName: burst.pushName,
+    inboundText: combinedBuyerText,
+    cfg,
+    currentState: currentMenuState,
+    dryRun: false,
+  });
+
+  if (menuOutcome.handled) {
+    const winMs = Date.parse(String(sessMenuRow?.hourly_window_start ?? ""));
+    const sameWin = Number.isFinite(winMs) && Date.now() - winMs < 3600_000;
+    await Promise.all([
+      sb
+        .from("wa_cs_sessions")
+        .update({
+          menu_state_json: menuOutcome.nextState,
+          ...(menuOutcome.nextState.activeProductId
+            ? { active_product_id: menuOutcome.nextState.activeProductId }
+            : {}),
+          hourly_reply_count: sameWin ? Number(sessMenuRow?.hourly_reply_count ?? 0) + 1 : 1,
+          ...(sameWin ? {} : { hourly_window_start: new Date().toISOString() }),
+        })
+        .eq("id", burst.sessionId),
+      logOutgoingWaMessage({
+        sessionId: burst.sessionId,
+        waMessageId: menuOutcome.waMessageId,
+        messageType: menuOutcome.messageType,
+        body: menuOutcome.replyText,
+        tools: [menuOutcome.actionTag],
+        tokens: 0,
+        costMicrousd: 0,
+      }),
+    ]);
+    return;
+  }
+
+  // 2. Fallback ke 9Router AI (khusus mode `hybrid` pertanyaan bebas atau `ai_only`)
   const snap = await loadAiSystemSnapshot();
   if (snap.killSwitch || !snap.apiKey) {
     console.warn("[wa-commerce-agent] dilewati: AI killSwitch aktif atau API key kosong.");
@@ -730,10 +799,6 @@ async function executeWaCommerceTurn(burst: PendingBurst, cfg: WaCommerceConfigD
     console.warn("[wa-commerce-agent] dilewati: baseUrl AI tidak lolos verifikasi keamanan.");
     return;
   }
-
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb = supabaseAdmin as any;
 
   // Muat 10 pesan terakhir sesi untuk konteks natural lintas pesan
   const { data: recentRows } = await sb
@@ -1238,6 +1303,8 @@ async function runWaScopedTool(
 export async function simulateWaCommerceReply(input: {
   message: string;
   modelOverride?: string | null;
+  botModeOverride?: WaBotMode;
+  menuState?: WaMenuState;
 }): Promise<
   | {
       ok: true;
@@ -1245,6 +1312,7 @@ export async function simulateWaCommerceReply(input: {
       modelUsed: string;
       toolsUsed: string[];
       durationMs: number;
+      nextMenuState?: WaMenuState;
     }
   | { ok: false; error: string }
 > {
@@ -1263,7 +1331,36 @@ export async function simulateWaCommerceReply(input: {
     };
   }
 
-  const [cfg, snap] = await Promise.all([loadWaCommerceConfig(), loadAiSystemSnapshot()]);
+  const baseCfg = await loadWaCommerceConfig();
+  const cfg: WaCommerceConfigDTO = {
+    ...baseCfg,
+    ...(input.botModeOverride ? { bot_mode: input.botModeOverride } : {}),
+  };
+
+  // Uji alur Bot Menu Interaktif terlebih dahulu (0 token AI, instan)
+  const menuOutcome = await handleWaMenuTurn({
+    sessionId: "00000000-0000-0000-0000-000000000000",
+    openWaSessionId: cfg.cs_session_id ?? "dry-run",
+    chatId: "628000000000@c.us",
+    phoneDigits: "628000000000",
+    pushName: "Simulasi Admin",
+    inboundText: buyerText,
+    cfg,
+    currentState: parseWaMenuState(input.menuState),
+    dryRun: true,
+  });
+  if (menuOutcome.handled) {
+    return {
+      ok: true,
+      reply: menuOutcome.replyText,
+      modelUsed: "menu-bot (0 token)",
+      toolsUsed: [menuOutcome.actionTag],
+      durationMs: Date.now() - startedAt,
+      nextMenuState: menuOutcome.nextState,
+    };
+  }
+
+  const snap = await loadAiSystemSnapshot();
   if (snap.killSwitch) {
     return { ok: false, error: "AI System sedang dalam mode kill-switch." };
   }

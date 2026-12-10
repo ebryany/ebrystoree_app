@@ -4,6 +4,7 @@
  */
 
 export type WaCsSessionMode = "ai_active" | "human_handover" | "muted" | "blocked_loop";
+export type WaBotMode = "menu_only" | "hybrid" | "ai_only";
 export type WaSocialReceiptMode = "auto_story" | "approval_queue";
 export type WaSocialReceiptFormat = "story_9_16" | "feed_4_5";
 export type WaSocialReceiptStatus =
@@ -29,6 +30,8 @@ export type WaCommerceConfigDTO = {
   max_replies_per_hour: number;
   brand_notes: string;
   ai_model: string | null;
+  bot_mode: WaBotMode;
+  menu_welcome_text: string;
   social_receipt_enabled: boolean;
   social_receipt_mode: WaSocialReceiptMode;
   social_receipt_format: WaSocialReceiptFormat;
@@ -55,6 +58,8 @@ export const DEFAULT_WA_COMMERCE_CONFIG: WaCommerceConfigDTO = {
   max_replies_per_hour: 20,
   brand_notes: "",
   ai_model: null,
+  bot_mode: "menu_only",
+  menu_welcome_text: "",
   social_receipt_enabled: false,
   social_receipt_mode: "auto_story",
   social_receipt_format: "story_9_16",

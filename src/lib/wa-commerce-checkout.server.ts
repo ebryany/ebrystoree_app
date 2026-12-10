@@ -38,6 +38,11 @@ export async function loadWaCommerceConfig(): Promise<WaCommerceConfigDTO> {
       allow_wa_digital_checkout: row.allow_wa_digital_checkout ?? true,
       allow_wa_service_guidance: row.allow_wa_service_guidance ?? true,
       ai_model: typeof row.ai_model === "string" && row.ai_model.trim() ? row.ai_model.trim() : null,
+      bot_mode:
+        row.bot_mode === "hybrid" || row.bot_mode === "ai_only" || row.bot_mode === "menu_only"
+          ? row.bot_mode
+          : "menu_only",
+      menu_welcome_text: typeof row.menu_welcome_text === "string" ? row.menu_welcome_text : "",
       social_receipt_enabled: Boolean(row.social_receipt_enabled),
       social_receipt_exclude_academic: row.social_receipt_exclude_academic ?? true,
       social_receipt_also_save_testimonial: Boolean(row.social_receipt_also_save_testimonial),
@@ -238,6 +243,243 @@ export async function searchWaHelpArticles(query: string, limit = 3): Promise<{ 
   });
 
   return { items };
+}
+
+export type WaBuyerOrderSummaryDTO = {
+  orderId: string;
+  orderNumber: string;
+  status: string;
+  total: number;
+  itemSummary: string;
+  expiredAt: string | null;
+  orderUrl: string;
+};
+
+/** Daftar hingga 5 pesanan terbaru milik nomor WA pengirim (anti-IDOR berbasis `phone_digits`). */
+export async function listWaBuyerOrders(
+  phoneDigits: string,
+  limit = 5,
+): Promise<WaBuyerOrderSummaryDTO[]> {
+  const cleanPhone = normalizeWhatsAppDigits(phoneDigits);
+  if (!cleanPhone) return [];
+  const take = Math.max(1, Math.min(8, Math.trunc(limit)));
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb = supabaseAdmin as any;
+
+  const { data: rows } = await sb
+    .from("wa_cs_orders")
+    .select(
+      "order_id, orders(id, order_number, status, total, expired_at, order_items(name_snapshot))",
+    )
+    .eq("phone_digits", cleanPhone)
+    .order("created_at", { ascending: false })
+    .limit(take);
+
+  const out: WaBuyerOrderSummaryDTO[] = [];
+  for (const r of (rows ?? []) as Array<{
+    order_id?: string;
+    orders?: {
+      id: string;
+      order_number: string;
+      status: string;
+      total: number | string;
+      expired_at: string | null;
+      order_items?: Array<{ name_snapshot?: string }>;
+    } | null;
+  }>) {
+    const o = r.orders;
+    if (!o?.id) continue;
+    const itemNames = (o.order_items ?? [])
+      .map((i) => i.name_snapshot?.trim())
+      .filter((v): v is string => Boolean(v));
+    out.push({
+      orderId: o.id,
+      orderNumber: o.order_number,
+      status: o.status,
+      total: Number(o.total ?? 0),
+      itemSummary:
+        itemNames.length > 1
+          ? `${itemNames[0]} (+${itemNames.length - 1} item)`
+          : itemNames[0] || "Produk Digital Ebrystore",
+      expiredAt: o.expired_at,
+      orderUrl: `${SITE_ORIGIN}/orders/${o.id}`,
+    });
+  }
+  return out;
+}
+
+/**
+ * Batalkan pesanan tamu WA yang masih berstatus `awaiting_payment`.
+ * Memverifikasi kepemilikan nomor WA di PostgreSQL (`cancel_wa_guest_unpaid_order`).
+ */
+export async function cancelWaGuestUnpaidOrder(input: {
+  orderId: string;
+  phoneDigits: string;
+  reason?: string;
+}): Promise<
+  | { ok: true; orderNumber: string; alreadyCancelled: boolean }
+  | { ok: false; error: string }
+> {
+  const cleanPhone = normalizeWhatsAppDigits(input.phoneDigits);
+  if (!cleanPhone) return { ok: false, error: "Nomor WhatsApp tidak valid." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.orderId)) {
+    return { ok: false, error: "ID pesanan tidak valid." };
+  }
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabaseAdmin as any).rpc("cancel_wa_guest_unpaid_order", {
+    _order_id: input.orderId,
+    _phone_digits: cleanPhone,
+    _reason: input.reason ?? "Dibatalkan pembeli lewat menu WhatsApp",
+  });
+
+  if (error) {
+    const raw = String(error.message ?? "");
+    if (raw.includes("ORDER_NOT_CANCELLABLE")) {
+      return {
+        ok: false,
+        error: "Pesanan ini tidak bisa dibatalkan otomatis karena sudah diproses atau dibayar. Ketik 6 untuk dibantu admin.",
+      };
+    }
+    if (raw.includes("ORDER_NOT_FOUND")) {
+      return { ok: false, error: "Pesanan tidak ditemukan untuk nomor WhatsApp ini." };
+    }
+    return { ok: false, error: "Gagal membatalkan pesanan saat ini. Coba lagi sebentar ya kak." };
+  }
+
+  const res = (data ?? {}) as { order_number?: string; already_cancelled?: boolean };
+  return {
+    ok: true,
+    orderNumber: String(res.order_number ?? ""),
+    alreadyCancelled: Boolean(res.already_cancelled),
+  };
+}
+
+export type WaMenuProductListItem = {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  discountPrice: number | null;
+  deliveryMode: string;
+  isReady: boolean;
+  stockLabel: string;
+};
+
+/**
+ * Muat daftar produk digital bernomor untuk menu bot (dengan status stok real-time
+ * termasuk kesegaran supplier Lhie untuk produk mode `code`).
+ */
+export async function listWaMenuProducts(input: {
+  page?: number;
+  pageSize?: number;
+  onlyReadyOrPromo?: boolean;
+}): Promise<{ items: WaMenuProductListItem[]; hasMore: boolean }> {
+  const page = Math.max(0, Math.trunc(input.page ?? 0));
+  const pageSize = Math.max(1, Math.min(10, Math.trunc(input.pageSize ?? 8)));
+  const fetchSize = input.onlyReadyOrPromo ? 24 : pageSize + 1;
+
+  const { readCatalogProducts } = await import("./public-catalog.server");
+  const res = await readCatalogProducts({
+    q: "",
+    page: input.onlyReadyOrPromo ? 0 : page,
+    pageSize: fetchSize,
+  });
+
+  const rawItems = res.items;
+  if (rawItems.length === 0) return { items: [], hasMore: false };
+
+  const { createPublicClient } = await import("./supabase-public.server");
+  const pub = createPublicClient();
+  const ids = rawItems.map((p) => p.id);
+  const { data: metaRows } = await pub
+    .from("digital_products")
+    .select("id, delivery_mode, available_stock")
+    .in("id", ids);
+
+  const metaMap = new Map<string, { deliveryMode: string; availableStock: number }>();
+  for (const r of (metaRows ?? []) as Array<{
+    id: string;
+    delivery_mode: string | null;
+    available_stock: number | null;
+  }>) {
+    metaMap.set(r.id, {
+      deliveryMode: r.delivery_mode ?? "shared",
+      availableStock: Math.max(0, Number(r.available_stock ?? 0)),
+    });
+  }
+
+  // Untuk produk mode `code` yang stok lokal 0, cek ketersediaan supplier secara paralel
+  const codeIdsNeedingCheck = rawItems
+    .filter((p) => {
+      const m = metaMap.get(p.id);
+      return m && m.deliveryMode === "code" && m.availableStock <= 0;
+    })
+    .map((p) => p.id);
+
+  const supplierAvailMap = new Map<string, boolean>();
+  if (codeIdsNeedingCheck.length > 0) {
+    await Promise.all(
+      codeIdsNeedingCheck.map(async (pid) => {
+        try {
+          const { data: ok } = await pub.rpc("lhie_product_available", { _product_id: pid });
+          supplierAvailMap.set(pid, Boolean(ok));
+        } catch {
+          supplierAvailMap.set(pid, false);
+        }
+      }),
+    );
+  }
+
+  const enriched: WaMenuProductListItem[] = rawItems.map((p) => {
+    const m = metaMap.get(p.id) ?? { deliveryMode: "shared", availableStock: 0 };
+    let isReady = true;
+    let stockLabel = "Ready";
+    if (m.deliveryMode === "unique") {
+      isReady = m.availableStock > 0;
+      stockLabel = isReady ? `Ready (${m.availableStock})` : "Kosong";
+    } else if (m.deliveryMode === "code") {
+      if (m.availableStock > 0) {
+        isReady = true;
+        stockLabel = `Ready (${m.availableStock})`;
+      } else {
+        const supOk = supplierAvailMap.get(p.id) ?? false;
+        isReady = supOk;
+        stockLabel = supOk ? "Ready" : "Kosong";
+      }
+    }
+    return {
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      price: Number(p.price),
+      discountPrice: p.discount_price !== null ? Number(p.discount_price) : null,
+      deliveryMode: m.deliveryMode,
+      isReady,
+      stockLabel,
+    };
+  });
+
+  if (input.onlyReadyOrPromo) {
+    const readyOnly = enriched.filter((item) => item.isReady);
+    readyOnly.sort((a, b) => {
+      const aPromo = a.discountPrice !== null && a.discountPrice < a.price ? 1 : 0;
+      const bPromo = b.discountPrice !== null && b.discountPrice < b.price ? 1 : 0;
+      return bPromo - aPromo;
+    });
+    return {
+      items: readyOnly.slice(0, pageSize),
+      hasMore: readyOnly.length > pageSize,
+    };
+  }
+
+  return {
+    items: enriched.slice(0, pageSize),
+    hasMore: enriched.length > pageSize,
+  };
 }
 
 /** Baca detail produk + stok real-time (termasuk kesegaran supplier Lhie bila mode code). */

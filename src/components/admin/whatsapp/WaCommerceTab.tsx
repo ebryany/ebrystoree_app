@@ -57,7 +57,7 @@ import {
   testWaCommerceAiReply,
   type WaCommerceAdminSnapshotDTO,
 } from "@/lib/wa-commerce-admin.functions";
-import type { WaCsSessionMode, WaCsSessionRowDTO } from "@/lib/wa-commerce-copy";
+import type { WaBotMode, WaCsSessionMode, WaCsSessionRowDTO } from "@/lib/wa-commerce-copy";
 import { cn, toSafeUiErrorMessage } from "@/lib/utils";
 
 const MODE_BADGE: Record<WaCsSessionMode, { label: string; cls: string }> = {
@@ -108,9 +108,12 @@ export function WaCommerceTab({
 
   const [enabled, setEnabled] = useState(data.config.enabled);
   const [csSessionName, setCsSessionName] = useState(data.config.cs_session_name);
+  const [botMode, setBotMode] = useState<WaBotMode>(data.config.bot_mode ?? "menu_only");
+  const [menuWelcomeText, setMenuWelcomeText] = useState(data.config.menu_welcome_text ?? "");
   const [aiModel, setAiModel] = useState(data.config.ai_model ?? "");
   const [routerModels, setRouterModels] = useState<string[]>([]);
-  const [simPrompt, setSimPrompt] = useState("Hotmail ready gak kak? Boleh liat harganya?");
+  const [simPrompt, setSimPrompt] = useState("menu");
+  const [simMenuState, setSimMenuState] = useState<Record<string, unknown> | undefined>(undefined);
   const [simResult, setSimResult] = useState<{
     reply: string;
     modelUsed: string;
@@ -133,6 +136,8 @@ export function WaCommerceTab({
   useEffect(() => {
     setEnabled(data.config.enabled);
     setCsSessionName(data.config.cs_session_name);
+    setBotMode(data.config.bot_mode ?? "menu_only");
+    setMenuWelcomeText(data.config.menu_welcome_text ?? "");
     setAiModel(data.config.ai_model ?? "");
     setSendPreviewImg(data.config.send_product_preview_images);
     setAllowDigitalCheckout(data.config.allow_wa_digital_checkout);
@@ -166,6 +171,8 @@ export function WaCommerceTab({
           max_replies_per_hour: maxHr,
           brand_notes: brandNotes,
           ai_model: aiModel.trim(),
+          bot_mode: botMode,
+          menu_welcome_text: menuWelcomeText,
         },
       });
     },
@@ -249,12 +256,17 @@ export function WaCommerceTab({
         data: {
           message: simPrompt.trim(),
           modelOverride: aiModel.trim(),
+          botModeOverride: botMode,
+          ...(simMenuState ? { menuState: simMenuState } : {}),
         },
       }),
     onSuccess: (res) => {
       if (!res.ok) {
         toast.error(res.error);
         return;
+      }
+      if ("nextMenuState" in res && res.nextMenuState) {
+        setSimMenuState(res.nextMenuState as Record<string, unknown>);
       }
       setSimResult({
         reply: res.reply,
@@ -263,7 +275,7 @@ export function WaCommerceTab({
         durationMs: res.durationMs,
       });
     },
-    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Gagal menguji balasan 9Router.")),
+    onError: (err) => toast.error(toSafeUiErrorMessage(err, "Gagal menguji balasan bot.")),
   });
 
   const filteredSessions = useMemo(() => {
@@ -605,9 +617,52 @@ export function WaCommerceTab({
             </div>
 
             <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+              <div className="space-y-1">
+                <Label htmlFor="wa-cs-bot-mode" className="text-xs font-semibold text-foreground">
+                  Mode Bot WhatsApp
+                </Label>
+                <select
+                  id="wa-cs-bot-mode"
+                  value={botMode}
+                  onChange={(e) => setBotMode(e.target.value as WaBotMode)}
+                  disabled={!canManage}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="menu_only">
+                    Full Menu Bot (Navigasi Angka 1-6, Foto, BELI QRIS, BATAL · 0 Token AI)
+                  </option>
+                  <option value="hybrid">
+                    Hybrid (Menu Angka 1-6 Instan + AI 9Router untuk Pertanyaan Bebas)
+                  </option>
+                  <option value="ai_only">
+                    AI 9Router Penuh (Percakapan Bebas; ketik MENU untuk buka menu)
+                  </option>
+                </select>
+                <p className="text-[11px] text-muted-foreground">
+                  Menu 1-6 aktif otomatis: 1 Produk Digital, 2 Jasa &amp; Rekber, 3 Cek/Batal Order, 4 Stok Ready &amp;
+                  Promo, 5 Panduan &amp; Garansi, 6 Hubungi Admin. Ketik 0/MENU kapan saja untuk kembali.
+                </p>
+              </div>
+
+              <div className="space-y-1 border-t border-border pt-2.5">
+                <Label htmlFor="wa-cs-menu-welcome" className="text-xs">
+                  Teks Sapaan Menu Utama (Opsional)
+                </Label>
+                <Textarea
+                  id="wa-cs-menu-welcome"
+                  rows={2}
+                  value={menuWelcomeText}
+                  onChange={(e) => setMenuWelcomeText(e.target.value)}
+                  placeholder="Halo kak, selamat datang di Ebrystore. Balas angka di bawah ini ya:"
+                  disabled={!canManage}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold text-foreground">Otak AI 9Router (Khusus WA CS)</p>
+                  <p className="text-xs font-semibold text-foreground">Otak AI 9Router (Khusus Mode Hybrid / AI)</p>
                   <p className="break-all font-mono text-[11px] text-muted-foreground">
                     {data.aiRouter.baseUrl}
                   </p>
@@ -790,19 +845,35 @@ export function WaCommerceTab({
           </form>
 
           <div className="mt-4 space-y-2.5 border-t border-border pt-4">
-            <p className="text-xs font-semibold text-foreground">
-              Uji Balasan 9Router (Dry-Run Tanpa Kirim WhatsApp)
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-foreground">
+                Uji Bot Menu / 9Router (Dry-Run Tanpa Kirim WhatsApp)
+              </p>
+              {simMenuState ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => {
+                    setSimMenuState(undefined);
+                    setSimPrompt("menu");
+                  }}
+                >
+                  Reset State Menu
+                </Button>
+              ) : null}
+            </div>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[200px] flex-1 space-y-1">
                 <Label htmlFor="wa-cs-sim-input" className="text-xs">
-                  Contoh Pesan Pembeli
+                  Pesan Uji (coba: menu, 1, 4, cari canva, 5, atau BELI)
                 </Label>
                 <Input
                   id="wa-cs-sim-input"
                   value={simPrompt}
                   onChange={(e) => setSimPrompt(e.target.value)}
-                  placeholder="Contoh: Canva pro ready gak? Atau mau rekomendasi akun AI murah"
+                  placeholder="menu"
                   disabled={!canManage || simMut.isPending}
                 />
               </div>
@@ -814,14 +885,14 @@ export function WaCommerceTab({
                 onClick={() => simMut.mutate()}
               >
                 <Bot className="mr-1.5 size-3.5" aria-hidden="true" />
-                {simMut.isPending ? "Menguji..." : "Uji 9Router"}
+                {simMut.isPending ? "Menguji..." : "Uji Bot"}
               </Button>
             </div>
             {simResult ? (
               <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
                 <p className="whitespace-pre-wrap text-foreground">{simResult.reply}</p>
                 <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-                  Model: {simResult.modelUsed} · {simResult.durationMs} ms · Tool:{" "}
+                  Mesin: {simResult.modelUsed} · {simResult.durationMs} ms · Aksi:{" "}
                   {simResult.toolsUsed.length > 0 ? simResult.toolsUsed.join(", ") : "langsung"}
                 </p>
               </div>
