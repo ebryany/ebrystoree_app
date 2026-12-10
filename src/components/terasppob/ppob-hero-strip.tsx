@@ -40,12 +40,12 @@ export function PpobHeroStrip({
   onTabKeyDown,
 }: PpobHeroStripProps) {
   return (
-    <header className="space-y-6">
-      {/* Masthead terbuka di atas kanvas (selaras dengan /produk, /bantuan, /artikel) */}
-      <div className="space-y-3">
+    <header className="space-y-3.5 sm:space-y-5">
+      {/* Masthead terbuka di atas kanvas; ringkas 1 baris di mobile agar langsung ke transaksi */}
+      <div className="space-y-2.5 sm:space-y-3">
         <nav
           aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm"
+          className="hidden flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:flex sm:text-sm"
         >
           <Link
             to="/"
@@ -59,24 +59,53 @@ export function PpobHeroStrip({
           </span>
         </nav>
 
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex items-center justify-between gap-3 md:items-end">
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(1.75rem,1.25rem+1.8vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-foreground">
+            <h1 className="font-display text-xl font-semibold leading-tight tracking-[-0.03em] text-foreground sm:text-[clamp(1.65rem,1.25rem+1.6vw,2.35rem)] sm:leading-[1.08] sm:tracking-[-0.035em]">
               TerasPPOB
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            <p className="mt-1.5 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:block sm:text-base">
               Isi pulsa, paket data, token PLN, dan saldo e-wallet langsung ke operator tanpa biaya
               admin.
             </p>
             {!loading && !serviceActive ? (
-              <p className="mt-1.5 text-xs font-medium text-warning-foreground dark:text-warning">
+              <p className="mt-1 text-xs font-medium text-warning-foreground dark:text-warning">
                 Transaksi sedang dijeda sementara untuk pemeliharaan.
               </p>
             ) : null}
           </div>
 
-          {/* Bilah Saldo Ebrystore datar tanpa kartu bertumpuk */}
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 md:min-w-[270px]">
+          {/* Pill Saldo ringkas satu baris khusus mobile (< md) */}
+          <div className="shrink-0 md:hidden">
+            {isLoggedIn ? (
+              <Link
+                to="/dashboard/saldo"
+                aria-label={`Saldo Ebrystore ${formatRupiah(userBalance)}, ketuk untuk isi saldo`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border bg-card px-3 py-1.5 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Wallet className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="font-display text-sm font-semibold tabular-nums text-foreground">
+                  {formatRupiah(userBalance)}
+                </span>
+                <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+                <span className="text-xs font-semibold text-primary">Isi</span>
+              </Link>
+            ) : (
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="min-h-11 shrink-0 rounded-control border-border/90 bg-card px-3.5 shadow-none hover:bg-surface"
+              >
+                <Link to="/auth" search={{ next: "/terasppob" } as never}>
+                  Masuk
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          {/* Bilah Saldo Ebrystore datar untuk tablet/desktop (md+) */}
+          <div className="hidden items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 md:flex md:min-w-[270px]">
             {isLoggedIn ? (
               <>
                 <div className="min-w-0">
@@ -118,12 +147,15 @@ export function PpobHeroStrip({
         </div>
       </div>
 
-      {/* Tab kategori layanan satu baris yang bisa digeser horizontal */}
-      <nav aria-label="Pilih kategori TerasPPOB" className="border-b border-border/80">
+      {/* Tab kategori layanan full-bleed di mobile dengan scroll-snap halus */}
+      <nav
+        aria-label="Pilih kategori TerasPPOB"
+        className="-mx-4 border-b border-border/80 px-4 sm:mx-0 sm:px-0"
+      >
         <div
           role="tablist"
           aria-label="Kategori layanan TerasPPOB"
-          className="-mb-px flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mb-px flex snap-x snap-proximity gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {PPOB_GROUPS.map((group, idx) => {
             const selected = activeGroup === group.key;
@@ -144,7 +176,7 @@ export function PpobHeroStrip({
                 onClick={() => onSelectGroup(group.key)}
                 onKeyDown={(e) => onTabKeyDown(e, idx)}
                 className={cn(
-                  "inline-flex min-h-[46px] shrink-0 items-center gap-2 border-b-2 px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-11 snap-start shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[46px] sm:gap-2 sm:px-3.5",
                   selected
                     ? "border-primary text-foreground"
                     : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",

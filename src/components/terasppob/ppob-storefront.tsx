@@ -337,10 +337,33 @@ export function PpobStorefront({
     void executeCheckout(paymentMode === "credit" && canPayCredit);
   };
 
+  const validateTargetForMobile = () => {
+    const check = validatePpobCustomerNo(activeGroup, targetInput);
+    if (!check.ok) {
+      setTargetTouched(true);
+      setTargetError(check.error);
+      targetInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      targetInputRef.current?.focus();
+      return false;
+    }
+    return true;
+  };
+
+  const focusTargetInput = () => {
+    targetInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    targetInputRef.current?.focus();
+  };
+
   const normalizedTarget = normalizePpobTargetInput(activeGroup, targetInput);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 sm:px-6 lg:pb-16 lg:pt-7">
+    <div
+      className={
+        selectedSku
+          ? "mx-auto w-full max-w-6xl px-4 pb-28 pt-3.5 sm:px-6 sm:pt-5 lg:pb-16 lg:pt-7"
+          : "mx-auto w-full max-w-6xl px-4 pb-10 pt-3.5 sm:px-6 sm:pt-5 lg:pb-16 lg:pt-7"
+      }
+    >
       <PpobHeroStrip
         loading={catalogQ.isPending}
         serviceActive={serviceActive}
@@ -356,7 +379,7 @@ export function PpobStorefront({
       {resellerCtx?.enabled ? (
         <div
           role="status"
-          className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-2.5 text-xs text-foreground"
+          className="mt-3.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs text-foreground sm:mt-5 sm:px-4"
         >
           <span>
             Harga khusus <strong>Reseller Digiflazz ({resellerCtx.tier.toUpperCase()})</strong> aktif
@@ -374,7 +397,7 @@ export function PpobStorefront({
       {!catalogQ.isPending && !serviceActive ? (
         <div
           role="status"
-          className="mt-5 flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/15 p-4 text-sm text-warning-foreground dark:text-warning"
+          className="mt-3.5 flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/15 p-3.5 text-sm text-warning-foreground dark:text-warning sm:mt-5 sm:rounded-2xl sm:p-4"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div>
@@ -391,12 +414,12 @@ export function PpobStorefront({
         onSubmit={handleFormSubmit}
         noValidate
         aria-label="Formulir pembelian TerasPPOB"
-        className="mt-6 grid gap-6 lg:grid-cols-12 lg:items-start"
+        className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-12 lg:items-start lg:gap-6"
       >
         <div
           role="tabpanel"
           aria-labelledby={`ppob-tab-${activeGroup}`}
-          className="space-y-5 lg:col-span-7"
+          className="space-y-4 sm:space-y-5 lg:col-span-7"
         >
           <PpobTargetCard
             spec={spec}
@@ -460,6 +483,8 @@ export function PpobStorefront({
           paymentMode={paymentMode}
           submittingMode={submittingMode}
           onPaymentModeChange={setPaymentMode}
+          onValidateTarget={validateTargetForMobile}
+          onFocusTarget={focusTargetInput}
           onExecuteCheckout={(useCredit) => void executeCheckout(useCredit)}
         />
       </form>

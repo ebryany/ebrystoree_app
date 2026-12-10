@@ -2,6 +2,22 @@
 
 ## Belum dirilis
 
+### Redesain Mobile-First Anti-Slop `/terasppob` & Sinkronisasi Metadata Rilis `/aplikasi` (`v1.4.3`)
+
+- **Bebas Bentrok Navigasi Bawah & Bottom Sheet Konfirmasi Native `<dialog>` ([mobile-bottom-nav.tsx](src/components/ebry/mobile-bottom-nav.tsx), [ppob-checkout-ticket.tsx](src/components/terasppob/ppob-checkout-ticket.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx))**:
+  - Memasukkan `/terasppob` ke mode transaksi bebas `<MobileBottomNav />` (`WORKSPACE_ROUTE_RE`) sehingga bilah checkout PPOB (`z-40`, `pb-safe`) tidak lagi tertindih di belakang navigasi 5 tab mobile (`z-40` vs `z-30`).
+  - Menyembunyikan kartu tiket `<aside>` desktop pada viewport `< lg` (`hidden lg:block`) agar tidak muncul ganda bersama teks `"Pilih nominal di kiri"`, serta mengganti drawer statis ber-`backdrop-blur` dengan native `<dialog class="teras-sheet-dialog">` (`closedby="any"` + fallback pointer light-dismiss + `overscroll-behavior: contain`) yang memuat rincian tujuan/PLN, pintasan `Ubah`/`Isi`, pemilih metode `Saldo Instan` vs `QRIS / Transfer`, dan tombol bayar final.
+- **Masthead Ringkas, Kanvas Unboxed Mobile & Filter Geser 1 Baris ([ppob-hero-strip.tsx](src/components/terasppob/ppob-hero-strip.tsx), [ppob-target-card.tsx](src/components/terasppob/ppob-target-card.tsx), [ppob-nominal-grid.tsx](src/components/terasppob/ppob-nominal-grid.tsx))**:
+  - Meringkas header mobile `< sm` menjadi 1 baris (`TerasPPOB` + pill Saldo & `Isi` `min-h-11`, menyembunyikan breadcrumb & paragraf panjang di `< sm`) serta tab kategori full-bleed ber-scroll snap (`min-h-11`).
+  - Melepas bingkai kartu ganda ("kotak di dalam kotak") pada `< lg` sehingga kolom input nomor dan grid 2-kolom nominal langsung duduk di kanvas lega (tetap berkartu rapi pada `lg:` desktop).
+  - Mengubah filter operator/brand dan tipe produk di mobile menjadi strip geser horizontal 1 baris (`flex-nowrap overflow-x-auto`) dengan target sentuh nyaman (`min-h-10`/`min-h-11`), membatasi aksen `text-primary` pada kartu nominal agar hanya menyala saat terpilih, serta merender harga coret `retail_price_idr` untuk Reseller Digiflazz.
+- **Metadata Halaman `/aplikasi` & Kunci Regresi ([mobile-app-release.ts](src/lib/mobile-app-release.ts), [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts))**:
+  - Memperbarui metadata unduhan APK di `/aplikasi` ke `v1.4.3` (`versionCode 14`, ukuran & SHA-256 resmi `arm64-v8a` dan `armeabi-v7a`) selaras dengan APK rilis produksi di `/downloads/`.
+  - Menambahkan assertion pengunci regresi mobile `/terasppob` (eksklusi `MobileBottomNav`, hidden `<aside>` mobile, native `<dialog>` `closedby="any"`, strip filter horizontal, anti accent-flooding, harga coret reseller, dan 0 `backdrop-blur`).
+- **Verifikasi**:
+  - `eslint --quiet` 8 file terdampak (0 error), `tsc --noEmit --pretty false` (0 error), 7/7 suite Vitest (`63/63` tes lulus termasuk `terasppob-fase2.test.ts` `11/11` dan seluruh Protected Baseline 1 & 2), cek anti-slop & rahasia (`EM_DASH_FILES=0`, `SECRET_HITS=0`), dan build produksi Nitro `node-server` (`npm run build` `BUILD_EXIT=0`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` dan deploy rilis VPS `ebrystore-20261210-15`.
+
 ### Aplikasi Mobile v1.4.3 (`versionCode 14`): TerasPPOB Native, API `/v1/ppob`, Fulfillment Digiflazz & Live SN/Token
 
 - **Kontrak & Utilitas Shared TerasPPOB ([terasppob.ts](mobile-app/packages/shared/src/utils/terasppob.ts), [types/index.ts](mobile-app/packages/shared/src/types/index.ts), [schemas/index.ts](mobile-app/packages/shared/src/schemas/index.ts), [security.ts](mobile-app/packages/shared/src/utils/security.ts))**:

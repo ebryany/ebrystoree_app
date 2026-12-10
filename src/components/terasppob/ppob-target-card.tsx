@@ -74,7 +74,7 @@ export function PpobTargetCard({
   const describedByIds = [hintId, showError ? errorId : null].filter(Boolean).join(" ");
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5">
+    <section className="lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={inputId} className="text-sm font-semibold text-foreground">
           {spec.targetLabel} <span aria-hidden="true" className="text-destructive">*</span>
@@ -92,11 +92,11 @@ export function PpobTargetCard({
       </div>
 
       {/* Petunjuk format diletakkan di atas input agar tidak tertutup keyboard mobile / autofill */}
-      <p id={hintId} className="mt-1.5 text-xs text-muted-foreground">
+      <p id={hintId} className="mt-1 text-xs text-muted-foreground">
         {spec.targetHint}
       </p>
 
-      <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
+      <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row">
         <div className="relative min-w-0 flex-1">
           <Input
             ref={inputRef}
@@ -117,7 +117,7 @@ export function PpobTargetCard({
             onBlur={onBlur}
             placeholder={spec.targetPlaceholder}
             className={cn(
-              "min-h-[52px] rounded-xl bg-surface pr-24 font-mono text-lg font-semibold tracking-wider transition-colors focus-visible:bg-card",
+              "min-h-[50px] rounded-xl bg-card pr-[5.5rem] font-mono text-base font-semibold tracking-wide transition-colors focus-visible:bg-card sm:min-h-[52px] sm:pr-24 sm:text-lg sm:tracking-wider lg:bg-surface",
               showError && "border-destructive bg-destructive/5",
             )}
           />
@@ -128,7 +128,7 @@ export function PpobTargetCard({
                 type="button"
                 aria-label="Hapus nomor tujuan"
                 onClick={onClear}
-                className="inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -136,7 +136,7 @@ export function PpobTargetCard({
               <button
                 type="button"
                 onClick={onPaste}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:bg-card"
               >
                 <ClipboardPaste className="size-3.5" aria-hidden="true" />
                 Tempel
@@ -151,7 +151,7 @@ export function PpobTargetCard({
             variant="outline"
             disabled={plnChecking || !serviceActive || normalizedTarget.length < 11}
             onClick={onPlnInquiry}
-            className="min-h-[52px] shrink-0 gap-2 rounded-xl px-4 font-semibold"
+            className="min-h-11 shrink-0 gap-2 rounded-xl bg-card px-4 font-semibold sm:min-h-[52px] lg:bg-transparent"
           >
             {plnChecking ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -173,10 +173,10 @@ export function PpobTargetCard({
         </p>
       ) : null}
 
-      {/* Nomor Terakhir (tersimpan aman per sesi akun) */}
+      {/* Nomor Terakhir (1 baris geser horizontal di mobile, tersimpan aman per sesi akun) */}
       {recentTargets.length > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
             <History className="size-3" aria-hidden="true" />
             Terakhir:
           </span>
@@ -185,7 +185,7 @@ export function PpobTargetCard({
               key={item}
               type="button"
               onClick={() => onSelectRecent(item)}
-              className="min-h-8 rounded-control border border-border bg-surface px-2.5 font-mono text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-10 shrink-0 rounded-control border border-border bg-card px-3 font-mono text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9 lg:bg-surface"
             >
               {item}
             </button>
@@ -197,7 +197,7 @@ export function PpobTargetCard({
       {plnInfo ? (
         <div
           role="status"
-          className="mt-3.5 flex items-center justify-between gap-3 rounded-xl border border-success/35 bg-success/10 px-4 py-3 text-xs"
+          className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-success/35 bg-success/10 px-3.5 py-2.5 text-xs sm:px-4 sm:py-3"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />

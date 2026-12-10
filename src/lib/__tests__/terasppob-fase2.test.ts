@@ -274,15 +274,29 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       const targetCard = readFileSync("src/components/terasppob/ppob-target-card.tsx", "utf8");
       expect(targetCard).toContain("aria-describedby={describedByIds}");
       expect(targetCard).toContain("aria-invalid=");
+      expect(targetCard).toContain("lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-5");
 
       const nominalGrid = readFileSync("src/components/terasppob/ppob-nominal-grid.tsx", "utf8");
       expect(nominalGrid).toContain("<fieldset");
       expect(nominalGrid).toContain('type="radio"');
       expect(nominalGrid).toContain("has-[:checked]:border-primary");
+      expect(nominalGrid).toContain("flex-nowrap items-center gap-1.5 overflow-x-auto");
+      expect(nominalGrid).toContain('selected ? "text-primary" : "text-foreground"');
+      expect(nominalGrid).toContain("line-through");
+      expect(nominalGrid).not.toContain("min-h-7");
 
       const ticket = readFileSync("src/components/terasppob/ppob-checkout-ticket.tsx", "utf8");
       expect(ticket).toContain('type="radio"');
       expect(ticket).toContain("aria-expanded=");
+      expect(ticket).toContain("hidden space-y-4 lg:sticky lg:top-20 lg:col-span-5 lg:block");
+      expect(ticket).toContain("<dialog");
+      expect(ticket).toContain("teras-sheet-dialog");
+      expect(ticket).toContain('closedby: "any"');
+      expect(ticket).toContain("ppob_payment_mode_mobile");
+      expect(ticket).not.toContain("backdrop-blur");
+
+      const mobileNav = readFileSync("src/components/ebry/mobile-bottom-nav.tsx", "utf8");
+      expect(mobileNav).toMatch(/WORKSPACE_ROUTE_RE[\s\S]*terasppob/);
 
       const slot = readFileSync("src/components/ebry/ppob-receipt-slot.tsx", "utf8");
       expect(slot).toContain('role="status"');
