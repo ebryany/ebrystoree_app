@@ -36,8 +36,8 @@ export const Route = createFileRoute("/terasppob")({
 function TerasPpobPage() {
   const search = Route.useSearch();
   return (
-    <PageShell>
-      <PpobStorefront initialGroup={search.kategori ?? "pulsa"} />
+    <PageShell tone="ppob">
+      <PpobStorefront activeGroup={search.kategori ?? null} />
     </PageShell>
   );
 }

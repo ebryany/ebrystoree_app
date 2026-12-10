@@ -1514,6 +1514,130 @@ dialog.teras-sheet-dialog[open]::backdrop {
   }
 }
 
+/*
+ * TerasPPOB (/terasppob): kanvas gelap gaya dompet digital.
+ * Token dibatasi pada `.ppob-app` agar tidak mengubah halaman lain.
+ */
+.ppob-app {
+  --ppob-bg: oklch(0.175 0.008 215);
+  --ppob-panel: oklch(0.225 0.009 215);
+  --ppob-card: oklch(0.275 0.01 215);
+  --ppob-card-foot: oklch(0.205 0.008 215);
+  --ppob-field: oklch(0.2 0.008 215);
+  --ppob-line: oklch(1 0 0 / 9%);
+  --ppob-line-strong: oklch(1 0 0 / 18%);
+  --ppob-text: oklch(0.96 0.004 215);
+  --ppob-muted: oklch(0.74 0.012 215);
+  --ppob-go: oklch(0.52 0.15 150);
+  --ppob-go-hover: oklch(0.47 0.14 150);
+  --ppob-go-text: oklch(0.8 0.17 150);
+  --ppob-select: oklch(0.72 0.17 150);
+  --ppob-hemat: oklch(0.5 0.14 45);
+  --ppob-deal: oklch(0.83 0.14 75);
+  --ppob-deal-bg: oklch(0.31 0.045 62);
+  --ppob-danger: oklch(0.72 0.17 25);
+  color-scheme: dark;
+  background-color: var(--ppob-bg);
+  color: var(--ppob-text);
+}
+
+.ppob-hero {
+  background:
+    repeating-linear-gradient(118deg, oklch(1 0 0 / 4%) 0 1px, transparent 1px 26px),
+    radial-gradient(120% 90% at 100% 0%, oklch(0.55 0.09 192 / 55%) 0%, transparent 60%),
+    linear-gradient(160deg, oklch(0.3 0.06 203) 0%, oklch(0.4 0.075 196) 58%, oklch(0.32 0.06 205) 100%);
+}
+
+.ppob-ribbon {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0.625rem;
+  z-index: 1;
+  border-radius: 0.5rem 0.5rem 0.5rem 0.125rem;
+  background-color: var(--ppob-hemat);
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  color: oklch(0.99 0.005 95);
+}
+
+.ppob-spinner {
+  display: block;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  border-radius: 9999px;
+  background: conic-gradient(
+    oklch(0.66 0.11 192) 0 32%,
+    oklch(0.83 0.15 82) 32% 50%,
+    oklch(0.72 0.17 150) 50% 72%,
+    oklch(0.86 0.06 12) 72% 100%
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  animation: ppob-spin 900ms linear infinite;
+}
+
+.ppob-loading {
+  animation: ppob-fade 140ms ease-out both;
+}
+
+.ppob-screen-enter {
+  animation: ppob-screen-in 280ms var(--ease-ebry) both;
+}
+
+.ppob-screen-back {
+  animation: ppob-screen-back 280ms var(--ease-ebry) both;
+}
+
+@keyframes ppob-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ppob-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ppob-screen-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ppob-screen-back {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ppob-spinner {
+    animation-duration: 2400ms;
+  }
+
+  .ppob-screen-enter,
+  .ppob-screen-back {
+    animation: ppob-fade 160ms ease-out both;
+  }
+}
+
 /* Scroll-aware mobile Teras header collapse */
 .teras-mobile-bar {
   transition: transform 180ms var(--ease-ebry);

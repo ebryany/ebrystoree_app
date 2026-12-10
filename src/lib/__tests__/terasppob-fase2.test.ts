@@ -7,6 +7,7 @@ import {
   matchesDetectedCarrier,
   normalizePpobTargetInput,
   parsePpobDenomination,
+  parsePpobPackageMeta,
   PPOB_RECENT_SESSION_PREFIX,
   resolvePpobGroup,
   validatePpobCustomerNo,
@@ -195,6 +196,20 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
 
       expect(PPOB_RECENT_SESSION_PREFIX.startsWith("ebrystore.checkout.")).toBe(true);
     });
+
+    it("parses package quota and validity for data package cards", () => {
+      expect(parsePpobPackageMeta("Flash 2.5GB 5 Hari")).toEqual({ quota: "2,5 GB", validity: "5 hari" });
+      expect(parsePpobPackageMeta("Seru Internet 1.5GB 1 Hari")).toEqual({
+        quota: "1,5 GB",
+        validity: "1 hari",
+      });
+      expect(parsePpobPackageMeta("Combo 10 GB", "Masa aktif 30 hr")).toEqual({
+        quota: "10 GB",
+        validity: "30 hari",
+      });
+      expect(parsePpobPackageMeta("Paket 500MB 1 bln")).toEqual({ quota: "500 MB", validity: "1 bulan" });
+      expect(parsePpobPackageMeta("DANA 25.000")).toEqual({ quota: null, validity: null });
+    });
   });
 
   describe("WhatsApp Receipt Image SN Rendering & Settlement Hook Order", () => {
@@ -240,10 +255,12 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       const files = [
         "src/routes/terasppob.tsx",
         "src/components/terasppob/ppob-storefront.tsx",
-        "src/components/terasppob/ppob-hero-strip.tsx",
-        "src/components/terasppob/ppob-target-card.tsx",
-        "src/components/terasppob/ppob-nominal-grid.tsx",
-        "src/components/terasppob/ppob-checkout-ticket.tsx",
+        "src/components/terasppob/ppob-hub.tsx",
+        "src/components/terasppob/ppob-product-screen.tsx",
+        "src/components/terasppob/ppob-product-cards.tsx",
+        "src/components/terasppob/ppob-confirm-sheet.tsx",
+        "src/components/terasppob/ppob-loading.tsx",
+        "src/components/terasppob/ppob-icons.tsx",
         "src/components/ebry/ppob-receipt-slot.tsx",
       ];
       for (const filePath of files) {
@@ -263,49 +280,62 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
         }
       }
 
-      const hero = readFileSync("src/components/terasppob/ppob-hero-strip.tsx", "utf8");
-      expect(hero).toContain('role="tablist"');
-      expect(hero).toContain('role="tab"');
-      expect(hero).toContain("aria-selected=");
-      expect(hero).not.toContain("bg-primary ");
-      expect(hero).not.toContain("backdrop-blur");
-      expect(hero).not.toContain("ArrowUpRight");
-
-      const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
-      expect(storefront).toContain("overflow-x-clip");
-      expect(storefront).toContain("w-full min-w-0 space-y-4 sm:space-y-5 lg:col-span-7");
+      const route = readFileSync("src/routes/terasppob.tsx", "utf8");
+      expect(route).toContain('<PageShell tone="ppob">');
+      expect(route).toContain("activeGroup={search.kategori ?? null}");
 
       const pageShell = readFileSync("src/components/page-shell.tsx", "utf8");
       expect(pageShell).toContain("min-w-0 flex-1");
+      expect(pageShell).toContain('"dark ppob-app"');
 
-      const targetCard = readFileSync("src/components/terasppob/ppob-target-card.tsx", "utf8");
-      expect(targetCard).toContain("aria-describedby={describedByIds}");
-      expect(targetCard).toContain("aria-invalid=");
-      expect(targetCard).toContain("lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-5");
+      const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
+      expect(storefront).toContain("overflow-x-clip");
+      expect(storefront).toContain("<PpobLoadingOverlay");
+      expect(storefront).toContain("prefers-reduced-motion: reduce");
+      expect(storefront).toContain("generateClientIdempotencyKey");
+      expect(storefront).toContain('"ContactsManager" in window');
 
-      const nominalGrid = readFileSync("src/components/terasppob/ppob-nominal-grid.tsx", "utf8");
-      expect(nominalGrid).toContain("<fieldset");
-      expect(nominalGrid).toContain('type="radio"');
-      expect(nominalGrid).toContain("has-[:checked]:border-primary");
-      expect(nominalGrid).toContain("w-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto");
-      expect(nominalGrid).toContain('selected ? "text-primary" : "text-foreground"');
-      expect(nominalGrid).toContain("line-through");
-      expect(nominalGrid).toContain("<details");
-      expect(nominalGrid).not.toContain("min-h-7");
-      expect(nominalGrid).not.toContain("-mx-4");
+      const hub = readFileSync("src/components/terasppob/ppob-hub.tsx", "utf8");
+      expect(hub).toContain("<h1");
+      expect(hub).toContain("ppob-hero");
+      expect(hub).toContain("PpobIllustration");
+      expect(hub).toContain("aria-pressed={hideBalance}");
+      expect(hub).not.toContain("backdrop-blur");
 
-      const ticket = readFileSync("src/components/terasppob/ppob-checkout-ticket.tsx", "utf8");
-      expect(ticket).toContain('type="radio"');
-      expect(ticket).toContain("aria-expanded=");
-      expect(ticket).toContain("hidden space-y-4 lg:sticky lg:top-20 lg:col-span-5 lg:block");
-      expect(ticket).toContain("<dialog");
-      expect(ticket).toContain("teras-sheet-dialog");
-      expect(ticket).toContain('closedby: "any"');
-      expect(ticket).toContain("ppob_payment_mode_mobile");
-      expect(ticket).not.toContain("backdrop-blur");
+      const product = readFileSync("src/components/terasppob/ppob-product-screen.tsx", "utf8");
+      expect(product).toContain("aria-invalid=");
+      expect(product).toContain("aria-describedby=");
+      expect(product).toContain('aria-label="Kembali ke menu TerasPPOB"');
+      expect(product).toContain("<details");
+      expect(product).toContain("-webkit-autofill");
+
+      const cards = readFileSync("src/components/terasppob/ppob-product-cards.tsx", "utf8");
+      expect(cards).toContain("line-through");
+      expect(cards).toContain("ppob-ribbon");
+      expect(cards).toContain('aria-haspopup="dialog"');
+      expect(cards).toContain("motion-reduce:transition-none");
+
+      const confirm = readFileSync("src/components/terasppob/ppob-confirm-sheet.tsx", "utf8");
+      expect(confirm).toContain("<dialog");
+      expect(confirm).toContain("teras-sheet-dialog");
+      expect(confirm).toContain('closedby: "any"');
+      expect(confirm).toContain('type="radio"');
+      expect(confirm).toContain("aria-expanded=");
+      expect(confirm).toContain("safe-area-inset-bottom");
+      expect(confirm).not.toContain("backdrop-blur");
+
+      const loading = readFileSync("src/components/terasppob/ppob-loading.tsx", "utf8");
+      expect(loading).toContain('role="status"');
+      expect(loading).toContain("ppob-spinner");
+
+      const css = readFileSync("src/styles.css", "utf8");
+      expect(css).toContain(".ppob-app {");
+      expect(css).toContain("@keyframes ppob-spin");
+      expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.ppob-spinner/);
 
       const mobileNav = readFileSync("src/components/ebry/mobile-bottom-nav.tsx", "utf8");
-      expect(mobileNav).toMatch(/WORKSPACE_ROUTE_RE[\s\S]*terasppob/);
+      const workspaceLine = mobileNav.split("\n").find((l) => l.includes("const WORKSPACE_ROUTE_RE")) ?? "";
+      expect(workspaceLine).not.toContain("terasppob");
 
       const slot = readFileSync("src/components/ebry/ppob-receipt-slot.tsx", "utf8");
       expect(slot).toContain('role="status"');

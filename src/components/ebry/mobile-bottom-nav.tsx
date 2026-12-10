@@ -7,8 +7,7 @@ import { useSession } from "@/hooks/use-session";
 import { hydrateCart, setCartOwner, useCart } from "@/lib/cart-store";
 import { cn } from "@/lib/utils";
 
-const WORKSPACE_ROUTE_RE =
-  /^\/(dashboard|admin|seller|operator|checkout|auth|see|as|terasppob)(\/|$)/;
+const WORKSPACE_ROUTE_RE = /^\/(dashboard|admin|seller|operator|checkout|auth|see|as)(\/|$)/;
 
 /**
  * Bilah navigasi bawah khusus mobile untuk halaman publik marketplace.

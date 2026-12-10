@@ -2,6 +2,26 @@
 
 ## Belum dirilis
 
+### Redesain TerasPPOB Gaya Dompet Digital (Hub, Halaman Produk, Konfirmasi Pembayaran Layar Penuh, Ikon 3D & Loading)
+
+- **Alur Multi-Layar Mengikuti Pola Dompet Digital ([ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [terasppob.tsx](src/routes/terasppob.tsx))**:
+  - `/terasppob` kini membuka **Hub** (header saldo bergradasi ink-teal, tombol `Isi saldo`/`Riwayat`, grid 8 fitur ber-ikon 3D, nomor yang sering dipakai), lalu `?kategori=...` membuka **halaman produk** (tombol kembali, kartu nomor tujuan + badge operator + `Kontak`/`Tempel`, chip filter), dan mengetuk produk membuka **Konfirmasi pembayaran** layar penuh. Tautan lama `?kategori=` tetap berfungsi dan tombol kembali browser mengikuti riwayat URL.
+  - Menampilkan lapisan loading redup + cincin berputar saat membuka layanan, menyiapkan konfirmasi (sekaligus menyegarkan saldo), dan memproses pembayaran; animasi transisi layar menghormati `prefers-reduced-motion`.
+  - Mempertahankan seluruh kontrak transaksi (`validatePpobCustomerNo`, idempotency key, `createPpobOrder` + `payWithCredit`, cek PLN, riwayat nomor per akun) tanpa perubahan server.
+- **Komponen Baru ([ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx), [ppob-product-screen.tsx](src/components/terasppob/ppob-product-screen.tsx), [ppob-product-cards.tsx](src/components/terasppob/ppob-product-cards.tsx), [ppob-confirm-sheet.tsx](src/components/terasppob/ppob-confirm-sheet.tsx), [ppob-loading.tsx](src/components/terasppob/ppob-loading.tsx), [ppob-icons.tsx](src/components/terasppob/ppob-icons.tsx))**:
+  - Kartu nominal 2 lapis untuk Pulsa/PLN (harga coret + pita `Hemat` dari selisih nyata) dan kartu paket 2 lapis untuk Data/E-Wallet/Game (kolom Kuota | Masa berlaku | Harga dengan pemisah putus-putus + keterangan via tombol info).
+  - Konfirmasi pembayaran memakai native `<dialog>` (`closedby="any"`, layar penuh di mobile, panel tengah di desktop) dengan Nomor tujuan, Rincian pembelian, Rincian pembayaran, pemilih metode `Saldo Ebrystore`/`QRIS / Transfer` (saldo kurang ditandai merah), dan tombol hijau `Bayar Rp...`.
+  - Badge warna brand operator/e-wallet buatan sendiri (bukan logo resmi) serta Contact Picker API (`navigator.contacts`) di Chrome Android dengan fallback `Tempel`.
+  - Menghapus komponen lama `ppob-hero-strip.tsx`, `ppob-target-card.tsx`, `ppob-nominal-grid.tsx`, dan `ppob-checkout-ticket.tsx`.
+- **Tema Gelap, Ikon & Helper ([styles.css](src/styles.css), [page-shell.tsx](src/components/page-shell.tsx), [mobile-bottom-nav.tsx](src/components/ebry/mobile-bottom-nav.tsx), [src/assets/ppob/](src/assets/ppob/), [terasppob.ts](src/lib/terasppob.ts))**:
+  - Token gelap terisolasi `.ppob-app` (`color-scheme: dark`) + prop `PageShell tone="ppob"`, kelas `.ppob-hero`, `.ppob-ribbon`, `.ppob-spinner`, dan animasi layar; navigasi bawah mobile dikembalikan di `/terasppob` karena bilah checkout bawah sudah diganti layar konfirmasi.
+  - 8 ikon ilustrasi 3D khas Ebrystore (Pulsa, Paket Data, Token PLN, E-Wallet, Game, Voucher, Riwayat, Isi Saldo) dalam WebP transparan 192 px (6 sampai 9 KB per ikon).
+  - Helper `parsePpobPackageMeta` untuk membaca kuota dan masa berlaku dari nama/deskripsi SKU.
+- **Verifikasi**:
+  - Memperbarui [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts) (`12/12`, termasuk uji `parsePpobPackageMeta` dan kunci kontrak komponen baru).
+  - `eslint --quiet` (0 error), `tsc --noEmit --pretty false` (0 error), 7/7 suite Vitest termasuk Protected Baseline 1 & 2, build Nitro `node-server` (`BUILD_EXIT=0`), serta uji visual Chrome via CDP pada 390x844 (Hub, overlay loading, Pulsa, Konfirmasi `open=true` 390x844, Data, PLN; seluruhnya `scrollWidth=390`) dan desktop 1366x900.
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` dan deploy rilis VPS `ebrystore-20261210-17`.
+
 ### Hotfix Overflow Horizontal CSS Grid Mobile `/terasppob` & Perapian Kartu Nominal
 
 - **Perbaikan Root Cause Overflow Horizontal Mobile ([page-shell.tsx](src/components/page-shell.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [ppob-hero-strip.tsx](src/components/terasppob/ppob-hero-strip.tsx), [ppob-target-card.tsx](src/components/terasppob/ppob-target-card.tsx), [ppob-nominal-grid.tsx](src/components/terasppob/ppob-nominal-grid.tsx))**:

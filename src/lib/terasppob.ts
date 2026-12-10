@@ -347,6 +347,44 @@ export function parsePpobDenomination(
   };
 }
 
+export interface PpobPackageMeta {
+  quota: string | null;
+  validity: string | null;
+}
+
+/**
+ * Ambil kuota (GB/MB) dan masa berlaku (hari/bulan/minggu/jam) dari nama atau deskripsi SKU
+ * agar kartu paket data menampilkan kolom Kuota dan Masa berlaku seperti dompet digital.
+ */
+export function parsePpobPackageMeta(displayName: string, description = ""): PpobPackageMeta {
+  const source = `${displayName} ${description}`;
+
+  let quota: string | null = null;
+  const quotaMatch = /(\d+(?:[.,]\d+)?)\s*(GB|MB|TB)\b/i.exec(source);
+  if (quotaMatch) {
+    quota = `${quotaMatch[1].replace(".", ",")} ${quotaMatch[2].toUpperCase()}`;
+  }
+
+  let validity: string | null = null;
+  const validityMatch =
+    /(\d{1,3})\s*(hari|hr|bulan|bln|minggu|mgg|jam)\b/i.exec(source) ??
+    /\b(\d{1,3})\s*(D)\b/.exec(source);
+  if (validityMatch) {
+    const unitRaw = validityMatch[2].toLowerCase();
+    const unit =
+      unitRaw === "hr" || unitRaw === "d"
+        ? "hari"
+        : unitRaw === "bln"
+          ? "bulan"
+          : unitRaw === "mgg"
+            ? "minggu"
+            : unitRaw;
+    validity = `${Number.parseInt(validityMatch[1], 10)} ${unit}`;
+  }
+
+  return { quota, validity };
+}
+
 /** Format nomor tujuan agar mudah dicek ulang di ringkasan tiket (mis. 0812-3456-7890). */
 export function formatPpobTargetPreview(group: PpobGroupKey, normalized: string): string {
   const clean = normalized.trim();
