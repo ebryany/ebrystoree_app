@@ -24,6 +24,10 @@ import {
 } from "../wa-commerce-media.server";
 import { renderSocialReceiptCardJpeg } from "../wa-social-receipt.server";
 import {
+  renderWaOrderReceiptImage,
+  resolveWaReceiptPaymentMethodLabel,
+} from "../wa-order-receipt-image.server";
+import {
   formatWaMainMenu,
   isExplicitMenuWakeCommand,
   isQuickMenuCommand,
@@ -173,6 +177,64 @@ describe("WA Commerce - Zero-SSRF Media, QRIS PNG, Guest UUID & Social Receipt Z
     expect(jpegBuf[0]).toBe(0xff);
     expect(jpegBuf[1]).toBe(0xd8);
     expect(jpegBuf[2]).toBe(0xff);
+  });
+
+  it("merender gambar Struk Tagihan + QRIS terpadu (PNG) dan Struk Lunas resmi (JPEG) serta menjaga anti-duplikat dispatch", async () => {
+    const qrPng = await renderQrisToWaPngBase64({
+      qrString: "00020101021226580014ID.CO.EBRYSTORE.WWW01189360000000000000005802ID5909EBRYSTORE6304ABCD",
+    });
+    expect(qrPng?.base64).toBeTruthy();
+
+    const invoiceWithQr = await renderWaOrderReceiptImage({
+      variant: "awaiting_payment",
+      orderNumber: "EBS-20261210-0099",
+      buyerName: "Pembeli WhatsApp",
+      timestampIso: "2026-12-10T05:00:00.000Z",
+      expiredAtIso: "2026-12-10T05:15:00.000Z",
+      paymentMethodLabel: resolveWaReceiptPaymentMethodLabel("qris", "digitalpedia"),
+      items: [{ name: "Hotmail Fresh Account", quantity: 1, total: 1000 }],
+      subtotal: 1000,
+      gatewayExtraFee: 215,
+      totalPayable: 1215,
+      hasUniqueCodeOrFee: true,
+      qrPngBase64: qrPng!.base64,
+    });
+    expect(invoiceWithQr.mimetype).toBe("image/png");
+    expect(invoiceWithQr.filename).toBe("struk-qris-EBS-20261210-0099.png");
+    const invoiceBuf = Buffer.from(invoiceWithQr.base64, "base64");
+    expect(invoiceBuf.length).toBeGreaterThan(10_000);
+    expect(invoiceBuf.subarray(0, 4).toString("hex")).toBe("89504e47");
+
+    const paidReceipt = await renderWaOrderReceiptImage({
+      variant: "paid",
+      orderNumber: "EBS-20261210-0099",
+      buyerName: "Pembeli WhatsApp",
+      timestampIso: "2026-12-10T05:02:00.000Z",
+      paymentMethodLabel: resolveWaReceiptPaymentMethodLabel("credit", "credit", 1000, 0),
+      items: [{ name: "Hotmail Fresh Account", quantity: 1, total: 1000 }],
+      subtotal: 1000,
+      totalPayable: 1000,
+    });
+    expect(paidReceipt.mimetype).toBe("image/jpeg");
+    expect(paidReceipt.filename).toBe("struk-lunas-EBS-20261210-0099.jpg");
+    const paidBuf = Buffer.from(paidReceipt.base64, "base64");
+    expect(paidBuf.length).toBeGreaterThan(5_000);
+    expect(paidBuf[0]).toBe(0xff);
+    expect(paidBuf[1]).toBe(0xd8);
+    expect(paidBuf[2]).toBe(0xff);
+
+    expect(resolveWaReceiptPaymentMethodLabel("qris", "digitalpedia")).toBe(
+      "QRIS Otomatis (DigitalPedia)",
+    );
+    expect(resolveWaReceiptPaymentMethodLabel("credit", "credit", 5000, 0)).toBe("Saldo Ebrystore");
+    expect(resolveWaReceiptPaymentMethodLabel("manual_transfer", "manual")).toBe(
+      "Transfer Manual DANA",
+    );
+
+    const dispatchSrc = readFileSync(resolve(process.cwd(), "src/lib/wa-dispatch.server.ts"), "utf8");
+    expect(dispatchSrc).toContain("wa_bot_already_sent_qris_receipt");
+    expect(dispatchSrc).toContain("sendOpenWaImage");
+    expect(dispatchSrc).toContain("buildWaOrderReceiptImageSafe");
   });
 });
 

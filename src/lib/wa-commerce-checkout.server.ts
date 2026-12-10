@@ -661,6 +661,8 @@ export type WaCheckoutQrisResult =
       itemName: string;
       quantity: number;
       provider: "digitalpedia" | "shopeepay" | "sennpayy" | "sumopod";
+      subtotal: number;
+      gatewayExtraFee: number;
       totalPayment: number;
       hasUniqueCodeOrFee: boolean;
       expiredAt: string | null;
@@ -781,6 +783,8 @@ export async function createWaGuestDigitalCheckoutAndQris(input: {
           itemName,
           quantity: qty,
           provider: "digitalpedia",
+          subtotal: amount,
+          gatewayExtraFee: Math.max(0, existing.totalPayment - amount),
           totalPayment: existing.totalPayment,
           hasUniqueCodeOrFee: existing.fee > 0 || existing.uniqueCode > 0,
           expiredAt: existing.expiredAt,
@@ -853,6 +857,8 @@ export async function createWaGuestDigitalCheckoutAndQris(input: {
           itemName,
           quantity: qty,
           provider: "digitalpedia",
+          subtotal: amount,
+          gatewayExtraFee: Math.max(0, stored.totalPayment - amount),
           totalPayment: stored.totalPayment,
           hasUniqueCodeOrFee: stored.fee > 0 || stored.uniqueCode > 0,
           expiredAt: stored.expiredAt,
@@ -902,6 +908,8 @@ export async function createWaGuestDigitalCheckoutAndQris(input: {
           itemName,
           quantity: qty,
           provider: "sumopod",
+          subtotal: amount,
+          gatewayExtraFee: Math.max(0, stored.total - amount),
           totalPayment: stored.total,
           hasUniqueCodeOrFee: stored.fee > 0,
           expiredAt: stored.expiredAt,

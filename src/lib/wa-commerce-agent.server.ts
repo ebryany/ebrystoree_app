@@ -62,6 +62,10 @@ import {
   loadCatalogImageAsWaJpegBase64,
   loadServiceMediaAsWaJpegBase64,
 } from "./wa-commerce-media.server";
+import {
+  renderWaOrderReceiptImage,
+  resolveWaReceiptPaymentMethodLabel,
+} from "./wa-order-receipt-image.server";
 import { maskWhatsAppPhone, normalizeWhatsAppDigits } from "./whatsapp-openwa.shared";
 
 export type OpenWaIncomingWebhookPayload = {
@@ -1238,18 +1242,42 @@ async function runWaScopedTool(
     });
 
     if (checkout.qrPngBase64) {
+      let mediaBase64 = checkout.qrPngBase64;
+      let mediaMime: "image/png" | "image/jpeg" = "image/png";
+      let mediaFilename = `qris-${checkout.orderNumber}.png`;
+      try {
+        const ticketImg = await renderWaOrderReceiptImage({
+          variant: "awaiting_payment",
+          orderNumber: checkout.orderNumber,
+          buyerName: burst.pushName || "Pembeli WhatsApp",
+          timestampIso: new Date().toISOString(),
+          expiredAtIso: checkout.expiredAt,
+          paymentMethodLabel: resolveWaReceiptPaymentMethodLabel("qris", checkout.provider),
+          items: [{ name: checkout.itemName, quantity: checkout.quantity, total: checkout.subtotal }],
+          subtotal: checkout.subtotal,
+          gatewayExtraFee: checkout.gatewayExtraFee,
+          totalPayable: checkout.totalPayment,
+          hasUniqueCodeOrFee: checkout.hasUniqueCodeOrFee,
+          qrPngBase64: checkout.qrPngBase64,
+        });
+        mediaBase64 = ticketImg.base64;
+        mediaMime = ticketImg.mimetype;
+        mediaFilename = ticketImg.filename;
+      } catch (err) {
+        console.warn("[wa-commerce-agent] gagal komposisi struk+QRIS, pakai QRIS murni:", (err as Error)?.message);
+      }
       const sent = await sendOpenWaImage(burst.openWaSessionId, {
         chatId: burst.chatId,
-        base64: checkout.qrPngBase64,
-        mimetype: "image/png",
-        filename: `qris-${checkout.orderNumber}.png`,
+        base64: mediaBase64,
+        mimetype: mediaMime,
+        filename: mediaFilename,
         caption,
       });
       await logOutgoingWaMessage({
         sessionId: burst.sessionId,
         waMessageId: sent.messageId,
         messageType: "qris",
-        body: `[QRIS ${checkout.orderNumber} total ${checkout.totalPayment}]`,
+        body: `[Struk+QRIS ${checkout.orderNumber} total ${checkout.totalPayment}]`,
         tools: ["wa_create_digital_checkout_qris"],
       });
     }

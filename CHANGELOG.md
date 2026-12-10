@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Gambar Struk Transaksi Resmi & Struk Tagihan QRIS Terpadu di WhatsApp
+
+- **Renderer Gambar Struk Transaksi Resmi ([wa-order-receipt-image.server.ts](src/lib/wa-order-receipt-image.server.ts))**:
+  - Menambahkan renderer tiket struk resmi bergaya `OrderReceiptTicket` (lebar `920px`, identitas Ink-Teal `#0F3D39`, badge status `MENUNGGU PEMBAYARAN` / `PEMBAYARAN BERHASIL`, total Rupiah utama, perforasi tiket, metadata pesanan/waktu WIB/pembeli/metode/batas bayar, rincian item, subtotal, biaya layanan/kode unik, potongan saldo, total akhir, dan footer resmi) berbasis SVG + `sharp`.
+  - Mendukung komposisi lossless PNG (`image/png`) saat QRIS disematkan (`376x376` nearest-neighbor di dalam kotak putih quiet-zone `416x416`) dan JPEG berkualitas tinggi (`quality: 90`, `mozjpeg`) untuk struk lunas/tanpa QRIS.
+- **Integrasi Bot WA & Dispatcher Transaksional Web/App/WA ([wa-commerce-checkout.server.ts](src/lib/wa-commerce-checkout.server.ts), [wa-commerce-menu.server.ts](src/lib/wa-commerce-menu.server.ts), [wa-commerce-agent.server.ts](src/lib/wa-commerce-agent.server.ts), [wa-dispatch.server.ts](src/lib/wa-dispatch.server.ts), [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts))**:
+  - Bot WA (`BELI` di mode Menu maupun AI 9Router) kini langsung mengirim 1 gambar gabungan **Struk Tagihan + QRIS tajam** (hemat kuota OpenWA, 1 bubble per checkout, dengan fallback aman ke PNG QRIS mentah jika komposisi gagal).
+  - `wa-dispatch.server.ts` kini menyertakan gambar **Struk Tagihan** (`order.awaiting_payment`, lengkap dengan QRIS bila gateway web aktif) dan **Struk Pembayaran Berhasil** (`order.paid`) untuk seluruh pesanan Web, App, maupun Bot WA, dilengkapi anti-duplikat `wa_bot_already_sent_qris_receipt` untuk tagihan Bot WA dan fallback otomatis ke `sendOpenWaText` bila kirim media OpenWA gagal.
+- **Verifikasi**:
+  - `SECRET_HITS=0`, `EM_DASH_HITS=0`, `eslint --quiet` (0 error), `tsc --noEmit` (0 error), 6/6 suite Vitest regresi termasuk Protected Baseline 1 & 2 (`62/62` tes lulus, [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts) `14/14`), dan build produksi Nitro `node-server` (`npm run build` exit code 0, `.output/server/index.mjs` terbentuk).
+  - **Status rilis**: Siap commit/push & deploy rilis VPS `ebrystore-20261210-08` (tanpa migrasi SQL) menunggu persetujuan pemilik.
+
 ### Perbaikan Pengiriman Gambar QRIS DigitalPedia di WhatsApp (`cdn.zpr0.com`) & Fix `.catch` PostgREST
 
 - **Perbaikan Render Gambar QRIS & Keamanan SSRF ([wa-commerce-media.server.ts](src/lib/wa-commerce-media.server.ts), [wa-commerce-agent.server.ts](src/lib/wa-commerce-agent.server.ts), [wa-commerce.test.ts](src/lib/__tests__/wa-commerce.test.ts))**:

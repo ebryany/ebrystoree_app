@@ -19,8 +19,15 @@ import {
   ensureOpenWaSession,
   getOpenWaSession,
   readOpenWaRuntimeEnv,
+  sendOpenWaImage,
   sendOpenWaText,
 } from "./openwa.server";
+import { renderQrisToWaPngBase64 } from "./wa-commerce-media.server";
+import {
+  renderWaOrderReceiptImage,
+  resolveWaReceiptPaymentMethodLabel,
+  type WaRenderedReceiptImage,
+} from "./wa-order-receipt-image.server";
 import {
   DEFAULT_WA_TEMPLATES,
   extractWaFirstName,
@@ -58,6 +65,8 @@ export type OrderLookupRow = {
   user_id: string;
   order_type: string;
   status: string;
+  subtotal?: number | string | null;
+  admin_fee?: number | string | null;
   total: number | string;
   credit_used?: number | string | null;
   amount_due?: number | string | null;
@@ -71,6 +80,8 @@ export type OrderLookupRow = {
     id: string;
     name_snapshot: string;
     quantity: number;
+    unit_price?: number | string | null;
+    total?: number | string | null;
     product_id: string | null;
     store_id?: string | null;
     store_name_snapshot?: string | null;
@@ -125,10 +136,12 @@ type RefundLookupRow = {
   orders: { order_number: string } | null;
 };
 
-type BuiltWaMessage = { text: string; templateName: string } | { skipReason: string };
+type BuiltWaMessage =
+  | { text: string; templateName: string; image?: WaRenderedReceiptImage }
+  | { skipReason: string };
 
 const ORDER_SELECT_COLUMNS =
-  "id, order_number, user_id, order_type, status, total, credit_used, amount_due, expired_at, paid_at, completed_at, cancelled_at, cancellation_reason, created_at, order_items(id, name_snapshot, quantity, product_id, store_id, store_name_snapshot, metadata)";
+  "id, order_number, user_id, order_type, status, subtotal, admin_fee, total, credit_used, amount_due, expired_at, paid_at, completed_at, cancelled_at, cancellation_reason, created_at, order_items(id, name_snapshot, quantity, unit_price, total, product_id, store_id, store_name_snapshot, metadata)";
 
 function mergeSummary(
   target: WaDispatchSummary,
@@ -575,6 +588,143 @@ async function buildDigitalDeliveryItems(
   return built;
 }
 
+/**
+ * Render gambar Struk Transaksi Resmi Ebrystore (`awaiting_payment` atau `paid`) secara best-effort.
+ * Mengembalikan `undefined` bila terjadi error agar pengiriman teks notifikasi WA tidak pernah gagal.
+ */
+async function buildWaOrderReceiptImageSafe(params: {
+  order: OrderLookupRow;
+  buyerName?: string | null;
+  variant: "awaiting_payment" | "paid";
+}): Promise<WaRenderedReceiptImage | undefined> {
+  if (process.env.VITEST) return undefined;
+
+  const { order, buyerName, variant } = params;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: payRow } = await supabaseAdmin
+      .from("payments")
+      .select("method, provider, expected_amount, paid_amount, qr_reference, expired_at, paid_at")
+      .eq("order_id", order.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let qrRef: Record<string, unknown> | null = null;
+    if (typeof payRow?.qr_reference === "string" && payRow.qr_reference.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(payRow.qr_reference) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          qrRef = parsed as Record<string, unknown>;
+        }
+      } catch {
+        qrRef = null;
+      }
+    }
+
+    const orderTotal = Math.max(0, Math.round(Number(order.total ?? 0)));
+    const creditUsedRaw = Math.max(0, Math.round(Number(order.credit_used ?? 0)));
+    const adminFee = Math.max(0, Math.round(Number(order.admin_fee ?? 0)));
+    const rawAmountDue =
+      order.amount_due !== null && order.amount_due !== undefined
+        ? Math.max(0, Math.round(Number(order.amount_due)))
+        : Math.max(0, orderTotal - creditUsedRaw);
+    const subtotal =
+      order.subtotal !== null && order.subtotal !== undefined && Number(order.subtotal) > 0
+        ? Math.round(Number(order.subtotal))
+        : Math.max(0, orderTotal - adminFee);
+
+    const qrTotalCandidate = Number(qrRef?.totalPayment ?? qrRef?.total ?? 0);
+    const qrFee = Number.isFinite(Number(qrRef?.fee)) ? Math.max(0, Math.round(Number(qrRef?.fee))) : 0;
+    const qrUniqueCode = Number.isFinite(Number(qrRef?.uniqueCode))
+      ? Math.max(0, Math.round(Number(qrRef?.uniqueCode)))
+      : 0;
+
+    const paidByFullCredit = creditUsedRaw > 0 && rawAmountDue <= 0;
+    const baseDue = paidByFullCredit ? orderTotal : rawAmountDue > 0 ? rawAmountDue : orderTotal;
+
+    let gatewayExtraFee = 0;
+    let totalPayable = baseDue;
+    if (!paidByFullCredit) {
+      if (variant === "paid" && payRow?.paid_amount && Number(payRow.paid_amount) > baseDue) {
+        totalPayable = Math.round(Number(payRow.paid_amount));
+        gatewayExtraFee = Math.max(0, totalPayable - baseDue);
+      } else if (Number.isFinite(qrTotalCandidate) && qrTotalCandidate > baseDue) {
+        totalPayable = Math.round(qrTotalCandidate);
+        gatewayExtraFee = Math.max(0, totalPayable - baseDue);
+      }
+    }
+
+    const expiredAtIso =
+      (typeof qrRef?.expiredAt === "string" && qrRef.expiredAt) ||
+      payRow?.expired_at ||
+      order.expired_at ||
+      null;
+
+    // Untuk Struk Tagihan web yang sudah memiliki QRIS aktif (DigitalPedia/SumoPod), sematkan QRIS tajam
+    let qrPngBase64: string | null = null;
+    if (variant === "awaiting_payment" && !paidByFullCredit && qrRef) {
+      const expMs = expiredAtIso ? Date.parse(expiredAtIso) : Number.NaN;
+      const isStillValid = Number.isNaN(expMs) || expMs > Date.now() + 60_000;
+      if (isStillValid) {
+        const qrImageUrl = typeof qrRef.qrImageUrl === "string" ? qrRef.qrImageUrl : null;
+        const qrString = typeof qrRef.qrString === "string" ? qrRef.qrString : null;
+        if (qrImageUrl || qrString) {
+          const qrPng = await renderQrisToWaPngBase64({ qrImageUrl, qrString });
+          qrPngBase64 = qrPng?.base64 ?? null;
+        }
+      }
+    }
+
+    const rawItems = order.order_items ?? [];
+    const items = rawItems.map((it) => {
+      const qty = Math.max(1, Math.trunc(Number(it.quantity ?? 1)));
+      const lineTotal =
+        it.total !== null && it.total !== undefined && Number(it.total) > 0
+          ? Math.round(Number(it.total))
+          : it.unit_price !== null && it.unit_price !== undefined && Number(it.unit_price) > 0
+            ? Math.round(Number(it.unit_price) * qty)
+            : rawItems.length === 1
+              ? subtotal
+              : 0;
+      return {
+        name: it.name_snapshot?.trim() || "Pesanan Ebrystore",
+        quantity: qty,
+        total: lineTotal,
+      };
+    });
+
+    const paymentMethodLabel = resolveWaReceiptPaymentMethodLabel(
+      payRow?.method ?? null,
+      payRow?.provider ?? null,
+      creditUsedRaw,
+      rawAmountDue,
+    );
+
+    return await renderWaOrderReceiptImage({
+      variant,
+      orderNumber: order.order_number,
+      buyerName: buyerName ?? null,
+      timestampIso:
+        variant === "paid"
+          ? payRow?.paid_at ?? order.paid_at ?? new Date().toISOString()
+          : order.created_at ?? new Date().toISOString(),
+      expiredAtIso: variant === "awaiting_payment" ? expiredAtIso : null,
+      paymentMethodLabel,
+      items,
+      subtotal,
+      adminFee,
+      gatewayExtraFee,
+      creditUsed: paidByFullCredit ? 0 : creditUsedRaw,
+      totalPayable,
+      hasUniqueCodeOrFee: gatewayExtraFee > 0 || qrFee > 0 || qrUniqueCode > 0,
+      qrPngBase64,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 /** Rakit isi teks WhatsApp untuk seluruh event berbasis `orders` (Pembeli maupun Seller). */
 async function buildOrderWhatsAppMessage(params: {
   order: OrderLookupRow;
@@ -592,12 +742,34 @@ async function buildOrderWhatsAppMessage(params: {
   const seed = `${event}:${entityId}:${recipient.id}`;
 
   if (event === "order.awaiting_payment") {
-    return buildAwaitingPaymentMessageFromOrder({
+    // Pesanan yang dibuat lewat Bot WA sudah langsung menerima gambar Struk Tagihan + QRIS seketika saat BELI
+    if (!process.env.VITEST) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: waBotOrder } = await (supabaseAdmin as any)
+        .from("wa_cs_orders")
+        .select("order_id")
+        .eq("order_id", order.id)
+        .maybeSingle();
+      if (waBotOrder?.order_id) {
+        return { skipReason: "wa_bot_already_sent_qris_receipt" };
+      }
+    }
+
+    const built = buildAwaitingPaymentMessageFromOrder({
       order,
       recipientFullName: recipient.full_name,
       recipientId: recipient.id,
       template: config.template_order_awaiting_payment,
     });
+    if ("skipReason" in built) return built;
+
+    const receiptImage = await buildWaOrderReceiptImageSafe({
+      order,
+      buyerName: recipient.full_name,
+      variant: "awaiting_payment",
+    });
+    return receiptImage ? { ...built, image: receiptImage } : built;
   }
 
   if (event === "order.cancelled") {
@@ -628,6 +800,11 @@ async function buildOrderWhatsAppMessage(params: {
     } else {
       statusNote = "Tim layanan Ebrystore sedang meninjau brief dan menyiapkan pengerjaan pesananmu.";
     }
+    const receiptImage = await buildWaOrderReceiptImageSafe({
+      order,
+      buyerName: recipient.full_name,
+      variant: "paid",
+    });
     return {
       templateName: "order-paid",
       text: renderWhatsAppTemplate(
@@ -643,6 +820,7 @@ async function buildOrderWhatsAppMessage(params: {
         },
         seed,
       ),
+      ...(receiptImage ? { image: receiptImage } : {}),
     };
   }
 
@@ -1015,6 +1193,7 @@ async function claimAndSendEntityEvent(params: {
     sessionId,
     digits,
     text: built.text,
+    image: built.image,
   });
 }
 
@@ -1061,8 +1240,9 @@ async function executeSendOnLogRow(params: {
   sessionId: string;
   digits: string;
   text: string;
+  image?: WaRenderedReceiptImage;
 }): Promise<{ ok: boolean; skipped?: boolean; reason?: string; messageId?: string }> {
-  const { logId, sessionId, digits, text } = params;
+  const { logId, sessionId, digits, text, image } = params;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabaseAdmin as any;
@@ -1105,7 +1285,22 @@ async function executeSendOnLogRow(params: {
       return { ok: true, skipped: true, reason: "invalid_chat_id" };
     }
 
-    const sent = await sendOpenWaText(sessionId, targetChatId, text);
+    let sent: { messageId: string };
+    if (image) {
+      try {
+        sent = await sendOpenWaImage(sessionId, {
+          chatId: targetChatId,
+          base64: image.base64,
+          mimetype: image.mimetype,
+          filename: image.filename,
+          caption: text.slice(0, 1024),
+        });
+      } catch {
+        sent = await sendOpenWaText(sessionId, targetChatId, text);
+      }
+    } else {
+      sent = await sendOpenWaText(sessionId, targetChatId, text);
+    }
     if (logId) {
       await sb
         .from("wa_dispatch_log")
@@ -1732,6 +1927,7 @@ export async function resendWhatsAppLogById(
     sessionId,
     digits,
     text: built.text,
+    image: built.image,
   });
 
   if (!result.ok) return { ok: false, error: result.reason ?? "Gagal mengirim pesan WhatsApp." };

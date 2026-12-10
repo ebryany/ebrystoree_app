@@ -34,6 +34,10 @@ import {
   loadCatalogImageAsWaJpegBase64,
   loadServiceMediaAsWaJpegBase64,
 } from "./wa-commerce-media.server";
+import {
+  renderWaOrderReceiptImage,
+  resolveWaReceiptPaymentMethodLabel,
+} from "./wa-order-receipt-image.server";
 
 export type WaMenuScreen =
   | "main"
@@ -497,16 +501,41 @@ async function runMenuDigitalCheckout(
     .eq("id", ctx.sessionId);
 
   if (checkout.qrPngBase64) {
+    let mediaBase64 = checkout.qrPngBase64;
+    let mediaMime: "image/png" | "image/jpeg" = "image/png";
+    let mediaFilename = `qris-${checkout.orderNumber}.png`;
+    try {
+      const ticketImg = await renderWaOrderReceiptImage({
+        variant: "awaiting_payment",
+        orderNumber: checkout.orderNumber,
+        buyerName: ctx.pushName || "Pembeli WhatsApp",
+        timestampIso: new Date().toISOString(),
+        expiredAtIso: checkout.expiredAt,
+        paymentMethodLabel: resolveWaReceiptPaymentMethodLabel("qris", checkout.provider),
+        items: [{ name: checkout.itemName, quantity: checkout.quantity, total: checkout.subtotal }],
+        subtotal: checkout.subtotal,
+        gatewayExtraFee: checkout.gatewayExtraFee,
+        totalPayable: checkout.totalPayment,
+        hasUniqueCodeOrFee: checkout.hasUniqueCodeOrFee,
+        qrPngBase64: checkout.qrPngBase64,
+      });
+      mediaBase64 = ticketImg.base64;
+      mediaMime = ticketImg.mimetype;
+      mediaFilename = ticketImg.filename;
+    } catch (err) {
+      console.warn("[wa-menu] gagal komposisi struk+QRIS, kirim QRIS murni:", (err as Error)?.message);
+    }
+
     const sent = await sendOpenWaImage(ctx.openWaSessionId, {
       chatId: ctx.chatId,
-      base64: checkout.qrPngBase64,
-      mimetype: "image/png",
-      filename: `qris-${checkout.orderNumber}.png`,
+      base64: mediaBase64,
+      mimetype: mediaMime,
+      filename: mediaFilename,
       caption,
     });
     return {
       handled: true,
-      replyText: `[QRIS ${checkout.orderNumber} total ${checkout.totalPayment}]\n${caption}`,
+      replyText: `[Struk+QRIS ${checkout.orderNumber} total ${checkout.totalPayment}]\n${caption}`,
       messageType: "qris",
       waMessageId: sent.messageId,
       nextState,
