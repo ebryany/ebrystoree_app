@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Hotfix Overflow Horizontal CSS Grid Mobile `/terasppob` & Perapian Kartu Nominal
+
+- **Perbaikan Root Cause Overflow Horizontal Mobile ([page-shell.tsx](src/components/page-shell.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [ppob-hero-strip.tsx](src/components/terasppob/ppob-hero-strip.tsx), [ppob-target-card.tsx](src/components/terasppob/ppob-target-card.tsx), [ppob-nominal-grid.tsx](src/components/terasppob/ppob-nominal-grid.tsx))**:
+  - Menambahkan `min-w-0` pada `<main>`, wrapper `PpobStorefront` (disertai `overflow-x-clip`), `<form className="grid grid-cols-1">`, `<div role="tabpanel">`, dan setiap `<section>`, serta menghapus margin negatif `-mx-4` pada strip tab/chip geser horizontal agar lebar dokumen mobile terkunci tepat `scrollWidth === innerWidth` (tidak lagi memaksa viewport zoom-out ke ~650px).
+  - Menghilangkan warna biru bawaan autofill Chrome pada kolom nomor tujuan (`&:-webkit-autofill` memakai token `var(--card)` dan `var(--foreground)`), menyederhanakan chip operator tanpa duplikasi saat carrier terdeteksi, memisahkan nominal `Gangguan`/`Cut-Off` ke `<details>` lipat di bawah produk siap transaksi, menghilangkan pengulangan label brand/sublabel generik di setiap kartu, dan mengganti harga kartu ke tipografi `font-display tabular-nums`.
+- **Verifikasi**:
+  - Memperbarui kunci regresi di [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts) (`min-w-0`, `overflow-x-clip`, `<details>`, bebas `-mx-4`).
+  - `eslint --quiet` (0 error), `tsc --noEmit --pretty false` (0 error), 7/7 suite Vitest (`63/63` tes lulus termasuk seluruh Protected Baseline 1 & 2), build produksi Nitro `node-server` (`BUILD_EXIT=0`), serta verifikasi visual & DOM Chrome mobile `390x844` (`vw=390`, `scrollWidth=390`, `bodyScrollWidth=390`, native `<dialog>` bottom sheet `open=true`, `width=390`).
+  - **Status rilis**: Commit/push ke GitHub `main` dan deploy rilis VPS `ebrystore-20261210-16`.
+
 ### Redesain Mobile-First Anti-Slop `/terasppob` & Sinkronisasi Metadata Rilis `/aplikasi` (`v1.4.3`)
 
 - **Bebas Bentrok Navigasi Bawah & Bottom Sheet Konfirmasi Native `<dialog>` ([mobile-bottom-nav.tsx](src/components/ebry/mobile-bottom-nav.tsx), [ppob-checkout-ticket.tsx](src/components/terasppob/ppob-checkout-ticket.tsx), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx))**:

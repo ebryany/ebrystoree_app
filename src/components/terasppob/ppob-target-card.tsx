@@ -74,7 +74,7 @@ export function PpobTargetCard({
   const describedByIds = [hintId, showError ? errorId : null].filter(Boolean).join(" ");
 
   return (
-    <section className="lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-5">
+    <section className="w-full min-w-0 lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={inputId} className="text-sm font-semibold text-foreground">
           {spec.targetLabel} <span aria-hidden="true" className="text-destructive">*</span>
@@ -92,11 +92,11 @@ export function PpobTargetCard({
       </div>
 
       {/* Petunjuk format diletakkan di atas input agar tidak tertutup keyboard mobile / autofill */}
-      <p id={hintId} className="mt-1 text-xs text-muted-foreground">
+      <p id={hintId} className="mt-1 text-[11px] leading-snug text-muted-foreground sm:text-xs">
         {spec.targetHint}
       </p>
 
-      <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row">
+      <div className="mt-2.5 flex min-w-0 flex-col gap-2.5 sm:flex-row">
         <div className="relative min-w-0 flex-1">
           <Input
             ref={inputRef}
@@ -117,7 +117,7 @@ export function PpobTargetCard({
             onBlur={onBlur}
             placeholder={spec.targetPlaceholder}
             className={cn(
-              "min-h-[50px] rounded-xl bg-card pr-[5.5rem] font-mono text-base font-semibold tracking-wide transition-colors focus-visible:bg-card sm:min-h-[52px] sm:pr-24 sm:text-lg sm:tracking-wider lg:bg-surface",
+              "min-h-[50px] rounded-xl bg-card pr-[5.5rem] font-mono text-base font-semibold tracking-wide transition-colors focus-visible:bg-card [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_var(--card)] [&:-webkit-autofill]:[-webkit-text-fill-color:var(--foreground)] sm:min-h-[52px] sm:pr-24 sm:text-lg sm:tracking-wider lg:bg-surface",
               showError && "border-destructive bg-destructive/5",
             )}
           />

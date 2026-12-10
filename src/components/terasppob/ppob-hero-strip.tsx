@@ -40,9 +40,9 @@ export function PpobHeroStrip({
   onTabKeyDown,
 }: PpobHeroStripProps) {
   return (
-    <header className="space-y-3.5 sm:space-y-5">
+    <header className="w-full min-w-0 space-y-3.5 sm:space-y-5">
       {/* Masthead terbuka di atas kanvas; ringkas 1 baris di mobile agar langsung ke transaksi */}
-      <div className="space-y-2.5 sm:space-y-3">
+      <div className="min-w-0 space-y-2.5 sm:space-y-3">
         <nav
           aria-label="Breadcrumb"
           className="hidden flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:flex sm:text-sm"
@@ -147,15 +147,12 @@ export function PpobHeroStrip({
         </div>
       </div>
 
-      {/* Tab kategori layanan full-bleed di mobile dengan scroll-snap halus */}
-      <nav
-        aria-label="Pilih kategori TerasPPOB"
-        className="-mx-4 border-b border-border/80 px-4 sm:mx-0 sm:px-0"
-      >
+      {/* Tab kategori layanan 1 baris geser horizontal yang aman dari overflow */}
+      <nav aria-label="Pilih kategori TerasPPOB" className="w-full min-w-0 border-b border-border/80">
         <div
           role="tablist"
           aria-label="Kategori layanan TerasPPOB"
-          className="-mb-px flex snap-x snap-proximity gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mb-px flex w-full min-w-0 snap-x snap-proximity gap-0.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1"
         >
           {PPOB_GROUPS.map((group, idx) => {
             const selected = activeGroup === group.key;
@@ -176,7 +173,7 @@ export function PpobHeroStrip({
                 onClick={() => onSelectGroup(group.key)}
                 onKeyDown={(e) => onTabKeyDown(e, idx)}
                 className={cn(
-                  "inline-flex min-h-11 snap-start shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[46px] sm:gap-2 sm:px-3.5",
+                  "inline-flex min-h-11 snap-start shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[46px] sm:gap-2 sm:px-3.5 sm:text-sm",
                   selected
                     ? "border-primary text-foreground"
                     : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",

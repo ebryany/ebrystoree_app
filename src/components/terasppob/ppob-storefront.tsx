@@ -360,8 +360,8 @@ export function PpobStorefront({
     <div
       className={
         selectedSku
-          ? "mx-auto w-full max-w-6xl px-4 pb-28 pt-3.5 sm:px-6 sm:pt-5 lg:pb-16 lg:pt-7"
-          : "mx-auto w-full max-w-6xl px-4 pb-10 pt-3.5 sm:px-6 sm:pt-5 lg:pb-16 lg:pt-7"
+          ? "mx-auto w-full min-w-0 max-w-6xl overflow-x-clip px-4 pb-28 pt-3.5 sm:px-6 sm:pt-5 lg:pb-16 lg:pt-7"
+          : "mx-auto w-full min-w-0 max-w-6xl overflow-x-clip px-4 pb-10 pt-3.5 sm:px-6 sm:pt-5 lg:pb-16 lg:pt-7"
       }
     >
       <PpobHeroStrip
@@ -414,12 +414,12 @@ export function PpobStorefront({
         onSubmit={handleFormSubmit}
         noValidate
         aria-label="Formulir pembelian TerasPPOB"
-        className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-12 lg:items-start lg:gap-6"
+        className="mt-4 grid min-w-0 grid-cols-1 gap-5 sm:mt-6 lg:grid-cols-12 lg:items-start lg:gap-6"
       >
         <div
           role="tabpanel"
           aria-labelledby={`ppob-tab-${activeGroup}`}
-          className="space-y-4 sm:space-y-5 lg:col-span-7"
+          className="w-full min-w-0 space-y-4 sm:space-y-5 lg:col-span-7"
         >
           <PpobTargetCard
             spec={spec}

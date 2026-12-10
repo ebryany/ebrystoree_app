@@ -271,6 +271,13 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(hero).not.toContain("backdrop-blur");
       expect(hero).not.toContain("ArrowUpRight");
 
+      const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
+      expect(storefront).toContain("overflow-x-clip");
+      expect(storefront).toContain("w-full min-w-0 space-y-4 sm:space-y-5 lg:col-span-7");
+
+      const pageShell = readFileSync("src/components/page-shell.tsx", "utf8");
+      expect(pageShell).toContain("min-w-0 flex-1");
+
       const targetCard = readFileSync("src/components/terasppob/ppob-target-card.tsx", "utf8");
       expect(targetCard).toContain("aria-describedby={describedByIds}");
       expect(targetCard).toContain("aria-invalid=");
@@ -280,10 +287,12 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(nominalGrid).toContain("<fieldset");
       expect(nominalGrid).toContain('type="radio"');
       expect(nominalGrid).toContain("has-[:checked]:border-primary");
-      expect(nominalGrid).toContain("flex-nowrap items-center gap-1.5 overflow-x-auto");
+      expect(nominalGrid).toContain("w-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto");
       expect(nominalGrid).toContain('selected ? "text-primary" : "text-foreground"');
       expect(nominalGrid).toContain("line-through");
+      expect(nominalGrid).toContain("<details");
       expect(nominalGrid).not.toContain("min-h-7");
+      expect(nominalGrid).not.toContain("-mx-4");
 
       const ticket = readFileSync("src/components/terasppob/ppob-checkout-ticket.tsx", "utf8");
       expect(ticket).toContain('type="radio"');
