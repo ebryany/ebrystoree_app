@@ -1,25 +1,25 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessageCircle, Package, ReceiptText, Store, Wallet } from "lucide-react-native";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../../theme/tokens";
+import { iosGlassStyle } from "../../theme/glass";
+import { hapticTick } from "../../services/haptics";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 
 /**
- * Porting 1:1 dari `SellerBottomNav` (`src/components/seller/seller-bottom-nav.tsx`):
- * - 5 slot berlabel (`height: 60px`): Toko, Pesanan (+ badge), Produk, Chat (+ badge), Saldo
- * - Indikator aktif berupa kapsul latar belakang lembut (`rounded-2xl bg-primary/[0.09]`)
- *   membungkus ikon + label, tanpa garis kaku di atas bilah.
+ * Floating iOS Glassmorphism Bottom Dock khusus Dashboard Seller:
+ * 5 slot utama (`Toko`, `Pesanan`, `Produk`, `Chat`, `Saldo`) dengan kapsul aktif monokrom Obsidian
+ * dan badge antrean real-time.
  */
 function SellerBottomNav({ activeRouteName }: { activeRouteName: string }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const unreadSellerChats = useSessionStore((s) => s.bootstrap?.badges.unreadSellerChats ?? 0);
   const pendingSellerOrders = useSessionStore((s) => s.bootstrap?.badges.pendingSellerOrders ?? 0);
-
-  const activePillBg = colors.surfaceSelected;
+  const dockGlass = useMemo(() => iosGlassStyle(isDark, "dock"), [isDark]);
 
   const items = [
     {
@@ -28,7 +28,7 @@ function SellerBottomNav({ activeRouteName }: { activeRouteName: string }) {
       label: "Toko",
       badge: 0,
       renderIcon: (color: string, active: boolean) => (
-        <Store size={19} color={color} strokeWidth={active ? 2.25 : 1.8} />
+        <Store size={19} color={color} strokeWidth={active ? 2.3 : 1.85} />
       ),
     },
     {
@@ -37,7 +37,7 @@ function SellerBottomNav({ activeRouteName }: { activeRouteName: string }) {
       label: "Pesanan",
       badge: pendingSellerOrders,
       renderIcon: (color: string, active: boolean) => (
-        <ReceiptText size={19} color={color} strokeWidth={active ? 2.25 : 1.8} />
+        <ReceiptText size={19} color={color} strokeWidth={active ? 2.3 : 1.85} />
       ),
     },
     {
@@ -46,7 +46,7 @@ function SellerBottomNav({ activeRouteName }: { activeRouteName: string }) {
       label: "Produk",
       badge: 0,
       renderIcon: (color: string, active: boolean) => (
-        <Package size={19} color={color} strokeWidth={active ? 2.25 : 1.8} />
+        <Package size={19} color={color} strokeWidth={active ? 2.3 : 1.85} />
       ),
     },
     {
@@ -55,7 +55,7 @@ function SellerBottomNav({ activeRouteName }: { activeRouteName: string }) {
       label: "Chat",
       badge: unreadSellerChats,
       renderIcon: (color: string, active: boolean) => (
-        <MessageCircle size={19} color={color} strokeWidth={active ? 2.25 : 1.8} />
+        <MessageCircle size={19} color={color} strokeWidth={active ? 2.3 : 1.85} />
       ),
     },
     {
@@ -64,66 +64,84 @@ function SellerBottomNav({ activeRouteName }: { activeRouteName: string }) {
       label: "Saldo",
       badge: 0,
       renderIcon: (color: string, active: boolean) => (
-        <Wallet size={19} color={color} strokeWidth={active ? 2.25 : 1.8} />
+        <Wallet size={19} color={color} strokeWidth={active ? 2.3 : 1.85} />
       ),
     },
   ] as const;
 
+  const trayBg = isDark ? "#0A0B0F" : "#F3F4F8";
+
   return (
     <View
       style={[
-        styles.bar,
+        styles.tray,
         {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-          paddingBottom: Math.max(insets.bottom, 5),
+          backgroundColor: trayBg,
+          paddingBottom: Math.max(insets.bottom, 10),
         },
       ]}
     >
-      {items.map((it) => {
-        const active = activeRouteName === it.name;
-        const fg = active ? colors.primary : colors.mutedForeground;
-        return (
-          <Pressable
-            key={it.name}
-            accessibilityRole="tab"
-            accessibilityLabel={it.label}
-            accessibilityState={{ selected: active }}
-            onPress={() => router.navigate(it.href as never)}
-            style={styles.slot}
-          >
-            <View
-              style={[
-                styles.pill,
-                active && { backgroundColor: activePillBg },
+      <View style={[styles.dockBar, dockGlass]}>
+        {items.map((it) => {
+          const active = activeRouteName === it.name;
+          const fg = active ? colors.primaryForeground : colors.mutedForeground;
+          return (
+            <Pressable
+              key={it.name}
+              accessibilityRole="tab"
+              accessibilityLabel={it.label}
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                if (active) return;
+                hapticTick();
+                router.navigate(it.href as never);
+              }}
+              style={({ pressed }) => [
+                styles.slot,
+                pressed && { transform: [{ scale: 0.95 }] },
               ]}
             >
-              <View>
-                {it.renderIcon(fg, active)}
-                {it.badge > 0 ? (
-                  <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
-                    <Text style={[styles.badgeText, TYPOGRAPHY.tabular]}>
-                      {it.badge > 9 ? "9+" : it.badge}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text
+              <View
                 style={[
-                  styles.label,
-                  {
-                    color: fg,
-                    fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
-                  },
+                  styles.pill,
+                  active && { backgroundColor: colors.primary },
                 ]}
-                numberOfLines={1}
               >
-                {it.label}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
+                <View style={styles.iconWrap}>
+                  {it.renderIcon(fg, active)}
+                  {it.badge > 0 ? (
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor: colors.destructive,
+                          borderColor: active ? colors.primary : colors.card,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.badgeText, TYPOGRAPHY.tabular]}>
+                        {it.badge > 9 ? "9+" : it.badge}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text
+                  style={[
+                    styles.label,
+                    {
+                      color: fg,
+                      fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {it.label}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -151,45 +169,59 @@ export default function SellerTabLayout() {
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    minHeight: 60,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  tray: {
+    paddingHorizontal: 12,
+    paddingTop: 6,
+  },
+  dockBar: {
+    height: 62,
+    borderRadius: 24,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 6,
-    paddingTop: 5,
+    paddingHorizontal: 5,
+    gap: 2,
   },
   slot: {
     flex: 1,
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 5,
   },
   pill: {
-    width: "92%",
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: RADIUS.modal,
+    width: "100%",
+    height: "100%",
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 2,
+  },
+  iconWrap: {
+    position: "relative",
+    width: 24,
+    height: 21,
+    alignItems: "center",
+    justifyContent: "center",
   },
   label: {
     fontSize: 10.5,
+    letterSpacing: -0.1,
   },
   badge: {
     position: "absolute",
-    top: -5,
-    right: -9,
+    top: -4,
+    right: -8,
     minWidth: 16,
     height: 16,
     borderRadius: RADIUS.full,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 4,
+    paddingHorizontal: 3.5,
   },
   badgeText: {
     color: "#FFFFFF",
     fontFamily: FONTS.bodyBold,
-    fontSize: 9.5,
+    fontSize: 9,
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -16,18 +16,24 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlignCenter,
   AlignLeft,
+  ArrowLeft,
   BarChart3,
   Briefcase,
+  Camera,
   Check,
+  ChevronDown,
   Film,
   Globe,
   ImagePlus,
   Package,
+  Palette,
   Plus,
   Search,
+  Settings,
   ShoppingBag,
   Ticket,
   Trash2,
+  Type,
   Users,
   X,
 } from "lucide-react-native";
@@ -52,29 +58,55 @@ import {
 
 import { apiRequest } from "../services/api";
 import { supabase } from "../services/supabase";
-import { hapticError, hapticSuccess, hapticTick } from "../services/haptics";
+import { hapticError, hapticLight, hapticSuccess, hapticTick } from "../services/haptics";
 import { useSessionStore } from "../store/sessionStore";
-import { useTheme } from "../theme/ThemeProvider";
+import { iosGlassStyle } from "../theme/glass";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { pickImageAsBase64 } from "../utils/pickImageBase64";
 import {
   completeActionPill,
   failActionPill,
+  flashCheckPill,
   showToast,
   startActionPill,
 } from "./FeedbackHost";
-import { StoryCanvasTextIconSvg } from "./TerasStoryRingSvg";
 
 type AttachedChoice =
   | { kind: "product"; item: ProductCardDTO }
   | { kind: "service"; item: ServiceCardDTO };
 
-export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }) {
-  const { colors } = useTheme();
+type StudioStage = "picker" | "editor";
+type StickerDrawerKind = "none" | "commerce" | "poll" | "voucher" | "style" | "audience";
+
+const MODE_CARDS = [
+  { id: "text", label: "Teks", badge: "Baru", bg: "#2B1E3E", accent: "#A78BFA" },
+  { id: "video", label: "Video 30d", badge: null, bg: "#142B38", accent: "#38BDF8" },
+  { id: "commerce", label: "Produk", badge: "Toko", bg: "#1B2E28", accent: "#34D399" },
+  { id: "poll", label: "Polling", badge: null, bg: "#1E263D", accent: "#60A5FA" },
+  { id: "voucher", label: "Voucher", badge: null, bg: "#352614", accent: "#FBBF24" },
+] as const;
+
+/**
+ * Studio "Buat cerita" Full-Screen Gelap bergaya Facebook (`UI.zip` #34, #35, #37, #38, #40):
+ * - Tahap 1 (Picker): Top bar `[ X ] Buat cerita [ ⚙️ ]`, strip kartu mode vertikal (`Teks`, `Video 30d`, `Produk`, `Polling`, `Voucher`),
+ *   dan area Galeri + Template kanvas cepat.
+ * - Tahap 2 (Editor 9:16): Pratinjau penuh layar + toolbar vertikal kaca mengambang di kanan (`Aa`, `Latar`, `Produk`, `Polling`, `Voucher`),
+ *   drawer stiker translusen di bawah, dan footer `[ 🌐 Publik / Pengikut ] ... [ Bagikan ]`.
+ */
+export function StoryComposerPanel({
+  onPublished,
+  onClose,
+}: {
+  onPublished?: () => void;
+  onClose?: () => void;
+}) {
   const queryClient = useQueryClient();
   const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
 
+  const glassDark = useMemo(() => iosGlassStyle(true, "floatingDark"), []);
+
+  const [stage, setStage] = useState<StudioStage>("picker");
   const [format, setFormat] = useState<StoryMediaTypeDTO>("image");
   const [caption, setCaption] = useState("");
   const [audience, setAudience] = useState<StoryAudienceDTO>("public");
@@ -86,7 +118,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
   const [videoDurationSec, setVideoDurationSec] = useState(15);
   const [uploading, setUploading] = useState(false);
 
-  const [stickerTab, setStickerTab] = useState<"none" | "commerce" | "poll" | "voucher">("none");
+  const [drawer, setDrawer] = useState<StickerDrawerKind>("none");
   const [attached, setAttached] = useState<AttachedChoice | null>(null);
   const [catalogQ, setCatalogQ] = useState("");
   const [catalogKind, setCatalogKind] = useState<"product" | "service">("product");
@@ -107,7 +139,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
       const qs = catalogQ.trim() ? `?q=${encodeURIComponent(catalogQ.trim())}&limit=16` : "?limit=16";
       return (await apiRequest<ProductCardDTO[]>(`/v1/catalog/products${qs}`, { auth: false })).data;
     },
-    enabled: stickerTab === "commerce" && catalogKind === "product",
+    enabled: drawer === "commerce" && catalogKind === "product",
     staleTime: 30_000,
   });
 
@@ -117,9 +149,16 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
       const qs = catalogQ.trim() ? `?q=${encodeURIComponent(catalogQ.trim())}` : "";
       return (await apiRequest<ServiceCardDTO[]>(`/v1/catalog/services${qs}`, { auth: false })).data;
     },
-    enabled: stickerTab === "commerce" && catalogKind === "service",
+    enabled: drawer === "commerce" && catalogKind === "service",
     staleTime: 30_000,
   });
+
+  function closeComposer() {
+    hapticTick();
+    if (onClose) onClose();
+    else if (router.canGoBack()) router.back();
+    else router.replace("/(buyer)/teras");
+  }
 
   function clearMedia() {
     setLocalUri(null);
@@ -128,20 +167,16 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
     setVideoDurationSec(15);
   }
 
-  function switchFormat(next: StoryMediaTypeDTO) {
-    if (next === format) return;
-    hapticTick();
-    clearMedia();
-    setFormat(next);
-  }
-
   async function handlePickPhoto() {
     hapticTick();
     try {
       const picked = await pickImageAsBase64(STORY_MAX_IMAGE_BYTES);
       if (!picked) return;
+      setFormat("image");
       setLocalUri(picked.uri);
       setMediaPath(null);
+      setStage("editor");
+      setDrawer("none");
       setUploading(true);
       const res = (
         await apiRequest<{ mediaPath: string; mediaMime: string }>("/v1/stories/upload-image", {
@@ -152,6 +187,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
       setMediaPath(res.mediaPath);
       setMediaMime(res.mediaMime);
       hapticSuccess();
+      flashCheckPill("Foto Story siap dibagikan");
     } catch (err) {
       clearMedia();
       hapticError();
@@ -196,8 +232,11 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
       const mimeType: "video/mp4" | "video/webm" =
         asset.mimeType === "video/webm" ? "video/webm" : "video/mp4";
 
+      setFormat("video");
       setLocalUri(asset.uri);
       setMediaPath(null);
+      setStage("editor");
+      setDrawer("none");
       setUploading(true);
 
       const prep = (
@@ -224,6 +263,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
       setMediaMime(prep.mediaMime);
       setVideoDurationSec(Math.min(STORY_MAX_VIDEO_DURATION_SEC, Math.max(3, durSec)));
       hapticSuccess();
+      flashCheckPill("Video Story siap dibagikan");
     } catch (err) {
       clearMedia();
       hapticError();
@@ -233,16 +273,43 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
     }
   }
 
+  function enterTextStudio(presetId?: StoryTextStyleDTO["preset"], openDrawer: StickerDrawerKind = "none") {
+    hapticTick();
+    clearMedia();
+    setFormat("text");
+    if (presetId) {
+      setTextStyle((prev) => ({ ...prev, preset: presetId }));
+    }
+    setStage("editor");
+    setDrawer(openDrawer);
+  }
+
+  function handleModeCardPress(modeId: (typeof MODE_CARDS)[number]["id"]) {
+    if (modeId === "text") {
+      enterTextStudio();
+    } else if (modeId === "video") {
+      void handlePickVideo();
+    } else if (modeId === "commerce") {
+      enterTextStudio(undefined, "commerce");
+    } else if (modeId === "poll") {
+      setPollEnabled(true);
+      enterTextStudio(undefined, "poll");
+    } else if (modeId === "voucher") {
+      setVoucherEnabled(true);
+      enterTextStudio(undefined, "voucher");
+    }
+  }
+
   async function handlePublishStory() {
     if (publishing || uploading) return;
     const trimmed = caption.trim();
     if (format === "text" && trimmed.length < 1) {
-      showToast({ title: "Tulis teks Story terlebih dahulu.", kind: "info" });
+      showToast({ title: "Tulis teks cerita terlebih dahulu.", kind: "info" });
       return;
     }
     if ((format === "image" || format === "video") && !mediaPath) {
       showToast({
-        title: format === "video" ? "Pilih video Story terlebih dahulu." : "Pilih foto Story terlebih dahulu.",
+        title: format === "video" ? "Pilih video cerita terlebih dahulu." : "Pilih foto cerita terlebih dahulu.",
         kind: "info",
       });
       return;
@@ -253,6 +320,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
       const opts = pollOptions.map((o) => o.trim()).filter(Boolean).slice(0, 4);
       if (pollQuestion.trim().length < 2 || opts.length < 2) {
         showToast({ title: "Lengkapi pertanyaan & minimal 2 opsi polling.", kind: "info" });
+        setDrawer("poll");
         return;
       }
       stickers.push({ type: "poll", question: pollQuestion.trim(), options: opts });
@@ -260,6 +328,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
     if (voucherEnabled) {
       if (voucherTitle.trim().length < 2 || voucherCode.trim().length < 2) {
         showToast({ title: "Lengkapi judul & kode voucher.", kind: "info" });
+        setDrawer("voucher");
         return;
       }
       stickers.push({
@@ -270,7 +339,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
     }
 
     setPublishing(true);
-    const pillId = startActionPill("Menerbitkan Story...");
+    const pillId = startActionPill("Membagikan cerita...");
     try {
       await apiRequest<{ storyId: string }>("/v1/stories", {
         method: "POST",
@@ -287,7 +356,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
           audience: audience === "followers" ? "followers" : "public",
         },
       });
-      completeActionPill(pillId, "Story diterbitkan (24 jam)");
+      completeActionPill(pillId, "Cerita dibagikan (24 jam)");
       hapticSuccess();
       void queryClient.invalidateQueries({ queryKey: ["teras-stories"] });
       if (userId) {
@@ -296,7 +365,7 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
       onPublished?.();
       router.back();
     } catch (err) {
-      failActionPill(pillId, toSafeUiErrorMessage(err, "Story gagal diterbitkan."));
+      failActionPill(pillId, toSafeUiErrorMessage(err, "Cerita gagal dibagikan."));
       hapticError();
     } finally {
       setPublishing(false);
@@ -308,65 +377,221 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
   const canSubmit =
     !uploading && !publishing && (format === "text" ? caption.trim().length > 0 : Boolean(mediaPath));
 
-  return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Format Segmented Control */}
-      <View style={[styles.segRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {(
-          [
-            { id: "image", label: "Foto", Icon: ImagePlus },
-            { id: "video", label: "Video 30d", Icon: Film },
-            { id: "text", label: "Kanvas Teks", Icon: StoryCanvasTextIconSvg },
-          ] as const
-        ).map(({ id, label, Icon }) => {
-          const active = format === id;
-          return (
-            <Pressable
-              key={id}
-              onPress={() => switchFormat(id)}
-              style={[
-                styles.segBtn,
-                active && { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Icon size={15} color={active ? colors.brandInk : colors.mutedForeground} />
-              <Text
-                style={[
-                  styles.segLabel,
-                  { color: active ? colors.foreground : colors.mutedForeground },
+  /* =====================================================================
+   * TAHAP 1: PICKER "BUAT CERITA" ALA FACEBOOK (#34 & #40)
+   * ===================================================================== */
+  if (stage === "picker") {
+    return (
+      <View style={styles.darkRoot}>
+        {/* Top Bar Facebook Create Story: [ X ] Buat cerita [ ⚙️ ] */}
+        <View style={styles.fbTopBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tutup buat cerita"
+            onPress={closeComposer}
+            style={({ pressed }) => [styles.fbIconCircle, pressed && { opacity: 0.72 }]}
+          >
+            <X size={21} color="#FFFFFF" strokeWidth={2.2} />
+          </Pressable>
+
+          <Text style={styles.fbTopTitle}>Buat cerita</Text>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Privasi cerita"
+            onPress={() => {
+              hapticTick();
+              const next: StoryAudienceDTO = audience === "public" ? "followers" : "public";
+              setAudience(next);
+              flashCheckPill(next === "public" ? "Audiens: Publik" : "Audiens: Pengikut saja");
+            }}
+            style={({ pressed }) => [styles.fbIconCircle, pressed && { opacity: 0.72 }]}
+          >
+            <Settings size={19} color="#FFFFFF" strokeWidth={2} />
+          </Pressable>
+        </View>
+
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.pickerScroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Strip Kartu Mode Vertikal Horizontal (persis #34 & #40) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.modeCardsRow}
+          >
+            {MODE_CARDS.map((card) => (
+              <Pressable
+                key={card.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Buat cerita ${card.label}`}
+                onPress={() => handleModeCardPress(card.id)}
+                style={({ pressed }) => [
+                  styles.modeCard,
+                  { backgroundColor: card.bg },
+                  pressed && { opacity: 0.84, transform: [{ scale: 0.96 }] },
                 ]}
               >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                {card.badge ? (
+                  <View style={styles.modeCardBadge}>
+                    <Text style={styles.modeCardBadgeText}>{card.badge}</Text>
+                  </View>
+                ) : null}
 
-      {/* Pratinjau 9:16 Ringkas */}
-      <View style={styles.previewWrap}>
-        <View
-          style={[
-            styles.previewStage,
-            {
-              backgroundColor: format === "text" ? preset.bgHex : "#111518",
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          {format === "text" ? (
-            <View
-              style={[
-                styles.textPreviewInner,
-                { alignItems: textStyle.align === "left" ? "flex-start" : "center" },
+                <View style={styles.modeIconOrb}>
+                  {card.id === "text" ? (
+                    <Text style={styles.modeAaGlyph}>Aa</Text>
+                  ) : card.id === "video" ? (
+                    <Film size={20} color="#FFFFFF" />
+                  ) : card.id === "commerce" ? (
+                    <ShoppingBag size={20} color="#FFFFFF" />
+                  ) : card.id === "poll" ? (
+                    <BarChart3 size={20} color="#FFFFFF" />
+                  ) : (
+                    <Ticket size={20} color="#FFFFFF" />
+                  )}
+                </View>
+
+                <Text style={styles.modeCardLabel}>{card.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          {/* Header Galeri ala Facebook (#34) */}
+          <View style={styles.galleryHeadRow}>
+            <Pressable
+              onPress={() => void handlePickPhoto()}
+              style={styles.galleryDropdown}
+            >
+              <Text style={styles.galleryDropdownText}>Galeri</Text>
+              <ChevronDown size={17} color="#FFFFFF" />
+            </Pressable>
+
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable
+                onPress={() => void handlePickPhoto()}
+                style={({ pressed }) => [styles.galleryPillBtn, pressed && { opacity: 0.78 }]}
+              >
+                <ImagePlus size={14} color="#FFFFFF" />
+                <Text style={styles.galleryPillText}>Foto</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handlePickVideo()}
+                style={({ pressed }) => [styles.galleryPillBtn, pressed && { opacity: 0.78 }]}
+              >
+                <Film size={14} color="#FFFFFF" />
+                <Text style={styles.galleryPillText}>Video</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Grid 3-Kolom Picker Media + Template Kanvas Cepat ala Facebook (#34 & #40) */}
+          <View style={styles.fbGrid}>
+            {/* Tile 1: Pilih Foto dari Galeri / Kamera */}
+            <Pressable
+              onPress={() => void handlePickPhoto()}
+              style={({ pressed }) => [
+                styles.gridTile,
+                styles.gridTileCamera,
+                pressed && { opacity: 0.8 },
               ]}
             >
-              <Text
-                style={{
+              <View style={styles.gridTileOrb}>
+                <Camera size={22} color="#FFFFFF" />
+              </View>
+              <Text style={styles.gridTileTitle}>Pilih Foto</Text>
+              <Text style={styles.gridTileSub}>Maks. 3 MB</Text>
+            </Pressable>
+
+            {/* Tile 2: Pilih Video 30 Detik */}
+            <Pressable
+              onPress={() => void handlePickVideo()}
+              style={({ pressed }) => [
+                styles.gridTile,
+                styles.gridTileVideo,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <View style={styles.gridTileOrb}>
+                <Film size={22} color="#FFFFFF" />
+              </View>
+              <Text style={styles.gridTileTitle}>Video 30d</Text>
+              <Text style={styles.gridTileSub}>MP4 / WebM</Text>
+            </Pressable>
+
+            {/* Tile 3..N: Template Kanvas Teks Instan (1-tap langsung edit!) */}
+            {STORY_CANVAS_PRESETS.map((p) => (
+              <Pressable
+                key={p.id}
+                onPress={() => enterTextStudio(p.id)}
+                style={({ pressed }) => [
+                  styles.gridTile,
+                  { backgroundColor: p.bgHex },
+                  pressed && { opacity: 0.84, transform: [{ scale: 0.97 }] },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.templateAa,
+                    { color: p.textHex },
+                  ]}
+                >
+                  Aa
+                </Text>
+                <Text
+                  style={[
+                    styles.templateName,
+                    { color: p.textHex, opacity: 0.86 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {p.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={styles.pickerFooterNote}>
+            <Globe size={13} color="rgba(255,255,255,0.62)" />
+            <Text style={styles.pickerFooterNoteText}>
+              Audiens saat ini: {audience === "public" ? "Publik" : "Pengikut saja"} · Tayang 24 jam
+            </Text>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  /* =====================================================================
+   * TAHAP 2: FULL-SCREEN 9:16 STORY EDITOR ALA FACEBOOK (#35, #37, #38)
+   * ===================================================================== */
+  return (
+    <View style={styles.darkRoot}>
+      {/* Kanvas Utama 9:16 Mengisi Layar */}
+      <View
+        style={[
+          styles.editorCanvas,
+          { backgroundColor: format === "text" ? preset.bgHex : "#111418" },
+        ]}
+      >
+        {/* Media / Teks Layer */}
+        {format === "text" ? (
+          <View style={styles.editorTextCenter}>
+            <TextInput
+              value={caption}
+              onChangeText={setCaption}
+              multiline
+              maxLength={maxChars}
+              autoFocus={drawer === "none"}
+              placeholder="Ketik cerita Anda di sini..."
+              placeholderTextColor={
+                textStyle.preset === "paper" ? "rgba(17,20,24,0.45)" : "rgba(255,255,255,0.55)"
+              }
+              style={[
+                styles.editorCanvasInput,
+                {
                   color: preset.textHex,
                   textAlign: textStyle.align === "left" ? "left" : "center",
                   fontFamily:
@@ -375,760 +600,969 @@ export function StoryComposerPanel({ onPublished }: { onPublished?: () => void }
                       : textStyle.font === "sans"
                         ? FONTS.bodySemi
                         : FONTS.displayBold,
-                  fontSize: textStyle.font === "mono" ? 14 : 17,
-                  lineHeight: 24,
-                }}
-              >
-                {caption.trim() || "Tulis pembaruan singkat, stok baru, atau promo hari ini..."}
+                  fontSize: textStyle.font === "mono" ? 20 : 26,
+                  lineHeight: textStyle.font === "mono" ? 29 : 34,
+                },
+              ]}
+            />
+          </View>
+        ) : localUri ? (
+          format === "video" ? (
+            <View style={styles.videoReadyCenter}>
+              <View style={styles.videoReadyOrb}>
+                <Film size={30} color="#FFFFFF" />
+              </View>
+              <Text style={styles.videoReadyTitle}>Video Story Siap Tayang</Text>
+              <Text style={[styles.videoReadySub, TYPOGRAPHY.tabular]}>
+                Durasi {videoDurationSec} detik · 24 jam
               </Text>
             </View>
-          ) : localUri ? (
-            format === "video" ? (
-              <View style={styles.videoReadyBox}>
-                <Film size={28} color="#4CD4C0" />
-                <Text style={styles.videoReadyTitle}>Video siap tayang</Text>
-                <Text style={[styles.videoReadySub, TYPOGRAPHY.tabular]}>
-                  Durasi {videoDurationSec} detik
-                </Text>
-              </View>
-            ) : (
-              <Image source={{ uri: localUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-            )
           ) : (
-            <Pressable
-              onPress={() => (format === "video" ? void handlePickVideo() : void handlePickPhoto())}
-              style={styles.pickEmptyBtn}
-            >
-              {format === "video" ? (
-                <Film size={26} color="rgba(255,255,255,0.8)" />
-              ) : (
-                <ImagePlus size={26} color="rgba(255,255,255,0.8)" />
-              )}
-              <Text style={styles.pickEmptyTitle}>
-                {format === "video" ? "Ketuk pilih video" : "Ketuk pilih foto"}
-              </Text>
-              <Text style={styles.pickEmptySub}>
-                {format === "video" ? "MP4/WebM maks. 30 dtk" : "JPG/PNG/WEBP maks. 3 MB"}
-              </Text>
-            </Pressable>
-          )}
+            <Image source={{ uri: localUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          )
+        ) : null}
 
-          {/* Header avatar pratinjau */}
-          <View pointerEvents="none" style={styles.previewHead}>
-            <View style={styles.previewBar} />
-            <Text style={styles.previewAuthor} numberOfLines={1}>
-              {bootstrap?.user.fullName || "Story Anda"} · 24 jam
+        {/* Top Floating Controls di Atas Kanvas (#35) */}
+        <View style={styles.editorTopFloat}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke galeri"
+            onPress={() => {
+              hapticTick();
+              setDrawer("none");
+              setStage("picker");
+            }}
+            style={[styles.editorCircleBtn, glassDark]}
+          >
+            <ArrowLeft size={19} color="#FFFFFF" />
+          </Pressable>
+
+          <View style={[styles.editorAuthorChip, glassDark]}>
+            <Text style={styles.editorAuthorText} numberOfLines={1}>
+              {bootstrap?.user.fullName || "Cerita Anda"} · 24j
             </Text>
           </View>
 
-          {uploading ? (
-            <View style={styles.uploadMask}>
-              <ActivityIndicator color="#FFFFFF" />
-              <Text style={styles.uploadMaskText}>Mengunggah...</Text>
+          {format !== "text" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ganti media"
+              onPress={() => (format === "video" ? void handlePickVideo() : void handlePickPhoto())}
+              style={[styles.editorCircleBtn, glassDark]}
+            >
+              <ImagePlus size={18} color="#FFFFFF" />
+            </Pressable>
+          ) : (
+            <View style={{ width: 40 }} />
+          )}
+        </View>
+
+        {/* Toolbar Vertikal Kanan Mengambang ala Facebook Story Editor (#35) */}
+        <View style={styles.rightToolRail}>
+          {format === "text" ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Gaya teks"
+                onPress={() => {
+                  hapticTick();
+                  setDrawer((d) => (d === "style" ? "none" : "style"));
+                }}
+                style={[styles.toolRailBtn, glassDark, drawer === "style" && styles.toolRailActive]}
+              >
+                <Type size={18} color="#FFFFFF" />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Ganti warna latar"
+                onPress={() => {
+                  hapticTick();
+                  const idx = STORY_CANVAS_PRESETS.findIndex((p) => p.id === textStyle.preset);
+                  const next = STORY_CANVAS_PRESETS[(idx + 1) % STORY_CANVAS_PRESETS.length]!;
+                  setTextStyle((prev) => ({ ...prev, preset: next.id }));
+                }}
+                style={[styles.toolRailBtn, glassDark]}
+              >
+                <Palette size={18} color="#FFFFFF" />
+              </Pressable>
+            </>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Stiker Produk atau Jasa"
+            onPress={() => {
+              hapticTick();
+              setDrawer((d) => (d === "commerce" ? "none" : "commerce"));
+            }}
+            style={[
+              styles.toolRailBtn,
+              glassDark,
+              (drawer === "commerce" || Boolean(attached)) && styles.toolRailActive,
+            ]}
+          >
+            <ShoppingBag size={18} color="#FFFFFF" />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Stiker Polling"
+            onPress={() => {
+              hapticTick();
+              setPollEnabled(true);
+              setDrawer((d) => (d === "poll" ? "none" : "poll"));
+            }}
+            style={[
+              styles.toolRailBtn,
+              glassDark,
+              (drawer === "poll" || pollEnabled) && styles.toolRailActive,
+            ]}
+          >
+            <BarChart3 size={18} color="#FFFFFF" />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Stiker Voucher"
+            onPress={() => {
+              hapticTick();
+              setVoucherEnabled(true);
+              setDrawer((d) => (d === "voucher" ? "none" : "voucher"));
+            }}
+            style={[
+              styles.toolRailBtn,
+              glassDark,
+              (drawer === "voucher" || voucherEnabled) && styles.toolRailActive,
+            ]}
+          >
+            <Ticket size={18} color="#FFFFFF" />
+          </Pressable>
+        </View>
+
+        {/* Preview Stiker Aktif di Bagian Bawah Kanvas */}
+        <View style={styles.stickerStackPreview}>
+          {attached ? (
+            <View style={[styles.stickerChipPreview, glassDark]}>
+              <ShoppingBag size={14} color="#FFFFFF" />
+              <Text style={styles.stickerChipText} numberOfLines={1}>
+                {attached.item.name} ·{" "}
+                {formatIDR(
+                  attached.kind === "product"
+                    ? (attached.item.discountPrice ?? attached.item.price)
+                    : attached.item.price,
+                )}
+              </Text>
+              <Pressable hitSlop={8} onPress={() => setAttached(null)}>
+                <X size={14} color="rgba(255,255,255,0.75)" />
+              </Pressable>
             </View>
+          ) : null}
+
+          {pollEnabled && pollQuestion.trim() ? (
+            <View style={[styles.stickerChipPreview, glassDark]}>
+              <BarChart3 size={14} color="#FFFFFF" />
+              <Text style={styles.stickerChipText} numberOfLines={1}>
+                Polling: {pollQuestion.trim()}
+              </Text>
+              <Pressable hitSlop={8} onPress={() => setPollEnabled(false)}>
+                <X size={14} color="rgba(255,255,255,0.75)" />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {voucherEnabled && voucherCode.trim() ? (
+            <View style={[styles.stickerChipPreview, glassDark]}>
+              <Ticket size={14} color="#FFFFFF" />
+              <Text style={styles.stickerChipText} numberOfLines={1}>
+                Voucher: {voucherCode.trim().toUpperCase()}
+              </Text>
+              <Pressable hitSlop={8} onPress={() => setVoucherEnabled(false)}>
+                <X size={14} color="rgba(255,255,255,0.75)" />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Input Caption untuk Foto/Video */}
+          {format !== "text" && drawer === "none" ? (
+            <TextInput
+              value={caption}
+              onChangeText={setCaption}
+              maxLength={maxChars}
+              placeholder="Tambahkan keterangan (opsional)..."
+              placeholderTextColor="rgba(255,255,255,0.62)"
+              style={[styles.mediaCaptionInput, glassDark]}
+            />
           ) : null}
         </View>
 
-        {/* Tombol pilih/ganti media di samping pratinjau */}
-        {format !== "text" ? (
-          <View style={styles.mediaBtnsRow}>
-            <Pressable
-              disabled={uploading}
-              onPress={() => (format === "video" ? void handlePickVideo() : void handlePickPhoto())}
-              style={[styles.mediaBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              {format === "video" ? (
-                <Film size={15} color={colors.brandInk} />
-              ) : (
-                <ImagePlus size={15} color={colors.brandInk} />
-              )}
-              <Text style={[styles.mediaBtnText, { color: colors.foreground }]}>
-                {mediaPath ? "Ganti media" : format === "video" ? "Pilih video" : "Pilih foto"}
-              </Text>
-            </Pressable>
-            {mediaPath ? (
-              <Pressable
-                onPress={clearMedia}
-                style={[styles.mediaBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              >
-                <Trash2 size={14} color={colors.destructive} />
-                <Text style={[styles.mediaBtnText, { color: colors.destructive }]}>Hapus</Text>
-              </Pressable>
-            ) : null}
+        {uploading ? (
+          <View style={styles.uploadOverlay}>
+            <ActivityIndicator color="#FFFFFF" size="large" />
+            <Text style={styles.uploadOverlayText}>Mengunggah media cerita...</Text>
           </View>
-        ) : (
-          /* Swatch & Tipografi Kanvas Teks */
-          <View style={[styles.canvasControls, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.swatchRow}>
-              {STORY_CANVAS_PRESETS.map((p) => {
-                const active = textStyle.preset === p.id;
-                return (
-                  <Pressable
-                    key={p.id}
-                    onPress={() => {
-                      hapticTick();
-                      setTextStyle((s) => ({ ...s, preset: p.id }));
-                    }}
+        ) : null}
+      </View>
+
+      {/* Drawer Stiker / Gaya Translusen di Bawah (persis #38) */}
+      {drawer !== "none" ? (
+        <View style={styles.stickerSheet}>
+          <View style={styles.stickerSheetHead}>
+            <Text style={styles.stickerSheetTitle}>
+              {drawer === "style"
+                ? "Gaya & Warna Kanvas"
+                : drawer === "commerce"
+                  ? "Sematkan Produk / Jasa"
+                  : drawer === "poll"
+                    ? "Stiker Polling Interaktif"
+                    : "Stiker Voucher Promo"}
+            </Text>
+            <Pressable
+              onPress={() => setDrawer("none")}
+              style={styles.stickerDoneBtn}
+            >
+              <Text style={styles.stickerDoneText}>Selesai</Text>
+            </Pressable>
+          </View>
+
+          {drawer === "style" ? (
+            <View style={{ gap: 12 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {STORY_CANVAS_PRESETS.map((p) => {
+                  const active = textStyle.preset === p.id;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      onPress={() => {
+                        hapticTick();
+                        setTextStyle((prev) => ({ ...prev, preset: p.id }));
+                      }}
+                      style={[
+                        styles.swatchCircle,
+                        {
+                          backgroundColor: p.bgHex,
+                          borderColor: active ? "#FFFFFF" : "rgba(255,255,255,0.24)",
+                          borderWidth: active ? 2.5 : 1,
+                        },
+                      ]}
+                    >
+                      {active ? (
+                        <Check size={14} color={p.id === "paper" ? "#111418" : "#FFFFFF"} />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={styles.styleOptionRow}>
+                {(["display", "sans", "mono"] as const).map((f) => {
+                  const active = textStyle.font === f;
+                  return (
+                    <Pressable
+                      key={f}
+                      onPress={() => {
+                        hapticTick();
+                        setTextStyle((prev) => ({ ...prev, font: f }));
+                      }}
+                      style={[styles.styleChip, active && styles.styleChipActive]}
+                    >
+                      <Text style={[styles.styleChipText, active && styles.styleChipTextActive]}>
+                        {f === "display" ? "Tegas" : f === "sans" ? "Modern" : "Mono"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                <Pressable
+                  onPress={() => {
+                    hapticTick();
+                    setTextStyle((prev) => ({
+                      ...prev,
+                      align: prev.align === "left" ? "center" : "left",
+                    }));
+                  }}
+                  style={styles.styleChip}
+                >
+                  {textStyle.align === "left" ? (
+                    <AlignLeft size={15} color="#FFFFFF" />
+                  ) : (
+                    <AlignCenter size={15} color="#FFFFFF" />
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          ) : drawer === "commerce" ? (
+            <View style={{ gap: 10 }}>
+              <View style={styles.commerceTabs}>
+                <Pressable
+                  onPress={() => setCatalogKind("product")}
+                  style={[styles.styleChip, catalogKind === "product" && styles.styleChipActive]}
+                >
+                  <Package size={13} color={catalogKind === "product" ? "#111418" : "#FFFFFF"} />
+                  <Text
                     style={[
-                      styles.swatch,
-                      {
-                        backgroundColor: p.bgHex,
-                        borderColor: active ? colors.brandInk : colors.borderStrong,
-                        borderWidth: active ? 2.5 : 1,
-                      },
+                      styles.styleChipText,
+                      catalogKind === "product" && styles.styleChipTextActive,
                     ]}
                   >
-                    {active ? (
-                      <Check size={13} color={p.id === "paper" ? "#111418" : "#FFFFFF"} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={styles.fontAlignRow}>
-              {(["display", "sans", "mono"] as const).map((f) => (
-                <Pressable
-                  key={f}
-                  onPress={() => setTextStyle((s) => ({ ...s, font: f }))}
-                  style={[
-                    styles.miniPill,
-                    textStyle.font === f
-                      ? { backgroundColor: colors.primary }
-                      : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONTS.bodySemi,
-                      fontSize: 11.5,
-                      color: textStyle.font === f ? colors.primaryForeground : colors.mutedForeground,
-                    }}
-                  >
-                    {f === "display" ? "Judul" : f === "sans" ? "Bersih" : "Mono"}
+                    Produk
                   </Text>
                 </Pressable>
-              ))}
-              <View style={{ flex: 1 }} />
-              <Pressable
-                onPress={() =>
-                  setTextStyle((s) => ({ ...s, align: s.align === "center" ? "left" : "center" }))
-                }
-                style={[styles.miniPill, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}
-              >
-                {textStyle.align === "center" ? (
-                  <AlignCenter size={14} color={colors.foreground} />
-                ) : (
-                  <AlignLeft size={14} color={colors.foreground} />
+                <Pressable
+                  onPress={() => setCatalogKind("service")}
+                  style={[styles.styleChip, catalogKind === "service" && styles.styleChipActive]}
+                >
+                  <Briefcase size={13} color={catalogKind === "service" ? "#111418" : "#FFFFFF"} />
+                  <Text
+                    style={[
+                      styles.styleChipText,
+                      catalogKind === "service" && styles.styleChipTextActive,
+                    ]}
+                  >
+                    Jasa
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.darkSearchRow}>
+                <Search size={15} color="rgba(255,255,255,0.6)" />
+                <TextInput
+                  value={catalogQ}
+                  onChangeText={setCatalogQ}
+                  placeholder={catalogKind === "product" ? "Cari produk..." : "Cari jasa..."}
+                  placeholderTextColor="rgba(255,255,255,0.48)"
+                  style={styles.darkSearchInput}
+                />
+              </View>
+
+              <ScrollView style={{ maxHeight: 165 }} showsVerticalScrollIndicator={false}>
+                {(catalogKind === "product" ? productsQuery.data ?? [] : servicesQuery.data ?? []).map(
+                  (it: any) => {
+                    const selected = attached?.item.id === it.id;
+                    return (
+                      <Pressable
+                        key={it.id}
+                        onPress={() => {
+                          hapticTick();
+                          setAttached(
+                            catalogKind === "product"
+                              ? { kind: "product", item: it }
+                              : { kind: "service", item: it },
+                          );
+                          setDrawer("none");
+                          flashCheckPill("Stiker produk terpasang");
+                        }}
+                        style={[styles.catalogPickRow, selected && styles.catalogPickSelected]}
+                      >
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={styles.catalogPickTitle} numberOfLines={1}>
+                            {it.name}
+                          </Text>
+                          <Text style={[styles.catalogPickPrice, TYPOGRAPHY.tabular]}>
+                            {formatIDR(it.discountPrice ?? it.price)}
+                          </Text>
+                        </View>
+                        {selected ? <Check size={16} color="#FFFFFF" /> : <Plus size={16} color="rgba(255,255,255,0.7)" />}
+                      </Pressable>
+                    );
+                  },
                 )}
-              </Pressable>
+              </ScrollView>
             </View>
-          </View>
-        )}
-      </View>
-
-      {/* Input Teks / Keterangan */}
-      <View>
-        <View style={styles.labelRow}>
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-            {format === "text" ? "Isi Story" : "Keterangan (opsional)"}
-          </Text>
-          <Text style={[styles.counterText, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
-            {caption.length}/{maxChars}
-          </Text>
-        </View>
-        <TextInput
-          value={caption}
-          onChangeText={setCaption}
-          maxLength={maxChars}
-          multiline
-          numberOfLines={format === "text" ? 4 : 2}
-          placeholder={
-            format === "text"
-              ? "Tulis pengumuman, promo, atau cerita hari ini..."
-              : "Tambahkan keterangan singkat..."
-          }
-          placeholderTextColor={colors.mutedForeground}
-          style={[
-            styles.captionInput,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              color: colors.foreground,
-            },
-          ]}
-        />
-      </View>
-
-      {/* Stiker Interaktif */}
-      <View style={{ gap: 10 }}>
-        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Stiker Interaktif</Text>
-        <View style={styles.stickerChipsRow}>
-          <Pressable
-            onPress={() => setStickerTab((t) => (t === "commerce" ? "none" : "commerce"))}
-            style={[
-              styles.stickerChip,
-              attached || stickerTab === "commerce"
-                ? { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder }
-                : { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <ShoppingBag size={14} color={colors.brandInk} />
-            <Text style={[styles.stickerChipText, { color: colors.foreground }]}>
-              {attached ? "Produk terpasang" : "Produk / Jasa"}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              if (!pollEnabled) setPollEnabled(true);
-              setStickerTab((t) => (t === "poll" ? "none" : "poll"));
-            }}
-            style={[
-              styles.stickerChip,
-              pollEnabled || stickerTab === "poll"
-                ? { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder }
-                : { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <BarChart3 size={14} color={colors.brandInk} />
-            <Text style={[styles.stickerChipText, { color: colors.foreground }]}>Polling</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              if (!voucherEnabled) setVoucherEnabled(true);
-              setStickerTab((t) => (t === "voucher" ? "none" : "voucher"));
-            }}
-            style={[
-              styles.stickerChip,
-              voucherEnabled || stickerTab === "voucher"
-                ? { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder }
-                : { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Ticket size={14} color={colors.brandInk} />
-            <Text style={[styles.stickerChipText, { color: colors.foreground }]}>Voucher</Text>
-          </Pressable>
-        </View>
-
-        {attached && stickerTab !== "commerce" ? (
-          <View style={[styles.attachedChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.attachedChipText, { color: colors.foreground }]} numberOfLines={1}>
-              {attached.item.name}
-            </Text>
-            <Pressable onPress={() => setAttached(null)} hitSlop={8}>
-              <X size={15} color={colors.mutedForeground} />
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* Panel Stiker Katalog */}
-        {stickerTab === "commerce" ? (
-          <View style={[styles.stickerBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {(["product", "service"] as const).map((k) => (
-                <Pressable
-                  key={k}
-                  onPress={() => setCatalogKind(k)}
-                  style={[
-                    styles.miniPill,
-                    catalogKind === k
-                      ? { backgroundColor: colors.primary }
-                      : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONTS.bodySemi,
-                      fontSize: 12,
-                      color: catalogKind === k ? colors.primaryForeground : colors.mutedForeground,
-                    }}
-                  >
-                    {k === "product" ? "Produk" : "Jasa"}
-                  </Text>
-                </Pressable>
+          ) : drawer === "poll" ? (
+            <View style={{ gap: 8 }}>
+              <TextInput
+                value={pollQuestion}
+                onChangeText={setPollQuestion}
+                maxLength={100}
+                placeholder="Ajukan pertanyaan polling..."
+                placeholderTextColor="rgba(255,255,255,0.48)"
+                style={styles.darkFieldInput}
+              />
+              {pollOptions.map((opt, idx) => (
+                <TextInput
+                  key={idx}
+                  value={opt}
+                  onChangeText={(t) =>
+                    setPollOptions((prev) => prev.map((v, i) => (i === idx ? t : v)))
+                  }
+                  maxLength={40}
+                  placeholder={`Opsi ${idx + 1}`}
+                  placeholderTextColor="rgba(255,255,255,0.48)"
+                  style={styles.darkFieldInput}
+                />
               ))}
-            </View>
-            <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Search size={14} color={colors.mutedForeground} />
-              <TextInput
-                value={catalogQ}
-                onChangeText={setCatalogQ}
-                placeholder="Cari katalog..."
-                placeholderTextColor={colors.mutedForeground}
-                style={[styles.searchInput, { color: colors.foreground }]}
-              />
-            </View>
-            {catalogKind === "product" ? (
-              (productsQuery.data ?? []).slice(0, 6).map((p) => (
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}>
+                {pollOptions.length < 4 ? (
+                  <Pressable
+                    onPress={() => setPollOptions((prev) => [...prev, ""])}
+                    style={styles.styleChip}
+                  >
+                    <Plus size={13} color="#FFFFFF" />
+                    <Text style={styles.styleChipText}>Tambah opsi</Text>
+                  </Pressable>
+                ) : (
+                  <View />
+                )}
                 <Pressable
-                  key={p.id}
                   onPress={() => {
-                    setAttached({ kind: "product", item: p });
-                    setStickerTab("none");
+                    setPollEnabled(false);
+                    setDrawer("none");
                   }}
-                  style={[styles.catalogRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  style={styles.removeStickerBtn}
                 >
-                  <Package size={15} color={colors.brandInk} />
-                  <Text style={[styles.catalogName, { color: colors.foreground }]} numberOfLines={1}>
-                    {p.name}
-                  </Text>
-                  <Text style={[styles.catalogPrice, TYPOGRAPHY.tabular, { color: colors.brandInk }]}>
-                    {formatIDR(p.discountPrice ?? p.price)}
-                  </Text>
+                  <Trash2 size={13} color="#FCA5A5" />
+                  <Text style={styles.removeStickerText}>Hapus</Text>
                 </Pressable>
-              ))
-            ) : (
-              (servicesQuery.data ?? []).slice(0, 6).map((s) => (
-                <Pressable
-                  key={s.id}
-                  onPress={() => {
-                    setAttached({ kind: "service", item: s });
-                    setStickerTab("none");
-                  }}
-                  style={[styles.catalogRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-                >
-                  <Briefcase size={15} color={colors.brandInk} />
-                  <Text style={[styles.catalogName, { color: colors.foreground }]} numberOfLines={1}>
-                    {s.name}
-                  </Text>
-                  <Text style={[styles.catalogPrice, TYPOGRAPHY.tabular, { color: colors.brandInk }]}>
-                    {formatIDR(s.price)}
-                  </Text>
-                </Pressable>
-              ))
-            )}
-          </View>
-        ) : null}
-
-        {/* Panel Stiker Polling */}
-        {stickerTab === "poll" ? (
-          <View style={[styles.stickerBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.labelRow}>
-              <Text style={[styles.sectionLabel, { color: colors.foreground }]}>Polling Cepat</Text>
-              <Pressable
-                onPress={() => {
-                  setPollEnabled(false);
-                  setPollQuestion("");
-                  setPollOptions(["", ""]);
-                  setStickerTab("none");
-                }}
-              >
-                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12, color: colors.destructive }}>
-                  Hapus
-                </Text>
-              </Pressable>
+              </View>
             </View>
-            <TextInput
-              value={pollQuestion}
-              onChangeText={setPollQuestion}
-              maxLength={120}
-              placeholder="Ajukan pertanyaan..."
-              placeholderTextColor={colors.mutedForeground}
-              style={[styles.smallInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            />
-            {pollOptions.map((opt, idx) => (
+          ) : (
+            <View style={{ gap: 8 }}>
               <TextInput
-                key={idx}
-                value={opt}
-                onChangeText={(txt) =>
-                  setPollOptions((prev) => prev.map((v, i) => (i === idx ? txt : v)))
-                }
-                maxLength={48}
-                placeholder={`Opsi ${idx + 1}`}
-                placeholderTextColor={colors.mutedForeground}
-                style={[styles.smallInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+                value={voucherTitle}
+                onChangeText={setVoucherTitle}
+                maxLength={60}
+                placeholder="Judul promo (mis. Diskon 20% Hari Ini)"
+                placeholderTextColor="rgba(255,255,255,0.48)"
+                style={styles.darkFieldInput}
               />
-            ))}
-            {pollOptions.length < 4 ? (
-              <Pressable
-                onPress={() => setPollOptions((prev) => [...prev, ""])}
-                style={{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" }}
-              >
-                <Plus size={14} color={colors.brandInk} />
-                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12, color: colors.brandInk }}>
-                  Tambah opsi
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* Panel Stiker Voucher */}
-        {stickerTab === "voucher" ? (
-          <View style={[styles.stickerBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.labelRow}>
-              <Text style={[styles.sectionLabel, { color: colors.foreground }]}>Stiker Voucher</Text>
+              <TextInput
+                value={voucherCode}
+                onChangeText={setVoucherCode}
+                autoCapitalize="characters"
+                maxLength={24}
+                placeholder="Kode voucher (mis. TERAS20)"
+                placeholderTextColor="rgba(255,255,255,0.48)"
+                style={styles.darkFieldInput}
+              />
               <Pressable
                 onPress={() => {
                   setVoucherEnabled(false);
-                  setVoucherTitle("");
-                  setVoucherCode("");
-                  setStickerTab("none");
+                  setDrawer("none");
                 }}
+                style={[styles.removeStickerBtn, { alignSelf: "flex-end" }]}
               >
-                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12, color: colors.destructive }}>
-                  Hapus
-                </Text>
+                <Trash2 size={13} color="#FCA5A5" />
+                <Text style={styles.removeStickerText}>Hapus Voucher</Text>
               </Pressable>
             </View>
-            <TextInput
-              value={voucherTitle}
-              onChangeText={setVoucherTitle}
-              maxLength={60}
-              placeholder="Judul promo (mis. Diskon 20%)"
-              placeholderTextColor={colors.mutedForeground}
-              style={[styles.smallInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            />
-            <TextInput
-              value={voucherCode}
-              onChangeText={(t) => setVoucherCode(t.toUpperCase())}
-              maxLength={32}
-              autoCapitalize="characters"
-              placeholder="Kode (mis. TERAS20)"
-              placeholderTextColor={colors.mutedForeground}
-              style={[styles.smallInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground, fontFamily: FONTS.monoSemi }]}
-            />
-          </View>
-        ) : null}
-      </View>
+          )}
+        </View>
+      ) : null}
 
-      {/* Audiens */}
-      <View style={styles.audienceRow}>
-        {(
-          [
-            { id: "public", label: "Publik Teras", Icon: Globe },
-            { id: "followers", label: "Hanya Pengikut", Icon: Users },
-          ] as const
-        ).map(({ id, label, Icon }) => {
-          const active = audience === id;
-          return (
-            <Pressable
-              key={id}
-              onPress={() => setAudience(id)}
-              style={[
-                styles.audienceBtn,
-                active
-                  ? { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder }
-                  : { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <Icon size={15} color={active ? colors.brandInk : colors.mutedForeground} />
-              <Text
-                style={{
-                  fontFamily: FONTS.bodySemi,
-                  fontSize: 12.5,
-                  color: active ? colors.foreground : colors.mutedForeground,
-                }}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {/* Primary Publish Button */}
-      <Pressable
-        disabled={!canSubmit}
-        onPress={() => void handlePublishStory()}
-        style={({ pressed }) => [
-          styles.publishBtn,
-          {
-            backgroundColor: colors.primary,
-            opacity: !canSubmit ? 0.45 : pressed ? 0.86 : 1,
-          },
-        ]}
-      >
-        {publishing ? (
-          <ActivityIndicator size="small" color={colors.primaryForeground} />
-        ) : (
-          <Text style={[styles.publishText, { color: colors.primaryForeground }]}>
-            Terbitkan Story
+      {/* Bottom Bar Facebook Story: [ 🌐 Publik / Pengikut ] ... [ Bagikan ] (#35) */}
+      <View style={styles.editorBottomBar}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            hapticTick();
+            const next: StoryAudienceDTO = audience === "public" ? "followers" : "public";
+            setAudience(next);
+            flashCheckPill(next === "public" ? "Audiens: Publik" : "Audiens: Pengikut saja");
+          }}
+          style={[styles.audiencePill, glassDark]}
+        >
+          {audience === "public" ? (
+            <Globe size={14} color="#FFFFFF" />
+          ) : (
+            <Users size={14} color="#FFFFFF" />
+          )}
+          <Text style={styles.audiencePillText}>
+            {audience === "public" ? "Publik" : "Pengikut"}
           </Text>
-        )}
-      </Pressable>
-    </ScrollView>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Bagikan cerita"
+          disabled={!canSubmit}
+          onPress={() => {
+            hapticLight();
+            void handlePublishStory();
+          }}
+          style={({ pressed }) => [
+            styles.shareStoryBtn,
+            {
+              opacity: !canSubmit ? 0.42 : pressed ? 0.86 : 1,
+              transform: [{ scale: pressed && canSubmit ? 0.97 : 1 }],
+            },
+          ]}
+        >
+          {publishing ? (
+            <ActivityIndicator size="small" color="#111418" />
+          ) : (
+            <Text style={styles.shareStoryBtnText}>Bagikan</Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: 16,
-    paddingBottom: 28,
-    gap: 16,
-  },
-  segRow: {
-    flexDirection: "row",
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 4,
-    gap: 4,
-  },
-  segBtn: {
+  darkRoot: {
     flex: 1,
+    backgroundColor: "#0D0F13",
+  },
+  fbTopBar: {
+    height: 54,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "transparent",
+    justifyContent: "space-between",
   },
-  segLabel: {
+  fbIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.10)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fbTopTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 18,
+    color: "#FFFFFF",
+    letterSpacing: -0.3,
+  },
+  pickerScroll: {
+    paddingBottom: 32,
+  },
+  modeCardsRow: {
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  modeCard: {
+    width: 102,
+    height: 142,
+    borderRadius: 16,
+    padding: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    position: "relative",
+  },
+  modeCardBadge: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+    backgroundColor: "#38BDF8",
+  },
+  modeCardBadgeText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 9.5,
+    color: "#0A0C10",
+  },
+  modeIconOrb: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modeAaGlyph: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 18,
+    color: "#FFFFFF",
+  },
+  modeCardLabel: {
     fontFamily: FONTS.bodySemi,
     fontSize: 12.5,
+    color: "#FFFFFF",
   },
-  previewWrap: {
+  galleryHeadRow: {
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    justifyContent: "space-between",
   },
-  previewStage: {
-    width: 196,
-    aspectRatio: 9 / 16,
-    borderRadius: 20,
+  galleryDropdown: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  galleryDropdownText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 16,
+    color: "#FFFFFF",
+  },
+  galleryPillBtn: {
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.full,
+    backgroundColor: "rgba(255,255,255,0.12)",
     borderWidth: 1,
-    overflow: "hidden",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  previewHead: {
-    position: "absolute",
-    top: 10,
-    left: 10,
-    right: 10,
-    gap: 6,
-  },
-  previewBar: {
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.85)",
-  },
-  previewAuthor: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-    color: "#FFFFFF",
-  },
-  textPreviewInner: {
-    flex: 1,
-    width: "100%",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 40,
-  },
-  pickEmptyBtn: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    padding: 16,
-  },
-  pickEmptyTitle: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13,
-    color: "#FFFFFF",
-  },
-  pickEmptySub: {
-    fontFamily: FONTS.body,
-    fontSize: 11,
-    color: "rgba(255,255,255,0.68)",
-    textAlign: "center",
-  },
-  videoReadyBox: {
+    borderColor: "rgba(255,255,255,0.16)",
+    flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-  videoReadyTitle: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13,
-    color: "#FFFFFF",
-  },
-  videoReadySub: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-    color: "rgba(255,255,255,0.7)",
-  },
-  uploadMask: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.62)",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  uploadMaskText: {
+  galleryPillText: {
     fontFamily: FONTS.bodySemi,
     fontSize: 12,
     color: "#FFFFFF",
   },
-  mediaBtnsRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  mediaBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
+  fbGrid: {
     paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  mediaBtnText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-  },
-  canvasControls: {
-    width: "100%",
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    gap: 10,
-  },
-  swatchRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 12,
-  },
-  swatch: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  fontAlignRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  miniPill: {
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  labelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 6,
-  },
-  sectionLabel: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-  },
-  counterText: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-  },
-  captionInput: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    fontFamily: FONTS.body,
-    fontSize: 14,
-    minHeight: 72,
-    textAlignVertical: "top",
-  },
-  stickerChipsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
   },
-  stickerChip: {
+  gridTile: {
+    width: "31.5%",
+    aspectRatio: 0.72,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 8,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  gridTileCamera: {
+    backgroundColor: "#1A1E27",
+  },
+  gridTileVideo: {
+    backgroundColor: "#15232E",
+  },
+  gridTileOrb: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gridTileTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12.5,
+    color: "#FFFFFF",
+    textAlign: "center",
+  },
+  gridTileSub: {
+    fontFamily: FONTS.body,
+    fontSize: 10.5,
+    color: "rgba(255,255,255,0.62)",
+    textAlign: "center",
+  },
+  templateAa: {
+    fontFamily: FONTS.displayExtra,
+    fontSize: 28,
+  },
+  templateName: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11,
+  },
+  pickerFooterNote: {
+    marginTop: 18,
+    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
   },
-  stickerChipText: {
-    fontFamily: FONTS.bodySemi,
+  pickerFooterNoteText: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    color: "rgba(255,255,255,0.62)",
+  },
+  /* Stage 2: Editor 9:16 */
+  editorCanvas: {
+    flex: 1,
+    marginHorizontal: 10,
+    marginTop: 6,
+    borderRadius: 24,
+    overflow: "hidden",
+    position: "relative",
+    justifyContent: "center",
+  },
+  editorTextCenter: {
+    paddingHorizontal: 28,
+    paddingVertical: 40,
+    justifyContent: "center",
+  },
+  editorCanvasInput: {
+    minHeight: 120,
+    width: "100%",
+  },
+  videoReadyCenter: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  videoReadyOrb: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  videoReadyTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 17,
+    color: "#FFFFFF",
+  },
+  videoReadySub: {
+    fontFamily: FONTS.body,
     fontSize: 12.5,
+    color: "rgba(255,255,255,0.7)",
   },
-  attachedChip: {
+  editorTopFloat: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    right: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderRadius: 12,
-    borderWidth: 1,
+    gap: 8,
+  },
+  editorCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  editorAuthorChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    maxWidth: 190,
+  },
+  editorAuthorText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12,
+    color: "#FFFFFF",
+  },
+  rightToolRail: {
+    position: "absolute",
+    right: 12,
+    top: 72,
+    gap: 10,
+    alignItems: "center",
+  },
+  toolRailBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  toolRailActive: {
+    borderColor: "#FFFFFF",
+    borderWidth: 1.5,
+  },
+  stickerStackPreview: {
+    position: "absolute",
+    left: 14,
+    right: 14,
+    bottom: 14,
+    gap: 8,
+  },
+  stickerChipPreview: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 9,
-  },
-  attachedChipText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-    flex: 1,
-  },
-  stickerBox: {
     borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    gap: 8,
   },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    height: 38,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: FONTS.body,
-    fontSize: 13,
-  },
-  catalogRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-  },
-  catalogName: {
+  stickerChipText: {
     flex: 1,
     fontFamily: FONTS.bodySemi,
     fontSize: 12.5,
+    color: "#FFFFFF",
   },
-  catalogPrice: {
+  mediaCaptionInput: {
+    minHeight: 42,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    color: "#FFFFFF",
+  },
+  uploadOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.58)",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  uploadOverlayText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13.5,
+    color: "#FFFFFF",
+  },
+  /* Sticker Drawer */
+  stickerSheet: {
+    backgroundColor: "#171A21",
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
+    gap: 10,
+  },
+  stickerSheetHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  stickerSheetTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15,
+    color: "#FFFFFF",
+  },
+  stickerDoneBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    backgroundColor: "#FFFFFF",
+  },
+  stickerDoneText: {
     fontFamily: FONTS.bodyBold,
     fontSize: 12,
+    color: "#111418",
   },
-  smallInput: {
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    height: 38,
-    fontFamily: FONTS.body,
-    fontSize: 13,
+  swatchCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  audienceRow: {
+  styleOptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  commerceTabs: {
     flexDirection: "row",
     gap: 8,
   },
-  audienceBtn: {
-    flex: 1,
+  styleChip: {
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.full,
+    backgroundColor: "rgba(255,255,255,0.10)",
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 10,
+    gap: 5,
   },
-  publishBtn: {
-    height: 46,
+  styleChipActive: {
+    backgroundColor: "#FFFFFF",
+  },
+  styleChipText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12,
+    color: "#FFFFFF",
+  },
+  styleChipTextActive: {
+    color: "#111418",
+  },
+  darkSearchRow: {
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  darkSearchInput: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    color: "#FFFFFF",
+  },
+  darkFieldInput: {
+    minHeight: 42,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 12,
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    color: "#FFFFFF",
+  },
+  catalogPickRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  catalogPickSelected: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  catalogPickTitle: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
+  catalogPickPrice: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 11.5,
+    color: "rgba(255,255,255,0.65)",
+  },
+  removeStickerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  removeStickerText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12,
+    color: "#FCA5A5",
+  },
+  editorBottomBar: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  audiencePill: {
+    height: 40,
+    paddingHorizontal: 14,
     borderRadius: RADIUS.full,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  audiencePillText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
+  shareStoryBtn: {
+    height: 42,
+    paddingHorizontal: 24,
+    borderRadius: RADIUS.full,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    minWidth: 112,
   },
-  publishText: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14,
+  shareStoryBtnText: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 14.5,
+    color: "#111418",
   },
 });

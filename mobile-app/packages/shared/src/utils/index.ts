@@ -6,3 +6,4 @@ export * from "./notification-classify";
 export * from "./terasppob";
 export * from "./stories";
 export * from "./digital-receipt";
+export * from "./presence";

@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -89,6 +90,119 @@ export function useChatThreadRealtime(inquiryId: string | null | undefined) {
       void supabase.removeChannel(channel);
     };
   }, [inquiryId, queryClient]);
+}
+
+/**
+ * Presence & indikator mengetik realtime 1:1 dengan website (`src/hooks/use-chat-typing.ts`).
+ * - Menggunakan kanal privat `chat-typing:<inquiryId>` dan `peerKey` buram (SEC-010).
+ * - `partnerOnlineInThread` hanya bernilai `true` saat lawan bicara benar-benar membuka thread ini.
+ */
+export function useChatThreadPresence(
+  inquiryId: string | null | undefined,
+  selfId: string | null | undefined,
+  enabled = true,
+) {
+  const [partnerOnlineInThread, setPartnerOnlineInThread] = useState(false);
+  const [partnerActivity, setPartnerActivity] = useState<"typing" | "recording" | null>(null);
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSentRef = useRef(0);
+  const peerKeyRef = useRef<string>(
+    `peer:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+  );
+
+  useEffect(() => {
+    setPartnerOnlineInThread(false);
+    setPartnerActivity(null);
+    if (!enabled || !inquiryId || !selfId) return;
+
+    const peerKey = peerKeyRef.current;
+    const ch = supabase.channel(`chat-typing:${inquiryId}`, {
+      config: { private: true, broadcast: { self: false }, presence: { key: peerKey } },
+    });
+    channelRef.current = ch;
+
+    ch.on("broadcast" as any, { event: "typing" } as any, (payload: any) => {
+      const from = payload?.payload?.peerKey as string | undefined;
+      if (!from || from === peerKey) return;
+      const act =
+        payload?.payload?.activity === "recording"
+          ? "recording"
+          : payload?.payload?.activity === "idle"
+            ? null
+            : "typing";
+      setPartnerActivity(act);
+      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+      if (act) {
+        clearTimerRef.current = setTimeout(() => setPartnerActivity(null), 3000);
+      }
+    });
+
+    ch.on("presence" as any, { event: "sync" } as any, () => {
+      const others = Object.keys(ch.presenceState()).filter((k) => k !== peerKey);
+      setPartnerOnlineInThread(others.length > 0);
+      if (others.length === 0) setPartnerActivity(null);
+    });
+
+    const isVisibleNow = () => {
+      if (Platform.OS === "web") {
+        const g = globalThis as { document?: { visibilityState?: string } };
+        return !g.document || g.document.visibilityState === "visible";
+      }
+      return AppState.currentState === "active";
+    };
+
+    const syncTrack = () => {
+      if (isVisibleNow()) void ch.track({ at: Date.now() });
+      else void ch.untrack();
+    };
+
+    ch.subscribe((status) => {
+      if (status === "SUBSCRIBED") syncTrack();
+    });
+
+    const appSub = AppState.addEventListener("change", () => syncTrack());
+    const webDoc =
+      Platform.OS === "web"
+        ? (globalThis as {
+            document?: {
+              addEventListener?: (ev: string, fn: () => void) => void;
+              removeEventListener?: (ev: string, fn: () => void) => void;
+            };
+          }).document
+        : undefined;
+    webDoc?.addEventListener?.("visibilitychange", syncTrack);
+
+    return () => {
+      appSub.remove();
+      webDoc?.removeEventListener?.("visibilitychange", syncTrack);
+      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+      channelRef.current = null;
+      setPartnerOnlineInThread(false);
+      setPartnerActivity(null);
+      void supabase.removeChannel(ch);
+    };
+  }, [inquiryId, selfId, enabled]);
+
+  const sendTyping = useCallback(() => {
+    const ch = channelRef.current;
+    if (!ch) return;
+    const now = Date.now();
+    if (now - lastSentRef.current < 2000) return;
+    lastSentRef.current = now;
+    void ch.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { peerKey: peerKeyRef.current, activity: "typing" },
+    });
+  }, []);
+
+  return {
+    partnerOnlineInThread,
+    partnerTyping: partnerActivity === "typing",
+    partnerRecording: partnerActivity === "recording",
+    sendTyping,
+  };
 }
 
 /**

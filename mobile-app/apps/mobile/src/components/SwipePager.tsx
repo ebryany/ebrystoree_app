@@ -202,6 +202,7 @@ export function SwipePager({
   const [pageWidth, setPageWidth] = useState(0);
   const [mountedPages, setMountedPages] = useState<Set<number>>(() => new Set([index]));
   const lastProgrammaticIdxRef = useRef(index);
+  const programmaticUntilRef = useRef(0);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Pastikan halaman aktif dan tetangga kiri/kanannya sudah ter-mount agar swipe tidak pernah blank
@@ -224,6 +225,11 @@ export function SwipePager({
     if (pageWidth <= 0) return;
     if (lastProgrammaticIdxRef.current === index) return;
     lastProgrammaticIdxRef.current = index;
+    programmaticUntilRef.current = Date.now() + 480;
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
     scrollRef.current?.scrollTo({ x: index * pageWidth, animated: true });
     if (progress) {
       Animated.spring(progress, {
@@ -281,11 +287,13 @@ export function SwipePager({
       progress?.setValue(frac);
 
       if (Platform.OS === "web") {
+        if (Date.now() < programmaticUntilRef.current) return;
         if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
         settleTimerRef.current = setTimeout(() => {
+          if (Date.now() < programmaticUntilRef.current) return;
           const snapped = Math.round(x / pageWidth);
           commitPage(snapped);
-        }, 120);
+        }, 140);
       }
     },
     [commitPage, pageCount, pageWidth, progress],

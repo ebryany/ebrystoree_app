@@ -139,7 +139,7 @@ export function PpobHubView({
       }
     >
       {/* Obsidian Vault Hero mengalir tepat di bawah Navbar Teras */}
-      <View style={[styles.hero, { paddingTop: 18 }]}>
+      <View style={[styles.hero, { paddingTop: 18, backgroundColor: palette.heroTop }]}>
         <PpobSunburstBackdrop />
 
         {/* Bar Atas: Back + Logo T TerasPPOB + Status Pill + Bantuan Bulat */}

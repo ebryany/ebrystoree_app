@@ -46,6 +46,19 @@ export function isOwnedAvatarPath(relPath: string, ownerId: string): boolean {
   return /^[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|avif|gif)$/i.test(filename);
 }
 
+/**
+ * Validasi path sampul profil Teras (`<ownerId>/banner-<uuid>.<ext>`),
+ * selaras 1:1 dengan CHECK constraint `social_profiles.banner_path` & website.
+ */
+export function isOwnedBannerPath(relPath: string, ownerId: string): boolean {
+  if (!relPath || relPath.includes("..") || relPath.includes("\\")) return false;
+  if (!relPath.startsWith(`${ownerId}/`)) return false;
+  const filename = relPath.slice(ownerId.length + 1);
+  return /^banner-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp|avif)$/i.test(
+    filename,
+  );
+}
+
 function isStrictHttpsAvatarUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
@@ -229,6 +242,54 @@ export async function resolveSingleUserAvatar(
 ): Promise<string | null> {
   const map = await resolveUserAvatarMap(admin, [{ userId, rawAvatarUrl, storeLogoUrl }]);
   return map.get(userId) ?? null;
+}
+
+/**
+ * Resolve signed HTTPS URL untuk gambar sampul profil Teras (`social_profiles.banner_path`)
+ * dari bucket privat `avatars` dengan verifikasi kepemilikan ketat (SEC-004) + cache L1/L2.
+ */
+export async function resolveUserBannerUrl(
+  admin: any,
+  userId: string,
+  rawBannerPath?: string | null,
+): Promise<string | null> {
+  const raw = typeof rawBannerPath === "string" ? rawBannerPath.trim() : "";
+  if (!raw) return null;
+  const relPath = raw.startsWith(AVATAR_PREFIX) ? raw.slice(AVATAR_PREFIX.length) : raw;
+  if (!isOwnedBannerPath(relPath, userId)) return null;
+
+  const now = Date.now();
+  const hit = signedAvatarCache.get(relPath);
+  if (hit && hit.expiresAt > now) {
+    return hit.url;
+  }
+
+  const remote = await redisGetString(avatarL2Key(relPath));
+  if (remote && isStrictHttpsAvatarUrl(remote)) {
+    setBoundedCache(signedAvatarCache, SIGNED_CACHE_MAX, relPath, remote, now + L2_SIGNED_TTL_MS);
+    return remote;
+  }
+
+  if (!admin?.storage?.from) return null;
+  try {
+    const { data: signed } = await admin.storage.from("avatars").createSignedUrls([relPath], 1800);
+    const item = Array.isArray(signed) ? (signed[0] as { signedUrl?: string } | undefined) : undefined;
+    if (item?.signedUrl) {
+      setBoundedCache(
+        signedAvatarCache,
+        SIGNED_CACHE_MAX,
+        relPath,
+        item.signedUrl,
+        now + 20 * 60_000,
+      );
+      void redisSetStringPx(avatarL2Key(relPath), item.signedUrl, L2_SIGNED_TTL_MS);
+      return item.signedUrl;
+    }
+    setBoundedCache(signedAvatarCache, SIGNED_CACHE_MAX, relPath, null, now + 60_000);
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export function invalidateUserAvatarCache(userId: string): void {

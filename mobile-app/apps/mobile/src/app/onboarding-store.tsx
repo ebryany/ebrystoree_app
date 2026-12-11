@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -17,8 +20,6 @@ import { router } from "expo-router";
 import { useIsFetching, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
   Check,
   CheckCircle2,
   Clock,
@@ -30,13 +31,16 @@ import {
   TriangleAlert,
 } from "lucide-react-native";
 import { toSafeUiErrorMessage, type UserBootstrapDTO } from "@ebrystore/shared";
+
 import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
-import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
+import { TerasMark } from "../components/BrandMarks";
+import { TerasTopNavbar } from "../components/FacebookTopShell";
+import { PublicBottomNav } from "../components/PublicBottomNav";
 import { SignInGate } from "../components/SignInGate";
-import { CardSkeleton, ErrorState } from "../components/States";
+import { ErrorState } from "../components/States";
 import { showToast } from "../components/FeedbackHost";
 import { hapticError, hapticLight, hapticSuccess, hapticTick } from "../services/haptics";
 
@@ -69,9 +73,34 @@ const SELLER_TERMS = [
 ] as const;
 
 const TIMELINE = [
-  { title: "Profil dikirim", detail: "Pengajuan sudah masuk ke antrean admin." },
-  { title: "Ditinjau admin", detail: "Admin memeriksa kelengkapan profil toko." },
-  { title: "Toko aktif", detail: "Dashboard seller terbuka setelah disetujui." },
+  { title: "Profil dikirim", detail: "Pengajuan sudah masuk ke antrean peninjauan admin." },
+  { title: "Ditinjau admin", detail: "Tim memeriksa kelengkapan identitas dan kontak toko." },
+  { title: "Toko aktif", detail: "Dashboard seller terbuka penuh setelah disetujui." },
+] as const;
+
+const QUICK_DESC_PRESETS = [
+  {
+    label: "Produk Digital",
+    text: "Menyediakan aset digital siap pakai, template produktivitas, dan pengiriman otomatis 24 jam.",
+  },
+  {
+    label: "Jasa Kreatif",
+    text: "Melayani jasa desain grafis, UI/UX, dan editing profesional dengan sistem revisi terukur.",
+  },
+  {
+    label: "E-Book & Modul",
+    text: "Koleksi modul belajar, e-book praktis, dan panduan skill digital terverifikasi.",
+  },
+  {
+    label: "Lisensi & Utilitas",
+    text: "Produk perangkat lunak orisinal, preset, dan utilitas kreatif siap unduh instan.",
+  },
+] as const;
+
+const PROVISION_STEPS = [
+  "Memvalidasi nama dan alamat URL toko",
+  "Menyiapkan ruang saldo dan rekber otomatis",
+  "Mengirim data pengajuan ke panel peninjauan",
 ] as const;
 
 function slugifyStoreName(input: string): string {
@@ -96,17 +125,151 @@ function formatStoreDate(iso?: string | null): string | null {
 
 function goBackSafe() {
   if (router.canGoBack()) router.back();
-  else router.replace("/home");
+  else router.replace("/(buyer)/teras" as never);
 }
 
-export default function OnboardingStoreScreen() {
+/**
+ * Splash Loading bersih mengikuti tema aktif (Light-first `#FFFFFF` / Dark `#0A0A0A`):
+ * tanpa latar gelap paksaan, tanpa glow radial, tanpa cincin dekoratif.
+ */
+function SellerStudioSplash({
+  mode,
+  storeName,
+}: {
+  mode: "boot" | "submitting";
+  storeName?: string;
+}) {
   const { colors } = useTheme();
+  const barAnim = useRef(new Animated.Value(0)).current;
+  const [activePhase, setActivePhase] = useState(0);
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(barAnim, {
+        toValue: 1,
+        duration: 1300,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [barAnim]);
+
+  useEffect(() => {
+    if (mode !== "submitting") return;
+    setActivePhase(0);
+    const t1 = setTimeout(() => setActivePhase(1), 650);
+    const t2 = setTimeout(() => setActivePhase(2), 1350);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [mode]);
+
+  const barTranslate = barAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-90, 200],
+  });
+
+  return (
+    <View style={[styles.splashRoot, { backgroundColor: colors.terasCanvas }]}>
+      <View style={styles.splashContent}>
+        <View
+          style={[
+            styles.splashLogoBox,
+            { backgroundColor: colors.primary },
+          ]}
+        >
+          <TerasMark size={24} color={colors.primaryForeground} />
+        </View>
+
+        <View style={{ alignItems: "center", gap: 6 }}>
+          <Text style={[styles.splashTitle, { color: colors.foreground }]}>
+            {mode === "submitting"
+              ? storeName
+                ? `Mendaftarkan ${storeName}`
+                : "Mengirim pengajuan toko"
+              : "Menyiapkan halaman toko"}
+          </Text>
+          <Text style={[styles.splashSub, { color: colors.mutedForeground }]}>
+            {mode === "submitting"
+              ? "Mohon tunggu sebentar, sistem sedang memproses profil toko Anda."
+              : "Memeriksa status kepemilikan toko dan data akun Anda."}
+          </Text>
+        </View>
+
+        <View style={[styles.splashBarTrack, { backgroundColor: colors.surface }]}>
+          <Animated.View
+            style={[
+              styles.splashBarFill,
+              { backgroundColor: colors.primary, transform: [{ translateX: barTranslate }] },
+            ]}
+          />
+        </View>
+
+        {mode === "submitting" ? (
+          <View
+            style={[
+              styles.splashStepsBox,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            {PROVISION_STEPS.map((label, idx) => {
+              const done = idx < activePhase;
+              const current = idx === activePhase;
+              return (
+                <View key={label} style={styles.splashStepRow}>
+                  <View
+                    style={[
+                      styles.splashStepDot,
+                      done
+                        ? { backgroundColor: colors.primary }
+                        : current
+                          ? { backgroundColor: colors.card, borderColor: colors.primary, borderWidth: 1.5 }
+                          : { backgroundColor: colors.border },
+                    ]}
+                  >
+                    {done ? (
+                      <Check size={11} color={colors.primaryForeground} strokeWidth={3} />
+                    ) : current ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : null}
+                  </View>
+                  <Text
+                    style={[
+                      styles.splashStepText,
+                      { color: done || current ? colors.foreground : colors.mutedForeground },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Halaman Buka Toko bertema Clean Light-First SaaS (selaras DESIGN.md & Anti-Slop):
+ * - Navbar Teras Sosial di atas + Splash loading bersih mengikuti tema
+ * - Header editorial bersih tanpa kotak gelap AI-slop, tanpa eyebrow pill, tanpa glow
+ * - Stepper garis progres 2 langkah, kartu pratinjau etalase solid dengan border tipis 1px,
+ *   dan kontrol form bersih yang patuh kontras WCAG AA di mode Terang maupun Gelap.
+ */
+export default function OnboardingStoreScreen() {
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
   const bootstrapFetching = useIsFetching({ queryKey: ["bootstrap"] }) > 0;
 
+  const [bootSplashDone, setBootSplashDone] = useState(false);
   const [step, setStep] = useState<Step>(1);
   const [reapplying, setReapplying] = useState(false);
   const [name, setName] = useState("");
@@ -129,7 +292,11 @@ export default function OnboardingStoreScreen() {
   const phoneRef = useRef<TextInput>(null);
   const emailRef = useRef<TextInput>(null);
 
-  // Bawaan kontak: nomor dan email akun mengisi form begitu bootstrap tiba, selama belum diubah pengguna.
+  useEffect(() => {
+    const t = setTimeout(() => setBootSplashDone(true), 420);
+    return () => clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     const phone = bootstrap?.user.phone;
     if (phone && !phoneEdited.current) setContactPhone(phone);
@@ -237,7 +404,7 @@ export default function OnboardingStoreScreen() {
       } else {
         showToast({
           title: "Pengajuan toko terkirim",
-          message: "Pengajuan toko berhasil dikirim.",
+          message: "Profil toko Anda masuk ke antrean peninjauan admin.",
           kind: "success",
         });
       }
@@ -334,7 +501,7 @@ export default function OnboardingStoreScreen() {
     goBackSafe();
   }
 
-  const previewName = name.trim() || "Nama toko Anda";
+  const previewName = name.trim() || "Nama Toko Anda";
   const previewSlug = effectiveSlug || "nama-toko";
   const initials =
     name
@@ -359,14 +526,20 @@ export default function OnboardingStoreScreen() {
         (contactEmail.trim().length > 0 && !validationErrors.contactEmail),
     },
   ];
-
+  const readyCount = readiness.filter((r) => r.ok).length;
   const bootstrapReady = Boolean(bootstrap);
+  const canvasBg = isDark ? "#0A0B0E" : "#F7F8FA";
+  const showBootSplash =
+    Boolean(userId) && (!bootSplashDone || (!bootstrapReady && bootstrapFetching));
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <TerasTopNavbar />
+
+      {/* Sub-bar navigasi lokal */}
       <View
         style={[
-          styles.subHeader,
+          styles.subBar,
           { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
         ]}
       >
@@ -374,55 +547,64 @@ export default function OnboardingStoreScreen() {
           accessibilityRole="button"
           accessibilityLabel="Kembali"
           onPress={handleHeaderBack}
-          hitSlop={4}
-          style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.6 : 1 }]}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.subBackBtn,
+            { backgroundColor: colors.surface, opacity: pressed ? 0.65 : 1 },
+          ]}
         >
-          <ArrowLeft size={21} color={colors.foreground} />
+          <ArrowLeft size={17} color={colors.foreground} strokeWidth={2.2} />
         </Pressable>
+
         <Text
           accessibilityRole="header"
-          style={[styles.subHeaderTitle, { color: colors.foreground }]}
+          style={[styles.subBarTitle, { color: colors.foreground }]}
           numberOfLines={1}
         >
           {reapplying ? "Ajukan Ulang Toko" : existingStore ? "Status Toko" : "Buka Toko"}
         </Text>
-        <View style={styles.backBtn} />
+
+        {userId && bootstrapReady && showForm ? (
+          <Text style={[styles.stepCounter, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
+            Langkah {step} dari 2
+          </Text>
+        ) : (
+          <View style={{ width: 34 }} />
+        )}
       </View>
 
       {!userId ? (
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flex: 1, backgroundColor: canvasBg, paddingBottom: 96 }}>
           <SignInGate
             icon={<Store size={26} color={colors.foreground} />}
             title="Masuk untuk membuka toko seller"
             description="Daftarkan toko Anda untuk menjual produk digital dan jasa ber-escrow di Ebrystore."
           />
+          <PublicBottomNav active="none" />
         </View>
+      ) : showBootSplash ? (
+        <SellerStudioSplash mode="boot" />
       ) : !bootstrapReady ? (
         <ScrollView
-          style={{ flex: 1, backgroundColor: colors.background }}
+          style={{ flex: 1, backgroundColor: canvasBg }}
           contentContainerStyle={styles.content}
         >
-          {bootstrapFetching ? (
-            <CardSkeleton rows={4} />
-          ) : (
-            <ErrorState
-              title="Status toko belum termuat"
-              description="Kami belum bisa memeriksa status toko Anda. Periksa koneksi lalu coba lagi."
-              onRetry={() => void queryClient.refetchQueries({ queryKey: ["bootstrap"] })}
-            />
-          )}
+          <ErrorState
+            title="Status toko belum termuat"
+            description="Kami belum bisa memeriksa status toko Anda. Periksa koneksi lalu coba lagi."
+            onRetry={() => void queryClient.refetchQueries({ queryKey: ["bootstrap"] })}
+          />
         </ScrollView>
       ) : !showForm && existingStore ? (
-        <>
+        <View style={{ flex: 1, backgroundColor: canvasBg }}>
           <ScrollView
-            style={{ flex: 1, backgroundColor: colors.background }}
-            contentContainerStyle={styles.content}
+            style={{ flex: 1 }}
+            contentContainerStyle={[styles.content, { paddingBottom: 118 }]}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={() => void handleRefresh()}
-                tintColor={colors.brandInk}
-                colors={[colors.brandInk]}
+                tintColor={colors.primary}
               />
             }
           >
@@ -433,53 +615,106 @@ export default function OnboardingStoreScreen() {
               onReapply={() => startReapply(existingStore)}
             />
           </ScrollView>
-          <ThreadsMobileDockStandalone active="none" />
-        </>
+          <PublicBottomNav active="none" />
+        </View>
       ) : (
         <KeyboardAvoidingView
-          behavior="padding"
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={0}
-          style={{ flex: 1, backgroundColor: colors.background }}
+          style={{ flex: 1, backgroundColor: canvasBg }}
         >
           <ScrollView
             style={{ flex: 1 }}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
           >
             <View style={styles.column}>
-              {/* Indikator langkah */}
-              <View style={styles.stepper} accessibilityRole="tablist">
-                {([1, 2] as const).map((n) => {
+              {/* 1. Header Editorial SaaS Bersih (Light-First, tanpa kotak gelap & tanpa glow) */}
+              <View style={styles.introBlock}>
+                <Text style={[styles.pageTitle, { color: colors.foreground }]}>
+                  {reapplying ? "Perbaiki profil toko Anda" : "Buka toko di Ebrystore"}
+                </Text>
+                <Text style={[styles.pageLead, { color: colors.mutedForeground }]}>
+                  Atur nama, alamat etalase, dan kontak operasional. Pendapatan penjualan tercatat
+                  otomatis di saldo toko dan dapat ditarik ke rekening bank.
+                </Text>
+              </View>
+
+              {/* 2. Stepper Garis Progres 2 Langkah (Bersih & Terstruktur) */}
+              <View
+                style={[
+                  styles.stepperCard,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+                accessibilityRole="tablist"
+              >
+                {([1, 2] as const).map((n, idx) => {
                   const active = step === n;
-                  const label = n === 1 ? "1. Identitas Toko" : "2. Kontak & Kirim";
+                  const done = n === 1 && step === 2 && !validationErrors.name && !validationErrors.slug;
+                  const label = n === 1 ? "Identitas toko" : "Kontak & kirim";
                   return (
-                    <Pressable
-                      key={n}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={label}
-                      onPress={() => goToStep(n)}
-                      style={({ pressed }) => [
-                        styles.stepTab,
-                        {
-                          backgroundColor: active ? colors.brandInk : colors.surface,
-                          borderColor: active ? colors.brandInk : colors.border,
-                          opacity: pressed ? 0.88 : 1,
-                          transform: [{ scale: pressed ? 0.985 : 1 }],
-                        },
-                      ]}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.stepTabText,
-                          { color: active ? colors.brandInkForeground : colors.foreground },
+                    <React.Fragment key={n}>
+                      <Pressable
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Langkah ${n}: ${label}`}
+                        onPress={() => goToStep(n)}
+                        style={({ pressed }) => [
+                          styles.stepItem,
+                          pressed && { opacity: 0.72 },
                         ]}
                       >
-                        {label}
-                      </Text>
-                    </Pressable>
+                        <View
+                          style={[
+                            styles.stepCircle,
+                            active || done
+                              ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                              : { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+                          ]}
+                        >
+                          {done ? (
+                            <Check size={12} color={colors.primaryForeground} strokeWidth={2.8} />
+                          ) : (
+                            <Text
+                              style={[
+                                styles.stepCircleNum,
+                                TYPOGRAPHY.tabular,
+                                {
+                                  color:
+                                    active || done
+                                      ? colors.primaryForeground
+                                      : colors.mutedForeground,
+                                },
+                              ]}
+                            >
+                              {n}
+                            </Text>
+                          )}
+                        </View>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.stepLabel,
+                            {
+                              color: active || done ? colors.foreground : colors.mutedForeground,
+                              fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
+                            },
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                      {idx === 0 ? (
+                        <View
+                          style={[
+                            styles.stepConnector,
+                            { backgroundColor: step === 2 ? colors.primary : colors.border },
+                          ]}
+                        />
+                      ) : null}
+                    </React.Fragment>
                   );
                 })}
               </View>
@@ -500,23 +735,33 @@ export default function OnboardingStoreScreen() {
                 </View>
               ) : null}
 
-              {/* Pratinjau etalase */}
+              {/* 3. Kartu Pratinjau Etalase Langsung (Permukaan Kertas Solid + Border 1px) */}
               <View
                 style={[
                   styles.previewCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
               >
                 <View style={styles.previewTop}>
-                  <View style={[styles.monogram, { backgroundColor: colors.brandInk }]}>
+                  <View
+                    style={[
+                      styles.monogram,
+                      {
+                        backgroundColor: name.trim() ? colors.primary : colors.surface,
+                        borderColor: colors.border,
+                        borderWidth: name.trim() ? 0 : 1,
+                      },
+                    ]}
+                  >
                     {initials ? (
-                      <Text style={[styles.monogramText, { color: colors.brandInkForeground }]}>
+                      <Text style={[styles.monogramText, { color: colors.primaryForeground }]}>
                         {initials}
                       </Text>
                     ) : (
-                      <Store size={18} color={colors.brandInkForeground} />
+                      <Store size={19} color={colors.mutedForeground} strokeWidth={1.9} />
                     )}
                   </View>
+
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text
                       style={[
@@ -535,6 +780,7 @@ export default function OnboardingStoreScreen() {
                     </Text>
                   </View>
                 </View>
+
                 <Text
                   style={[
                     styles.previewDesc,
@@ -542,35 +788,50 @@ export default function OnboardingStoreScreen() {
                   ]}
                   numberOfLines={2}
                 >
-                  {description.trim() || "Deskripsi toko akan tampil di sini."}
+                  {description.trim() || "Deskripsi singkat etalase Anda akan tampil di sini."}
                 </Text>
-                <View style={styles.readyRow}>
-                  {readiness.map((r) => (
-                    <View
-                      key={r.key}
-                      style={[
-                        styles.readyChip,
-                        {
-                          backgroundColor: r.ok ? colors.brandInkSoft : colors.background,
-                          borderColor: r.ok ? colors.brandInkBorder : colors.border,
-                        },
-                      ]}
-                    >
-                      {r.ok ? <Check size={12} color={colors.brandInk} strokeWidth={2.6} /> : null}
-                      <Text
-                        style={[
-                          styles.readyChipText,
-                          { color: r.ok ? colors.brandInk : colors.mutedForeground },
-                        ]}
-                      >
-                        {r.label}
-                        {r.ok ? " siap" : " belum"}
-                      </Text>
-                    </View>
-                  ))}
+
+                <View style={[styles.readyRow, { borderTopColor: colors.border }]}>
+                  <View style={styles.readyList}>
+                    {readiness.map((r) => (
+                      <View key={r.key} style={styles.readyInline}>
+                        <View
+                          style={[
+                            styles.readyCheckDot,
+                            {
+                              backgroundColor: r.ok ? colors.primary : colors.surface,
+                              borderColor: r.ok ? colors.primary : colors.borderStrong,
+                            },
+                          ]}
+                        >
+                          {r.ok ? (
+                            <Check size={9.5} color={colors.primaryForeground} strokeWidth={3} />
+                          ) : null}
+                        </View>
+                        <Text
+                          style={[
+                            styles.readyInlineText,
+                            { color: r.ok ? colors.foreground : colors.mutedForeground },
+                          ]}
+                        >
+                          {r.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                  <Text
+                    style={[
+                      styles.readyProgressText,
+                      TYPOGRAPHY.tabular,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
+                    {readyCount}/3 siap
+                  </Text>
                 </View>
               </View>
 
+              {/* 4. Form Step 1 atau Step 2 */}
               {step === 1 ? (
                 <View
                   style={[
@@ -583,7 +844,7 @@ export default function OnboardingStoreScreen() {
                       Identitas toko
                     </Text>
                     <Text style={[styles.sectionDesc, { color: colors.mutedForeground }]}>
-                      Nama dan alamat URL ini menjadi etalase publik toko Anda.
+                      Nama dan alamat URL menjadi identitas publik etalase Anda di katalog.
                     </Text>
                   </View>
 
@@ -655,7 +916,10 @@ export default function OnboardingStoreScreen() {
                       <View
                         style={[
                           styles.slugPrefixBox,
-                          { backgroundColor: colors.muted, borderRightColor: colors.border },
+                          {
+                            backgroundColor: isDark ? "#191B21" : "#EFF1F5",
+                            borderRightColor: colors.border,
+                          },
                         ]}
                       >
                         <Text style={[styles.slugPrefixText, { color: colors.mutedForeground }]}>
@@ -685,8 +949,8 @@ export default function OnboardingStoreScreen() {
                     <View style={styles.slugModeRow}>
                       <Text style={[styles.hintText, { color: colors.mutedForeground, flex: 1 }]}>
                         {slugManual
-                          ? "Mode manual. Hanya huruf kecil, angka, dan tanda hubung (-)."
-                          : "Dibuat otomatis dari nama toko. Ketuk kolom untuk mengubahnya."}
+                          ? "Mode manual. Gunakan huruf kecil, angka, dan tanda hubung (-)."
+                          : "Terbentuk otomatis dari nama toko. Ketuk kolom untuk ubah manual."}
                       </Text>
                       {slugManual ? (
                         <Pressable
@@ -698,11 +962,14 @@ export default function OnboardingStoreScreen() {
                             setSlug("");
                             setSlugTakenFor(null);
                           }}
-                          style={styles.resetBtn}
+                          style={[
+                            styles.resetBtn,
+                            { backgroundColor: colors.surface, borderColor: colors.border },
+                          ]}
                         >
-                          <RefreshCw size={13} color={colors.brandInk} />
-                          <Text style={[styles.resetBtnText, { color: colors.brandInk }]}>
-                            Reset otomatis
+                          <RefreshCw size={11.5} color={colors.foreground} />
+                          <Text style={[styles.resetBtnText, { color: colors.foreground }]}>
+                            Otomatis
                           </Text>
                         </Pressable>
                       ) : null}
@@ -714,7 +981,7 @@ export default function OnboardingStoreScreen() {
                     ) : null}
                   </View>
 
-                  {/* Deskripsi */}
+                  {/* Deskripsi + Preset Niche */}
                   <View style={styles.fieldWrap}>
                     <View style={styles.fieldLabelRow}>
                       <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
@@ -732,7 +999,7 @@ export default function OnboardingStoreScreen() {
                       maxLength={1000}
                       multiline
                       onChangeText={setDescription}
-                      placeholder="Contoh: Template presentasi, dokumen siap pakai, dan jasa desain grafis."
+                      placeholder="Jelaskan katalog produk digital, layanan jasa, dan jam respons toko Anda..."
                       placeholderTextColor={colors.mutedForeground}
                       accessibilityLabel="Deskripsi toko"
                       style={[
@@ -744,9 +1011,39 @@ export default function OnboardingStoreScreen() {
                         },
                       ]}
                     />
-                    <Text style={[styles.hintText, { color: colors.mutedForeground }]}>
-                      Opsional. Jelaskan jenis produk atau jasa dan jam respons toko.
-                    </Text>
+
+                    <View style={styles.presetWrap}>
+                      {QUICK_DESC_PRESETS.map((preset) => {
+                        const active = description.trim() === preset.text;
+                        return (
+                          <Pressable
+                            key={preset.label}
+                            onPress={() => {
+                              hapticTick();
+                              setDescription(preset.text);
+                            }}
+                            style={[
+                              styles.presetChip,
+                              {
+                                backgroundColor: active ? colors.primary : colors.surface,
+                                borderColor: active ? colors.primary : colors.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.presetChipText,
+                                {
+                                  color: active ? colors.primaryForeground : colors.foreground,
+                                },
+                              ]}
+                            >
+                              {preset.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
                   </View>
                 </View>
               ) : (
@@ -762,8 +1059,7 @@ export default function OnboardingStoreScreen() {
                         Kontak operasional
                       </Text>
                       <Text style={[styles.sectionDesc, { color: colors.mutedForeground }]}>
-                        Dipakai admin untuk koordinasi verifikasi dan dukungan toko. Keduanya
-                        opsional.
+                        Dipakai admin untuk koordinasi verifikasi dan dukungan toko. Keduanya opsional.
                       </Text>
                     </View>
 
@@ -870,13 +1166,17 @@ export default function OnboardingStoreScreen() {
                     <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
                       Ketentuan penjual
                     </Text>
-                    <View style={{ gap: 9 }}>
+                    <View style={{ gap: 10 }}>
                       {SELLER_TERMS.map((line, idx) => (
                         <View key={line} style={styles.termRow}>
                           <Text
-                            style={[styles.termIdx, TYPOGRAPHY.tabular, { color: colors.brandInk }]}
+                            style={[
+                              styles.termNumText,
+                              TYPOGRAPHY.tabular,
+                              { color: colors.foreground },
+                            ]}
                           >
-                            {idx + 1}
+                            {idx + 1}.
                           </Text>
                           <Text style={[styles.termText, { color: colors.mutedForeground }]}>
                             {line}
@@ -893,14 +1193,14 @@ export default function OnboardingStoreScreen() {
             </View>
           </ScrollView>
 
-          {/* Bilah aksi menempel bawah */}
+          {/* Bilah Aksi Bawah Bersih */}
           <View
             style={[
               styles.actionBar,
               {
-                backgroundColor: colors.background,
+                backgroundColor: colors.terasCanvas,
                 borderTopColor: colors.border,
-                paddingBottom: keyboardOpen ? 10 : Math.max(insets.bottom, 10),
+                paddingBottom: keyboardOpen ? 10 : Math.max(insets.bottom, 12),
               },
             ]}
           >
@@ -916,16 +1216,14 @@ export default function OnboardingStoreScreen() {
                     styles.primaryCta,
                     {
                       flex: 1,
-                      backgroundColor: colors.brandInk,
-                      opacity: pressed ? 0.88 : 1,
-                      transform: [{ scale: pressed ? 0.985 : 1 }],
+                      backgroundColor: colors.primary,
+                      opacity: pressed ? 0.86 : 1,
                     },
                   ]}
                 >
-                  <Text style={[styles.primaryCtaText, { color: colors.brandInkForeground }]}>
+                  <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
                     Lanjut ke Kontak
                   </Text>
-                  <ArrowRight size={16} color={colors.brandInkForeground} />
                 </Pressable>
               ) : (
                 <>
@@ -938,7 +1236,7 @@ export default function OnboardingStoreScreen() {
                       {
                         backgroundColor: colors.card,
                         borderColor: colors.borderStrong,
-                        opacity: applyMut.isPending ? 0.5 : pressed ? 0.88 : 1,
+                        opacity: applyMut.isPending ? 0.5 : pressed ? 0.85 : 1,
                       },
                     ]}
                   >
@@ -955,19 +1253,14 @@ export default function OnboardingStoreScreen() {
                       styles.primaryCta,
                       {
                         flex: 1,
-                        backgroundColor: colors.brandInk,
-                        opacity: applyMut.isPending ? 0.6 : pressed ? 0.88 : 1,
-                        transform: [{ scale: pressed ? 0.985 : 1 }],
+                        backgroundColor: colors.primary,
+                        opacity: applyMut.isPending ? 0.6 : pressed ? 0.86 : 1,
                       },
                     ]}
                   >
-                    {applyMut.isPending ? (
-                      <ActivityIndicator size="small" color={colors.brandInkForeground} />
-                    ) : (
-                      <Text style={[styles.primaryCtaText, { color: colors.brandInkForeground }]}>
-                        {reapplying ? "Kirim Pengajuan Ulang" : "Kirim Pengajuan Toko"}
-                      </Text>
-                    )}
+                    <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
+                      {reapplying ? "Kirim Pengajuan Ulang" : "Kirim Pengajuan Toko"}
+                    </Text>
                   </Pressable>
                 </>
               )}
@@ -975,6 +1268,16 @@ export default function OnboardingStoreScreen() {
           </View>
         </KeyboardAvoidingView>
       )}
+
+      {/* Splash Modal saat pengajuan toko sedang diproses */}
+      <Modal
+        visible={applyMut.isPending}
+        animationType="fade"
+        transparent={false}
+        onRequestClose={() => {}}
+      >
+        <SellerStudioSplash mode="submitting" storeName={name.trim()} />
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1005,14 +1308,6 @@ function StoreStatusView({
         ? { label: "Ditangguhkan", bg: colors.destructiveSoft, fg: colors.destructiveText }
         : { label: "Perlu perbaikan", bg: colors.destructiveSoft, fg: colors.destructiveText };
 
-  const cardBg = isActive
-    ? colors.brandInk
-    : isRejected || isSuspended
-      ? colors.destructiveSoft
-      : colors.card;
-  const titleColor = isActive ? colors.brandInkForeground : colors.foreground;
-  const bodyColor = isActive ? colors.brandInkForeground : colors.mutedForeground;
-
   const reasonText = isSuspended
     ? store.suspendedReason?.trim() ||
       "Toko sedang ditangguhkan sementara oleh admin. Hubungi pusat bantuan untuk informasi lanjutan."
@@ -1025,8 +1320,8 @@ function StoreStatusView({
         style={[
           styles.statusCard,
           {
-            backgroundColor: cardBg,
-            borderColor: isActive ? colors.brandInk : colors.border,
+            backgroundColor: colors.card,
+            borderColor: isRejected || isSuspended ? colors.destructive : colors.border,
           },
         ]}
       >
@@ -1036,47 +1331,43 @@ function StoreStatusView({
               styles.statusIconCircle,
               {
                 backgroundColor: isActive
-                  ? colors.brandInkForeground
+                  ? colors.successSoft
                   : isPending
                     ? colors.warningSoft
-                    : colors.background,
+                    : colors.destructiveSoft,
               },
             ]}
           >
             {isActive ? (
-              <CheckCircle2 size={20} color={colors.brandInk} />
+              <CheckCircle2 size={20} color={colors.successText} />
             ) : isPending ? (
               <Clock size={20} color={colors.warningText} />
             ) : (
               <TriangleAlert size={20} color={colors.destructiveText} />
             )}
           </View>
-          <View
-            style={[styles.statusPill, { backgroundColor: isActive ? colors.brandInkForeground : pill.bg }]}
-          >
-            <Text
-              style={[styles.statusPillText, { color: isActive ? colors.brandInk : pill.fg }]}
-            >
-              {pill.label}
-            </Text>
+          <View style={[styles.statusPill, { backgroundColor: pill.bg }]}>
+            <Text style={[styles.statusPillText, { color: pill.fg }]}>{pill.label}</Text>
           </View>
         </View>
 
         <View style={{ gap: 3 }}>
-          <Text style={[styles.statusName, { color: titleColor }]}>{store.name}</Text>
-          <Text style={[styles.previewUrl, { color: bodyColor }]} numberOfLines={1}>
+          <Text style={[styles.statusName, { color: colors.foreground }]}>{store.name}</Text>
+          <Text style={[styles.previewUrl, { color: colors.mutedForeground }]} numberOfLines={1}>
             ebrystore.my.id/toko/{store.slug}
           </Text>
           {createdLabel ? (
-            <Text style={[styles.hintText, { color: bodyColor }]}>Diajukan {createdLabel}</Text>
+            <Text style={[styles.hintText, { color: colors.mutedForeground }]}>
+              Diajukan {createdLabel}
+            </Text>
           ) : null}
         </View>
 
-        <Text style={[styles.pageLead, { color: bodyColor }]}>
+        <Text style={[styles.pageLead, { color: colors.mutedForeground }]}>
           {isActive
-            ? "Toko Anda sudah aktif. Anda bisa mengelola katalog produk digital, jasa, pesanan, dan penarikan saldo."
+            ? "Toko Anda sudah aktif. Kelola katalog produk digital, layanan jasa, pesanan, dan penarikan saldo dari Dashboard Seller."
             : isPending
-              ? "Profil toko Anda ada di antrean peninjauan admin. Notifikasi akan masuk begitu toko disetujui."
+              ? "Profil toko Anda berada di antrean peninjauan admin. Notifikasi otomatis dikirim begitu toko disetujui."
               : reasonText}
         </Text>
 
@@ -1084,7 +1375,7 @@ function StoreStatusView({
           <View
             style={[
               styles.reasonBox,
-              { backgroundColor: colors.background, borderColor: colors.border },
+              { backgroundColor: colors.destructiveSoft, borderColor: colors.border },
             ]}
           >
             <Text style={[styles.noteBoxLabel, { color: colors.destructiveText }]}>
@@ -1102,7 +1393,9 @@ function StoreStatusView({
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Perjalanan pengajuan</Text>
+          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+            Perjalanan pengajuan
+          </Text>
           <View style={{ gap: 0 }}>
             {TIMELINE.map((st, idx) => {
               const done = idx === 0;
@@ -1115,30 +1408,30 @@ function StoreStatusView({
                       style={[
                         styles.timelineDot,
                         done
-                          ? { backgroundColor: colors.brandInk, borderColor: colors.brandInk }
+                          ? { backgroundColor: colors.primary, borderColor: colors.primary }
                           : current
                             ? { backgroundColor: colors.warningSoft, borderColor: colors.warning }
-                            : { backgroundColor: colors.background, borderColor: colors.borderStrong },
+                            : { backgroundColor: colors.surface, borderColor: colors.borderStrong },
                       ]}
                     >
                       {done ? (
-                        <Check size={12} color={colors.brandInkForeground} strokeWidth={3} />
+                        <Check size={12} color={colors.primaryForeground} strokeWidth={3} />
                       ) : null}
                     </View>
                     {!last ? (
                       <View
                         style={[
                           styles.timelineLine,
-                          { backgroundColor: done ? colors.brandInk : colors.border },
+                          { backgroundColor: done ? colors.primary : colors.border },
                         ]}
                       />
                     ) : null}
                   </View>
-                  <View style={{ flex: 1, paddingBottom: last ? 0 : 14, gap: 1 }}>
+                  <View style={{ flex: 1, paddingBottom: last ? 0 : 14, gap: 2 }}>
                     <Text style={[styles.stepTitle, { color: colors.foreground }]}>
                       {st.title}
                       <Text style={{ color: current ? colors.warningText : colors.mutedForeground }}>
-                        {done ? "  selesai" : current ? "  sedang berjalan" : "  berikutnya"}
+                        {done ? " · selesai" : current ? " · diproses" : " · berikutnya"}
                       </Text>
                     </Text>
                     <Text style={[styles.stepDetail, { color: colors.mutedForeground }]}>
@@ -1163,18 +1456,12 @@ function StoreStatusView({
               }}
               style={({ pressed }) => [
                 styles.primaryCta,
-                {
-                  backgroundColor: colors.brandInk,
-                  borderWidth: 1,
-                  borderColor: colors.brandInkForeground,
-                  opacity: pressed ? 0.88 : 1,
-                },
+                { backgroundColor: colors.primary, opacity: pressed ? 0.86 : 1 },
               ]}
             >
-              <Text style={[styles.primaryCtaText, { color: colors.brandInkForeground }]}>
+              <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
                 Buka Dashboard Seller
               </Text>
-              <ArrowUpRight size={16} color={colors.brandInkForeground} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -1187,7 +1474,7 @@ function StoreStatusView({
                 {
                   backgroundColor: colors.card,
                   borderColor: colors.borderStrong,
-                  opacity: pressed ? 0.88 : 1,
+                  opacity: pressed ? 0.85 : 1,
                 },
               ]}
             >
@@ -1205,63 +1492,44 @@ function StoreStatusView({
             style={({ pressed }) => [
               styles.primaryCta,
               {
-                backgroundColor: colors.brandInk,
-                opacity: refreshing ? 0.7 : pressed ? 0.88 : 1,
+                backgroundColor: colors.primary,
+                opacity: refreshing ? 0.7 : pressed ? 0.86 : 1,
               },
             ]}
           >
             {refreshing ? (
-              <ActivityIndicator size="small" color={colors.brandInkForeground} />
+              <ActivityIndicator size="small" color={colors.primaryForeground} />
             ) : (
-              <RefreshCw size={16} color={colors.brandInkForeground} />
+              <RefreshCw size={15} color={colors.primaryForeground} />
             )}
-            <Text style={[styles.primaryCtaText, { color: colors.brandInkForeground }]}>
-              {refreshing ? "Memeriksa status" : "Segarkan Status"}
+            <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
+              Perbarui Status Pengajuan
             </Text>
           </Pressable>
         ) : isRejected ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onReapply}
-              style={({ pressed }) => [
-                styles.primaryCta,
-                { backgroundColor: colors.brandInk, opacity: pressed ? 0.88 : 1 },
-              ]}
-            >
-              <Text style={[styles.primaryCtaText, { color: colors.brandInkForeground }]}>
-                Perbaiki & Ajukan Ulang
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push("/help")}
-              style={({ pressed }) => [
-                styles.secondaryCta,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.borderStrong,
-                  opacity: pressed ? 0.88 : 1,
-                },
-              ]}
-            >
-              <HelpCircle size={15} color={colors.foreground} />
-              <Text style={[styles.secondaryCtaText, { color: colors.foreground }]}>
-                Hubungi Bantuan
-              </Text>
-            </Pressable>
-          </>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onReapply}
+            style={({ pressed }) => [
+              styles.primaryCta,
+              { backgroundColor: colors.primary, opacity: pressed ? 0.86 : 1 },
+            ]}
+          >
+            <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
+              Perbaiki & Ajukan Ulang
+            </Text>
+          </Pressable>
         ) : (
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push("/help")}
+            onPress={() => router.push("/help" as never)}
             style={({ pressed }) => [
               styles.primaryCta,
-              { backgroundColor: colors.brandInk, opacity: pressed ? 0.88 : 1 },
+              { backgroundColor: colors.primary, opacity: pressed ? 0.86 : 1 },
             ]}
           >
-            <HelpCircle size={16} color={colors.brandInkForeground} />
-            <Text style={[styles.primaryCtaText, { color: colors.brandInkForeground }]}>
+            <HelpCircle size={16} color={colors.primaryForeground} />
+            <Text style={[styles.primaryCtaText, { color: colors.primaryForeground }]}>
               Hubungi Pusat Bantuan
             </Text>
           </Pressable>
@@ -1273,224 +1541,489 @@ function StoreStatusView({
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  column: { width: "100%", maxWidth: 600, alignSelf: "center" },
-  subHeader: {
+  subBar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: SPACING.block,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  backBtn: {
-    width: SPACING.tapMin,
-    height: SPACING.tapMin,
+  subBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
-  subHeaderTitle: {
+  subBarTitle: {
     flex: 1,
-    textAlign: "center",
-    fontFamily: FONTS.bodyBold,
+    fontFamily: FONTS.displayBold,
     fontSize: 16.5,
+    letterSpacing: -0.25,
+  },
+  stepCounter: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12,
   },
   content: {
     padding: SPACING.block,
+    paddingBottom: 32,
+  },
+  column: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     gap: 14,
-    paddingBottom: 28,
   },
-  stepper: { flexDirection: "row", gap: 8 },
-  stepTab: {
-    flex: 1,
-    minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
+  introBlock: {
+    gap: 5,
+    paddingTop: 2,
+    paddingHorizontal: 2,
   },
-  stepTabText: { fontFamily: FONTS.bodySemi, fontSize: 12.5 },
-  noteBox: {
-    borderWidth: 1,
-    borderRadius: RADIUS.card,
-    padding: 12,
-    gap: 4,
+  pageTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 23,
+    lineHeight: 28,
+    letterSpacing: -0.5,
   },
-  noteBoxLabel: { fontFamily: FONTS.bodyBold, fontSize: 12 },
-  noteBoxText: { fontFamily: FONTS.body, fontSize: 13, lineHeight: 19 },
-  reasonBox: {
-    borderWidth: 1,
-    borderRadius: RADIUS.card,
-    padding: 12,
-    gap: 4,
+  pageLead: {
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    lineHeight: 20,
   },
-  previewCard: {
-    borderWidth: 1,
-    borderRadius: RADIUS.panel,
-    padding: 14,
-    gap: 10,
-  },
-  previewTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  monogram: {
-    width: 46,
-    height: 46,
-    borderRadius: RADIUS.control,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  monogramText: { fontFamily: FONTS.displayBold, fontSize: 16 },
-  previewName: { fontFamily: FONTS.bodyBold, fontSize: 15 },
-  previewUrl: { fontFamily: FONTS.mono, fontSize: 11.5 },
-  previewDesc: { fontFamily: FONTS.body, fontSize: 13, lineHeight: 19 },
-  readyRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  readyChip: {
+  stepperCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: RADIUS.full,
+    borderRadius: 14,
     borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 10,
   },
-  readyChipText: { fontFamily: FONTS.bodySemi, fontSize: 11.5 },
-  pageLead: { fontFamily: FONTS.body, fontSize: 13.5, lineHeight: 20 },
-  sectionCard: {
-    borderRadius: RADIUS.panel,
+  stepItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  stepCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepCircleNum: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 11.5,
+  },
+  stepLabel: {
+    fontSize: 13,
+  },
+  stepConnector: {
+    flex: 1,
+    height: 1.5,
+    borderRadius: 1,
+  },
+  previewCard: {
+    borderRadius: 16,
     borderWidth: 1,
     padding: 15,
+    gap: 11,
+  },
+  previewTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  monogram: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  monogramText: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 16,
+  },
+  previewName: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15.5,
+    letterSpacing: -0.25,
+  },
+  previewUrl: {
+    fontFamily: FONTS.mono,
+    fontSize: 12,
+  },
+  previewDesc: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+    lineHeight: 18.5,
+  },
+  readyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  readyList: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 14,
   },
-  sectionTitle: { fontFamily: FONTS.displayBold, fontSize: 16 },
-  sectionDesc: { fontFamily: FONTS.body, fontSize: 12.5, lineHeight: 18 },
+  readyInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  readyCheckDot: {
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  readyInlineText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12,
+  },
+  readyProgressText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
+  },
+  sectionCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    gap: 15,
+  },
+  sectionTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15.5,
+    letterSpacing: -0.2,
+  },
+  sectionDesc: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
   fieldWrap: { gap: 6 },
   fieldLabelRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
   },
-  inlineIconLabel: { flexDirection: "row", alignItems: "center", gap: 5 },
-  fieldLabel: { fontFamily: FONTS.bodySemi, fontSize: 13 },
-  counter: { fontFamily: FONTS.mono, fontSize: 11 },
+  inlineIconLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  fieldLabel: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13,
+  },
+  counter: {
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+  },
   input: {
-    minHeight: SPACING.tapMin,
+    minHeight: 46,
+    borderRadius: 11,
     borderWidth: 1,
-    borderRadius: RADIUS.control,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     fontFamily: FONTS.body,
-    fontSize: 15,
+    fontSize: 14.5,
+  },
+  textarea: {
+    minHeight: 96,
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    textAlignVertical: "top",
+    fontFamily: FONTS.body,
+    fontSize: 14,
+    lineHeight: 20,
   },
   slugInputRow: {
-    minHeight: SPACING.tapMin,
-    borderWidth: 1,
-    borderRadius: RADIUS.control,
     flexDirection: "row",
-    alignItems: "stretch",
+    alignItems: "center",
+    minHeight: 46,
+    borderRadius: 11,
+    borderWidth: 1,
     overflow: "hidden",
   },
   slugPrefixBox: {
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
+    height: "100%",
     justifyContent: "center",
-    borderRightWidth: 1,
+    borderRightWidth: StyleSheet.hairlineWidth,
   },
-  slugPrefixText: { fontFamily: FONTS.mono, fontSize: 12 },
+  slugPrefixText: {
+    fontFamily: FONTS.mono,
+    fontSize: 12.5,
+  },
   slugField: {
     flex: 1,
     paddingHorizontal: 11,
     fontFamily: FONTS.mono,
-    fontSize: 14,
+    fontSize: 13.5,
+    minHeight: 44,
   },
-  slugModeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  resetBtn: {
-    minHeight: SPACING.tapMin,
+  slugModeRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 4,
+    gap: 8,
   },
-  resetBtnText: { fontFamily: FONTS.bodySemi, fontSize: 12.5 },
-  textarea: {
-    minHeight: 104,
+  resetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
     borderWidth: 1,
-    borderRadius: RADIUS.control,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  },
+  resetBtnText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11,
+  },
+  presetWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
+    marginTop: 2,
+  },
+  presetChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  presetChipText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12,
+  },
+  hintText: {
     fontFamily: FONTS.body,
-    fontSize: 15,
-    lineHeight: 21,
-    textAlignVertical: "top",
+    fontSize: 11.5,
+    lineHeight: 16.5,
   },
-  hintText: { fontFamily: FONTS.body, fontSize: 12, lineHeight: 17 },
-  errorText: { fontFamily: FONTS.bodyMedium, fontSize: 12.5, lineHeight: 17 },
-  termRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  termIdx: { fontFamily: FONTS.monoSemi, fontSize: 12, width: 14, marginTop: 1 },
-  termText: { flex: 1, fontFamily: FONTS.body, fontSize: 13, lineHeight: 19 },
+  errorText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  noteBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 13,
+    gap: 4,
+  },
+  noteBoxLabel: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12,
+  },
+  noteBoxText: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+    lineHeight: 18.5,
+  },
+  termRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  termNumText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12.5,
+    width: 18,
+  },
+  termText: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    lineHeight: 18.5,
+  },
   actionBar: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
     paddingHorizontal: SPACING.block,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  actionRow: { flexDirection: "row", gap: 10 },
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
   primaryCta: {
     minHeight: 48,
-    borderRadius: RADIUS.full,
+    borderRadius: 12,
+    paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 18,
   },
-  primaryCtaText: { fontFamily: FONTS.bodyBold, fontSize: 14.5 },
+  primaryCtaText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14.5,
+  },
   secondaryCta: {
     minHeight: 48,
-    borderRadius: RADIUS.full,
+    borderRadius: 12,
+    paddingHorizontal: 18,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 18,
   },
-  secondaryCtaText: { fontFamily: FONTS.bodySemi, fontSize: 14 },
-  stepTitle: { fontFamily: FONTS.bodySemi, fontSize: 13.5 },
-  stepDetail: { fontFamily: FONTS.body, fontSize: 12, lineHeight: 17 },
+  secondaryCtaText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 14,
+  },
   statusCard: {
-    borderRadius: RADIUS.panel,
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 16,
+    padding: 18,
     gap: 12,
   },
   statusTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
   },
   statusIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: RADIUS.full,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  statusName: { fontFamily: FONTS.displayBold, fontSize: 20, letterSpacing: -0.3 },
   statusPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: RADIUS.full,
-    flexShrink: 1,
   },
-  statusPillText: { fontFamily: FONTS.bodySemi, fontSize: 12 },
-  timelineRow: { flexDirection: "row", gap: 12 },
-  timelineRail: { alignItems: "center", width: 22 },
+  statusPillText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
+  },
+  statusName: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 20,
+    letterSpacing: -0.35,
+  },
+  reasonBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    gap: 4,
+  },
+  timelineRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  timelineRail: {
+    alignItems: "center",
+    width: 22,
+  },
   timelineDot: {
     width: 22,
     height: 22,
-    borderRadius: RADIUS.full,
-    borderWidth: 2,
+    borderRadius: 11,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
   },
-  timelineLine: { width: 2, flex: 1, marginVertical: 2 },
-  statusActions: { gap: 9, paddingTop: 2 },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    marginVertical: 3,
+  },
+  stepTitle: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13.5,
+  },
+  stepDetail: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  statusActions: {
+    gap: 10,
+  },
+  /* Clean Theme-Aware Splash Loading */
+  splashRoot: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+  },
+  splashContent: {
+    width: "100%",
+    maxWidth: 320,
+    alignItems: "center",
+    gap: 16,
+  },
+  splashLogoBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  splashTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 19,
+    letterSpacing: -0.35,
+    textAlign: "center",
+  },
+  splashSub: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+  },
+  splashBarTrack: {
+    width: 196,
+    height: 3.5,
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  splashBarFill: {
+    width: 90,
+    height: 3.5,
+    borderRadius: 2,
+  },
+  splashStepsBox: {
+    width: "100%",
+    marginTop: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  splashStepRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  splashStepDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  splashStepText: {
+    flex: 1,
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12.5,
+  },
 });

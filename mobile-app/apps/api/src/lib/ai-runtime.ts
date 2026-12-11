@@ -52,9 +52,9 @@ const DEFAULT_AI_FLAGS: MobileAiFlagsDTO = {
 };
 
 const DEFAULT_RELEASE: MobileReleaseConfig = {
-  latestVersion: "1.4.4",
+  latestVersion: "1.5.0",
   minVersion: "1.0.0",
-  apkDownloadUrl: "https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.4-arm64.apk",
+  apkDownloadUrl: "https://app.ebrystore.my.id/downloads/TerasSosial-v1.5.0-arm64.apk",
 };
 
 const CACHE_TTL_MS = 10_000;

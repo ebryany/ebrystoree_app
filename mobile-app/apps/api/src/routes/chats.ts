@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { Hono } from "hono";
 import {
   CHAT_AUDIO_MAX_BYTES,
+  OFFLINE_PRESENCE,
   detectOffPlatformRisk,
   editChatMessageSchema,
   prepareChatUploadSchema,
@@ -9,11 +10,13 @@ import {
   sendChatMessageSchema,
   signChatAttachmentsSchema,
   startChatSchema,
+  toStorePresence,
   updateChatStatusSchema,
   uuidSchema,
   type ChatAttachmentDTO,
   type ChatMessageDTO,
   type ChatThreadSummaryDTO,
+  type StorePresenceDTO,
 } from "@ebrystore/shared";
 import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
@@ -118,6 +121,8 @@ export function chatRoutes() {
 
     const rows = (listRes.data ?? []) as any[];
     const customerNameMap = new Map<string, string>();
+    const storePresenceMap = new Map<string, StorePresenceDTO>();
+
     if (role === "seller" && rows.length > 0) {
       const uids = Array.from(new Set(rows.map((r) => String(r.user_id)).filter(Boolean)));
       if (uids.length > 0) {
@@ -125,6 +130,28 @@ export function chatRoutes() {
         const { data: profs } = await reader.from("profiles").select("id, full_name").in("id", uids);
         for (const p of (profs ?? []) as Array<{ id: string; full_name?: string | null }>) {
           if (p.full_name) customerNameMap.set(String(p.id), String(p.full_name));
+        }
+      }
+    } else if (role === "customer" && rows.length > 0) {
+      const storeIds = Array.from(
+        new Set(rows.map((r) => (r.store_id ? String(r.store_id) : "")).filter(Boolean)),
+      );
+      if (storeIds.length > 0) {
+        try {
+          const { data: presRows } = await sb
+            .from("store_presence")
+            .select("store_id, last_seen_at, online")
+            .in("store_id", storeIds);
+          const now = Date.now();
+          for (const pr of (presRows ?? []) as Array<{
+            store_id: string;
+            last_seen_at?: string | null;
+            online?: boolean | null;
+          }>) {
+            storePresenceMap.set(String(pr.store_id), toStorePresence(pr, now));
+          }
+        } catch {
+          // Fail-closed: bila store_presence gagal dibaca, semua dianggap offline.
         }
       }
     }
@@ -139,17 +166,25 @@ export function chatRoutes() {
         lastMine &&
         Boolean(partnerReadAt) &&
         new Date(row.last_message_at).getTime() <= new Date(partnerReadAt).getTime();
+      const storeIdStr = row.store_id ? String(row.store_id) : null;
+      const presence =
+        role === "customer" && storeIdStr
+          ? (storePresenceMap.get(storeIdStr) ?? OFFLINE_PRESENCE)
+          : OFFLINE_PRESENCE;
 
       return {
         id: String(row.id),
         subject: String(row.subject ?? "Percakapan"),
         status: (row.status as "open" | "answered" | "closed") ?? "open",
+        storeId: storeIdStr,
         partnerName:
           role === "customer"
             ? String(row.stores?.name ?? row.subject ?? "Toko")
             : String(customerNameMap.get(String(row.user_id)) ?? "Pelanggan"),
         partnerAvatarUrl:
           role === "customer" ? resolvePublicMediaUrl(row.stores?.logo_url) : null,
+        partnerOnline: presence.online,
+        partnerLastSeenAt: presence.lastSeenAt,
         lastMessageBody: (row.last_message_body as string | null) ?? null,
         lastMessageRole: (row.last_message_role as string | null) ?? null,
         lastMessageAt: String(row.last_message_at),
@@ -361,12 +396,26 @@ export function chatRoutes() {
     const { data: inquiry, error: inqErr } = await sb
       .from("product_inquiries")
       .select(
-        "id, subject, status, user_id, store_id, product_id, service_id, customer_read_at, merchant_read_at, stores(name, logo_url)",
+        "id, subject, status, user_id, store_id, product_id, service_id, customer_read_at, merchant_read_at, stores(name, logo_url, slug)",
       )
       .eq("id", id)
       .maybeSingle();
 
     if (inqErr || !inquiry) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
+
+    let storePresence: StorePresenceDTO = OFFLINE_PRESENCE;
+    if (inquiry.store_id) {
+      try {
+        const { data: presRow } = await sb
+          .from("store_presence")
+          .select("last_seen_at, online")
+          .eq("store_id", inquiry.store_id)
+          .maybeSingle();
+        storePresence = toStorePresence(presRow);
+      } catch {
+        storePresence = OFFLINE_PRESENCE;
+      }
+    }
 
     let customerName = "Pelanggan";
     if (inquiry.user_id) {
@@ -415,7 +464,7 @@ export function chatRoutes() {
 
     return ok(
       c,
-      { inquiry: { ...inquiry, profiles: { full_name: customerName } }, messages },
+      { inquiry: { ...inquiry, storePresence, profiles: { full_name: customerName } }, messages },
       { hasMore },
     );
   });

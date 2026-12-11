@@ -2,7 +2,7 @@
   "expo": {
     "name": "Teras Sosial",
     "slug": "ebrystore-mobile",
-    "version": "1.4.4",
+    "version": "1.5.0",
     "orientation": "portrait",
     "scheme": "ebrystore",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "id.my.ebrystore.mobile",
-      "versionCode": 15,
+      "versionCode": 16,
       "icon": "./assets/icon.png",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

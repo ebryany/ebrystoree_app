@@ -23,6 +23,7 @@ export interface UserBootstrapDTO {
     fullName: string;
     phone?: string | null;
     avatarUrl: string | null;
+    bannerUrl?: string | null;
     handle: string | null;
     emailNotificationsEnabled?: boolean;
     whatsappNotificationsEnabled?: boolean;
@@ -143,8 +144,11 @@ export interface ChatThreadSummaryDTO {
   id: string;
   subject: string;
   status: "open" | "answered" | "closed";
+  storeId?: string | null;
   partnerName: string;
   partnerAvatarUrl: string | null;
+  partnerOnline?: boolean;
+  partnerLastSeenAt?: string | null;
   lastMessageBody: string | null;
   lastMessageRole: string | null;
   lastMessageAt: string;

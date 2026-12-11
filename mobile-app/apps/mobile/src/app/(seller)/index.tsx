@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
 import Svg, {
@@ -38,33 +39,33 @@ import {
   ShoppingBag,
   Star,
   Store,
+  TrendingUp,
   Wallet,
 } from "lucide-react-native";
 import { formatIDR, type SellerOverviewDTO } from "@ebrystore/shared";
+
 import { apiRequest } from "../../services/api";
+import { supabase } from "../../services/supabase";
+import { hapticLight, hapticTick } from "../../services/haptics";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
-import { SiteHeader } from "../../components/SiteHeader";
+import { TerasTopNavbar } from "../../components/FacebookTopShell";
 import { SellerVaultCard } from "../../components/SellerVaultCard";
-import { SurfaceCard } from "../../components/SurfaceCard";
 import { StatusPill } from "../../components/StatusPill";
 import { EmptyState, ErrorState, SellerDashboardSkeleton } from "../../components/States";
 import { SignInGate } from "../../components/SignInGate";
-import { appAlert } from "../../components/FeedbackHost";
+import { flashCheckPill } from "../../components/FeedbackHost";
 
 /**
- * Porting 1:1 Dashboard Seller Ringkasan (`src/routes/_authenticated/seller.index.tsx`
- * + `src/components/seller/seller-trend-chart.tsx`):
- * - `SiteHeader variant="seller"` + Operational Header (`StatusPill`, `Dashboard <NamaToko>`, narasi, Salin link + Refresh)
- * - `SellerVaultCard` + 3 Kartu Metrik Sekunder + Baris 2 CTA Mobile (`+ Tambah produk` | `Pesanan`)
- * - `StoreReadinessCard` lipat (4 langkah kesiapan toko)
- * - `OperationalQueue` 6 kartu (ikon kiri atas, angka 24px kanan atas, sorot merah hanya saat mendesak > 0)
- * - `Tren pendapatan dilepas` SVG Linear AreaChart (`7 / 14 / 30 Hari` + 3 kotak ringkasan)
- * - `Aktivitas pesanan terbaru`, `Aksi cepat`, dan tabel ringkas `Dana & katalog`.
+ * Dashboard Seller Mobile bertema Modern SaaS Cockpit Monokrom Obsidian + iOS Glass:
+ * - Navbar Teras Sosial di bagian atas + heartbeat kehadiran nyata `touch_store_presence`
+ * - Identitas toko + bilah komando kaca (`Edit Toko`, `Salin Link`, `Segarkan`)
+ * - Obsidian `SellerVaultCard`, CTA primer, Bento KPI, Kesiapan Toko, Antrean Operasional,
+ *   Grafik Tren Pendapatan SVG, Aktivitas Pesanan Terbaru, dan Ringkasan Dana & Katalog.
  */
 export default function SellerOverviewScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
   const masked = useSessionStore((s) => s.hideSellerBalance);
@@ -74,7 +75,30 @@ export default function SellerOverviewScreen() {
   const [trendRange, setTrendRange] = useState<7 | 14 | 30>(7);
   const [readinessOpen, setReadinessOpen] = useState(false);
 
+  const areaGradId = useId();
   const hasActiveStore = bootstrap?.store?.status === "active";
+  const canvasBg = isDark ? "#0A0B0E" : "#F7F8FA";
+  const paperCard = useMemo(
+    () => ({
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    }),
+    [colors.card, colors.border],
+  );
+
+  // Kirim heartbeat kehadiran toko nyata saat seller membuka dashboard mobile (1:1 dengan website)
+  useEffect(() => {
+    if (!userId || !hasActiveStore) return;
+    const touch = () => {
+      void (supabase as any).rpc("touch_store_presence").catch(() => {});
+    };
+    touch();
+    const timer = setInterval(touch, 60_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [userId, hasActiveStore]);
 
   const overviewQ = useQuery({
     queryKey: ["seller-overview", userId],
@@ -105,9 +129,9 @@ export default function SellerOverviewScreen() {
   // Perhitungan path AreaChart SVG (340 x 130)
   const chartGeometry = useMemo(() => {
     const W = 340;
-    const H = 126;
+    const H = 128;
     const padX = 8;
-    const padTop = 10;
+    const padTop = 12;
     const padBot = 10;
     const plotW = W - padX * 2;
     const plotH = H - padTop - padBot;
@@ -137,11 +161,11 @@ export default function SellerOverviewScreen() {
 
   if (!userId) {
     return (
-      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-        <SiteHeader variant="seller" />
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+        <TerasTopNavbar />
+        <View style={{ flex: 1, backgroundColor: canvasBg }}>
           <SignInGate
-            icon={<Store size={26} color={colors.primary} />}
+            icon={<Store size={26} color={colors.foreground} />}
             title="Masuk ke Dashboard Seller"
             description="Masuk untuk mengelola saldo siap tarik, katalog produk digital, pesanan masuk, dan chat pembeli."
           />
@@ -152,10 +176,11 @@ export default function SellerOverviewScreen() {
 
   if (bootstrap && !hasActiveStore) {
     return (
-      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-        <SiteHeader variant="seller" />
-        <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
+      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+        <TerasTopNavbar />
+        <View style={{ flex: 1, backgroundColor: canvasBg, padding: 20 }}>
           <EmptyState
+            icon={<Store size={24} color={colors.foreground} strokeWidth={1.8} />}
             title={
               bootstrap.store
                 ? bootstrap.store.status === "pending"
@@ -187,7 +212,6 @@ export default function SellerOverviewScreen() {
             }
             onAction={() => router.push("/onboarding-store")}
           />
-
         </View>
       </SafeAreaView>
     );
@@ -200,42 +224,42 @@ export default function SellerOverviewScreen() {
           val: data.queue.needDelivery,
           route: "/(seller)/orders",
           urgent: true,
-          icon: (c: string) => <ReceiptText size={16} color={c} />,
+          icon: (c: string) => <ReceiptText size={16} color={c} strokeWidth={2} />,
         },
         {
           label: "Pesanan jasa aktif",
           val: data.queue.activeServiceOrders,
           route: "/(seller)/orders",
           urgent: false,
-          icon: (c: string) => <Briefcase size={16} color={c} />,
+          icon: (c: string) => <Briefcase size={16} color={c} strokeWidth={2} />,
         },
         {
           label: "Chat belum dijawab",
           val: data.queue.unreadChats,
           route: "/(seller)/chat",
           urgent: true,
-          icon: (c: string) => <MessageCircle size={16} color={c} />,
+          icon: (c: string) => <MessageCircle size={16} color={c} strokeWidth={2} />,
         },
         {
           label: "Stok menipis / habis",
           val: data.queue.lowStockAlerts,
           route: "/(seller)/catalog",
           urgent: true,
-          icon: (c: string) => <Package size={16} color={c} />,
+          icon: (c: string) => <Package size={16} color={c} strokeWidth={2} />,
         },
         {
           label: "Menunggu konfirmasi",
           val: data.queue.awaitingReceipt,
           route: "/(seller)/orders",
           urgent: false,
-          icon: (c: string) => <Clock size={16} color={c} />,
+          icon: (c: string) => <Clock size={16} color={c} strokeWidth={2} />,
         },
         {
           label: "Refund aktif",
           val: data.queue.refundActive,
           route: "/(seller)/orders",
           urgent: true,
-          icon: (c: string) => <AlertTriangle size={16} color={c} />,
+          icon: (c: string) => <AlertTriangle size={16} color={c} strokeWidth={2} />,
         },
       ]
     : [];
@@ -287,22 +311,32 @@ export default function SellerOverviewScreen() {
   async function handleCopyStoreLink() {
     const slug = data?.store.slug ?? bootstrap?.store?.slug;
     if (!slug) return;
+    hapticTick();
     const link = `https://app.ebrystore.my.id/toko/${slug}`;
     await Clipboard.setStringAsync(link);
-    appAlert("Tautan disalin", `Link toko (${link}) berhasil disalin ke clipboard.`);
+    flashCheckPill("Tautan etalase disalin");
   }
 
+  async function handleRefreshDashboard() {
+    hapticTick();
+    await overviewQ.refetch();
+    flashCheckPill("Data toko diperbarui");
+  }
+
+  const storeInitial = (data?.store.name?.trim()[0] ?? "S").toUpperCase();
+
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
-      <SiteHeader variant="seller" />
+    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <TerasTopNavbar />
 
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.background }}
+        style={{ flex: 1, backgroundColor: canvasBg }}
         contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={overviewQ.isRefetching}
-            onRefresh={() => void overviewQ.refetch()}
+            onRefresh={() => void handleRefreshDashboard()}
             tintColor={colors.primary}
           />
         }
@@ -315,107 +349,118 @@ export default function SellerOverviewScreen() {
             onRetry={() => void overviewQ.refetch()}
           />
         ) : (
-          <>
-            {/* 1. Operational Header (`seller.index.tsx` lines 778-845) */}
-            <View style={styles.opHeader}>
-              <View style={styles.opPillsRow}>
-                <View
-                  style={[
-                    styles.opStatusPill,
-                    {
-                      backgroundColor:
-                        urgentTotal > 0 ? colors.warningSoft : colors.successSoft,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.opDot,
-                      {
-                        backgroundColor:
-                          urgentTotal > 0 ? colors.warning : colors.success,
-                      },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.opStatusText,
-                      TYPOGRAPHY.tabular,
-                      {
-                        color:
-                          urgentTotal > 0 ? colors.warningText : colors.success,
-                      },
-                    ]}
-                  >
-                    {urgentTotal > 0 ? `${urgentTotal} perlu ditindak` : "Antrean terkendali"}
-                  </Text>
+          <View style={styles.column}>
+            {/* 1. SaaS Seller Command Header */}
+            <View style={[styles.commandCard, paperCard]}>
+              <View style={styles.commandTopRow}>
+                <View style={[styles.storeAvatar, { backgroundColor: colors.primary }]}>
+                  {data.store.logoUrl ? (
+                    <Image
+                      source={{ uri: data.store.logoUrl }}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
+                    />
+                  ) : (
+                    <Text style={[styles.storeAvatarText, { color: colors.primaryForeground }]}>
+                      {storeInitial}
+                    </Text>
+                  )}
                 </View>
 
-                {data.store.resellerEnabled ? (
-                  <View
-                    style={[
-                      styles.opStatusPill,
-                      { backgroundColor: colors.surfaceSelected },
-                    ]}
-                  >
-                    <Text style={[styles.opStatusText, { color: colors.primary }]}>
-                      Reseller Aktif
-                    </Text>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <View style={styles.badgeStrip}>
+                    <View
+                      style={[
+                        styles.liveStatusPill,
+                        {
+                          backgroundColor:
+                            urgentTotal > 0
+                              ? colors.warningSoft
+                              : isDark
+                                ? "rgba(34, 197, 94, 0.14)"
+                                : "#ECFDF5",
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.statusDot,
+                          { backgroundColor: urgentTotal > 0 ? colors.warning : "#16A34A" },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.liveStatusText,
+                          TYPOGRAPHY.tabular,
+                          { color: urgentTotal > 0 ? colors.warningText : "#15803D" },
+                        ]}
+                      >
+                        {urgentTotal > 0 ? `${urgentTotal} perlu ditindak` : "Toko siap melayani"}
+                      </Text>
+                    </View>
+
+                    {data.store.resellerEnabled ? (
+                      <View style={[styles.resellerPill, { backgroundColor: colors.primary }]}>
+                        <Text style={[styles.resellerPillText, { color: colors.primaryForeground }]}>
+                          Reseller
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
-                ) : null}
+
+                  <Text style={[styles.dashboardH1, { color: colors.foreground }]} numberOfLines={1}>
+                    {data.store.name}
+                  </Text>
+                  <Text style={[styles.storeSlug, { color: colors.mutedForeground }]} numberOfLines={1}>
+                    ebrystore.my.id/toko/{data.store.slug}
+                  </Text>
+                </View>
               </View>
 
-              <Text style={[styles.dashboardH1, { color: colors.foreground }]}>
-                Dashboard {data.store.name}
-              </Text>
-              <Text style={[styles.opNarrative, { color: colors.mutedForeground }]}>
-                {urgentTotal > 0
-                  ? "Ada antrean pesanan atau pesan pembeli yang memerlukan tindak lanjut segera."
-                  : "Semua antrean terkendali. Etalase toko siap melayani pembeli hari ini."}
-              </Text>
-
-              <View style={styles.opActionsRow}>
+              <View style={[styles.commandActionsRow, { borderTopColor: colors.border }]}>
                 <Pressable
-                  onPress={() => router.push("/modals/seller-store-form")}
-                  style={[
-                    styles.copyLinkBtn,
-                    { backgroundColor: colors.card, borderColor: colors.border },
+                  accessibilityRole="button"
+                  onPress={() => {
+                    hapticTick();
+                    router.push("/modals/seller-store-form");
+                  }}
+                  style={({ pressed }) => [
+                    styles.cmdChipBtn,
+                    { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 },
                   ]}
                 >
-                  <Pencil size={13.5} color={colors.primary} />
-                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
-                    Edit profil toko
-                  </Text>
+                  <Pencil size={13} color={colors.foreground} strokeWidth={2.1} />
+                  <Text style={[styles.cmdChipText, { color: colors.foreground }]}>Edit toko</Text>
                 </Pressable>
 
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => void handleCopyStoreLink()}
-                  style={[
-                    styles.copyLinkBtn,
-                    { backgroundColor: colors.card, borderColor: colors.border },
+                  style={({ pressed }) => [
+                    styles.cmdChipBtn,
+                    { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 },
                   ]}
                 >
-                  <Copy size={14} color={colors.foreground} />
-                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
-                    Salin link
-                  </Text>
+                  <Copy size={13} color={colors.foreground} strokeWidth={2.1} />
+                  <Text style={[styles.cmdChipText, { color: colors.foreground }]}>Salin link</Text>
                 </Pressable>
 
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Segarkan ringkasan toko"
-                  onPress={() => void overviewQ.refetch()}
-                  style={[
-                    styles.refreshBtn,
-                    { backgroundColor: colors.card, borderColor: colors.border },
+                  onPress={() => void handleRefreshDashboard()}
+                  style={({ pressed }) => [
+                    styles.cmdIconBtn,
+                    { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
                   ]}
                 >
-                  <RefreshCw size={15} color={colors.foreground} />
+                  <RefreshCw size={14.5} color={colors.foreground} />
                 </Pressable>
               </View>
             </View>
 
-            {/* 2. SellerVaultCard */}
+            {/* 2. Obsidian SaaS Vault Card */}
             <SellerVaultCard
               availableBalance={data.vault.availableBalance}
               heldBalance={data.vault.heldBalance}
@@ -428,35 +473,92 @@ export default function SellerOverviewScreen() {
               }
             />
 
-            {/* 3. Tiga Kartu Metrik Sekunder */}
+            {/* 3. Baris 2 CTA Primer Monokrom Obsidian + Glass */}
+            <View style={styles.mobileQuickCtaRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  hapticLight();
+                  router.push("/modals/seller-product-form");
+                }}
+                style={({ pressed }) => [
+                  styles.primaryQuickCta,
+                  {
+                    backgroundColor: colors.primary,
+                    opacity: pressed ? 0.88 : 1,
+                    transform: [{ scale: pressed ? 0.98 : 1 }],
+                  },
+                ]}
+              >
+                <Plus size={16} color={colors.primaryForeground} strokeWidth={2.5} />
+                <Text style={[styles.primaryQuickCtaText, { color: colors.primaryForeground }]}>
+                  Tambah produk
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  hapticTick();
+                  router.push("/(seller)/orders");
+                }}
+                style={({ pressed }) => [
+                  styles.outlineQuickCta,
+                  paperCard,
+                  pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                <ReceiptText size={16} color={colors.foreground} strokeWidth={2} />
+                <Text style={[styles.outlineQuickCtaText, { color: colors.foreground }]}>
+                  Pesanan
+                </Text>
+                {data.queue.needDelivery > 0 ? (
+                  <View style={[styles.ctaBadge, { backgroundColor: colors.destructive }]}>
+                    <Text style={[styles.ctaBadgeText, TYPOGRAPHY.tabular]}>
+                      {data.queue.needDelivery}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            </View>
+
+            {/* 4. Bento KPI Metrik Utama */}
             <View style={styles.twoCol}>
-              <SurfaceCard style={styles.metricCard}>
+              <View style={[styles.metricCard, paperCard]}>
                 <View style={styles.metricHeadRow}>
-                  <View style={[styles.metricIcon, { backgroundColor: colors.successSoft }]}>
-                    <ShoppingBag size={16} color={colors.success} />
+                  <View style={[styles.metricIcon, { backgroundColor: colors.surface }]}>
+                    <ShoppingBag size={16} color={colors.foreground} strokeWidth={2} />
                   </View>
                   <View style={[styles.miniPill, { backgroundColor: colors.surface }]}>
-                    <Text style={{ fontFamily: FONTS.mono, fontSize: 10, color: colors.mutedForeground }}>
-                      7H aktif
-                    </Text>
+                    <TrendingUp size={10.5} color={colors.mutedForeground} />
+                    <Text style={[styles.miniPillText, { color: colors.mutedForeground }]}>7H</Text>
                   </View>
                 </View>
                 <Text style={[styles.metricLabel, { color: colors.mutedForeground }]}>
                   Pendapatan dilepas
                 </Text>
-                <Text style={[styles.metricVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
+                <Text
+                  style={[styles.metricVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}
+                  numberOfLines={1}
+                >
                   {masked ? "Rp ••••" : formatIDR(data.vault.releasedRevenue)}
                 </Text>
                 <Text style={[styles.metricSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
                   {data.vault.soldCount} transaksi selesai
                 </Text>
-              </SurfaceCard>
+              </View>
 
-              <Pressable style={{ flex: 1 }} onPress={() => router.push("/(seller)/catalog")}>
-                <SurfaceCard style={styles.metricCard}>
+              <Pressable
+                style={{ flex: 1 }}
+                onPress={() => {
+                  hapticTick();
+                  router.push("/(seller)/catalog");
+                }}
+              >
+                <View style={[styles.metricCard, paperCard]}>
                   <View style={styles.metricHeadRow}>
-                    <View style={[styles.metricIcon, { backgroundColor: colors.surfaceSelected }]}>
-                      <Package size={16} color={colors.primary} />
+                    <View style={[styles.metricIcon, { backgroundColor: colors.surface }]}>
+                      <Package size={16} color={colors.foreground} strokeWidth={2} />
                     </View>
                     <ArrowUpRight size={15} color={colors.mutedForeground} />
                   </View>
@@ -481,91 +583,64 @@ export default function SellerOverviewScreen() {
                   <Text style={[styles.metricSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
                     {data.catalog.totalProducts === 0
                       ? "Belum ada produk"
-                      : `${catalogPct}% tayang di etalase`}
+                      : `${catalogPct}% tayang`}
                   </Text>
-                </SurfaceCard>
+                </View>
               </Pressable>
             </View>
 
-            <SurfaceCard style={styles.repCard}>
-              <View style={[styles.metricIcon, { backgroundColor: colors.warningSoft, marginBottom: 0 }]}>
-                <Star size={16} color={colors.warning} fill={colors.warning} />
+            {/* Reputasi Toko Card */}
+            <View style={[styles.repCard, paperCard]}>
+              <View style={[styles.repIconOrb, { backgroundColor: colors.warningSoft }]}>
+                <Star size={17} color={colors.warning} fill={colors.warning} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.metricLabel, { color: colors.mutedForeground }]}>
-                  Reputasi toko
+                  Reputasi etalase
                 </Text>
-                <Text style={[styles.metricVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                  {data.reputation.reviewCount > 0
-                    ? `${data.reputation.averageRating.toFixed(1)} / 5`
-                    : "Belum ada ulasan"}
-                </Text>
-                <View style={styles.starRow}>
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Star
-                      key={s}
-                      size={12}
-                      color={data.reputation.averageRating >= s ? colors.warning : colors.border}
-                      fill={data.reputation.averageRating >= s ? colors.warning : "none"}
-                    />
-                  ))}
-                  <Text style={[styles.metricSub, { color: colors.mutedForeground, marginLeft: 5 }]}>
+                <View style={styles.repValRow}>
+                  <Text style={[styles.repVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
                     {data.reputation.reviewCount > 0
-                      ? `${data.reputation.reviewCount} ulasan pembeli`
-                      : "Menunggu ulasan pertama"}
+                      ? `${data.reputation.averageRating.toFixed(1)} / 5`
+                      : "Belum ada ulasan"}
                   </Text>
-                </View>
-              </View>
-            </SurfaceCard>
-
-            {/* 4. Baris 2 CTA Mobile (`+ Tambah produk` | `Pesanan`) */}
-            <View style={styles.mobileQuickCtaRow}>
-              <Pressable
-                onPress={() => router.push("/modals/seller-product-form")}
-                style={[styles.primaryQuickCta, { backgroundColor: colors.primary }]}
-              >
-                <Plus size={16} color={colors.primaryForeground} strokeWidth={2.3} />
-                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: colors.primaryForeground }}>
-                  Tambah produk
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => router.push("/(seller)/orders")}
-                style={[
-                  styles.outlineQuickCta,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <ReceiptText size={16} color={colors.foreground} />
-                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: colors.foreground }}>
-                  Pesanan
-                </Text>
-                {data.queue.needDelivery > 0 ? (
-                  <View style={[styles.ctaBadge, { backgroundColor: colors.destructive }]}>
-                    <Text style={[styles.ctaBadgeText, TYPOGRAPHY.tabular]}>
-                      {data.queue.needDelivery}
-                    </Text>
+                  <View style={styles.starRow}>
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star
+                        key={s}
+                        size={11.5}
+                        color={data.reputation.averageRating >= s ? colors.warning : colors.borderStrong}
+                        fill={data.reputation.averageRating >= s ? colors.warning : "none"}
+                      />
+                    ))}
                   </View>
-                ) : null}
-              </Pressable>
+                </View>
+                <Text style={[styles.metricSub, { color: colors.mutedForeground }]}>
+                  {data.reputation.reviewCount > 0
+                    ? `${data.reputation.reviewCount} ulasan pembeli terverifikasi`
+                    : "Selesaikan pesanan pertama untuk membangun rating toko"}
+                </Text>
+              </View>
             </View>
 
-            {/* 5. StoreReadinessCard ("Kesiapan toko") */}
-            <SurfaceCard style={{ gap: 10 }}>
+            {/* 5. Checklist Kesiapan Toko */}
+            <View style={[styles.sectionCard, paperCard]}>
               <Pressable
-                onPress={() => setReadinessOpen((v) => !v)}
+                onPress={() => {
+                  hapticTick();
+                  setReadinessOpen((v) => !v);
+                }}
                 style={styles.readinessHeader}
               >
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                     <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
                       Kesiapan toko
                     </Text>
                     <Text
                       style={[
                         TYPOGRAPHY.tabular,
-                        { fontFamily: FONTS.bodySemi, fontSize: 12, color: colors.primary },
+                        { fontFamily: FONTS.bodyBold, fontSize: 12, color: colors.foreground },
                       ]}
                     >
                       {readinessDone}/{readinessSteps.length} selesai
@@ -580,23 +655,28 @@ export default function SellerOverviewScreen() {
                     />
                   </View>
                 </View>
-                {readinessOpen ? (
-                  <ChevronUp size={18} color={colors.mutedForeground} />
-                ) : (
-                  <ChevronDown size={18} color={colors.mutedForeground} />
-                )}
+                <View style={[styles.chevronOrb, { backgroundColor: colors.surface }]}>
+                  {readinessOpen ? (
+                    <ChevronUp size={16} color={colors.foreground} />
+                  ) : (
+                    <ChevronDown size={16} color={colors.foreground} />
+                  )}
+                </View>
               </Pressable>
 
               {readinessOpen ? (
-                <View style={{ gap: 6 }}>
+                <View style={[styles.checkListWrap, { borderTopColor: colors.border }]}>
                   {readinessSteps.map((st) => (
                     <Pressable
                       key={st.label}
-                      onPress={() => router.push(st.href as never)}
-                      style={styles.checkRow}
+                      onPress={() => {
+                        hapticTick();
+                        router.push(st.href as never);
+                      }}
+                      style={({ pressed }) => [styles.checkRow, pressed && { opacity: 0.72 }]}
                     >
                       {st.done ? (
-                        <CheckCircle2 size={16} color={colors.success} />
+                        <CheckCircle2 size={16} color={colors.foreground} strokeWidth={2.2} />
                       ) : (
                         <Circle size={16} color={colors.mutedForeground} />
                       )}
@@ -616,15 +696,20 @@ export default function SellerOverviewScreen() {
                   ))}
                 </View>
               ) : null}
-            </SurfaceCard>
+            </View>
 
-            {/* 6. OperationalQueue ("Yang perlu dikerjakan") */}
-            <SurfaceCard style={{ gap: 12 }}>
+            {/* 6. Antrean Operasional Bento Grid */}
+            <View style={[styles.sectionCard, paperCard]}>
               <View style={styles.queueHeader}>
                 <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
                   Yang perlu dikerjakan
                 </Text>
-                <View style={[styles.filterBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.segmentBar,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
                   {(
                     [
                       { key: "all", label: `Semua (${queueItems.length})` },
@@ -635,17 +720,20 @@ export default function SellerOverviewScreen() {
                     return (
                       <Pressable
                         key={tabItem.key}
-                        onPress={() => setQueueFilter(tabItem.key)}
+                        onPress={() => {
+                          hapticTick();
+                          setQueueFilter(tabItem.key);
+                        }}
                         style={[
-                          styles.filterBtn,
-                          { backgroundColor: active ? colors.card : "transparent" },
+                          styles.segmentBtn,
+                          active && { backgroundColor: colors.primary },
                         ]}
                       >
                         <Text
                           style={{
                             fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
-                            fontSize: 11.5,
-                            color: active ? colors.foreground : colors.mutedForeground,
+                            fontSize: 11,
+                            color: active ? colors.primaryForeground : colors.mutedForeground,
                           }}
                         >
                           {tabItem.label}
@@ -672,26 +760,28 @@ export default function SellerOverviewScreen() {
                         const iconColor = isAlert
                           ? colors.destructive
                           : q.val > 0
-                            ? colors.primary
+                            ? colors.foreground
                             : colors.mutedForeground;
                         return (
                           <Pressable
                             key={q.label}
-                            onPress={() => router.push(q.route as never)}
-                            style={[
+                            onPress={() => {
+                              hapticTick();
+                              router.push(q.route as never);
+                            }}
+                            style={({ pressed }) => [
                               styles.queueCol,
                               styles.queueCard,
                               {
                                 backgroundColor: isAlert
                                   ? colors.destructiveSoft
-                                  : q.val > 0
-                                    ? colors.surfaceSelected
-                                    : colors.surface,
+                                  : colors.surface,
                                 borderColor: isAlert
                                   ? colors.destructive
                                   : q.val > 0
-                                    ? colors.primary
+                                    ? colors.borderStrong
                                     : colors.border,
+                                opacity: pressed ? 0.78 : 1,
                               },
                             ]}
                           >
@@ -709,11 +799,7 @@ export default function SellerOverviewScreen() {
                                   styles.queueBigNum,
                                   TYPOGRAPHY.tabular,
                                   {
-                                    color: isAlert
-                                      ? colors.destructive
-                                      : q.val > 0
-                                        ? colors.primary
-                                        : colors.foreground,
+                                    color: isAlert ? colors.destructive : colors.foreground,
                                   },
                                 ]}
                               >
@@ -728,7 +814,7 @@ export default function SellerOverviewScreen() {
                               >
                                 {q.label}
                               </Text>
-                              <ArrowUpRight size={14} color={colors.mutedForeground} />
+                              <ArrowUpRight size={13.5} color={colors.mutedForeground} />
                             </View>
                           </Pressable>
                         );
@@ -737,25 +823,33 @@ export default function SellerOverviewScreen() {
                   ))}
                 </View>
               )}
-            </SurfaceCard>
+            </View>
 
-            {/* 7. Tren Pendapatan Dilepas (SVG Linear AreaChart + 3 Summary Boxes) */}
-            <SurfaceCard style={{ gap: 12 }}>
+            {/* 7. Grafik Tren Pendapatan SaaS */}
+            <View style={[styles.sectionCard, paperCard]}>
               <View style={styles.chartHeader}>
                 <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                  Tren pendapatan dilepas
+                  Tren pendapatan
                 </Text>
 
-                <View style={[styles.rangeRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.segmentBar,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
                   {([7, 14, 30] as const).map((r) => {
                     const active = trendRange === r;
                     return (
                       <Pressable
                         key={r}
-                        onPress={() => setTrendRange(r)}
+                        onPress={() => {
+                          hapticTick();
+                          setTrendRange(r);
+                        }}
                         style={[
-                          styles.rangeBtn,
-                          active && { backgroundColor: colors.card },
+                          styles.segmentBtn,
+                          active && { backgroundColor: colors.primary },
                         ]}
                       >
                         <Text
@@ -764,11 +858,11 @@ export default function SellerOverviewScreen() {
                             {
                               fontFamily: active ? FONTS.bodySemi : FONTS.body,
                               fontSize: 11,
-                              color: active ? colors.foreground : colors.mutedForeground,
+                              color: active ? colors.primaryForeground : colors.mutedForeground,
                             },
                           ]}
                         >
-                          {r} Hari
+                          {r}H
                         </Text>
                       </Pressable>
                     );
@@ -776,11 +870,10 @@ export default function SellerOverviewScreen() {
                 </View>
               </View>
 
-              {/* 3 Kotak Ringkasan di Atas Grafik (`Total X hari`, `Hari bertransaksi`, `Hari tertinggi`) */}
               <View style={styles.chartStatsRow}>
-                <View style={[styles.chartStatBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={[styles.chartStatBox, { backgroundColor: colors.surface }]}>
                   <Text style={[styles.chartStatLabel, { color: colors.mutedForeground }]}>
-                    Total {trendRange} hari
+                    Total {trendRange}H
                   </Text>
                   <Text
                     style={[styles.chartStatVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}
@@ -790,18 +883,18 @@ export default function SellerOverviewScreen() {
                   </Text>
                 </View>
 
-                <View style={[styles.chartStatBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={[styles.chartStatBox, { backgroundColor: colors.surface }]}>
                   <Text style={[styles.chartStatLabel, { color: colors.mutedForeground }]}>
-                    Hari bertransaksi
+                    Hari aktif
                   </Text>
                   <Text style={[styles.chartStatVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                    {activeDays} / {trendRange} hari
+                    {activeDays} / {trendRange}
                   </Text>
                 </View>
 
-                <View style={[styles.chartStatBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={[styles.chartStatBox, { backgroundColor: colors.surface }]}>
                   <Text style={[styles.chartStatLabel, { color: colors.mutedForeground }]}>
-                    Hari tertinggi
+                    Tertinggi
                   </Text>
                   <Text
                     style={[styles.chartStatVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}
@@ -812,7 +905,6 @@ export default function SellerOverviewScreen() {
                 </View>
               </View>
 
-              {/* AreaChart SVG Native */}
               <View style={styles.svgWrap}>
                 <Svg
                   width="100%"
@@ -820,13 +912,13 @@ export default function SellerOverviewScreen() {
                   viewBox={`0 0 ${chartGeometry.W} ${chartGeometry.H}`}
                 >
                   <Defs>
-                    <LinearGradient id="sellerAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0%" stopColor={colors.primary} stopOpacity="0.28" />
-                      <Stop offset="100%" stopColor={colors.primary} stopOpacity="0.0" />
+                    <LinearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0%" stopColor={colors.foreground} stopOpacity="0.24" />
+                      <Stop offset="100%" stopColor={colors.foreground} stopOpacity="0.0" />
                     </LinearGradient>
                   </Defs>
 
-                  {[22, 63, 104].map((gy) => (
+                  {[22, 64, 106].map((gy) => (
                     <Line
                       key={gy}
                       x1={8}
@@ -840,14 +932,14 @@ export default function SellerOverviewScreen() {
                   ))}
 
                   {chartGeometry.areaPath ? (
-                    <Path d={chartGeometry.areaPath} fill="url(#sellerAreaGrad)" />
+                    <Path d={chartGeometry.areaPath} fill={`url(#${areaGradId})`} />
                   ) : null}
 
                   {chartGeometry.linePath ? (
                     <Path
                       d={chartGeometry.linePath}
-                      stroke={colors.primary}
-                      strokeWidth={2.25}
+                      stroke={colors.foreground}
+                      strokeWidth={2.3}
                       fill="none"
                     />
                   ) : null}
@@ -857,7 +949,7 @@ export default function SellerOverviewScreen() {
                       cx={chartGeometry.peakPt.x}
                       cy={chartGeometry.peakPt.y}
                       r={4}
-                      fill={colors.primary}
+                      fill={colors.foreground}
                     />
                   ) : null}
                 </Svg>
@@ -876,35 +968,41 @@ export default function SellerOverviewScreen() {
                   </View>
                 ) : null}
               </View>
-            </SurfaceCard>
+            </View>
 
             {/* 8. Aktivitas Pesanan Terbaru */}
-            <SurfaceCard style={{ gap: 10 }}>
+            <View style={[styles.sectionCard, paperCard]}>
               <View style={styles.metricHeadRow}>
                 <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                  Aktivitas pesanan terbaru
+                  Pesanan terbaru
                 </Text>
                 <Pressable
-                  onPress={() => router.push("/(seller)/orders")}
+                  onPress={() => {
+                    hapticTick();
+                    router.push("/(seller)/orders");
+                  }}
                   style={{ flexDirection: "row", alignItems: "center", gap: 3 }}
                 >
-                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12, color: colors.primary }}>
+                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
                     Semua
                   </Text>
-                  <ArrowUpRight size={14} color={colors.primary} />
+                  <ArrowUpRight size={14} color={colors.foreground} />
                 </Pressable>
               </View>
 
               {(data.recentOrders ?? []).length === 0 ? (
-                <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: colors.mutedForeground }}>
-                  Belum ada pesanan masuk. Bagikan link etalase toko Anda di Teras untuk mulai menerima
-                  pembeli.
+                <Text style={{ fontFamily: FONTS.body, fontSize: 13, lineHeight: 19, color: colors.mutedForeground }}>
+                  Belum ada pesanan masuk. Bagikan link etalase toko Anda di Teras untuk mulai
+                  menerima pembeli.
                 </Text>
               ) : (
                 (data.recentOrders ?? []).map((ord, idx, arr) => (
                   <Pressable
                     key={ord.id || String(idx)}
-                    onPress={() => router.push("/(seller)/orders")}
+                    onPress={() => {
+                      hapticTick();
+                      router.push("/(seller)/orders");
+                    }}
                     style={[
                       styles.recentOrderRow,
                       {
@@ -943,12 +1041,12 @@ export default function SellerOverviewScreen() {
                   </Pressable>
                 ))
               )}
-            </SurfaceCard>
+            </View>
 
-            {/* 9. Tabel Ringkas Dana & Katalog */}
-            <SurfaceCard style={{ gap: 10 }}>
+            {/* 9. Ringkasan Dana & Katalog */}
+            <View style={[styles.sectionCard, paperCard]}>
               <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                Dana & katalog
+                Ringkasan dana & katalog
               </Text>
 
               <KeyValueRow
@@ -974,17 +1072,23 @@ export default function SellerOverviewScreen() {
               />
 
               <Pressable
-                onPress={() => router.push("/(seller)/finance")}
-                style={[styles.financeLinkBtn, { borderTopColor: colors.border }]}
+                onPress={() => {
+                  hapticTick();
+                  router.push("/(seller)/finance");
+                }}
+                style={({ pressed }) => [
+                  styles.financeLinkBtn,
+                  { borderTopColor: colors.border, opacity: pressed ? 0.72 : 1 },
+                ]}
               >
-                <Wallet size={15} color={colors.primary} />
-                <Text style={{ flex: 1, fontFamily: FONTS.bodySemi, fontSize: 13, color: colors.primary }}>
+                <Wallet size={15} color={colors.foreground} />
+                <Text style={{ flex: 1, fontFamily: FONTS.bodySemi, fontSize: 13, color: colors.foreground }}>
                   Buka saldo & penarikan
                 </Text>
-                <ArrowUpRight size={15} color={colors.primary} />
+                <ArrowUpRight size={15} color={colors.foreground} />
               </Pressable>
-            </SurfaceCard>
-          </>
+            </View>
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -1030,118 +1134,104 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: {
     padding: SPACING.block,
+    paddingBottom: 28,
+  },
+  column: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     gap: 14,
-    paddingBottom: 32,
   },
-  opHeader: {
-    gap: 8,
+  commandCard: {
+    borderRadius: 22,
+    padding: 16,
+    gap: 13,
   },
-  opPillsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 7,
-  },
-  opStatusPill: {
+  commandTopRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
+    gap: 13,
   },
-  opDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  storeAvatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
-  opStatusText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11.5,
-  },
-  dashboardH1: {
+  storeAvatarText: {
     fontFamily: FONTS.displayBold,
-    fontSize: 23,
-    letterSpacing: -0.6,
+    fontSize: 20,
   },
-  opNarrative: {
-    fontFamily: FONTS.body,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  opActionsRow: {
+  badgeStrip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginTop: 2,
-  },
-  copyLinkBtn: {
-    flex: 1,
-    height: 38,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexWrap: "wrap",
     gap: 6,
   },
-  refreshBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  twoCol: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  metricCard: {
-    flex: 1,
-    gap: 6,
-  },
-  metricHeadRow: {
+  liveStatusPill: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-  },
-  metricIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: RADIUS.control,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 2,
-  },
-  miniPill: {
-    paddingHorizontal: 7,
+    gap: 5,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: RADIUS.full,
   },
-  metricLabel: { fontFamily: FONTS.bodyMedium, fontSize: 12 },
-  metricVal: { fontFamily: FONTS.displayBold, fontSize: 18, letterSpacing: -0.3 },
-  metricSub: { fontFamily: FONTS.body, fontSize: 11.5 },
-  progressTrack: {
-    height: 5,
-    borderRadius: RADIUS.full,
-    overflow: "hidden",
-    marginVertical: 2,
+  statusDot: {
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
   },
-  progressFill: {
-    height: "100%",
+  liveStatusText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 10.5,
+  },
+  resellerPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: RADIUS.full,
   },
-  repCard: {
+  resellerPillText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 10,
+  },
+  dashboardH1: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 19,
+    letterSpacing: -0.4,
+  },
+  storeSlug: {
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+  },
+  commandActionsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  starRow: {
+  cmdChipBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
-    marginTop: 2,
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+  },
+  cmdChipText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12.5,
+  },
+  cmdIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   mobileQuickCtaRow: {
     flexDirection: "row",
@@ -1149,87 +1239,191 @@ const styles = StyleSheet.create({
   },
   primaryQuickCta: {
     flex: 1,
-    height: 44,
-    borderRadius: RADIUS.panel,
+    minHeight: 48,
+    borderRadius: 15,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  primaryQuickCtaText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14,
   },
   outlineQuickCta: {
     flex: 1,
-    height: 44,
-    borderRadius: RADIUS.panel,
-    borderWidth: 1,
+    minHeight: 48,
+    borderRadius: 15,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  outlineQuickCtaText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 14,
   },
   ctaBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: RADIUS.full,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 6,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 5,
   },
   ctaBadgeText: {
-    color: "#FFFFFF",
     fontFamily: FONTS.bodyBold,
+    fontSize: 10.5,
+    color: "#FFFFFF",
+  },
+  twoCol: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  metricCard: {
+    flex: 1,
+    borderRadius: 20,
+    padding: 15,
+    gap: 6,
+  },
+  metricHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
+  metricIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  miniPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+  },
+  miniPillText: {
+    fontFamily: FONTS.mono,
     fontSize: 10,
+  },
+  metricLabel: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+  },
+  metricVal: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 18,
+    letterSpacing: -0.4,
+  },
+  metricSub: {
+    fontFamily: FONTS.body,
+    fontSize: 11.5,
+  },
+  progressTrack: {
+    height: 5,
+    borderRadius: 2.5,
+    overflow: "hidden",
+    marginVertical: 2,
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 2.5,
+  },
+  repCard: {
+    borderRadius: 20,
+    padding: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+  },
+  repIconOrb: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  repValRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  repVal: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 16.5,
+    letterSpacing: -0.3,
+  },
+  starRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  sectionCard: {
+    borderRadius: 22,
+    padding: 16,
+    gap: 12,
+  },
+  sectionTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 15.5,
+    letterSpacing: -0.25,
   },
   readinessHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
+  chevronOrb: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkListWrap: {
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
   checkRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
-    paddingVertical: 4,
+    gap: 10,
+    paddingVertical: 2,
   },
   queueHeader: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
-  sectionTitle: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 16,
-    letterSpacing: -0.2,
-  },
-  filterBar: {
+  segmentBar: {
     flexDirection: "row",
-    borderWidth: 1,
-    borderRadius: RADIUS.control,
-    padding: 2,
+    borderRadius: 11,
+    padding: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 2,
   },
-  filterBtn: {
-    paddingHorizontal: 10,
+  segmentBtn: {
+    paddingHorizontal: 9,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: 8,
   },
-  queueRows: {
-    gap: 10,
-  },
-  queuePair: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  queueCol: {
-    flex: 1,
-  },
+  queueRows: { gap: 9 },
+  queuePair: { flexDirection: "row", gap: 9 },
+  queueCol: { flex: 1 },
   queueCard: {
-    minHeight: 86,
-    borderRadius: RADIUS.panel,
-    borderWidth: 1,
-    padding: 11,
-    justifyContent: "space-between",
-    gap: 8,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 13,
+    gap: 12,
   },
   queueCardTop: {
     flexDirection: "row",
@@ -1237,23 +1431,23 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   queueIconBox: {
-    width: 30,
-    height: 30,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
   queueBigNum: {
     fontFamily: FONTS.displayBold,
-    fontSize: 23,
+    fontSize: 22,
     letterSpacing: -0.5,
   },
   queueCardBottom: {
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    gap: 4,
+    gap: 6,
   },
   queueCardLabel: {
     flex: 1,
@@ -1263,32 +1457,19 @@ const styles = StyleSheet.create({
   },
   chartHeader: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
-  rangeRow: {
-    flexDirection: "row",
-    borderWidth: 1,
-    borderRadius: RADIUS.control,
-    padding: 2,
-    gap: 2,
-  },
-  rangeBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
   chartStatsRow: {
     flexDirection: "row",
-    gap: 7,
+    gap: 8,
   },
   chartStatBox: {
     flex: 1,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
-    padding: 8,
+    borderRadius: 13,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
     gap: 2,
   },
   chartStatLabel: {
@@ -1297,15 +1478,16 @@ const styles = StyleSheet.create({
   },
   chartStatVal: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 12,
+    fontSize: 12.5,
   },
   svgWrap: {
     gap: 4,
+    marginTop: 2,
   },
   axisRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
   },
   axisText: {
     fontFamily: FONTS.mono,
@@ -1314,22 +1496,22 @@ const styles = StyleSheet.create({
   recentOrderRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     gap: 10,
-    paddingVertical: 9,
+    paddingVertical: 10,
   },
   kvRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 8,
+    paddingVertical: 9,
+    gap: 10,
   },
   financeLinkBtn: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 11,
-    marginTop: 2,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    paddingTop: 12,
+    marginTop: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

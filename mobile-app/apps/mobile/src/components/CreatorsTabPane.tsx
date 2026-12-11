@@ -169,7 +169,7 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
                 <Text style={[styles.nameText, { color: colors.foreground }]} numberOfLines={1}>
                   {item.displayName}
                 </Text>
-                {item.isVerified ? <BadgeCheck size={15} color={colors.brandInk} /> : null}
+                {item.isVerified ? <BadgeCheck size={15} color={colors.foreground} /> : null}
               </View>
               <Text style={[styles.subText, { color: colors.mutedForeground }]} numberOfLines={1}>
                 @{item.handle}
@@ -189,7 +189,7 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
                 style={({ pressed }) => [
                   styles.actionBtn,
                   {
-                    backgroundColor: followed ? secondaryBtnBg : colors.brandInk,
+                    backgroundColor: followed ? secondaryBtnBg : colors.primary,
                     opacity: pressed || busy ? 0.78 : 1,
                   },
                 ]}
@@ -197,7 +197,7 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
                 <Text
                   style={[
                     styles.actionBtnText,
-                    { color: followed ? colors.foreground : colors.brandInkForeground },
+                    { color: followed ? colors.foreground : colors.primaryForeground },
                   ]}
                   numberOfLines={1}
                 >
@@ -286,8 +286,8 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
           <RefreshControl
             refreshing={creatorsQ.isRefetching}
             onRefresh={() => void creatorsQ.refetch()}
-            tintColor={colors.brandInk}
-            colors={[colors.brandInk]}
+            tintColor={colors.foreground}
+            colors={[colors.foreground]}
           />
         }
         ListHeaderComponent={
@@ -365,8 +365,8 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
                     style={({ pressed }) => [
                       styles.segPill,
                       {
-                        backgroundColor: active ? colors.brandInkSoft : pillIdleBg,
-                        borderColor: active ? colors.brandInkBorder : "transparent",
+                        backgroundColor: active ? colors.primary : pillIdleBg,
+                        borderColor: active ? colors.primary : "transparent",
                         opacity: pressed ? 0.8 : 1,
                       },
                     ]}
@@ -374,7 +374,7 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
                     <Text
                       style={[
                         styles.segText,
-                        { color: active ? colors.brandInk : colors.foreground },
+                        { color: active ? colors.primaryForeground : colors.foreground },
                       ]}
                     >
                       {seg.label}
@@ -384,7 +384,7 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
                         style={[
                           styles.segCount,
                           TYPOGRAPHY.tabular,
-                          { color: active ? colors.brandInk : colors.mutedForeground },
+                          { color: active ? colors.primaryForeground : colors.mutedForeground },
                         ]}
                       >
                         {followingCount}
@@ -403,7 +403,7 @@ export const CreatorsTabPane = React.memo(function CreatorsTabPane({
               </Text>
               {hiddenIds.size > 0 && segment === "suggested" ? (
                 <Pressable onPress={() => setHiddenIds(new Set())} hitSlop={8}>
-                  <Text style={[styles.resetLink, { color: colors.brandInk }]}>Tampilkan semua</Text>
+                  <Text style={[styles.resetLink, { color: colors.foreground }]}>Tampilkan semua</Text>
                 </Pressable>
               ) : null}
             </View>

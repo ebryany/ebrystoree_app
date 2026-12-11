@@ -382,10 +382,16 @@ export default function TerasScreen() {
   useEffect(() => {
     if (!params.tab) return;
     const target = TAB_PARAM_INDEX[params.tab.toLowerCase()];
-    if (typeof target === "number" && target !== tabIndex) {
+    if (typeof target === "number") {
       setTabIndex(target);
     }
-  }, [params.tab, tabIndex]);
+    // Kosongkan param ?tab setelah dikonsumsi supaya swipe & klik tab lain tidak terkunci di tab awal
+    try {
+      router.setParams({ tab: undefined as unknown as string });
+    } catch {
+      // Abaikan bila route belum siap menerima setParams
+    }
+  }, [params.tab]);
 
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [activePosts, setActivePosts] = useState<TerasPostDTO[]>([]);

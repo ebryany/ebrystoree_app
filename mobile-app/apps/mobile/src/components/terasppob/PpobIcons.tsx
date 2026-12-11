@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, {
   Circle,
@@ -23,32 +23,41 @@ export type PpobIconKey = PpobGroupKey | "riwayat" | "topup" | "semua" | "toko";
  */
 export function PpobSunburstBackdrop() {
   const { palette } = usePpobTheme();
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const baseGradId = `ppobHeroBase_${uid}`;
+  const glowGradId = `ppobHeroGlow_${uid}`;
   return (
-    <Svg
+    <View
       pointerEvents="none"
-      width="100%"
-      height="100%"
-      viewBox="0 0 400 320"
-      preserveAspectRatio="xMidYMid slice"
-      style={StyleSheet.absoluteFillObject}
+      style={[StyleSheet.absoluteFillObject, { backgroundColor: palette.heroTop }]}
     >
-      <Defs>
-        <LinearGradient id="ppobHeroBase" x1="0" y1="0" x2="0.2" y2="1">
-          <Stop offset="0" stopColor={palette.heroTop} />
-          <Stop offset="0.55" stopColor={palette.heroMid} />
-          <Stop offset="1" stopColor={palette.heroBot} />
-        </LinearGradient>
-        <RadialGradient id="ppobHeroGlow" cx="78%" cy="10%" rx="62%" ry="58%">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.14" />
-          <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity="0.04" />
-          <Stop offset="1" stopColor="#000000" stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width="400" height="320" fill="url(#ppobHeroBase)" />
-      <Rect x="0" y="0" width="400" height="320" fill="url(#ppobHeroGlow)" />
-      <Circle cx="340" cy="40" r="118" stroke="#FFFFFF" strokeOpacity="0.06" strokeWidth="1" fill="none" />
-      <Circle cx="340" cy="40" r="176" stroke="#FFFFFF" strokeOpacity="0.035" strokeWidth="1" fill="none" />
-    </Svg>
+      <Svg
+        pointerEvents="none"
+        width="100%"
+        height="100%"
+        viewBox="0 0 400 320"
+        preserveAspectRatio="xMidYMid slice"
+        style={StyleSheet.absoluteFillObject}
+      >
+        <Defs>
+          <LinearGradient id={baseGradId} x1="0" y1="0" x2="0.2" y2="1">
+            <Stop offset="0" stopColor={palette.heroTop} />
+            <Stop offset="0.55" stopColor={palette.heroMid} />
+            <Stop offset="1" stopColor={palette.heroBot} />
+          </LinearGradient>
+          <RadialGradient id={glowGradId} cx="78%" cy="10%" rx="62%" ry="58%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.14" />
+            <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity="0.04" />
+            <Stop offset="1" stopColor="#000000" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="400" height="320" fill={palette.heroTop} />
+        <Rect x="0" y="0" width="400" height="320" fill={`url(#${baseGradId})`} />
+        <Rect x="0" y="0" width="400" height="320" fill={`url(#${glowGradId})`} />
+        <Circle cx="340" cy="40" r="118" stroke="#FFFFFF" strokeOpacity="0.06" strokeWidth="1" fill="none" />
+        <Circle cx="340" cy="40" r="176" stroke="#FFFFFF" strokeOpacity="0.035" strokeWidth="1" fill="none" />
+      </Svg>
+    </View>
   );
 }
 

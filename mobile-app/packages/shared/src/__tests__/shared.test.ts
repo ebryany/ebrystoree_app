@@ -9,6 +9,7 @@ import {
   formatIDR,
   formatPlnTokenDisplay,
   formatPpobTargetPreview,
+  formatStoreLastSeen,
   inquirePlnMobileSchema,
   matchQuickReplies,
   normalizePpobGroupParam,
@@ -25,6 +26,7 @@ import {
   statusLabel,
   statusTone,
   toSafeUiErrorMessage,
+  toStorePresence,
   validatePpobCustomerNo,
 } from "../index.js";
 
@@ -344,5 +346,30 @@ describe("@ebrystore/shared utils & security guards", () => {
       label: "Berhasil",
       tone: "success",
     });
+  });
+
+  it("evaluates store_presence fail-closed identically to website (3-minute window)", () => {
+    const now = Date.parse("2026-12-11T05:00:00.000Z");
+    const oneMinAgo = new Date(now - 60_000).toISOString();
+    const fiveMinAgo = new Date(now - 5 * 60_000).toISOString();
+    const twoHoursAgo = new Date(now - 2 * 60 * 60_000).toISOString();
+
+    expect(toStorePresence(null, now)).toEqual({ online: false, lastSeenAt: null });
+    expect(toStorePresence({ online: true, last_seen_at: oneMinAgo }, now)).toEqual({
+      online: true,
+      lastSeenAt: oneMinAgo,
+    });
+    expect(toStorePresence({ online: false, last_seen_at: oneMinAgo }, now)).toEqual({
+      online: false,
+      lastSeenAt: oneMinAgo,
+    });
+    expect(toStorePresence({ online: true, last_seen_at: fiveMinAgo }, now)).toEqual({
+      online: false,
+      lastSeenAt: fiveMinAgo,
+    });
+
+    expect(formatStoreLastSeen(null, now)).toBeNull();
+    expect(formatStoreLastSeen(fiveMinAgo, now)).toBe("Aktif 5 menit lalu");
+    expect(formatStoreLastSeen(twoHoursAgo, now)).toBe("Aktif 2 jam lalu");
   });
 });

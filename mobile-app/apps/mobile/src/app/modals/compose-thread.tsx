@@ -472,6 +472,19 @@ export default function ComposeThreadModal() {
       : (homeCatalogQ.data?.featuredServices ?? [])
   ).slice(0, 4);
 
+  if (composerKind === "story" && !isEdit) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={[styles.safe, { backgroundColor: "#0D0F13" }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1, backgroundColor: "#0D0F13" }}
+        >
+          <StoryComposerPanel onClose={requestClose} />
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
       <KeyboardAvoidingView
@@ -486,58 +499,49 @@ export default function ComposeThreadModal() {
             onPress={requestClose}
             style={styles.cancelBtn}
           >
-            <Text style={[styles.cancelText, { color: colors.brandInk }]}>Batal</Text>
+            <Text style={[styles.cancelText, { color: colors.foreground }]}>Batal</Text>
           </Pressable>
           <Text style={[styles.topTitle, { color: monoFg, letterSpacing: 0.6 }]}>
-            {isEdit ? "EDIT UTAS" : composerKind === "story" ? "BUAT STORY" : "BUAT"}
+            {isEdit ? "EDIT UTAS" : "BUAT"}
           </Text>
-          {composerKind === "post" ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={isEdit ? "Simpan perubahan" : "Terbitkan kiriman"}
-              accessibilityState={{ disabled: postDisabled, busy: postMut.isPending }}
-              disabled={postDisabled}
-              onPress={() => {
-                hapticLight();
-                postMut.mutate();
-              }}
-              style={({ pressed }) => [
-                {
-                  minWidth: 74,
-                  paddingHorizontal: 14,
-                  paddingVertical: 7,
-                  borderRadius: RADIUS.full,
-                  backgroundColor: colors.primary,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: postDisabled ? 0.35 : pressed ? 0.85 : 1,
-                },
-              ]}
-            >
-              {postMut.isPending ? (
-                <ActivityIndicator size="small" color={colors.primaryForeground} />
-              ) : (
-                <Text
-                  style={{
-                    fontFamily: FONTS.bodyBold,
-                    fontSize: 12.5,
-                    color: colors.primaryForeground,
-                  }}
-                >
-                  {isEdit ? "Simpan" : "Terbitkan"}
-                </Text>
-              )}
-            </Pressable>
-          ) : (
-            <View style={styles.cancelBtn} />
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEdit ? "Simpan perubahan" : "Terbitkan kiriman"}
+            accessibilityState={{ disabled: postDisabled, busy: postMut.isPending }}
+            disabled={postDisabled}
+            onPress={() => {
+              hapticLight();
+              postMut.mutate();
+            }}
+            style={({ pressed }) => [
+              {
+                minWidth: 74,
+                paddingHorizontal: 14,
+                paddingVertical: 7,
+                borderRadius: RADIUS.full,
+                backgroundColor: colors.primary,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: postDisabled ? 0.35 : pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            {postMut.isPending ? (
+              <ActivityIndicator size="small" color={colors.primaryForeground} />
+            ) : (
+              <Text
+                style={{
+                  fontFamily: FONTS.bodyBold,
+                  fontSize: 12.5,
+                  color: colors.primaryForeground,
+                }}
+              >
+                {isEdit ? "Simpan" : "Terbitkan"}
+              </Text>
+            )}
+          </Pressable>
         </View>
 
-        {composerKind === "story" && !isEdit ? (
-          <View style={{ flex: 1 }}>
-            <StoryComposerPanel />
-          </View>
-        ) : (
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.scrollContent}
@@ -897,7 +901,6 @@ export default function ComposeThreadModal() {
             </Pressable>
           ) : null}
         </ScrollView>
-        )}
 
         {/* Signature Bottom Switcher `[POST | STORY]` tepat di atas keyboard (persis referensi) */}
         {!isEdit ? (

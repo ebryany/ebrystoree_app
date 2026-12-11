@@ -9,7 +9,11 @@ import {
   type UserBootstrapDTO,
 } from "@ebrystore/shared";
 import { rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
-import { invalidateUserAvatarCache, resolveSingleUserAvatar } from "../lib/avatars.js";
+import {
+  invalidateUserAvatarCache,
+  resolveSingleUserAvatar,
+  resolveUserBannerUrl,
+} from "../lib/avatars.js";
 import { invalidateHotCacheByPrefix } from "../lib/hot-cache.js";
 import { uploadValidatedImageToBucket } from "../lib/image-upload.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
@@ -49,7 +53,7 @@ export function meRoutes() {
         .maybeSingle(),
       sb
         .from("social_profiles")
-        .select("handle, display_name, bio, verification_tier")
+        .select("handle, display_name, bio, banner_path, verification_tier")
         .eq("user_id", userId)
         .maybeSingle(),
       reader
@@ -126,12 +130,19 @@ export function meRoutes() {
     const activeOrders = activeOrdersRes.count ?? 0;
     const entitlements = entitlementsRes.count ?? 0;
 
-    const resolvedAvatarUrl = await resolveSingleUserAvatar(
-      reader,
-      userId,
-      (profileRes.data?.avatar_url as string | null) ?? null,
-      (storeRes.data?.logo_url as string | null) ?? null,
-    );
+    const [resolvedAvatarUrl, resolvedBannerUrl] = await Promise.all([
+      resolveSingleUserAvatar(
+        reader,
+        userId,
+        (profileRes.data?.avatar_url as string | null) ?? null,
+        (storeRes.data?.logo_url as string | null) ?? null,
+      ),
+      resolveUserBannerUrl(
+        reader,
+        userId,
+        ((socialRes.data as any)?.banner_path as string | null) ?? null,
+      ),
+    ]);
 
     const dto: UserBootstrapDTO = {
       user: {
@@ -144,6 +155,7 @@ export function meRoutes() {
           "Pengguna",
         phone: (profileRes.data?.phone as string | null) ?? null,
         avatarUrl: resolvedAvatarUrl,
+        bannerUrl: resolvedBannerUrl,
         handle: (socialRes.data?.handle as string | null) ?? null,
         emailNotificationsEnabled: profileRes.data?.email_notifications_enabled !== false,
         whatsappNotificationsEnabled: profileRes.data?.whatsapp_notifications_enabled !== false,
@@ -329,6 +341,91 @@ export function meRoutes() {
       path: avatarProxyPath,
       avatarUrl: signedAvatarUrl,
     });
+  });
+
+  /** Unggah gambar sampul (banner) profil Teras dengan validasi magic-byte & strip EXIF (maks 2 MB). */
+  app.post("/banner", rateLimit("profile.banner", 8, 60_000), async (c) => {
+    const body = await parseJsonBody(c, uploadBase64ImageSchema);
+    if (!body.ok) return body.response;
+
+    const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
+    const userId = c.get("userId");
+
+    const uploaded = await uploadValidatedImageToBucket({
+      adminClient: admin,
+      bucket: "avatars",
+      pathPrefix: userId,
+      filenamePrefix: "banner-",
+      rawBase64: body.data.base64,
+      maxBytes: 2 * 1024 * 1024,
+    });
+    if (!uploaded.ok) {
+      return fail(c, "BANNER_UPLOAD_FAILED", uploaded.error, 400);
+    }
+
+    const writer = admin ?? sb;
+    const { data: existingSoc } = await writer
+      .from("social_profiles")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (existingSoc) {
+      const { error } = await writer
+        .from("social_profiles")
+        .update({ banner_path: uploaded.path })
+        .eq("user_id", userId);
+      if (error) {
+        return fail(c, "BANNER_SAVE_FAILED", "Gambar sampul gagal disimpan.", 400);
+      }
+    } else {
+      const { data: prof } = await writer
+        .from("profiles")
+        .select("full_name")
+        .eq("id", userId)
+        .maybeSingle();
+      const fallbackHandle = `user_${userId.replace(/-/g, "").slice(0, 10)}`;
+      const { error } = await writer.from("social_profiles").insert({
+        user_id: userId,
+        handle: fallbackHandle,
+        display_name: (prof?.full_name as string | undefined) || "Pengguna",
+        bio: "",
+        banner_path: uploaded.path,
+      });
+      if (error) {
+        return fail(c, "BANNER_SAVE_FAILED", "Gambar sampul gagal disimpan.", 400);
+      }
+    }
+
+    invalidateUserAvatarCache(userId);
+    invalidateHotCacheByPrefix("teras:");
+    const signedBannerUrl = await resolveUserBannerUrl(writer, userId, uploaded.path);
+
+    return ok(c, {
+      path: uploaded.path,
+      bannerUrl: signedBannerUrl,
+    });
+  });
+
+  /** Hapus gambar sampul profil Teras kembali ke latar default. */
+  app.delete("/banner", rateLimit("profile.banner.delete", 8, 60_000), async (c) => {
+    const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
+    const writer = admin ?? sb;
+    const userId = c.get("userId");
+
+    const { error } = await writer
+      .from("social_profiles")
+      .update({ banner_path: null })
+      .eq("user_id", userId);
+    if (error) {
+      return fail(c, "BANNER_DELETE_FAILED", "Gambar sampul gagal dihapus.", 400);
+    }
+
+    invalidateUserAvatarCache(userId);
+    invalidateHotCacheByPrefix("teras:");
+    return ok(c, { cleared: true });
   });
 
   app.get("/wallet", async (c) => {

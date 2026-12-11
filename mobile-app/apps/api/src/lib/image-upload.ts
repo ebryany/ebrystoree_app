@@ -223,6 +223,7 @@ export async function uploadValidatedImageToBucket(opts: {
   adminClient: any;
   bucket: "catalog-images" | "avatars" | "service-media" | "social-stories";
   pathPrefix: string;
+  filenamePrefix?: string;
   rawBase64: string;
   maxBytes?: number;
 }): Promise<
@@ -245,7 +246,10 @@ export async function uploadValidatedImageToBucket(opts: {
   if (!parsed.ok) return parsed;
 
   const cleanPrefix = opts.pathPrefix.replace(/^\/+|\/+$/g, "");
-  const path = `${cleanPrefix}/${crypto.randomUUID()}.${parsed.value.ext}`;
+  const safeFilePrefix = opts.filenamePrefix
+    ? opts.filenamePrefix.replace(/[^a-zA-Z0-9_-]/g, "")
+    : "";
+  const path = `${cleanPrefix}/${safeFilePrefix}${crypto.randomUUID()}.${parsed.value.ext}`;
 
   const { error } = await opts.adminClient.storage
     .from(opts.bucket)

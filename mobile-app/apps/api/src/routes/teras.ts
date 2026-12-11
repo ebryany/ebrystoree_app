@@ -20,7 +20,11 @@ import {
   type TerasReplyPreviewAuthorDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
-import { resolveSingleUserAvatar, resolveUserAvatarMap } from "../lib/avatars.js";
+import {
+  resolveSingleUserAvatar,
+  resolveUserAvatarMap,
+  resolveUserBannerUrl,
+} from "../lib/avatars.js";
 import {
   getHotCache,
   invalidateHotCacheByPrefix,
@@ -780,7 +784,7 @@ export function terasRoutes() {
     ] = await Promise.all([
       reader
         .from("social_profiles")
-        .select("user_id, display_name, handle, bio, banner_url, verification_tier")
+        .select("user_id, display_name, handle, bio, banner_path, verification_tier")
         .eq("user_id", targetUserId)
         .maybeSingle(),
       reader.from("profiles").select("id, full_name, avatar_url").eq("id", targetUserId).maybeSingle(),
@@ -927,12 +931,19 @@ export function terasRoutes() {
     });
 
     const tier = socRes.data?.verification_tier ? String(socRes.data.verification_tier) : "none";
-    const resolvedProfileAvatar = await resolveSingleUserAvatar(
-      reader,
-      targetUserId,
-      (profRes.data?.avatar_url as string | null) ?? null,
-      ((storeRes.data as any)?.logo_url as string | null) ?? null,
-    );
+    const [resolvedProfileAvatar, resolvedProfileBanner] = await Promise.all([
+      resolveSingleUserAvatar(
+        reader,
+        targetUserId,
+        (profRes.data?.avatar_url as string | null) ?? null,
+        ((storeRes.data as any)?.logo_url as string | null) ?? null,
+      ),
+      resolveUserBannerUrl(
+        reader,
+        targetUserId,
+        ((socRes.data as any)?.banner_path as string | null) ?? null,
+      ),
+    ]);
     const dto: TerasProfileDTO = {
       profile: {
         userId: targetUserId,
@@ -944,7 +955,7 @@ export function terasRoutes() {
         ),
         handle: (socRes.data?.handle as string | null) ?? (storeRes.data?.slug as string | null) ?? null,
         avatarUrl: resolvedProfileAvatar,
-        bannerUrl: resolvePublicMediaUrl((socRes.data as any)?.banner_url ?? null),
+        bannerUrl: resolvedProfileBanner,
         bio: String(socRes.data?.bio ?? ""),
         isVerified: Boolean((tier && tier !== "none") || storeRes.data),
         followersCount: followersRes.count ?? 0,
