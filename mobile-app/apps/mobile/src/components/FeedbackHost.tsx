@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -34,6 +34,7 @@ import {
 import { playAppSound } from "../services/sounds";
 import { hapticTick } from "../services/haptics";
 import { useTheme } from "../theme/ThemeProvider";
+import { iosGlassStyle } from "../theme/glass";
 import { FONTS, RADIUS } from "../theme/tokens";
 
 export type ToastKind = "success" | "error" | "info";
@@ -432,10 +433,11 @@ function ThreadsActionPillView({
     }
   }, [pill.phase, pill.id, checkScale]);
 
-  const pillBg = colors.foreground;
-  const pillText = colors.background;
-  const pillSubtleBorder = isDark ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.12)";
-  const actionBg = isDark ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.14)";
+  const pillGlass = useMemo(() => iosGlassStyle(true, "floatingDark"), []);
+  const pillBg = isDark ? "rgba(26, 29, 36, 0.92)" : "rgba(17, 20, 24, 0.90)";
+  const pillText = "#F8FAFC";
+  const pillSubtleBorder = "rgba(255, 255, 255, 0.16)";
+  const actionBg = "rgba(255, 255, 255, 0.16)";
 
   return (
     <View pointerEvents="box-none" style={[styles.pillViewport, { bottom: bottomOffset }]}>
@@ -444,6 +446,7 @@ function ThreadsActionPillView({
         accessibilityLabel={pill.label}
         style={[
           styles.actionPill,
+          pillGlass,
           {
             backgroundColor: pillBg,
             borderColor: pillSubtleBorder,
@@ -460,16 +463,16 @@ function ThreadsActionPillView({
               style={[
                 styles.checkCircle,
                 {
-                  backgroundColor: colors.success,
+                  backgroundColor: "#FFFFFF",
                   transform: [{ scale: checkScale }],
                 },
               ]}
             >
-              <Check size={12.5} color={colors.successForeground} strokeWidth={3} />
+              <Check size={12.5} color="#111418" strokeWidth={3.1} />
             </Animated.View>
           ) : (
-            <View style={[styles.checkCircle, { backgroundColor: colors.destructive }]}>
-              <AlertCircle size={13} color={colors.destructiveForeground} strokeWidth={2.4} />
+            <View style={[styles.checkCircle, { backgroundColor: "#EF4444" }]}>
+              <AlertCircle size={12.5} color="#FFFFFF" strokeWidth={2.6} />
             </View>
           )}
         </View>
@@ -504,67 +507,71 @@ function ThreadsActionPillView({
 
 interface ToastVisual {
   Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-  accent: string;
-  iconFg: string;
-  round: boolean;
-  chip?: string;
+  tintBg: string;
+  iconColor: string;
   urgent: boolean;
 }
 
 function resolveToastVisual(
   toast: ToastItem,
   colors: ReturnType<typeof useTheme>["colors"],
+  isDark: boolean,
 ): ToastVisual {
   const tone = toast.badgeTone;
   const isError = toast.kind === "error";
-  const base = (() => {
-    switch (tone) {
-      case "like":
-        return { Icon: Heart, accent: colors.notifSocial, round: true, chip: "Sosial" };
-      case "follow":
-        return { Icon: UserPlus, accent: colors.notifStore, round: true, chip: "Sosial" };
-      case "repost":
-        return { Icon: Repeat2, accent: colors.success, round: true, chip: "Sosial" };
-      case "reply":
-        return { Icon: MessageCircle, accent: colors.brandInk, round: true, chip: "Sosial" };
-      case "mention":
-        return { Icon: AtSign, accent: colors.notifSocial, round: true, chip: "Sosial" };
-      case "chat":
-        return { Icon: MessageCircle, accent: colors.notifChat, round: false, chip: "Chat" };
-      case "order":
-        return { Icon: PackageCheck, accent: colors.notifOrder, round: false, chip: "Pesanan" };
-      case "payment":
-        return { Icon: CreditCard, accent: colors.notifFinance, round: false, chip: "Pembayaran" };
-      case "wallet":
-        return { Icon: Wallet, accent: colors.notifFinance, round: false, chip: "Saldo" };
-      case "store":
-        return { Icon: Store, accent: colors.notifStore, round: false, chip: "Toko" };
-      case "moderation":
-        return { Icon: ShieldAlert, accent: colors.notifAlert, round: false, chip: "Penting" };
-      default:
-        return toast.kind === "success"
-          ? { Icon: CheckCircle2, accent: colors.success, round: true, chip: undefined }
-          : { Icon: Bell, accent: colors.brandInk, round: true, chip: undefined };
-    }
-  })();
+  const monoBg = colors.primary;
+  const monoFg = colors.primaryForeground;
 
-  const accent = isError ? colors.destructive : base.accent;
-  const iconFg = isError
-    ? colors.destructiveForeground
-    : accent === colors.brandInk
-      ? colors.brandInkForeground
-      : accent === colors.success
-        ? colors.successForeground
-        : colors.background;
+  if (isError || tone === "moderation") {
+    return {
+      Icon: tone === "moderation" ? ShieldAlert : AlertCircle,
+      tintBg: isDark ? "#EF4444" : "#DC2626",
+      iconColor: "#FFFFFF",
+      urgent: true,
+    };
+  }
 
-  return {
-    Icon: isError ? AlertCircle : base.Icon,
-    accent,
-    iconFg,
-    round: base.round,
-    chip: toast.categoryLabel ?? base.chip,
-    urgent: isError || tone === "moderation",
-  };
+  switch (tone) {
+    case "like":
+      return {
+        Icon: Heart,
+        tintBg: "#E11D48",
+        iconColor: "#FFFFFF",
+        urgent: false,
+      };
+    case "mention":
+      return { Icon: AtSign, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    case "follow":
+      return { Icon: UserPlus, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    case "store":
+      return { Icon: Store, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    case "repost":
+      return { Icon: Repeat2, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    case "payment":
+      return { Icon: CreditCard, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    case "wallet":
+      return { Icon: Wallet, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    case "order":
+      return { Icon: PackageCheck, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    case "reply":
+    case "chat":
+      return { Icon: MessageCircle, tintBg: monoBg, iconColor: monoFg, urgent: false };
+    default:
+      if (toast.kind === "success") {
+        return {
+          Icon: CheckCircle2,
+          tintBg: monoBg,
+          iconColor: monoFg,
+          urgent: false,
+        };
+      }
+      return {
+        Icon: Bell,
+        tintBg: monoBg,
+        iconColor: monoFg,
+        urgent: false,
+      };
+  }
 }
 
 function ToastCard({
@@ -580,11 +587,11 @@ function ToastCard({
   reduceMotionRef: ReduceMotionRef;
   onExited: () => void;
 }) {
-  const { colors } = useTheme();
-  const translateY = useRef(new Animated.Value(-90)).current;
+  const { colors, isDark } = useTheme();
+  const translateY = useRef(new Animated.Value(-84)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const dragY = useRef(new Animated.Value(0)).current;
-  const visual = resolveToastVisual(toast, colors);
+  const visual = resolveToastVisual(toast, colors, isDark);
   const duration = toast.durationMs ?? (visual.urgent ? TOAST_URGENT_MS : TOAST_DEFAULT_MS);
 
   const requestDismiss = useCallback(() => {
@@ -671,7 +678,8 @@ function ToastCard({
   );
 
   const { Icon } = visual;
-  const a11yLabel = [visual.chip, toast.title, toast.message].filter(Boolean).join(". ");
+  const a11yLabel = [toast.title, toast.message].filter(Boolean).join(". ");
+  const toastGlass = useMemo(() => iosGlassStyle(isDark, "dock"), [isDark]);
 
   return (
     <View pointerEvents="box-none" style={[styles.toastViewport, { top: topOffset }]}>
@@ -693,52 +701,33 @@ function ToastCard({
           }}
           style={({ pressed }) => [
             styles.toastCard,
-            {
-              backgroundColor: colors.card,
-              borderColor: visual.urgent ? colors.destructive : colors.borderStrong,
-            },
+            toastGlass,
             pressed && styles.pressedSoft,
           ]}
         >
-          {visual.urgent ? (
-            <View style={[styles.toastAccentBar, { backgroundColor: colors.destructive }]} />
-          ) : null}
-
-          <View
-            style={[
-              styles.toastIcon,
-              {
-                backgroundColor: visual.accent,
-                borderRadius: visual.round ? RADIUS.full : RADIUS.control,
-              },
-            ]}
-          >
-            <Icon size={18} color={visual.iconFg} strokeWidth={2.2} />
+          {/* Ikon orb monokrom iOS bersih */}
+          <View style={[styles.toastIcon, { backgroundColor: visual.tintBg }]}>
+            <Icon size={15} color={visual.iconColor} strokeWidth={2.3} />
           </View>
 
           <View style={styles.toastBody}>
-            {visual.chip ? (
-              <View style={[styles.toastChip, { backgroundColor: colors.surface }]}>
-                <Text style={[styles.toastChipText, { color: colors.mutedForeground }]}>
-                  {visual.chip}
-                </Text>
-              </View>
-            ) : null}
             <Text style={[styles.toastTitle, { color: colors.foreground }]} numberOfLines={2}>
               {toast.title}
             </Text>
             {toast.message ? (
               <Text
                 style={[styles.toastMessage, { color: colors.mutedForeground }]}
-                numberOfLines={4}
+                numberOfLines={3}
               >
                 {toast.message}
               </Text>
             ) : null}
             {toast.actionLabel && toast.onAction ? (
-              <Text style={[styles.toastAction, { color: colors.brandInk }]}>
-                {toast.actionLabel}
-              </Text>
+              <View style={[styles.toastActionPill, { backgroundColor: colors.primary }]}>
+                <Text style={[styles.toastAction, { color: colors.primaryForeground }]}>
+                  {toast.actionLabel}
+                </Text>
+              </View>
             ) : null}
           </View>
 
@@ -750,9 +739,12 @@ function ToastCard({
               e.stopPropagation();
               requestDismiss();
             }}
-            style={styles.toastClose}
+            style={({ pressed }) => [
+              styles.toastClose,
+              pressed && { backgroundColor: colors.surface },
+            ]}
           >
-            <X size={16} color={colors.mutedForeground} />
+            <X size={14} color={colors.mutedForeground} strokeWidth={2.1} />
           </Pressable>
         </Pressable>
       </Animated.View>
@@ -769,10 +761,20 @@ function AppDialog({
   onClose: () => void;
   reduceMotionRef: ReduceMotionRef;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [shown, setShown] = useState<DialogItem | null>(dialog);
   const backdrop = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.94)).current;
+  const scale = useRef(new Animated.Value(0.95)).current;
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || !dialog) return;
+    const win = globalThis as any;
+    const onKey = (e: any) => {
+      if (e.key === "Escape") onClose();
+    };
+    win.addEventListener?.("keydown", onKey);
+    return () => win.removeEventListener?.("keydown", onKey);
+  }, [dialog, onClose]);
 
   useEffect(() => {
     const reduce = reduceMotionRef.current;
@@ -821,6 +823,12 @@ function AppDialog({
   if (!shown) return null;
 
   const stacked = shown.buttons.length > 2;
+  const hasDestructive = shown.buttons.some((b) => b.style === "destructive");
+  const dialogBg = isDark ? "#191B20" : "#FFFFFF";
+  const dialogBorder = isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)";
+  const cancelBg = isDark ? "#252830" : "#F2F4F7";
+  const primaryBg = isDark ? "#F5F5F7" : "#0A0B0D";
+  const primaryFg = isDark ? "#0A0A0A" : "#FFFFFF";
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
@@ -838,13 +846,32 @@ function AppDialog({
           style={[
             styles.dialogCard,
             {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
+              backgroundColor: dialogBg,
+              borderColor: dialogBorder,
               opacity: backdrop,
               transform: [{ scale }],
             },
           ]}
         >
+          {hasDestructive ? (
+            <View
+              style={[
+                styles.dialogIconHalo,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(248, 113, 113, 0.14)"
+                    : "rgba(220, 38, 38, 0.09)",
+                },
+              ]}
+            >
+              <AlertCircle
+                size={21}
+                color={isDark ? "#F87171" : "#DC2626"}
+                strokeWidth={2.1}
+              />
+            </View>
+          ) : null}
+
           <Text
             accessibilityRole="header"
             style={[styles.dialogTitle, { color: colors.foreground }]}
@@ -876,14 +903,10 @@ function AppDialog({
                     styles.dialogBtn,
                     stacked ? styles.dialogBtnStacked : styles.dialogBtnRow,
                     isCancel
-                      ? {
-                          backgroundColor: colors.surface,
-                          borderColor: colors.border,
-                          borderWidth: 1,
-                        }
+                      ? { backgroundColor: cancelBg }
                       : isDestructive
-                        ? { backgroundColor: colors.destructive }
-                        : { backgroundColor: colors.primary },
+                        ? { backgroundColor: "#DC2626" }
+                        : { backgroundColor: primaryBg },
                     pressed && styles.dialogBtnPressed,
                   ]}
                 >
@@ -895,8 +918,8 @@ function AppDialog({
                       color: isCancel
                         ? colors.foreground
                         : isDestructive
-                          ? colors.destructiveForeground
-                          : colors.primaryForeground,
+                          ? "#FFFFFF"
+                          : primaryFg,
                     }}
                   >
                     {label}
@@ -941,7 +964,7 @@ export function FeedbackHost() {
           key={toastToRender.id}
           toast={toastToRender}
           closing={toast == null}
-          topOffset={Math.max(insets.top + 8, 44)}
+          topOffset={Math.max(insets.top + 10, 14)}
           reduceMotionRef={reduceMotionRef}
           onExited={() =>
             setShownToast((cur) => (cur?.id === toastToRender.id ? null : cur))
@@ -955,7 +978,7 @@ export function FeedbackHost() {
           pill={pillToRender}
           isDark={isDark}
           closing={actionPill == null}
-          bottomOffset={Math.max(insets.bottom, 10) + 64}
+          bottomOffset={Math.max(insets.bottom, 10) + 84}
           reduceMotionRef={reduceMotionRef}
           onDismiss={dismissActionPill}
           onExited={() =>
@@ -973,80 +996,94 @@ const styles = StyleSheet.create({
   pressedSoft: { opacity: 0.86 },
   toastViewport: {
     position: "absolute",
-    top: 52,
-    left: 12,
-    right: 12,
+    top: 14,
+    left: 14,
+    right: 14,
     zIndex: 9999,
     alignItems: "center",
   },
   toastWrap: {
     width: "100%",
-    maxWidth: 406,
+    maxWidth: 398,
   },
   toastCard: {
     width: "100%",
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
+    alignItems: "center",
+    gap: 11,
     borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    overflow: "hidden",
-    shadowColor: "#000000",
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    borderRadius: 22,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
   },
-  toastAccentBar: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
+  toastShadowLight: {
+    ...Platform.select({
+      ios: {
+        shadowColor: "#0F172A",
+        shadowOpacity: 0.11,
+        shadowRadius: 20,
+        shadowOffset: { width: 0, height: 8 },
+      },
+      android: { elevation: 8 },
+      web: {
+        boxShadow: "0px 12px 32px rgba(15, 23, 42, 0.12)",
+      } as any,
+      default: {},
+    }),
+  },
+  toastShadowDark: {
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000000",
+        shadowOpacity: 0.42,
+        shadowRadius: 22,
+        shadowOffset: { width: 0, height: 10 },
+      },
+      android: { elevation: 10 },
+      web: {
+        boxShadow: "0px 14px 36px rgba(0, 0, 0, 0.48)",
+      } as any,
+      default: {},
+    }),
   },
   toastIcon: {
-    width: 38,
-    height: 38,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
   },
   toastBody: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
-  },
-  toastChip: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: RADIUS.full,
-    marginBottom: 2,
-  },
-  toastChipText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-    lineHeight: 15,
+    gap: 3,
   },
   toastTitle: {
-    fontFamily: FONTS.bodyBold,
+    fontFamily: FONTS.bodySemi,
     fontSize: 13.5,
     lineHeight: 18,
+    letterSpacing: -0.1,
   },
   toastMessage: {
     fontFamily: FONTS.body,
     fontSize: 12.5,
-    lineHeight: 17,
+    lineHeight: 18,
+  },
+  toastActionPill: {
+    alignSelf: "flex-start",
+    marginTop: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
   },
   toastAction: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 12.5,
-    marginTop: 2,
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12,
   },
   toastClose: {
     width: 28,
     height: 28,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     marginTop: -2,
@@ -1114,45 +1151,62 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   dialogBackdrop: {
-    backgroundColor: "rgba(5, 12, 14, 0.54)",
+    backgroundColor: "rgba(8, 10, 14, 0.52)",
   },
   dialogCard: {
     width: "100%",
-    maxWidth: 360,
-    borderRadius: 20,
+    maxWidth: 344,
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 20,
+    padding: 24,
     gap: 10,
-    shadowColor: "#000000",
-    shadowOpacity: 0.2,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000000",
+        shadowOpacity: 0.22,
+        shadowRadius: 24,
+        shadowOffset: { width: 0, height: 10 },
+      },
+      android: { elevation: 12 },
+      web: {
+        boxShadow: "0px 18px 48px rgba(0, 0, 0, 0.28)",
+      } as any,
+      default: {},
+    }),
+  },
+  dialogIconHalo: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
   },
   dialogTitle: {
     fontFamily: FONTS.displayBold,
-    fontSize: 17.5,
-    lineHeight: 23,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.3,
   },
   dialogMessage: {
     fontFamily: FONTS.body,
     fontSize: 13.5,
-    lineHeight: 19,
+    lineHeight: 20,
   },
   dialogActions: {
     flexDirection: "row",
-    gap: 8,
-    marginTop: 8,
+    gap: 10,
+    marginTop: 12,
   },
   dialogActionsStacked: {
     flexDirection: "column",
     gap: 8,
-    marginTop: 8,
+    marginTop: 12,
   },
   dialogBtn: {
-    minHeight: 46,
-    borderRadius: RADIUS.control,
-    paddingHorizontal: 14,
+    height: 48,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
   },

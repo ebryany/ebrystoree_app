@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
-import { MessageCircle, Search } from "lucide-react-native";
+import { ArrowLeft, MessageCircle, Search } from "lucide-react-native";
 import type { ChatThreadSummaryDTO } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -12,7 +12,6 @@ import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
 import { ChatListItem } from "../../components/ChatComponents";
 import { ChatListSkeleton, EmptyState, ErrorState } from "../../components/States";
-import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { SignInGate } from "../../components/SignInGate";
 
 /**
@@ -45,12 +44,33 @@ export default function BuyerChatInboxScreen() {
     });
   }, [chatsQ.data, filter, search]);
 
+  const renderChatItem = useCallback(
+    ({ item }: { item: ChatThreadSummaryDTO }) => (
+      <ChatListItem
+        item={item}
+        onPress={() => router.push(`/chat/${item.id}?mode=customer`)}
+      />
+    ),
+    [],
+  );
+
+  function handleBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(buyer)/teras" as never);
+  }
+
   if (!userId) {
     return (
       <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-        <TerasHeaderAndDrawer scrolled />
+        <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
+          <Pressable onPress={handleBack} style={styles.iconBtn} accessibilityLabel="Kembali">
+            <ArrowLeft size={21} color={colors.foreground} />
+          </Pressable>
+          <Text style={[styles.topTitle, { color: colors.foreground }]}>Pesan</Text>
+          <View style={styles.iconBtn} />
+        </View>
         <SignInGate
-          icon={<MessageCircle size={26} color={colors.foreground} />}
+          icon={<MessageCircle size={26} color={colors.brandInk} />}
           title="Chat langsung dengan toko"
           description="Masuk untuk bertanya soal produk digital, mengirim lampiran, dan membahas pesanan jasa secara real-time."
         />
@@ -60,14 +80,24 @@ export default function BuyerChatInboxScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-      <TerasHeaderAndDrawer scrolled />
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
+        <Pressable onPress={handleBack} style={styles.iconBtn} accessibilityLabel="Kembali">
+          <ArrowLeft size={21} color={colors.foreground} />
+        </Pressable>
+        <Text style={[styles.topTitle, { color: colors.foreground }]}>Pesan</Text>
+        <View style={styles.iconBtn} />
+      </View>
       <View
         style={[
           styles.header,
           { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
         ]}
       >
-        <Text style={[styles.title, { color: colors.foreground }]}>Pesan</Text>
         <View style={[styles.searchBox, { backgroundColor: colors.surface }]}>
           <Search size={16} color={colors.mutedForeground} />
           <TextInput
@@ -93,14 +123,14 @@ export default function BuyerChatInboxScreen() {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: active ? colors.primary : colors.surface,
-                    borderColor: active ? colors.primary : colors.border,
+                    backgroundColor: active ? colors.brandInk : colors.surface,
+                    borderColor: active ? colors.brandInk : colors.border,
                   },
                 ]}
               >
                 <Text
                   style={{
-                    color: active ? colors.primaryForeground : colors.foreground,
+                    color: active ? colors.brandInkForeground : colors.foreground,
                     fontFamily: FONTS.bodySemi,
                     fontSize: 12.5,
                   }}
@@ -125,12 +155,7 @@ export default function BuyerChatInboxScreen() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item }) => (
-            <ChatListItem
-              item={item}
-              onPress={() => router.push(`/chat/${item.id}?mode=customer`)}
-            />
-          )}
+          renderItem={renderChatItem}
           ListEmptyComponent={
             <View style={{ paddingHorizontal: SPACING.block, paddingTop: 4 }}>
               {chatsQ.isPending ? (
@@ -142,8 +167,8 @@ export default function BuyerChatInboxScreen() {
                   icon={<MessageCircle size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
                   title={filter === "unread" ? "Semua pesan sudah dibaca" : "Belum ada percakapan"}
                   description="Mulai chat langsung dari halaman produk atau layanan jasa yang Anda minati."
-                  actionLabel="Jelajahi katalog"
-                  onAction={() => router.push("/catalog" as never)}
+                  actionLabel="Buka Marketplace"
+                  onAction={() => router.replace("/(buyer)/teras?tab=marketplace" as never)}
                 />
               )}
             </View>
@@ -156,9 +181,28 @@ export default function BuyerChatInboxScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  topBar: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 17.5,
+    letterSpacing: -0.25,
+  },
   header: {
     paddingHorizontal: SPACING.block,
-    paddingVertical: 14,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },

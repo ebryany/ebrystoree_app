@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
@@ -21,7 +21,12 @@ import {
   JetBrainsMono_500Medium,
   JetBrainsMono_600SemiBold,
 } from "@expo-google-fonts/jetbrains-mono";
-import type { NotificationItemDTO, TerasPostDTO, UserBootstrapDTO } from "@ebrystore/shared";
+import type {
+  NotificationItemDTO,
+  StoryFeedResponseDTO,
+  TerasPostDTO,
+  UserBootstrapDTO,
+} from "@ebrystore/shared";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { configureGlobalTypography } from "../theme/configureText";
 import { supabase } from "../services/supabase";
@@ -38,7 +43,10 @@ import { clearNativeGoogleCredentialState } from "../services/googleAuth";
 import { useSessionStore } from "../store/sessionStore";
 import { QuickCheckoutSheetHost } from "../components/QuickCheckoutSheet";
 import { TopupBottomSheetHost } from "../components/TopupBottomSheet";
+import { CheckoutTransitionOverlayHost } from "../components/CheckoutTransitionOverlay";
 import { FeedbackHost } from "../components/FeedbackHost";
+import { TerasMark } from "../components/BrandMarks";
+import { FONTS } from "../theme/tokens";
 
 configureGlobalTypography();
 
@@ -118,15 +126,15 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
     else if (!userId) setBootstrap(null);
   }, [bootQ.data, userId, setBootstrap]);
 
-  // Background prefetch tab inti dengan bentuk infinite yang cocok dengan layar Teras & Notifikasi
+  // Background prefetch Beranda Teras (Untuk Anda), Story Teras & Notifikasi agar instan saat buka
   useEffect(() => {
     const timer = setTimeout(() => {
       void queryClient.prefetchInfiniteQuery({
-        queryKey: ["teras-feed", "reels", "", "", userId] as const,
+        queryKey: ["teras-feed", "for_you", "", "", userId] as const,
         initialPageParam: null as string | null,
         getNextPageParam: (last) => last.nextCursor ?? undefined,
         queryFn: async () => {
-          const res = await apiRequest<TerasPostDTO[]>("/v1/teras/feed?tab=reels");
+          const res = await apiRequest<TerasPostDTO[]>("/v1/teras/feed?tab=for_you");
           const nextCursor =
             typeof res.meta?.nextCursor === "string" && res.meta.nextCursor
               ? res.meta.nextCursor
@@ -136,6 +144,11 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
         staleTime: 30_000,
       });
       if (userId) {
+        void queryClient.prefetchQuery({
+          queryKey: ["teras-stories", userId] as const,
+          queryFn: async () => (await apiRequest<StoryFeedResponseDTO>("/v1/stories")).data,
+          staleTime: 30_000,
+        });
         void queryClient.prefetchInfiniteQuery({
           queryKey: ["notifications", "list", userId] as const,
           initialPageParam: null as string | null,
@@ -153,7 +166,7 @@ function SessionBridge({ onHydrated }: { onHydrated: () => void }) {
           staleTime: 25_000,
         });
       }
-    }, 350);
+    }, 220);
     return () => clearTimeout(timer);
   }, [queryClient, userId]);
 
@@ -180,18 +193,15 @@ function RootNavigator({
     void SplashScreen.hideAsync().catch(() => {});
   }, [appReady]);
 
-  const innerContent = !fontsReady ? (
-    // Tunggu TTF kustom selesai terdaftar sebelum mount <Stack> pertama kali agar Fabric
-    // menghitung lebar teks dengan metrik font asli, sementara <SessionBridge> tetap mounted
-    // tunggal di atas percabangan (tidak pernah unmount/remount saat font selesai!).
-    <View style={{ flex: 1, backgroundColor: colors.background }} />
+  const innerContent = !appReady ? (
+    <AppBootSplash />
   ) : (
     <>
       <Stack
         screenOptions={{
           headerShown: false,
-          animation: Platform.OS === "android" ? "fade" : "default",
-          animationDuration: 150,
+          animation: Platform.OS === "android" ? "slide_from_right" : "default",
+          animationDuration: 200,
           freezeOnBlur: true,
           contentStyle: { backgroundColor: colors.background },
         }}
@@ -209,6 +219,7 @@ function RootNavigator({
         <Stack.Screen name="product/[slug]" />
         <Stack.Screen name="service/[id]" />
         <Stack.Screen name="store/[slug]" />
+        <Stack.Screen name="user/[handle]" />
         <Stack.Screen name="thread/[id]" />
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="service-order/[id]" />
@@ -233,6 +244,7 @@ function RootNavigator({
       </Stack>
       <QuickCheckoutSheetHost />
       <TopupBottomSheetHost />
+      <CheckoutTransitionOverlayHost />
       <FeedbackHost />
     </>
   );
@@ -317,7 +329,109 @@ export default function RootLayout() {
   );
 }
 
+function AppBootSplash() {
+  const { colors } = useTheme();
+  const pulse = useRef(new Animated.Value(0.94)).current;
+  const ringOpacity = useRef(new Animated.Value(0.35)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(pulse, {
+            toValue: 1.04,
+            duration: 850,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulse, {
+            toValue: 0.94,
+            duration: 850,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(ringOpacity, {
+            toValue: 0.85,
+            duration: 850,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(ringOpacity, {
+            toValue: 0.35,
+            duration: 850,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ]),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, ringOpacity]);
+
+  return (
+    <View style={[styles.bootRoot, { backgroundColor: colors.background }]}>
+      <View style={styles.bootCenter}>
+        <Animated.View
+          style={[
+            styles.bootHalo,
+            {
+              borderColor: colors.borderStrong,
+              opacity: ringOpacity,
+              transform: [{ scale: pulse }],
+            },
+          ]}
+        >
+          <View style={[styles.bootTile, { backgroundColor: colors.primary }]}>
+            <TerasMark size={28} color={colors.primaryForeground} />
+          </View>
+        </Animated.View>
+        <Text style={[styles.bootWordmark, { color: colors.foreground }]}>Teras</Text>
+        <Text style={[styles.bootSub, { color: colors.mutedForeground }]}>
+          Sosial · Marketplace · PPOB
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  bootRoot: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bootCenter: {
+    alignItems: "center",
+    gap: 10,
+  },
+  bootHalo: {
+    width: 82,
+    height: 82,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  bootTile: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bootWordmark: {
+    fontFamily: FONTS.displayExtra,
+    fontSize: 22,
+    letterSpacing: -0.5,
+  },
+  bootSub: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12,
+  },
   desktopBackdrop: {
     flex: 1,
     alignItems: "center",

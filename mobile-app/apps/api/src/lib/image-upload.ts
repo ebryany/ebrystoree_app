@@ -221,7 +221,7 @@ function stripWebpMetadata(src: Buffer): Buffer | null {
 
 export async function uploadValidatedImageToBucket(opts: {
   adminClient: any;
-  bucket: "catalog-images" | "avatars" | "service-media";
+  bucket: "catalog-images" | "avatars" | "service-media" | "social-stories";
   pathPrefix: string;
   rawBase64: string;
   maxBytes?: number;

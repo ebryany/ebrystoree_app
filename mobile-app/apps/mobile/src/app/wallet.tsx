@@ -8,26 +8,29 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Clock,
+  Download,
   Plus,
   ReceiptText,
   Smartphone,
+  Wallet,
 } from "lucide-react-native";
 import { formatIDR, type PendingTopupDTO } from "@ebrystore/shared";
+
 import { apiRequest } from "../services/api";
+import { hapticTick } from "../services/haptics";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
-import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 import { openTopupSheet } from "../components/TopupBottomSheet";
 import { EmptyState, ErrorState, WalletHeroSkeleton } from "../components/States";
 
 /**
- * Full Redesign Halaman Saldo bergaya Meta Threads:
- * - Header 52px bersih (`Back | Saldo | + Top up`)
- * - Hero saldo unboxed dengan 2 tombol pill monokrom (`Top up saldo` | `Pesanan`)
- * - Riwayat mutasi edge-to-edge hairline tanpa kartu kotak berulang.
+ * Dompet & Saldo Hub ala Shopee (`#18` / `#19`) berpalet Ink-Teal Ebrystore:
+ * - Kartu Saldo Ink-Teal bersih dengan nominal tabular dan tombol Isi Saldo.
+ * - Baris 4 pintasan cepat (Isi Saldo · TerasPPOB · Pesanan · Pustaka) pada kartu putih.
+ * - Daftar Riwayat Mutasi terkelompok di atas kanvas `#F0F2F5`.
  */
 export default function WalletScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const walletQ = useQuery({
     queryKey: ["buyer-wallet"],
     queryFn: async () =>
@@ -52,31 +55,40 @@ export default function WalletScreen() {
   });
 
   const pending = pendingQ.data;
+  const canvasBg = isDark ? "#0A0A0A" : "#F0F2F5";
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-      <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
         <Pressable
           accessibilityLabel="Kembali"
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(buyer)/teras"))}
           style={styles.iconBtn}
         >
           <ArrowLeft size={21} color={colors.foreground} />
         </Pressable>
-        <Text style={[styles.topTitle, { color: colors.foreground }]}>Saldo</Text>
+        <Text style={[styles.topTitle, { color: colors.foreground }]}>Dompet Ebrystore</Text>
         <Pressable
-          accessibilityLabel="Top up saldo"
-          onPress={openTopupSheet}
+          accessibilityLabel="Isi saldo"
+          onPress={() => {
+            hapticTick();
+            openTopupSheet();
+          }}
           style={[styles.topPill, { backgroundColor: colors.primary }]}
         >
           <Plus size={13} color={colors.primaryForeground} strokeWidth={2.5} />
-          <Text style={[styles.topPillText, { color: colors.primaryForeground }]}>Top up</Text>
+          <Text style={[styles.topPillText, { color: colors.primaryForeground }]}>Isi Saldo</Text>
         </Pressable>
       </View>
 
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
-        contentContainerStyle={{ paddingBottom: 28 }}
+        style={{ flex: 1, backgroundColor: canvasBg }}
+        contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={
           <RefreshControl
             refreshing={walletQ.isRefetching || pendingQ.isRefetching}
@@ -84,81 +96,92 @@ export default function WalletScreen() {
               void walletQ.refetch();
               void pendingQ.refetch();
             }}
-            tintColor={colors.foreground}
+            tintColor={colors.brandInk}
+            colors={[colors.brandInk]}
           />
         }
       >
         {walletQ.isPending ? (
-          <WalletHeroSkeleton />
+          <View style={{ backgroundColor: colors.terasCanvas }}>
+            <WalletHeroSkeleton />
+          </View>
         ) : walletQ.isError || !walletQ.data ? (
           <View style={{ padding: SPACING.block }}>
             <ErrorState onRetry={() => void walletQ.refetch()} />
           </View>
         ) : (
-          <>
-            {/* Hero Balance Section Unboxed */}
-            <View style={[styles.heroBand, { borderBottomColor: colors.border }]}>
-              <Text style={[styles.heroKicker, { color: colors.mutedForeground }]}>
-                SALDO TERSEDIA
-              </Text>
-              <Text style={[styles.heroAmount, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                {formatIDR(walletQ.data.balance)}
-              </Text>
-
-              <View style={styles.heroActions}>
+          <View style={styles.bodyStack}>
+            {/* Kartu Saldo Obsidian Vault Monokrom */}
+            <View style={[styles.walletCard, { backgroundColor: colors.vaultBg }]}>
+              <View style={styles.walletCardTop}>
+                <View style={styles.walletBrandRow}>
+                  <Wallet size={16} color="#FFFFFF" />
+                  <Text style={styles.walletKicker}>Saldo Ebrystore</Text>
+                </View>
                 <Pressable
-                  onPress={openTopupSheet}
-                  style={[styles.primaryPill, { backgroundColor: colors.primary }]}
+                  onPress={() => {
+                    hapticTick();
+                    openTopupSheet();
+                  }}
+                  style={styles.cardTopupPill}
                 >
-                  <Plus size={16} color={colors.primaryForeground} strokeWidth={2.3} />
-                  <Text style={[styles.primaryPillText, { color: colors.primaryForeground }]}>
-                    Top up saldo
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => router.push("/terasppob" as never)}
-                  style={[
-                    styles.outlinePill,
-                    { backgroundColor: colors.brandInkSoft, borderColor: colors.brandInkBorder },
-                  ]}
-                >
-                  <Smartphone size={15} color={colors.brandInk} />
-                  <Text style={[styles.outlinePillText, { color: colors.brandInk }]}>
-                    TerasPPOB
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => router.push("/(buyer)/orders")}
-                  style={[
-                    styles.outlinePill,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <ReceiptText size={15} color={colors.foreground} />
-                  <Text style={[styles.outlinePillText, { color: colors.foreground }]}>
-                    Pesanan
-                  </Text>
+                  <Plus size={14} color="#111418" strokeWidth={2.6} />
+                  <Text style={[styles.cardTopupText, { color: "#111418" }]}>Isi Saldo</Text>
                 </Pressable>
               </View>
+
+              <Text style={[styles.heroAmount, TYPOGRAPHY.tabular]}>
+                {formatIDR(walletQ.data.balance)}
+              </Text>
+              <Text style={styles.walletHint}>
+                Bisa dipakai untuk checkout instan Marketplace & TerasPPOB
+              </Text>
             </View>
 
-            {/* Strip Top-Up Pending jika ada */}
+            {/* 4 Pintasan Cepat ala Shopee Wallet (`#18`) */}
+            <View
+              style={[
+                styles.quickStrip,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <WalletQuickTile
+                icon={<Plus size={19} color={colors.foreground} strokeWidth={2.2} />}
+                label="Isi Saldo"
+                onPress={openTopupSheet}
+              />
+              <WalletQuickTile
+                icon={<Smartphone size={19} color={colors.foreground} strokeWidth={2} />}
+                label="TerasPPOB"
+                onPress={() => router.push("/terasppob" as never)}
+              />
+              <WalletQuickTile
+                icon={<ReceiptText size={19} color={colors.foreground} strokeWidth={1.9} />}
+                label="Pesanan"
+                onPress={() => router.push("/(buyer)/orders" as never)}
+              />
+              <WalletQuickTile
+                icon={<Download size={19} color={colors.foreground} strokeWidth={1.9} />}
+                label="Pustaka"
+                onPress={() => router.push("/(buyer)/orders?tab=entitlements" as never)}
+              />
+            </View>
+
+            {/* Kartu Top-Up Pending jika ada */}
             {pending ? (
               <Pressable
                 onPress={openTopupSheet}
                 style={[
-                  styles.pendingBand,
-                  { backgroundColor: colors.surface, borderBottomColor: colors.border },
+                  styles.pendingCard,
+                  { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
               >
-                <View style={[styles.pendingIcon, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Clock size={17} color={colors.foreground} />
+                <View style={[styles.pendingIcon, { backgroundColor: colors.surface }]}>
+                  <Clock size={18} color={colors.foreground} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.pendingTitle, { color: colors.foreground }]}>
-                    Top up aktif · {formatIDR(pending.amount)}
+                    Isi saldo aktif · {formatIDR(pending.amount)}
                   </Text>
                   <Text style={[styles.pendingSub, { color: colors.mutedForeground }]}>
                     {pending.proofSubmitted
@@ -176,80 +199,122 @@ export default function WalletScreen() {
               </Pressable>
             ) : null}
 
-            {/* Riwayat Mutasi Edge-to-Edge */}
-            <View style={[styles.sectionHead, { borderBottomColor: colors.border }]}>
-              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                Riwayat mutasi
-              </Text>
-              <Text style={[styles.sectionCount, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
-                {walletQ.data.entries.length} transaksi
-              </Text>
-            </View>
-
-            {walletQ.data.entries.length === 0 ? (
-              <View style={{ padding: SPACING.block }}>
-                <EmptyState
-                  title="Belum ada transaksi saldo"
-                  description="Isi saldo lewat QRIS Instan atau Transfer Manual untuk checkout lebih cepat."
-                  actionLabel="Top up sekarang"
-                  onAction={openTopupSheet}
-                />
+            {/* Riwayat Mutasi dalam Kartu Putih */}
+            <View
+              style={[
+                styles.ledgerCard,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <View style={[styles.sectionHead, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+                  Riwayat Mutasi
+                </Text>
+                <Text
+                  style={[styles.sectionCount, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
+                >
+                  {walletQ.data.entries.length} transaksi
+                </Text>
               </View>
-            ) : (
-              walletQ.data.entries.map((entry) => {
-                const isCredit = entry.amount >= 0;
-                return (
-                  <View
-                    key={entry.id}
-                    style={[styles.txRow, { borderBottomColor: colors.border }]}
-                  >
+
+              {walletQ.data.entries.length === 0 ? (
+                <View style={{ padding: SPACING.block }}>
+                  <EmptyState
+                    title="Belum ada transaksi saldo"
+                    description="Isi saldo lewat QRIS Instan atau Transfer Manual untuk checkout lebih cepat."
+                    actionLabel="Isi saldo sekarang"
+                    onAction={openTopupSheet}
+                  />
+                </View>
+              ) : (
+                walletQ.data.entries.map((entry, idx) => {
+                  const isCredit = entry.amount >= 0;
+                  const last = idx === walletQ.data.entries.length - 1;
+                  return (
                     <View
+                      key={entry.id}
                       style={[
-                        styles.txIcon,
-                        { backgroundColor: colors.surface, borderColor: colors.border },
+                        styles.txRow,
+                        {
+                          borderBottomColor: colors.border,
+                          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+                        },
                       ]}
                     >
-                      {isCredit ? (
-                        <ArrowDownLeft size={16} color={colors.success} />
-                      ) : (
-                        <ArrowUpRight size={16} color={colors.foreground} />
-                      )}
-                    </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text
-                        style={[styles.txTitle, { color: colors.foreground }]}
-                        numberOfLines={2}
+                      <View
+                        style={[
+                          styles.txIcon,
+                          {
+                            backgroundColor: isCredit ? colors.brandInkSoft : colors.surface,
+                          },
+                        ]}
                       >
-                        {entry.description || entry.entryType}
-                      </Text>
-                      <Text style={[styles.txDate, { color: colors.mutedForeground }]}>
-                        {new Date(entry.createdAt).toLocaleDateString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {isCredit ? (
+                          <ArrowDownLeft size={16} color={colors.brandInk} />
+                        ) : (
+                          <ArrowUpRight size={16} color={colors.foreground} />
+                        )}
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text
+                          style={[styles.txTitle, { color: colors.foreground }]}
+                          numberOfLines={2}
+                        >
+                          {entry.description || entry.entryType}
+                        </Text>
+                        <Text style={[styles.txDate, { color: colors.mutedForeground }]}>
+                          {new Date(entry.createdAt).toLocaleDateString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.txAmount,
+                          TYPOGRAPHY.tabular,
+                          { color: isCredit ? colors.brandInk : colors.foreground },
+                        ]}
+                      >
+                        {isCredit ? "+" : ""}
+                        {formatIDR(entry.amount)}
                       </Text>
                     </View>
-                    <Text
-                      style={[
-                        styles.txAmount,
-                        TYPOGRAPHY.tabular,
-                        { color: isCredit ? colors.success : colors.foreground },
-                      ]}
-                    >
-                      {isCredit ? "+" : ""}
-                      {formatIDR(entry.amount)}
-                    </Text>
-                  </View>
-                );
-              })
-            )}
-          </>
+                  );
+                })
+              )}
+            </View>
+          </View>
         )}
       </ScrollView>
-
-      <ThreadsMobileDockStandalone active="none" />
     </SafeAreaView>
+  );
+}
+
+function WalletQuickTile({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        hapticTick();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.quickTile, pressed && { opacity: 0.72 }]}
+    >
+      <View style={[styles.quickTileIcon, { backgroundColor: colors.surface }]}>{icon}</View>
+      <Text style={[styles.quickTileLabel, { color: colors.foreground }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -260,7 +325,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   iconBtn: {
@@ -270,8 +335,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   topTitle: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 16.5,
+    fontFamily: FONTS.displayBold,
+    fontSize: 17,
+    letterSpacing: -0.25,
   },
   topPill: {
     height: 32,
@@ -286,69 +352,91 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodySemi,
     fontSize: 12.5,
   },
-  heroBand: {
-    paddingHorizontal: 20,
-    paddingVertical: 24,
-    alignItems: "center",
-    gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  bodyStack: {
+    padding: 12,
+    gap: 10,
   },
-  heroKicker: {
+  walletCard: {
+    borderRadius: 16,
+    padding: 18,
+    gap: 8,
+  },
+  walletCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  walletBrandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  walletKicker: {
     fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-    letterSpacing: 0.9,
+    fontSize: 13,
+    color: "rgba(255,255,255,0.92)",
+  },
+  cardTopupPill: {
+    height: 30,
+    paddingHorizontal: 11,
+    borderRadius: RADIUS.full,
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  cardTopupText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12,
+    color: "#0E7C71",
   },
   heroAmount: {
     fontFamily: FONTS.displayExtra,
-    fontSize: 34,
-    letterSpacing: -1,
+    fontSize: 32,
+    letterSpacing: -0.9,
+    color: "#FFFFFF",
+    marginTop: 2,
   },
-  heroActions: {
-    flexDirection: "row",
-    gap: 10,
-    width: "100%",
-    marginTop: 12,
+  walletHint: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    color: "rgba(255,255,255,0.82)",
   },
-  primaryPill: {
-    flex: 1.25,
-    height: 44,
-    borderRadius: RADIUS.full,
+  quickStrip: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
     flexDirection: "row",
+  },
+  quickTile: {
+    flex: 1,
     alignItems: "center",
-    justifyContent: "center",
     gap: 6,
   },
-  primaryPillText: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14,
+  quickTileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  outlinePill: {
-    flex: 1,
-    height: 44,
-    borderRadius: RADIUS.full,
+  quickTileLabel: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
+  },
+  pendingCard: {
+    borderRadius: 14,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  outlinePillText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13.5,
-  },
-  pendingBand: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 12,
-    paddingHorizontal: SPACING.block,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    padding: 13,
   },
   pendingIcon: {
     width: 38,
     height: 38,
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -371,17 +459,22 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodySemi,
     fontSize: 12,
   },
+  ledgerCard: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
   sectionHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: SPACING.block,
+    paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sectionTitle: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 14,
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14.5,
   },
   sectionCount: {
     fontFamily: FONTS.body,
@@ -390,23 +483,21 @@ const styles = StyleSheet.create({
   txRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: SPACING.block,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
   txIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
   txTitle: {
     fontFamily: FONTS.bodySemi,
     fontSize: 13.5,
-    lineHeight: 18.5,
+    lineHeight: 18,
   },
   txDate: {
     fontFamily: FONTS.body,
@@ -414,6 +505,6 @@ const styles = StyleSheet.create({
   },
   txAmount: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 14,
+    fontSize: 13.5,
   },
 });

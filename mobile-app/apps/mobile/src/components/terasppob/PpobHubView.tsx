@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowDown,
+  ArrowLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -17,7 +18,6 @@ import {
   PlusCircle,
   ShieldCheck,
   Store,
-  Wallet,
   Zap,
 } from "lucide-react-native";
 import {
@@ -28,7 +28,9 @@ import {
   type PpobGroupKey,
   type PpobResellerContextDTO,
 } from "@ebrystore/shared";
-import { FONTS } from "../../theme/tokens";
+import { FONTS, TYPOGRAPHY } from "../../theme/tokens";
+import { iosGlassStyle } from "../../theme/glass";
+import { TerasMark } from "../BrandMarks";
 import {
   OperatorBadge,
   PpobFeatureIcon,
@@ -36,7 +38,7 @@ import {
   PpobSunburstBackdrop,
   type PpobIconKey,
 } from "./PpobIcons";
-import { computeMobilePpobPricing, GOPAY, GOPAY_SHADOWS } from "./ppobTheme";
+import { computeMobilePpobPricing, usePpobTheme } from "./ppobTheme";
 
 export interface MobileRecentShortcut {
   group: PpobGroupKey;
@@ -79,6 +81,7 @@ interface PpobHubViewProps {
   groupDeals: Record<PpobGroupKey, boolean>;
   recentShortcuts: MobileRecentShortcut[];
   featuredDeals: PpobCatalogItemDTO[];
+  onBack?: () => void;
   onRefresh: () => void;
   onOpenGroup: (group: PpobGroupKey, prefill?: string) => void;
   onOpenAllFeatures: () => void;
@@ -90,8 +93,9 @@ interface PpobHubViewProps {
 }
 
 /**
- * Layar Beranda TerasPPOB native 100% meniru struktur, sunburst hero, shadow gelap,
- * pita hijau miring, shortcut bulat, dan kartu promo GoPay.
+ * Layar Beranda TerasPPOB selaras dengan bahasa visual Teras Sosial:
+ * Obsidian Vault Hero beraksen kaca frosted iOS di atas, dipadukan sheet bersih Light/Dark
+ * sambil mempertahankan 100% seluruh section, card, ikon 3D, shortcut bulat, dan promo.
  */
 export function PpobHubView({
   loading,
@@ -105,6 +109,7 @@ export function PpobHubView({
   groupDeals,
   recentShortcuts,
   featuredDeals,
+  onBack,
   onRefresh,
   onOpenGroup,
   onOpenAllFeatures,
@@ -115,41 +120,56 @@ export function PpobHubView({
   onGoHelp,
 }: PpobHubViewProps) {
   const insets = useSafeAreaInsets();
+  const { palette, shadows } = usePpobTheme();
+  const heroGlass = useMemo(() => iosGlassStyle(true, "floatingDark"), []);
   const [hideBalance, setHideBalance] = useState(false);
 
   return (
     <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 92 }}
+      style={[styles.scroll, { backgroundColor: palette.bg }]}
+      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 104 }}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor="#FFFFFF"
-          colors={[GOPAY.cyanAccent]}
+          tintColor={palette.text}
+          colors={[palette.primary]}
         />
       }
     >
-      {/* Full-bleed Radial Sunburst Hero sampai ke belakang status bar */}
-      <View style={[styles.hero, { paddingTop: Math.max(insets.top, 14) + 8 }]}>
+      {/* Obsidian Vault Hero mengalir tepat di bawah Navbar Teras */}
+      <View style={[styles.hero, { paddingTop: 18 }]}>
         <PpobSunburstBackdrop />
 
-        {/* Bar Atas: Logo + Status Pill + Bantuan Bulat */}
+        {/* Bar Atas: Back + Logo T TerasPPOB + Status Pill + Bantuan Bulat */}
         <View style={styles.heroTopRow}>
           <View style={styles.brandRow}>
+            {onBack ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Kembali ke Teras"
+                onPress={onBack}
+                hitSlop={6}
+                style={({ pressed }) => [styles.heroCircleBtn, heroGlass, pressed && styles.pressed]}
+              >
+                <ArrowLeft size={17} color="#FFFFFF" strokeWidth={2.2} />
+              </Pressable>
+            ) : null}
+
             <View style={styles.brandIconBox}>
-              <Wallet size={14} color="#082F49" strokeWidth={2.5} />
+              <TerasMark size={15} color="#111418" />
             </View>
             <Text style={styles.brandWordmark}>TerasPPOB</Text>
 
             <View
               style={[
                 styles.statusPill,
+                heroGlass,
                 !serviceActive && !loading && styles.statusPillWarn,
               ]}
             >
-              <ShieldCheck size={13} color={GOPAY.cyanAccent} strokeWidth={2.2} />
+              <ShieldCheck size={12.5} color="#FFFFFF" strokeWidth={2.2} />
               <Text numberOfLines={1} style={styles.statusPillText}>
                 {reseller?.enabled
                   ? `Reseller ${reseller.tier.toUpperCase()} aktif`
@@ -166,20 +186,24 @@ export function PpobHubView({
             accessibilityRole="button"
             accessibilityLabel="Bantuan TerasPPOB"
             onPress={onGoHelp}
-            style={({ pressed }) => [styles.helpBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.heroCircleBtn, heroGlass, pressed && styles.pressed]}
           >
-            <HelpCircle size={18} color="#FFFFFF" strokeWidth={2} />
+            <HelpCircle size={17} color="#FFFFFF" strokeWidth={2} />
           </Pressable>
         </View>
 
-        {/* Baris Utama: Saldo di kiri + 2 tombol kotak bertumpuk di kanan */}
+        {/* Baris Utama: Saldo di kiri + 2 tombol frosted glass di kanan */}
         <View style={styles.heroMainRow}>
           <View style={styles.heroLeft}>
             {isLoggedIn ? (
               <>
                 <View style={styles.balanceLine}>
                   <Text style={styles.balanceRp}>Rp</Text>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={styles.balanceAmount}>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[styles.balanceAmount, TYPOGRAPHY.tabular]}
+                  >
                     {hideBalance ? "\u2022\u2022\u2022\u2022" : walletBalance.toLocaleString("id-ID")}
                   </Text>
                   <Pressable
@@ -190,9 +214,9 @@ export function PpobHubView({
                     style={styles.eyeBtn}
                   >
                     {hideBalance ? (
-                      <EyeOff size={18} color="rgba(255,255,255,0.88)" />
+                      <EyeOff size={18} color="rgba(255,255,255,0.86)" />
                     ) : (
-                      <Eye size={18} color="rgba(255,255,255,0.88)" />
+                      <Eye size={18} color="rgba(255,255,255,0.86)" />
                     )}
                   </Pressable>
                 </View>
@@ -212,12 +236,12 @@ export function PpobHubView({
               style={({ pressed }) => [styles.announceRow, pressed && styles.pressed]}
             >
               <View style={styles.announceDot}>
-                <Zap size={11} color="#082F49" fill="#082F49" />
+                <Zap size={11} color="#111418" fill="#111418" />
               </View>
               <Text numberOfLines={1} style={styles.announceText}>
                 SN &amp; Token masuk otomatis ke WA
               </Text>
-              <ChevronRight size={14} color="rgba(255,255,255,0.8)" />
+              <ChevronRight size={14} color="rgba(255,255,255,0.75)" />
             </Pressable>
           </View>
 
@@ -228,18 +252,19 @@ export function PpobHubView({
                   accessibilityRole="button"
                   onPress={onOpenTopup}
                   style={({ pressed }) => [
-                    styles.heroActionBtn,
+                    styles.heroPrimaryActionBtn,
                     pressed && styles.heroActionPressed,
                   ]}
                 >
-                  <PlusCircle size={18} color="#FFFFFF" strokeWidth={2} />
-                  <Text style={styles.heroActionLabel}>Top up</Text>
+                  <PlusCircle size={18} color="#111418" strokeWidth={2.15} />
+                  <Text style={styles.heroPrimaryActionLabel}>Top up</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   onPress={onGoHistory}
                   style={({ pressed }) => [
                     styles.heroActionBtn,
+                    heroGlass,
                     pressed && styles.heroActionPressed,
                   ]}
                 >
@@ -253,7 +278,7 @@ export function PpobHubView({
                   accessibilityRole="button"
                   onPress={onGoLogin}
                   style={({ pressed }) => [
-                    styles.heroLoginBtn,
+                    styles.heroPrimaryActionBtn,
                     pressed && styles.heroActionPressed,
                   ]}
                 >
@@ -264,6 +289,7 @@ export function PpobHubView({
                   onPress={onOpenAllFeatures}
                   style={({ pressed }) => [
                     styles.heroActionBtn,
+                    heroGlass,
                     pressed && styles.heroActionPressed,
                   ]}
                 >
@@ -274,55 +300,84 @@ export function PpobHubView({
           </View>
         </View>
 
-        {/* 2 Pil Bawah Hero Seimbang */}
+        {/* 2 Pil Kaca Bawah Hero Seimbang */}
         <View style={styles.heroPillGrid}>
           <Pressable
             onPress={() => onOpenGroup("pln")}
-            style={({ pressed }) => [styles.heroPill, pressed && styles.heroActionPressed]}
+            style={({ pressed }) => [styles.heroPill, heroGlass, pressed && styles.heroActionPressed]}
           >
             <View style={styles.heroPillLeft}>
-              <ShieldCheck size={15} color={GOPAY.cyanAccent} strokeWidth={2.2} />
+              <ShieldCheck size={14.5} color="#FFFFFF" strokeWidth={2.1} />
               <Text numberOfLines={1} style={styles.heroPillText}>
                 Token PLN 24 Jam
               </Text>
             </View>
-            <ChevronRight size={14} color="rgba(255,255,255,0.8)" />
+            <ChevronRight size={14} color="rgba(255,255,255,0.72)" />
           </Pressable>
 
           <Pressable
             onPress={onGoStore}
-            style={({ pressed }) => [styles.heroPill, pressed && styles.heroActionPressed]}
+            style={({ pressed }) => [styles.heroPill, heroGlass, pressed && styles.heroActionPressed]}
           >
             <View style={styles.heroPillLeft}>
-              <Store size={15} color={GOPAY.cyanAccent} strokeWidth={2.2} />
+              <Store size={14.5} color="#FFFFFF" strokeWidth={2.1} />
               <Text numberOfLines={1} style={styles.heroPillText}>
                 Ke Ebrystore
               </Text>
             </View>
-            <ChevronRight size={14} color="rgba(255,255,255,0.8)" />
+            <ChevronRight size={14} color="rgba(255,255,255,0.72)" />
           </Pressable>
         </View>
       </View>
 
-      {/* Sheet Gelap Melengkung Menumpuk Hero dengan Bayangan Naik Khas GoPay */}
-      <View style={[styles.sheet, GOPAY_SHADOWS.sheetUp]}>
+      {/* Sheet Melengkung Menumpuk Hero (Adaptif Light/Dark Teras Sosial) */}
+      <View
+        style={[
+          styles.sheet,
+          shadows.sheetUp,
+          { backgroundColor: palette.bg },
+        ]}
+      >
         {catalogError ? (
-          <View style={[styles.errorBanner, GOPAY_SHADOWS.tile]}>
-            <Text style={styles.errorBannerText}>
+          <View
+            style={[
+              styles.errorBanner,
+              shadows.tile,
+              {
+                backgroundColor: palette.panel,
+                borderColor: palette.danger,
+              },
+            ]}
+          >
+            <Text style={[styles.errorBannerText, { color: palette.text }]}>
               Katalog belum termuat. Periksa koneksi lalu coba lagi.
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={onRefresh}
-              style={({ pressed }) => [styles.errorRetryBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.errorRetryBtn,
+                { backgroundColor: palette.primary },
+                pressed && styles.pressed,
+              ]}
             >
-              <Text style={styles.errorRetryText}>Muat ulang</Text>
+              <Text style={[styles.errorRetryText, { color: palette.primaryFg }]}>Muat ulang</Text>
             </Pressable>
           </View>
         ) : null}
 
         {/* Panel 1: Grid Fitur 4x2 */}
-        <View style={[styles.panel, GOPAY_SHADOWS.panel]}>
+        <View
+          style={[
+            styles.panel,
+            shadows.panel,
+            {
+              backgroundColor: palette.panel,
+              borderColor: palette.line,
+              borderTopColor: palette.rimTop,
+            },
+          ]}
+        >
           <View style={styles.grid4}>
             {HUB_GRID.map((entry) => {
               const isGroup = entry.kind === "group";
@@ -350,7 +405,12 @@ export function PpobHubView({
                   <View
                     style={[
                       styles.iconSquircle,
-                      GOPAY_SHADOWS.tile,
+                      shadows.tile,
+                      {
+                        backgroundColor: palette.card,
+                        borderColor: palette.line,
+                        borderTopColor: palette.rimTop,
+                      },
                       disabled && styles.iconDisabled,
                     ]}
                   >
@@ -359,7 +419,10 @@ export function PpobHubView({
                   </View>
                   <Text
                     numberOfLines={2}
-                    style={[styles.gridLabel, disabled && styles.gridLabelMuted]}
+                    style={[
+                      styles.gridLabel,
+                      { color: disabled ? palette.muted : palette.text },
+                    ]}
                   >
                     {entry.label}
                   </Text>
@@ -370,7 +433,17 @@ export function PpobHubView({
         </View>
 
         {/* Panel 2: 4 Shortcut Bulat Ber-Sub-Badge Operator */}
-        <View style={[styles.panel, GOPAY_SHADOWS.panel]}>
+        <View
+          style={[
+            styles.panel,
+            shadows.panel,
+            {
+              backgroundColor: palette.panel,
+              borderColor: palette.line,
+              borderTopColor: palette.rimTop,
+            },
+          ]}
+        >
           <View style={styles.quickRow}>
             {recentShortcuts.length > 0
               ? recentShortcuts.slice(0, 4).map((item) => {
@@ -384,15 +457,29 @@ export function PpobHubView({
                         pressed && styles.cellPressed,
                       ]}
                     >
-                      <View style={[styles.avatarCircle, GOPAY_SHADOWS.tile]}>
-                        <Text style={styles.avatarDigits}>{item.value.slice(-4)}</Text>
+                      <View
+                        style={[
+                          styles.avatarCircle,
+                          shadows.tile,
+                          {
+                            backgroundColor: palette.avatarBg,
+                            borderColor: palette.line,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.avatarDigits, { color: palette.avatarFg }]}>
+                          {item.value.slice(-4)}
+                        </Text>
                         <OperatorBadge
                           brand={item.brand}
                           size={22}
-                          style={styles.cornerBadge}
+                          style={[styles.cornerBadge, { borderColor: palette.panel }]}
                         />
                       </View>
-                      <Text numberOfLines={1} style={styles.quickLabelMono}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.quickLabelMono, { color: palette.muted }]}
+                      >
                         {preview}
                       </Text>
                     </Pressable>
@@ -407,15 +494,26 @@ export function PpobHubView({
                       pressed && styles.cellPressed,
                     ]}
                   >
-                    <View style={[styles.avatarCircle, GOPAY_SHADOWS.tile]}>
-                      <Text style={styles.avatarInitial}>{q.label.charAt(0)}</Text>
+                    <View
+                      style={[
+                        styles.avatarCircle,
+                        shadows.tile,
+                        {
+                          backgroundColor: palette.avatarBg,
+                          borderColor: palette.line,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.avatarInitial, { color: palette.avatarFg }]}>
+                        {q.label.charAt(0)}
+                      </Text>
                       <OperatorBadge
                         brand={q.brand}
                         size={22}
-                        style={styles.cornerBadge}
+                        style={[styles.cornerBadge, { borderColor: palette.panel }]}
                       />
                     </View>
-                    <Text numberOfLines={1} style={styles.quickLabel}>
+                    <Text numberOfLines={1} style={[styles.quickLabel, { color: palette.muted }]}>
                       {q.label}
                     </Text>
                   </Pressable>
@@ -427,9 +525,9 @@ export function PpobHubView({
         {featuredDeals.length > 0 ? (
           <View style={styles.dealsSection}>
             <View style={styles.dealsHeader}>
-              <Text style={styles.dealsTitle}>Spesial buat kamu</Text>
+              <Text style={[styles.dealsTitle, { color: palette.text }]}>Spesial buat kamu</Text>
               <Pressable onPress={() => onOpenGroup("pulsa")} hitSlop={8}>
-                <Text style={styles.dealsMore}>Lihat semua</Text>
+                <Text style={[styles.dealsMore, { color: palette.text }]}>Lihat semua</Text>
               </Pressable>
             </View>
             <ScrollView
@@ -446,23 +544,42 @@ export function PpobHubView({
                     onPress={() => onOpenGroup(group)}
                     style={({ pressed }) => [
                       styles.dealCard,
-                      GOPAY_SHADOWS.card,
+                      shadows.card,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: palette.line,
+                        borderTopColor: palette.rimTop,
+                      },
                       pressed && styles.cellPressed,
                     ]}
                   >
                     <View style={styles.dealBody}>
-                      <Text numberOfLines={1} style={styles.dealSaving}>
+                      <Text numberOfLines={1} style={[styles.dealSaving, { color: palette.success }]}>
                         Hemat {formatIDR(p.savings)}
                       </Text>
-                      <Text numberOfLines={1} style={styles.dealName}>
+                      <Text numberOfLines={1} style={[styles.dealName, { color: palette.text }]}>
                         {deal.displayName}
                       </Text>
                       <View style={styles.dealPriceRow}>
-                        <Text style={styles.dealPrice}>
+                        <Text
+                          style={[
+                            styles.dealPrice,
+                            TYPOGRAPHY.tabular,
+                            { color: palette.text },
+                          ]}
+                        >
                           {formatIDR(deal.sellingPriceIdr)}
                         </Text>
                         {p.strikePrice ? (
-                          <Text style={styles.dealStrike}>{formatIDR(p.strikePrice)}</Text>
+                          <Text
+                            style={[
+                              styles.dealStrike,
+                              TYPOGRAPHY.tabular,
+                              { color: palette.muted },
+                            ]}
+                          >
+                            {formatIDR(p.strikePrice)}
+                          </Text>
                         ) : null}
                       </View>
                     </View>
@@ -481,7 +598,6 @@ export function PpobHubView({
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: GOPAY.bg,
   },
   hero: {
     position: "relative",
@@ -499,14 +615,21 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
+    gap: 8,
     minWidth: 0,
+  },
+  heroCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
   },
   brandIconBox: {
     width: 24,
     height: 24,
     borderRadius: 7,
-    backgroundColor: GOPAY.cyanAccent,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -514,7 +637,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.displayBold,
     fontSize: 17,
     color: "#FFFFFF",
-    letterSpacing: -0.3,
+    letterSpacing: -0.35,
   },
   statusPill: {
     flexShrink: 1,
@@ -524,29 +647,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: "rgba(0,0,0,0.26)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.22)",
   },
   statusPillWarn: {
     borderColor: "rgba(245,184,65,0.65)",
-    backgroundColor: "rgba(0,0,0,0.38)",
   },
   statusPillText: {
     fontFamily: FONTS.bodyMedium,
     fontSize: 11,
     color: "#FFFFFF",
     flexShrink: 1,
-  },
-  helpBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.28)",
-    backgroundColor: "rgba(0,0,0,0.16)",
-    alignItems: "center",
-    justifyContent: "center",
   },
   pressed: {
     opacity: 0.78,
@@ -571,14 +680,14 @@ const styles = StyleSheet.create({
   balanceRp: {
     fontFamily: FONTS.display,
     fontSize: 14,
-    color: "rgba(255,255,255,0.92)",
+    color: "rgba(255,255,255,0.84)",
     alignSelf: "flex-start",
     marginTop: 5,
   },
   balanceAmount: {
     fontFamily: FONTS.displayExtra,
-    fontSize: 34,
-    lineHeight: 38,
+    fontSize: 33,
+    lineHeight: 37,
     color: "#FFFFFF",
     letterSpacing: -0.8,
     flexShrink: 1,
@@ -594,7 +703,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
     fontFamily: FONTS.bodyMedium,
     fontSize: 12,
-    color: "rgba(255,255,255,0.82)",
+    color: "rgba(255,255,255,0.72)",
   },
   guestHeadline: {
     fontFamily: FONTS.displayBold,
@@ -608,7 +717,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.body,
     fontSize: 12,
     lineHeight: 17,
-    color: "rgba(255,255,255,0.84)",
+    color: "rgba(255,255,255,0.78)",
   },
   announceRow: {
     marginTop: 14,
@@ -620,41 +729,44 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: GOPAY.cyanAccent,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   announceText: {
     fontFamily: FONTS.bodyMedium,
     fontSize: 12,
-    color: "#FFFFFF",
+    color: "rgba(255,255,255,0.94)",
     flexShrink: 1,
   },
   heroActions: {
     width: 88,
     gap: 8,
   },
-  heroActionBtn: {
-    minHeight: 54,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.28)",
-    backgroundColor: "rgba(0,0,0,0.18)",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 3,
-    paddingHorizontal: 6,
-  },
-  heroLoginBtn: {
+  heroPrimaryActionBtn: {
     minHeight: 54,
     borderRadius: 16,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 8,
+    gap: 3,
+    paddingHorizontal: 6,
+  },
+  heroPrimaryActionLabel: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12,
+    color: "#111418",
+  },
+  heroActionBtn: {
+    minHeight: 54,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    paddingHorizontal: 6,
   },
   heroActionPressed: {
-    opacity: 0.82,
+    opacity: 0.84,
     transform: [{ scale: 0.97 }],
   },
   heroActionLabel: {
@@ -665,7 +777,7 @@ const styles = StyleSheet.create({
   heroLoginLabel: {
     fontFamily: FONTS.bodyBold,
     fontSize: 14,
-    color: GOPAY.heroTop,
+    color: "#111418",
   },
   heroPillGrid: {
     marginTop: 16,
@@ -676,9 +788,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 40,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.28)",
-    backgroundColor: "rgba(0,0,0,0.18)",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -702,17 +811,13 @@ const styles = StyleSheet.create({
     marginTop: -18,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
-    backgroundColor: GOPAY.bg,
     paddingHorizontal: 14,
     paddingTop: 16,
     gap: 14,
   },
   panel: {
     borderRadius: 22,
-    backgroundColor: GOPAY.panel,
     borderWidth: 1,
-    borderColor: GOPAY.line,
-    borderTopColor: GOPAY.rimTop,
     paddingHorizontal: 10,
     paddingVertical: 16,
   },
@@ -735,10 +840,7 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 18,
-    backgroundColor: GOPAY.card,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
-    borderTopColor: "rgba(255,255,255,0.1)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -751,10 +853,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 14.5,
     textAlign: "center",
-    color: GOPAY.text,
-  },
-  gridLabelMuted: {
-    color: GOPAY.muted,
   },
   quickRow: {
     flexDirection: "row",
@@ -771,39 +869,32 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: GOPAY.avatarBg,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
     alignItems: "center",
     justifyContent: "center",
   },
   avatarInitial: {
     fontFamily: FONTS.displayBold,
     fontSize: 18,
-    color: "#FFFFFF",
   },
   avatarDigits: {
     fontFamily: FONTS.monoSemi,
     fontSize: 13,
-    color: "#FFFFFF",
   },
   cornerBadge: {
     position: "absolute",
     right: -2,
     bottom: -2,
     borderWidth: 2,
-    borderColor: GOPAY.panel,
   },
   quickLabel: {
     fontFamily: FONTS.bodyMedium,
     fontSize: 12,
-    color: GOPAY.muted,
     textAlign: "center",
   },
   quickLabelMono: {
     fontFamily: FONTS.mono,
     fontSize: 11,
-    color: GOPAY.muted,
     textAlign: "center",
   },
   dealsSection: {
@@ -819,25 +910,20 @@ const styles = StyleSheet.create({
   dealsTitle: {
     fontFamily: FONTS.displayBold,
     fontSize: 17,
-    color: GOPAY.text,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
   },
   dealsMore: {
     fontFamily: FONTS.bodySemi,
     fontSize: 12.5,
-    color: GOPAY.goText,
   },
   dealsTrack: {
     gap: 10,
     paddingBottom: 6,
   },
   dealCard: {
-    width: 222,
+    width: 226,
     borderRadius: 20,
-    backgroundColor: GOPAY.panel,
     borderWidth: 1,
-    borderColor: GOPAY.line,
-    borderTopColor: GOPAY.rimTop,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
@@ -851,13 +937,11 @@ const styles = StyleSheet.create({
   dealSaving: {
     fontFamily: FONTS.bodySemi,
     fontSize: 11,
-    color: GOPAY.goText,
   },
   dealName: {
     marginTop: 2,
     fontFamily: FONTS.displayBold,
     fontSize: 14,
-    color: GOPAY.text,
   },
   dealPriceRow: {
     marginTop: 5,
@@ -868,19 +952,15 @@ const styles = StyleSheet.create({
   dealPrice: {
     fontFamily: FONTS.displayBold,
     fontSize: 14,
-    color: GOPAY.dealGold,
   },
   dealStrike: {
     fontFamily: FONTS.body,
     fontSize: 11,
-    color: GOPAY.muted,
     textDecorationLine: "line-through",
   },
   errorBanner: {
     borderRadius: 18,
-    backgroundColor: GOPAY.panel,
     borderWidth: 1,
-    borderColor: "rgba(239,68,68,0.35)",
     paddingHorizontal: 14,
     paddingVertical: 11,
     flexDirection: "row",
@@ -893,17 +973,14 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodyMedium,
     fontSize: 12,
     lineHeight: 16.5,
-    color: GOPAY.text,
   },
   errorRetryBtn: {
     borderRadius: 999,
-    backgroundColor: GOPAY.go,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
   errorRetryText: {
     fontFamily: FONTS.bodySemi,
     fontSize: 12,
-    color: "#FFFFFF",
   },
 });

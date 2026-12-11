@@ -17,11 +17,13 @@ import {
   HelpCircle,
   Home,
   LogOut,
+  MessageCircle,
   MessageSquarePlus,
   Moon,
   Package,
   Plus,
   ReceiptText,
+  Send,
   Settings,
   ShoppingBag,
   Smartphone,
@@ -30,6 +32,7 @@ import {
   UserRound,
   Wallet,
   X,
+  Zap,
 } from "lucide-react-native";
 import { formatIDR } from "@ebrystore/shared";
 import { supabase } from "../services/supabase";
@@ -46,18 +49,29 @@ import { appAlert } from "./FeedbackHost";
 import { SideDrawer } from "./SideDrawer";
 import { hapticTick } from "../services/haptics";
 
+function getIndonesianGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 11) return "Selamat Pagi";
+  if (hr < 15) return "Selamat Siang";
+  if (hr < 19) return "Selamat Sore";
+  return "Selamat Malam";
+}
+
 /**
- * Header Teras bergaya Meta Threads (52px bersih, logo Teras di tengah,
- * akses 1-ketuk Top Up Saldo & Notifikasi di kanan, serta Social Drawer slide kiri).
+ * Header Teras:
+ * - Mode `greetingMode` (Beranda): Sapaan personal Light Mode + tombol bulat Chat Toko & Menu + pintasan 1-ketuk Marketplace & TerasPPOB.
+ * - Mode standar: bilah 52px bersih dengan wordmark Teras Sosial & Social Drawer slide kiri.
  */
 export function TerasHeaderAndDrawer({
   scrolled = false,
   onBrandPress,
   showWalletAction = true,
+  greetingMode = false,
 }: {
   scrolled?: boolean;
   onBrandPress?: () => void;
   showWalletAction?: boolean;
+  greetingMode?: boolean;
 }) {
   const { colors, isDark, preference, setPreference } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -79,10 +93,15 @@ export function TerasHeaderAndDrawer({
 
   const balance = bootstrap?.wallet.creditBalance ?? 0;
   const unreadNotif = bootstrap?.badges.unreadNotifications ?? 0;
+  const unreadChats = bootstrap?.badges.unreadBuyerChats ?? 0;
   const pendingBuyerOrders = bootstrap?.badges.pendingBuyerOrders ?? 0;
   const entitlements = bootstrap?.summary?.entitlements ?? 0;
   const followingCount = bootstrap?.social?.followingCount ?? 0;
   const followersCount = bootstrap?.social?.followersCount ?? 0;
+  const firstName =
+    bootstrap?.user.fullName?.trim().split(/\s+/)[0] ||
+    bootstrap?.user.handle ||
+    "Teras";
   const isVerified = Boolean(
     (bootstrap?.social?.verificationTier && bootstrap.social.verificationTier !== "none") ||
       bootstrap?.store?.status === "active",
@@ -130,7 +149,74 @@ export function TerasHeaderAndDrawer({
 
   return (
     <>
-      {/* Top Bar 52px Bergaya Threads: [Menu | Teras Logo Centered | Top-Up Pill + Bell] */}
+      {greetingMode ? (
+        <View
+          style={{
+            backgroundColor: colors.terasCanvas,
+            borderBottomWidth: scrolled ? StyleSheet.hairlineWidth : 0,
+            borderBottomColor: monoBorder,
+          }}
+        >
+          {/* Header Beranda 100% Murni Referensi Row 1 Screen 1: Sapaan (Kiri) + DM/Chat (Kanan) */}
+          <View
+            style={{
+              height: 50,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: 18,
+              gap: 12,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kembali ke puncak beranda"
+              onPress={onBrandPress}
+              style={{ flex: 1 }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: FONTS.displayBold,
+                  fontSize: 20,
+                  letterSpacing: -0.4,
+                  color: monoFg,
+                }}
+              >
+                {userId ? `${getIndonesianGreeting()}, ${firstName}.` : `${getIndonesianGreeting()}.`}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={userId ? "Pesan langsung" : "Masuk untuk membuka pesan"}
+              hitSlop={8}
+              onPress={() => {
+                hapticTick();
+                router.navigate((userId ? "/(buyer)/chat" : "/(auth)/login") as never);
+              }}
+              style={({ pressed }) => ({
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: pressed ? 0.65 : 1,
+              })}
+            >
+              <Send size={20} color={colors.brandInk} strokeWidth={2} />
+              {userId && unreadChats > 0 ? (
+                <View style={[styles.badge, { backgroundColor: colors.brandInk, top: 3, right: 2 }]}>
+                  <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: "#FFFFFF" }]}>
+                    {unreadChats > 9 ? "9+" : unreadChats}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+      /* Top Bar 52px Standar */
       <View
         style={[
           styles.header,
@@ -226,6 +312,7 @@ export function TerasHeaderAndDrawer({
           )}
         </View>
       </View>
+      )}
 
       {/* Left-hand Teras Social Drawer: meluncur dari kiri, tutup dengan geser kiri */}
       <SideDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} side="left">
@@ -414,10 +501,10 @@ export function TerasHeaderAndDrawer({
               <View style={styles.menuGroup}>
                 <SocialMenuItem
                   icon={<Home size={19} color={monoFg} strokeWidth={1.9} />}
-                  label="Marketplace"
+                  label="Beranda Sosial"
                   fg={monoFg}
                   hoverBg={surfaceBg}
-                  onPress={() => go("/home")}
+                  onPress={() => go("/(buyer)/teras")}
                 />
                 <SocialMenuItem
                   icon={<Smartphone size={19} color={colors.brandInk} strokeWidth={2} />}

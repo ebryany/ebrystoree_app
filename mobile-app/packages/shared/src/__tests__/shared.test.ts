@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   createDigitalOrderSchema,
   createPpobOrderMobileSchema,
+  decodeStockAccount,
   detectIndonesianCarrier,
   detectOffPlatformRisk,
+  extractStockCodeUrl,
   formatIDR,
+  formatPlnTokenDisplay,
   formatPpobTargetPreview,
   inquirePlnMobileSchema,
   matchQuickReplies,
@@ -294,5 +297,29 @@ describe("@ebrystore/shared utils & security guards", () => {
     ).toBe(true);
     expect(toSafeUiErrorMessage("PPOB_RESELLER_DAILY_LIMIT")).toContain("Batas transaksi harian");
     expect(toSafeUiErrorMessage("PPOB_SKU_IN_CUTOFF")).toContain("cut-off");
+  });
+
+  it("decodes digital stock accounts, validates stock URLs, and formats 20-digit PLN tokens 1:1 with website", () => {
+    expect(
+      decodeStockAccount('{"login":"user@ebry.id","password":"secret!23","note":"Jangan ubah sandi"}'),
+    ).toEqual({
+      login: "user@ebry.id",
+      password: "secret!23",
+      note: "Jangan ubah sandi",
+    });
+    expect(decodeStockAccount("PLAIN-LICENSE-KEY-123")).toBeNull();
+    expect(decodeStockAccount('{"login":"only-login"}')).toBeNull();
+
+    expect(extractStockCodeUrl("https://drive.google.com/file/d/abc123")).toBe(
+      "https://drive.google.com/file/d/abc123",
+    );
+    expect(extractStockCodeUrl("javascript:alert(1)")).toBeNull();
+    expect(extractStockCodeUrl("http://insecure.test")).toBeNull();
+
+    expect(formatPlnTokenDisplay("12345678901234567890")).toBe("1234 5678 9012 3456 7890");
+    expect(formatPlnTokenDisplay("1234-5678-9012-3456-7890/NAMA PELANGGAN/R1/900VA")).toBe(
+      "1234 5678 9012 3456 7890 / NAMA PELANGGAN/R1/900VA",
+    );
+    expect(formatPlnTokenDisplay("SN-PULSA-998877")).toBe("SN-PULSA-998877");
   });
 });

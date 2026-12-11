@@ -54,7 +54,6 @@ import {
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
-import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
 import { SignInGate } from "../components/SignInGate";
 import { appAlert, showToast } from "../components/FeedbackHost";
 import { pickImageAsBase64 } from "../utils/pickImageBase64";
@@ -261,12 +260,11 @@ export default function SettingsScreen() {
         </View>
         <View style={{ flex: 1, backgroundColor: colors.terasCanvas }}>
           <SignInGate
-            icon={<UserRound size={26} color={colors.primary} />}
+            icon={<UserRound size={26} color={colors.brandInk} />}
             title="Masuk untuk membuka pengaturan"
             description="Kelola profil Teras, nomor WhatsApp transaksi, notifikasi, dan keamanan akun Anda."
           />
         </View>
-        <ThreadsMobileDockStandalone active="account" />
       </SafeAreaView>
     );
   }
@@ -280,12 +278,13 @@ export default function SettingsScreen() {
   const entitlements = bootstrap?.summary?.entitlements ?? 0;
 
   const chipBg = colors.surface;
+  const canvasBg = isDark ? "#0A0A0A" : "#F0F2F5";
   const metaHeader = activeEdit ? SECTION_META[activeEdit] : null;
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
       <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
+        style={{ flex: 1, backgroundColor: canvasBg }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         {/* Header Bar `< Pengaturan` */}
@@ -704,7 +703,7 @@ export default function SettingsScreen() {
                     <Switch
                       value={onlineVisible}
                       onValueChange={setOnlineVisible}
-                      trackColor={{ false: colors.border, true: colors.primary }}
+                      trackColor={{ false: colors.border, true: colors.brandInk }}
                       thumbColor="#FFFFFF"
                     />
                   </View>
@@ -919,8 +918,6 @@ export default function SettingsScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <ThreadsMobileDockStandalone active="account" />
     </SafeAreaView>
   );
 }

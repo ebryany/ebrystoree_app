@@ -283,7 +283,7 @@ export default function StoreProfileScreen() {
 
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.terasCanvas }}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: 108 }}
         refreshControl={
           <RefreshControl
             refreshing={storeQ.isRefetching}

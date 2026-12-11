@@ -15,18 +15,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
   ArrowLeft,
-  ArrowRight,
   Check,
   Eye,
   EyeOff,
-  Lock,
+  KeyRound,
   Mail,
   MailCheck,
   MessageCircle,
   Plus,
   RefreshCw,
-  ShieldCheck,
-  UserRound,
   X,
 } from "lucide-react-native";
 import {
@@ -34,18 +31,20 @@ import {
   type MobileAuthSessionDTO,
   type RegisterOtpChallengeDTO,
 } from "@ebrystore/shared";
+
 import { apiRequest, setCachedApiAccessToken } from "../../services/api";
 import {
   GoogleSignInCancelledError,
   signInWithNativeGooglePopup,
 } from "../../services/googleAuth";
+import { hapticTick } from "../../services/haptics";
 import { playAppSound } from "../../services/sounds";
 import { supabase } from "../../services/supabase";
+import { markOnboardingDismissed } from "../../lib/onboarding-state";
 import { useSessionStore } from "../../store/sessionStore";
 import { useTheme } from "../../theme/ThemeProvider";
-import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
-import { Button } from "../../components/Button";
-import { GoogleLogoSvg, TerasSosialEmblem, TerasWordmark } from "../../components/BrandMarks";
+import { FONTS, RADIUS, TYPOGRAPHY } from "../../theme/tokens";
+import { GoogleLogoSvg, TerasMark, TerasWordmark } from "../../components/BrandMarks";
 import {
   appAlert,
   completeActionPill,
@@ -81,15 +80,57 @@ function checkPasswordStrength(value: string) {
 }
 
 /**
- * Layar Autentikasi Teras Sosial (v1.4.0):
- * - Langkah 1 ("choose"): 3 tombol seragam tanpa deskripsi di dalam tombol:
- *     Masuk  -> Login ke Google | Login via WhatsApp | Login via Email
- *     Daftar -> Daftar dengan Google | Daftar via WhatsApp | Daftar via Email
- * - Langkah 2 ("form"): Form ringkas terfokus khusus jalur WhatsApp atau Email yang dipilih.
- * - Langkah 3 (OTP): Verifikasi 6 digit OTP EbryStore (WhatsApp / Email) dengan auto-submit.
+ * Hilangkan kotak biru autofill bawaan browser pada preview web agar input
+ * tetap bersih menyatu dengan kanvas putih / gelap.
  */
-export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: AuthMode }) {
+function useWebAuthInputPolish(isDark: boolean, textColor: string) {
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const doc = (globalThis as any).document;
+    if (!doc?.head) return;
+    const styleId = "ebry-auth-autofill-style";
+    let el = doc.getElementById(styleId);
+    if (!el) {
+      el = doc.createElement("style");
+      el.id = styleId;
+      doc.head.appendChild(el);
+    }
+    const bg = isDark ? "#121215" : "#FFFFFF";
+    el.textContent = `
+      input:-webkit-autofill,
+      input:-webkit-autofill:hover,
+      input:-webkit-autofill:focus {
+        -webkit-box-shadow: 0 0 0 1000px ${bg} inset !important;
+        -webkit-text-fill-color: ${textColor} !important;
+        caret-color: ${textColor} !important;
+        transition: background-color 9999s ease-in-out 0s;
+      }
+      input:focus {
+        outline: none;
+      }
+    `;
+  }, [isDark, textColor]);
+}
+
+/**
+ * Layar Autentikasi Minimalis Teras Sosial (100% selaras referensi visual):
+ * - Langkah 1 ("choose"): Kanvas putih bersih, ikon garis tunggal Ink-Teal di tengah atas,
+ *   judul & subjudul terpusat, 3 tombol pil penuh di bagian bawah (Google solid hitam,
+ *   WhatsApp & Email putih berpinggir tipis), dan catatan legal ringkas di dasar layar.
+ * - Langkah 2 ("form"): Form WhatsApp / Email / Daftar / Lupa Sandi dengan estetika minimal
+ *   yang sama, input berpinggir halus bebas bug autofill, dan tombol pil hitam terjangkar di bawah.
+ * - Langkah 3 (OTP): Verifikasi 6 digit OTP auto-submit dengan kursor Ink-Teal.
+ */
+export function AuthScreenContent({
+  initialMode = "masuk",
+  embedded = false,
+}: {
+  initialMode?: AuthMode;
+  embedded?: boolean;
+}) {
   const { colors, isDark } = useTheme();
+  useWebAuthInputPolish(isDark, colors.foreground);
+
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [authStep, setAuthStep] = useState<AuthStep>(initialMode === "lupa" ? "form" : "choose");
   const [authChannel, setAuthChannel] = useState<AuthChannel>("whatsapp");
@@ -103,7 +144,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
   const [recoveryEmail, setRecoveryEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(true);
 
   // Status & OTP
   const [busy, setBusy] = useState(false);
@@ -128,8 +169,8 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
     if (!otpChallenge) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(cursorOpacity, { toValue: 0.15, duration: 520, useNativeDriver: true }),
-        Animated.timing(cursorOpacity, { toValue: 1, duration: 520, useNativeDriver: true }),
+        Animated.timing(cursorOpacity, { toValue: 0.12, duration: 500, useNativeDriver: true }),
+        Animated.timing(cursorOpacity, { toValue: 1, duration: 500, useNativeDriver: true }),
       ]),
     );
     loop.start();
@@ -152,9 +193,18 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
     return () => clearTimeout(t);
   }, [otpChallenge]);
 
-  function switchMode(next: AuthMode, keepStep = false) {
+  function openChannel(channel: AuthChannel) {
+    hapticTick();
+    setAuthChannel(channel);
+    setAuthStep("form");
+    setErrors({});
+    setFocusedField(null);
+  }
+
+  function switchMode(next: AuthMode, keepForm = true) {
+    hapticTick();
     setMode(next);
-    setAuthStep(next === "lupa" ? "form" : keepStep ? authStep : "choose");
+    setAuthStep(next === "lupa" ? "form" : keepForm ? authStep : "choose");
     setErrors({});
     setResetSent(false);
     setOtpChallenge(null);
@@ -164,42 +214,58 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
     setFocusedField(null);
   }
 
-  function openChannelForm(channel: AuthChannel) {
-    setAuthChannel(channel);
-    setAuthStep("form");
-    setErrors({});
-    setFocusedField(null);
-  }
-
   function handleBackPress() {
+    hapticTick();
     if (otpChallenge) {
       setOtpChallenge(null);
       setOtpCode("");
       setOtpError("");
       return;
     }
-    if (mode === "lupa") {
-      switchMode("masuk");
+    if (resetSent || mode === "lupa") {
+      setResetSent(false);
+      setMode("masuk");
+      setAuthStep("form");
+      setErrors({});
       return;
     }
     if (authStep === "form") {
       setAuthStep("choose");
       setErrors({});
       setFocusedField(null);
+      return;
     }
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/(auth)/welcome" as never);
   }
 
-  function inputBoxStyle(field: Exclude<FocusField, null>, hasError?: boolean) {
+  function handleSkipToFeed() {
+    hapticTick();
+    markOnboardingDismissed();
+    router.replace("/(buyer)/teras" as never);
+  }
+
+  const canvasBg = colors.terasCanvas;
+  const primaryPillBg = isDark ? "#F5F5F7" : "#0A0B0D";
+  const primaryPillFg = isDark ? "#0A0A0A" : "#FFFFFF";
+  const outlinePillBg = isDark ? "#141417" : "#FFFFFF";
+  const outlineBorder = isDark ? "rgba(255,255,255,0.14)" : "#E6E9EE";
+  const inputBg = isDark ? "#121215" : "#FFFFFF";
+
+  function inputShellStyle(field: Exclude<FocusField, null>, hasError?: boolean) {
     const active = focusedField === field;
     return [
       styles.inputShell,
       {
-        backgroundColor: active ? colors.card : colors.surface,
+        backgroundColor: inputBg,
         borderColor: hasError
           ? colors.destructive
           : active
             ? colors.foreground
-            : colors.border,
+            : outlineBorder,
         borderWidth: active || hasError ? 1.5 : 1,
       },
     ];
@@ -246,7 +312,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
     else if (password.length < 8) next.password = "Kata sandi minimal 8 karakter.";
 
     if (mode === "daftar" && !termsAccepted) {
-      next.terms = "Setujui Syarat & Ketentuan serta Kebijakan Privasi untuk melanjutkan.";
+      next.terms = "Setujui Syarat Layanan & Kebijakan Privasi untuk melanjutkan.";
     }
 
     setErrors(next);
@@ -255,8 +321,9 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
 
   async function handleGoogleSignIn() {
     if (googleBusy || busy) return;
+    hapticTick();
     setGoogleBusy(true);
-    const pillId = startActionPill("Membuka pilihan akun Google...");
+    const pillId = startActionPill("Membuka akun Google...");
     try {
       const authMode = mode === "daftar" ? "daftar" : "masuk";
       const session = await signInWithNativeGooglePopup(authMode);
@@ -264,7 +331,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
       completeActionPill(
         pillId,
         session.isNewUser
-          ? "Akun aktif · Selamat datang di Teras Sosial!"
+          ? "Akun aktif. Selamat datang di Teras Sosial."
           : "Berhasil masuk dengan Google",
         { silent: true },
       );
@@ -275,7 +342,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
         return;
       }
       appAlert(
-        mode === "daftar" ? "Daftar dengan Google gagal" : "Login ke Google gagal",
+        mode === "daftar" ? "Daftar dengan Google gagal" : "Masuk dengan Google gagal",
         toSafeUiErrorMessage(err),
       );
     } finally {
@@ -289,7 +356,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
     setOtpError("");
 
     const channelLabel = authChannel === "whatsapp" ? "WhatsApp" : "Email";
-    const pillId = startActionPill(`Mengirim OTP EbryStore ke ${channelLabel}...`);
+    const pillId = startActionPill(`Mengirim kode OTP ke ${channelLabel}...`);
     try {
       const payload =
         authChannel === "email"
@@ -316,7 +383,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
       setOtpChallenge(res.data);
       setOtpCode("");
       setResendLeft(res.data.resendCooldownSec || 60);
-      completeActionPill(pillId, `OTP EbryStore terkirim via ${channelLabel}`);
+      completeActionPill(pillId, `Kode OTP terkirim via ${channelLabel}`);
     } catch (err) {
       dismissActionPill();
       appAlert(`Gagal mengirim OTP ${channelLabel}`, toSafeUiErrorMessage(err));
@@ -334,7 +401,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
     verifyingRef.current = true;
     setBusy(true);
     setOtpError("");
-    const pillId = startActionPill("Memverifikasi OTP EbryStore...");
+    const pillId = startActionPill("Memverifikasi kode OTP...");
     try {
       const res = await apiRequest<MobileAuthSessionDTO>("/v1/auth/register/otp/verify", {
         method: "POST",
@@ -362,7 +429,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
       }
 
       playAppSound("success");
-      completeActionPill(pillId, "Akun aktif · Selamat datang di Teras Sosial!", { silent: true });
+      completeActionPill(pillId, "Akun aktif. Selamat datang di Teras Sosial.", { silent: true });
       router.replace("/(buyer)/teras");
     } catch (err) {
       const msg = toSafeUiErrorMessage(err);
@@ -387,6 +454,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
 
   async function handleSubmit() {
     if (!validate()) return;
+    hapticTick();
 
     if (mode === "daftar") {
       await requestRegisterOtp(false);
@@ -437,7 +505,7 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
       }
     } catch (err) {
       appAlert(
-        mode === "masuk" ? "Gagal masuk" : "Reset gagal",
+        mode === "masuk" ? "Gagal masuk" : "Pemulihan sandi gagal",
         toSafeUiErrorMessage(err),
       );
     } finally {
@@ -445,913 +513,883 @@ export function AuthScreenContent({ initialMode = "masuk" }: { initialMode?: Aut
     }
   }
 
-  const showBackArrow = Boolean(otpChallenge) || mode === "lupa" || authStep === "form";
-  const methodBtnBg = isDark ? "#151519" : "#FFFFFF";
-  const methodBtnBorder = isDark ? "rgba(255,255,255,0.14)" : "rgba(10,10,10,0.13)";
+  const isChooseScreen = !otpChallenge && !resetSent && authStep === "choose" && mode !== "lupa";
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: canvasBg }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {/* Top Bar Ringkas */}
-        <View style={styles.topBar}>
-          {showBackArrow ? (
+        {/* Top Bar Ultra-Minimal: Panah Kembali + Wordmark Teras Sosial di Tengah + Lewati */}
+        {!embedded || !isChooseScreen ? (
+          <View style={styles.topBar}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Kembali"
+              hitSlop={12}
               onPress={handleBackPress}
-              style={({ pressed }) => [
-                styles.circleAction,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  opacity: pressed ? 0.78 : 1,
-                },
-              ]}
+              style={({ pressed }) => [styles.backBareBtn, pressed && { opacity: 0.5 }]}
             >
-              <ArrowLeft size={19} color={colors.foreground} />
+              <ArrowLeft size={21} color={colors.foreground} strokeWidth={2} />
             </Pressable>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Beranda Teras Sosial"
-              onPress={() => router.replace("/home" as never)}
-            >
-              <TerasWordmark />
-            </Pressable>
-          )}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke beranda"
-            onPress={() => router.replace("/home" as never)}
-            style={({ pressed }) => [
-              styles.homePill,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.78 : 1,
-              },
-            ]}
-          >
-            <Text
-              allowFontScaling={false}
-              numberOfLines={1}
-              style={[styles.homePillText, { color: colors.foreground }]}
-            >
-              Beranda
-            </Text>
-          </Pressable>
-        </View>
+            <View pointerEvents="none" style={styles.topCenterBrand}>
+              <TerasWordmark color={colors.foreground} />
+            </View>
 
-        <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            !otpChallenge && authStep === "choose" && mode !== "lupa" && styles.scrollChoose,
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {otpChallenge ? (
-            /* ======================== LANGKAH 3: VERIFIKASI OTP 6 DIGIT ======================== */
-            <View style={styles.otpContainer}>
-              <View style={styles.stepPillRow}>
-                <View
-                  style={[
-                    styles.stepChip,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
+            {!embedded && isChooseScreen ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Lewati masuk"
+                hitSlop={12}
+                onPress={handleSkipToFeed}
+                style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.5 }]}
+              >
+                <Text selectable={false} style={[styles.skipText, { color: colors.mutedForeground }]}>
+                  Lewati
+                </Text>
+              </Pressable>
+            ) : (
+              <View style={{ width: 44 }} />
+            )}
+          </View>
+        ) : (
+          <View style={styles.embeddedBrandBar}>
+            <TerasWordmark color={colors.foreground} />
+          </View>
+        )}
+
+        {isChooseScreen ? (
+          /* ======================== LAYAR UTAMA: SIGN IN TO CONTINUE (PERSIS REFERENSI) ======================== */
+          <View style={styles.chooseRoot}>
+            {/* Zona Atas-Tengah: Monogram T Teras + Judul + Subjudul Terpusat */}
+            <View style={styles.chooseHero}>
+              <TerasMark size={58} color={colors.brandInk} />
+              <Text selectable={false} style={[styles.chooseTitle, { color: colors.foreground }]}>
+                {mode === "daftar" ? "Daftar ke Teras" : "Masuk ke Teras"}
+              </Text>
+              <Text
+                selectable={false}
+                style={[styles.chooseSub, { color: colors.mutedForeground }]}
+              >
+                Pilih salah satu cara berikut untuk masuk atau membuat akun Teras Sosial Anda.
+              </Text>
+            </View>
+
+            {/* Zona Bawah Terjangkar: 3 Tombol Pil Penuh + Catatan Legal */}
+            <View style={styles.chooseBottom}>
+              {/* 1. Primary Solid Black Pill: Google */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Lanjutkan dengan Google"
+                disabled={googleBusy || busy}
+                onPress={() => void handleGoogleSignIn()}
+                style={({ pressed }) => [
+                  styles.pillPrimary,
+                  {
+                    backgroundColor: primaryPillBg,
+                    opacity: googleBusy ? 0.72 : pressed ? 0.88 : 1,
+                    transform: [{ scale: pressed ? 0.988 : 1 }],
+                  },
+                ]}
+              >
+                {googleBusy ? (
+                  <ActivityIndicator size="small" color={primaryPillFg} />
+                ) : (
+                  <GoogleLogoSvg size={19} />
+                )}
+                <Text
+                  selectable={false}
+                  style={[styles.pillPrimaryText, { color: primaryPillFg }]}
                 >
+                  {googleBusy ? "Menghubungkan Google..." : "Lanjutkan dengan Google"}
+                </Text>
+              </Pressable>
+
+              {/* 2. White Outline Pill: WhatsApp */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Lanjutkan dengan WhatsApp"
+                disabled={googleBusy || busy}
+                onPress={() => openChannel("whatsapp")}
+                style={({ pressed }) => [
+                  styles.pillOutline,
+                  {
+                    backgroundColor: pressed ? colors.surface : outlinePillBg,
+                    borderColor: outlineBorder,
+                    transform: [{ scale: pressed ? 0.988 : 1 }],
+                  },
+                ]}
+              >
+                <MessageCircle size={18} color={colors.foreground} strokeWidth={2.1} />
+                <Text
+                  selectable={false}
+                  style={[styles.pillOutlineText, { color: colors.foreground }]}
+                >
+                  Lanjutkan dengan WhatsApp
+                </Text>
+              </Pressable>
+
+              {/* 3. White Outline Pill: Email */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Lanjutkan dengan Email"
+                disabled={googleBusy || busy}
+                onPress={() => openChannel("email")}
+                style={({ pressed }) => [
+                  styles.pillOutline,
+                  {
+                    backgroundColor: pressed ? colors.surface : outlinePillBg,
+                    borderColor: outlineBorder,
+                    transform: [{ scale: pressed ? 0.988 : 1 }],
+                  },
+                ]}
+              >
+                <Mail size={18} color={colors.foreground} strokeWidth={2.1} />
+                <Text
+                  selectable={false}
+                  style={[styles.pillOutlineText, { color: colors.foreground }]}
+                >
+                  Lanjutkan dengan Email
+                </Text>
+              </Pressable>
+
+              {/* Catatan Legal Ringkas persis bagian bawah referensi */}
+              <Text
+                selectable={false}
+                style={[styles.legalFoot, { color: colors.mutedForeground }]}
+              >
+                Dengan melanjutkan, Anda mengonfirmasi telah membaca dan menyetujui{" "}
+                <Text
+                  onPress={() => router.push("/help" as never)}
+                  style={{ color: colors.brandInk, fontFamily: FONTS.bodyMedium }}
+                >
+                  Syarat Layanan
+                </Text>{" "}
+                serta{" "}
+                <Text
+                  onPress={() => router.push("/help" as never)}
+                  style={{ color: colors.brandInk, fontFamily: FONTS.bodyMedium }}
+                >
+                  Kebijakan Privasi
+                </Text>
+                .
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.formScroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {otpChallenge ? (
+              /* ======================== VERIFIKASI OTP 6 DIGIT ======================== */
+              <View style={styles.formRoot}>
+                <View style={styles.formHeroCentered}>
+                  {otpChallenge.channel === "whatsapp" ? (
+                    <MessageCircle size={40} color={colors.brandInk} strokeWidth={1.9} />
+                  ) : (
+                    <Mail size={40} color={colors.brandInk} strokeWidth={1.9} />
+                  )}
+                  <Text selectable={false} style={[styles.formTitle, { color: colors.foreground }]}>
+                    Masukkan kode verifikasi
+                  </Text>
                   <Text
-                    allowFontScaling={false}
-                    style={[styles.stepChipText, { color: colors.mutedForeground }]}
+                    selectable={false}
+                    style={[styles.formSub, { color: colors.mutedForeground }]}
                   >
-                    Verifikasi OTP EbryStore
+                    Ketik 6 digit kode yang dikirim ke{" "}
+                    <Text style={{ color: colors.foreground, fontFamily: FONTS.bodySemi }}>
+                      {otpChallenge.maskedDestination}
+                    </Text>
+                    . Berlaku 5 menit.
                   </Text>
                 </View>
 
-                <View
-                  style={[
-                    styles.channelStatusChip,
-                    {
-                      backgroundColor:
-                        otpChallenge.channel === "whatsapp" ? colors.successSoft : colors.infoSoft,
-                    },
-                  ]}
+                <Pressable
+                  accessibilityLabel="Masukkan 6 digit kode OTP"
+                  onPress={() => otpInputRef.current?.focus()}
+                  style={styles.otpBoxesWrap}
                 >
-                  {otpChallenge.channel === "whatsapp" ? (
-                    <MessageCircle size={13} color={colors.success} />
-                  ) : (
-                    <Mail size={13} color={colors.info} />
-                  )}
-                  <Text
-                    allowFontScaling={false}
-                    style={[
-                      styles.channelStatusText,
+                  <TextInput
+                    ref={otpInputRef}
+                    value={otpCode}
+                    onChangeText={handleOtpChange}
+                    keyboardType="number-pad"
+                    textContentType="oneTimeCode"
+                    autoComplete="sms-otp"
+                    maxLength={6}
+                    caretHidden
+                    editable={!busy}
+                    style={styles.otpHiddenInput}
+                  />
+                  {[0, 1, 2, 3, 4, 5].map((idx) => {
+                    const char = otpCode[idx] ?? "";
+                    const isFocused = otpCode.length === idx || (idx === 5 && otpCode.length === 6);
+                    return (
+                      <View
+                        key={idx}
+                        style={[
+                          styles.otpDigitBox,
+                          {
+                            backgroundColor: inputBg,
+                            borderColor: otpError
+                              ? colors.destructive
+                              : isFocused
+                                ? colors.brandInk
+                                : char
+                                  ? colors.foreground
+                                  : outlineBorder,
+                            borderWidth: isFocused || otpError ? 1.8 : 1,
+                          },
+                        ]}
+                      >
+                        {char ? (
+                          <Text
+                            selectable={false}
+                            style={[
+                              styles.otpDigitText,
+                              TYPOGRAPHY.tabular,
+                              { color: colors.foreground },
+                            ]}
+                          >
+                            {char}
+                          </Text>
+                        ) : isFocused && !busy ? (
+                          <Animated.View
+                            style={[
+                              styles.otpCursor,
+                              { backgroundColor: colors.brandInk, opacity: cursorOpacity },
+                            ]}
+                          />
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </Pressable>
+
+                {otpError ? (
+                  <Text style={[styles.errBanner, { color: colors.destructive }]}>{otpError}</Text>
+                ) : null}
+
+                <View style={styles.formBottom}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy || otpCode.length !== 6}
+                    onPress={() => void handleVerifyOtp()}
+                    style={({ pressed }) => [
+                      styles.pillPrimary,
                       {
-                        color:
-                          otpChallenge.channel === "whatsapp" ? colors.success : colors.info,
+                        backgroundColor: primaryPillBg,
+                        opacity: busy || otpCode.length !== 6 ? 0.45 : pressed ? 0.88 : 1,
                       },
                     ]}
                   >
-                    {otpChallenge.channel === "whatsapp" ? "WhatsApp" : "Email"}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.heroBlock}>
-                <Text style={[styles.heading, { color: colors.foreground }]}>
-                  Masukkan kode OTP
-                </Text>
-                <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-                  Ketik 6 digit kode OTP EbryStore yang dikirim ke{" "}
-                  <Text style={{ color: colors.foreground, fontFamily: FONTS.bodySemi }}>
-                    {otpChallenge.maskedDestination}
-                  </Text>
-                  . Berlaku 5 menit.
-                </Text>
-              </View>
-
-              <Pressable
-                accessibilityLabel="Masukkan 6 digit kode OTP"
-                onPress={() => otpInputRef.current?.focus()}
-                style={styles.otpBoxesWrap}
-              >
-                <TextInput
-                  ref={otpInputRef}
-                  value={otpCode}
-                  onChangeText={handleOtpChange}
-                  keyboardType="number-pad"
-                  textContentType="oneTimeCode"
-                  autoComplete="sms-otp"
-                  maxLength={6}
-                  caretHidden
-                  editable={!busy}
-                  style={styles.otpHiddenInput}
-                />
-                {[0, 1, 2, 3, 4, 5].map((idx) => {
-                  const char = otpCode[idx] ?? "";
-                  const isFocused = otpCode.length === idx || (idx === 5 && otpCode.length === 6);
-                  return (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.otpDigitBox,
-                        {
-                          backgroundColor: isFocused ? colors.card : colors.surface,
-                          borderColor: otpError
-                            ? colors.destructive
-                            : isFocused || char
-                              ? colors.foreground
-                              : colors.border,
-                          borderWidth: isFocused || otpError ? 1.8 : 1,
-                        },
-                      ]}
-                    >
-                      {char ? (
-                        <Text
-                          style={[
-                            styles.otpDigitText,
-                            TYPOGRAPHY.tabular,
-                            { color: colors.foreground },
-                          ]}
-                        >
-                          {char}
-                        </Text>
-                      ) : isFocused && !busy ? (
-                        <Animated.View
-                          style={[
-                            styles.otpCursor,
-                            { backgroundColor: colors.foreground, opacity: cursorOpacity },
-                          ]}
-                        />
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </Pressable>
-
-              {otpError ? (
-                <View
-                  style={[
-                    styles.otpErrorBox,
-                    { backgroundColor: colors.destructiveSoft, borderColor: colors.destructive },
-                  ]}
-                >
-                  <Text style={[styles.otpErrorText, { color: colors.destructive }]}>
-                    {otpError}
-                  </Text>
-                </View>
-              ) : null}
-
-              <Button
-                label="Verifikasi & Buat Akun"
-                loading={busy}
-                disabled={otpCode.length !== 6}
-                onPress={() => void handleVerifyOtp()}
-                style={styles.primaryCta}
-              />
-
-              <View style={styles.otpActionsRow}>
-                <Pressable
-                  disabled={resendLeft > 0 || resending || busy}
-                  onPress={() => void requestRegisterOtp(true)}
-                  style={[
-                    styles.otpGhostBtn,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      opacity: resendLeft > 0 || resending ? 0.55 : 1,
-                    },
-                  ]}
-                >
-                  <RefreshCw size={14} color={colors.foreground} />
-                  <Text
-                    allowFontScaling={false}
-                    style={[styles.otpGhostText, TYPOGRAPHY.tabular, { color: colors.foreground }]}
-                  >
-                    {resending
-                      ? "Mengirim ulang..."
-                      : resendLeft > 0
-                        ? `Kirim ulang (${resendLeft}d)`
-                        : "Kirim ulang OTP"}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => {
-                    setOtpChallenge(null);
-                    setOtpCode("");
-                    setOtpError("");
-                  }}
-                  style={styles.otpTextLink}
-                >
-                  <Text
-                    allowFontScaling={false}
-                    style={[styles.otpTextLinkLabel, { color: colors.mutedForeground }]}
-                  >
-                    Ubah nomor atau email
-                  </Text>
-                </Pressable>
-              </View>
-
-              <View
-                style={[
-                  styles.securityBanner,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <ShieldCheck size={15} color={colors.mutedForeground} />
-                <Text style={[styles.securityBannerText, { color: colors.mutedForeground }]}>
-                  Jangan bagikan kode OTP EbryStore ini kepada siapa pun.
-                </Text>
-              </View>
-            </View>
-          ) : resetSent ? (
-            /* ======================== RESET PASSWORD TERKIRIM ======================== */
-            <View style={styles.resetDoneWrap}>
-              <View
-                style={[
-                  styles.resetIconBox,
-                  { backgroundColor: colors.successSoft, borderColor: colors.success },
-                ]}
-              >
-                <MailCheck size={28} color={colors.success} />
-              </View>
-              <Text style={[styles.heading, { color: colors.foreground, textAlign: "center" }]}>
-                Tautan reset terkirim
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.mutedForeground, textAlign: "center" }]}>
-                Periksa kotak masuk atau folder spam pada{" "}
-                <Text style={{ color: colors.foreground, fontFamily: FONTS.bodySemi }}>
-                  {email.trim()}
-                </Text>{" "}
-                untuk membuat kata sandi baru.
-              </Text>
-              <Button
-                label="Kembali ke halaman masuk"
-                onPress={() => switchMode("masuk")}
-                style={[styles.primaryCta, { width: "100%", marginTop: 8 }]}
-              />
-            </View>
-          ) : authStep === "choose" && mode !== "lupa" ? (
-            /* ======================== LANGKAH 1: PILIH 3 METODE (BERSIH, TANPA DESKRIPSI) ======================== */
-            <View style={styles.chooseWrap}>
-              <View style={styles.brandHero}>
-                <TerasSosialEmblem size={58} />
-                <Text style={[styles.chooseHeading, { color: colors.foreground }]}>
-                  {mode === "masuk" ? "Masuk ke Teras Sosial" : "Daftar Teras Sosial"}
-                </Text>
-              </View>
-
-              {/* Segmented Switcher Masuk | Daftar */}
-              <View
-                style={[
-                  styles.segmentWrap,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                {(
-                  [
-                    { id: "masuk" as const, label: "Masuk" },
-                    { id: "daftar" as const, label: "Daftar" },
-                  ] as const
-                ).map((t) => {
-                  const active = mode === t.id;
-                  return (
-                    <Pressable
-                      key={t.id}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => switchMode(t.id)}
-                      style={[
-                        styles.segmentBtn,
-                        active && [
-                          styles.segmentBtnActive,
-                          {
-                            backgroundColor: colors.card,
-                            borderColor: isDark
-                              ? "rgba(255,255,255,0.14)"
-                              : "rgba(10,10,10,0.08)",
-                          },
-                        ],
-                      ]}
-                    >
+                    {busy ? (
+                      <ActivityIndicator size="small" color={primaryPillFg} />
+                    ) : (
                       <Text
-                        allowFontScaling={false}
-                        numberOfLines={1}
-                        style={[
-                          styles.segmentText,
-                          {
-                            color: active ? colors.foreground : colors.mutedForeground,
-                            fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
-                          },
-                        ]}
+                        selectable={false}
+                        style={[styles.pillPrimaryText, { color: primaryPillFg }]}
                       >
-                        {t.label}
+                        Verifikasi & Selesai
+                      </Text>
+                    )}
+                  </Pressable>
+
+                  <View style={styles.otpFooterRow}>
+                    <Pressable
+                      disabled={resendLeft > 0 || resending || busy}
+                      onPress={() => void requestRegisterOtp(true)}
+                      hitSlop={8}
+                      style={[
+                        styles.otpResendBtn,
+                        { opacity: resendLeft > 0 || resending ? 0.5 : 1 },
+                      ]}
+                    >
+                      <RefreshCw size={13.5} color={colors.brandInk} />
+                      <Text
+                        selectable={false}
+                        style={[styles.otpResendText, TYPOGRAPHY.tabular, { color: colors.brandInk }]}
+                      >
+                        {resending
+                          ? "Mengirim ulang..."
+                          : resendLeft > 0
+                            ? `Kirim ulang (${resendLeft}d)`
+                            : "Kirim ulang kode"}
                       </Text>
                     </Pressable>
-                  );
-                })}
-              </View>
 
-              {/* 3 Tombol Seragam Tanpa Deskripsi */}
-              <View style={styles.methodStack}>
-                {/* 1. Google */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    mode === "masuk" ? "Login ke Google" : "Daftar dengan Google"
-                  }
-                  onPress={() => void handleGoogleSignIn()}
-                  disabled={googleBusy || busy}
-                  style={({ pressed }) => [
-                    styles.methodBtn,
-                    {
-                      backgroundColor: pressed ? colors.surface : methodBtnBg,
-                      borderColor: methodBtnBorder,
-                      opacity: googleBusy ? 0.7 : 1,
-                      transform: [{ scale: pressed ? 0.99 : 1 }],
-                    },
-                  ]}
-                >
-                  <View style={styles.methodIconSlot}>
-                    {googleBusy ? (
-                      <ActivityIndicator size="small" color={colors.foreground} />
-                    ) : (
-                      <GoogleLogoSvg size={20} />
-                    )}
-                  </View>
-                  <Text
-                    allowFontScaling={false}
-                    numberOfLines={1}
-                    style={[styles.methodBtnLabel, { color: colors.foreground }]}
-                  >
-                    {googleBusy
-                      ? "Membuka Google..."
-                      : mode === "masuk"
-                        ? "Login ke Google"
-                        : "Daftar dengan Google"}
-                  </Text>
-                  <View style={styles.methodEndSpacer} />
-                </Pressable>
-
-                {/* 2. WhatsApp */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    mode === "masuk" ? "Login via WhatsApp" : "Daftar via WhatsApp"
-                  }
-                  onPress={() => openChannelForm("whatsapp")}
-                  disabled={googleBusy || busy}
-                  style={({ pressed }) => [
-                    styles.methodBtn,
-                    {
-                      backgroundColor: pressed ? colors.surface : methodBtnBg,
-                      borderColor: methodBtnBorder,
-                      transform: [{ scale: pressed ? 0.99 : 1 }],
-                    },
-                  ]}
-                >
-                  <View style={styles.methodIconSlot}>
-                    <MessageCircle size={20} color={colors.success} strokeWidth={2.1} />
-                  </View>
-                  <Text
-                    allowFontScaling={false}
-                    numberOfLines={1}
-                    style={[styles.methodBtnLabel, { color: colors.foreground }]}
-                  >
-                    {mode === "masuk" ? "Login via WhatsApp" : "Daftar via WhatsApp"}
-                  </Text>
-                  <View style={styles.methodEndSpacer} />
-                </Pressable>
-
-                {/* 3. Email */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={mode === "masuk" ? "Login via Email" : "Daftar via Email"}
-                  onPress={() => openChannelForm("email")}
-                  disabled={googleBusy || busy}
-                  style={({ pressed }) => [
-                    styles.methodBtn,
-                    {
-                      backgroundColor: pressed ? colors.surface : methodBtnBg,
-                      borderColor: methodBtnBorder,
-                      transform: [{ scale: pressed ? 0.99 : 1 }],
-                    },
-                  ]}
-                >
-                  <View style={styles.methodIconSlot}>
-                    <Mail size={20} color={colors.foreground} strokeWidth={2} />
-                  </View>
-                  <Text
-                    allowFontScaling={false}
-                    numberOfLines={1}
-                    style={[styles.methodBtnLabel, { color: colors.foreground }]}
-                  >
-                    {mode === "masuk" ? "Login via Email" : "Daftar via Email"}
-                  </Text>
-                  <View style={styles.methodEndSpacer} />
-                </Pressable>
-              </View>
-
-              {/* Footer Ringkas */}
-              <View style={styles.chooseFooter}>
-                {mode === "masuk" ? (
-                  <Pressable onPress={() => switchMode("lupa")} hitSlop={8}>
-                    <Text
-                      allowFontScaling={false}
-                      style={[styles.inlineLink, { color: colors.mutedForeground }]}
+                    <Pressable
+                      onPress={() => {
+                        setOtpChallenge(null);
+                        setOtpCode("");
+                        setOtpError("");
+                      }}
+                      hitSlop={8}
                     >
-                      Lupa kata sandi?
+                      <Text
+                        selectable={false}
+                        style={[styles.otpChangeLink, { color: colors.mutedForeground }]}
+                      >
+                        Ubah tujuan
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : resetSent ? (
+              /* ======================== TAUTAN RESET TERKIRIM ======================== */
+              <View style={styles.formRoot}>
+                <View style={styles.chooseHero}>
+                  <MailCheck size={48} color={colors.brandInk} strokeWidth={1.9} />
+                  <Text selectable={false} style={[styles.chooseTitle, { color: colors.foreground }]}>
+                    Periksa email Anda
+                  </Text>
+                  <Text
+                    selectable={false}
+                    style={[styles.chooseSub, { color: colors.mutedForeground }]}
+                  >
+                    Tautan pemulihan kata sandi telah dikirim ke{" "}
+                    <Text style={{ color: colors.foreground, fontFamily: FONTS.bodySemi }}>
+                      {email.trim()}
+                    </Text>
+                    .
+                  </Text>
+                </View>
+
+                <View style={styles.formBottom}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => switchMode("masuk", false)}
+                    style={({ pressed }) => [
+                      styles.pillPrimary,
+                      { backgroundColor: primaryPillBg, opacity: pressed ? 0.88 : 1 },
+                    ]}
+                  >
+                    <Text
+                      selectable={false}
+                      style={[styles.pillPrimaryText, { color: primaryPillFg }]}
+                    >
+                      Kembali ke Masuk
                     </Text>
                   </Pressable>
-                ) : null}
-
-                <Pressable
-                  onPress={() => switchMode(mode === "masuk" ? "daftar" : "masuk")}
-                  hitSlop={8}
-                >
-                  <Text style={[styles.switchText, { color: colors.mutedForeground }]}>
-                    {mode === "masuk" ? "Belum punya akun? " : "Sudah punya akun? "}
-                    <Text style={{ color: colors.foreground, fontFamily: FONTS.bodySemi }}>
-                      {mode === "masuk" ? "Daftar" : "Masuk"}
-                    </Text>
-                  </Text>
-                </Pressable>
-
-                <View style={styles.trustFootnote}>
-                  <ShieldCheck size={13.5} color={colors.mutedForeground} />
-                  <Text style={[styles.trustFootText, { color: colors.mutedForeground }]}>
-                    Verifikasi aman dengan OTP EbryStore
-                  </Text>
                 </View>
               </View>
-            </View>
-          ) : (
-            /* ======================== LANGKAH 2: FORM TERFOKUS (WA / EMAIL / LUPA SANDI) ======================== */
-            <View style={styles.formWrap}>
-              <View style={styles.heroBlock}>
-                {mode !== "lupa" ? (
-                  <View style={styles.channelBadgeRow}>
-                    <View
-                      style={[
-                        styles.channelStatusChip,
-                        {
-                          backgroundColor:
-                            authChannel === "whatsapp" ? colors.successSoft : colors.infoSoft,
-                        },
-                      ]}
-                    >
-                      {authChannel === "whatsapp" ? (
-                        <MessageCircle size={13} color={colors.success} />
-                      ) : (
-                        <Mail size={13} color={colors.info} />
-                      )}
-                      <Text
-                        allowFontScaling={false}
-                        style={[
-                          styles.channelStatusText,
-                          { color: authChannel === "whatsapp" ? colors.success : colors.info },
-                        ]}
-                      >
-                        {authChannel === "whatsapp" ? "WhatsApp" : "Email"}
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
+            ) : (
+              /* ======================== FORM WHATSAPP / EMAIL / DAFTAR / LUPA SANDI ======================== */
+              <View style={styles.formRoot}>
+                <View style={styles.formHeroCentered}>
+                  {mode === "lupa" ? (
+                    <KeyRound size={40} color={colors.brandInk} strokeWidth={1.9} />
+                  ) : authChannel === "whatsapp" ? (
+                    <MessageCircle size={40} color={colors.brandInk} strokeWidth={1.9} />
+                  ) : (
+                    <Mail size={40} color={colors.brandInk} strokeWidth={1.9} />
+                  )}
 
-                <Text style={[styles.heading, { color: colors.foreground }]}>
-                  {mode === "lupa"
-                    ? "Atur ulang kata sandi"
-                    : mode === "masuk"
-                      ? authChannel === "whatsapp"
-                        ? "Login via WhatsApp"
-                        : "Login via Email"
-                      : authChannel === "whatsapp"
-                        ? "Daftar via WhatsApp"
-                        : "Daftar via Email"}
-                </Text>
+                  <Text selectable={false} style={[styles.formTitle, { color: colors.foreground }]}>
+                    {mode === "lupa"
+                      ? "Atur ulang kata sandi"
+                      : mode === "masuk"
+                        ? authChannel === "whatsapp"
+                          ? "Masuk dengan WhatsApp"
+                          : "Masuk dengan Email"
+                        : authChannel === "whatsapp"
+                          ? "Daftar dengan WhatsApp"
+                          : "Daftar dengan Email"}
+                  </Text>
 
-                <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-                  {mode === "lupa"
-                    ? "Masukkan email terdaftar untuk menerima tautan pemulihan kata sandi."
-                    : mode === "masuk"
-                      ? authChannel === "whatsapp"
-                        ? "Masukkan nomor WhatsApp dan kata sandi akun Teras Sosial Anda."
-                        : "Masukkan alamat email dan kata sandi akun Teras Sosial Anda."
-                      : authChannel === "whatsapp"
-                        ? "Kami akan mengirim 6 digit OTP EbryStore ke nomor WhatsApp Anda."
-                        : "Kami akan mengirim 6 digit OTP EbryStore ke alamat email Anda."}
-                </Text>
-              </View>
-
-              {/* Field Nama Lengkap (Daftar) */}
-              {mode === "daftar" ? (
-                <View style={styles.field}>
-                  <Text style={[styles.label, { color: colors.foreground }]}>Nama lengkap</Text>
-                  <View style={inputBoxStyle("name", Boolean(errors.name))}>
-                    <UserRound size={17} color={colors.mutedForeground} />
-                    <TextInput
-                      value={fullName}
-                      onChangeText={(v) => {
-                        setFullName(v);
-                        if (errors.name) setErrors((e) => ({ ...e, name: "" }));
-                      }}
-                      onFocus={() => setFocusedField("name")}
-                      onBlur={() => setFocusedField((prev) => (prev === "name" ? null : prev))}
-                      returnKeyType="next"
-                      onSubmitEditing={() =>
-                        authChannel === "email"
-                          ? emailInputRef.current?.focus()
-                          : phoneInputRef.current?.focus()
-                      }
-                      placeholder="Masukkan nama Anda"
-                      placeholderTextColor={colors.mutedForeground}
-                      style={[styles.inputInner, { color: colors.foreground }]}
-                    />
-                  </View>
-                  {errors.name ? (
-                    <Text style={[styles.errText, { color: colors.destructive }]}>
-                      {errors.name}
-                    </Text>
-                  ) : null}
+                  <Text
+                    selectable={false}
+                    style={[styles.formSub, { color: colors.mutedForeground }]}
+                  >
+                    {mode === "lupa"
+                      ? "Masukkan email terdaftar untuk menerima tautan pemulihan."
+                      : mode === "masuk"
+                        ? authChannel === "whatsapp"
+                          ? "Masukkan nomor WhatsApp aktif dan kata sandi akun Anda."
+                          : "Masukkan alamat email dan kata sandi akun Anda."
+                        : authChannel === "whatsapp"
+                          ? "Kami akan mengirim 6 digit kode OTP ke WhatsApp Anda."
+                          : "Kami akan mengirim 6 digit kode OTP ke alamat email Anda."}
+                  </Text>
                 </View>
-              ) : null}
 
-              {/* Field Email atau WhatsApp */}
-              {mode === "lupa" || authChannel === "email" ? (
-                <View style={styles.field}>
-                  <Text style={[styles.label, { color: colors.foreground }]}>Alamat email</Text>
-                  <View style={inputBoxStyle("email", Boolean(errors.email))}>
-                    <Mail size={17} color={colors.mutedForeground} />
-                    <TextInput
-                      ref={emailInputRef}
-                      value={email}
-                      onChangeText={(v) => {
-                        setEmail(v);
-                        if (errors.email) setErrors((e) => ({ ...e, email: "" }));
-                      }}
-                      onFocus={() => setFocusedField("email")}
-                      onBlur={() => setFocusedField((prev) => (prev === "email" ? null : prev))}
-                      autoCapitalize="none"
-                      keyboardType="email-address"
-                      autoComplete="email"
-                      returnKeyType={mode === "lupa" ? "done" : "next"}
-                      onSubmitEditing={() =>
-                        mode === "lupa" ? void handleSubmit() : passwordInputRef.current?.focus()
-                      }
-                      placeholder="nama@email.com"
-                      placeholderTextColor={colors.mutedForeground}
-                      style={[styles.inputInner, { color: colors.foreground }]}
-                    />
-                    {email.length > 0 ? (
-                      <Pressable
-                        accessibilityLabel="Hapus email"
-                        onPress={() => setEmail("")}
-                        hitSlop={8}
-                      >
-                        <X size={16} color={colors.mutedForeground} />
-                      </Pressable>
-                    ) : null}
-                  </View>
-                  {errors.email ? (
-                    <Text style={[styles.errText, { color: colors.destructive }]}>
-                      {errors.email}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : (
-                <>
-                  <View style={styles.field}>
-                    <Text style={[styles.label, { color: colors.foreground }]}>
-                      Nomor WhatsApp
-                    </Text>
-                    <View
-                      style={[
-                        styles.phoneShell,
-                        {
-                          backgroundColor:
-                            focusedField === "phone" ? colors.card : colors.surface,
-                          borderColor: errors.phone
-                            ? colors.destructive
-                            : focusedField === "phone"
-                              ? colors.foreground
-                              : colors.border,
-                          borderWidth: focusedField === "phone" || errors.phone ? 1.5 : 1,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.phonePrefix, { borderRightColor: colors.border }]}>
-                        <Text
-                          allowFontScaling={false}
-                          style={[styles.phonePrefixText, { color: colors.foreground }]}
-                        >
-                          +62
-                        </Text>
-                      </View>
-                      <TextInput
-                        ref={phoneInputRef}
-                        value={phone}
-                        onChangeText={(v) => {
-                          setPhone(v);
-                          if (errors.phone) setErrors((e) => ({ ...e, phone: "" }));
-                        }}
-                        onFocus={() => setFocusedField("phone")}
-                        onBlur={() => setFocusedField((prev) => (prev === "phone" ? null : prev))}
-                        keyboardType="phone-pad"
-                        autoComplete="tel"
-                        returnKeyType="next"
-                        onSubmitEditing={() => passwordInputRef.current?.focus()}
-                        placeholder="0812-3456-7890"
-                        placeholderTextColor={colors.mutedForeground}
-                        style={[styles.phoneInput, { color: colors.foreground }]}
-                      />
-                    </View>
-                    {errors.phone ? (
-                      <Text style={[styles.errText, { color: colors.destructive }]}>
-                        {errors.phone}
-                      </Text>
-                    ) : null}
-                  </View>
-
+                <View style={styles.fieldsStack}>
+                  {/* Nama Lengkap (khusus Daftar) */}
                   {mode === "daftar" ? (
-                    !showRecoveryField ? (
-                      <Pressable
-                        onPress={() => setShowRecoveryField(true)}
-                        style={styles.optionalToggle}
-                      >
-                        <Plus size={14} color={colors.mutedForeground} />
-                        <Text style={[styles.optionalToggleText, { color: colors.mutedForeground }]}>
-                          Tambah email pemulihan (opsional)
+                    <View style={styles.field}>
+                      <Text selectable={false} style={[styles.label, { color: colors.foreground }]}>
+                        Nama lengkap
+                      </Text>
+                      <View style={inputShellStyle("name", Boolean(errors.name))}>
+                        <TextInput
+                          key="auth-fullname"
+                          value={fullName}
+                          onChangeText={(v) => {
+                            setFullName(v);
+                            if (errors.name) setErrors((e) => ({ ...e, name: "" }));
+                          }}
+                          onFocus={() => setFocusedField("name")}
+                          onBlur={() => setFocusedField((prev) => (prev === "name" ? null : prev))}
+                          autoComplete="name"
+                          textContentType="name"
+                          returnKeyType="next"
+                          onSubmitEditing={() =>
+                            authChannel === "email"
+                              ? emailInputRef.current?.focus()
+                              : phoneInputRef.current?.focus()
+                          }
+                          placeholder="Nama tampilan Anda"
+                          placeholderTextColor={colors.mutedForeground}
+                          style={[styles.inputInner, { color: colors.foreground }]}
+                        />
+                      </View>
+                      {errors.name ? (
+                        <Text style={[styles.errText, { color: colors.destructive }]}>
+                          {errors.name}
                         </Text>
-                      </Pressable>
-                    ) : (
-                      <View style={styles.field}>
-                        <View style={styles.labelRow}>
-                          <Text style={[styles.label, { color: colors.foreground }]}>
-                            Email pemulihan
-                          </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {/* Email atau WhatsApp */}
+                  {mode === "lupa" || authChannel === "email" ? (
+                    <View style={styles.field}>
+                      <Text selectable={false} style={[styles.label, { color: colors.foreground }]}>
+                        Alamat email
+                      </Text>
+                      <View style={inputShellStyle("email", Boolean(errors.email))}>
+                        <TextInput
+                          key="auth-email"
+                          ref={emailInputRef}
+                          value={email}
+                          onChangeText={(v) => {
+                            setEmail(v);
+                            if (errors.email) setErrors((e) => ({ ...e, email: "" }));
+                          }}
+                          onFocus={() => setFocusedField("email")}
+                          onBlur={() => setFocusedField((prev) => (prev === "email" ? null : prev))}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          keyboardType="email-address"
+                          inputMode="email"
+                          textContentType="emailAddress"
+                          autoComplete="email"
+                          returnKeyType={mode === "lupa" ? "done" : "next"}
+                          onSubmitEditing={() =>
+                            mode === "lupa" ? void handleSubmit() : passwordInputRef.current?.focus()
+                          }
+                          placeholder="nama@email.com"
+                          placeholderTextColor={colors.mutedForeground}
+                          style={[styles.inputInner, { color: colors.foreground }]}
+                        />
+                        {email.length > 0 ? (
                           <Pressable
-                            onPress={() => {
-                              setShowRecoveryField(false);
-                              setRecoveryEmail("");
-                              setErrors((e) => ({ ...e, recoveryEmail: "" }));
-                            }}
+                            accessibilityLabel="Hapus email"
+                            onPress={() => setEmail("")}
+                            hitSlop={8}
+                            style={styles.iconHit}
                           >
-                            <Text style={[styles.inlineLink, { color: colors.mutedForeground }]}>
-                              Sembunyikan
-                            </Text>
+                            <X size={16} color={colors.mutedForeground} />
                           </Pressable>
-                        </View>
-                        <View style={inputBoxStyle("recovery", Boolean(errors.recoveryEmail))}>
-                          <Mail size={17} color={colors.mutedForeground} />
+                        ) : null}
+                      </View>
+                      {errors.email ? (
+                        <Text style={[styles.errText, { color: colors.destructive }]}>
+                          {errors.email}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : (
+                    <>
+                      <View style={styles.field}>
+                        <Text
+                          selectable={false}
+                          style={[styles.label, { color: colors.foreground }]}
+                        >
+                          Nomor WhatsApp
+                        </Text>
+                        <View
+                          style={[
+                            styles.phoneShell,
+                            {
+                              backgroundColor: inputBg,
+                              borderColor: errors.phone
+                                ? colors.destructive
+                                : focusedField === "phone"
+                                  ? colors.foreground
+                                  : outlineBorder,
+                              borderWidth: focusedField === "phone" || errors.phone ? 1.5 : 1,
+                            },
+                          ]}
+                        >
+                          <View style={[styles.phonePrefix, { borderRightColor: outlineBorder }]}>
+                            <Text
+                              selectable={false}
+                              style={[
+                                styles.phonePrefixText,
+                                TYPOGRAPHY.tabular,
+                                { color: colors.foreground },
+                              ]}
+                            >
+                              +62
+                            </Text>
+                          </View>
                           <TextInput
-                            value={recoveryEmail}
+                            key="auth-phone"
+                            ref={phoneInputRef}
+                            value={phone}
                             onChangeText={(v) => {
-                              setRecoveryEmail(v);
-                              if (errors.recoveryEmail) {
-                                setErrors((e) => ({ ...e, recoveryEmail: "" }));
-                              }
+                              const cleaned = v.replace(/[^\d+\s-]/g, "");
+                              setPhone(cleaned);
+                              if (errors.phone) setErrors((e) => ({ ...e, phone: "" }));
                             }}
-                            onFocus={() => setFocusedField("recovery")}
+                            onFocus={() => setFocusedField("phone")}
                             onBlur={() =>
-                              setFocusedField((prev) => (prev === "recovery" ? null : prev))
+                              setFocusedField((prev) => (prev === "phone" ? null : prev))
                             }
-                            autoCapitalize="none"
-                            keyboardType="email-address"
-                            placeholder="nama@email.com"
+                            keyboardType="phone-pad"
+                            inputMode="tel"
+                            textContentType="telephoneNumber"
+                            autoComplete="tel-national"
+                            autoCorrect={false}
+                            returnKeyType="next"
+                            onSubmitEditing={() => passwordInputRef.current?.focus()}
+                            placeholder="812 3456 7890"
                             placeholderTextColor={colors.mutedForeground}
-                            style={[styles.inputInner, { color: colors.foreground }]}
+                            style={[
+                              styles.phoneInput,
+                              TYPOGRAPHY.tabular,
+                              { color: colors.foreground },
+                            ]}
                           />
+                          {phone.length > 0 ? (
+                            <Pressable
+                              accessibilityLabel="Hapus nomor"
+                              onPress={() => setPhone("")}
+                              hitSlop={8}
+                              style={styles.iconHit}
+                            >
+                              <X size={16} color={colors.mutedForeground} />
+                            </Pressable>
+                          ) : null}
                         </View>
-                        {errors.recoveryEmail ? (
+                        {errors.phone ? (
                           <Text style={[styles.errText, { color: colors.destructive }]}>
-                            {errors.recoveryEmail}
+                            {errors.phone}
                           </Text>
                         ) : null}
                       </View>
-                    )
-                  ) : null}
-                </>
-              )}
 
-              {/* Field Kata Sandi */}
-              {mode !== "lupa" ? (
-                <View style={styles.field}>
-                  <View style={styles.labelRow}>
-                    <Text style={[styles.label, { color: colors.foreground }]}>Kata sandi</Text>
-                    {mode === "masuk" ? (
-                      <Pressable onPress={() => switchMode("lupa")} hitSlop={8}>
-                        <Text style={[styles.inlineLink, { color: colors.foreground }]}>
-                          Lupa sandi?
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                  <View style={inputBoxStyle("password", Boolean(errors.password))}>
-                    <Lock size={17} color={colors.mutedForeground} />
-                    <TextInput
-                      ref={passwordInputRef}
-                      value={password}
-                      onChangeText={(v) => {
-                        setPassword(v);
-                        if (errors.password) setErrors((e) => ({ ...e, password: "" }));
-                      }}
-                      onFocus={() => setFocusedField("password")}
-                      onBlur={() =>
-                        setFocusedField((prev) => (prev === "password" ? null : prev))
-                      }
-                      secureTextEntry={!showPassword}
-                      returnKeyType="done"
-                      onSubmitEditing={() => {
-                        if (mode === "masuk") void handleSubmit();
-                      }}
-                      placeholder="Minimal 8 karakter"
-                      placeholderTextColor={colors.mutedForeground}
-                      style={[styles.inputInner, { color: colors.foreground }]}
-                    />
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
-                      onPress={() => setShowPassword((v) => !v)}
-                      hitSlop={8}
-                      style={styles.eyeHit}
-                    >
-                      {showPassword ? (
-                        <EyeOff size={18} color={colors.mutedForeground} />
-                      ) : (
-                        <Eye size={18} color={colors.mutedForeground} />
-                      )}
-                    </Pressable>
-                  </View>
-                  {errors.password ? (
-                    <Text style={[styles.errText, { color: colors.destructive }]}>
-                      {errors.password}
-                    </Text>
-                  ) : null}
+                      {mode === "daftar" ? (
+                        !showRecoveryField ? (
+                          <Pressable
+                            onPress={() => setShowRecoveryField(true)}
+                            hitSlop={6}
+                            style={styles.optionalToggle}
+                          >
+                            <Plus size={14} color={colors.brandInk} />
+                            <Text
+                              selectable={false}
+                              style={[styles.optionalToggleText, { color: colors.brandInk }]}
+                            >
+                              Tambah email pemulihan (opsional)
+                            </Text>
+                          </Pressable>
+                        ) : (
+                          <View style={styles.field}>
+                            <View style={styles.labelRow}>
+                              <Text
+                                selectable={false}
+                                style={[styles.label, { color: colors.foreground }]}
+                              >
+                                Email pemulihan
+                              </Text>
+                              <Pressable
+                                hitSlop={8}
+                                onPress={() => {
+                                  setShowRecoveryField(false);
+                                  setRecoveryEmail("");
+                                  setErrors((e) => ({ ...e, recoveryEmail: "" }));
+                                }}
+                              >
+                                <Text
+                                  selectable={false}
+                                  style={[styles.inlineAction, { color: colors.mutedForeground }]}
+                                >
+                                  Hapus
+                                </Text>
+                              </Pressable>
+                            </View>
+                            <View style={inputShellStyle("recovery", Boolean(errors.recoveryEmail))}>
+                              <TextInput
+                                key="auth-recovery-email"
+                                value={recoveryEmail}
+                                onChangeText={(v) => {
+                                  setRecoveryEmail(v);
+                                  if (errors.recoveryEmail) {
+                                    setErrors((e) => ({ ...e, recoveryEmail: "" }));
+                                  }
+                                }}
+                                onFocus={() => setFocusedField("recovery")}
+                                onBlur={() =>
+                                  setFocusedField((prev) => (prev === "recovery" ? null : prev))
+                                }
+                                autoCapitalize="none"
+                                keyboardType="email-address"
+                                inputMode="email"
+                                autoComplete="email"
+                                placeholder="nama@email.com"
+                                placeholderTextColor={colors.mutedForeground}
+                                style={[styles.inputInner, { color: colors.foreground }]}
+                              />
+                            </View>
+                            {errors.recoveryEmail ? (
+                              <Text style={[styles.errText, { color: colors.destructive }]}>
+                                {errors.recoveryEmail}
+                              </Text>
+                            ) : null}
+                          </View>
+                        )
+                      ) : null}
+                    </>
+                  )}
 
-                  {mode === "daftar" && password.length > 0 ? (
-                    <View style={styles.strengthBox}>
-                      <View style={styles.strengthBars}>
-                        {[1, 2, 3, 4].map((n) => (
-                          <View
-                            key={n}
-                            style={[
-                              styles.strengthBar,
-                              {
-                                backgroundColor:
-                                  strength.score >= n
-                                    ? strength.score >= 3
-                                      ? colors.success
-                                      : colors.warning
-                                    : colors.border,
-                              },
-                            ]}
-                          />
-                        ))}
-                      </View>
-                      <Text style={[styles.strengthMeta, { color: colors.mutedForeground }]}>
+                  {/* Kata Sandi */}
+                  {mode !== "lupa" ? (
+                    <View style={styles.field}>
+                      <View style={styles.labelRow}>
                         <Text
-                          style={{
-                            fontFamily: FONTS.bodySemi,
-                            color: strength.score >= 3 ? colors.success : colors.foreground,
-                          }}
+                          selectable={false}
+                          style={[styles.label, { color: colors.foreground }]}
                         >
-                          {strength.label}
-                        </Text>{" "}
-                        · {strength.hint}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
+                          Kata sandi
+                        </Text>
+                        {mode === "masuk" ? (
+                          <Pressable onPress={() => switchMode("lupa")} hitSlop={8}>
+                            <Text
+                              selectable={false}
+                              style={[styles.inlineAction, { color: colors.brandInk }]}
+                            >
+                              Lupa sandi?
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                      <View style={inputShellStyle("password", Boolean(errors.password))}>
+                        <TextInput
+                          key={`auth-pw-${mode}`}
+                          ref={passwordInputRef}
+                          value={password}
+                          onChangeText={(v) => {
+                            setPassword(v);
+                            if (errors.password) setErrors((e) => ({ ...e, password: "" }));
+                          }}
+                          onFocus={() => setFocusedField("password")}
+                          onBlur={() =>
+                            setFocusedField((prev) => (prev === "password" ? null : prev))
+                          }
+                          secureTextEntry={!showPassword}
+                          textContentType={mode === "daftar" ? "newPassword" : "password"}
+                          autoComplete={mode === "daftar" ? "new-password" : "current-password"}
+                          returnKeyType="done"
+                          onSubmitEditing={() => {
+                            if (mode === "masuk") void handleSubmit();
+                          }}
+                          placeholder="Minimal 8 karakter"
+                          placeholderTextColor={colors.mutedForeground}
+                          style={[styles.inputInner, { color: colors.foreground }]}
+                        />
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"
+                          }
+                          onPress={() => setShowPassword((v) => !v)}
+                          hitSlop={8}
+                          style={styles.iconHit}
+                        >
+                          {showPassword ? (
+                            <EyeOff size={18} color={colors.mutedForeground} />
+                          ) : (
+                            <Eye size={18} color={colors.mutedForeground} />
+                          )}
+                        </Pressable>
+                      </View>
+                      {errors.password ? (
+                        <Text style={[styles.errText, { color: colors.destructive }]}>
+                          {errors.password}
+                        </Text>
+                      ) : null}
 
-              {/* Checkbox Persetujuan (Daftar) */}
-              {mode === "daftar" ? (
-                <View style={styles.field}>
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: termsAccepted }}
-                    onPress={() => {
-                      setTermsAccepted((v) => !v);
-                      if (errors.terms) setErrors((e) => ({ ...e, terms: "" }));
-                    }}
-                    style={styles.termsRow}
-                  >
-                    <View
-                      style={[
-                        styles.checkbox,
-                        {
-                          borderColor: termsAccepted
-                            ? colors.primary
-                            : errors.terms
-                              ? colors.destructive
-                              : colors.border,
-                          backgroundColor: termsAccepted ? colors.primary : colors.surface,
-                        },
-                      ]}
-                    >
-                      {termsAccepted ? (
-                        <Check size={13} color={colors.primaryForeground} strokeWidth={3} />
+                      {mode === "daftar" && password.length > 0 ? (
+                        <View style={styles.strengthBox}>
+                          <View style={styles.strengthBars}>
+                            {[1, 2, 3, 4].map((n) => (
+                              <View
+                                key={n}
+                                style={[
+                                  styles.strengthBar,
+                                  {
+                                    backgroundColor:
+                                      strength.score >= n
+                                        ? strength.score >= 3
+                                          ? colors.brandInk
+                                          : colors.warning
+                                        : colors.border,
+                                  },
+                                ]}
+                              />
+                            ))}
+                          </View>
+                          <Text style={[styles.strengthMeta, { color: colors.mutedForeground }]}>
+                            <Text
+                              style={{
+                                fontFamily: FONTS.bodySemi,
+                                color: strength.score >= 3 ? colors.brandInk : colors.foreground,
+                              }}
+                            >
+                              {strength.label}
+                            </Text>{" "}
+                            · {strength.hint}
+                          </Text>
+                        </View>
                       ) : null}
                     </View>
-                    <Text style={[styles.termsText, { color: colors.mutedForeground }]}>
-                      Saya menyetujui{" "}
-                      <Text style={{ color: colors.foreground, fontFamily: FONTS.bodyMedium }}>
-                        Syarat & Ketentuan
-                      </Text>{" "}
-                      serta{" "}
-                      <Text style={{ color: colors.foreground, fontFamily: FONTS.bodyMedium }}>
-                        Kebijakan Privasi
-                      </Text>{" "}
-                      Teras Sosial.
-                    </Text>
-                  </Pressable>
-                  {errors.terms ? (
-                    <Text style={[styles.errText, { color: colors.destructive }]}>
-                      {errors.terms}
-                    </Text>
+                  ) : null}
+
+                  {/* Persetujuan Syarat (Daftar) */}
+                  {mode === "daftar" ? (
+                    <View style={styles.field}>
+                      <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: termsAccepted }}
+                        onPress={() => {
+                          hapticTick();
+                          setTermsAccepted((v) => !v);
+                          if (errors.terms) setErrors((e) => ({ ...e, terms: "" }));
+                        }}
+                        style={styles.termsRow}
+                      >
+                        <View
+                          style={[
+                            styles.checkbox,
+                            {
+                              borderColor: termsAccepted
+                                ? colors.brandInk
+                                : errors.terms
+                                  ? colors.destructive
+                                  : colors.borderStrong,
+                              backgroundColor: termsAccepted ? colors.brandInk : "transparent",
+                            },
+                          ]}
+                        >
+                          {termsAccepted ? (
+                            <Check size={12.5} color="#FFFFFF" strokeWidth={3} />
+                          ) : null}
+                        </View>
+                        <Text style={[styles.termsText, { color: colors.mutedForeground }]}>
+                          Saya menyetujui{" "}
+                          <Text
+                            onPress={() => router.push("/help" as never)}
+                            style={{ color: colors.brandInk, fontFamily: FONTS.bodyMedium }}
+                          >
+                            Syarat Layanan
+                          </Text>{" "}
+                          dan{" "}
+                          <Text
+                            onPress={() => router.push("/help" as never)}
+                            style={{ color: colors.brandInk, fontFamily: FONTS.bodyMedium }}
+                          >
+                            Kebijakan Privasi
+                          </Text>
+                          .
+                        </Text>
+                      </Pressable>
+                      {errors.terms ? (
+                        <Text style={[styles.errText, { color: colors.destructive }]}>
+                          {errors.terms}
+                        </Text>
+                      ) : null}
+                    </View>
                   ) : null}
                 </View>
-              ) : null}
 
-              {/* Tombol Aksi Utama */}
-              <Button
-                label={
-                  mode === "masuk"
-                    ? "Masuk"
-                    : mode === "daftar"
-                      ? authChannel === "whatsapp"
-                        ? "Kirim OTP WhatsApp"
-                        : "Kirim OTP Email"
-                      : "Kirim tautan reset"
-                }
-                trailingIcon={<ArrowRight size={16} color={colors.primaryForeground} />}
-                loading={busy}
-                disabled={googleBusy}
-                onPress={() => void handleSubmit()}
-                style={styles.primaryCta}
-              />
-
-              {/* Footer Ganti Metode */}
-              {mode !== "lupa" ? (
-                <View style={styles.switchFooter}>
-                  <Pressable onPress={handleBackPress} hitSlop={8}>
-                    <Text
-                      allowFontScaling={false}
-                      style={[styles.switchText, { color: colors.mutedForeground }]}
-                    >
-                      Pilih metode lain
-                    </Text>
+                {/* Tombol Utama Pil Hitam Terjangkar di Bawah + Ganti Mode Halus */}
+                <View style={styles.formBottom}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy || googleBusy}
+                    onPress={() => void handleSubmit()}
+                    style={({ pressed }) => [
+                      styles.pillPrimary,
+                      {
+                        backgroundColor: primaryPillBg,
+                        opacity: busy || googleBusy ? 0.6 : pressed ? 0.88 : 1,
+                        transform: [{ scale: pressed ? 0.988 : 1 }],
+                      },
+                    ]}
+                  >
+                    {busy ? (
+                      <ActivityIndicator size="small" color={primaryPillFg} />
+                    ) : (
+                      <Text
+                        selectable={false}
+                        style={[styles.pillPrimaryText, { color: primaryPillFg }]}
+                      >
+                        {mode === "masuk"
+                          ? "Masuk"
+                          : mode === "daftar"
+                            ? authChannel === "whatsapp"
+                              ? "Kirim OTP WhatsApp"
+                              : "Kirim OTP Email"
+                            : "Kirim Tautan Pemulihan"}
+                      </Text>
+                    )}
                   </Pressable>
+
+                  {mode === "lupa" ? (
+                    <Pressable
+                      onPress={() => switchMode("masuk", true)}
+                      hitSlop={10}
+                      style={styles.modeToggleWrap}
+                    >
+                      <Text
+                        selectable={false}
+                        style={[styles.modeToggleText, { color: colors.mutedForeground }]}
+                      >
+                        Kembali ke{" "}
+                        <Text style={{ color: colors.brandInk, fontFamily: FONTS.bodySemi }}>
+                          Masuk
+                        </Text>
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={() => switchMode(mode === "masuk" ? "daftar" : "masuk", true)}
+                      hitSlop={10}
+                      style={styles.modeToggleWrap}
+                    >
+                      <Text
+                        selectable={false}
+                        style={[styles.modeToggleText, { color: colors.mutedForeground }]}
+                      >
+                        {mode === "masuk" ? "Belum punya akun? " : "Sudah punya akun? "}
+                        <Text style={{ color: colors.brandInk, fontFamily: FONTS.bodySemi }}>
+                          {mode === "masuk" ? "Daftar" : "Masuk"}
+                        </Text>
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
-              ) : null}
-            </View>
-          )}
-        </ScrollView>
+              </View>
+            )}
+          </ScrollView>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -1362,146 +1400,149 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 6,
-    minHeight: 54,
-  },
-  circleAction: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  homePill: {
-    minHeight: 36,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  homePillText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 13,
-    includeFontPadding: false,
-  },
-  scroll: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 40,
-  },
-  scrollChoose: {
-    flexGrow: 1,
-    justifyContent: "center",
-    paddingTop: 12,
-    paddingBottom: 48,
-  },
-  chooseWrap: {
-    gap: 22,
-  },
-  brandHero: {
-    alignItems: "center",
-    gap: 14,
-  },
-  chooseHeading: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 25,
-    letterSpacing: -0.6,
-    lineHeight: 31,
-    textAlign: "center",
-  },
-  segmentWrap: {
-    flexDirection: "row",
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 4,
-    gap: 4,
-  },
-  segmentBtn: {
+  safe: {
     flex: 1,
-    minHeight: 42,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "transparent",
   },
-  segmentBtnActive: {
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  segmentText: {
-    fontSize: 14,
-    includeFontPadding: false,
-  },
-  methodStack: {
-    gap: 12,
-  },
-  methodBtn: {
-    minHeight: 54,
-    borderRadius: 14,
-    borderWidth: 1,
+  topBar: {
+    height: 52,
     paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  methodIconSlot: {
-    width: 24,
-    height: 24,
+  backBareBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "flex-start",
+    justifyContent: "center",
+  },
+  skipBtn: {
+    minHeight: 40,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  skipText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 14,
+  },
+  topCenterBrand: {
+    position: "absolute",
+    left: 0,
+    right: 0,
     alignItems: "center",
     justifyContent: "center",
   },
-  methodBtnLabel: {
-    flex: 1,
-    textAlign: "center",
-    fontFamily: FONTS.bodySemi,
-    fontSize: 15,
-    letterSpacing: -0.1,
-    includeFontPadding: false,
-  },
-  methodEndSpacer: {
-    width: 24,
-  },
-  chooseFooter: {
+  embeddedBrandBar: {
+    height: 48,
     alignItems: "center",
-    gap: 14,
-    paddingTop: 6,
+    justifyContent: "center",
   },
-  formWrap: {
-    gap: 16,
+  /* Chooser screen: exact minimal vertical split matching reference */
+  chooseRoot: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+    justifyContent: "space-between",
   },
-  heroBlock: {
-    gap: 8,
+  chooseHero: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingBottom: 24,
   },
-  channelBadgeRow: {
+  chooseTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.45,
+    textAlign: "center",
+    marginTop: 22,
+  },
+  chooseSub: {
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    lineHeight: 20,
+    textAlign: "center",
+    marginTop: 8,
+    maxWidth: 274,
+  },
+  chooseBottom: {
+    gap: 12,
+    paddingBottom: 6,
+  },
+  pillPrimary: {
+    height: 54,
+    borderRadius: RADIUS.full,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
   },
-  heading: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 25,
-    letterSpacing: -0.6,
-    lineHeight: 31,
+  pillPrimaryText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 14.5,
+    letterSpacing: -0.1,
   },
-  subtitle: {
+  pillOutline: {
+    height: 54,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  pillOutlineText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 14.5,
+    letterSpacing: -0.1,
+  },
+  legalFoot: {
     fontFamily: FONTS.body,
-    fontSize: 14,
-    lineHeight: 20.5,
+    fontSize: 11.5,
+    lineHeight: 17,
+    textAlign: "center",
+    marginTop: 10,
+    paddingHorizontal: 14,
+  },
+  /* Form screens (WhatsApp / Email / Daftar / Lupa / OTP) */
+  formScroll: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingBottom: 28,
+  },
+  formRoot: {
+    flex: 1,
+  },
+  formHeroCentered: {
+    alignItems: "center",
+    marginTop: 10,
+    marginBottom: 28,
+  },
+  formTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.45,
+    textAlign: "center",
+    marginTop: 16,
+  },
+  formSub: {
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    lineHeight: 20,
+    textAlign: "center",
+    marginTop: 8,
+    maxWidth: 286,
+  },
+  fieldsStack: {
+    gap: 16,
+    marginBottom: 24,
   },
   field: {
-    gap: 6,
+    gap: 7,
   },
   labelRow: {
     flexDirection: "row",
@@ -1509,96 +1550,111 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   label: {
-    fontFamily: FONTS.bodySemi,
+    fontFamily: FONTS.bodyMedium,
     fontSize: 13,
   },
-  inlineLink: {
+  inlineAction: {
     fontFamily: FONTS.bodySemi,
-    fontSize: 13,
+    fontSize: 12.5,
   },
   inputShell: {
-    minHeight: 50,
-    borderRadius: 13,
-    paddingHorizontal: 14,
+    height: 54,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
+    overflow: "hidden",
   },
   inputInner: {
     flex: 1,
+    height: "100%",
     fontFamily: FONTS.body,
     fontSize: 15,
-    paddingVertical: 12,
+    backgroundColor: "transparent",
   },
   phoneShell: {
-    minHeight: 50,
-    borderRadius: 13,
+    height: 54,
+    borderRadius: RADIUS.full,
     flexDirection: "row",
     alignItems: "center",
     overflow: "hidden",
+    paddingRight: 12,
   },
   phonePrefix: {
-    paddingHorizontal: 14,
-    height: 50,
+    height: "100%",
+    paddingLeft: 18,
+    paddingRight: 14,
     borderRightWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
   phonePrefixText: {
     fontFamily: FONTS.bodySemi,
-    fontSize: 14.5,
+    fontSize: 15,
   },
   phoneInput: {
     flex: 1,
+    height: "100%",
+    paddingHorizontal: 14,
     fontFamily: FONTS.body,
     fontSize: 15,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    backgroundColor: "transparent",
   },
-  eyeHit: {
+  iconHit: {
     width: 34,
     height: 34,
     alignItems: "center",
     justifyContent: "center",
+  },
+  errText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12,
+    lineHeight: 17,
+    paddingLeft: 6,
+  },
+  errBanner: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 13,
+    textAlign: "center",
+    marginBottom: 16,
   },
   optionalToggle: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     alignSelf: "flex-start",
-    paddingVertical: 2,
+    paddingLeft: 4,
   },
   optionalToggleText: {
     fontFamily: FONTS.bodyMedium,
     fontSize: 13,
   },
-  errText: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12,
-    lineHeight: 17,
-  },
   strengthBox: {
     gap: 6,
-    marginTop: 2,
+    marginTop: 4,
+    paddingHorizontal: 4,
   },
   strengthBars: {
     flexDirection: "row",
-    gap: 5,
+    gap: 6,
   },
   strengthBar: {
     flex: 1,
     height: 3.5,
-    borderRadius: RADIUS.full,
+    borderRadius: 2,
   },
   strengthMeta: {
     fontFamily: FONTS.body,
     fontSize: 12,
+    lineHeight: 17,
   },
   termsRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
-    paddingVertical: 2,
+    paddingTop: 2,
+    paddingHorizontal: 4,
   },
   checkbox: {
     width: 20,
@@ -1613,161 +1669,70 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: FONTS.body,
     fontSize: 12.5,
-    lineHeight: 18,
+    lineHeight: 18.5,
   },
-  primaryCta: {
-    minHeight: 52,
-    borderRadius: 14,
-    marginTop: 4,
+  formBottom: {
+    marginTop: "auto",
+    paddingTop: 16,
+    gap: 14,
   },
-  switchFooter: {
+  modeToggleWrap: {
     alignItems: "center",
-    paddingTop: 6,
+    paddingVertical: 4,
   },
-  switchText: {
+  modeToggleText: {
     fontFamily: FONTS.body,
     fontSize: 13.5,
-  },
-  trustFootnote: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingTop: 2,
-  },
-  trustFootText: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-  },
-  otpContainer: {
-    gap: 18,
-    paddingTop: 4,
-  },
-  stepPillRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  stepChip: {
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-  },
-  stepChipText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
-    includeFontPadding: false,
-  },
-  channelStatusChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  channelStatusText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
-    includeFontPadding: false,
   },
   otpBoxesWrap: {
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 8,
+    marginBottom: 20,
     position: "relative",
-    marginTop: 4,
   },
   otpHiddenInput: {
     position: "absolute",
+    opacity: 0,
     width: "100%",
     height: "100%",
-    opacity: 0.01,
     zIndex: 2,
   },
   otpDigitBox: {
     flex: 1,
     height: 58,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
   otpDigitText: {
     fontFamily: FONTS.displayBold,
-    fontSize: 23,
+    fontSize: 22,
   },
   otpCursor: {
     width: 2,
-    height: 22,
+    height: 24,
     borderRadius: 1,
   },
-  otpErrorBox: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  otpErrorText: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  otpActionsRow: {
+  otpFooterRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
-  },
-  otpGhostBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 14,
-    minHeight: 38,
-  },
-  otpGhostText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
-    includeFontPadding: false,
-  },
-  otpTextLink: {
-    minHeight: 38,
-    justifyContent: "center",
     paddingHorizontal: 4,
   },
-  otpTextLinkLabel: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12.5,
-  },
-  securityBanner: {
+  otpResendBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    gap: 6,
+    paddingVertical: 6,
   },
-  securityBannerText: {
-    flex: 1,
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    lineHeight: 17,
+  otpResendText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13,
   },
-  resetDoneWrap: {
-    alignItems: "center",
-    gap: 14,
-    paddingTop: 36,
-  },
-  resetIconBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
+  otpChangeLink: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 13,
+    paddingVertical: 6,
   },
 });

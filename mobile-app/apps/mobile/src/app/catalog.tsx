@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -50,6 +50,7 @@ export default function PublicCatalogScreen() {
   const [discountOnly, setDiscountOnly] = useState(params.discount === "1");
   const [sort, setSort] = useState<SortKey>("newest");
   const [scrolled, setScrolled] = useState(false);
+  const scrolledRef = useRef(false);
 
   const homeMetaQ = useQuery({
     queryKey: ["catalog-home"],
@@ -203,9 +204,15 @@ export default function PublicCatalogScreen() {
           numColumns={2}
           estimatedItemSize={260}
           keyExtractor={(it: any) => it.id}
-          onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 6)}
-          scrollEventThrottle={16}
-          contentContainerStyle={{ paddingBottom: 24 }}
+          onScroll={(e) => {
+            const next = e.nativeEvent.contentOffset.y > 6;
+            if (next !== scrolledRef.current) {
+              scrolledRef.current = next;
+              setScrolled(next);
+            }
+          }}
+          scrollEventThrottle={32}
+          contentContainerStyle={{ paddingBottom: 108 }}
           refreshControl={
             <RefreshControl
               refreshing={productsQ.isRefetching || servicesQ.isRefetching}

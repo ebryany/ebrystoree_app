@@ -322,6 +322,7 @@ export interface TerasProfileDTO {
     displayName: string;
     handle: string | null;
     avatarUrl: string | null;
+    bannerUrl?: string | null;
     bio: string;
     isVerified: boolean;
     followersCount: number;
@@ -337,6 +338,95 @@ export interface TerasProfileDTO {
   bookmarks: TerasPostDTO[];
   products: ProductCardDTO[];
   services: ServiceCardDTO[];
+}
+
+export interface StoryAuthorDTO {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+  verificationTier: string | null;
+  isFollowedByMe: boolean;
+  isSelf: boolean;
+  storeId: string | null;
+  storeName: string | null;
+  storeSlug: string | null;
+}
+
+export interface StoryPollStateDTO {
+  question: string;
+  options: Array<{ label: string; votes: number }>;
+  totalVotes: number;
+  viewerVoteIndex: number | null;
+}
+
+export interface StoryItemDTO {
+  id: string;
+  authorId: string;
+  storyType: "image" | "video" | "text";
+  mediaUrl: string | null;
+  posterUrl: string | null;
+  mediaMime: string | null;
+  durationSec: number;
+  caption: string;
+  textStyle: {
+    preset: "ink_teal" | "obsidian" | "paper" | "amber_sand" | "slate";
+    font: "display" | "sans" | "mono";
+    align: "center" | "left";
+  } | null;
+  stickers: Array<
+    | { type: "poll"; question: string; options: string[] }
+    | { type: "voucher"; title: string; code: string; hint?: string }
+    | { type: "mention"; handle: string }
+    | { type: "link"; label: string; url: string }
+  >;
+  attachedProduct: ProductCardDTO | null;
+  attachedService: ServiceCardDTO | null;
+  audience: "public" | "followers" | "close_friends";
+  viewsCount: number;
+  reactionsCount: number;
+  repliesCount: number;
+  viewerSeen: boolean;
+  viewerReaction: "heart" | "fire" | "clap" | "bulb" | "wow" | "curious" | null;
+  pollState: StoryPollStateDTO | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface StoryGroupDTO {
+  author: StoryAuthorDTO;
+  stories: StoryItemDTO[];
+  totalCount: number;
+  unseenCount: number;
+  hasPromoHighlight: boolean;
+  isMuted: boolean;
+  latestAt: string;
+}
+
+export interface StoryFeedResponseDTO {
+  myGroup: StoryGroupDTO | null;
+  groups: StoryGroupDTO[];
+}
+
+export interface StoryViewerItemDTO {
+  viewer: StoryAuthorDTO;
+  viewedAt: string;
+  reaction: "heart" | "fire" | "clap" | "bulb" | "wow" | "curious" | null;
+}
+
+export interface StoryReplyItemDTO {
+  id: string;
+  storyId: string;
+  sender: StoryAuthorDTO;
+  body: string;
+  inquiryId: string | null;
+  createdAt: string;
+}
+
+export interface StoryViewersResponseDTO {
+  viewers: StoryViewerItemDTO[];
+  replies: StoryReplyItemDTO[];
 }
 
 export interface SellerOverviewDTO {

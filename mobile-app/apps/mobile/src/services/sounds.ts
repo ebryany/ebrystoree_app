@@ -31,10 +31,54 @@ const lastPlayedAt: Record<SoundEffect, number> = {
 
 const DEFAULT_VOLUMES: Record<SoundEffect, number> = {
   notification: 0.78,
-  success: 0.85,
+  success: 0.9,
   tick: 0.48,
   error: 0.62,
 };
+
+let sharedWebAudioCtx: any = null;
+
+function getOrCreateWebAudioContext(): any | null {
+  if (Platform.OS !== "web") return null;
+  try {
+    const g = globalThis as {
+      AudioContext?: new () => any;
+      webkitAudioContext?: new () => any;
+    };
+    const Ctor = g.AudioContext ?? g.webkitAudioContext;
+    if (!Ctor) return null;
+    if (!sharedWebAudioCtx || sharedWebAudioCtx.state === "closed") {
+      sharedWebAudioCtx = new Ctor();
+    }
+    return sharedWebAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Panggil tepat di dalam handler `onPress` tombol Bayar/Checkout agar browser
+ * mengizinkan pemutaran chime sukses setelah respons API selesai (anti blokir autoplay).
+ */
+export function unlockWebAudio(): void {
+  if (Platform.OS !== "web") return;
+  try {
+    const ctx = getOrCreateWebAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      void ctx.resume?.();
+    }
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.00001, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.01);
+  } catch {
+    // Non-fatal
+  }
+}
 
 function getNativeSound(): {
   preload?: () => void;
@@ -78,62 +122,63 @@ export async function setNotificationSoundEnabled(enabled: boolean): Promise<voi
     // Non-fatal
   }
   if (enabled) {
+    unlockWebAudio();
     playAppSound("notification", { force: true });
   }
 }
 
 function playWebChime(kind: SoundEffect): void {
   try {
-    const g = globalThis as {
-      AudioContext?: new () => any;
-      webkitAudioContext?: new () => any;
-    };
-    const Ctor = g.AudioContext ?? g.webkitAudioContext;
-    if (!Ctor) return;
-    const ctx = new Ctor();
+    const ctx = getOrCreateWebAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      void ctx.resume?.();
+    }
     const now = ctx.currentTime;
-    const notes: Array<{ f: number; t: number; d: number; v: number }> =
+    const notes: Array<{
+      f: number;
+      t: number;
+      d: number;
+      v: number;
+      type?: "sine" | "triangle";
+    }> =
       kind === "success"
         ? [
-            { f: 1046.5, t: 0, d: 0.16, v: 0.12 },
-            { f: 1318.5, t: 0.07, d: 0.18, v: 0.14 },
-            { f: 1567.98, t: 0.14, d: 0.24, v: 0.16 },
+            // Chime selebrasi harmonik ala Apple Pay / fintech premium (C6 -> E6 -> G6 -> C7 kristal)
+            { f: 1046.5, t: 0, d: 0.22, v: 0.13, type: "triangle" },
+            { f: 1318.51, t: 0.065, d: 0.24, v: 0.14, type: "sine" },
+            { f: 1567.98, t: 0.13, d: 0.28, v: 0.15, type: "triangle" },
+            { f: 2093.0, t: 0.195, d: 0.42, v: 0.14, type: "sine" },
+            { f: 1046.5, t: 0.195, d: 0.36, v: 0.06, type: "sine" },
           ]
         : kind === "tick"
           ? [
-              { f: 880, t: 0, d: 0.06, v: 0.08 },
-              { f: 1174.66, t: 0.03, d: 0.08, v: 0.1 },
+              { f: 880, t: 0, d: 0.06, v: 0.08, type: "sine" },
+              { f: 1174.66, t: 0.03, d: 0.08, v: 0.1, type: "sine" },
             ]
           : kind === "error"
             ? [
-                { f: 293.66, t: 0, d: 0.09, v: 0.11 },
-                { f: 220, t: 0.09, d: 0.12, v: 0.12 },
+                { f: 293.66, t: 0, d: 0.09, v: 0.11, type: "triangle" },
+                { f: 220, t: 0.09, d: 0.14, v: 0.12, type: "triangle" },
               ]
             : [
-                { f: 659.25, t: 0, d: 0.16, v: 0.12 },
-                { f: 987.77, t: 0.08, d: 0.2, v: 0.14 },
+                { f: 659.25, t: 0, d: 0.16, v: 0.12, type: "sine" },
+                { f: 987.77, t: 0.08, d: 0.2, v: 0.14, type: "sine" },
               ];
 
     for (const n of notes) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
+      osc.type = n.type ?? "sine";
       osc.frequency.setValueAtTime(n.f, now + n.t);
       gain.gain.setValueAtTime(0.0001, now + n.t);
-      gain.gain.exponentialRampToValueAtTime(n.v, now + n.t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(n.v, now + n.t + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now + n.t);
-      osc.stop(now + n.t + n.d + 0.02);
+      osc.stop(now + n.t + n.d + 0.03);
     }
-    setTimeout(() => {
-      try {
-        void ctx.close?.();
-      } catch {
-        // Ignore
-      }
-    }, 550);
   } catch {
     // Ignore autoplay restrictions on web
   }
@@ -142,8 +187,8 @@ function playWebChime(kind: SoundEffect): void {
 /**
  * Putar suara notifikasi / interaksi secara halus & non-blocking:
  * - `notification`: notifikasi masuk (Realtime / push foreground / pesan chat baru)
- * - `success`: pembayaran lunas & top-up berhasil (chime selebrasi)
- * - `tick`: pil checklist ala Threads selesai (follow, keranjang, simpan, hapus)
+ * - `success`: pembayaran lunas & top-up berhasil (chime selebrasi harmonik)
+ * - `tick`: pil checklist selesai (follow, keranjang, simpan, salin, hapus)
  * - `error`: kegagalan aksi
  */
 export function playAppSound(

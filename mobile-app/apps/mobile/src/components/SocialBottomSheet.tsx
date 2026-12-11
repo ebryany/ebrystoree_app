@@ -360,17 +360,30 @@ export function SocialActionSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(0,0,0,0.48)" },
+  backdrop: {
+    backgroundColor: "rgba(8, 10, 14, 0.52)",
+    ...(Platform.OS === "web"
+      ? ({
+          backdropFilter: "blur(6px)",
+          WebkitBackdropFilter: "blur(6px)",
+        } as unknown as object)
+      : {}),
+  },
   sheetHost: { flex: 1, justifyContent: "flex-end" },
   sheet: {
-    borderTopLeftRadius: RADIUS.sheet,
-    borderTopRightRadius: RADIUS.sheet,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
     overflow: "hidden",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    elevation: 16,
   },
-  handleZone: { height: 44, alignItems: "center", justifyContent: "center" },
-  handle: { width: 38, height: 4.5, borderRadius: 3 },
+  handleZone: { height: 26, alignItems: "center", justifyContent: "center" },
+  handle: { width: 36, height: 4, borderRadius: 2 },
   header: {
     flexDirection: "row",
     alignItems: "center",

@@ -85,15 +85,27 @@ export function loadApiEnv(source?: Record<string, string | undefined>): ApiEnv 
     .trim()
     .replace(/\/+$/, "");
 
-  // Pastikan kunci env turunan juga terbaca oleh helper dekripsi saat dijalankan dari .env lokal
-  if (supabaseServiceRoleKey && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = supabaseServiceRoleKey;
-  }
-  if (settingsEncryptionKey && !process.env.SETTINGS_ENCRYPTION_KEY) {
-    process.env.SETTINGS_ENCRYPTION_KEY = settingsEncryptionKey;
-  }
-  if (siteUrl && !process.env.SITE_URL) {
-    process.env.SITE_URL = siteUrl;
+  // Pastikan kunci env turunan (termasuk SMTP & OpenWA OTP) terbaca oleh helper saat dijalankan dari .env lokal
+  const forwardEnvKeys = [
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SETTINGS_ENCRYPTION_KEY",
+    "SITE_URL",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_SECURE",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+    "SMTP_PASS",
+    "SMTP_FROM",
+    "SMTP_FROM_NAME",
+    "OPENWA_API_KEY",
+    "OPENWA_BASE_URL",
+  ] as const;
+  for (const key of forwardEnvKeys) {
+    const val = merged[key]?.trim();
+    if (val && !process.env[key]) {
+      process.env[key] = val;
+    }
   }
 
   return {

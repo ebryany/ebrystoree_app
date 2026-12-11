@@ -94,18 +94,46 @@ export function TerasProductIcon({
   );
 }
 
-/** Ikon Reels squircle clapperboard dari `teras-brand.tsx`. */
-export function TerasReelsIcon({ size = 18, color }: { size?: number; color?: string }) {
+/**
+ * Ikon Reels modern minimalis (superellipse play ganda ala aplikasi video pendek modern,
+ * menggantikan bentuk clapperboard jadul): mendukung state `active` (terisi) dan garis halus.
+ */
+export function TerasReelsIcon({
+  size = 21,
+  color,
+  active = false,
+}: {
+  size?: number;
+  color?: string;
+  active?: boolean;
+}) {
   const { colors } = useTheme();
-  const stroke = color ?? colors.foreground;
+  const c = color ?? colors.foreground;
+  if (active) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <Rect x={2.75} y={3.25} width={18.5} height={17.5} rx={6} fill={c} />
+        <Path
+          d="M10.15 8.85a.95.95 0 0 1 1.44-.81l5.15 3.15a.95.95 0 0 1 0 1.62l-5.15 3.15a.95.95 0 0 1-1.44-.81v-6.3Z"
+          fill={colors.background}
+        />
+      </Svg>
+    );
+  }
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x={3} y={3} width={18} height={18} rx={5.5} stroke={stroke} strokeWidth={1.9} />
-      <Path d="M3.4 9h17.2" stroke={stroke} strokeWidth={1.8} strokeLinecap="round" />
-      <Path d="M9.6 3.3 7.7 8.8M15.8 3.3 13.9 8.8" stroke={stroke} strokeWidth={1.8} strokeLinecap="round" />
+      <Rect
+        x={3}
+        y={3.5}
+        width={18}
+        height={17}
+        rx={5.75}
+        stroke={c}
+        strokeWidth={1.95}
+      />
       <Path
-        d="M10.35 12.15a.8.8 0 0 1 1.21-.68l3.7 2.22a.8.8 0 0 1 0 1.38l-3.7 2.22a.8.8 0 0 1-1.21-.69v-4.45Z"
-        fill={stroke}
+        d="M10.35 9.15a.8.8 0 0 1 1.22-.68l4.55 2.85a.8.8 0 0 1 0 1.36l-4.55 2.85a.8.8 0 0 1-1.22-.68V9.15Z"
+        fill={c}
       />
     </Svg>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -51,6 +51,8 @@ export default function ChatThreadScreen() {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
   const [uploading, setUploading] = useState(false);
+  const chatListRef = useRef<FlashList<ChatMessageDTO>>(null);
+  const prevMsgCountRef = useRef(0);
 
   useChatThreadRealtime(id);
 
@@ -309,10 +311,17 @@ export default function ChatThreadScreen() {
           </View>
         ) : (
           <FlashList
+            ref={chatListRef}
             data={messages}
             estimatedItemSize={76}
             keyExtractor={(item) => item.id}
             extraData={signedUrlsQ.data}
+            onContentSizeChange={() => {
+              if (messages.length > 0 && messages.length !== prevMsgCountRef.current) {
+                prevMsgCountRef.current = messages.length;
+                chatListRef.current?.scrollToEnd({ animated: messages.length > 1 });
+              }
+            }}
             contentContainerStyle={{ paddingVertical: 12 }}
             renderItem={({ item }) => {
               const mine = item.senderId === userId;

@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, {
   Circle,
   Defs,
@@ -13,27 +13,16 @@ import Svg, {
 } from "react-native-svg";
 import type { PpobGroupKey } from "@ebrystore/shared";
 import { FONTS } from "../../theme/tokens";
-import { GOPAY, GOPAY_SHADOWS } from "./ppobTheme";
+import { usePpobTheme } from "./ppobTheme";
 
 export type PpobIconKey = PpobGroupKey | "riwayat" | "topup" | "semua" | "toko";
 
-/** Latar Sunburst Radial Hero khas GoPay (full-bleed hingga belakang status bar Android). */
+/**
+ * Latar Obsidian Vault halus bergaya Apple Card / Teras Sosial
+ * (menggantikan sunburst biru-cyan GoPay agar menyatu dengan bahasa visual Teras).
+ */
 export function PpobSunburstBackdrop() {
-  // 16 sinar halus memancar dari titik puncak tengah (cx=200, cy=-30)
-  const rays: string[] = [];
-  const cx = 200;
-  const cy = -30;
-  const radius = 520;
-  for (let i = 0; i < 16; i++) {
-    const a1 = ((i * 11.25 - 10) * Math.PI) / 180;
-    const a2 = ((i * 11.25 - 6.2) * Math.PI) / 180;
-    const x1 = cx + Math.cos(a1) * radius;
-    const y1 = cy + Math.sin(a1) * radius;
-    const x2 = cx + Math.cos(a2) * radius;
-    const y2 = cy + Math.sin(a2) * radius;
-    rays.push(`${cx},${cy} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
-  }
-
+  const { palette } = usePpobTheme();
   return (
     <Svg
       pointerEvents="none"
@@ -44,22 +33,21 @@ export function PpobSunburstBackdrop() {
       style={StyleSheet.absoluteFillObject}
     >
       <Defs>
-        <LinearGradient id="ppobHeroBase" x1="0" y1="0" x2="0.15" y2="1">
-          <Stop offset="0" stopColor={GOPAY.heroTop} />
-          <Stop offset="0.52" stopColor={GOPAY.heroMid} />
-          <Stop offset="1" stopColor={GOPAY.heroBot} />
+        <LinearGradient id="ppobHeroBase" x1="0" y1="0" x2="0.2" y2="1">
+          <Stop offset="0" stopColor={palette.heroTop} />
+          <Stop offset="0.55" stopColor={palette.heroMid} />
+          <Stop offset="1" stopColor={palette.heroBot} />
         </LinearGradient>
-        <RadialGradient id="ppobHeroGlow" cx="50%" cy="6%" rx="68%" ry="60%">
-          <Stop offset="0" stopColor="#35B8DE" stopOpacity="0.52" />
-          <Stop offset="0.65" stopColor="#127594" stopOpacity="0.18" />
-          <Stop offset="1" stopColor="#083A4E" stopOpacity="0" />
+        <RadialGradient id="ppobHeroGlow" cx="78%" cy="10%" rx="62%" ry="58%">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.14" />
+          <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity="0.04" />
+          <Stop offset="1" stopColor="#000000" stopOpacity="0" />
         </RadialGradient>
       </Defs>
       <Rect x="0" y="0" width="400" height="320" fill="url(#ppobHeroBase)" />
       <Rect x="0" y="0" width="400" height="320" fill="url(#ppobHeroGlow)" />
-      {rays.map((pts, idx) => (
-        <Polygon key={idx} points={pts} fill="#FFFFFF" fillOpacity={0.055} />
-      ))}
+      <Circle cx="340" cy="40" r="118" stroke="#FFFFFF" strokeOpacity="0.06" strokeWidth="1" fill="none" />
+      <Circle cx="340" cy="40" r="176" stroke="#FFFFFF" strokeOpacity="0.035" strokeWidth="1" fill="none" />
     </Svg>
   );
 }
@@ -107,10 +95,11 @@ export function PpobLinearFill({
   );
 }
 
-/** Pita miring hijau "HEMAT" khas tepi bawah ubin ikon GoPay. */
+/** Pita miring monokrom "HEMAT" pada tepi bawah ubin ikon TerasPPOB. */
 export function PpobIconRibbon({ label = "HEMAT" }: { label?: string }) {
+  const { palette, shadows } = usePpobTheme();
   return (
-    <View pointerEvents="none" style={[styles.iconRibbonWrap, GOPAY_SHADOWS.ribbon]}>
+    <View pointerEvents="none" style={[styles.iconRibbonWrap, shadows.ribbon]}>
       <Svg
         width="100%"
         height="100%"
@@ -118,33 +107,41 @@ export function PpobIconRibbon({ label = "HEMAT" }: { label?: string }) {
         preserveAspectRatio="none"
         style={StyleSheet.absoluteFillObject}
       >
-        <Polygon points="6,0 72,0 72,18 6,18 0,9" fill={GOPAY.ribbonGreen} />
+        <Polygon points="6,0 72,0 72,18 6,18 0,9" fill={palette.ribbonBg} />
       </Svg>
-      <Text numberOfLines={1} style={styles.iconRibbonText}>
+      <Text numberOfLines={1} style={[styles.iconRibbonText, { color: palette.ribbonFg }]}>
         {label}
       </Text>
     </View>
   );
 }
 
-/** Pita oranye berlipat kiri-atas "Hemat" khas kartu diskon Pulsa/Data/PLN GoPay. */
+/** Pita berlipat kiri-atas "Hemat" untuk kartu diskon Pulsa/Data/PLN. */
 export function PpobFoldedRibbon({ label = "Hemat" }: { label?: string }) {
+  const { palette, shadows } = usePpobTheme();
   return (
     <View pointerEvents="none" style={styles.foldedRibbonAnchor}>
-      <View style={[styles.foldedRibbonPill, GOPAY_SHADOWS.ribbon]}>
+      <View
+        style={[
+          styles.foldedRibbonPill,
+          shadows.ribbon,
+          { backgroundColor: palette.hematOrange },
+        ]}
+      >
         <Text numberOfLines={1} style={styles.foldedRibbonText}>
           {label}
         </Text>
       </View>
       <Svg width={6} height={5} viewBox="0 0 6 5" style={styles.foldedTail}>
-        <Polygon points="0,0 6,0 6,5" fill={GOPAY.hematFold} />
+        <Polygon points="0,0 6,0 6,5" fill={palette.hematFold} />
       </Svg>
     </View>
   );
 }
 
-/** Ikon fitur vektor berlapis tajam (identik dengan versi web & estetika GoPay). */
+/** Ikon fitur vektor berlapis tajam (3D ilustratif dipertahankan penuh). */
 export function PpobFeatureIcon({ kind, size = 38 }: { kind: PpobIconKey; size?: number }) {
+  const { palette } = usePpobTheme();
   switch (kind) {
     case "pulsa":
       return (
@@ -249,7 +246,7 @@ export function PpobFeatureIcon({ kind, size = 38 }: { kind: PpobIconKey; size?:
           <Rect x="16" y="13" width="12" height="2.8" rx="1.4" fill="#FFFFFF" />
           <Rect x="16" y="19" width="12" height="2.8" rx="1.4" fill="#E0F2FE" />
           <Rect x="16" y="25" width="8" height="2.8" rx="1.4" fill="#E0F2FE" />
-          <Circle cx="33" cy="31" r="8.5" fill="#F97316" stroke={GOPAY.card} strokeWidth="2" />
+          <Circle cx="33" cy="31" r="8.5" fill="#F97316" stroke={palette.card} strokeWidth="2" />
           <Path
             d="M33 27V31.5L36 33"
             stroke="#FFFFFF"
@@ -266,7 +263,7 @@ export function PpobFeatureIcon({ kind, size = 38 }: { kind: PpobIconKey; size?:
           <Rect x="7" y="11" width="30" height="24" rx="6" fill="#EF4444" />
           <Rect x="11" y="16" width="16" height="3.2" rx="1.6" fill="#FCA5A5" />
           <Rect x="11" y="22" width="10" height="3" rx="1.5" fill="#FECACA" />
-          <Circle cx="34" cy="31" r="9" fill="#0EA5E9" stroke={GOPAY.card} strokeWidth="2" />
+          <Circle cx="34" cy="31" r="9" fill="#0EA5E9" stroke={palette.card} strokeWidth="2" />
           <Path
             d="M34 26.8V35.2M29.8 31H38.2"
             stroke="#FFFFFF"
@@ -351,7 +348,7 @@ export function OperatorBadge({
   brand: string;
   size?: number;
   shape?: "circle" | "square";
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }) {
   const kind = resolveCarrierKind(brand);
   const initials = brand
@@ -518,7 +515,6 @@ const styles = StyleSheet.create({
     zIndex: 4,
   },
   foldedRibbonPill: {
-    backgroundColor: GOPAY.hematOrange,
     borderTopLeftRadius: 9,
     borderTopRightRadius: 9,
     borderBottomRightRadius: 9,

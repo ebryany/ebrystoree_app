@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
@@ -23,12 +23,22 @@ import {
 import { formatIDR, toSafeUiErrorMessage } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
 import { useTheme } from "../theme/ThemeProvider";
+import { iosGlassStyle } from "../theme/glass";
+import { hapticLight, hapticTick } from "../services/haptics";
+import { unlockWebAudio } from "../services/sounds";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { useSessionStore } from "../store/sessionStore";
 import { useCartStore, type CartItem } from "../store/cartStore";
+import { TerasTopNavbar } from "../components/FacebookTopShell";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { openQuickCheckout } from "../components/QuickCheckoutSheet";
 import { openTopupSheet } from "../components/TopupBottomSheet";
+import {
+  closeCheckoutSplash,
+  showCheckoutSuccessSplash,
+  startCheckoutSplash,
+  updateCheckoutSplash,
+} from "../components/CheckoutTransitionOverlay";
 import { Button } from "../components/Button";
 import {
   appAlert,
@@ -45,7 +55,9 @@ import {
  * - Ringkasan belanja + `SiteFooter` + `PublicBottomNav active="cart"`.
  */
 export default function CartScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const summaryGlass = useMemo(() => iosGlassStyle(isDark, "surface"), [isDark]);
   const queryClient = useQueryClient();
   const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
@@ -94,6 +106,11 @@ export default function CartScreen() {
       }
       if (items.length === 0) return null;
 
+      const snapshotItems = [...items];
+      const snapshotTotal = totalAmount;
+      const firstTitle = snapshotItems[0]?.name ?? "Produk Digital";
+      const firstStore = snapshotItems[0]?.storeName ?? "Ebrystore";
+
       let lastOrderId: string | null = null;
       let succeeded = 0;
       let settledCount = 0;
@@ -101,10 +118,19 @@ export default function CartScreen() {
       const failedNames: string[] = [];
       let lastError: unknown = null;
       const pillId = startActionPill(
-        canPayAllWithBalance ? "Memproses pembayaran Saldo MyPay..." : "Membuat pesanan...",
+        canPayAllWithBalance ? "Memproses pembayaran Saldo Ebrystore..." : "Membuat pesanan...",
       );
+      startCheckoutSplash({
+        title: canPayAllWithBalance ? "Memproses Pembayaran" : "Menyiapkan Pesanan",
+        subtitle: `Memverifikasi ${snapshotItems.length} item keranjang dari server...`,
+        kind: "digital_product",
+      });
 
-      for (const item of items) {
+      for (let i = 0; i < snapshotItems.length; i += 1) {
+        const item = snapshotItems[i]!;
+        if (snapshotItems.length > 1) {
+          updateCheckoutSplash(`Memproses item ${i + 1} dari ${snapshotItems.length}: ${item.name}`);
+        }
         const sig = `${item.key}::${item.quantity}`;
         if (!itemIdemKeysRef.current[sig]) {
           itemIdemKeysRef.current[sig] = `cart-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -139,6 +165,7 @@ export default function CartScreen() {
         succeeded += 1;
 
         if (canPayAllWithBalance && createdOrderId) {
+          updateCheckoutSplash("Memproses pembayaran Saldo Ebrystore...");
           try {
             const payRes = (
               await apiRequest<{ settled?: boolean; amount_due?: number }>("/v1/orders/pay-credit", {
@@ -158,6 +185,7 @@ export default function CartScreen() {
       }
 
       if (succeeded === 0 && lastError) {
+        closeCheckoutSplash();
         failActionPill(pillId, toSafeUiErrorMessage(lastError));
         throw lastError;
       }
@@ -165,10 +193,13 @@ export default function CartScreen() {
         count: succeeded,
         settledCount,
         unpaidCreatedCount,
-        totalAttempted: items.length,
+        totalAttempted: snapshotItems.length,
         failedNames,
         lastOrderId,
         pillId,
+        paidTotal: snapshotTotal,
+        firstTitle,
+        firstStore,
       };
     },
     onSuccess: (res) => {
@@ -180,6 +211,27 @@ export default function CartScreen() {
         res.pillId,
         allSettled ? "Pembayaran berhasil" : `${res.count} pesanan dibuat`,
       );
+      if (allSettled && res.failedNames.length === 0) {
+        const dest =
+          res.count === 1 && res.lastOrderId ? `/order/${res.lastOrderId}` : "/(buyer)/orders";
+        router.replace(dest as never);
+        showCheckoutSuccessSplash({
+          kind: "digital_product",
+          orderId: res.lastOrderId ?? "cart",
+          itemTitle: res.count === 1 ? res.firstTitle : `${res.count} Produk Digital`,
+          storeName: res.count === 1 ? res.firstStore : "Ebrystore",
+          amount: res.paidTotal,
+          paymentMethodLabel: "Saldo Ebrystore",
+          primaryLabel: res.count === 1 ? "Buka Produk & Struk" : "Lihat Semua Pesanan",
+          onSecondaryReceipt:
+            res.count === 1 && res.lastOrderId
+              ? () => router.replace(`/order/${res.lastOrderId}` as never)
+              : undefined,
+        });
+        return;
+      }
+
+      closeCheckoutSplash();
       if (res.failedNames.length > 0) {
         appAlert(
           `${res.count} dari ${res.totalAttempted} item berhasil`,
@@ -188,25 +240,23 @@ export default function CartScreen() {
       } else if (canPayAllWithBalance && res.unpaidCreatedCount > 0) {
         appAlert(
           "Sebagian pesanan menunggu pembayaran",
-          `${res.settledCount} pesanan lunas dengan Saldo MyPay dan ${res.unpaidCreatedCount} pesanan menunggu pelunasan di menu Pesanan.`,
+          `${res.settledCount} pesanan lunas dengan Saldo Ebrystore dan ${res.unpaidCreatedCount} pesanan menunggu pelunasan di menu Pesanan.`,
         );
       }
       if (res.count === 1 && res.lastOrderId && res.failedNames.length === 0) {
-        router.replace(
-          allSettled
-            ? (`/order/${res.lastOrderId}?justPaid=1` as never)
-            : (`/order/${res.lastOrderId}?autostartQris=1` as never),
-        );
+        router.replace(`/order/${res.lastOrderId}?autostartQris=1` as never);
       } else {
         router.replace("/(buyer)/orders");
       }
     },
     onError: (err) => {
+      closeCheckoutSplash();
       appAlert("Sebagian item belum diproses", toSafeUiErrorMessage(err));
     },
   });
 
   function handleQuickBuySingle(item: CartItem) {
+    hapticLight();
     openQuickCheckout({
       kind: "product",
       id: item.productId,
@@ -222,8 +272,12 @@ export default function CartScreen() {
     });
   }
 
+  const dockClearance = Math.max(insets.bottom, 10) + 74;
+
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <TerasTopNavbar />
+
       <View
         style={[
           styles.topBar,
@@ -233,10 +287,14 @@ export default function CartScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/home" as never))}
+          onPress={() => {
+            hapticTick();
+            if (router.canGoBack()) router.back();
+            else router.replace("/(buyer)/teras?tab=marketplace" as never);
+          }}
           style={styles.topBtn}
         >
-          <ArrowLeft size={21} color={colors.foreground} />
+          <ArrowLeft size={19} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
           {items.length > 0 ? `Keranjang (${totalUnits})` : "Keranjang"}
@@ -269,7 +327,10 @@ export default function CartScreen() {
         )}
       </View>
 
-      <ScrollView style={{ flex: 1, backgroundColor: colors.terasCanvas }}>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
+        contentContainerStyle={{ paddingBottom: items.length === 0 ? dockClearance + 24 : 24 }}
+      >
         <View style={styles.container}>
           <Text style={[styles.pageLead, { color: colors.mutedForeground }]}>
             Harga dan stok produk diperiksa ulang otomatis dari server saat pesanan dibuat.
@@ -428,7 +489,15 @@ export default function CartScreen() {
                       <View style={styles.lineActions}>
                         <View style={styles.stepper}>
                           <Pressable
-                            onPress={() => setQuantity(item.key, item.quantity - 1)}
+                            onPress={() => {
+                              hapticTick();
+                              if (item.quantity <= 1) {
+                                removeItem(item.key);
+                                flashCheckPill("Dihapus dari keranjang");
+                              } else {
+                                setQuantity(item.key, item.quantity - 1);
+                              }
+                            }}
                             style={[
                               styles.stepBtn,
                               { backgroundColor: colors.card, borderColor: colors.border },
@@ -447,7 +516,14 @@ export default function CartScreen() {
                           </Text>
                           <Pressable
                             disabled={item.quantity >= item.maxQty}
-                            onPress={() => setQuantity(item.key, item.quantity + 1)}
+                            onPress={() => {
+                              hapticTick();
+                              const nextQty = item.quantity + 1;
+                              setQuantity(item.key, nextQty);
+                              if (nextQty >= item.maxQty) {
+                                flashCheckPill(`Batas maks. ${item.maxQty} unit`);
+                              }
+                            }}
                             style={[
                               styles.stepBtn,
                               {
@@ -488,17 +564,24 @@ export default function CartScreen() {
         </View>
       </ScrollView>
 
-      {/* Sticky Bottom Checkout Summary Bar */}
+      {/* Sticky Bottom Checkout Summary Bar di atas Floating PublicBottomNav */}
       {items.length > 0 ? (
         <View
           style={[
             styles.stickySummary,
-            { backgroundColor: colors.card, borderTopColor: colors.border },
+            summaryGlass,
+            {
+              borderTopColor: colors.border,
+              paddingBottom: dockClearance + 10,
+            },
           ]}
         >
           {userId ? (
             <Pressable
-              onPress={openTopupSheet}
+              onPress={() => {
+                hapticTick();
+                openTopupSheet();
+              }}
               style={[
                 styles.walletBar,
                 { backgroundColor: colors.surface, borderColor: colors.border },
@@ -506,7 +589,7 @@ export default function CartScreen() {
             >
               <Wallet size={14} color={colors.foreground} />
               <Text style={{ flex: 1, fontFamily: FONTS.bodyMedium, fontSize: 12.5, color: colors.foreground }}>
-                Saldo MyPay
+                Saldo Ebrystore
               </Text>
               <Text
                 style={[
@@ -542,11 +625,15 @@ export default function CartScreen() {
                 !userId
                   ? "Masuk & Beli"
                   : canPayAllWithBalance
-                    ? "Bayar MyPay"
+                    ? "Bayar Saldo"
                     : `Checkout (${items.length})`
               }
               loading={checkoutAllMut.isPending}
-              onPress={() => checkoutAllMut.mutate()}
+              onPress={() => {
+                unlockWebAudio();
+                hapticLight();
+                checkoutAllMut.mutate();
+              }}
               style={{ minHeight: 46, paddingHorizontal: 18, borderRadius: RADIUS.full }}
             />
           </View>
@@ -561,7 +648,7 @@ export default function CartScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   topBar: {
-    height: 52,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 10,

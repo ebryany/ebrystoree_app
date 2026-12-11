@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeProvider";
+import { iosGlassStyle } from "../theme/glass";
 import { hapticTick } from "../services/haptics";
 
 const CLOSE_MS = 190;
@@ -26,8 +27,9 @@ export function SideDrawer({
   visible,
   onClose,
   side = "left",
-  maxWidth = 328,
+  maxWidth = 324,
   backgroundColor,
+  glass = false,
   children,
 }: {
   visible: boolean;
@@ -35,12 +37,14 @@ export function SideDrawer({
   side?: "left" | "right";
   maxWidth?: number;
   backgroundColor?: string;
+  glass?: boolean;
   children: React.ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
-  const drawerW = Math.min(maxWidth, Math.round(winW * 0.84));
+  const effectiveWinW = Platform.OS === "web" ? Math.min(winW, 430) : winW;
+  const drawerW = Math.min(maxWidth, Math.round(effectiveWinW * 0.84));
   const dir = side === "left" ? -1 : 1;
   const [mounted, setMounted] = useState(visible);
   const reduceRef = useRef(false);
@@ -140,7 +144,19 @@ export function SideDrawer({
   return (
     <Modal transparent animationType="none" statusBarTranslucent visible onRequestClose={handleClose}>
       <View style={[styles.root, side === "right" && styles.rootRight]}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: backdrop }]}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.backdrop,
+            Platform.OS === "web"
+              ? ({
+                  backdropFilter: "blur(6px)",
+                  WebkitBackdropFilter: "blur(6px)",
+                } as any)
+              : null,
+            { opacity: backdrop },
+          ]}
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tutup menu"
@@ -153,9 +169,9 @@ export function SideDrawer({
           accessibilityViewIsModal
           style={[
             styles.panel,
+            glass ? iosGlassStyle(isDark, "drawer") : { backgroundColor: backgroundColor ?? colors.terasCanvas },
             {
               width: drawerW,
-              backgroundColor: backgroundColor ?? colors.terasCanvas,
               borderColor: colors.border,
               paddingTop: Math.max(insets.top, Platform.OS === "android" ? 24 : 0),
               paddingBottom: insets.bottom,
@@ -174,8 +190,16 @@ export function SideDrawer({
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: "row" },
   rootRight: { justifyContent: "flex-end" },
-  backdrop: { backgroundColor: "rgba(0,0,0,0.48)" },
-  panel: { height: "100%" },
-  panelLeft: { borderRightWidth: StyleSheet.hairlineWidth },
-  panelRight: { borderLeftWidth: StyleSheet.hairlineWidth },
+  backdrop: { backgroundColor: "rgba(10,12,16,0.42)" },
+  panel: { height: "100%", overflow: "hidden" },
+  panelLeft: {
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderTopRightRadius: 26,
+    borderBottomRightRadius: 26,
+  },
+  panelRight: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 26,
+    borderBottomLeftRadius: 26,
+  },
 });

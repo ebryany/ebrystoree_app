@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
+import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from "react-native-svg";
 import {
   BadgeCheck,
   Bookmark,
@@ -26,6 +27,7 @@ import {
   Heart,
   Maximize2,
   MessageCircle,
+  Minimize2,
   Package,
   Pause,
   Play,
@@ -45,6 +47,7 @@ import {
 import { apiRequest } from "../services/api";
 import { hapticMedium, hapticTick } from "../services/haptics";
 import { useAppActive, useScreenFocused } from "../services/terasUtils";
+import { iosGlassStyle } from "../theme/glass";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { openQuickCheckout } from "./QuickCheckoutSheet";
 import {
@@ -99,6 +102,29 @@ export function promptReportSocialPost(postId: string, currentUserId: string | n
   );
 }
 
+interface WebVideoElementLike {
+  videoWidth?: number;
+  videoHeight?: number;
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+}
+
+interface WebContainerNodeLike {
+  querySelector?: (selector: string) => WebVideoElementLike | null;
+}
+
+function detectLandscapeFromPlayer(player: any): boolean | null {
+  try {
+    const track = player?.videoTrack ?? player?.availableVideoTracks?.[0];
+    const w = Number(track?.size?.width ?? 0);
+    const h = Number(track?.size?.height ?? 0);
+    if (w > 0 && h > 0) return w / h > 1.05;
+  } catch {
+    // Abaikan jika metadata track belum tersedia
+  }
+  return null;
+}
+
 /**
  * Pemutar Klip Reels inline di dalam feed beranda/detail utas:
  * - Lazy-activated (hanya menginisialisasi ExoPlayer saat diketuk agar scroll feed tetap 100-120fps)
@@ -119,6 +145,7 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
   const [activated, setActivated] = useState(false);
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
   const focused = useScreenFocused();
   const appActive = useAppActive();
 
@@ -129,6 +156,7 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
     setActivated(false);
     setPaused(false);
     setMuted(false);
+    setIsLandscape(false);
   }
 
   // Lepas dekoder video saat kartu keluar dari layar agar feed tetap ringan.
@@ -140,9 +168,16 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
   }, [isVisible]);
 
   const effectivePaused = paused || !focused || !appActive;
+  const mediaFit = isLandscape ? "contain" : "cover";
 
   return (
-    <View style={[styles.inlineWrap, { borderColor }]}>
+    <View
+      style={[
+        styles.inlineWrap,
+        isLandscape && { aspectRatio: 16 / 10 },
+        { borderColor },
+      ]}
+    >
       {activated && item.videoUrl ? (
         <ActiveInlineExoVideo
           uri={item.videoUrl}
@@ -150,6 +185,8 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
           posterUrl={item.videoPosterUrl ?? null}
           muted={muted}
           paused={effectivePaused}
+          contentFit={mediaFit}
+          onDetectLandscape={setIsLandscape}
           onTogglePause={() => setPaused((p) => !p)}
         />
       ) : (
@@ -171,9 +208,14 @@ export const InlineReelPlayer = React.memo(function InlineReelPlayer({
             <Image
               source={{ uri: item.videoPosterUrl }}
               style={StyleSheet.absoluteFill}
-              contentFit="cover"
+              contentFit={mediaFit}
               cachePolicy="memory-disk"
               recyclingKey={`reel-poster-${item.id}`}
+              onLoad={(e) => {
+                const w = e.source?.width ?? 0;
+                const h = e.source?.height ?? 0;
+                if (w > 0 && h > 0) setIsLandscape(w / h > 1.05);
+              }}
             />
           ) : (
             <View style={[StyleSheet.absoluteFill, styles.emptyPosterBg]}>
@@ -248,6 +290,8 @@ function ActiveInlineExoVideo({
   posterUrl,
   muted,
   paused,
+  contentFit,
+  onDetectLandscape,
   onTogglePause,
 }: {
   uri: string;
@@ -255,10 +299,13 @@ function ActiveInlineExoVideo({
   posterUrl: string | null;
   muted: boolean;
   paused: boolean;
+  contentFit: "cover" | "contain";
+  onDetectLandscape: (landscape: boolean) => void;
   onTogglePause: () => void;
 }) {
   const [ready, setReady] = useState(false);
   const viewSentRef = useRef(false);
+  const hostRef = useRef<any>(null);
 
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
@@ -279,19 +326,51 @@ function ActiveInlineExoVideo({
     const sub = player.addListener("statusChange", ({ status }) => {
       if (status === "readyToPlay") {
         setReady(true);
+        const isWide = detectLandscapeFromPlayer(player);
+        if (isWide !== null) onDetectLandscape(isWide);
         if (!viewSentRef.current) {
           viewSentRef.current = true;
           void apiRequest(`/v1/teras/reels/${postId}/view`, { method: "POST" }).catch(() => {});
         }
       }
     });
+    const loadSub = player.addListener("sourceLoad", ({ availableVideoTracks }) => {
+      const sz = availableVideoTracks?.[0]?.size;
+      if (sz && sz.width > 0 && sz.height > 0) {
+        onDetectLandscape(sz.width / sz.height > 1.05);
+      }
+    });
+    const playSub = player.addListener("playingChange", ({ isPlaying }) => {
+      if (isPlaying) setReady(true);
+    });
     return () => {
       sub.remove();
+      loadSub.remove();
+      playSub.remove();
     };
-  }, [player, postId]);
+  }, [onDetectLandscape, player, postId]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const node = hostRef.current as WebContainerNodeLike | null;
+    const videoEl = node?.querySelector?.("video") ?? null;
+    if (!videoEl) return;
+    const readDim = () => {
+      const vw = Number(videoEl.videoWidth ?? 0);
+      const vh = Number(videoEl.videoHeight ?? 0);
+      if (vw > 0 && vh > 0) {
+        onDetectLandscape(vw / vh > 1.05);
+        setReady(true);
+      }
+    };
+    readDim();
+    videoEl.addEventListener("loadedmetadata", readDim);
+    return () => videoEl.removeEventListener("loadedmetadata", readDim);
+  }, [onDetectLandscape, uri]);
 
   return (
     <Pressable
+      ref={hostRef}
       onPress={(e) => {
         e.stopPropagation();
         onTogglePause();
@@ -300,15 +379,21 @@ function ActiveInlineExoVideo({
     >
       <VideoView
         player={player}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
+        style={[StyleSheet.absoluteFill, styles.videoFill]}
+        contentFit={contentFit}
         nativeControls={false}
+        allowsFullscreen={false}
         surfaceType="textureView"
+        onFirstFrameRender={() => setReady(true)}
       />
       {!ready ? (
         <View style={[StyleSheet.absoluteFill, styles.loadingVeil]}>
           {posterUrl ? (
-            <Image source={{ uri: posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <Image
+              source={{ uri: posterUrl }}
+              style={StyleSheet.absoluteFill}
+              contentFit={contentFit}
+            />
           ) : null}
           <ActivityIndicator color="#FFFFFF" />
         </View>
@@ -355,11 +440,14 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
 }: ReelSlideItemProps) {
   const [userPaused, setUserPaused] = useState(false);
   const [fastSpeed, setFastSpeed] = useState(false);
-  const [buffering, setBuffering] = useState(true);
+  const [buffering, setBuffering] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
+  const [autoLandscape, setAutoLandscape] = useState(false);
+  const [manualFit, setManualFit] = useState<"cover" | "contain" | null>(null);
   const lastTapRef = useRef(0);
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewRecordedRef = useRef(false);
+  const stageRef = useRef<any>(null);
   const heartAnim = useRef(new Animated.Value(0)).current;
 
   const player = useVideoPlayer(item.videoUrl ?? "", (p) => {
@@ -390,14 +478,62 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
   }, [isActive, userPaused, player, item.id, item.videoUrl]);
 
   useEffect(() => {
+    setBuffering(player.status === "loading");
     const sub = player.addListener("statusChange", ({ status }) => {
       setBuffering(status === "loading");
+      if (status === "readyToPlay") {
+        const isWide = detectLandscapeFromPlayer(player);
+        if (isWide !== null) setAutoLandscape(isWide);
+      }
+    });
+    const loadSub = player.addListener("sourceLoad", ({ availableVideoTracks }) => {
+      const sz = availableVideoTracks?.[0]?.size;
+      if (sz && sz.width > 0 && sz.height > 0) {
+        setAutoLandscape(sz.width / sz.height > 1.05);
+      }
+    });
+    const trackSub = player.addListener("videoTrackChange", ({ videoTrack }) => {
+      const sz = videoTrack?.size;
+      if (sz && sz.width > 0 && sz.height > 0) {
+        setAutoLandscape(sz.width / sz.height > 1.05);
+      }
+    });
+    const playSub = player.addListener("playingChange", ({ isPlaying }) => {
+      if (isPlaying) setBuffering(false);
     });
     return () => {
       sub.remove();
+      loadSub.remove();
+      trackSub.remove();
+      playSub.remove();
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
     };
   }, [player]);
+
+  // Deteksi rasio asli video di web HTML5 `<video>` agar video 16:9 / landscape otomatis pas (tidak terpotong 300%)
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const node = stageRef.current as WebContainerNodeLike | null;
+    const videoEl = node?.querySelector?.("video") ?? null;
+    if (!videoEl) return;
+    const syncVideoMeta = () => {
+      const vw = Number(videoEl.videoWidth ?? 0);
+      const vh = Number(videoEl.videoHeight ?? 0);
+      if (vw > 0 && vh > 0) {
+        setAutoLandscape(vw / vh > 1.05);
+        setBuffering(false);
+      }
+    };
+    syncVideoMeta();
+    videoEl.addEventListener("loadedmetadata", syncVideoMeta);
+    videoEl.addEventListener("loadeddata", syncVideoMeta);
+    return () => {
+      videoEl.removeEventListener("loadedmetadata", syncVideoMeta);
+      videoEl.removeEventListener("loadeddata", syncVideoMeta);
+    };
+  }, [item.videoUrl, isActive]);
+
+  const effectiveFit: "cover" | "contain" = manualFit ?? (autoLandscape ? "contain" : "cover");
 
   const triggerHeartBurst = useCallback(() => {
     heartAnim.setValue(0);
@@ -443,9 +579,10 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
   const canFollow = Boolean(!isMine && !item.followedByMe && onFollow);
   const attachedProd = item.attachedProduct;
   const attachedSvc = item.attachedService;
+  const bottomScrimH = Math.round(Math.min(Math.max(height * 0.42, 220), 340));
 
   return (
-    <View style={[styles.slideRoot, { width, height }]}>
+    <View ref={stageRef} style={[styles.slideRoot, { width, height }]}>
       <Pressable
         onPress={handleVideoTap}
         onLongPress={() => setFastSpeed(true)}
@@ -458,10 +595,12 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
         {item.videoUrl ? (
           <VideoView
             player={player}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
+            style={[StyleSheet.absoluteFill, styles.videoFill]}
+            contentFit={effectiveFit}
             nativeControls={false}
+            allowsFullscreen={false}
             surfaceType="textureView"
+            onFirstFrameRender={() => setBuffering(false)}
           />
         ) : null}
 
@@ -469,8 +608,13 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           <Image
             source={{ uri: item.videoPosterUrl }}
             style={StyleSheet.absoluteFill}
-            contentFit="cover"
+            contentFit={effectiveFit}
             cachePolicy="memory-disk"
+            onLoad={(e) => {
+              const w = e.source?.width ?? 0;
+              const h = e.source?.height ?? 0;
+              if (w > 0 && h > 0) setAutoLandscape(w / h > 1.05);
+            }}
           />
         ) : null}
 
@@ -510,13 +654,57 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
         </Animated.View>
       </Pressable>
 
-      {/* Top right controls: speed badge + mute */}
+      {/* Scrim Gradien Atas & Bawah agar teks dan ikon kontras AAA meski latar video putih */}
+      <View pointerEvents="none" style={styles.topScrim}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <SvgLinearGradient id={`rt-${item.id}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#000000" stopOpacity="0.48" />
+              <Stop offset="1" stopColor="#000000" stopOpacity="0" />
+            </SvgLinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#rt-${item.id})`} />
+        </Svg>
+      </View>
+
+      <View pointerEvents="none" style={[styles.bottomScrim, { height: bottomScrimH }]}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <SvgLinearGradient id={`rb-${item.id}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#000000" stopOpacity="0" />
+              <Stop offset="0.45" stopColor="#000000" stopOpacity="0.55" />
+              <Stop offset="1" stopColor="#000000" stopOpacity="0.88" />
+            </SvgLinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#rb-${item.id})`} />
+        </Svg>
+      </View>
+
+      {/* Top right controls: speed badge + fit toggle + mute */}
       <View pointerEvents="box-none" style={styles.slideTopRight}>
         {fastSpeed ? (
           <View style={styles.speedPill}>
             <Text style={styles.speedPillText}>2× Cepat</Text>
           </View>
         ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={effectiveFit === "contain" ? "Isi layar penuh" : "Sesuaikan ukuran video"}
+          onPress={() => {
+            hapticTick();
+            setManualFit((prev) => {
+              const cur = prev ?? (autoLandscape ? "contain" : "cover");
+              return cur === "contain" ? "cover" : "contain";
+            });
+          }}
+          style={styles.roundGlassBtn}
+        >
+          {effectiveFit === "contain" ? (
+            <Maximize2 size={16} color="#FFFFFF" />
+          ) : (
+            <Minimize2 size={16} color="#FFFFFF" />
+          )}
+        </Pressable>
         <Pressable
           accessibilityLabel={muted ? "Aktifkan suara" : "Bisukan suara"}
           onPress={onToggleMute}
@@ -526,12 +714,14 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
         </Pressable>
       </View>
 
-      {/* Right vertical action rail ala Reels */}
+      {/* Right vertical action rail ala Facebook/IG Reels dengan lingkaran gelap kontras */}
       <View style={styles.rightRail}>
         <View style={styles.railAvatarWrap}>
           <Pressable
             onPress={() => {
-              if (item.authorStoreSlug) router.push(`/store/${item.authorStoreSlug}`);
+              hapticTick();
+              const target = item.authorHandle?.trim() || item.authorId;
+              router.push(`/user/${encodeURIComponent(target)}` as never);
             }}
             style={styles.railAvatarRing}
           >
@@ -570,12 +760,14 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           }}
           style={styles.railBtn}
         >
-          <Heart
-            size={28}
-            color={item.likedByMe ? "#FF3040" : "#FFFFFF"}
-            fill={item.likedByMe ? "#FF3040" : "none"}
-            strokeWidth={2}
-          />
+          <View style={styles.railIconCircle}>
+            <Heart
+              size={22}
+              color={item.likedByMe ? "#FF3040" : "#FFFFFF"}
+              fill={item.likedByMe ? "#FF3040" : "none"}
+              strokeWidth={2.1}
+            />
+          </View>
           <Text style={[styles.railCount, TYPOGRAPHY.tabular]}>
             {formatCompactCount(item.likesCount)}
           </Text>
@@ -586,7 +778,9 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           onPress={() => onOpenComments(item.id)}
           style={styles.railBtn}
         >
-          <MessageCircle size={27} color="#FFFFFF" strokeWidth={2} />
+          <View style={styles.railIconCircle}>
+            <MessageCircle size={21} color="#FFFFFF" strokeWidth={2.1} />
+          </View>
           <Text style={[styles.railCount, TYPOGRAPHY.tabular]}>
             {formatCompactCount(item.repliesCount)}
           </Text>
@@ -597,11 +791,13 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           onPress={() => onEngage(item.id, "repost")}
           style={styles.railBtn}
         >
-          <Repeat2
-            size={26}
-            color={item.repostedByMe ? "#4ADE80" : "#FFFFFF"}
-            strokeWidth={2}
-          />
+          <View style={styles.railIconCircle}>
+            <Repeat2
+              size={21}
+              color={item.repostedByMe ? "#5EEAD4" : "#FFFFFF"}
+              strokeWidth={2.1}
+            />
+          </View>
           <Text style={[styles.railCount, TYPOGRAPHY.tabular]}>
             {formatCompactCount(item.repostsCount ?? 0)}
           </Text>
@@ -612,16 +808,20 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           onPress={() => onEngage(item.id, "bookmark")}
           style={styles.railBtn}
         >
-          <Bookmark
-            size={25}
-            color={item.bookmarkedByMe ? "#FACC15" : "#FFFFFF"}
-            fill={item.bookmarkedByMe ? "#FACC15" : "none"}
-            strokeWidth={2}
-          />
+          <View style={styles.railIconCircle}>
+            <Bookmark
+              size={20}
+              color={item.bookmarkedByMe ? "#FACC15" : "#FFFFFF"}
+              fill={item.bookmarkedByMe ? "#FACC15" : "none"}
+              strokeWidth={2.1}
+            />
+          </View>
         </Pressable>
 
         <Pressable accessibilityLabel="Bagikan" onPress={() => onOpenShare(item.id)} style={styles.railBtn}>
-          <Share2 size={24} color="#FFFFFF" strokeWidth={2} />
+          <View style={styles.railIconCircle}>
+            <Share2 size={19} color="#FFFFFF" strokeWidth={2.1} />
+          </View>
         </Pressable>
 
         <Pressable
@@ -629,7 +829,9 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
           onPress={() => onOpenReport(item.id)}
           style={styles.railBtn}
         >
-          <Flag size={20} color="rgba(255,255,255,0.82)" strokeWidth={1.9} />
+          <View style={[styles.railIconCircle, { width: 34, height: 34, borderRadius: 17 }]}>
+            <Flag size={15} color="rgba(255,255,255,0.9)" strokeWidth={2} />
+          </View>
         </Pressable>
       </View>
 
@@ -751,6 +953,7 @@ const FullScreenReelSlide = React.memo(function FullScreenReelSlide({
 export interface FullScreenReelFeedProps {
   reels: TerasPostDTO[];
   containerHeight: number;
+  isTabActive?: boolean;
   currentUserId: string | null;
   currentUserName?: string | null;
   currentUserAvatarUrl?: string | null;
@@ -769,6 +972,7 @@ export interface FullScreenReelFeedProps {
 export function FullScreenReelFeed({
   reels,
   containerHeight,
+  isTabActive = true,
   currentUserId,
   currentUserName,
   currentUserAvatarUrl,
@@ -779,9 +983,13 @@ export function FullScreenReelFeed({
   onFollow,
   onOpenComments,
 }: FullScreenReelFeedProps) {
-  const { width } = useWindowDimensions();
+  const { width: winWidth } = useWindowDimensions();
+  const [stageWidth, setStageWidth] = useState(
+    Platform.OS === "web" ? Math.min(winWidth, 430) : winWidth,
+  );
+  const [stageHeight, setStageHeight] = useState(Math.max(420, containerHeight));
   const [activeIndex, setActiveIndex] = useState(initialIndex);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(Platform.OS === "web");
   const [commentsId, setCommentsId] = useState<string | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareId, setShareId] = useState<string | null>(null);
@@ -790,7 +998,11 @@ export function FullScreenReelFeed({
   const [reportOpen, setReportOpen] = useState(false);
   const focused = useScreenFocused();
   const appActive = useAppActive();
-  const playbackAllowed = focused && appActive;
+  const playbackAllowed = focused && appActive && isTabActive;
+
+  useEffect(() => {
+    if (containerHeight > 200) setStageHeight(containerHeight);
+  }, [containerHeight]);
 
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 70 }).current;
   const onViewableItemsChanged = useRef(
@@ -802,7 +1014,8 @@ export function FullScreenReelFeed({
     },
   ).current;
 
-  const slideHeight = Math.max(420, containerHeight);
+  const slideHeight = Math.max(420, stageHeight);
+  const slideWidth = Math.max(280, stageWidth);
 
   const handleToggleMute = useCallback(() => setMuted((m) => !m), []);
 
@@ -833,7 +1046,7 @@ export function FullScreenReelFeed({
     ({ item, index }: { item: TerasPostDTO; index: number }) => (
       <FullScreenReelSlide
         item={item}
-        width={width}
+        width={slideWidth}
         height={slideHeight}
         isActive={index === activeIndex && playbackAllowed}
         muted={muted}
@@ -847,7 +1060,7 @@ export function FullScreenReelFeed({
       />
     ),
     [
-      width,
+      slideWidth,
       slideHeight,
       activeIndex,
       playbackAllowed,
@@ -866,12 +1079,20 @@ export function FullScreenReelFeed({
   const sharePost = shareId ? (reels.find((r) => r.id === shareId) ?? null) : null;
 
   return (
-    <>
+    <View
+      style={styles.feedList}
+      onLayout={(e) => {
+        const w = Math.round(e.nativeEvent.layout.width);
+        const h = Math.round(e.nativeEvent.layout.height);
+        if (w > 180 && Math.abs(w - stageWidth) > 2) setStageWidth(w);
+        if (h > 200 && Math.abs(h - stageHeight) > 4) setStageHeight(h);
+      }}
+    >
       <FlatList
         data={reels}
         keyExtractor={(item) => item.id}
         renderItem={renderSlide}
-        extraData={activeIndex}
+        extraData={`${activeIndex}-${playbackAllowed}-${slideWidth}-${slideHeight}`}
         pagingEnabled
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
@@ -911,7 +1132,7 @@ export function FullScreenReelFeed({
         currentUserId={currentUserId}
         onClose={closeReport}
       />
-    </>
+    </View>
   );
 }
 
@@ -1063,6 +1284,23 @@ const styles = StyleSheet.create({
     backgroundColor: "#000000",
     overflow: "hidden",
   },
+  videoFill: {
+    width: "100%",
+    height: "100%",
+  },
+  topScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 86,
+  },
+  bottomScrim: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   centerHeartBurst: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
@@ -1071,7 +1309,7 @@ const styles = StyleSheet.create({
   slideTopRight: {
     position: "absolute",
     top: 14,
-    right: 14,
+    right: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -1090,28 +1328,28 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   roundGlassBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(0,0,0,0.48)",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    ...iosGlassStyle(true, "floatingDark"),
     alignItems: "center",
     justifyContent: "center",
   },
   rightRail: {
     position: "absolute",
-    right: 12,
-    bottom: 24,
+    right: 10,
+    bottom: 18,
     alignItems: "center",
-    gap: 16,
+    gap: 11,
   },
   railAvatarWrap: {
     alignItems: "center",
     marginBottom: 4,
   },
   railAvatarRing: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 2,
     borderColor: "#FFFFFF",
     backgroundColor: "#26262A",
@@ -1127,7 +1365,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: "#FF3040",
+    backgroundColor: "#0E7C71",
     borderWidth: 1.5,
     borderColor: "#FFFFFF",
     alignItems: "center",
@@ -1138,13 +1376,21 @@ const styles = StyleSheet.create({
     gap: 3,
     minWidth: 44,
   },
+  railIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    ...iosGlassStyle(true, "floatingDark"),
+    alignItems: "center",
+    justifyContent: "center",
+  },
   railCount: {
     color: "#FFFFFF",
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-    textShadowColor: "rgba(0,0,0,0.65)",
+    fontFamily: FONTS.bodyBold,
+    fontSize: 11.5,
+    textShadowColor: "rgba(0,0,0,0.88)",
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    textShadowRadius: 4,
   },
   bottomOverlay: {
     position: "absolute",

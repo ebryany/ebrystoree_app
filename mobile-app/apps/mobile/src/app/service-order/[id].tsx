@@ -170,7 +170,7 @@ export default function ServiceOrderDetailScreen() {
     onSuccess: () => {
       appAlert(
         "Pesanan dibatalkan",
-        "Pesanan jasa yang melewati tenggat dibatalkan dan dana dikembalikan ke Saldo MyPay.",
+        "Pesanan jasa yang melewati tenggat dibatalkan dan dana dikembalikan ke Saldo Ebrystore.",
       );
       void detailQ.refetch();
       void queryClient.invalidateQueries({ queryKey: ["buyer-service-orders"] });
@@ -261,7 +261,7 @@ export default function ServiceOrderDetailScreen() {
                   onPress={() =>
                     appAlert(
                       "Batalkan pesanan lewat tenggat?",
-                      "Dana rekber akan dikembalikan penuh ke Saldo MyPay Anda.",
+                      "Dana rekber akan dikembalikan penuh ke Saldo Ebrystore Anda.",
                       [
                         { text: "Kembali", style: "cancel" },
                         {

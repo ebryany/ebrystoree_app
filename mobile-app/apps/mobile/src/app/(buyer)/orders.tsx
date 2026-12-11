@@ -4,9 +4,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
-import { Briefcase, Download, Package } from "lucide-react-native";
+import { ArrowLeft, Briefcase, Download, Package, ShoppingCart } from "lucide-react-native";
 import type { BuyerOrderFilterKey, EntitlementDTO, OrderSummaryDTO } from "@ebrystore/shared";
+
 import { apiRequest } from "../../services/api";
+import { hapticTick } from "../../services/haptics";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSessionStore } from "../../store/sessionStore";
 import { FONTS, RADIUS, SPACING } from "../../theme/tokens";
@@ -14,20 +16,38 @@ import { OrderCard } from "../../components/OrderCard";
 import { SurfaceCard } from "../../components/SurfaceCard";
 import { EmptyState, ErrorState, ListRowSkeleton, OrderCardSkeleton } from "../../components/States";
 import { TerasProductIcon } from "../../components/BrandMarks";
-import { TerasHeaderAndDrawer } from "../../components/TerasHeaderAndDrawer";
 import { SignInGate } from "../../components/SignInGate";
+import { TerasTopNavbar } from "../../components/FacebookTopShell";
+import { PublicBottomNav } from "../../components/PublicBottomNav";
+import { flashCheckPill } from "../../components/FeedbackHost";
 
 const FILTERS: Array<{ key: BuyerOrderFilterKey; label: string }> = [
   { key: "all", label: "Semua" },
-  { key: "unpaid", label: "Belum bayar" },
+  { key: "unpaid", label: "Belum Bayar" },
   { key: "active", label: "Diproses" },
   { key: "completed", label: "Selesai" },
-  { key: "cancelled", label: "Batal / Refund" },
+  { key: "cancelled", label: "Dibatalkan" },
 ];
 
+function mapStatusParam(status?: string): BuyerOrderFilterKey | null {
+  if (!status) return null;
+  const s = status.toLowerCase();
+  if (s === "pending" || s === "unpaid") return "unpaid";
+  if (s === "processing" || s === "active") return "active";
+  if (s === "completed") return "completed";
+  if (s === "cancelled") return "cancelled";
+  return null;
+}
+
+/**
+ * Layar Pesanan Saya bergaya Shopee (`#2` / `#3`):
+ * - Top bar bersih (`← Pesanan Saya` + ikon Keranjang)
+ * - Switcher segmen (`Produk | Jasa | Pustaka`) + Bilah tab status horizontal ber-indikator Ink-Teal `#0E7C71`
+ * - Kanvas `#F0F2F5` membingkai kartu pesanan putih yang mudah dipindai.
+ */
 export default function BuyerOrdersScreen() {
-  const { tab } = useLocalSearchParams<{ tab?: string }>();
-  const { colors } = useTheme();
+  const { tab, status } = useLocalSearchParams<{ tab?: string; status?: string }>();
+  const { colors, isDark } = useTheme();
   const userId = useSessionStore((s) => s.userId);
   const [section, setSection] = useState<"orders" | "services" | "library">(
     tab === "library" || tab === "entitlements"
@@ -36,13 +56,21 @@ export default function BuyerOrdersScreen() {
         ? "services"
         : "orders",
   );
-  const [filter, setFilter] = useState<BuyerOrderFilterKey>("all");
+  const [filter, setFilter] = useState<BuyerOrderFilterKey>(mapStatusParam(status) ?? "all");
 
   useEffect(() => {
     if (tab === "library" || tab === "entitlements") setSection("library");
     else if (tab === "services") setSection("services");
     else if (tab === "orders") setSection("orders");
   }, [tab]);
+
+  useEffect(() => {
+    const mapped = mapStatusParam(status);
+    if (mapped) {
+      setSection("orders");
+      setFilter(mapped);
+    }
+  }, [status]);
 
   const ordersQ = useQuery({
     queryKey: ["buyer-orders", filter, userId],
@@ -62,62 +90,93 @@ export default function BuyerOrdersScreen() {
     enabled: Boolean(userId) && section === "library",
   });
 
+  const canvasBg = isDark ? "#0A0A0A" : "#F0F2F5";
+
+  function handleBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(buyer)/teras" as never);
+  }
+
   if (!userId) {
     return (
-      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.background }]}>
-        <TerasHeaderAndDrawer scrolled />
-        <SignInGate
-          icon={<TerasProductIcon size={26} color={colors.primary} />}
-          title="Pantau pesanan & produk dibeli"
-          description="Masuk untuk melihat status pembayaran QRIS/Saldo Ebrystore, unduh produk digital, dan konfirmasi penerimaan rekber."
-        />
+      <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+        <TerasTopNavbar />
+        <View style={[styles.subBar, { borderBottomColor: colors.border }]}>
+          <Pressable onPress={handleBack} style={styles.iconBtn} accessibilityLabel="Kembali">
+            <ArrowLeft size={19} color={colors.foreground} />
+          </Pressable>
+          <Text style={[styles.topTitle, { color: colors.foreground }]}>Pesanan Saya</Text>
+          <View style={styles.iconBtn} />
+        </View>
+        <View style={{ flex: 1, paddingBottom: 92 }}>
+          <SignInGate
+            icon={<TerasProductIcon size={26} color={colors.brandInk} />}
+            title="Pantau pesanan & produk dibeli"
+            description="Masuk untuk melihat status pembayaran QRIS/Saldo Ebrystore, unduh produk digital, dan konfirmasi penerimaan rekber."
+          />
+        </View>
+        <PublicBottomNav active="none" />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-      <TerasHeaderAndDrawer scrolled />
-      <View style={[styles.header, { backgroundColor: colors.terasCanvas }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Pesanan</Text>
+      <TerasTopNavbar />
+
+      {/* Sub-header ringkas Pesanan Saya */}
+      <View
+        style={[
+          styles.subBar,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
+        <Pressable onPress={handleBack} style={styles.iconBtn} accessibilityLabel="Kembali">
+          <ArrowLeft size={19} color={colors.foreground} />
+        </Pressable>
+        <Text style={[styles.topTitle, { color: colors.foreground }]}>Pesanan Saya</Text>
+        <Pressable
+          onPress={() => {
+            hapticTick();
+            router.push("/cart" as never);
+          }}
+          style={styles.iconBtn}
+          accessibilityLabel="Keranjang"
+        >
+          <ShoppingCart size={19} color={colors.foreground} />
+        </Pressable>
       </View>
 
-      {/* Flush Threads Underline Tabs: Produk | Jasa | Pustaka */}
-      <View
-        style={{
-          flexDirection: "row",
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.border,
-          backgroundColor: colors.terasCanvas,
-        }}
-      >
+      {/* Segmen Jenis Pesanan: Produk | Jasa | Pustaka */}
+      <View style={[styles.segmentBar, { backgroundColor: colors.terasCanvas }]}>
         {(
           [
             { key: "orders", label: "Produk" },
-            { key: "services", label: "Jasa" },
-            { key: "library", label: "Pustaka" },
+            { key: "services", label: "Jasa Seller" },
+            { key: "library", label: "Pustaka Siap" },
           ] as const
         ).map((s) => {
           const active = section === s.key;
           return (
             <Pressable
               key={s.key}
-              onPress={() => setSection(s.key)}
-              style={{
-                flex: 1,
-                height: 42,
-                alignItems: "center",
-                justifyContent: "center",
-                borderBottomWidth: 2,
-                borderBottomColor: active ? colors.foreground : "transparent",
+              onPress={() => {
+                hapticTick();
+                setSection(s.key);
               }}
+              style={[
+                styles.segPill,
+                {
+                  backgroundColor: active ? colors.primary : colors.surface,
+                  borderColor: active ? colors.primary : colors.border,
+                },
+              ]}
             >
               <Text
-                style={{
-                  color: active ? colors.foreground : colors.mutedForeground,
-                  fontFamily: active ? FONTS.bodySemi : FONTS.bodyMedium,
-                  fontSize: 13.5,
-                }}
+                style={[
+                  styles.segPillText,
+                  { color: active ? colors.primaryForeground : colors.mutedForeground },
+                ]}
               >
                 {s.label}
               </Text>
@@ -128,213 +187,271 @@ export default function BuyerOrdersScreen() {
 
       {section === "orders" ? (
         <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ flexGrow: 0 }}
-            contentContainerStyle={styles.filterRow}
+          {/* Shopee Underline Status Tabs (`#2`) */}
+          <View
+            style={[
+              styles.statusTabsWrap,
+              { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+            ]}
           >
-            {FILTERS.map((f) => {
-              const active = filter === f.key;
-              return (
-                <Pressable
-                  key={f.key}
-                  onPress={() => setFilter(f.key)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? colors.primary : colors.surface,
-                      borderColor: active ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      color: active ? colors.primaryForeground : colors.foreground,
-                      fontFamily: FONTS.bodySemi,
-                      fontSize: 12.5,
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.statusTabsScroll}
+            >
+              {FILTERS.map((f) => {
+                const active = filter === f.key;
+                return (
+                  <Pressable
+                    key={f.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      hapticTick();
+                      setFilter(f.key);
                     }}
+                    style={[
+                      styles.statusTab,
+                      { borderBottomColor: active ? colors.foreground : "transparent" },
+                    ]}
                   >
-                    {f.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      style={{
+                        color: active ? colors.foreground : colors.mutedForeground,
+                        fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
+                        fontSize: 13,
+                      }}
+                    >
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
 
+          <View style={{ flex: 1, backgroundColor: canvasBg }}>
+            <FlashList
+              data={ordersQ.data ?? []}
+              estimatedItemSize={120}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.listContent}
+              ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+              refreshControl={
+                <RefreshControl
+                  refreshing={ordersQ.isRefetching}
+                  onRefresh={() => {
+                    void ordersQ.refetch().then(() => flashCheckPill("Pesanan diperbarui"));
+                  }}
+                  tintColor={colors.foreground}
+                  colors={[colors.foreground]}
+                />
+              }
+              renderItem={({ item }) => (
+                <OrderCard
+                  order={item}
+                  onPress={() =>
+                    router.push(
+                      item.orderType === "marketplace_service" && item.status !== "awaiting_payment"
+                        ? `/service-order/${item.id}`
+                        : `/order/${item.id}`,
+                    )
+                  }
+                />
+              )}
+              ListEmptyComponent={
+                ordersQ.isPending ? (
+                  <OrderCardSkeleton count={4} />
+                ) : ordersQ.isError ? (
+                  <ErrorState onRetry={() => void ordersQ.refetch()} />
+                ) : (
+                  <EmptyState
+                    icon={<Package size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
+                    title="Belum ada pesanan"
+                    description="Produk digital dan jasa yang Anda pesan akan tampil di sini."
+                    actionLabel="Buka Marketplace"
+                    onAction={() => router.replace("/(buyer)/teras?tab=marketplace" as never)}
+                  />
+                )
+              }
+            />
+          </View>
+        </>
+      ) : section === "services" ? (
+        <View style={{ flex: 1, backgroundColor: canvasBg }}>
           <FlashList
-            data={ordersQ.data ?? []}
-            estimatedItemSize={120}
+            data={svcOrdersQ.data ?? []}
+            estimatedItemSize={110}
+            keyExtractor={(item: any) => item.id}
+            contentContainerStyle={styles.listContent}
+            ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+            refreshControl={
+              <RefreshControl
+                refreshing={svcOrdersQ.isRefetching}
+                onRefresh={() => {
+                  void svcOrdersQ.refetch().then(() => flashCheckPill("Pesanan jasa diperbarui"));
+                }}
+                tintColor={colors.foreground}
+                colors={[colors.foreground]}
+              />
+            }
+            renderItem={({ item }) => (
+              <OrderCard
+                order={{
+                  id: String(item.id),
+                  orderNumber: String(item.order_number ?? ""),
+                  orderType: "marketplace_service",
+                  status: String(item.status ?? "paid"),
+                  paymentStatus: "paid",
+                  totalAmount: Number(item.total_amount ?? 0),
+                  title: String(item.service_name ?? "Pesanan Jasa"),
+                  createdAt: String(item.created_at),
+                }}
+                onPress={() => router.push(`/service-order/${item.id}`)}
+              />
+            )}
+            ListEmptyComponent={
+              svcOrdersQ.isPending ? (
+                <OrderCardSkeleton count={3} />
+              ) : svcOrdersQ.isError ? (
+                <ErrorState onRetry={() => void svcOrdersQ.refetch()} />
+              ) : (
+                <EmptyState
+                  icon={<Briefcase size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
+                  title="Belum ada pesanan jasa"
+                  description="Pesan jasa desain, website, atau konsultasi seller dengan perlindungan Rekber."
+                  actionLabel="Lihat Jasa Seller"
+                  onAction={() => router.push("/catalog?tab=services" as never)}
+                />
+              )
+            }
+          />
+        </View>
+      ) : (
+        <View style={{ flex: 1, backgroundColor: canvasBg }}>
+          <FlashList
+            data={libQ.data ?? []}
+            estimatedItemSize={96}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
             refreshControl={
               <RefreshControl
-                refreshing={ordersQ.isRefetching}
-                onRefresh={() => void ordersQ.refetch()}
-                tintColor={colors.primary}
+                refreshing={libQ.isRefetching}
+                onRefresh={() => {
+                  void libQ.refetch().then(() => flashCheckPill("Pustaka diperbarui"));
+                }}
+                tintColor={colors.foreground}
+                colors={[colors.foreground]}
               />
             }
             renderItem={({ item }) => (
-              <OrderCard
-                order={item}
-                onPress={() =>
-                  router.push(
-                    item.orderType === "marketplace_service" && item.status !== "awaiting_payment"
-                      ? `/service-order/${item.id}`
-                      : `/order/${item.id}`,
-                  )
-                }
-              />
+              <Pressable onPress={() => router.push(`/order/${item.orderId}`)}>
+                <SurfaceCard style={styles.libRow}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text
+                      style={{ color: colors.foreground, fontFamily: FONTS.bodySemi, fontSize: 14.5 }}
+                      numberOfLines={2}
+                    >
+                      {item.productName}
+                    </Text>
+                    <Text style={{ color: colors.mutedForeground, fontFamily: FONTS.body, fontSize: 12 }}>
+                      {item.deliveryMode === "code"
+                        ? "Akses kode stok / lisensi"
+                        : `Unduhan: ${item.downloadCount}${item.downloadLimit ? `/${item.downloadLimit}` : ""}`}
+                    </Text>
+                  </View>
+                  <View style={[styles.dlPill, { backgroundColor: colors.surface }]}>
+                    <Download size={16} color={colors.foreground} />
+                  </View>
+                </SurfaceCard>
+              </Pressable>
             )}
             ListEmptyComponent={
-              ordersQ.isPending ? (
-                <OrderCardSkeleton count={4} />
-              ) : ordersQ.isError ? (
-                <ErrorState onRetry={() => void ordersQ.refetch()} />
+              libQ.isPending ? (
+                <ListRowSkeleton rows={4} />
+              ) : libQ.isError ? (
+                <ErrorState onRetry={() => void libQ.refetch()} />
               ) : (
                 <EmptyState
-                  icon={<Package size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
-                  title="Belum ada pesanan"
-                  description="Produk digital dan jasa yang Anda pesan akan tampil di sini."
-                  actionLabel="Jelajahi katalog"
-                  onAction={() => router.push("/catalog" as never)}
+                  icon={<Download size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
+                  title="Pustaka produk masih kosong"
+                  description="Produk digital yang sudah dibayar dan aktif akan langsung muncul di sini."
+                  actionLabel="Jelajahi Marketplace"
+                  onAction={() => router.replace("/(buyer)/teras?tab=marketplace" as never)}
                 />
               )
             }
           />
-        </>
-      ) : section === "services" ? (
-        <FlashList
-          data={svcOrdersQ.data ?? []}
-          estimatedItemSize={110}
-          keyExtractor={(item: any) => item.id}
-          contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-          refreshControl={
-            <RefreshControl
-              refreshing={svcOrdersQ.isRefetching}
-              onRefresh={() => void svcOrdersQ.refetch()}
-              tintColor={colors.primary}
-            />
-          }
-          renderItem={({ item }) => (
-            <OrderCard
-              order={{
-                id: String(item.id),
-                orderNumber: String(item.order_number ?? ""),
-                orderType: "marketplace_service",
-                status: String(item.status ?? "paid"),
-                paymentStatus: "paid",
-                totalAmount: Number(item.total_amount ?? 0),
-                title: String(item.service_name ?? "Pesanan Jasa"),
-                createdAt: String(item.created_at),
-              }}
-              onPress={() => router.push(`/service-order/${item.id}`)}
-            />
-          )}
-          ListEmptyComponent={
-            svcOrdersQ.isPending ? (
-              <OrderCardSkeleton count={3} />
-            ) : svcOrdersQ.isError ? (
-              <ErrorState onRetry={() => void svcOrdersQ.refetch()} />
-            ) : (
-              <EmptyState
-                icon={<Briefcase size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
-                title="Belum ada pesanan jasa"
-                description="Pesan jasa desain, website, atau konsultasi seller dengan perlindungan Rekber."
-                actionLabel="Lihat katalog jasa"
-                onAction={() => router.push("/catalog?tab=services" as never)}
-              />
-            )
-          }
-        />
-      ) : (
-        <FlashList
-          data={libQ.data ?? []}
-          estimatedItemSize={96}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-          refreshControl={
-            <RefreshControl
-              refreshing={libQ.isRefetching}
-              onRefresh={() => void libQ.refetch()}
-              tintColor={colors.primary}
-            />
-          }
-          renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/order/${item.orderId}`)}>
-              <SurfaceCard style={styles.libRow}>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text
-                    style={{ color: colors.foreground, fontFamily: FONTS.bodySemi, fontSize: 14.5 }}
-                    numberOfLines={2}
-                  >
-                    {item.productName}
-                  </Text>
-                  <Text style={{ color: colors.mutedForeground, fontFamily: FONTS.body, fontSize: 12 }}>
-                    {item.deliveryMode === "code"
-                      ? "Akses kode stok / lisensi"
-                      : `Unduhan: ${item.downloadCount}${item.downloadLimit ? `/${item.downloadLimit}` : ""}`}
-                  </Text>
-                </View>
-                <Download size={18} color={colors.primary} />
-              </SurfaceCard>
-            </Pressable>
-          )}
-          ListEmptyComponent={
-            libQ.isPending ? (
-              <ListRowSkeleton rows={4} />
-            ) : libQ.isError ? (
-              <ErrorState onRetry={() => void libQ.refetch()} />
-            ) : (
-              <EmptyState
-                icon={<Download size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
-                title="Pustaka produk masih kosong"
-                description="Produk digital yang sudah dibayar dan aktif akan langsung muncul di sini."
-                actionLabel="Jelajahi produk"
-                onAction={() => router.push("/catalog?tab=products" as never)}
-              />
-            )
-          }
-        />
+        </View>
       )}
+
+      <PublicBottomNav active="none" />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: {
-    paddingHorizontal: SPACING.block,
-    paddingVertical: 14,
+  subBar: {
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
   },
-  title: { fontFamily: FONTS.displayBold, fontSize: 21, letterSpacing: -0.4 },
-  segmentRow: { flexDirection: "row", gap: 8 },
-  segBtn: {
-    flex: 1,
-    minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.panel,
-    borderWidth: 1,
+  iconBtn: {
+    width: 38,
+    height: 38,
     alignItems: "center",
     justifyContent: "center",
   },
-  filterRow: {
-    paddingHorizontal: SPACING.block,
-    paddingVertical: 10,
+  topTitle: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 16,
+    letterSpacing: -0.25,
+  },
+  segmentBar: {
+    flexDirection: "row",
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 8,
     gap: 8,
   },
-  chip: {
-    minHeight: 38,
-    paddingHorizontal: 14,
+  segPill: {
+    flex: 1,
+    height: 34,
     borderRadius: RADIUS.full,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  listContent: { padding: SPACING.block, paddingBottom: 24 },
+  segPillText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12.5,
+  },
+  statusTabsWrap: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  statusTabsScroll: {
+    paddingHorizontal: 8,
+    gap: 4,
+  },
+  statusTab: {
+    height: 40,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderBottomWidth: 2.5,
+  },
+  listContent: { padding: SPACING.gutter, paddingBottom: 112 },
   libRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dlPill: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

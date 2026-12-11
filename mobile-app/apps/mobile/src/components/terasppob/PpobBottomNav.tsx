@@ -1,10 +1,10 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Home, LayoutGrid, Plus, ReceiptText, Store } from "lucide-react-native";
 import { FONTS } from "../../theme/tokens";
-import { PpobLinearFill } from "./PpobIcons";
-import { GOPAY, GOPAY_SHADOWS } from "./ppobTheme";
+import { iosGlassStyle } from "../../theme/glass";
+import { usePpobTheme } from "./ppobTheme";
 
 interface PpobBottomNavProps {
   active: "hub" | "all";
@@ -16,8 +16,9 @@ interface PpobBottomNavProps {
 }
 
 /**
- * Navigasi bawah 5-slot gelap khas GoPay dengan tombol tengah bulat menonjol
- * (+ Top up ber-ring tebal #16191D & bayangan glow cyan) pada layar Beranda & Semua Fitur.
+ * Floating iOS Glassmorphism Bottom Navbar 5-slot untuk TerasPPOB
+ * (Beranda | Fitur | [+ Top up] | Riwayat | Toko) selaras dengan Teras Sosial
+ * dan PublicBottomNav pada mode Terang & Gelap.
  */
 export function PpobBottomNav({
   active,
@@ -28,92 +29,122 @@ export function PpobBottomNav({
   onGoStore,
 }: PpobBottomNavProps) {
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 8);
+  const { palette } = usePpobTheme();
+  const dockGlass = useMemo(() => iosGlassStyle(palette.isDark, "dock"), [palette.isDark]);
+  const bottomOffset = Math.max(insets.bottom, 10);
 
   return (
-    <View style={[styles.wrap, GOPAY_SHADOWS.bottomNav, { paddingBottom: bottomPad }]}>
-      <View style={styles.row}>
+    <View pointerEvents="box-none" style={[styles.dockOuter, { bottom: bottomOffset }]}>
+      <View style={[styles.dockBar, dockGlass]}>
         <Pressable
-          accessibilityRole="button"
+          accessibilityRole="tab"
+          accessibilityLabel="Beranda TerasPPOB"
           accessibilityState={{ selected: active === "hub" }}
           onPress={onGoHub}
           style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
         >
-          <Home
-            size={21}
-            color={active === "hub" ? GOPAY.cyanAccent : GOPAY.muted}
-            strokeWidth={active === "hub" ? 2.3 : 1.8}
-            fill={active === "hub" ? GOPAY.cyanAccent : "none"}
-          />
+          <View style={styles.iconWrap}>
+            <Home
+              size={20}
+              color={active === "hub" ? palette.text : palette.muted}
+              strokeWidth={active === "hub" ? 2.35 : 1.85}
+            />
+          </View>
           <Text
             numberOfLines={1}
-            style={[styles.label, active === "hub" && styles.labelActive]}
+            style={[
+              styles.label,
+              {
+                color: active === "hub" ? palette.text : palette.muted,
+                fontFamily: active === "hub" ? FONTS.bodyBold : FONTS.bodyMedium,
+              },
+            ]}
           >
             Beranda
           </Text>
+          {active === "hub" ? (
+            <View style={[styles.activeDot, { backgroundColor: palette.text }]} />
+          ) : null}
         </Pressable>
 
         <Pressable
-          accessibilityRole="button"
+          accessibilityRole="tab"
+          accessibilityLabel="Semua fitur TerasPPOB"
           accessibilityState={{ selected: active === "all" }}
           onPress={onGoAll}
           style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
         >
-          <LayoutGrid
-            size={21}
-            color={active === "all" ? GOPAY.cyanAccent : GOPAY.muted}
-            strokeWidth={active === "all" ? 2.3 : 1.8}
-          />
+          <View style={styles.iconWrap}>
+            <LayoutGrid
+              size={20}
+              color={active === "all" ? palette.text : palette.muted}
+              strokeWidth={active === "all" ? 2.35 : 1.85}
+            />
+          </View>
           <Text
             numberOfLines={1}
-            style={[styles.label, active === "all" && styles.labelActive]}
+            style={[
+              styles.label,
+              {
+                color: active === "all" ? palette.text : palette.muted,
+                fontFamily: active === "all" ? FONTS.bodyBold : FONTS.bodyMedium,
+              },
+            ]}
           >
             Fitur
           </Text>
+          {active === "all" ? (
+            <View style={[styles.activeDot, { backgroundColor: palette.text }]} />
+          ) : null}
         </Pressable>
 
-        {/* Tombol Tengah Bulat Menonjol Khas GoPay */}
+        {/* Tombol Tengah Bulat Menonjol Monokrom Obsidian/Putih (+ Top up) */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Isi Saldo Ebrystore"
           onPress={onOpenTopup}
-          style={({ pressed }) => [styles.fabSlot, pressed && styles.fabPressed]}
+          style={({ pressed }) => [styles.centerSlot, pressed && styles.centerPressed]}
         >
-          <View style={[styles.fabRing, GOPAY_SHADOWS.fabGlow]}>
-            <View style={styles.fabCircle}>
-              <PpobLinearFill
-                id="ppobFabGrad"
-                from={GOPAY.cyanStart}
-                to={GOPAY.cyanEnd}
-                horizontal={false}
-                specularTop
-              />
-              <Plus size={26} color="#FFFFFF" strokeWidth={2.7} />
-            </View>
+          <View
+            style={[
+              styles.centerOrb,
+              {
+                backgroundColor: palette.primary,
+                borderColor: palette.isDark ? "rgba(255,255,255,0.22)" : "#FFFFFF",
+              },
+            ]}
+          >
+            <Plus size={23} color={palette.primaryFg} strokeWidth={2.7} />
           </View>
-          <Text numberOfLines={1} style={styles.fabLabel}>
+          <Text numberOfLines={1} style={[styles.centerLabel, { color: palette.text }]}>
             Top up
           </Text>
         </Pressable>
 
         <Pressable
-          accessibilityRole="button"
+          accessibilityRole="tab"
+          accessibilityLabel="Riwayat transaksi"
           onPress={onGoHistory}
           style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
         >
-          <ReceiptText size={21} color={GOPAY.muted} strokeWidth={1.8} />
-          <Text numberOfLines={1} style={styles.label}>
+          <View style={styles.iconWrap}>
+            <ReceiptText size={20} color={palette.muted} strokeWidth={1.85} />
+          </View>
+          <Text numberOfLines={1} style={[styles.label, { color: palette.muted }]}>
             Riwayat
           </Text>
         </Pressable>
 
         <Pressable
-          accessibilityRole="button"
+          accessibilityRole="tab"
+          accessibilityLabel="Kembali ke Toko"
           onPress={onGoStore}
           style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
         >
-          <Store size={21} color={GOPAY.muted} strokeWidth={1.8} />
-          <Text numberOfLines={1} style={styles.label}>
+          <View style={styles.iconWrap}>
+            <Store size={20} color={palette.muted} strokeWidth={1.85} />
+          </View>
+          <Text numberOfLines={1} style={[styles.label, { color: palette.muted }]}>
             Toko
           </Text>
         </Pressable>
@@ -123,78 +154,80 @@ export function PpobBottomNav({
 }
 
 const styles = StyleSheet.create({
-  wrap: {
+  dockOuter: {
     position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
+    left: 12,
+    right: 12,
     zIndex: 40,
-    backgroundColor: GOPAY.navBg,
-    borderTopWidth: 1,
-    borderTopColor: GOPAY.line,
-    paddingTop: 6,
   },
-  row: {
+  dockBar: {
+    height: 62,
+    borderRadius: 24,
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
+    paddingHorizontal: 6,
   },
   slot: {
     flex: 1,
-    minHeight: 50,
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    paddingHorizontal: 2,
+    gap: 3,
+    position: "relative",
+  },
+  iconWrap: {
+    width: 28,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
   },
   pressed: {
-    opacity: 0.72,
+    transform: [{ scale: 0.94 }],
+    opacity: 0.78,
   },
   label: {
     fontFamily: FONTS.bodyMedium,
-    fontSize: 11,
+    fontSize: 10.5,
     lineHeight: 13,
-    color: GOPAY.muted,
+    paddingHorizontal: 2,
+    textAlign: "center",
     includeFontPadding: false,
   },
-  labelActive: {
-    fontFamily: FONTS.bodySemi,
-    color: GOPAY.cyanAccent,
+  activeDot: {
+    position: "absolute",
+    bottom: 4,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
-  fabSlot: {
-    flex: 1,
+  centerSlot: {
+    width: 68,
     alignItems: "center",
     justifyContent: "flex-end",
-    paddingBottom: 4,
+    paddingBottom: 6,
+    gap: 2,
   },
-  fabPressed: {
+  centerPressed: {
     transform: [{ scale: 0.94 }],
   },
-  fabRing: {
-    marginTop: -28,
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: GOPAY.navBg,
-    padding: 4.5,
+  centerOrb: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    marginTop: -22,
+    borderWidth: 3,
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.24,
+    shadowRadius: 12,
+    elevation: 8,
   },
-  fabCircle: {
-    width: "100%",
-    height: "100%",
-    borderRadius: 27,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.24)",
-  },
-  fabLabel: {
-    marginTop: 3,
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
-    lineHeight: 13,
-    color: GOPAY.text,
+  centerLabel: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 10,
+    lineHeight: 12,
     includeFontPadding: false,
   },
 });

@@ -20,7 +20,7 @@ import {
   Briefcase,
   Heart,
   MessageCircle,
-  MoreHorizontal,
+  MoreVertical,
   Package,
   Pin,
   Plus,
@@ -39,10 +39,12 @@ import {
 import { apiRequest } from "../services/api";
 import { hapticMedium, hapticTick } from "../services/haptics";
 import { terasThreadUrl } from "../services/terasUtils";
+import { useIsPostVisible } from "../lib/feed-visibility";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { openQuickCheckout } from "./QuickCheckoutSheet";
 import { InlineReelPlayer, promptReportSocialPost } from "./ReelPlayer";
+import { SwipeMediaCarousel } from "./SwipeMediaCarousel";
 import {
   appAlert,
   completeActionPill,
@@ -93,8 +95,31 @@ function useBounce() {
   return { scale, run };
 }
 
+function VisibleInlineReel({
+  item,
+  borderColor,
+  onExpand,
+  explicitVisible,
+}: {
+  item: TerasPostDTO;
+  borderColor: string;
+  onExpand?: (post: TerasPostDTO) => void;
+  explicitVisible?: boolean;
+}) {
+  const storeVisible = useIsPostVisible(item.id);
+  const resolvedVisible = explicitVisible !== undefined ? explicitVisible : storeVisible;
+  return (
+    <InlineReelPlayer
+      item={item}
+      borderColor={borderColor}
+      onExpand={onExpand}
+      isVisible={resolvedVisible}
+    />
+  );
+}
+
 /**
- * Kartu kiriman Teras bergaya Meta Threads:
+ * Kartu kiriman Teras bergaya Light Mode editorial modern (60/120fps):
  * - Mendukung garis penghubung vertikal ke bawah saat ada balasan atau saat drawer balasan inline dibuka.
  * - Pengguna dapat langsung membalas komentar di beranda Teras tanpa pindah halaman.
  * - Mendukung teks panjang lipat/buka, tagar interaktif, galeri foto, klip Reels, Bounty, dan lampiran Produk/Jasa.
@@ -118,7 +143,7 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   onOpenMedia,
   isVisible,
 }: TerasPostCardProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const queryClient = useQueryClient();
 
   const [expanded, setExpanded] = useState(false);
@@ -409,257 +434,196 @@ export const TerasPostCard = React.memo(function TerasPostCard({
   const showParentRail = enableInlineReplies && (inlineOpen || effectiveRepliesCount > 0);
   const previewAuthors = item.replyPreviewAuthors ?? [];
   const targetHandleLabel = item.authorHandle ? `@${item.authorHandle}` : item.authorName;
+  const bandDividerColor = isDark ? "#000000" : "#F0F2F5";
+  const hasCounts =
+    item.likesCount > 0 || effectiveRepliesCount > 0 || (item.repostsCount ?? 0) > 0;
 
   return (
-    <View style={[styles.cardShell, { borderBottomColor: monoBorder }]}>
-      {/* Baris Utama Utas (2 kolom ala Threads: Rel Kiri + Konten Kanan) */}
+    <View style={[styles.cardShell, { borderBottomColor: bandDividerColor, backgroundColor: colors.terasCanvas }]}>
+      {/* Kartu Editorial Full-Width (persis referensi Light Mode Row 1 Screen 1) */}
       <Pressable
         disabled={!onOpenThread && !enableInlineReplies}
         onPress={() => {
           if (onOpenThread) onOpenThread(item.id);
         }}
-        style={styles.postRow}
+        style={styles.editorialWrap}
       >
-        {/* Kolom Kiri: Avatar + Lencana Ikuti + Garis Vertikal Penghubung */}
-        <View style={styles.railCol}>
-          <View style={styles.avatarWrap}>
-            <View
-              style={[
-                styles.avatar,
-                { backgroundColor: colors.terasComposeBg, borderColor: monoBorder },
-              ]}
+        {/* Lencana Pengumuman / Disematkan */}
+        {item.isPinned ? (
+          <View style={styles.pinnedRow}>
+            <Pin size={11} color={item.isOfficialNotice ? colors.brandInk : monoMuted} />
+            <Text
+              style={{
+                fontFamily: FONTS.bodySemi,
+                fontSize: 11,
+                color: item.isOfficialNotice ? colors.brandInk : monoMuted,
+              }}
             >
-              {item.authorAvatarUrl ? (
-                <Image
-                  source={{ uri: item.authorAvatarUrl }}
-                  style={styles.avatarImg}
-                  contentFit="cover"
-                  cachePolicy="memory-disk"
-                  recyclingKey={`av-${item.authorId}`}
-                  transition={0}
-                />
-              ) : (
-                <Text style={[styles.avatarInit, { color: monoFg }]}>
-                  {(item.authorName.trim()[0] ?? "E").toUpperCase()}
-                </Text>
-              )}
-            </View>
+              {item.isOfficialNotice ? "Pengumuman Resmi Ebrystore" : "Disematkan"}
+            </Text>
+          </View>
+        ) : null}
 
+        {/* Baris 1: Header Penulis Full-Width (Avatar 38px + Nama & Waktu + Ikuti + Menu) */}
+        <View style={styles.editorialHead}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Lihat profil ${item.authorName}`}
+            onPress={(e) => {
+              e.stopPropagation();
+              hapticTick();
+              if (isMine) {
+                router.navigate("/(buyer)/account");
+              } else {
+                const target = item.authorHandle?.trim() || item.authorId;
+                router.push(`/user/${encodeURIComponent(target)}` as never);
+              }
+            }}
+            style={[
+              styles.avatar,
+              { backgroundColor: colors.terasComposeBg, borderColor: monoBorder },
+            ]}
+          >
+            {item.authorAvatarUrl ? (
+              <Image
+                source={{ uri: item.authorAvatarUrl }}
+                style={styles.avatarImg}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                recyclingKey={`av-${item.authorId}`}
+                transition={0}
+              />
+            ) : (
+              <Text style={[styles.avatarInit, { color: monoFg }]}>
+                {(item.authorName.trim()[0] ?? "E").toUpperCase()}
+              </Text>
+            )}
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Buka profil ${item.authorName}`}
+            onPress={(e) => {
+              e.stopPropagation();
+              hapticTick();
+              if (isMine) {
+                router.navigate("/(buyer)/account");
+              } else {
+                const target = item.authorHandle?.trim() || item.authorId;
+                router.push(`/user/${encodeURIComponent(target)}` as never);
+              }
+            }}
+            style={styles.editorialAuthorMeta}
+          >
+            <View style={styles.authorRow}>
+              <Text style={[styles.authorName, { color: monoFg }]} numberOfLines={1}>
+                {item.authorName || item.authorHandle}
+              </Text>
+              {item.isVerified ? <BadgeCheck size={14} color={colors.brandInk} /> : null}
+            </View>
+            <Text style={[styles.timeText, TYPOGRAPHY.tabular, { color: monoMuted }]} numberOfLines={1}>
+              {shortChatTime(item.createdAt)}
+              {item.authorHandle ? ` · @${item.authorHandle}` : ""}
+            </Text>
+          </Pressable>
+
+          <View style={styles.headRight}>
             {canQuickFollow ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Ikuti ${item.authorName}`}
-                hitSlop={6}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  onFollow?.(item.authorId);
-                }}
-                style={[
-                  styles.followBadge,
-                  {
-                    backgroundColor: colors.brandInk,
-                    borderColor: colors.terasCanvas,
-                  },
-                ]}
-              >
-                <Plus size={11} color={colors.brandInkForeground} strokeWidth={3} />
-              </Pressable>
-            ) : null}
-          </View>
-
-          {showParentRail ? (
-            <View style={[styles.verticalRail, { backgroundColor: railColor }]} />
-          ) : null}
-        </View>
-
-        {/* Kolom Kanan: Konten Utas */}
-        <View style={styles.postCol}>
-          {/* Lencana Pengumuman / Disematkan dari Social Studio */}
-          {item.isPinned ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 }}>
-              <Pin size={11} color={item.isOfficialNotice ? colors.info : monoMuted} />
-              <Text
-                style={{
-                  fontFamily: FONTS.bodySemi,
-                  fontSize: 11,
-                  color: item.isOfficialNotice ? colors.info : monoMuted,
-                }}
-              >
-                {item.isOfficialNotice ? "Pengumuman Resmi Ebrystore" : "Disematkan"}
-              </Text>
-            </View>
-          ) : null}
-
-          <View style={styles.postHead}>
-            <View style={styles.authorRow}>
-              <Text style={[styles.authorName, { color: monoFg }]} numberOfLines={1}>
-                {item.authorHandle || item.authorName}
-              </Text>
-              {item.isVerified ? <BadgeCheck size={14} color={colors.info} /> : null}
-            </View>
-
-            <View style={styles.headRight}>
-              <Text style={[styles.timeText, TYPOGRAPHY.tabular, { color: monoMuted }]}>
-                {shortChatTime(item.createdAt)}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Opsi utas"
                 hitSlop={8}
                 onPress={(e) => {
                   e.stopPropagation();
-                  handleOpenPostMenu();
+                  hapticTick();
+                  onFollow?.(item.authorId);
                 }}
-                style={styles.menuBtn}
+                style={({ pressed }) => ({
+                  paddingHorizontal: 6,
+                  paddingVertical: 4,
+                  opacity: pressed ? 0.6 : 1,
+                })}
               >
-                <MoreHorizontal size={17} color={monoMuted} />
+                <Text style={[styles.inlineFollowText, { color: colors.brandInk }]}>Ikuti</Text>
               </Pressable>
-            </View>
-          </View>
+            ) : null}
 
-          {/* Tautan Toko Terverifikasi Penulis */}
-          {item.authorStoreSlug && item.authorStoreName ? (
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Opsi utas"
+              hitSlop={8}
               onPress={(e) => {
                 e.stopPropagation();
-                router.push(`/store/${item.authorStoreSlug}`);
+                handleOpenPostMenu();
               }}
-              style={[styles.authorStoreChip, { backgroundColor: surfaceBg, borderColor: monoBorder }]}
+              style={styles.menuBtn}
             >
-              <Store size={11} color={monoMuted} />
-              <Text style={[styles.authorStoreText, { color: monoMuted }]} numberOfLines={1}>
-                {item.authorStoreName}
-              </Text>
+              <MoreVertical size={17} color={monoMuted} />
             </Pressable>
-          ) : null}
+          </View>
+        </View>
 
-          {/* Isi Teks Utas */}
-          {item.body.trim().length > 0 ? (
-            <View>
-              <Text
-                style={[
-                  styles.postBody,
-                  large && { fontSize: 16, lineHeight: 23.5 },
-                  { color: monoFg },
-                ]}
-              >
-                {displayBody}
-              </Text>
-              {isLong ? (
-                <Pressable
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    setExpanded((v) => !v);
-                  }}
-                  style={styles.expandBtn}
-                >
-                  <Text style={[styles.expandText, { color: monoMuted }]}>
-                    {expanded ? "Ringkas" : "Lihat selengkapnya"}
+        {/* Baris 2: Isi Teks Utas Full-Width dengan Tagar Inline (tanpa chip kotak) */}
+        {item.body.trim().length > 0 ? (
+          <View>
+            <Text
+              style={[
+                styles.postBody,
+                large && { fontSize: 16.5, lineHeight: 24 },
+                { color: monoFg },
+              ]}
+            >
+              {displayBody.split(/(#[a-z0-9_]{2,36})/gi).map((part, idx) =>
+                part.startsWith("#") && onSelectTag ? (
+                  <Text
+                    key={`${part}-${idx}`}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      onSelectTag(part.slice(1).toLowerCase());
+                    }}
+                    style={{ color: colors.brandInk, fontFamily: FONTS.bodyMedium }}
+                  >
+                    {part}
                   </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
-
-          {/* Tagar Interaktif */}
-          {tags.length > 0 && onSelectTag ? (
-            <View style={styles.tagWrap}>
-              {tags.map((t) => (
-                <Pressable
-                  key={t}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    onSelectTag(t);
-                  }}
-                  style={[styles.tagChip, { backgroundColor: surfaceBg, borderColor: monoBorder }]}
-                >
-                  <Text style={[styles.tagText, { color: monoFg }]}>#{t}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-
-          {/* Pemutar Klip Reels Native (Media3 ExoPlayer + Ekspansi Layar Penuh) */}
-          {item.postKind === "reel" || item.videoUrl ? (
-            <InlineReelPlayer
-              item={item}
-              borderColor={monoBorder}
-              onExpand={onExpandReel}
-              isVisible={isVisible}
-            />
-          ) : null}
-
-          {/* Galeri Foto Utas: ketuk dua kali untuk menyukai, ketuk sekali untuk membuka pratinjau */}
-          {mediaList.length > 0 ? (
-            <View style={styles.mediaHost}>
-              {mediaList.length === 1 ? (
-                <Pressable
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel={mediaList[0]!.alt?.trim() || "Buka foto kiriman"}
-                  accessibilityHint="Ketuk dua kali dengan cepat untuk menyukai"
-                  onPress={() => handleMediaTap(0)}
-                  style={[
-                    styles.singleMediaWrap,
-                    { borderColor: monoBorder, backgroundColor: surfaceBg },
-                  ]}
-                >
-                  <Image
-                    source={{ uri: mediaList[0]!.url }}
-                    style={styles.singleMediaImg}
-                    contentFit="cover"
-                    cachePolicy="memory-disk"
-                    transition={120}
-                  />
-                </Pressable>
-              ) : (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.multiMediaRow}
-                >
-                  {mediaList.map((m, idx) => (
-                    <Pressable
-                      key={`${m.url}-${idx}`}
-                      accessibilityRole="imagebutton"
-                      accessibilityLabel={m.alt?.trim() || `Foto ${idx + 1} dari ${mediaList.length}`}
-                      onPress={() => handleMediaTap(idx)}
-                      style={[
-                        styles.multiMediaBox,
-                        { borderColor: monoBorder, backgroundColor: surfaceBg },
-                      ]}
-                    >
-                      <Image
-                        source={{ uri: m.url }}
-                        style={styles.multiMediaImg}
-                        contentFit="cover"
-                        cachePolicy="memory-disk"
-                        transition={120}
-                      />
-                    </Pressable>
-                  ))}
-                </ScrollView>
+                ) : (
+                  <React.Fragment key={idx}>{part}</React.Fragment>
+                ),
               )}
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.heartBurst,
-                  {
-                    opacity: heartBurst,
-                    transform: [
-                      {
-                        scale: heartBurst.interpolate({
-                          inputRange: [0, 0.5, 1],
-                          outputRange: [0.4, 1.2, 1],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
+            </Text>
+            {isLong ? (
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  setExpanded((v) => !v);
+                }}
+                style={styles.expandBtn}
               >
-                <Heart size={84} color={colors.destructive} fill={colors.destructive} />
-              </Animated.View>
-            </View>
-          ) : null}
+                <Text style={[styles.expandText, { color: colors.brandInk }]}>
+                  {expanded ? "Ringkas" : "Selengkapnya"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* Pemutar Klip Reels Native */}
+        {item.postKind === "reel" || item.videoUrl ? (
+          <VisibleInlineReel
+            item={item}
+            borderColor={monoBorder}
+            onExpand={onExpandReel}
+            explicitVisible={isVisible}
+          />
+        ) : null}
+
+        {/* Carousel Foto Swipeable dengan Peek Kartu Berikutnya (persis Row 1 Screen 1) */}
+        {mediaList.length > 0 ? (
+          <SwipeMediaCarousel
+            media={mediaList}
+            heartBurst={heartBurst}
+            onTapItem={handleMediaTap}
+          />
+        ) : null}
 
           {/* Kartu Bounty / Dicari */}
           {item.bounty ? (
@@ -836,143 +800,158 @@ export const TerasPostCard = React.memo(function TerasPostCard({
             </Pressable>
           ) : null}
 
-          {/* Baris Interaksi Sosial Bergaya Threads */}
-          <View style={styles.postActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={item.likedByMe ? "Batal sukai kiriman" : "Sukai kiriman"}
-              accessibilityState={{ selected: item.likedByMe }}
-              hitSlop={ACTION_HIT_SLOP}
-              onPress={(e) => {
-                e.stopPropagation();
-                hapticTick();
-                if (!item.likedByMe) likeBounce.run();
-                onEngage(item.id, "like");
-              }}
-              style={styles.actBtn}
-            >
-              <Animated.View style={{ transform: [{ scale: likeBounce.scale }] }}>
-                <Heart
-                  size={19}
-                  strokeWidth={1.85}
-                  color={item.likedByMe ? colors.destructive : monoMuted}
-                  fill={item.likedByMe ? colors.destructive : "none"}
-                />
-              </Animated.View>
-              {item.likesCount > 0 ? (
-                <Text
-                  style={[
-                    styles.actCount,
-                    TYPOGRAPHY.tabular,
-                    { color: item.likedByMe ? colors.destructiveText : monoMuted },
-                  ]}
-                >
+        {/* Ringkasan Interaksi ala Facebook (`#22` / `#44`) */}
+        {hasCounts ? (
+          <View style={styles.fbStatsRow}>
+            {item.likesCount > 0 ? (
+              <View style={styles.fbLikesPill}>
+                <View style={[styles.fbLikeBadge, { backgroundColor: colors.destructive }]}>
+                  <Heart size={9.5} color="#FFFFFF" fill="#FFFFFF" />
+                </View>
+                <Text style={[styles.fbStatsText, TYPOGRAPHY.tabular, { color: monoMuted }]}>
                   {item.likesCount}
                 </Text>
-              ) : null}
-            </Pressable>
+              </View>
+            ) : (
+              <View />
+            )}
 
             <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                onOpenComments
-                  ? `Buka balasan, ${effectiveRepliesCount} balasan`
-                  : "Balas komentar langsung"
-              }
-              hitSlop={ACTION_HIT_SLOP}
               onPress={(e) => {
                 e.stopPropagation();
                 handleToggleInlineReplies();
               }}
-              style={styles.actBtn}
+              style={styles.fbStatsRight}
             >
-              <MessageCircle
-                size={19}
-                strokeWidth={inlineOpen ? 2.2 : 1.85}
-                color={inlineOpen ? monoFg : monoMuted}
-              />
               {effectiveRepliesCount > 0 ? (
-                <Text
-                  style={[
-                    styles.actCount,
-                    TYPOGRAPHY.tabular,
-                    { color: inlineOpen ? monoFg : monoMuted },
-                  ]}
-                >
-                  {effectiveRepliesCount}
+                <Text style={[styles.fbStatsText, TYPOGRAPHY.tabular, { color: monoMuted }]}>
+                  {effectiveRepliesCount} komentar
                 </Text>
               ) : null}
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={item.repostedByMe ? "Batalkan repost" : "Repost ke pengikut"}
-              accessibilityState={{ selected: Boolean(item.repostedByMe) }}
-              hitSlop={ACTION_HIT_SLOP}
-              onPress={(e) => {
-                e.stopPropagation();
-                hapticTick();
-                if (!item.repostedByMe) repostBounce.run();
-                onEngage(item.id, "repost");
-              }}
-              style={styles.actBtn}
-            >
-              <Animated.View style={{ transform: [{ scale: repostBounce.scale }] }}>
-                <Repeat2
-                  size={19}
-                  strokeWidth={1.85}
-                  color={item.repostedByMe ? colors.successText : monoMuted}
-                />
-              </Animated.View>
               {(item.repostsCount ?? 0) > 0 ? (
-                <Text
-                  style={[
-                    styles.actCount,
-                    TYPOGRAPHY.tabular,
-                    { color: item.repostedByMe ? colors.successText : monoMuted },
-                  ]}
-                >
-                  {item.repostsCount}
+                <Text style={[styles.fbStatsText, TYPOGRAPHY.tabular, { color: monoMuted }]}>
+                  {item.repostsCount} repost
                 </Text>
               ) : null}
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={item.bookmarkedByMe ? "Hapus dari simpanan" : "Simpan kiriman"}
-              accessibilityState={{ selected: item.bookmarkedByMe }}
-              hitSlop={ACTION_HIT_SLOP}
-              onPress={(e) => {
-                e.stopPropagation();
-                hapticTick();
-                if (!item.bookmarkedByMe) saveBounce.run();
-                onEngage(item.id, "bookmark");
-              }}
-              style={styles.actBtn}
-            >
-              <Animated.View style={{ transform: [{ scale: saveBounce.scale }] }}>
-                <Bookmark
-                  size={18}
-                  strokeWidth={1.85}
-                  color={item.bookmarkedByMe ? monoFg : monoMuted}
-                  fill={item.bookmarkedByMe ? monoFg : "none"}
-                />
-              </Animated.View>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Bagikan tautan utas"
-              hitSlop={ACTION_HIT_SLOP}
-              onPress={(e) => {
-                e.stopPropagation();
-                handleShareTap();
-              }}
-              style={styles.actBtn}
-            >
-              <Share2 size={17.5} strokeWidth={1.85} color={monoMuted} />
             </Pressable>
           </View>
+        ) : null}
+
+        {/* Baris Aksi Berlabel ala Facebook (`Suka · Komentar · Bagikan`) + Repost & Simpan */}
+        <View style={[styles.fbActionBar, { borderTopColor: monoBorder }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.likedByMe ? "Batal sukai kiriman" : "Sukai kiriman"}
+            accessibilityState={{ selected: item.likedByMe }}
+            hitSlop={ACTION_HIT_SLOP}
+            onPress={(e) => {
+              e.stopPropagation();
+              hapticTick();
+              if (!item.likedByMe) likeBounce.run();
+              onEngage(item.id, "like");
+            }}
+            style={({ pressed }) => [styles.fbActBtn, pressed && { opacity: 0.65 }]}
+          >
+            <Animated.View style={{ transform: [{ scale: likeBounce.scale }] }}>
+              <Heart
+                size={18}
+                strokeWidth={1.9}
+                color={item.likedByMe ? colors.destructive : monoMuted}
+                fill={item.likedByMe ? colors.destructive : "none"}
+              />
+            </Animated.View>
+            <Text
+              style={[
+                styles.fbActLabel,
+                { color: item.likedByMe ? colors.destructiveText : monoMuted },
+              ]}
+            >
+              Suka
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              onOpenComments
+                ? `Buka komentar, ${effectiveRepliesCount} komentar`
+                : "Balas komentar langsung"
+            }
+            hitSlop={ACTION_HIT_SLOP}
+            onPress={(e) => {
+              e.stopPropagation();
+              handleToggleInlineReplies();
+            }}
+            style={({ pressed }) => [styles.fbActBtn, pressed && { opacity: 0.65 }]}
+          >
+            <MessageCircle
+              size={18}
+              strokeWidth={inlineOpen ? 2.2 : 1.9}
+              color={inlineOpen ? monoFg : monoMuted}
+            />
+            <Text style={[styles.fbActLabel, { color: inlineOpen ? monoFg : monoMuted }]}>
+              Komentar
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Bagikan tautan kiriman"
+            hitSlop={ACTION_HIT_SLOP}
+            onPress={(e) => {
+              e.stopPropagation();
+              handleShareTap();
+            }}
+            style={({ pressed }) => [styles.fbActBtn, pressed && { opacity: 0.65 }]}
+          >
+            <Share2 size={17} strokeWidth={1.9} color={monoMuted} />
+            <Text style={[styles.fbActLabel, { color: monoMuted }]}>Bagikan</Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.repostedByMe ? "Batalkan repost" : "Repost ke pengikut"}
+            accessibilityState={{ selected: Boolean(item.repostedByMe) }}
+            hitSlop={ACTION_HIT_SLOP}
+            onPress={(e) => {
+              e.stopPropagation();
+              hapticTick();
+              if (!item.repostedByMe) repostBounce.run();
+              onEngage(item.id, "repost");
+            }}
+            style={({ pressed }) => [styles.fbIconActBtn, pressed && { opacity: 0.65 }]}
+          >
+            <Animated.View style={{ transform: [{ scale: repostBounce.scale }] }}>
+              <Repeat2
+                size={18}
+                strokeWidth={1.9}
+                color={item.repostedByMe ? colors.brandInk : monoMuted}
+              />
+            </Animated.View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.bookmarkedByMe ? "Hapus dari simpanan" : "Simpan kiriman"}
+            accessibilityState={{ selected: item.bookmarkedByMe }}
+            hitSlop={ACTION_HIT_SLOP}
+            onPress={(e) => {
+              e.stopPropagation();
+              hapticTick();
+              if (!item.bookmarkedByMe) saveBounce.run();
+              onEngage(item.id, "bookmark");
+            }}
+            style={({ pressed }) => [styles.fbIconActBtn, pressed && { opacity: 0.65 }]}
+          >
+            <Animated.View style={{ transform: [{ scale: saveBounce.scale }] }}>
+              <Bookmark
+                size={17.5}
+                strokeWidth={1.9}
+                color={item.bookmarkedByMe ? colors.brandInk : monoMuted}
+                fill={item.bookmarkedByMe ? colors.brandInk : "none"}
+              />
+            </Animated.View>
+          </Pressable>
         </View>
       </Pressable>
 
@@ -1179,10 +1158,10 @@ export const TerasPostCard = React.memo(function TerasPostCard({
 
 const styles = StyleSheet.create({
   cardShell: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 16,
+    borderBottomWidth: 6,
+    paddingHorizontal: 14,
     paddingTop: 14,
-    paddingBottom: 12,
+    paddingBottom: 6,
   },
   postRow: {
     flexDirection: "row",
@@ -1196,9 +1175,37 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
   },
+  editorialWrap: {
+    gap: 8,
+  },
+  pinnedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 2,
+  },
+  editorialHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  editorialAuthorMeta: {
+    flex: 1,
+    gap: 1,
+  },
+  inlineFollowChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  inlineFollowText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
+  },
   avatar: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.full,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
@@ -1300,8 +1307,8 @@ const styles = StyleSheet.create({
   },
   postBody: {
     fontFamily: FONTS.body,
-    fontSize: 14.5,
-    lineHeight: 21,
+    fontSize: 15,
+    lineHeight: 22.5,
   },
   expandBtn: {
     marginTop: 3,
@@ -1430,11 +1437,73 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodySemi,
     fontSize: 12,
   },
+  fbStatsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 4,
+    paddingBottom: 2,
+  },
+  fbLikesPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  fbLikeBadge: {
+    width: 17,
+    height: 17,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fbStatsRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  fbStatsText: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+  },
+  fbActionBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 4,
+    paddingTop: 6,
+    paddingBottom: 4,
+    gap: 2,
+  },
+  fbActBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  fbActLabel: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12.5,
+  },
+  fbIconActBtn: {
+    width: 36,
+    height: 34,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   postActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    paddingTop: 3,
+    justifyContent: "space-between",
+    paddingTop: 4,
+  },
+  postActionsLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 18,
   },
   actBtn: {
     flexDirection: "row",

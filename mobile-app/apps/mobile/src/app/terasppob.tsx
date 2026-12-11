@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,13 +29,26 @@ import {
 } from "@ebrystore/shared";
 import { apiRequest } from "../services/api";
 import { hapticLight, hapticSuccess, hapticTick } from "../services/haptics";
+import { unlockWebAudio } from "../services/sounds";
 import {
   readRecentPpobTargetsMobile,
   saveRecentPpobTargetMobile,
 } from "../services/ppobRecent";
 import { useSessionStore } from "../store/sessionStore";
 import { openTopupSheet } from "../components/TopupBottomSheet";
-import { appAlert, flashCheckPill, showToast } from "../components/FeedbackHost";
+import { TerasTopNavbar } from "../components/FacebookTopShell";
+import {
+  closeCheckoutSplash,
+  showCheckoutSuccessSplash,
+  startCheckoutSplash,
+} from "../components/CheckoutTransitionOverlay";
+import {
+  appAlert,
+  completeActionPill,
+  failActionPill,
+  flashCheckPill,
+  startActionPill,
+} from "../components/FeedbackHost";
 import { PpobAllFeaturesView } from "../components/terasppob/PpobAllFeaturesView";
 import { PpobBottomNav } from "../components/terasppob/PpobBottomNav";
 import {
@@ -44,7 +58,7 @@ import {
 import { PpobHubView, type MobileRecentShortcut } from "../components/terasppob/PpobHubView";
 import { PpobLoadingOverlay } from "../components/terasppob/PpobLoadingOverlay";
 import { PpobProductView } from "../components/terasppob/PpobProductView";
-import { computeMobilePpobPricing, GOPAY } from "../components/terasppob/ppobTheme";
+import { computeMobilePpobPricing, usePpobTheme } from "../components/terasppob/ppobTheme";
 
 type PpobViewKey = "hub" | "all" | "product";
 
@@ -57,8 +71,12 @@ function makeIdempotencyKey(): string {
 }
 
 export default function TerasPpobScreen() {
-  const { group: groupParam } = useLocalSearchParams<{ group?: string }>();
+  const { group: groupParam, target: targetParam } = useLocalSearchParams<{
+    group?: string;
+    target?: string;
+  }>();
   const queryClient = useQueryClient();
+  const { palette } = usePpobTheme();
 
   const userId = useSessionStore((s) => s.userId);
   const bootstrap = useSessionStore((s) => s.bootstrap);
@@ -120,9 +138,9 @@ export default function TerasPpobScreen() {
     ]).start();
   }, [screenFade, screenShift]);
 
-  // Sinkronkan query param `?group=` saat dibuka dari pintasan Home
+  // Sinkronkan query param `?group=&target=` saat dibuka dari pintasan Home atau Beli Lagi di Struk
   useEffect(() => {
-    if (!groupParam) return;
+    if (!groupParam && !targetParam) return;
     const parsed = normalizePpobGroupParam(groupParam);
     setActiveGroup(parsed);
     setView("product");
@@ -131,10 +149,12 @@ export default function TerasPpobScreen() {
     setTargetTouched(false);
     setPlnInfo(null);
     setPlnError(null);
-    if (PHONE_GROUPS.includes(parsed) && userDefaultPhone) {
+    if (typeof targetParam === "string" && targetParam.trim()) {
+      setTargetInput(normalizePpobTargetInput(parsed, targetParam));
+    } else if (PHONE_GROUPS.includes(parsed) && userDefaultPhone) {
       setTargetInput((prev) => prev || normalizePpobTargetInput(parsed, userDefaultPhone));
     }
-  }, [groupParam, userDefaultPhone]);
+  }, [groupParam, targetParam, userDefaultPhone]);
 
   // Muat riwayat nomor terakhir untuk grup aktif
   useEffect(() => {
@@ -307,18 +327,27 @@ export default function TerasPpobScreen() {
   }, [animateScreenIn, confirmOpen, view]);
 
   const plnInquiryMut = useMutation({
-    mutationFn: async (customerNo: string) =>
-      (
-        await apiRequest<PpobPlnInquiryDTO>("/v1/ppob/inquire-pln", {
-          method: "POST",
-          body: { customerNo },
-          auth: Boolean(userId),
-        })
-      ).data,
-    onSuccess: (data) => {
+    mutationFn: async (customerNo: string) => {
+      const pillId = startActionPill("Memeriksa ID PLN...");
+      try {
+        const data = (
+          await apiRequest<PpobPlnInquiryDTO>("/v1/ppob/inquire-pln", {
+            method: "POST",
+            body: { customerNo },
+            auth: Boolean(userId),
+          })
+        ).data;
+        return { data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err, "ID Pelanggan PLN tidak ditemukan"));
+        throw err;
+      }
+    },
+    onSuccess: ({ data, pillId }) => {
       setPlnInfo(data);
       setPlnError(null);
       hapticSuccess();
+      completeActionPill(pillId, `PLN terverifikasi · ${data.name}`);
     },
     onError: (err) => {
       setPlnInfo(null);
@@ -332,26 +361,57 @@ export default function TerasPpobScreen() {
       const validated = validatePpobCustomerNo(activeGroup, targetInput);
       if (!validated.ok) throw new Error(validated.error);
 
-      const idem = idempotencyKeyRef.current;
-      const res = await apiRequest<CreatePpobOrderResponseDTO>("/v1/ppob/orders", {
-        method: "POST",
-        idempotencyKey: idem,
-        body: {
-          buyerSkuCode: selectedItem.buyerSkuCode,
-          customerNo: validated.normalized,
-          categoryHint: selectedItem.category,
-          customerLabel:
-            activeGroup === "pln" && plnInfo?.customerNo === validated.normalized
-              ? `${plnInfo.name}${plnInfo.segmentPower ? ` (${plnInfo.segmentPower})` : ""}`
-              : undefined,
-          idempotencyKey: idem,
-          payWithCredit,
-        },
-        timeoutMs: 25_000,
+      const snapshotTitle = selectedItem.displayName;
+      const snapshotAmount = selectedItem.sellingPriceIdr;
+
+      const pillId = startActionPill(
+        payWithCredit ? "Memproses pembayaran Saldo..." : "Membuat pesanan PPOB...",
+      );
+      startCheckoutSplash({
+        title: payWithCredit ? "Memproses TerasPPOB" : "Menyiapkan QRIS PPOB",
+        subtitle: payWithCredit
+          ? "Memverifikasi harga & memotong Saldo Ebrystore..."
+          : "Menyiapkan tagihan QRIS TerasPPOB...",
+        kind: "ppob",
       });
-      return { data: res.data, normalizedTarget: validated.normalized };
+      const idem = idempotencyKeyRef.current;
+      try {
+        const res = await apiRequest<CreatePpobOrderResponseDTO>("/v1/ppob/orders", {
+          method: "POST",
+          idempotencyKey: idem,
+          body: {
+            buyerSkuCode: selectedItem.buyerSkuCode,
+            customerNo: validated.normalized,
+            categoryHint: selectedItem.category,
+            customerLabel:
+              activeGroup === "pln" && plnInfo?.customerNo === validated.normalized
+                ? `${plnInfo.name}${plnInfo.segmentPower ? ` (${plnInfo.segmentPower})` : ""}`
+                : undefined,
+            idempotencyKey: idem,
+            payWithCredit,
+          },
+          timeoutMs: 25_000,
+        });
+        return {
+          data: res.data,
+          normalizedTarget: validated.normalized,
+          pillId,
+          snapshotTitle,
+          snapshotAmount,
+        };
+      } catch (err) {
+        closeCheckoutSplash();
+        failActionPill(pillId, toSafeUiErrorMessage(err, "Transaksi PPOB gagal"));
+        throw err;
+      }
     },
-    onSuccess: async ({ data, normalizedTarget: savedTarget }) => {
+    onSuccess: async ({
+      data,
+      normalizedTarget: savedTarget,
+      pillId,
+      snapshotTitle,
+      snapshotAmount,
+    }) => {
       idempotencyKeyRef.current = makeIdempotencyKey();
       setConfirmOpen(false);
       hapticSuccess();
@@ -366,17 +426,27 @@ export default function TerasPpobScreen() {
       void queryClient.invalidateQueries({ queryKey: ["ppob-catalog"] });
 
       if (data.settledWithCredit) {
-        showToast({
-          title: "Pembayaran TerasPPOB berhasil",
-          message: "Pesanan sedang diproses ke operator. SN tampil otomatis di halaman pesanan.",
-          kind: "success",
+        completeActionPill(pillId, "Pembayaran TerasPPOB berhasil");
+        router.push(`/order/${data.orderId}` as never);
+        showCheckoutSuccessSplash({
+          kind: "ppob",
+          orderId: data.orderId,
+          itemTitle: snapshotTitle,
+          storeName: "TerasPPOB · Ebrystore",
+          amount: snapshotAmount,
+          paymentMethodLabel: "Saldo Ebrystore",
+          ppobTarget: savedTarget,
+          primaryLabel: "Lihat SN & Struk",
+          onSecondaryReceipt: () => router.replace(`/order/${data.orderId}` as never),
         });
-        router.push(`/order/${data.orderId}?justPaid=1` as never);
       } else {
+        closeCheckoutSplash();
+        completeActionPill(pillId, "Pesanan dibuat · lanjut QRIS");
         router.push(`/order/${data.orderId}?autostartQris=1` as never);
       }
     },
     onError: (err) => {
+      closeCheckoutSplash();
       idempotencyKeyRef.current = makeIdempotencyKey();
       appAlert("Transaksi belum berhasil", toSafeUiErrorMessage(err));
     },
@@ -465,7 +535,7 @@ export default function TerasPpobScreen() {
 
   const handleGoStore = useCallback(() => {
     hapticTick();
-    router.push("/home");
+    router.navigate("/(buyer)/teras?tab=marketplace" as never);
   }, []);
 
   const handleGoHelp = useCallback(() => {
@@ -563,13 +633,20 @@ export default function TerasPpobScreen() {
         : false;
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="light" translucent backgroundColor="transparent" />
+    <SafeAreaView edges={["top"]} style={[styles.root, { backgroundColor: palette.panel }]}>
+      <StatusBar
+        style={palette.isDark ? "light" : "dark"}
+        translucent
+        backgroundColor="transparent"
+      />
+
+      <TerasTopNavbar />
 
       <Animated.View
         style={[
           styles.stage,
           {
+            backgroundColor: palette.bg,
             opacity: screenFade,
             transform: [{ translateY: screenShift }],
           },
@@ -653,7 +730,7 @@ export default function TerasPpobScreen() {
         )}
       </Animated.View>
 
-      {/* Bottom Nav 5-slot Gelap + FAB Bulat Cyan Menonjol (hanya di Hub & Semua Fitur persis GoPay) */}
+      {/* Bottom Nav 5-slot Floating iOS Glass + Center Top up Orb */}
       {view === "hub" || view === "all" ? (
         <PpobBottomNav
           active={view}
@@ -665,7 +742,7 @@ export default function TerasPpobScreen() {
         />
       ) : null}
 
-      {/* Spinner 4-warna 60fps khas GoPay untuk transisi kategori & persiapan konfirmasi bayar */}
+      {/* Loading overlay kaca frosted iOS untuk transisi kategori & persiapan konfirmasi bayar */}
       <PpobLoadingOverlay
         visible={transitionBusy || confirmLoading}
         accessibilityLabel={confirmLoading ? "Menyiapkan konfirmasi pembayaran" : "Memuat layanan"}
@@ -694,18 +771,18 @@ export default function TerasPpobScreen() {
         onOpenTopup={handleOpenTopup}
         onGoLogin={handleGoLogin}
         onPay={(payWithCredit) => {
+          unlockWebAudio();
           hapticLight();
           checkoutMut.mutate(payWithCredit);
         }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: GOPAY.bg,
   },
   stage: {
     flex: 1,

@@ -780,7 +780,7 @@ export function terasRoutes() {
     ] = await Promise.all([
       reader
         .from("social_profiles")
-        .select("user_id, display_name, handle, bio, verification_tier")
+        .select("user_id, display_name, handle, bio, banner_url, verification_tier")
         .eq("user_id", targetUserId)
         .maybeSingle(),
       reader.from("profiles").select("id, full_name, avatar_url").eq("id", targetUserId).maybeSingle(),
@@ -944,6 +944,7 @@ export function terasRoutes() {
         ),
         handle: (socRes.data?.handle as string | null) ?? (storeRes.data?.slug as string | null) ?? null,
         avatarUrl: resolvedProfileAvatar,
+        bannerUrl: resolvePublicMediaUrl((socRes.data as any)?.banner_url ?? null),
         bio: String(socRes.data?.bio ?? ""),
         isVerified: Boolean((tier && tier !== "none") || storeRes.data),
         followersCount: followersRes.count ?? 0,

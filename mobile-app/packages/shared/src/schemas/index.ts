@@ -573,3 +573,103 @@ export const createPpobOrderMobileSchema = z
     payWithCredit: z.boolean().optional(),
   })
   .strict();
+
+/* --------------------- Story Teras (Foto, Video <= 30d, Kanvas Teks) --------------------- */
+
+export const storyStickerInputSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("poll"),
+      question: z.string().trim().min(2).max(120),
+      options: z.array(z.string().trim().min(1).max(48)).min(2).max(4),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("voucher"),
+      title: z.string().trim().min(2).max(60),
+      code: z.string().trim().min(2).max(32),
+      hint: z.string().trim().max(90).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("mention"),
+      handle: z
+        .string()
+        .trim()
+        .regex(/^@?[a-zA-Z0-9._]{3,28}$/),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("link"),
+      label: z.string().trim().min(2).max(44),
+      url: z
+        .string()
+        .trim()
+        .max(300)
+        .refine((u) => /^https:\/\/[^\s]+$/i.test(u), "Tautan stiker harus memakai https://"),
+    })
+    .strict(),
+]);
+
+export const storyUploadImageSchema = z
+  .object({
+    base64: z.string().min(32).max(5_200_000),
+  })
+  .strict();
+
+export const prepareStoryVideoSchema = z
+  .object({
+    mimeType: z.enum(["video/mp4", "video/webm"]),
+    sizeBytes: z.number().int().min(1024).max(15 * 1024 * 1024),
+  })
+  .strict();
+
+export const createStoryMobileSchema = z
+  .object({
+    storyType: z.enum(["image", "video", "text"]),
+    mediaPath: z.string().trim().max(240).nullable().optional(),
+    mediaMime: z.string().trim().max(64).nullable().optional(),
+    durationSec: z.number().int().min(3).max(30).optional(),
+    caption: z.string().trim().max(280).default(""),
+    textStyle: z
+      .object({
+        preset: z.enum(["ink_teal", "obsidian", "paper", "amber_sand", "slate"]),
+        font: z.enum(["display", "sans", "mono"]),
+        align: z.enum(["center", "left"]),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    stickers: z.array(storyStickerInputSchema).max(4).default([]),
+    attachedProductId: uuidSchema.nullable().optional(),
+    attachedServiceId: uuidSchema.nullable().optional(),
+    audience: z.enum(["public", "followers"]).default("public"),
+  })
+  .strict();
+
+export const reactStoryMobileSchema = z
+  .object({
+    reaction: z.enum(["heart", "fire", "clap", "bulb", "wow", "curious"]),
+  })
+  .strict();
+
+export const voteStoryPollMobileSchema = z
+  .object({
+    optionIndex: z.number().int().min(0).max(3),
+  })
+  .strict();
+
+export const replyStoryMobileSchema = z
+  .object({
+    body: z.string().trim().min(1, "Tulis balasan terlebih dahulu.").max(500),
+  })
+  .strict();
+
+export const reportStoryMobileSchema = z
+  .object({
+    reason: z.enum(["spam", "scam", "harassment", "inappropriate"]),
+  })
+  .strict();

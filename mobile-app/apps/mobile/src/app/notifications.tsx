@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -50,7 +50,7 @@ import { FONTS, RADIUS, SPACING, TYPOGRAPHY, type EbryPalette } from "../theme/t
 import { EmptyState, ErrorState, NotificationListSkeleton } from "../components/States";
 import { SignInGate } from "../components/SignInGate";
 import { SocialBottomSheet } from "../components/SocialBottomSheet";
-import { ThreadsMobileDockStandalone } from "../components/PublicBottomNav";
+import { useWebHorizontalDrag } from "../components/SwipePager";
 import { completeActionPill, showToast } from "../components/FeedbackHost";
 
 type Bucket = "social" | "order" | "finance" | "chat" | "store" | "system";
@@ -377,7 +377,6 @@ const NotificationRow = React.memo(function NotificationRow({
         },
       ]}
     >
-      {bucket === "system" ? <View style={[styles.accentBar, { backgroundColor: accent }]} /> : null}
       {lead}
 
       <View style={styles.rowBody}>
@@ -453,13 +452,16 @@ function SectionHeader({ label }: { label: string }) {
   );
 }
 
-export default function NotificationsScreen() {
+export function NotificationsScreenContent({ embedded = false }: { embedded?: boolean }) {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const userId = useSessionStore((s) => s.userId);
   const soundEnabled = useSoundPrefStore((s) => s.enabled);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [detail, setDetail] = useState<NotificationItemDTO | null>(null);
+  const filterScrollRef = useRef<ScrollView>(null);
+
+  useWebHorizontalDrag(filterScrollRef, { stopOuterPager: true });
 
   const queryKey = useMemo(() => ["notifications", "list", userId] as const, [userId]);
 
@@ -620,9 +622,55 @@ export default function NotificationsScreen() {
   );
 
   if (!userId) {
+    const GuestWrap = embedded ? View : SafeAreaView;
+    const guestWrapProps = embedded ? {} : { edges: ["top", "bottom"] as const };
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-        <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <GuestWrap {...(guestWrapProps as any)} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+        {!embedded ? (
+          <View style={[styles.header, { borderBottomColor: colors.border }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kembali"
+              onPress={handleBack}
+              hitSlop={4}
+              style={styles.iconBtn}
+            >
+              <ArrowLeft size={21} color={colors.foreground} />
+            </Pressable>
+            <Text style={[styles.title, { color: colors.foreground }]}>Notifikasi</Text>
+          </View>
+        ) : (
+          <View style={[styles.header, { borderBottomColor: colors.border, paddingHorizontal: 16 }]}>
+            <Text style={[styles.title, { color: colors.foreground, fontSize: 22 }]}>Notifikasi</Text>
+          </View>
+        )}
+        <SignInGate
+          icon={<Bell size={26} color={colors.foreground} />}
+          title="Masuk untuk melihat notifikasi"
+          description="Status pesanan, saldo, chat, dan aktivitas Teras Sosial Anda dikumpulkan di sini setelah Anda masuk."
+        />
+      </GuestWrap>
+    );
+  }
+
+  const detailBucket = detail ? bucketOf(detail) : "system";
+  const refreshing = notifQ.isRefetching && !notifQ.isFetchingNextPage;
+  const RootWrap = embedded ? View : SafeAreaView;
+  const rootWrapProps = embedded ? {} : { edges: ["top"] as const };
+
+  return (
+    <RootWrap {...(rootWrapProps as any)} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.terasCanvas,
+            borderBottomColor: colors.border,
+            paddingHorizontal: embedded ? 16 : 6,
+          },
+        ]}
+      >
+        {!embedded ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Kembali"
@@ -632,34 +680,18 @@ export default function NotificationsScreen() {
           >
             <ArrowLeft size={21} color={colors.foreground} />
           </Pressable>
-          <Text style={[styles.title, { color: colors.foreground }]}>Notifikasi</Text>
-        </View>
-        <SignInGate
-          icon={<Bell size={26} color={colors.foreground} />}
-          title="Masuk untuk melihat notifikasi"
-          description="Status pesanan, saldo, chat, dan aktivitas Teras Sosial Anda dikumpulkan di sini setelah Anda masuk."
-        />
-      </SafeAreaView>
-    );
-  }
-
-  const detailBucket = detail ? bucketOf(detail) : "system";
-  const refreshing = notifQ.isRefetching && !notifQ.isFetchingNextPage;
-
-  return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-      <View style={[styles.header, { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          onPress={handleBack}
-          hitSlop={4}
-          style={styles.iconBtn}
-        >
-          <ArrowLeft size={21} color={colors.foreground} />
-        </Pressable>
+        ) : null}
         <View style={styles.titleWrap}>
-          <Text numberOfLines={1} style={[styles.title, { color: colors.foreground }]}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.title,
+              {
+                color: colors.foreground,
+                fontSize: embedded ? 20 : 17,
+              },
+            ]}
+          >
             Notifikasi
           </Text>
           {unreadTotal > 0 ? (
@@ -708,7 +740,12 @@ export default function NotificationsScreen() {
       </View>
 
       <View style={[styles.filterBar, { borderBottomColor: colors.border }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
+        <ScrollView
+          ref={filterScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterScroll}
+        >
           {FILTERS.map((f) => {
             const active = filter === f.id;
             const count = unreadByFilter[f.id];
@@ -725,8 +762,8 @@ export default function NotificationsScreen() {
                 style={({ pressed }) => [
                   styles.filterPill,
                   {
-                    backgroundColor: active ? colors.brandInk : colors.surface,
-                    borderColor: active ? colors.brandInk : colors.border,
+                    backgroundColor: active ? colors.primary : colors.surface,
+                    borderColor: active ? colors.primary : colors.border,
                     opacity: pressed ? 0.85 : 1,
                   },
                 ]}
@@ -734,7 +771,7 @@ export default function NotificationsScreen() {
                 <Text
                   style={[
                     styles.filterLabel,
-                    { color: active ? colors.brandInkForeground : colors.foreground },
+                    { color: active ? colors.primaryForeground : colors.foreground },
                   ]}
                 >
                   {f.label}
@@ -744,7 +781,7 @@ export default function NotificationsScreen() {
                     style={[
                       styles.filterCount,
                       TYPOGRAPHY.tabular,
-                      { color: active ? colors.brandInkForeground : colors.mutedForeground },
+                      { color: active ? colors.primaryForeground : colors.mutedForeground },
                     ]}
                   >
                     {count > 99 ? "99+" : count}
@@ -851,10 +888,12 @@ export default function NotificationsScreen() {
           </View>
         ) : null}
       </SocialBottomSheet>
-
-      <ThreadsMobileDockStandalone active="none" />
-    </SafeAreaView>
+    </RootWrap>
   );
+}
+
+export default function NotificationsScreen() {
+  return <NotificationsScreenContent embedded={false} />;
 }
 
 const styles = StyleSheet.create({
@@ -928,31 +967,32 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: 3,
   },
-  leadBox: { width: 46, height: 46 },
+  leadBox: { width: 52, height: 52 },
   avatarCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarInitial: { fontFamily: FONTS.bodyBold, fontSize: 18 },
+  avatarInitial: { fontFamily: FONTS.bodyBold, fontSize: 19 },
   miniBadge: {
     position: "absolute",
-    right: -4,
-    bottom: -4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    right: -3,
+    bottom: -3,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
   squircle: {
-    width: 46,
-    height: 46,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",

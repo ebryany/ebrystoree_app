@@ -27,14 +27,14 @@ function getWebGlobals(): WebGlobals {
 }
 
 function readInitialWebTheme(): ThemePreference {
-  if (Platform.OS !== "web") return "system";
+  if (Platform.OS !== "web") return "light";
   try {
     const raw = getWebGlobals().localStorage?.getItem(THEME_STORAGE_KEY);
     if (isThemePreference(raw)) return raw;
   } catch {
     // Abaikan jika storage web tidak tersedia
   }
-  return "system";
+  return "light";
 }
 
 interface ThemeContextValue {

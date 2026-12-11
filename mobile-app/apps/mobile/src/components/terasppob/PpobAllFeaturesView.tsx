@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeft, ChevronRight, ChevronUp, Search } from "lucide-react-native";
+import { ArrowLeft, ChevronRight, ChevronUp, Search, X } from "lucide-react-native";
 import type { PpobGroupKey } from "@ebrystore/shared";
 import { FONTS } from "../../theme/tokens";
 import { PpobFeatureIcon, PpobIconRibbon, type PpobIconKey } from "./PpobIcons";
-import { GOPAY, GOPAY_SHADOWS } from "./ppobTheme";
+import { usePpobTheme } from "./ppobTheme";
 
 interface FeatureItem {
   id: string;
@@ -41,7 +41,7 @@ interface PpobAllFeaturesViewProps {
   onGoStore: () => void;
 }
 
-/** Layar "Semua fitur" persis GoPay Screenshot 10. */
+/** Layar "Semua fitur" TerasPPOB dengan tema monokrom Teras Sosial (Light & Dark). */
 export function PpobAllFeaturesView({
   loading,
   groupCounts,
@@ -53,6 +53,7 @@ export function PpobAllFeaturesView({
   onGoStore,
 }: PpobAllFeaturesViewProps) {
   const insets = useSafeAreaInsets();
+  const { palette, shadows } = usePpobTheme();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<FilterTab>("all");
   const [recOpen, setRecOpen] = useState(true);
@@ -89,11 +90,25 @@ export function PpobAllFeaturesView({
         onPress={handlePress}
         style={({ pressed }) => [styles.tileCell, pressed && !disabled && styles.pressed]}
       >
-        <View style={[styles.tileBox, GOPAY_SHADOWS.tile, disabled && styles.disabled]}>
+        <View
+          style={[
+            styles.tileBox,
+            shadows.tile,
+            {
+              backgroundColor: palette.card,
+              borderColor: palette.line,
+              borderTopColor: palette.rimTop,
+            },
+            disabled && styles.disabled,
+          ]}
+        >
           <PpobFeatureIcon kind={item.icon} size={36} />
           {hasDeal ? <PpobIconRibbon label="HEMAT" /> : null}
         </View>
-        <Text numberOfLines={2} style={[styles.tileLabel, disabled && styles.tileLabelMuted]}>
+        <Text
+          numberOfLines={2}
+          style={[styles.tileLabel, { color: disabled ? palette.muted : palette.text }]}
+        >
           {item.label}
         </Text>
       </Pressable>
@@ -102,12 +117,12 @@ export function PpobAllFeaturesView({
 
   return (
     <ScrollView
-      style={styles.scroll}
+      style={[styles.scroll, { backgroundColor: palette.bg }]}
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: Math.max(insets.top, 14) + 6,
-          paddingBottom: Math.max(insets.bottom, 16) + 92,
+          paddingTop: 14,
+          paddingBottom: Math.max(insets.bottom, 16) + 104,
         },
       ]}
       showsVerticalScrollIndicator={false}
@@ -118,39 +133,71 @@ export function PpobAllFeaturesView({
           accessibilityLabel="Kembali ke Beranda TerasPPOB"
           onPress={onBack}
           hitSlop={8}
-          style={styles.backBtn}
+          style={({ pressed }) => [
+            styles.backBtn,
+            {
+              backgroundColor: palette.panel,
+              borderColor: palette.line,
+            },
+            pressed && styles.pressed,
+          ]}
         >
-          <ArrowLeft size={22} color={GOPAY.text} strokeWidth={2.2} />
+          <ArrowLeft size={20} color={palette.text} strokeWidth={2.2} />
         </Pressable>
-        <Text style={styles.title}>Semua fitur</Text>
+        <Text style={[styles.title, { color: palette.text }]}>Semua fitur</Text>
       </View>
 
-      <View style={styles.searchBox}>
-        <Search size={17} color={GOPAY.muted} />
+      <View
+        style={[
+          styles.searchBox,
+          {
+            backgroundColor: palette.panel,
+            borderColor: palette.line,
+          },
+        ]}
+      >
+        <Search size={17} color={palette.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Cari pembayaran"
-          placeholderTextColor={GOPAY.muted}
+          placeholder="Cari layanan PPOB..."
+          placeholderTextColor={palette.muted}
           returnKeyType="search"
-          style={styles.searchInput}
+          style={[styles.searchInput, { color: palette.text }]}
         />
+        {query.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hapus pencarian"
+            onPress={() => setQuery("")}
+            hitSlop={8}
+          >
+            <X size={16} color={palette.muted} />
+          </Pressable>
+        ) : null}
       </View>
 
       {!query.trim() ? (
-        <View style={[styles.panel, GOPAY_SHADOWS.panel]}>
-          <Pressable
-            onPress={() => setRecOpen((v) => !v)}
-            style={styles.recHeader}
-          >
-            <View style={styles.recChevron}>
+        <View
+          style={[
+            styles.panel,
+            shadows.panel,
+            {
+              backgroundColor: palette.panel,
+              borderColor: palette.line,
+              borderTopColor: palette.rimTop,
+            },
+          ]}
+        >
+          <Pressable onPress={() => setRecOpen((v) => !v)} style={styles.recHeader}>
+            <View style={[styles.recChevron, { backgroundColor: palette.card }]}>
               <ChevronUp
                 size={16}
-                color={GOPAY.muted}
+                color={palette.muted}
                 style={{ transform: [{ rotate: recOpen ? "0deg" : "180deg" }] }}
               />
             </View>
-            <Text style={styles.panelTitle}>Rekomendasi buatmu</Text>
+            <Text style={[styles.panelTitle, { color: palette.text }]}>Rekomendasi buatmu</Text>
           </Pressable>
           {recOpen ? (
             <View style={styles.grid4}>{ALL_FEATURES.slice(0, 4).map(renderTile)}</View>
@@ -175,10 +222,24 @@ export function PpobAllFeaturesView({
           return (
             <Pressable
               key={pill.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               onPress={() => setTab(pill.key)}
-              style={[styles.pill, active && styles.pillActive]}
+              style={({ pressed }) => [
+                styles.pill,
+                {
+                  backgroundColor: active ? palette.primary : palette.panel,
+                  borderColor: active ? palette.primary : palette.line,
+                },
+                pressed && styles.pressed,
+              ]}
             >
-              <Text style={[styles.pillText, active && styles.pillTextActive]}>
+              <Text
+                style={[
+                  styles.pillText,
+                  { color: active ? palette.primaryFg : palette.muted },
+                ]}
+              >
                 {pill.label}
               </Text>
             </Pressable>
@@ -191,10 +252,21 @@ export function PpobAllFeaturesView({
           const list = filtered.filter((f) => f.section === sec.key);
           if (list.length === 0) return null;
           return (
-            <View key={sec.key} style={[styles.panel, GOPAY_SHADOWS.panel]}>
+            <View
+              key={sec.key}
+              style={[
+                styles.panel,
+                shadows.panel,
+                {
+                  backgroundColor: palette.panel,
+                  borderColor: palette.line,
+                  borderTopColor: palette.rimTop,
+                },
+              ]}
+            >
               <View style={styles.secHeader}>
-                <Text style={styles.panelTitle}>{sec.title}</Text>
-                <ChevronRight size={17} color={GOPAY.muted} />
+                <Text style={[styles.panelTitle, { color: palette.text }]}>{sec.title}</Text>
+                <ChevronRight size={17} color={palette.muted} />
               </View>
               <View style={styles.grid4}>{list.map(renderTile)}</View>
             </View>
@@ -208,7 +280,6 @@ export function PpobAllFeaturesView({
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: GOPAY.bg,
   },
   content: {
     paddingHorizontal: 14,
@@ -217,28 +288,25 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 10,
   },
   backBtn: {
-    width: 42,
-    height: 42,
-    marginLeft: -8,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
     fontFamily: FONTS.displayBold,
     fontSize: 20,
-    color: GOPAY.text,
-    letterSpacing: -0.3,
+    letterSpacing: -0.35,
   },
   searchBox: {
     height: 46,
     borderRadius: 999,
-    backgroundColor: GOPAY.field,
     borderWidth: 1,
-    borderColor: GOPAY.lineStrong,
     paddingHorizontal: 15,
     flexDirection: "row",
     alignItems: "center",
@@ -248,15 +316,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: FONTS.body,
     fontSize: 14,
-    color: GOPAY.text,
     paddingVertical: 0,
   },
   panel: {
     borderRadius: 22,
-    backgroundColor: GOPAY.panel,
     borderWidth: 1,
-    borderColor: GOPAY.line,
-    borderTopColor: GOPAY.rimTop,
     padding: 14,
   },
   recHeader: {
@@ -269,7 +333,6 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: GOPAY.card,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -282,7 +345,6 @@ const styles = StyleSheet.create({
   panelTitle: {
     fontFamily: FONTS.displayBold,
     fontSize: 15.5,
-    color: GOPAY.text,
   },
   grid4: {
     flexDirection: "row",
@@ -303,10 +365,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 18,
-    backgroundColor: GOPAY.card,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
-    borderTopColor: "rgba(255,255,255,0.1)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -319,10 +378,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 14.5,
     textAlign: "center",
-    color: GOPAY.text,
-  },
-  tileLabelMuted: {
-    color: GOPAY.muted,
   },
   pillRow: {
     gap: 8,
@@ -332,23 +387,13 @@ const styles = StyleSheet.create({
     minHeight: 38,
     borderRadius: 999,
     paddingHorizontal: 16,
-    backgroundColor: GOPAY.panel,
     borderWidth: 1,
-    borderColor: GOPAY.line,
     alignItems: "center",
     justifyContent: "center",
-  },
-  pillActive: {
-    backgroundColor: GOPAY.avatarBg,
-    borderColor: "rgba(56,189,248,0.3)",
   },
   pillText: {
     fontFamily: FONTS.bodySemi,
     fontSize: 13,
-    color: GOPAY.muted,
-  },
-  pillTextActive: {
-    color: "#FFFFFF",
   },
   sections: {
     gap: 14,

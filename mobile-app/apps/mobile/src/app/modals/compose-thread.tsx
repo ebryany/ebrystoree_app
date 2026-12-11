@@ -52,6 +52,7 @@ import {
 } from "../../components/FeedbackHost";
 import { hapticError, hapticLight, hapticSuccess, hapticTick } from "../../services/haptics";
 import { pickImageAsBase64 } from "../../utils/pickImageBase64";
+import { StoryComposerPanel } from "../../components/StoryComposerPanel";
 
 type AttachedChoice =
   | { kind: "product"; item: ProductCardDTO }
@@ -104,6 +105,9 @@ export default function ComposeThreadModal() {
   }>();
   const isEdit = Boolean(params.editId);
   const reelMode = params.mode === "reel" && !isEdit;
+  const [composerKind, setComposerKind] = useState<"post" | "story">(
+    params.mode === "story" && !isEdit ? "story" : "post",
+  );
   const initialPrefill = useRef(params.prefill ? String(params.prefill).trim() : "").current;
   const reelBtnRef = useRef<View>(null);
   const { colors } = useTheme();
@@ -474,22 +478,66 @@ export default function ComposeThreadModal() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
-        {/* Header Bergaya Meta Threads: Batal | Utas baru */}
+        {/* Header Light Mode (Referensi Row 2 Screen 1): Batal | BUAT | Terbitkan */}
         <View style={[styles.topBar, { borderBottomColor: monoBorder }]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={isEdit ? "Batal mengedit utas" : "Batal membuat utas"}
+            accessibilityLabel={isEdit ? "Batal mengedit utas" : "Batal"}
             onPress={requestClose}
             style={styles.cancelBtn}
           >
-            <Text style={[styles.cancelText, { color: monoFg }]}>Batal</Text>
+            <Text style={[styles.cancelText, { color: colors.brandInk }]}>Batal</Text>
           </Pressable>
-          <Text style={[styles.topTitle, { color: monoFg }]}>
-            {isEdit ? "Edit utas" : "Utas baru"}
+          <Text style={[styles.topTitle, { color: monoFg, letterSpacing: 0.6 }]}>
+            {isEdit ? "EDIT UTAS" : composerKind === "story" ? "BUAT STORY" : "BUAT"}
           </Text>
-          <View style={styles.cancelBtn} />
+          {composerKind === "post" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isEdit ? "Simpan perubahan" : "Terbitkan kiriman"}
+              accessibilityState={{ disabled: postDisabled, busy: postMut.isPending }}
+              disabled={postDisabled}
+              onPress={() => {
+                hapticLight();
+                postMut.mutate();
+              }}
+              style={({ pressed }) => [
+                {
+                  minWidth: 74,
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                  borderRadius: RADIUS.full,
+                  backgroundColor: colors.primary,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: postDisabled ? 0.35 : pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              {postMut.isPending ? (
+                <ActivityIndicator size="small" color={colors.primaryForeground} />
+              ) : (
+                <Text
+                  style={{
+                    fontFamily: FONTS.bodyBold,
+                    fontSize: 12.5,
+                    color: colors.primaryForeground,
+                  }}
+                >
+                  {isEdit ? "Simpan" : "Terbitkan"}
+                </Text>
+              )}
+            </Pressable>
+          ) : (
+            <View style={styles.cancelBtn} />
+          )}
         </View>
 
+        {composerKind === "story" && !isEdit ? (
+          <View style={{ flex: 1 }}>
+            <StoryComposerPanel />
+          </View>
+        ) : (
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.scrollContent}
@@ -849,49 +897,71 @@ export default function ComposeThreadModal() {
             </Pressable>
           ) : null}
         </ScrollView>
+        )}
 
-        {/* Footer Sticky di Atas Keyboard: info balasan + tombol Posting */}
-        <View
-          style={[
-            styles.bottomBar,
-            {
-              backgroundColor: colors.terasCanvas,
-              borderTopColor: monoBorder,
-            },
-          ]}
-        >
-          <Text style={[styles.policyText, { color: monoMuted }]} numberOfLines={2}>
-            {segments.length > 1
-              ? `Utas berantai: ${segments.length} dari ${MAX_SEGMENTS} bagian`
-              : "Siapa saja dapat membalas"}
-          </Text>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={isEdit ? "Simpan perubahan" : "Posting utas"}
-            accessibilityState={{ disabled: postDisabled, busy: postMut.isPending }}
-            disabled={postDisabled}
-            onPress={() => {
-              hapticLight();
-              postMut.mutate();
-            }}
-            style={({ pressed }) => [
-              styles.postPillBtn,
+        {/* Signature Bottom Switcher `[POST | STORY]` tepat di atas keyboard (persis referensi) */}
+        {!isEdit ? (
+          <View
+            style={[
+              styles.bottomBar,
               {
-                backgroundColor: colors.brandInk,
-                opacity: postDisabled ? 0.35 : pressed ? 0.88 : 1,
+                backgroundColor: colors.terasCanvas,
+                borderTopColor: monoBorder,
+                justifyContent: "center",
               },
             ]}
           >
-            {postMut.isPending ? (
-              <ActivityIndicator size="small" color={colors.brandInkForeground} />
-            ) : (
-              <Text style={[styles.postPillText, { color: colors.brandInkForeground }]}>
-                {isEdit ? "Simpan" : "Posting"}
-              </Text>
-            )}
-          </Pressable>
-        </View>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                borderRadius: RADIUS.full,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: monoBorder,
+                padding: 3,
+                gap: 4,
+              }}
+            >
+              {(
+                [
+                  { id: "post", label: "POST" },
+                  { id: "story", label: "STORY" },
+                ] as const
+              ).map((tabItem) => {
+                const active = composerKind === tabItem.id;
+                return (
+                  <Pressable
+                    key={tabItem.id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      hapticTick();
+                      setComposerKind(tabItem.id);
+                    }}
+                    style={{
+                      paddingHorizontal: 22,
+                      paddingVertical: 7,
+                      borderRadius: RADIUS.full,
+                      backgroundColor: active ? colors.primary : "transparent",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: FONTS.bodyBold,
+                        fontSize: 12,
+                        letterSpacing: 0.6,
+                        color: active ? colors.primaryForeground : monoMuted,
+                      }}
+                    >
+                      {tabItem.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
 
       <SocialBottomSheet

@@ -515,7 +515,7 @@ export function TopupBottomSheetBody({
                 ? "Top Up Berhasil"
                 : currentStep === 2
                   ? "Selesaikan Top Up"
-                  : "Isi Saldo MyPay"}
+                  : "Isi Saldo Ebrystore"}
             </Text>
           </View>
           <View style={styles.stepDotsRow}>
@@ -577,7 +577,7 @@ export function TopupBottomSheetBody({
                   Memverifikasi pembayaran...
                 </Text>
                 <Text style={[styles.celebrationSub, { color: colors.mutedForeground }]}>
-                  Menambahkan saldo ke akun MyPay Anda.
+                  Menambahkan saldo ke akun Ebrystore Anda.
                 </Text>
               </>
             ) : (
@@ -623,7 +623,7 @@ export function TopupBottomSheetBody({
                   </View>
                   <View style={styles.receiptMiniRow}>
                     <Text style={[styles.receiptMiniKey, { color: colors.mutedForeground }]}>
-                      Saldo MyPay Sekarang
+                      Saldo Ebrystore Sekarang
                     </Text>
                     <Text
                       style={[
@@ -1291,7 +1291,7 @@ export function TopupBottomSheetBody({
               <View style={styles.trustLine}>
                 <ShieldCheck size={13.5} color={colors.mutedForeground} />
                 <Text style={[styles.trustLineText, { color: colors.mutedForeground }]}>
-                  Saldo MyPay bebas masa berlaku dan tercatat otomatis di riwayat dompet.
+                  Saldo Ebrystore bebas masa berlaku dan tercatat otomatis di riwayat dompet.
                 </Text>
               </View>
             </View>

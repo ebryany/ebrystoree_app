@@ -25,6 +25,7 @@ import { catalogRoutes } from "./routes/catalog.js";
 import { orderRoutes } from "./routes/orders.js";
 import { chatRoutes } from "./routes/chats.js";
 import { terasRoutes } from "./routes/teras.js";
+import { storyRoutes } from "./routes/stories.js";
 import { sellerRoutes } from "./routes/seller.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { paymentRoutes } from "./routes/payments.js";
@@ -160,6 +161,7 @@ export function createApp(deps: {
     .route("/v1/orders", orderRoutes())
     .route("/v1/chats", chatRoutes())
     .route("/v1/teras", terasRoutes())
+    .route("/v1/stories", storyRoutes())
     .route("/v1/seller", sellerRoutes())
     .route("/v1/notifications", notificationRoutes())
     .route("/v1/payments", paymentRoutes())

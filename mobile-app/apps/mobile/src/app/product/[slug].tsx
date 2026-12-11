@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
+import * as Clipboard from "expo-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import {
   ArrowLeft,
   BadgeCheck,
   Calendar,
-  ChevronRight,
   Download,
   FileText,
   Heart,
@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Send,
   Server,
+  Share2,
   ShieldCheck,
   ShoppingCart,
   Star,
@@ -32,7 +33,9 @@ import {
   type ProductVariantDTO,
 } from "@ebrystore/shared";
 import { apiRequest } from "../../services/api";
+import { hapticLight, hapticTick } from "../../services/haptics";
 import { useTheme } from "../../theme/ThemeProvider";
+import { iosGlassStyle } from "../../theme/glass";
 import { useSessionStore } from "../../store/sessionStore";
 import { useCartStore } from "../../store/cartStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../../theme/tokens";
@@ -85,12 +88,20 @@ function formatMonthYearId(iso?: string | null): string {
  */
 export default function ProductDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const queryClient = useQueryClient();
   const scrollRef = useRef<ScrollView>(null);
 
   const userId = useSessionStore((s) => s.userId);
   const addItem = useCartStore((s) => s.addItem);
+  const cartItems = useCartStore((s) => s.items);
+  const cartCount = useMemo(
+    () => cartItems.reduce((sum, it) => sum + it.quantity, 0),
+    [cartItems],
+  );
+  const bandBg = isDark ? "#000000" : "#F3F4F6";
+  const floatingGlass = useMemo(() => iosGlassStyle(isDark, "floatingDark"), [isDark]);
+  const barGlass = useMemo(() => iosGlassStyle(isDark, "surface"), [isDark]);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"specs" | "desc" | "reviews">("specs");
@@ -157,20 +168,30 @@ export default function ProductDetailScreen() {
         return null;
       }
       if (!p?.storeId) throw new Error("Toko tidak tersedia untuk chat.");
-      return (
-        await apiRequest<{ inquiryId: string }>("/v1/chats/start", {
-          method: "POST",
-          body: {
-            storeId: p.storeId,
-            productId: p.id,
-            subject: p.name,
-            initialMessage: `Halo kak, saya ingin bertanya tentang ${p.name}.`,
-          },
-        })
-      ).data;
+      const pillId = startActionPill("Membuka chat toko...");
+      try {
+        const data = (
+          await apiRequest<{ inquiryId: string }>("/v1/chats/start", {
+            method: "POST",
+            body: {
+              storeId: p.storeId,
+              productId: p.id,
+              subject: p.name,
+              initialMessage: `Halo kak, saya ingin bertanya tentang ${p.name}.`,
+            },
+          })
+        ).data;
+        return { ...data, pillId };
+      } catch (err) {
+        failActionPill(pillId, toSafeUiErrorMessage(err));
+        throw err;
+      }
     },
     onSuccess: (res) => {
-      if (res?.inquiryId) router.push(`/chat/${res.inquiryId}?mode=customer`);
+      if (res?.inquiryId) {
+        completeActionPill(res.pillId, "Chat toko siap");
+        router.push(`/chat/${res.inquiryId}?mode=customer`);
+      }
     },
     onError: (err) => appAlert("Gagal membuka chat", toSafeUiErrorMessage(err)),
   });
@@ -191,6 +212,7 @@ export default function ProductDetailScreen() {
 
   function handleAddToCart() {
     if (!p || !pricing) return;
+    hapticLight();
     addItem({
       productId: p.id,
       slug: p.slug,
@@ -206,10 +228,38 @@ export default function ProductDetailScreen() {
       storeSlug: p.storeSlug,
     });
     flashCheckPill("Masuk keranjang", {
-      loadingLabel: "Menambahkan ke keranjang...",
+      loadingLabel: "Menambahkan...",
       actionLabel: "Lihat",
       onAction: () => router.push("/cart"),
     });
+  }
+
+  async function handleShareProduct() {
+    if (!p || !pricing) return;
+    hapticTick();
+    const url = `https://app.ebrystore.my.id/produk/${p.slug}`;
+    if (Platform.OS === "web") {
+      try {
+        await Clipboard.setStringAsync(url);
+        flashCheckPill("Tautan produk disalin");
+        return;
+      } catch {
+        // fallback ke Share API
+      }
+    }
+    try {
+      await Share.share({
+        message: `${p.name} - ${formatIDR(pricing.effectivePrice)} di Ebrystore ${url}`,
+      });
+      flashCheckPill("Tautan siap dibagikan");
+    } catch {
+      try {
+        await Clipboard.setStringAsync(url);
+        flashCheckPill("Tautan produk disalin");
+      } catch {
+        // abaikan jika pengguna membatalkan
+      }
+    }
   }
 
   const downloadLimit = Number(p?.downloadLimit ?? 5);
@@ -283,59 +333,18 @@ export default function ProductDetailScreen() {
     : [];
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
-      {/* Top Bar Native bergaya Threads: Back | Detail Produk | Cart */}
-      <View
-        style={{
-          height: 52,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: 10,
-          backgroundColor: colors.terasCanvas,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.border,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          onPress={() => router.back()}
-          style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
-        >
-          <ArrowLeft size={21} color={colors.foreground} />
-        </Pressable>
-        <Text
-          style={{
-            flex: 1,
-            textAlign: "center",
-            fontFamily: FONTS.bodyBold,
-            fontSize: 15.5,
-            color: colors.foreground,
-          }}
-          numberOfLines={1}
-        >
-          {p?.categoryName || "Detail Produk"}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Keranjang"
-          onPress={() => router.push("/cart")}
-          style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
-        >
-          <ShoppingCart size={20} color={colors.foreground} strokeWidth={1.9} />
-        </Pressable>
-      </View>
-
+    <SafeAreaView edges={["top", "bottom"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
       <ScrollView
         ref={scrollRef}
-        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
-        contentContainerStyle={{ paddingBottom: 28 }}
+        style={{ flex: 1, backgroundColor: bandBg }}
+        contentContainerStyle={{ paddingBottom: 24 }}
       >
         {detailQ.isPending ? (
-          <ProductDetailSkeleton />
+          <View style={{ backgroundColor: colors.terasCanvas }}>
+            <ProductDetailSkeleton />
+          </View>
         ) : detailQ.isError || !p || !pricing ? (
-          <View style={{ padding: SPACING.block }}>
+          <View style={{ padding: SPACING.block, backgroundColor: colors.terasCanvas }}>
             <ErrorState
               title="Produk belum dapat dimuat"
               onRetry={() => void detailQ.refetch()}
@@ -343,177 +352,191 @@ export default function ProductDetailScreen() {
           </View>
         ) : (
           <>
-            <View style={styles.container}>
-              {/* Galeri Persegi Berbingkai */}
-              <View
-                style={[
-                  styles.heroFrame,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <View style={[styles.heroInner, { backgroundColor: colors.card }]}>
-                  {p.thumbnailUrl ? (
-                    <Image
-                      source={{ uri: p.thumbnailUrl }}
-                      style={styles.heroImg}
-                      contentFit="contain"
-                      cachePolicy="memory-disk"
-                    />
-                  ) : (
-                    <FileText size={44} color={colors.mutedForeground} />
-                  )}
+            {/* Galeri Full-Bleed ala Shopee (`#4` / `#5`) dengan floating Back · Share · Cart */}
+            <View style={[styles.shopeeHeroBox, { backgroundColor: colors.surface }]}>
+              {p.thumbnailUrl ? (
+                <Image
+                  source={{ uri: p.thumbnailUrl }}
+                  style={styles.heroImg}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                />
+              ) : (
+                <FileText size={48} color={colors.mutedForeground} />
+              )}
+
+              <View style={styles.floatingBar}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Kembali"
+                  onPress={() => router.back()}
+                  style={[styles.floatCircle, floatingGlass]}
+                >
+                  <ArrowLeft size={19} color="#FFFFFF" />
+                </Pressable>
+
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Bagikan produk"
+                    onPress={() => void handleShareProduct()}
+                    style={[styles.floatCircle, floatingGlass]}
+                  >
+                    <Share2 size={17} color="#FFFFFF" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Keranjang"
+                    onPress={() => router.push("/cart")}
+                    style={[styles.floatCircle, floatingGlass]}
+                  >
+                    <ShoppingCart size={18} color="#FFFFFF" />
+                    {cartCount > 0 ? (
+                      <View style={[styles.floatBadge, { backgroundColor: colors.destructive }]}>
+                        <Text style={[styles.floatBadgeText, TYPOGRAPHY.tabular]}>
+                          {cartCount > 9 ? "9+" : cartCount}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
                 </View>
               </View>
+            </View>
 
-              {/* Strip 3 Jaminan (`QRIS & Saldo` | `Rilis otomatis` | `Tercatat di akun`) */}
+            {/* Blok Harga + Judul + Rating ala Shopee (`#4` / `#5`) */}
+            <View style={[styles.shopeeSection, { backgroundColor: colors.terasCanvas }]}>
+              <View style={styles.priceInline}>
+                <Text style={[styles.heroPrice, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
+                  {formatIDR(pricing.effectivePrice)}
+                </Text>
+                {pricing.hasDiscount ? (
+                  <>
+                    <Text
+                      style={[
+                        styles.heroStrikePrice,
+                        TYPOGRAPHY.tabular,
+                        { color: colors.mutedForeground },
+                      ]}
+                    >
+                      {formatIDR(pricing.originalPrice)}
+                    </Text>
+                    <View
+                      style={[
+                        styles.heroDiscountChip,
+                        { backgroundColor: colors.destructiveSoft },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          TYPOGRAPHY.tabular,
+                          { fontFamily: FONTS.bodyBold, fontSize: 12, color: colors.destructiveText },
+                        ]}
+                      >
+                        -{pricing.discountPercent}%
+                      </Text>
+                    </View>
+                  </>
+                ) : null}
+              </View>
+
+              <Text style={[styles.productTitle, { color: colors.foreground }]}>{p.name}</Text>
+
+              <View style={styles.socialMetaRow}>
+                {reviews.length > 0 ? (
+                  <Pressable
+                    onPress={() => jumpToSection("reviews")}
+                    style={styles.ratingBtn}
+                  >
+                    <Star size={14} color="#F59E0B" fill="#F59E0B" />
+                    <Text
+                      style={[
+                        TYPOGRAPHY.tabular,
+                        { fontFamily: FONTS.bodySemi, fontSize: 13, color: colors.foreground },
+                      ]}
+                    >
+                      {Number(p.ratingAvg ?? 0).toFixed(1)}
+                    </Text>
+                    <Text style={{ fontFamily: FONTS.body, fontSize: 12.5, color: colors.mutedForeground }}>
+                      ({reviews.length})
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Text style={{ fontFamily: FONTS.body, fontSize: 12.5, color: colors.mutedForeground }}>
+                    Produk Baru
+                  </Text>
+                )}
+
+                <View style={[styles.smallVLine, { backgroundColor: colors.border }]} />
+
+                <Text style={{ fontFamily: FONTS.body, fontSize: 12.5, color: colors.mutedForeground }}>
+                  <Text
+                    style={[
+                      TYPOGRAPHY.tabular,
+                      { fontFamily: FONTS.bodySemi, color: colors.foreground },
+                    ]}
+                  >
+                    {p.soldCount ?? 0}
+                  </Text>{" "}
+                  terjual
+                </Text>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Sukai produk ini"
+                  onPress={() => likeMut.mutate()}
+                  style={styles.likeBtn}
+                >
+                  <Heart
+                    size={16}
+                    color={p.likedByMe ? colors.destructive : colors.mutedForeground}
+                    fill={p.likedByMe ? colors.destructive : "none"}
+                  />
+                  <Text
+                    style={[
+                      TYPOGRAPHY.tabular,
+                      {
+                        fontFamily: FONTS.bodyMedium,
+                        fontSize: 12.5,
+                        color: p.likedByMe ? colors.destructiveText : colors.mutedForeground,
+                      },
+                    ]}
+                  >
+                    {p.likesCount ?? 0}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {/* Strip 3 Jaminan Shopee-style */}
               <View
                 style={[
                   styles.trustStrip,
-                  { borderTopColor: colors.border, borderBottomColor: colors.border },
+                  { borderTopColor: colors.border, borderBottomColor: "transparent" },
                 ]}
               >
                 <View style={styles.trustCell}>
-                  <Wallet size={15} color={colors.primary} />
+                  <Wallet size={15} color={colors.foreground} />
                   <Text style={[styles.trustCellText, { color: colors.mutedForeground }]}>
                     QRIS & Saldo
                   </Text>
                 </View>
                 <View style={[styles.trustVDivider, { backgroundColor: colors.border }]} />
                 <View style={styles.trustCell}>
-                  <BadgeCheck size={15} color={colors.primary} />
+                  <BadgeCheck size={15} color={colors.foreground} />
                   <Text style={[styles.trustCellText, { color: colors.mutedForeground }]}>
                     Rilis otomatis
                   </Text>
                 </View>
                 <View style={[styles.trustVDivider, { backgroundColor: colors.border }]} />
                 <View style={styles.trustCell}>
-                  <UserCheck size={15} color={colors.primary} />
+                  <UserCheck size={15} color={colors.foreground} />
                   <Text style={[styles.trustCellText, { color: colors.mutedForeground }]}>
                     Tercatat di akun
                   </Text>
                 </View>
               </View>
+            </View>
 
-              {/* Judul + Baris Sosial (Rating | Terjual | Disukai) */}
-              <View style={styles.titleSection}>
-                <Text style={[styles.productTitle, { color: colors.foreground }]}>{p.name}</Text>
-
-                <View style={styles.socialMetaRow}>
-                  {reviews.length > 0 ? (
-                    <Pressable
-                      onPress={() => jumpToSection("reviews")}
-                      style={styles.ratingBtn}
-                    >
-                      <Star size={14} color={colors.aurora} fill={colors.aurora} />
-                      <Text
-                        style={[
-                          TYPOGRAPHY.tabular,
-                          { fontFamily: FONTS.bodySemi, fontSize: 13.5, color: colors.foreground },
-                        ]}
-                      >
-                        {Number(p.ratingAvg ?? 0).toFixed(1)}
-                      </Text>
-                      <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: colors.mutedForeground }}>
-                        ({reviews.length} ulasan)
-                      </Text>
-                    </Pressable>
-                  ) : (
-                    <Text style={{ fontFamily: FONTS.body, fontSize: 13.5, color: colors.mutedForeground }}>
-                      Belum ada ulasan
-                    </Text>
-                  )}
-
-                  <View style={[styles.smallVLine, { backgroundColor: colors.border }]} />
-
-                  <Text style={{ fontFamily: FONTS.body, fontSize: 13.5, color: colors.mutedForeground }}>
-                    <Text
-                      style={[
-                        TYPOGRAPHY.tabular,
-                        { fontFamily: FONTS.bodySemi, color: colors.foreground },
-                      ]}
-                    >
-                      {p.soldCount ?? 0}
-                    </Text>{" "}
-                    terjual
-                  </Text>
-
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Sukai produk ini"
-                    onPress={() => likeMut.mutate()}
-                    style={styles.likeBtn}
-                  >
-                    <Heart
-                      size={16}
-                      color={p.likedByMe ? colors.destructive : colors.mutedForeground}
-                      fill={p.likedByMe ? colors.destructive : "none"}
-                    />
-                    <Text
-                      style={[
-                        TYPOGRAPHY.tabular,
-                        {
-                          fontFamily: FONTS.bodyMedium,
-                          fontSize: 13,
-                          color: p.likedByMe ? colors.destructive : colors.mutedForeground,
-                        },
-                      ]}
-                    >
-                      Disukai ({p.likesCount ?? 0})
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              {/* Blok Harga Unboxed */}
-              <View
-                style={[
-                  styles.priceSection,
-                  { borderTopColor: colors.border, borderBottomColor: colors.border },
-                ]}
-              >
-                <View style={styles.priceInline}>
-                  <Text style={[styles.heroPrice, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                    {formatIDR(pricing.effectivePrice)}
-                  </Text>
-                  {pricing.hasDiscount ? (
-                    <>
-                      <Text
-                        style={[
-                          styles.heroStrikePrice,
-                          TYPOGRAPHY.tabular,
-                          { color: colors.mutedForeground },
-                        ]}
-                      >
-                        {formatIDR(pricing.originalPrice)}
-                      </Text>
-                      <View
-                        style={[
-                          styles.heroDiscountChip,
-                          { backgroundColor: colors.surfaceSelected },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            TYPOGRAPHY.tabular,
-                            { fontFamily: FONTS.bodySemi, fontSize: 12, color: colors.primary },
-                          ]}
-                        >
-                          -{pricing.discountPercent}%
-                        </Text>
-                      </View>
-                    </>
-                  ) : null}
-                </View>
-
-                {activeVariant ? (
-                  <Text style={{ fontFamily: FONTS.body, fontSize: 12, color: colors.mutedForeground }}>
-                    Harga untuk variasi{" "}
-                    <Text style={{ fontFamily: FONTS.bodySemi, color: colors.foreground }}>
-                      {activeVariant.name}
-                    </Text>
-                  </Text>
-                ) : null}
-              </View>
+            <View style={[styles.container, { backgroundColor: colors.terasCanvas }]}>
 
               {/* Definition Grid: Variasi, Pengiriman, Jaminan */}
               <View style={styles.defGrid}>
@@ -527,7 +550,10 @@ export default function ProductDetailScreen() {
                         return (
                           <Pressable
                             key={v.id}
-                            onPress={() => setSelectedVariantId(v.id)}
+                            onPress={() => {
+                              hapticTick();
+                              setSelectedVariantId(v.id);
+                            }}
                             style={[
                               styles.variantCard,
                               {
@@ -888,7 +914,12 @@ export default function ProductDetailScreen() {
                 </Text>
 
                 {p.usageNotes ? (
-                  <View style={[styles.usageCallout, { borderLeftColor: colors.primary }]}>
+                  <View
+                    style={[
+                      styles.usageCallout,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
                     <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: colors.foreground }}>
                       Cara pakai
                     </Text>
@@ -982,19 +1013,26 @@ export default function ProductDetailScreen() {
                     </Pressable>
                   </View>
 
-                  <View style={{ gap: 6 }}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8, paddingTop: 4 }}
+                  >
                     {relatedProducts.map((rp) => {
                       const rpPrice = priceDetails(rp.price, rp.discountPrice);
                       return (
                         <Pressable
                           key={rp.id}
                           onPress={() => router.push(`/product/${rp.slug}`)}
-                          style={styles.relatedRow}
+                          style={[
+                            styles.relatedMiniCard,
+                            { backgroundColor: colors.card, borderColor: colors.border },
+                          ]}
                         >
                           <View
                             style={[
-                              styles.relatedThumb,
-                              { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
+                              styles.relatedMiniThumb,
+                              { backgroundColor: colors.surface },
                             ]}
                           >
                             {rp.thumbnailUrl ? (
@@ -1004,14 +1042,14 @@ export default function ProductDetailScreen() {
                                 contentFit="cover"
                               />
                             ) : (
-                              <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 14, color: colors.primary }}>
+                              <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 16, color: colors.foreground }}>
                                 {(rp.name[0] ?? "P").toUpperCase()}
                               </Text>
                             )}
                           </View>
-                          <View style={{ flex: 1, gap: 2 }}>
+                          <View style={{ padding: 8, gap: 3 }}>
                             <Text
-                              style={{ fontFamily: FONTS.bodyMedium, fontSize: 12.5, color: colors.foreground }}
+                              style={{ fontFamily: FONTS.bodyMedium, fontSize: 12, color: colors.foreground }}
                               numberOfLines={2}
                             >
                               {rp.name}
@@ -1019,7 +1057,7 @@ export default function ProductDetailScreen() {
                             <Text
                               style={[
                                 TYPOGRAPHY.tabular,
-                                { fontFamily: FONTS.bodyBold, fontSize: 13.5, color: colors.price },
+                                { fontFamily: FONTS.bodyBold, fontSize: 13, color: colors.foreground },
                               ]}
                             >
                               {formatIDR(rpPrice.effectivePrice)}
@@ -1028,7 +1066,7 @@ export default function ProductDetailScreen() {
                         </Pressable>
                       );
                     })}
-                  </View>
+                  </ScrollView>
                 </View>
               ) : null}
             </View>
@@ -1036,52 +1074,49 @@ export default function ProductDetailScreen() {
         )}
       </ScrollView>
 
-      {/* Sticky Bottom Purchase Bar persis seperti Screenshot 1-4 */}
+      {/* Sticky 3-Part Shopee Bottom Buy Bar Monokrom + Frosted Glass */}
       {p && pricing ? (
         <View
           style={[
-            styles.stickyBar,
-            { backgroundColor: colors.card, borderTopColor: colors.border },
+            styles.shopeeBuyBar,
+            barGlass,
+            { borderTopColor: colors.border },
           ]}
         >
-          <View style={{ flex: 1 }}>
-            {pricing.hasDiscount ? (
-              <Text
-                style={[
-                  styles.stickyStrike,
-                  TYPOGRAPHY.tabular,
-                  { color: colors.mutedForeground },
-                ]}
-                numberOfLines={1}
-              >
-                {formatIDR(pricing.originalPrice)}
-              </Text>
-            ) : null}
-            <Text
-              style={[styles.stickyPrice, TYPOGRAPHY.tabular, { color: colors.price }]}
-              numberOfLines={1}
-            >
-              {formatIDR(pricing.effectivePrice)}
-            </Text>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Chat penjual"
+            disabled={!p.storeId || startChatMut.isPending}
+            onPress={() => startChatMut.mutate()}
+            style={({ pressed }) => [
+              styles.shopeeIconAction,
+              { opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <MessageCircle size={19} color={colors.foreground} strokeWidth={2} />
+            <Text style={[styles.shopeeIconLbl, { color: colors.foreground }]}>Chat</Text>
+          </Pressable>
 
-          {!cannotPurchase ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Tambah ${p.name} ke keranjang`}
-              onPress={handleAddToCart}
-              style={[
-                styles.cartSquareBtn,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <ShoppingCart size={18} color={colors.foreground} strokeWidth={1.9} />
-            </Pressable>
-          ) : null}
+          <View style={[styles.shopeeBarDivider, { backgroundColor: colors.border }]} />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Tambah ${p.name} ke keranjang`}
+            disabled={cannotPurchase}
+            onPress={handleAddToCart}
+            style={({ pressed }) => [
+              styles.shopeeIconAction,
+              { opacity: cannotPurchase ? 0.35 : pressed ? 0.7 : 1 },
+            ]}
+          >
+            <ShoppingCart size={19} color={colors.foreground} strokeWidth={2} />
+            <Text style={[styles.shopeeIconLbl, { color: colors.foreground }]}>+Troli</Text>
+          </Pressable>
 
           <Pressable
             disabled={cannotPurchase}
-            onPress={() =>
+            onPress={() => {
+              hapticLight();
               openQuickCheckout({
                 kind: "product",
                 id: p.id,
@@ -1094,32 +1129,45 @@ export default function ProductDetailScreen() {
                 storeName: p.storeName,
                 storeSlug: p.storeSlug,
                 initialVariantId: activeVariant?.id ?? null,
-              })
-            }
-            style={[
-              styles.buyNowBtn,
+              });
+            }}
+            style={({ pressed }) => [
+              styles.shopeeBuyCta,
               {
                 backgroundColor: cannotPurchase ? colors.muted : colors.primary,
+                opacity: pressed ? 0.86 : 1,
               },
             ]}
           >
             <Text
-              style={{
-                fontFamily: FONTS.bodySemi,
-                fontSize: 14,
-                color: cannotPurchase ? colors.mutedForeground : colors.primaryForeground,
-              }}
+              style={[
+                styles.shopeeBuyCtaTitle,
+                { color: cannotPurchase ? colors.mutedForeground : colors.primaryForeground },
+              ]}
+              numberOfLines={1}
             >
               {isOwnProduct
-                ? "Produk Toko Sendiri"
+                ? "Produk Sendiri"
                 : fileUnavailable
-                  ? "Berkas belum tersedia"
+                  ? "Belum Tersedia"
                   : soldOut
                     ? isSupplier
-                      ? "Belum bisa dipesan"
-                      : "Stok habis"
-                    : "Beli sekarang"}
+                      ? "Belum Tersedia"
+                      : "Stok Habis"
+                    : "Beli Sekarang"}
             </Text>
+            {!cannotPurchase ? (
+              <Text
+                style={[
+                  styles.shopeeBuyCtaPrice,
+                  TYPOGRAPHY.tabular,
+                  { color: colors.primaryForeground },
+                ]}
+                numberOfLines={1}
+              >
+                {formatIDR(pricing.effectivePrice)}
+              </Text>
+            ) : null}
           </Pressable>
         </View>
       ) : null}
@@ -1150,8 +1198,105 @@ function SellerStatCell({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
+    marginTop: 6,
     paddingHorizontal: SPACING.block,
-    paddingTop: 12,
+    paddingTop: 4,
+    backgroundColor: "transparent",
+  },
+  shopeeHeroBox: {
+    width: "100%",
+    aspectRatio: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
+  },
+  floatingBar: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  floatCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(17, 20, 24, 0.56)",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  floatBadge: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    paddingHorizontal: 3.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  floatBadgeText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 9.5,
+    color: "#FFFFFF",
+  },
+  shopeeSection: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 6,
+    gap: 8,
+  },
+  relatedMiniCard: {
+    width: 132,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  relatedMiniThumb: {
+    width: "100%",
+    aspectRatio: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shopeeBuyBar: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    height: 58,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  shopeeIconAction: {
+    width: 72,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+  },
+  shopeeIconLbl: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 10.5,
+  },
+  shopeeBarDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginVertical: 10,
+  },
+  shopeeBuyCta: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+  },
+  shopeeBuyCtaTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14,
+  },
+  shopeeBuyCtaPrice: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11.5,
+    opacity: 0.92,
   },
   breadcrumb: {
     flexDirection: "row",
@@ -1454,8 +1599,9 @@ const styles = StyleSheet.create({
   },
   usageCallout: {
     marginTop: 8,
-    borderLeftWidth: 2,
-    paddingLeft: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 12,
     gap: 4,
   },
   reviewPanelCard: {

@@ -343,9 +343,16 @@ export default function ThreadDetailScreen() {
         />
 
         <View style={[styles.repliesHeader, { borderBottomColor: monoBorder }]}>
-          <Text style={[styles.repliesTitle, { color: monoFg }]}>Balasan</Text>
-          <Text style={[styles.repliesCount, TYPOGRAPHY.tabular, { color: monoMuted }]}>
-            {replies.length} balasan
+          <Text
+            style={[
+              styles.repliesTitle,
+              { color: monoMuted, fontSize: 11.5, letterSpacing: 0.7 },
+            ]}
+          >
+            KOMENTAR ({replies.length})
+          </Text>
+          <Text style={[styles.repliesCount, { color: colors.brandInk, fontFamily: FONTS.bodySemi }]}>
+            Terbaru
           </Text>
         </View>
       </View>
@@ -390,7 +397,9 @@ export default function ThreadDetailScreen() {
           >
             <ArrowLeft size={21} color={monoFg} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: monoFg }]}>Utas</Text>
+          <Text style={[styles.headerTitle, { color: monoFg, fontSize: 13.5, letterSpacing: 0.8 }]}>
+            DETAIL KIRIMAN
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Bagikan utas"

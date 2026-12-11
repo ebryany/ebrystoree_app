@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -20,9 +20,10 @@ import {
   type PpobPlnInquiryDTO,
 } from "@ebrystore/shared";
 import { FONTS, TYPOGRAPHY } from "../../theme/tokens";
+import { iosGlassStyle } from "../../theme/glass";
 import { OperatorBadge, PpobLinearFill } from "./PpobIcons";
 import { PpobLoadingOverlay } from "./PpobLoadingOverlay";
-import { GOPAY, GOPAY_SHADOWS } from "./ppobTheme";
+import { usePpobTheme } from "./ppobTheme";
 
 export type MobilePpobPaymentMode = "credit" | "qris";
 
@@ -46,19 +47,27 @@ interface PpobConfirmModalProps {
 }
 
 function DetailRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  const { palette } = usePpobTheme();
   return (
     <View style={styles.detailRow}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={[styles.detailValue, strong && styles.detailValueStrong]}>{value}</Text>
+      <Text style={[styles.detailLabel, { color: palette.muted }]}>{label}</Text>
+      <Text
+        style={[
+          styles.detailValue,
+          { color: palette.text },
+          strong && styles.detailValueStrong,
+        ]}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
 
 /**
- * Layar penuh native "Konfirmasi pembayaran" persis GoPay Screenshot 7:
- * kartu tujuan & rincian pembelian menyatu, kartu rincian pembayaran,
- * banner lengkung cyan auto-refund di puncak dock, pemilih sumber dana
- * (peringatan merah bila saldo kurang), dan tombol pill hijau berkilau "Bayar  Rp...  ➤".
+ * Layar penuh "Konfirmasi pembayaran" TerasPPOB dengan tema monokrom Teras Sosial
+ * (Light & Dark), Obsidian protection banner dengan pil kaca iOS, pemilih sumber dana,
+ * dan CTA utama monokrom Obsidian/Putih "Bayar  Rp...  ➤".
  */
 export function PpobConfirmModal({
   open,
@@ -79,6 +88,8 @@ export function PpobConfirmModal({
   onPay,
 }: PpobConfirmModalProps) {
   const insets = useSafeAreaInsets();
+  const { palette, shadows } = usePpobTheme();
+  const activeGlass = useMemo(() => iosGlassStyle(true, "floatingDark"), []);
   const [methodOpen, setMethodOpen] = useState(false);
 
   useEffect(() => {
@@ -113,7 +124,7 @@ export function PpobConfirmModal({
         if (!submitting) onClose();
       }}
     >
-      <View style={styles.root}>
+      <View style={[styles.root, { backgroundColor: palette.bg }]}>
         {/* Top Bar */}
         <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
           <Pressable
@@ -124,13 +135,17 @@ export function PpobConfirmModal({
             hitSlop={8}
             style={({ pressed }) => [
               styles.closeBtn,
+              {
+                backgroundColor: palette.panel,
+                borderColor: palette.line,
+              },
               submitting && styles.disabled,
               pressed && styles.pressed,
             ]}
           >
-            <X size={21} color={GOPAY.text} strokeWidth={2.2} />
+            <X size={20} color={palette.text} strokeWidth={2.2} />
           </Pressable>
-          <Text style={styles.headerTitle}>Konfirmasi pembayaran</Text>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>Konfirmasi pembayaran</Text>
         </View>
 
         <ScrollView
@@ -139,15 +154,36 @@ export function PpobConfirmModal({
           showsVerticalScrollIndicator={false}
         >
           {/* Kartu 1 Menyatu: Nomor Tujuan + Rincian Pembelian */}
-          <View style={[styles.panel, GOPAY_SHADOWS.panel]}>
-            <Text style={styles.caption}>Nomor tujuan</Text>
-            <View style={styles.targetBox}>
+          <View
+            style={[
+              styles.panel,
+              shadows.panel,
+              {
+                backgroundColor: palette.panel,
+                borderColor: palette.line,
+                borderTopColor: palette.rimTop,
+              },
+            ]}
+          >
+            <Text style={[styles.caption, { color: palette.muted }]}>Nomor tujuan</Text>
+            <View
+              style={[
+                styles.targetBox,
+                {
+                  backgroundColor: palette.field,
+                  borderColor: palette.line,
+                },
+              ]}
+            >
               <OperatorBadge brand={badgeBrand} size={42} />
               <View style={styles.targetBody}>
-                <Text numberOfLines={1} style={[styles.targetMain, TYPOGRAPHY.tabular]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.targetMain, TYPOGRAPHY.tabular, { color: palette.text }]}
+                >
                   {preview}
                 </Text>
-                <Text numberOfLines={1} style={styles.targetSub}>
+                <Text numberOfLines={1} style={[styles.targetSub, { color: palette.muted }]}>
                   {plnInfo && plnInfo.customerNo === normalizedTarget
                     ? `${plnInfo.name}${plnInfo.segmentPower ? ` · ${plnInfo.segmentPower}` : ""}`
                     : detectedCarrier
@@ -157,8 +193,8 @@ export function PpobConfirmModal({
               </View>
             </View>
 
-            <View style={styles.sectionDivider}>
-              <Text style={styles.sectionTitle}>Rincian pembelian</Text>
+            <View style={[styles.sectionDivider, { borderTopColor: palette.line }]}>
+              <Text style={[styles.sectionTitle, { color: palette.text }]}>Rincian pembelian</Text>
               <View style={styles.detailList}>
                 <DetailRow label="Jenis produk" value={sku.displayName} strong />
                 {meta.quota ? <DetailRow label="Rincian kuota" value={meta.quota} /> : null}
@@ -170,34 +206,47 @@ export function PpobConfirmModal({
           </View>
 
           {/* Kartu 2: Rincian Pembayaran */}
-          <View style={[styles.panel, GOPAY_SHADOWS.panel]}>
-            <Text style={styles.sectionTitle}>Rincian pembayaran</Text>
+          <View
+            style={[
+              styles.panel,
+              shadows.panel,
+              {
+                backgroundColor: palette.panel,
+                borderColor: palette.line,
+                borderTopColor: palette.rimTop,
+              },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: palette.text }]}>Rincian pembayaran</Text>
             <View style={styles.detailList}>
               <DetailRow label={`Harga ${spec.shortLabel.toLowerCase()}`} value={formatIDR(price)} />
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Biaya admin</Text>
-                <Text style={styles.freeValue}>Gratis</Text>
+                <Text style={[styles.detailLabel, { color: palette.muted }]}>Biaya admin</Text>
+                <Text style={[styles.freeValue, { color: palette.success }]}>Gratis</Text>
               </View>
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Total</Text>
-                <Text style={[styles.totalValue, TYPOGRAPHY.tabular]}>{formatIDR(price)}</Text>
+              <View style={[styles.totalRow, { borderTopColor: palette.lineStrong }]}>
+                <Text style={[styles.totalLabel, { color: palette.text }]}>Total</Text>
+                <Text style={[styles.totalValue, TYPOGRAPHY.tabular, { color: palette.text }]}>
+                  {formatIDR(price)}
+                </Text>
               </View>
             </View>
           </View>
         </ScrollView>
 
-        {/* Banner Lengkung Perlindungan Transaksi + Dock Bayar */}
+        {/* Banner Lengkung Perlindungan Transaksi Obsidian + Dock Bayar */}
         <View style={styles.dockWrap}>
           <View style={styles.protectionBanner}>
             <PpobLinearFill
-              id="ppobProtectionGrad"
-              from={GOPAY.bannerStart}
-              to={GOPAY.bannerEnd}
+              id="ppobProtectionObsidian"
+              from={palette.heroTop}
+              to={palette.heroMid}
               horizontal
+              specularTop
             />
             <View style={styles.protectionLeft}>
               <View style={styles.protectionIcon}>
-                <ShieldCheck size={19} color="#0A6C86" strokeWidth={2.3} />
+                <ShieldCheck size={18} color="#111418" strokeWidth={2.3} />
               </View>
               <View style={styles.protectionCopy}>
                 <Text numberOfLines={1} style={styles.protectionTitle}>
@@ -208,7 +257,7 @@ export function PpobConfirmModal({
                 </Text>
               </View>
             </View>
-            <View style={styles.activePill}>
+            <View style={[styles.activePill, activeGlass]}>
               <Text style={styles.activePillText}>Aktif</Text>
             </View>
           </View>
@@ -216,35 +265,52 @@ export function PpobConfirmModal({
           <View
             style={[
               styles.dockCard,
-              GOPAY_SHADOWS.sheetUp,
-              { paddingBottom: Math.max(insets.bottom, 16) },
+              shadows.sheetUp,
+              {
+                backgroundColor: palette.panel,
+                borderTopColor: palette.rimTop,
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
             ]}
           >
             {isLoggedIn ? (
-              <View style={styles.methodBox}>
+              <View
+                style={[
+                  styles.methodBox,
+                  {
+                    backgroundColor: palette.field,
+                    borderColor: palette.line,
+                  },
+                ]}
+              >
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded: methodOpen }}
                   onPress={() => setMethodOpen((v) => !v)}
                   style={({ pressed }) => [styles.methodHeader, pressed && styles.pressed]}
                 >
-                  <View style={styles.methodIconCircle}>
+                  <View
+                    style={[
+                      styles.methodIconCircle,
+                      { backgroundColor: palette.primarySoft },
+                    ]}
+                  >
                     {payWithCredit ? (
-                      <Wallet size={19} color={GOPAY.cyanAccent} strokeWidth={2.1} />
+                      <Wallet size={19} color={palette.text} strokeWidth={2.1} />
                     ) : (
-                      <QrCode size={19} color={GOPAY.cyanAccent} strokeWidth={2.1} />
+                      <QrCode size={19} color={palette.text} strokeWidth={2.1} />
                     )}
                   </View>
 
                   <View style={styles.methodBody}>
-                    <Text numberOfLines={1} style={styles.methodTitle}>
+                    <Text numberOfLines={1} style={[styles.methodTitle, { color: palette.text }]}>
                       {payWithCredit ? "Saldo Ebrystore" : "QRIS / Transfer"}
                     </Text>
                     <Text
                       numberOfLines={1}
                       style={[
                         styles.methodSub,
-                        !canPayCredit && styles.methodSubDanger,
+                        { color: !canPayCredit ? palette.danger : palette.muted },
                       ]}
                     >
                       {payWithCredit
@@ -255,17 +321,25 @@ export function PpobConfirmModal({
                     </Text>
                   </View>
 
-                  <View style={styles.methodChevronBox}>
+                  <View
+                    style={[
+                      styles.methodChevronBox,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: palette.lineStrong,
+                      },
+                    ]}
+                  >
                     <ChevronDown
                       size={16}
-                      color={GOPAY.text}
+                      color={palette.text}
                       style={{ transform: [{ rotate: methodOpen ? "180deg" : "0deg" }] }}
                     />
                   </View>
                 </Pressable>
 
                 {methodOpen ? (
-                  <View style={styles.methodDropdown}>
+                  <View style={[styles.methodDropdown, { borderTopColor: palette.line }]}>
                     <Pressable
                       disabled={!canPayCredit}
                       onPress={() => {
@@ -274,7 +348,7 @@ export function PpobConfirmModal({
                       }}
                       style={({ pressed }) => [
                         styles.methodOption,
-                        payWithCredit && styles.methodOptionActive,
+                        payWithCredit && { backgroundColor: palette.primarySoft },
                         !canPayCredit && styles.methodOptionDisabled,
                         pressed && canPayCredit && styles.pressed,
                       ]}
@@ -282,17 +356,23 @@ export function PpobConfirmModal({
                       <View
                         style={[
                           styles.radioOuter,
-                          payWithCredit && styles.radioOuterActive,
+                          { borderColor: payWithCredit ? palette.primary : palette.muted },
                         ]}
                       >
-                        {payWithCredit ? <View style={styles.radioInner} /> : null}
+                        {payWithCredit ? (
+                          <View
+                            style={[styles.radioInner, { backgroundColor: palette.primary }]}
+                          />
+                        ) : null}
                       </View>
                       <View style={styles.methodOptionBody}>
-                        <Text style={styles.methodOptionTitle}>Saldo Ebrystore</Text>
+                        <Text style={[styles.methodOptionTitle, { color: palette.text }]}>
+                          Saldo Ebrystore
+                        </Text>
                         <Text
                           style={[
                             styles.methodOptionSub,
-                            !canPayCredit && styles.methodSubDanger,
+                            { color: !canPayCredit ? palette.danger : palette.muted },
                           ]}
                         >
                           Sisa saldo: {formatIDR(userBalance)}
@@ -307,21 +387,27 @@ export function PpobConfirmModal({
                       }}
                       style={({ pressed }) => [
                         styles.methodOption,
-                        !payWithCredit && styles.methodOptionActive,
+                        !payWithCredit && { backgroundColor: palette.primarySoft },
                         pressed && styles.pressed,
                       ]}
                     >
                       <View
                         style={[
                           styles.radioOuter,
-                          !payWithCredit && styles.radioOuterActive,
+                          { borderColor: !payWithCredit ? palette.primary : palette.muted },
                         ]}
                       >
-                        {!payWithCredit ? <View style={styles.radioInner} /> : null}
+                        {!payWithCredit ? (
+                          <View
+                            style={[styles.radioInner, { backgroundColor: palette.primary }]}
+                          />
+                        ) : null}
                       </View>
                       <View style={styles.methodOptionBody}>
-                        <Text style={styles.methodOptionTitle}>QRIS / Transfer</Text>
-                        <Text style={styles.methodOptionSub}>
+                        <Text style={[styles.methodOptionTitle, { color: palette.text }]}>
+                          QRIS / Transfer
+                        </Text>
+                        <Text style={[styles.methodOptionSub, { color: palette.muted }]}>
                           Semua e-wallet &amp; mobile banking
                         </Text>
                       </View>
@@ -335,8 +421,10 @@ export function PpobConfirmModal({
                         }}
                         style={({ pressed }) => [styles.topupLinkRow, pressed && styles.pressed]}
                       >
-                        <Text style={styles.topupLinkText}>Isi Saldo Ebrystore</Text>
-                        <ChevronRight size={16} color={GOPAY.goText} strokeWidth={2.2} />
+                        <Text style={[styles.topupLinkText, { color: palette.text }]}>
+                          Isi Saldo Ebrystore
+                        </Text>
+                        <ChevronRight size={16} color={palette.text} strokeWidth={2.2} />
                       </Pressable>
                     ) : null}
                   </View>
@@ -344,11 +432,12 @@ export function PpobConfirmModal({
               </View>
             ) : null}
 
-            {/* Tombol Pill Hijau Berkilau Khas GoPay: "Bayar   Rp10.000  ➤" */}
+            {/* Tombol Pill Utama Monokrom Obsidian/Putih: "Bayar   Rp10.000  ➤" */}
             <View
               style={[
                 styles.payCtaShadow,
-                GOPAY_SHADOWS.greenCta,
+                shadows.cta,
+                { backgroundColor: palette.primary },
                 (!serviceActive || submitting) && isLoggedIn && styles.disabled,
               ]}
             >
@@ -363,16 +452,13 @@ export function PpobConfirmModal({
                     onGoLogin();
                   }
                 }}
-                style={({ pressed }) => [styles.payCta, pressed && styles.payCtaPressed]}
+                style={({ pressed }) => [
+                  styles.payCta,
+                  { backgroundColor: palette.primary },
+                  pressed && styles.payCtaPressed,
+                ]}
               >
-                <PpobLinearFill
-                  id="ppobPayPillGrad"
-                  from={GOPAY.goStart}
-                  to={GOPAY.goEnd}
-                  horizontal
-                  specularTop
-                />
-                <Text style={styles.payCtaLabel}>
+                <Text style={[styles.payCtaLabel, { color: palette.primaryFg }]}>
                   {isLoggedIn
                     ? serviceActive
                       ? "Bayar"
@@ -380,10 +466,21 @@ export function PpobConfirmModal({
                     : "Masuk untuk bayar"}
                 </Text>
                 <View style={styles.payCtaRight}>
-                  <Text style={[styles.payCtaPrice, TYPOGRAPHY.tabular]}>
+                  <Text
+                    style={[
+                      styles.payCtaPrice,
+                      TYPOGRAPHY.tabular,
+                      { color: palette.primaryFg },
+                    ]}
+                  >
                     {formatIDR(price)}
                   </Text>
-                  <SendHorizontal size={19} color="#FFFFFF" fill="#FFFFFF" strokeWidth={2} />
+                  <SendHorizontal
+                    size={19}
+                    color={palette.primaryFg}
+                    fill={palette.primaryFg}
+                    strokeWidth={2}
+                  />
                 </View>
               </Pressable>
             </View>
@@ -399,27 +496,26 @@ export function PpobConfirmModal({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: GOPAY.bg,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingBottom: 10,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
   },
   closeBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   headerTitle: {
     fontFamily: FONTS.displayBold,
     fontSize: 18.5,
-    color: GOPAY.text,
-    letterSpacing: -0.3,
+    letterSpacing: -0.35,
   },
   pressed: {
     opacity: 0.76,
@@ -437,16 +533,12 @@ const styles = StyleSheet.create({
   },
   panel: {
     borderRadius: 22,
-    backgroundColor: GOPAY.panel,
     borderWidth: 1,
-    borderColor: GOPAY.line,
-    borderTopColor: GOPAY.rimTop,
     padding: 15,
   },
   caption: {
     fontFamily: FONTS.bodyMedium,
     fontSize: 12,
-    color: GOPAY.muted,
   },
   targetBox: {
     marginTop: 9,
@@ -455,8 +547,6 @@ const styles = StyleSheet.create({
     gap: 12,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: GOPAY.line,
-    backgroundColor: GOPAY.field,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
@@ -467,24 +557,20 @@ const styles = StyleSheet.create({
   targetMain: {
     fontFamily: FONTS.displayBold,
     fontSize: 15.5,
-    color: GOPAY.text,
   },
   targetSub: {
     marginTop: 2,
     fontFamily: FONTS.body,
     fontSize: 12,
-    color: GOPAY.muted,
   },
   sectionDivider: {
     marginTop: 15,
     borderTopWidth: 1,
-    borderTopColor: GOPAY.line,
     paddingTop: 14,
   },
   sectionTitle: {
     fontFamily: FONTS.displayBold,
     fontSize: 15,
-    color: GOPAY.text,
   },
   detailList: {
     marginTop: 7,
@@ -499,14 +585,12 @@ const styles = StyleSheet.create({
   detailLabel: {
     fontFamily: FONTS.body,
     fontSize: 13,
-    color: GOPAY.muted,
   },
   detailValue: {
     flex: 1,
     textAlign: "right",
     fontFamily: FONTS.bodyMedium,
     fontSize: 13,
-    color: GOPAY.text,
   },
   detailValueStrong: {
     fontFamily: FONTS.bodyBold,
@@ -514,13 +598,11 @@ const styles = StyleSheet.create({
   freeValue: {
     fontFamily: FONTS.bodySemi,
     fontSize: 13,
-    color: GOPAY.goText,
   },
   totalRow: {
     marginTop: 6,
     borderTopWidth: 1,
     borderStyle: "dashed",
-    borderTopColor: GOPAY.lineStrong,
     paddingTop: 10,
     flexDirection: "row",
     alignItems: "baseline",
@@ -530,12 +612,10 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontFamily: FONTS.bodyBold,
     fontSize: 14,
-    color: GOPAY.text,
   },
   totalValue: {
     fontFamily: FONTS.displayBold,
     fontSize: 18,
-    color: GOPAY.text,
   },
   dockWrap: {
     backgroundColor: "transparent",
@@ -582,11 +662,10 @@ const styles = StyleSheet.create({
     marginTop: 1,
     fontFamily: FONTS.body,
     fontSize: 11,
-    color: "rgba(255,255,255,0.92)",
+    color: "rgba(255,255,255,0.82)",
   },
   activePill: {
     borderRadius: 999,
-    backgroundColor: "rgba(0,0,0,0.22)",
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -598,9 +677,7 @@ const styles = StyleSheet.create({
   dockCard: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    backgroundColor: GOPAY.panel,
     borderTopWidth: 1,
-    borderTopColor: GOPAY.rimTop,
     paddingHorizontal: 16,
     paddingTop: 14,
   },
@@ -608,8 +685,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: GOPAY.line,
-    backgroundColor: GOPAY.field,
     overflow: "hidden",
   },
   methodHeader: {
@@ -623,7 +698,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: "rgba(14,165,233,0.18)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -634,30 +708,22 @@ const styles = StyleSheet.create({
   methodTitle: {
     fontFamily: FONTS.bodyBold,
     fontSize: 14,
-    color: GOPAY.text,
   },
   methodSub: {
     marginTop: 1,
     fontFamily: FONTS.bodyMedium,
     fontSize: 12,
-    color: GOPAY.muted,
-  },
-  methodSubDanger: {
-    color: GOPAY.danger,
   },
   methodChevronBox: {
     width: 34,
     height: 34,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: GOPAY.lineStrong,
-    backgroundColor: GOPAY.panel,
     alignItems: "center",
     justifyContent: "center",
   },
   methodDropdown: {
     borderTopWidth: 1,
-    borderTopColor: GOPAY.line,
     padding: 8,
     gap: 5,
   },
@@ -670,9 +736,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
-  methodOptionActive: {
-    backgroundColor: "rgba(9,177,61,0.18)",
-  },
   methodOptionDisabled: {
     opacity: 0.55,
   },
@@ -681,18 +744,13 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     borderWidth: 2,
-    borderColor: GOPAY.muted,
     alignItems: "center",
     justifyContent: "center",
-  },
-  radioOuterActive: {
-    borderColor: GOPAY.select,
   },
   radioInner: {
     width: 9,
     height: 9,
     borderRadius: 4.5,
-    backgroundColor: GOPAY.select,
   },
   methodOptionBody: {
     flex: 1,
@@ -701,13 +759,11 @@ const styles = StyleSheet.create({
   methodOptionTitle: {
     fontFamily: FONTS.bodySemi,
     fontSize: 13.5,
-    color: GOPAY.text,
   },
   methodOptionSub: {
     marginTop: 1,
     fontFamily: FONTS.body,
     fontSize: 11.5,
-    color: GOPAY.muted,
   },
   topupLinkRow: {
     minHeight: 42,
@@ -720,11 +776,9 @@ const styles = StyleSheet.create({
   topupLinkText: {
     fontFamily: FONTS.bodySemi,
     fontSize: 13.5,
-    color: GOPAY.goText,
   },
   payCtaShadow: {
     borderRadius: 999,
-    backgroundColor: GOPAY.go,
   },
   payCta: {
     position: "relative",
@@ -736,18 +790,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    borderWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.28)",
-    borderColor: "rgba(255,255,255,0.1)",
   },
   payCtaPressed: {
     transform: [{ scale: 0.985 }],
-    opacity: 0.93,
+    opacity: 0.92,
   },
   payCtaLabel: {
     fontFamily: FONTS.displayBold,
     fontSize: 16,
-    color: "#FFFFFF",
   },
   payCtaRight: {
     flexDirection: "row",
@@ -757,6 +807,5 @@ const styles = StyleSheet.create({
   payCtaPrice: {
     fontFamily: FONTS.displayBold,
     fontSize: 16,
-    color: "#FFFFFF",
   },
 });

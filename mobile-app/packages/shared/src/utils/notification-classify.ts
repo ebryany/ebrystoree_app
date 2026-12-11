@@ -98,15 +98,21 @@ export function classifyNotification(
 
   if (t.startsWith("social") || action === "hype") {
     let iconKind: NotificationIconKindDTO = "reply";
-    if (t.startsWith("social.like") || action === "hype") iconKind = "like";
-    else if (t.startsWith("social.follow")) iconKind = "follow";
-    else if (t.startsWith("social.repost")) iconKind = "repost";
-    else if (t.startsWith("social.mention")) iconKind = "mention";
+    if (t.startsWith("social.like") || t === "social.story_react" || action === "hype") {
+      iconKind = "like";
+    } else if (t.startsWith("social.follow")) {
+      iconKind = "follow";
+    } else if (t.startsWith("social.repost")) {
+      iconKind = "repost";
+    } else if (t.startsWith("social.mention")) {
+      iconKind = "mention";
+    }
+    const isStory = t.startsWith("social.story_");
     return {
       category: "social",
       iconKind,
       severity: "neutral",
-      ctaLabel: iconKind === "follow" ? "Lihat profil" : "Buka utas",
+      ctaLabel: isStory ? "Lihat Story" : iconKind === "follow" ? "Lihat profil" : "Buka utas",
       channelHint: "social",
     };
   }
