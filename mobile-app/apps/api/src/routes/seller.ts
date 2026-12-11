@@ -20,6 +20,7 @@ import {
   requireAuth,
   type ApiAppEnv,
 } from "../middleware/auth.js";
+import { invalidateHotCacheByPrefix } from "../lib/hot-cache.js";
 import {
   normalizeCatalogImagePath,
   uploadValidatedImageToBucket,
@@ -593,6 +594,7 @@ export function sellerRoutes() {
         if (!sub.error) submitted = true;
       }
 
+      invalidateHotCacheByPrefix("catalog:");
       return ok(c, { id, updated: true, submitted });
     },
   );
@@ -650,6 +652,7 @@ export function sellerRoutes() {
         .eq("store_id", storeId);
 
       if (error) return fail(c, "PRODUCT_ARCHIVE_FAILED", "Produk gagal diarsipkan.", 400);
+      invalidateHotCacheByPrefix("catalog:");
       return ok(c, { archived: true });
     },
   );
@@ -1157,6 +1160,7 @@ export function sellerRoutes() {
       .eq("owner_id", userId);
 
     if (error) return fail(c, "STORE_UPDATE_FAILED", "Profil toko gagal disimpan.", 400);
+    invalidateHotCacheByPrefix("catalog:");
     return ok(c, { updated: true });
   });
 

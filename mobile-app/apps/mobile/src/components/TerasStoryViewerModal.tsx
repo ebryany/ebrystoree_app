@@ -376,6 +376,27 @@ export function TerasStoryViewerModal({
       return;
     }
     hapticTick();
+    const prevState = pollOverrides[activeStory.id] ?? activeStory.pollState ?? null;
+    if (prevState && Array.isArray(prevState.options)) {
+      const options = prevState.options.map((opt) => ({ ...opt }));
+      const prevIdx = prevState.viewerVoteIndex;
+      if (typeof prevIdx === "number" && prevIdx >= 0 && prevIdx < options.length) {
+        options[prevIdx]!.votes = Math.max(0, options[prevIdx]!.votes - 1);
+      }
+      if (optionIndex >= 0 && optionIndex < options.length) {
+        options[optionIndex]!.votes += 1;
+      }
+      const totalVotes = options.reduce((sum, opt) => sum + opt.votes, 0);
+      setPollOverrides((m) => ({
+        ...m,
+        [activeStory.id]: {
+          ...prevState,
+          options,
+          totalVotes,
+          viewerVoteIndex: optionIndex,
+        },
+      }));
+    }
     try {
       const res = (
         await apiRequest<{ pollState: StoryPollStateDTO }>(
@@ -386,6 +407,9 @@ export function TerasStoryViewerModal({
       setPollOverrides((m) => ({ ...m, [activeStory.id]: res.pollState }));
       void queryClient.invalidateQueries({ queryKey: ["teras-stories"] });
     } catch (err) {
+      if (prevState) {
+        setPollOverrides((m) => ({ ...m, [activeStory.id]: prevState }));
+      }
       showToast({ title: toSafeUiErrorMessage(err), kind: "error" });
     }
   }

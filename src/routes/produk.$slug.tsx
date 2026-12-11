@@ -43,6 +43,7 @@ import { useSession } from "@/hooks/use-session";
 import { listProducts } from "@/lib/catalog.functions";
 import { listProductReviews } from "@/lib/reviews.functions";
 import { effectivePrice, formatRupiah } from "@/lib/format";
+import { optimizedMediaSrcSet, optimizedMediaUrl } from "@/lib/utils";
 import { cn, isRenderableImageUrl } from "@/lib/utils";
 import { recordProductView } from "@/lib/recently-viewed";
 import { RouteError, routeFailureHead } from "@/components/route-fallback";
@@ -354,14 +355,32 @@ function DetailProduk() {
             <div className="lg:sticky lg:top-24">
               {thumbnail ? (
                 <div className="overflow-hidden rounded-2xl border border-border/80 bg-surface/60 p-3 sm:p-4">
-                  <img
-                    src={thumbnail}
-                    alt={`Pratinjau produk ${p.name}`}
-                    loading="eager"
-                    fetchPriority="high"
-                    decoding="async"
-                    className="aspect-square w-full rounded-xl bg-background object-contain"
-                  />
+                  <picture>
+                    {optimizedMediaSrcSet(thumbnail, [480, 800, 1200], "avif") ? (
+                      <source
+                        type="image/avif"
+                        srcSet={optimizedMediaSrcSet(thumbnail, [480, 800, 1200], "avif")}
+                        sizes="(max-width: 1024px) 100vw, 46vw"
+                      />
+                    ) : null}
+                    {optimizedMediaSrcSet(thumbnail, [480, 800, 1200], "webp") ? (
+                      <source
+                        type="image/webp"
+                        srcSet={optimizedMediaSrcSet(thumbnail, [480, 800, 1200], "webp")}
+                        sizes="(max-width: 1024px) 100vw, 46vw"
+                      />
+                    ) : null}
+                    <img
+                      src={optimizedMediaUrl(thumbnail, 800)}
+                      alt={`Pratinjau produk ${p.name}`}
+                      width={800}
+                      height={800}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      className="aspect-square w-full rounded-xl bg-background object-contain"
+                    />
+                  </picture>
                 </div>
               ) : (
                 <div

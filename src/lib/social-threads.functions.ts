@@ -2621,9 +2621,9 @@ export const createThreadChain = createServerFn({ method: "POST" })
             .in("handle", rawHandles);
           const actorName = ensured.profile?.display_name || `@${ensured.profile?.handle || "pengguna"}`;
           const excerpt = String(data.segments[0].body).trim().slice(0, 140);
-          for (const mp of (mentionedProfiles ?? []) as Array<{ user_id: string; handle: string }>) {
-            if (!mp.user_id || mp.user_id === userId || mp.user_id === notifyAuthorId) continue;
-            await supabaseAdmin.from("notifications").insert({
+          const mentionRows = ((mentionedProfiles ?? []) as Array<{ user_id: string; handle: string }>)
+            .filter((mp) => mp.user_id && mp.user_id !== userId && mp.user_id !== notifyAuthorId)
+            .map((mp) => ({
               recipient_id: mp.user_id,
               type: "social.mention",
               title: `${actorName} menyebut Anda di Teras`,
@@ -2641,7 +2641,9 @@ export const createThreadChain = createServerFn({ method: "POST" })
                 post_excerpt: excerpt,
                 action: "mention",
               },
-            });
+            }));
+          if (mentionRows.length > 0) {
+            await supabaseAdmin.from("notifications").insert(mentionRows);
           }
         }
       } catch {

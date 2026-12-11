@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolvePublicMediaUrl } from "./media.js";
-import { redisDel, redisGetString, redisSetStringPx } from "./redis.js";
+import { redisDel, redisGetString, redisMGetStrings, redisSetStringPx } from "./redis.js";
 
 const AVATAR_PREFIX = "/api/public/avatar/";
 const SIGNED_CACHE_MAX = 1000;
@@ -158,17 +158,17 @@ export async function resolveUserAvatarMap(
   const pathsMissingL2: string[] = [];
 
   if (uniquePathsToCheck.length > 0) {
-    await Promise.all(
-      uniquePathsToCheck.map(async (relPath) => {
-        const remote = await redisGetString(avatarL2Key(relPath));
-        if (remote && isStrictHttpsAvatarUrl(remote)) {
-          cachedSigned.set(relPath, remote);
-          setBoundedCache(signedAvatarCache, SIGNED_CACHE_MAX, relPath, remote, now + L2_SIGNED_TTL_MS);
-        } else {
-          pathsMissingL2.push(relPath);
-        }
-      }),
-    );
+    const remoteValues = await redisMGetStrings(uniquePathsToCheck.map(avatarL2Key));
+    for (let i = 0; i < uniquePathsToCheck.length; i += 1) {
+      const relPath = uniquePathsToCheck[i]!;
+      const remote = remoteValues[i] ?? null;
+      if (remote && isStrictHttpsAvatarUrl(remote)) {
+        cachedSigned.set(relPath, remote);
+        setBoundedCache(signedAvatarCache, SIGNED_CACHE_MAX, relPath, remote, now + L2_SIGNED_TTL_MS);
+      } else {
+        pathsMissingL2.push(relPath);
+      }
+    }
   }
 
   const [, oauthMap] = await Promise.all([

@@ -114,41 +114,48 @@ export const listMyAssignments = createServerFn({ method: "GET" })
       return { forbidden: false as const, items: [], error: "Daftar tugas tidak dapat dimuat." };
 
     const orderIds = (rows ?? []).map((r: any) => r.order_id);
-    const { data: orders } = orderIds.length
-      ? await ctx.supabase
-          .from("orders")
-          .select("id, order_number, status, total, created_at, order_type")
-          .in("id", orderIds)
-      : { data: [] as any[] };
-    const { data: items } = orderIds.length
-      ? await ctx.supabase
-          .from("order_items")
-          .select("order_id, name_snapshot, item_type")
-          .in("order_id", orderIds)
-      : { data: [] as any[] };
-
-    const orderMap = new Map((orders ?? []).map((o: any) => [o.id, o]));
-
     const operatorIds = Array.from(
       new Set((rows ?? []).map((r: any) => r.operator_id).filter(Boolean)),
     );
-    const { data: operatorProfiles } = operatorIds.length
-      ? await ctx.supabase.from("profiles").select("id, full_name, email").in("id", operatorIds)
-      : { data: [] as any[] };
+
+    const [
+      { data: orders },
+      { data: items },
+      { data: operatorProfiles },
+      { data: progressRows },
+      { data: revisionRows },
+    ] = await Promise.all([
+      orderIds.length
+        ? ctx.supabase
+            .from("orders")
+            .select("id, order_number, status, total, created_at, order_type")
+            .in("id", orderIds)
+        : Promise.resolve({ data: [] as any[] }),
+      orderIds.length
+        ? ctx.supabase
+            .from("order_items")
+            .select("order_id, name_snapshot, item_type")
+            .in("order_id", orderIds)
+        : Promise.resolve({ data: [] as any[] }),
+      operatorIds.length
+        ? ctx.supabase.from("profiles").select("id, full_name, email").in("id", operatorIds)
+        : Promise.resolve({ data: [] as any[] }),
+      orderIds.length
+        ? ctx.supabase
+            .from("job_progress")
+            .select("order_id, percent, created_at")
+            .in("order_id", orderIds)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] as any[] }),
+      orderIds.length
+        ? ctx.supabase.from("job_revisions").select("order_id, status").in("order_id", orderIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
+    const orderMap = new Map((orders ?? []).map((o: any) => [o.id, o]));
     const operatorMap = new Map(
       (operatorProfiles ?? []).map((p: any) => [p.id, p.full_name || p.email || p.id.slice(0, 8)]),
     );
-
-    const { data: progressRows } = orderIds.length
-      ? await ctx.supabase
-          .from("job_progress")
-          .select("order_id, percent, created_at")
-          .in("order_id", orderIds)
-          .order("created_at", { ascending: false })
-      : { data: [] as any[] };
-    const { data: revisionRows } = orderIds.length
-      ? await ctx.supabase.from("job_revisions").select("order_id, status").in("order_id", orderIds)
-      : { data: [] as any[] };
 
     const percentMap = new Map<string, number>();
     for (const p of progressRows ?? [])

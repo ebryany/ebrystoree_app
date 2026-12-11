@@ -113,14 +113,6 @@ export function meRoutes() {
         }
       : null;
 
-    let pendingSellerOrders = 0;
-    if (store?.status === "active") {
-      const sellerOrders = await sb.rpc("list_my_store_orders", { _filter: "action_required" });
-      if (Array.isArray(sellerOrders.data)) {
-        pendingSellerOrders = sellerOrders.data.length;
-      }
-    }
-
     const unreadRows = Array.isArray(unreadChatRes.data)
       ? (unreadChatRes.data as Array<{ inquiry_id: string; unread: number }>)
       : [];
@@ -130,7 +122,17 @@ export function meRoutes() {
     const activeOrders = activeOrdersRes.count ?? 0;
     const entitlements = entitlementsRes.count ?? 0;
 
-    const [resolvedAvatarUrl, resolvedBannerUrl] = await Promise.all([
+    const [pendingSellerOrders, resolvedAvatarUrl, resolvedBannerUrl] = await Promise.all([
+      store?.status === "active"
+        ? (async () => {
+            try {
+              const res = await sb.rpc("list_my_store_orders", { _filter: "action_required" });
+              return Array.isArray(res?.data) ? res.data.length : 0;
+            } catch {
+              return 0;
+            }
+          })()
+        : Promise.resolve(0),
       resolveSingleUserAvatar(
         reader,
         userId,

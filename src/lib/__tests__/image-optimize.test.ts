@@ -41,6 +41,16 @@ describe("Proxy image optimization (sharp WebP + whitelisted widths)", () => {
     const outMeta = await sharp(Buffer.from(resized.body as Uint8Array)).metadata();
     expect(outMeta.format).toBe("webp");
     expect(outMeta.width).toBe(128);
+
+    const avif = await optimizeRasterImage(
+      rawAb,
+      "image/png",
+      "https://app.ebrystore.my.id/api/public/catalog-image/products/test.png?w=128&f=avif",
+    );
+    expect(avif.contentType).toBe("image/avif");
+    const avifMeta = await sharp(Buffer.from(avif.body as Uint8Array)).metadata();
+    expect(avifMeta.format).toBe("heif");
+    expect(avifMeta.width).toBe(128);
   });
 
   it("rewrites only internal raster proxy URLs in optimizedMediaUrl", () => {

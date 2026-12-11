@@ -17,6 +17,7 @@ import {
   useCan,
 } from "@/components/admin/admin-ui";
 import { StatusBadge, formatDateTime } from "@/components/admin/tx-ui";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -97,9 +98,11 @@ function AdminTasks() {
   const fetchTasks = useServerFn(listTasks);
   const update = useServerFn(updateTask);
 
+  const debouncedSearch = useDebouncedValue(search, 300).trim();
+
   const { data, isPending, error } = useQuery({
-    queryKey: ["admin-tasks", status, priority, search.trim(), page],
-    queryFn: () => fetchTasks({ data: { status, priority, search: search.trim(), page } }),
+    queryKey: ["admin-tasks", status, priority, debouncedSearch, page],
+    queryFn: () => fetchTasks({ data: { status, priority, search: debouncedSearch, page } }),
     enabled: canView,
   });
 

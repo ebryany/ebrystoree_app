@@ -72,24 +72,56 @@ export function FollowStoreButton({
   const toggle = useServerFn(toggleStoreFollow);
   const following = mine.data?.following ?? false;
 
+  const mySocialKey = ["my-social", user?.id ?? "anon", storeId, ""] as const;
+  const storeSocialKey = ["store-social", storeId] as const;
+
   const mutation = useMutation({
     mutationFn: () => toggle({ data: { storeId } }),
-    onSuccess: (r) => {
+    onMutate: async () => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: mySocialKey }),
+        queryClient.cancelQueries({ queryKey: storeSocialKey }),
+      ]);
+      const prevMine = queryClient.getQueryData<{ following: boolean; liked: boolean }>(mySocialKey);
+      const prevStore = queryClient.getQueryData<any>(storeSocialKey);
+      const nextFollowing = !(prevMine?.following ?? following);
+
+      queryClient.setQueryData(mySocialKey, {
+        liked: prevMine?.liked ?? false,
+        following: nextFollowing,
+      });
+      queryClient.setQueryData(storeSocialKey, (prev: any) =>
+        prev?.social
+          ? {
+              social: {
+                ...prev.social,
+                followers: Math.max(0, Number(prev.social.followers ?? 0) + (nextFollowing ? 1 : -1)),
+              },
+            }
+          : prev,
+      );
+      return { prevMine, prevStore };
+    },
+    onSuccess: (r, _vars, ctx) => {
       if (!r.ok) {
+        if (ctx) {
+          queryClient.setQueryData(mySocialKey, ctx.prevMine);
+          queryClient.setQueryData(storeSocialKey, ctx.prevStore);
+        }
         toast.error(r.error);
         return;
       }
       queryClient.setQueryData(
-        ["my-social", user?.id ?? "anon", storeId, ""],
+        mySocialKey,
         (prev: { following: boolean; liked: boolean } | undefined) => ({
           liked: prev?.liked ?? false,
           following: r.following,
         }),
       );
-      queryClient.setQueryData(["store-social", storeId], (prev: any) =>
+      queryClient.setQueryData(storeSocialKey, (prev: any) =>
         prev?.social ? { social: { ...prev.social, followers: r.followers } } : prev,
       );
-      queryClient.invalidateQueries({ queryKey: ["my-follows-likes"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-follows-likes"] });
       pushSocialToast({
         id: `follow-store:${storeId}`,
         kind: r.following ? "follow" : "unfollow",
@@ -100,7 +132,13 @@ export function FollowStoreButton({
         },
       });
     },
-    onError: () => toast.error("Gagal memperbarui. Coba lagi."),
+    onError: (_err, _vars, ctx) => {
+      if (ctx) {
+        queryClient.setQueryData(mySocialKey, ctx.prevMine);
+        queryClient.setQueryData(storeSocialKey, ctx.prevStore);
+      }
+      toast.error("Gagal memperbarui. Coba lagi.");
+    },
   });
 
   if (isOwner) return null;
@@ -110,7 +148,7 @@ export function FollowStoreButton({
       type="button"
       variant={following ? "outline" : "default"}
       aria-pressed={following}
-      disabled={mutation.isPending || (Boolean(user) && mine.isPending)}
+      disabled={Boolean(user) && mine.isPending}
       className={cn("min-h-11", className)}
       onClick={() => {
         if (!user) {
@@ -120,9 +158,7 @@ export function FollowStoreButton({
         mutation.mutate();
       }}
     >
-      {mutation.isPending ? (
-        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-      ) : following ? (
+      {following ? (
         <Check className="size-4" aria-hidden="true" />
       ) : (
         <Plus className="size-4" aria-hidden="true" />
@@ -152,25 +188,56 @@ export function LikeProductButton({
   const liked = mine.data?.liked ?? false;
   const likes = counts.data?.likes ?? 0;
 
+  const mySocialKey = ["my-social", user?.id ?? "anon", "", productId] as const;
+  const likesKey = ["product-likes", productId] as const;
+
   const mutation = useMutation({
     mutationFn: () => toggle({ data: { productId } }),
-    onSuccess: (r) => {
+    onMutate: async () => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: mySocialKey }),
+        queryClient.cancelQueries({ queryKey: likesKey }),
+      ]);
+      const prevMine = queryClient.getQueryData<{ following: boolean; liked: boolean }>(mySocialKey);
+      const prevLikes = queryClient.getQueryData<{ likes: number }>(likesKey);
+      const nextLiked = !(prevMine?.liked ?? liked);
+
+      queryClient.setQueryData(mySocialKey, {
+        following: prevMine?.following ?? false,
+        liked: nextLiked,
+      });
+      queryClient.setQueryData(likesKey, {
+        likes: Math.max(0, Number(prevLikes?.likes ?? likes) + (nextLiked ? 1 : -1)),
+      });
+      return { prevMine, prevLikes };
+    },
+    onSuccess: (r, _vars, ctx) => {
       if (!r.ok) {
+        if (ctx) {
+          queryClient.setQueryData(mySocialKey, ctx.prevMine);
+          queryClient.setQueryData(likesKey, ctx.prevLikes);
+        }
         toast.error(r.error);
         return;
       }
       queryClient.setQueryData(
-        ["my-social", user?.id ?? "anon", "", productId],
+        mySocialKey,
         (prev: { following: boolean; liked: boolean } | undefined) => ({
           following: prev?.following ?? false,
           liked: r.liked,
         }),
       );
-      queryClient.setQueryData(["product-likes", productId], { likes: r.likes });
-      queryClient.invalidateQueries({ queryKey: ["my-follows-likes"] });
-      queryClient.invalidateQueries({ queryKey: ["store-social"] });
+      queryClient.setQueryData(likesKey, { likes: r.likes });
+      void queryClient.invalidateQueries({ queryKey: ["my-follows-likes"] });
+      void queryClient.invalidateQueries({ queryKey: ["store-social"] });
     },
-    onError: () => toast.error("Gagal memperbarui. Coba lagi."),
+    onError: (_err, _vars, ctx) => {
+      if (ctx) {
+        queryClient.setQueryData(mySocialKey, ctx.prevMine);
+        queryClient.setQueryData(likesKey, ctx.prevLikes);
+      }
+      toast.error("Gagal memperbarui. Coba lagi.");
+    },
   });
 
   return (
@@ -178,7 +245,6 @@ export function LikeProductButton({
       type="button"
       aria-pressed={liked}
       aria-label={liked ? "Batal suka produk ini" : "Suka produk ini"}
-      disabled={mutation.isPending}
       onClick={() => {
         if (!user) {
           navigate({ to: "/auth", search: { next: currentPath() } });

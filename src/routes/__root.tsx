@@ -161,23 +161,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "manifest", href: "/manifest.webmanifest" },
         { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
         ...(canonicalHref ? [{ rel: "canonical", href: canonicalHref }] : []),
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
-        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
         ...(supabaseOrigin
           ? [
             { rel: "preconnect", href: supabaseOrigin, crossOrigin: "anonymous" as const },
             { rel: "dns-prefetch", href: supabaseOrigin },
           ]
           : []),
-        {
-          rel: "preload",
-          as: "style",
-          href: "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
-        },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
-        },
       ],
     };
   },
@@ -257,6 +246,12 @@ function RootComponent() {
       trackEvent("page_view", pathname),
     );
   }, [pathname, isDeterrentPath, isInternalPortalAnalyticsSkip]);
+
+  // RUM Core Web Vitals (LCP, INP, CLS, TTFB) via fetchLater() — dimuat malas sekali per sesi
+  useEffect(() => {
+    if (isDeterrentPath || isInternalPortalAnalyticsSkip) return;
+    void import("@/lib/web-vitals-rum").then(({ initWebVitalsRum }) => initWebVitalsRum());
+  }, [isDeterrentPath, isInternalPortalAnalyticsSkip]);
 
   const settingsValues = ((settings as any)?.values ?? {}) as Record<string, any>;
   const customAccent =

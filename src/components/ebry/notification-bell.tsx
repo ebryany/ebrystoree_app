@@ -223,19 +223,49 @@ export function NotificationBell({ className }: { className?: string }) {
   }
 
   async function handleRead(id: string) {
-    await markRead({ data: { id } });
-    await Promise.all([
-      invalidateAll(),
-      queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
-    ]);
+    const nowIso = new Date().toISOString();
+    const prev = queryClient.getQueryData(["my-notifications-enriched"]);
+    queryClient.setQueryData(["my-notifications-enriched"], (old: any) =>
+      old?.items
+        ? {
+            ...old,
+            items: old.items.map((n: any) => (n.id === id && !n.read_at ? { ...n, read_at: nowIso } : n)),
+          }
+        : old,
+    );
+    try {
+      await markRead({ data: { id } });
+      await Promise.all([
+        invalidateAll(),
+        queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+      ]);
+    } catch {
+      queryClient.setQueryData(["my-notifications-enriched"], prev);
+    }
   }
 
   async function handleReadActiveDomain() {
-    await markDomainRead({ data: { domain: activeTab } });
-    await Promise.all([
-      invalidateAll(),
-      queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
-    ]);
+    const nowIso = new Date().toISOString();
+    const prev = queryClient.getQueryData(["my-notifications-enriched"]);
+    queryClient.setQueryData(["my-notifications-enriched"], (old: any) =>
+      old?.items
+        ? {
+            ...old,
+            items: old.items.map((n: any) =>
+              n.domain === activeTab && !n.read_at ? { ...n, read_at: nowIso } : n,
+            ),
+          }
+        : old,
+    );
+    try {
+      await markDomainRead({ data: { domain: activeTab } });
+      await Promise.all([
+        invalidateAll(),
+        queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] }),
+      ]);
+    } catch {
+      queryClient.setQueryData(["my-notifications-enriched"], prev);
+    }
   }
 
   function handleTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {

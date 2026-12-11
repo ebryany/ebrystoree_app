@@ -27,10 +27,21 @@ export function parseImageTransform(requestUrl: string | undefined): {
     const rawFmt = (parsed.searchParams.get("f") ?? parsed.searchParams.get("fmt"))?.toLowerCase();
     const numericW = rawW ? Number.parseInt(rawW, 10) : NaN;
     const width = ALLOWED_SET.has(numericW) ? (numericW as AllowedImageWidth) : null;
-    const webp = rawFmt === "webp" || width !== null;
+    const webp = rawFmt === "webp" || rawFmt === "avif" || width !== null;
     return { width, webp };
   } catch {
     return { width: null, webp: false };
+  }
+}
+
+function wantsAvif(requestUrl: string | undefined): boolean {
+  if (!requestUrl) return false;
+  try {
+    const parsed = new URL(requestUrl, "https://local.invalid");
+    const rawFmt = (parsed.searchParams.get("f") ?? parsed.searchParams.get("fmt"))?.toLowerCase();
+    return rawFmt === "avif";
+  } catch {
+    return false;
   }
 }
 
@@ -40,7 +51,8 @@ export async function optimizeRasterImage(
   requestUrl: string | undefined,
 ): Promise<{ body: BodyInit; contentType: string; fallback: boolean }> {
   const { width, webp } = parseImageTransform(requestUrl);
-  if (!width && !webp) {
+  const avif = wantsAvif(requestUrl);
+  if (!width && !webp && !avif) {
     return { body: rawBuffer, contentType: originalContentType, fallback: false };
   }
 
@@ -50,6 +62,10 @@ export async function optimizeRasterImage(
     let pipeline = sharp(Buffer.from(rawBuffer), { limitInputPixels: 40_000_000 }).rotate();
     if (width) {
       pipeline = pipeline.resize({ width, withoutEnlargement: true });
+    }
+    if (avif) {
+      const output = await pipeline.avif({ quality: 62, effort: 4 }).toBuffer();
+      return { body: new Uint8Array(output), contentType: "image/avif", fallback: false };
     }
     const output = await pipeline.webp({ quality: 80, effort: 4 }).toBuffer();
     return { body: new Uint8Array(output), contentType: "image/webp", fallback: false };

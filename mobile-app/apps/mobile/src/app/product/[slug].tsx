@@ -142,22 +142,39 @@ export default function ProductDetailScreen() {
         return null;
       }
       if (!p?.id) return null;
-      const pillId = startActionPill("Menyimpan favorit...");
-      try {
-        const res = await apiRequest<{ liked: boolean; likes: number }>(
-          `/v1/catalog/products/${p.id}/like`,
-          { method: "POST" },
-        );
-        return { ...res.data, pillId };
-      } catch (err) {
-        failActionPill(pillId, toSafeUiErrorMessage(err));
-        throw err;
-      }
+      const res = await apiRequest<{ liked: boolean; likes: number }>(
+        `/v1/catalog/products/${p.id}/like`,
+        { method: "POST" },
+      );
+      return res.data;
     },
-    onSuccess: (res) => {
+    onMutate: async () => {
+      if (!userId || !p?.id) return undefined;
+      const key = ["product-detail", slug, userId];
+      await queryClient.cancelQueries({ queryKey: key });
+      const prev = queryClient.getQueryData<any>(key);
+      if (prev) {
+        const nextLiked = !Boolean(prev.likedByMe);
+        queryClient.setQueryData(key, {
+          ...prev,
+          likedByMe: nextLiked,
+          likesCount: Math.max(0, Number(prev.likesCount ?? 0) + (nextLiked ? 1 : -1)),
+        });
+      }
+      return { prev, key };
+    },
+    onSuccess: (res, _vars, ctx) => {
       if (!res) return;
-      completeActionPill(res.pillId, res.liked ? "Disukai" : "Batal menyukai");
-      void queryClient.invalidateQueries({ queryKey: ["product-detail", slug] });
+      queryClient.setQueryData(ctx?.key ?? ["product-detail", slug, userId], (prev: any) =>
+        prev ? { ...prev, likedByMe: res.liked, likesCount: res.likes } : prev,
+      );
+      flashCheckPill(res.liked ? "Disukai" : "Batal menyukai");
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.prev && ctx?.key) {
+        queryClient.setQueryData(ctx.key, ctx.prev);
+      }
+      appAlert("Gagal", toSafeUiErrorMessage(err));
     },
   });
 

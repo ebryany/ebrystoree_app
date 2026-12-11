@@ -157,35 +157,44 @@ export async function runPostOrderSettlementHooks(opts: {
       orderId = (pay?.order_id as string | null) ?? null;
     }
     if (orderId) {
-      // Auto-Struk Social Proof -> Instagram via Composio MCP (fail-safe, tidak mengganggu settlement)
-      try {
-        const { enqueueSocialReceiptForOrder } = await import("./wa-social-receipt.server");
-        await enqueueSocialReceiptForOrder(orderId);
-      } catch (err) {
-        console.error("[post-settle] social receipt gagal:", (err as Error)?.message);
-      }
-      // Tandai notifikasi `order.created` / `academic.order_created` yang sudah usang sebagai terbaca
-      // agar tidak tersisa sebagai badge unread ganda setelah pesanan lunas.
-      try {
-        await supabaseAdmin
-          .from("notifications")
-          .update({ read_at: new Date().toISOString() })
-          .eq("related_type", "order")
-          .eq("related_id", orderId)
-          .in("type", ["order.created", "academic.order_created"])
-          .is("read_at", null);
-      } catch (err) {
-        console.error(
-          "[post-settle] gagal menandai notif order.created usang:",
-          (err as Error)?.message,
-        );
-      }
+      // Auto-Struk Social Proof -> render sharp + Instagram MCP jalan non-blocking agar
+      // tidak memblokir respons HTTP checkout / webhook pembayaran hingga 25 detik.
+      void import("./wa-social-receipt.server")
+        .then(({ enqueueSocialReceiptForOrder }) => enqueueSocialReceiptForOrder(orderId))
+        .catch((err) => {
+          console.error("[post-settle] social receipt gagal:", (err as Error)?.message);
+        });
 
-      const { recordServerEvent } = await import("./analytics.server");
-      await recordServerEvent({
-        event: "payment_success",
-        path: `/dashboard/pesanan/${orderId}`,
-      });
+      // Jalankan pembersihan notif order.created usang & pencatatan analytics paralel
+      await Promise.all([
+        (async () => {
+          try {
+            await supabaseAdmin
+              .from("notifications")
+              .update({ read_at: new Date().toISOString() })
+              .eq("related_type", "order")
+              .eq("related_id", orderId)
+              .in("type", ["order.created", "academic.order_created"])
+              .is("read_at", null);
+          } catch (err) {
+            console.error(
+              "[post-settle] gagal menandai notif order.created usang:",
+              (err as Error)?.message,
+            );
+          }
+        })(),
+        (async () => {
+          try {
+            const { recordServerEvent } = await import("./analytics.server");
+            await recordServerEvent({
+              event: "payment_success",
+              path: `/dashboard/pesanan/${orderId}`,
+            });
+          } catch (err) {
+            console.error("[post-settle] analytics record gagal:", (err as Error)?.message);
+          }
+        })(),
+      ]);
     }
   } catch (err) {
     console.error("[post-settle] analytics record gagal:", (err as Error)?.message);

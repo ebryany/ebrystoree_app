@@ -128,7 +128,10 @@ export const listAdminArticles = createServerFn({ method: "GET" })
     guard(context as Ctx, "articles.view", async () => {
       let query = context.supabase
         .from("articles")
-        .select("*", { count: "exact" })
+        .select(
+          "id, title, slug, excerpt, content, cover_url, tags, status, published_at, created_at, updated_at",
+          { count: "exact" },
+        )
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .range((data.page - 1) * data.pageSize, data.page * data.pageSize - 1);

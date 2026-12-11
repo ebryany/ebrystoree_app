@@ -31,6 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatCompactTokens, formatMicroUsdToIdr, formatMicroUsdToUsd } from "@/lib/ai-nav";
 import { formatRupiah } from "@/lib/format";
+import { consumeAiStream } from "@/lib/ai-stream-client";
 import { analyzeScaleProfitWithAi, getScaleAiBriefing } from "@/lib/scale-ai.functions";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +80,7 @@ function ScaleAiProfitAdvisorPage() {
     costMicrousd: number;
     durationMs: number;
   } | null>(null);
+  const [streamingContent, setStreamingContent] = useState("");
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const questionId = useId();
@@ -94,9 +96,23 @@ function ScaleAiProfitAdvisorPage() {
   });
 
   const analyzeMut = useMutation({
-    mutationFn: (promptText: string) =>
-      runAiAnalysis({ data: { days: Number(days), question: promptText } }),
+    mutationFn: async (promptText: string) => {
+      setStreamingContent("");
+      try {
+        return await consumeAiStream<Awaited<ReturnType<typeof runAiAnalysis>>>({
+          payload: { mode: "scale_advisor", days: Number(days), question: promptText },
+          onDelta: (chunk) => setStreamingContent((prev) => prev + chunk),
+        });
+      } catch (err) {
+        setStreamingContent("");
+        if (err instanceof Error && err.message && !err.message.includes("HTTP 404")) {
+          return { ok: false as const, error: err.message };
+        }
+        return runAiAnalysis({ data: { days: Number(days), question: promptText } });
+      }
+    },
     onSuccess: (res, promptText) => {
+      setStreamingContent("");
       if (!res.ok) {
         setStatusText(res.error);
         toast.error(res.error);
@@ -114,6 +130,7 @@ function ScaleAiProfitAdvisorPage() {
       setStatusText(`Analisis selesai oleh ${res.modelUsed} dalam ${res.durationMs} ms.`);
     },
     onError: () => {
+      setStreamingContent("");
       setStatusText("Gagal menghubungi AI Profit Advisor.");
       toast.error("Gagal menghubungi AI Profit Advisor.");
     },
@@ -321,10 +338,20 @@ function ScaleAiProfitAdvisorPage() {
 
           {/* AI Output */}
           {analyzeMut.isPending ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-border/65 bg-background p-4 text-xs text-muted-foreground">
-              <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
-              <span>Menghitung skenario unit economics &amp; menyusun rekomendasi anti-rugi...</span>
-            </div>
+            streamingContent ? (
+              <div className="space-y-3 rounded-2xl border border-border/65 bg-background p-5">
+                <div className="flex items-center gap-2 border-b border-border/60 pb-2.5 text-xs text-primary">
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  <span className="font-mono">Streaming analisis profit real-time…</span>
+                </div>
+                <AiMarkdown content={streamingContent} />
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 rounded-2xl border border-border/65 bg-background p-4 text-xs text-muted-foreground">
+                <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                <span>Menghitung skenario unit economics &amp; menyusun rekomendasi anti-rugi...</span>
+              </div>
+            )
           ) : aiReport ? (
             <div className="space-y-3 rounded-2xl border border-border/65 bg-background p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3 text-xs">

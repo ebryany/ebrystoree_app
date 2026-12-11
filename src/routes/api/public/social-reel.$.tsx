@@ -87,8 +87,14 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
         }
 
         const rangeHeader = request?.headers?.get("range");
+        const timeoutSignal = AbortSignal.timeout(30_000);
+        const signal =
+          request?.signal && "any" in AbortSignal
+            ? AbortSignal.any([request.signal, timeoutSignal])
+            : request?.signal ?? timeoutSignal;
         const upstream = await fetch(signed.signedUrl, {
           headers: rangeHeader ? { Range: rangeHeader } : undefined,
+          signal,
         });
         if (!upstream.ok && upstream.status !== 206) {
           return new Response("Not found", { status: 404 });

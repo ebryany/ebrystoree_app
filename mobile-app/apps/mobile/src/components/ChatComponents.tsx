@@ -40,7 +40,7 @@ function formatDuration(sec: number): string {
  * avatar 56px + indikator aktif, hierarki tipografi unread tebal, waktu tabular,
  * dan badge jumlah pesan belum dibaca Obsidian.
  */
-export function ChatListItem({
+export const ChatListItem = React.memo(function ChatListItem({
   item,
   online,
   onPress,
@@ -206,7 +206,7 @@ export function ChatListItem({
       </View>
     </Pressable>
   );
-}
+});
 
 function AttachmentView({
   attachment,
@@ -423,7 +423,7 @@ function AttachmentView({
  * - Keluar (mine): Obsidian solid (putih di dark mode) dengan kontras tinggi & sudut ekor halus.
  * - Masuk (!mine): Abu sejuk lembut tanpa garis tepi berat + avatar mungil mitra opsional.
  */
-export function ChatBubble({
+export const ChatBubble = React.memo(function ChatBubble({
   message,
   mine,
   read,
@@ -562,7 +562,7 @@ export function ChatBubble({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

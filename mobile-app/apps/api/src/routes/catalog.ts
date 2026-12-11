@@ -9,7 +9,7 @@ import {
   type ServiceCardDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
-import { getHotCacheAsync, setHotCache } from "../lib/hot-cache.js";
+import { getHotCacheAsync, setHotCache, withSingleflight } from "../lib/hot-cache.js";
 import { loadMobileAiRuntimeConfig } from "../lib/ai-runtime.js";
 import { resolvePublicMediaUrl } from "../lib/media.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
@@ -123,20 +123,21 @@ export function catalogRoutes() {
       return ok(c, cached.value);
     }
 
-    const sb = c.get("supabaseFactory").anon();
-    const reader = c.get("supabaseFactory").admin() ?? sb;
-    const [
-      catsRes,
-      productsRes,
-      bestSellersRes,
-      servicesRes,
-      brandRes,
-      prodCountRes,
-      svcCountRes,
-      storeCountRes,
-      threadCountRes,
-      storesRes,
-    ] = await Promise.all([
+    const payload = await withSingleflight(cacheKey, async () => {
+      const sb = c.get("supabaseFactory").anon();
+      const reader = c.get("supabaseFactory").admin() ?? sb;
+      const [
+        catsRes,
+        productsRes,
+        bestSellersRes,
+        servicesRes,
+        brandRes,
+        prodCountRes,
+        svcCountRes,
+        storeCountRes,
+        threadCountRes,
+        storesRes,
+      ] = await Promise.all([
       sb
         .from("categories")
         .select("id, name, slug")
@@ -208,19 +209,25 @@ export function catalogRoutes() {
 
     const rawStores = (storesRes.data ?? []) as any[];
     const storeIds = rawStores.map((s) => String(s.id));
+
+    const [spRowsRes, featuredProducts, bestSellers] = await Promise.all([
+      storeIds.length > 0
+        ? sb
+            .from("digital_products")
+            .select("store_id")
+            .in("store_id", storeIds)
+            .eq("status", "published")
+            .eq("moderation_status", "approved")
+            .is("deleted_at", null)
+        : Promise.resolve({ data: [] as any[] }),
+      enrichProductCardsWithSupplierStock(sb, (productsRes.data ?? []).map(mapProductCard)),
+      enrichProductCardsWithSupplierStock(sb, (bestSellersRes.data ?? []).map(mapProductCard)),
+    ]);
+
     const storeProdCounts = new Map<string, number>();
-    if (storeIds.length > 0) {
-      const { data: spRows } = await sb
-        .from("digital_products")
-        .select("store_id")
-        .in("store_id", storeIds)
-        .eq("status", "published")
-        .eq("moderation_status", "approved")
-        .is("deleted_at", null);
-      for (const r of (spRows ?? []) as any[]) {
-        const sid = String(r.store_id);
-        storeProdCounts.set(sid, (storeProdCounts.get(sid) ?? 0) + 1);
-      }
+    for (const r of (spRowsRes.data ?? []) as any[]) {
+      const sid = String(r.store_id);
+      storeProdCounts.set(sid, (storeProdCounts.get(sid) ?? 0) + 1);
     }
 
     const popularStores: CatalogStoreSummaryDTO[] = rawStores.map((s) => ({
@@ -237,12 +244,7 @@ export function catalogRoutes() {
     );
     const totalActiveListings = (prodCountRes.count ?? 0) + (svcCountRes.count ?? 0);
 
-    const [featuredProducts, bestSellers] = await Promise.all([
-      enrichProductCardsWithSupplierStock(sb, (productsRes.data ?? []).map(mapProductCard)),
-      enrichProductCardsWithSupplierStock(sb, (bestSellersRes.data ?? []).map(mapProductCard)),
-    ]);
-
-    const payload = {
+    return {
       branding: {
         storeName: String(brandMap.get("store_name") ?? "Ebrystore"),
         logoUrl: resolvePublicMediaUrl(brandMap.get("site_logo_url")),
@@ -264,6 +266,7 @@ export function catalogRoutes() {
       featuredServices: (servicesRes.data ?? []).map(mapServiceCard),
       popularStores,
     };
+    });
     setHotCache(cacheKey, payload, 15_000);
     c.header("X-Cache", "MISS");
     c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");

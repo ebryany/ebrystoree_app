@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppRuntimeConfigDTO } from "@ebrystore/shared";
@@ -43,6 +44,7 @@ export function createApp(deps: {
   const app = new Hono<ApiAppEnv>();
 
   app.use("*", secureHeaders());
+  app.use("*", compress());
   app.use(
     "*",
     cors({

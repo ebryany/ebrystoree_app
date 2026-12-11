@@ -108,6 +108,18 @@ export async function redisGetString(key: string): Promise<string | null> {
   }
 }
 
+export async function redisMGetStrings(keys: string[]): Promise<Array<string | null>> {
+  if (keys.length === 0) return [];
+  const client = getMobileRedis();
+  if (!client || client.status !== "ready") return keys.map(() => null);
+  try {
+    const res = await client.mget(...keys);
+    return Array.isArray(res) ? res : keys.map(() => null);
+  } catch {
+    return keys.map(() => null);
+  }
+}
+
 export async function redisSetStringPx(
   key: string,
   value: string,

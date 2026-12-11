@@ -176,19 +176,37 @@ export function isRenderableImageUrl(value: unknown): value is string {
 
 export type ImageWidthPreset = 96 | 128 | 240 | 360 | 480 | 640 | 800 | 1200;
 
-/**
- * Minta varian WebP terukur untuk URL proxy media internal (`/api/public/catalog-image/*`
- * dan `/api/public/service-media/*`). URL eksternal atau video dikembalikan apa adanya.
- */
-export function optimizedMediaUrl(url: string, width: ImageWidthPreset): string {
+export function isOptimizableMediaUrl(url: string): boolean {
   if (
     !url.startsWith("/api/public/catalog-image/") &&
     !url.startsWith("/api/public/service-media/")
   ) {
-    return url;
+    return false;
   }
-  if (/\.(mp4|webm)(\?|$)/i.test(url)) return url;
+  return !/\.(mp4|webm)(\?|$)/i.test(url);
+}
+
+/**
+ * Minta varian WebP/AVIF terukur untuk URL proxy media internal (`/api/public/catalog-image/*`
+ * dan `/api/public/service-media/*`). URL eksternal atau video dikembalikan apa adanya.
+ */
+export function optimizedMediaUrl(
+  url: string,
+  width: ImageWidthPreset,
+  format: "webp" | "avif" = "webp",
+): string {
+  if (!isOptimizableMediaUrl(url)) return url;
   if (/[?&]w=\d+/.test(url)) return url;
   const sep = url.includes("?") ? "&" : "?";
-  return `${url}${sep}w=${width}&f=webp`;
+  return `${url}${sep}w=${width}&f=${format}`;
+}
+
+/** Bangun atribut `srcSet` responsif untuk gambar proxy media internal (AVIF/WebP). */
+export function optimizedMediaSrcSet(
+  url: string,
+  widths: readonly ImageWidthPreset[],
+  format: "webp" | "avif" = "webp",
+): string | undefined {
+  if (!isOptimizableMediaUrl(url) || /[?&]w=\d+/.test(url)) return undefined;
+  return widths.map((w) => `${optimizedMediaUrl(url, w, format)} ${w}w`).join(", ");
 }

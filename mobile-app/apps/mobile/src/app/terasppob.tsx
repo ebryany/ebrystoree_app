@@ -532,12 +532,9 @@ export default function TerasPpobScreen() {
         animateScreenIn();
       };
 
-      if (withSpinner) {
-        setTransitionBusy(true);
-        timerRef.current = setTimeout(apply, 210);
-      } else {
-        apply();
-      }
+      // Langsung pindah layar tanpa penundaan overlay artifisial 210ms agar transisi terasa instan
+      void withSpinner;
+      apply();
     },
     [activeGroup, animateScreenIn, clearPendingTimer, targetInput, userDefaultPhone],
   );

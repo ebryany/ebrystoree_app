@@ -47,18 +47,25 @@ export async function createQrisPayment(
   amount: number,
   returnUrl?: string,
 ): Promise<SumopodPayment | null> {
-  const res = await fetch(`${cfg.baseUrl}/api/v1/payments`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Api-Key": cfg.apiKey },
-    body: JSON.stringify({
-      order_id: orderRef,
-      amount,
-      currency: "IDR",
-      expires_in_hours: 1,
-      payment_method_type_code: cfg.method,
-      ...(returnUrl ? { success_return_url: returnUrl, cancel_return_url: returnUrl } : {}),
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.baseUrl}/api/v1/payments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Api-Key": cfg.apiKey },
+      body: JSON.stringify({
+        order_id: orderRef,
+        amount,
+        currency: "IDR",
+        expires_in_hours: 1,
+        payment_method_type_code: cfg.method,
+        ...(returnUrl ? { success_return_url: returnUrl, cancel_return_url: returnUrl } : {}),
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    console.error("[sumopod] create timeout/error", (err as Error).message);
+    return null;
+  }
   const text = await res.text();
   if (!res.ok) {
     console.error("[sumopod] create gagal", res.status, text.slice(0, 300));
@@ -76,10 +83,16 @@ export async function getPaymentStatus(
   cfg: SumopodConfig,
   providerPaymentId: string,
 ): Promise<{ status: string; amount: number } | null> {
-  const res = await fetch(
-    `${cfg.baseUrl}/api/v1/public/payments/${encodeURIComponent(providerPaymentId)}/status`,
-    { headers: { "X-Api-Key": cfg.apiKey } },
-  );
+  let res: Response;
+  try {
+    res = await fetch(
+      `${cfg.baseUrl}/api/v1/public/payments/${encodeURIComponent(providerPaymentId)}/status`,
+      { headers: { "X-Api-Key": cfg.apiKey }, signal: AbortSignal.timeout(12_000) },
+    );
+  } catch (err) {
+    console.error("[sumopod] status timeout/error", (err as Error).message);
+    return null;
+  }
   if (!res.ok) {
     console.error("[sumopod] status gagal", res.status);
     return null;
@@ -101,7 +114,10 @@ export async function fetchQrPayload(
     let sessionId = link.pathname.split("/").filter(Boolean).pop() ?? "";
 
     if (link.pathname.includes("/payment-links/")) {
-      const hop = await fetch(paymentLinkUrl, { redirect: "manual" });
+      const hop = await fetch(paymentLinkUrl, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+      });
       const location = hop.headers.get("location");
       const target = location ? new URL(location, link.origin) : null;
       if (target) sessionId = target.pathname.split("/").filter(Boolean).pop() ?? sessionId;
@@ -110,6 +126,7 @@ export async function fetchQrPayload(
 
     const res = await fetch(`${link.origin}/api/checkout/${encodeURIComponent(sessionId)}`, {
       headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
       console.error("[sumopod] ambil QR gagal", res.status);

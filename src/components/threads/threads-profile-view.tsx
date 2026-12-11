@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -365,89 +365,103 @@ export function ThreadsProfileView({
     window.setTimeout(() => setCopiedBio(false), 1800);
   }
 
-  const actions: ThreadCardActions = {
-    onLike: (p) => {
-      if (!isAuthenticated) {
-        void navigate({ to: "/auth" });
-        return;
-      }
-      void likeFn({ data: { postId: p.targetPostId } }).then(() => onRefresh?.());
-    },
-    onReply: (p) => {
-      if (!isAuthenticated) {
-        void navigate({ to: "/auth" });
-        return;
-      }
-      setQuoteTarget(null);
-      setReplyTarget(p);
-      setComposeOpen(true);
-    },
-    onRepost: (p) => {
-      if (!isAuthenticated) return;
-      void repostFn({ data: { postId: p.targetPostId } }).then((res) => {
-        if (res.ok) {
-          pushSocialToast({
-            id: `repost:${p.targetPostId}`,
-            kind: res.reposted ? "repost" : "unrepost",
-            message: res.reposted ? "Diposting ulang" : "Posting ulang dibatalkan",
-          });
+  const actions: ThreadCardActions = useMemo(
+    () => ({
+      onLike: (p) => {
+        if (!isAuthenticated) {
+          void navigate({ to: "/auth" });
+          return;
         }
-        onRefresh?.();
-      });
-    },
-    onQuote: (p) => {
-      if (!isAuthenticated) return;
-      setReplyTarget(null);
-      setQuoteTarget(p);
-      setComposeOpen(true);
-    },
-    onBookmark: (p) => {
-      if (!isAuthenticated) return;
-      void bookmarkFn({ data: { postId: p.targetPostId } }).then((res) => {
-        if (res.ok) {
-          pushSocialToast({
-            id: `bookmark:${p.targetPostId}`,
-            kind: res.bookmarked ? "bookmark" : "unbookmark",
-            message: res.bookmarked ? "Utas disimpan" : "Dihapus dari tersimpan",
-          });
+        void likeFn({ data: { postId: p.targetPostId } }).then(() => onRefresh?.());
+      },
+      onReply: (p) => {
+        if (!isAuthenticated) {
+          void navigate({ to: "/auth" });
+          return;
         }
-        void queryClient.invalidateQueries({ queryKey: ["threads-profile-bookmarks"] });
-        onRefresh?.();
-      });
-    },
-    onFollow: (uid) => {
-      if (!isAuthenticated) return;
-      void followFn({ data: { targetUserId: uid } }).then((res) => {
-        if (res.ok) {
-          pushSocialToast({
-            id: `follow:${uid}`,
-            kind: res.following ? "follow" : "unfollow",
-            message: res.following ? "Mengikuti akun ini" : "Berhenti mengikuti",
-          });
-        }
-        onRefresh?.();
-      });
-    },
-    onDelete: (pid) => {
-      if (!isAuthenticated) return;
-      void deleteFn({ data: { postId: pid } }).then((res) => {
-        if (res.ok) {
-          pushSocialToast({ id: `delete:${pid}`, kind: "delete", message: "Utas dihapus" });
-        }
-        onRefresh?.();
-      });
-    },
-    onReport: (pid: string, reason: ThreadReportReason) => {
-      void reportFn({ data: { postId: pid, reason, details: "" } }).then((res) => {
-        if (res.ok) {
-          pushSocialToast({ id: `report:${pid}`, kind: "report", message: "Laporan diterima" });
-        }
-      });
-    },
-    onOpenLightbox: (items, index) => setLightbox({ items, index }),
-    onShare: (p) => setSharePost(p),
-    onReplyCreated: () => onRefresh?.(),
-  };
+        setQuoteTarget(null);
+        setReplyTarget(p);
+        setComposeOpen(true);
+      },
+      onRepost: (p) => {
+        if (!isAuthenticated) return;
+        void repostFn({ data: { postId: p.targetPostId } }).then((res) => {
+          if (res.ok) {
+            pushSocialToast({
+              id: `repost:${p.targetPostId}`,
+              kind: res.reposted ? "repost" : "unrepost",
+              message: res.reposted ? "Diposting ulang" : "Posting ulang dibatalkan",
+            });
+          }
+          onRefresh?.();
+        });
+      },
+      onQuote: (p) => {
+        if (!isAuthenticated) return;
+        setReplyTarget(null);
+        setQuoteTarget(p);
+        setComposeOpen(true);
+      },
+      onBookmark: (p) => {
+        if (!isAuthenticated) return;
+        void bookmarkFn({ data: { postId: p.targetPostId } }).then((res) => {
+          if (res.ok) {
+            pushSocialToast({
+              id: `bookmark:${p.targetPostId}`,
+              kind: res.bookmarked ? "bookmark" : "unbookmark",
+              message: res.bookmarked ? "Utas disimpan" : "Dihapus dari tersimpan",
+            });
+          }
+          void queryClient.invalidateQueries({ queryKey: ["threads-profile-bookmarks"] });
+          onRefresh?.();
+        });
+      },
+      onFollow: (uid) => {
+        if (!isAuthenticated) return;
+        void followFn({ data: { targetUserId: uid } }).then((res) => {
+          if (res.ok) {
+            pushSocialToast({
+              id: `follow:${uid}`,
+              kind: res.following ? "follow" : "unfollow",
+              message: res.following ? "Mengikuti akun ini" : "Berhenti mengikuti",
+            });
+          }
+          onRefresh?.();
+        });
+      },
+      onDelete: (pid) => {
+        if (!isAuthenticated) return;
+        void deleteFn({ data: { postId: pid } }).then((res) => {
+          if (res.ok) {
+            pushSocialToast({ id: `delete:${pid}`, kind: "delete", message: "Utas dihapus" });
+          }
+          onRefresh?.();
+        });
+      },
+      onReport: (pid: string, reason: ThreadReportReason) => {
+        void reportFn({ data: { postId: pid, reason, details: "" } }).then((res) => {
+          if (res.ok) {
+            pushSocialToast({ id: `report:${pid}`, kind: "report", message: "Laporan diterima" });
+          }
+        });
+      },
+      onOpenLightbox: (items, index) => setLightbox({ items, index }),
+      onShare: (p) => setSharePost(p),
+      onReplyCreated: () => onRefresh?.(),
+    }),
+    [
+      bookmarkFn,
+      deleteFn,
+      followFn,
+      isAuthenticated,
+      likeFn,
+      navigate,
+      onRefresh,
+      queryClient,
+      reportFn,
+      repostFn,
+    ],
+  );
 
   const [failedBanner, setFailedBanner] = useState<string | null>(null);
   const banner =

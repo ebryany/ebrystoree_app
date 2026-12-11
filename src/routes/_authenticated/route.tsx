@@ -28,6 +28,41 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
+function AuthGateSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Memeriksa sesi"
+      className="min-h-screen bg-background"
+    >
+      <div className="h-14 border-b border-border/70 bg-card/80 px-4 sm:px-6">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between">
+          <div className="h-6 w-28 animate-pulse rounded-md bg-muted" />
+          <div className="flex items-center gap-2.5">
+            <div className="size-8 animate-pulse rounded-full bg-muted" />
+            <div className="size-8 animate-pulse rounded-full bg-muted" />
+          </div>
+        </div>
+      </div>
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="hidden space-y-2.5 lg:block">
+          <div className="h-9 animate-pulse rounded-lg bg-muted" />
+          <div className="h-9 animate-pulse rounded-lg bg-muted/80" />
+          <div className="h-9 animate-pulse rounded-lg bg-muted/60" />
+        </div>
+        <div className="space-y-4">
+          <div className="h-24 animate-pulse rounded-2xl border border-border/60 bg-card" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="h-36 animate-pulse rounded-2xl border border-border/60 bg-card" />
+            <div className="h-36 animate-pulse rounded-2xl border border-border/60 bg-card" />
+          </div>
+        </div>
+      </div>
+      <span className="sr-only">Memeriksa sesi…</span>
+    </div>
+  );
+}
+
 function AuthenticatedLayout() {
   const { session, loading } = useSession();
   const navigate = useNavigate();
@@ -41,11 +76,7 @@ function AuthenticatedLayout() {
   }, [loading, session, navigate, adminArea]);
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-        Memeriksa sesi…
-      </div>
-    );
+    return <AuthGateSkeleton />;
   }
 
   if (!session) {
@@ -59,11 +90,7 @@ function AuthenticatedLayout() {
         />
       );
     }
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-        Memeriksa sesi…
-      </div>
-    );
+    return <AuthGateSkeleton />;
   }
 
   return <Outlet />;

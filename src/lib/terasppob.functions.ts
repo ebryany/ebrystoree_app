@@ -451,23 +451,62 @@ export const listMyPpobHistory = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sbAdmin = supabaseAdmin as any;
 
+    const orderIds = Array.from(
+      new Set(
+        rawOrders
+          .map((row: any) => {
+            const ord = Array.isArray(row.orders) ? row.orders[0] : row.orders;
+            return String(ord?.id ?? row.order_id ?? "");
+          })
+          .filter(Boolean),
+      ),
+    );
+
+    // 1 batch RPC untuk semua riwayat order (basmi N+1 hingga 30 RPC), fallback mulus bila belum dimigrasi
+    let batchJobsMap: Map<string, any> | null = null;
+    if (orderIds.length > 0) {
+      try {
+        const batchRes = await sbAdmin.rpc("digiflazz_get_buyer_order_jobs_batch", {
+          _order_ids: orderIds,
+          _user_id: ctx.userId,
+        });
+        if (!batchRes?.error && Array.isArray(batchRes?.data)) {
+          batchJobsMap = new Map<string, any>();
+          for (const entry of batchRes.data as Array<{ order_id?: string; job?: any }>) {
+            if (
+              entry?.order_id &&
+              entry.job &&
+              typeof entry.job === "object" &&
+              typeof entry.job.ref_id === "string"
+            ) {
+              batchJobsMap.set(String(entry.order_id), entry.job);
+            }
+          }
+        }
+      } catch {
+        batchJobsMap = null;
+      }
+    }
+
     const hydratedOrders: PpobHistoryOrderItem[] = await Promise.all(
       rawOrders.map(async (row: any) => {
         const ord = Array.isArray(row.orders) ? row.orders[0] : row.orders;
         const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
         const orderId = String(ord?.id ?? row.order_id);
 
-        let job: any = null;
-        try {
-          const { data: jobRow } = await sbAdmin.rpc("digiflazz_get_buyer_order_job", {
-            _order_id: orderId,
-            _user_id: ctx.userId,
-          });
-          if (jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string") {
-            job = jobRow;
+        let job: any = batchJobsMap ? (batchJobsMap.get(orderId) ?? null) : null;
+        if (!batchJobsMap) {
+          try {
+            const { data: jobRow } = await sbAdmin.rpc("digiflazz_get_buyer_order_job", {
+              _order_id: orderId,
+              _user_id: ctx.userId,
+            });
+            if (jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string") {
+              job = jobRow;
+            }
+          } catch {
+            job = null;
           }
-        } catch {
-          job = null;
         }
 
         return {

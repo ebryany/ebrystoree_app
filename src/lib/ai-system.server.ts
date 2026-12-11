@@ -294,7 +294,7 @@ export type AiChatCompletionResult =
  * - Pre-LLM & Post-LLM guardrails + DLP scrubber
  * - Model fallback otomatis + batas deadline total 45 detik.
  */
-export async function callAiRouterChatCompletion(params: {
+export type AiChatCompletionParams = {
   systemPrompt: string;
   userPrompt: string;
   historyMessages?: Array<{ role: "user" | "assistant"; content: string }>;
@@ -303,7 +303,11 @@ export async function callAiRouterChatCompletion(params: {
   maxOutputTokens?: number;
   temperature?: number;
   guardrailRules?: AiGuardrailRule[];
-}): Promise<AiChatCompletionResult> {
+};
+
+export async function callAiRouterChatCompletion(
+  params: AiChatCompletionParams,
+): Promise<AiChatCompletionResult> {
   const snap = await loadAiSystemSnapshot();
   if (snap.killSwitch) {
     return {
@@ -467,6 +471,284 @@ export async function callAiRouterChatCompletion(params: {
         lastError = isAbort ? `Model ${model} timeout.` : `Gagal menghubungi model ${model}.`;
       } finally {
         clearTimeout(timer);
+      }
+    }
+  } finally {
+    activeWebInflight = Math.max(0, activeWebInflight - 1);
+  }
+
+  return {
+    ok: false,
+    errorCode: "AI_UPSTREAM_UNAVAILABLE",
+    error: lastError,
+    safetySignals: inputEval.signals,
+  };
+}
+
+/**
+ * Varian streaming token-per-token (SSE) dari `callAiRouterChatCompletion`.
+ * Menjaga seluruh invariant keamanan yang sama (kill-switch, SSRF allowlist,
+ * input/output guardrail, batas konkurensi, dan batas deadline total 45 detik).
+ */
+export async function streamAiRouterChatCompletion(
+  params: AiChatCompletionParams,
+  onDelta: (chunk: string) => void,
+  externalSignal?: AbortSignal,
+): Promise<AiChatCompletionResult> {
+  const snap = await loadAiSystemSnapshot();
+  if (snap.killSwitch) {
+    return {
+      ok: false,
+      errorCode: "AI_KILL_SWITCH_ACTIVE",
+      error: "Sistem AI sedang dinonaktifkan sementara melalui Kill-Switch.",
+      safetySignals: [],
+    };
+  }
+  if (!snap.hasApiKey || !snap.apiKey) {
+    return {
+      ok: false,
+      errorCode: "AI_API_KEY_MISSING",
+      error: "API Key 9Router belum dikonfigurasi pada Pengaturan AI System.",
+      safetySignals: [],
+    };
+  }
+
+  const verifiedBase = await verifySafeAiOutboundUrl(snap.baseUrl);
+  if (!verifiedBase.ok) {
+    return {
+      ok: false,
+      errorCode: "AI_UPSTREAM_SSRF_BLOCKED",
+      error: verifiedBase.error,
+      safetySignals: [],
+    };
+  }
+
+  const inputEval = evaluateGuardrailInput(params.userPrompt, params.guardrailRules);
+  if (!inputEval.allowed) {
+    return {
+      ok: false,
+      errorCode: "AI_INPUT_BLOCKED",
+      error: inputEval.blockedReason ?? "Masukan ditolak oleh kebijakan keamanan AI.",
+      safetySignals: inputEval.signals,
+    };
+  }
+
+  if (activeWebInflight >= MAX_WEB_INFLIGHT_AI) {
+    return {
+      ok: false,
+      errorCode: "AI_VPS_CAPACITY_BUSY",
+      error: "Antrean inferensi AI sedang penuh. Coba lagi beberapa detik lagi.",
+      safetySignals: inputEval.signals,
+    };
+  }
+
+  const candidateModels = Array.from(
+    new Set(
+      [params.modelOverride?.trim(), snap.defaultModel, ...snap.fallbackModels].filter(
+        (m): m is string => Boolean(m && m.length > 0),
+      ),
+    ),
+  ).slice(0, 4);
+
+  const maxTokens = Math.min(4096, Math.max(64, Math.round(params.maxOutputTokens ?? 600)));
+  const maxHistoryCharBudget = Math.max(
+    1200,
+    Math.min(
+      48_000,
+      Math.round((params.maxInputTokens ?? 4000) * 3.2) -
+        inputEval.sanitizedText.length -
+        params.systemPrompt.length,
+    ),
+  );
+  const trimmedHistory: Array<{ role: "user" | "assistant"; content: string }> = [];
+  if (Array.isArray(params.historyMessages) && params.historyMessages.length > 0) {
+    let usedChars = 0;
+    for (let i = params.historyMessages.length - 1; i >= 0; i -= 1) {
+      const m = params.historyMessages[i];
+      if (!m || (m.role !== "user" && m.role !== "assistant")) continue;
+      const cleanContent = sanitizeUntrustedText(m.content, 4000);
+      if (!cleanContent) continue;
+      if (usedChars + cleanContent.length > maxHistoryCharBudget) break;
+      trimmedHistory.unshift({ role: m.role, content: cleanContent });
+      usedChars += cleanContent.length;
+    }
+  }
+
+  const apiMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+    { role: "system", content: params.systemPrompt },
+    ...trimmedHistory,
+    { role: "user", content: inputEval.sanitizedText },
+  ];
+
+  const startedAt = Date.now();
+  const deadlineAt = startedAt + TOTAL_CHAT_DEADLINE_MS;
+  let lastError = "Semua model AI gagal merespons.";
+
+  activeWebInflight += 1;
+  try {
+    for (const model of candidateModels) {
+      if (externalSignal?.aborted) {
+        return {
+          ok: false,
+          errorCode: "AI_STREAM_ABORTED",
+          error: "Streaming dibatalkan oleh pengguna.",
+          safetySignals: inputEval.signals,
+        };
+      }
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs < 3_000) {
+        lastError = "Batas waktu total inferensi AI tercapai.";
+        break;
+      }
+
+      const controller = new AbortController();
+      const onExternalAbort = () => controller.abort();
+      externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+      const timer = setTimeout(() => controller.abort(), Math.min(CHAT_TIMEOUT_MS, remainingMs));
+
+      try {
+        const res = await fetch(`${verifiedBase.url}/chat/completions`, {
+          method: "POST",
+          redirect: "error",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream, application/json",
+            Authorization: `Bearer ${snap.apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: params.temperature ?? 0.25,
+            max_tokens: maxTokens,
+            stream: true,
+            messages: apiMessages,
+          }),
+        });
+
+        if (res.status === 401 || res.status === 403) {
+          return {
+            ok: false,
+            errorCode: "AI_UPSTREAM_UNAUTHORIZED",
+            error: "API Key 9Router ditolak oleh upstream.",
+            safetySignals: inputEval.signals,
+          };
+        }
+        if (!res.ok) {
+          lastError = `Model ${model} gagal (HTTP ${res.status}).`;
+          continue;
+        }
+
+        const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+        let rawText = "";
+        let promptTokens: number | null = null;
+        let completionTokens: number | null = null;
+
+        if (ct.includes("text/event-stream") && res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!value) continue;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() ?? "";
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed || !trimmed.startsWith("data:")) continue;
+              const payload = trimmed.slice(5).trim();
+              if (payload === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(payload) as Record<string, any>;
+                const delta = parsed?.choices?.[0]?.delta?.content;
+                if (typeof delta === "string" && delta.length > 0) {
+                  rawText += delta;
+                  onDelta(delta);
+                }
+                if (parsed?.usage) {
+                  if (typeof parsed.usage.prompt_tokens === "number") {
+                    promptTokens = parsed.usage.prompt_tokens;
+                  }
+                  if (typeof parsed.usage.completion_tokens === "number") {
+                    completionTokens = parsed.usage.completion_tokens;
+                  }
+                }
+              } catch {
+                // Abaikan fragmen SSE non-JSON
+              }
+            }
+          }
+          const trailing = decoder.decode();
+          if (trailing) {
+            for (const line of (buffer + trailing).split(/\r?\n/)) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith("data:")) continue;
+              const payload = trimmed.slice(5).trim();
+              if (payload === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(payload) as Record<string, any>;
+                const delta = parsed?.choices?.[0]?.delta?.content;
+                if (typeof delta === "string" && delta.length > 0) {
+                  rawText += delta;
+                  onDelta(delta);
+                }
+              } catch {
+                /* abaikan */
+              }
+            }
+          }
+        } else {
+          // Fallback bila upstream mengabaikan `stream: true` dan mengembalikan JSON biasa
+          const json = (await res.json().catch(() => null)) as Record<string, any> | null;
+          rawText = String(json?.choices?.[0]?.message?.content ?? "");
+          if (rawText) onDelta(rawText);
+          if (typeof json?.usage?.prompt_tokens === "number") {
+            promptTokens = json.usage.prompt_tokens;
+          }
+          if (typeof json?.usage?.completion_tokens === "number") {
+            completionTokens = json.usage.completion_tokens;
+          }
+        }
+
+        const cleanRaw = rawText.trim();
+        if (!cleanRaw) {
+          lastError = `Model ${model} mengembalikan respons kosong.`;
+          continue;
+        }
+
+        const outEval = evaluateGuardrailOutput(cleanRaw, params.guardrailRules);
+        const allSignals = Array.from(new Set([...inputEval.signals, ...outEval.signals]));
+        const finalPromptTokens = promptTokens ?? Math.ceil(inputEval.sanitizedText.length / 4);
+        const finalCompletionTokens = completionTokens ?? Math.ceil(cleanRaw.length / 4);
+        const costMicrousd = estimateChatCostMicrousd(finalPromptTokens, finalCompletionTokens);
+
+        if (!outEval.allowed) {
+          return {
+            ok: false,
+            errorCode: "AI_OUTPUT_BLOCKED",
+            error: outEval.blockedReason ?? "Respons AI diblokir oleh kebijakan keamanan.",
+            safetySignals: allSignals,
+          };
+        }
+
+        return {
+          ok: true,
+          content: outEval.sanitizedText,
+          modelUsed: model,
+          promptTokens: finalPromptTokens,
+          completionTokens: finalCompletionTokens,
+          costMicrousd,
+          durationMs: Date.now() - startedAt,
+          safetySignals: allSignals,
+        };
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        lastError = isAbort ? `Model ${model} timeout.` : `Gagal menghubungi model ${model}.`;
+      } finally {
+        clearTimeout(timer);
+        externalSignal?.removeEventListener("abort", onExternalAbort);
       }
     }
   } finally {

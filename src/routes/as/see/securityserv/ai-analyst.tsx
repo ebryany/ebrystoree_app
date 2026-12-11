@@ -29,6 +29,7 @@ import {
 } from "@/components/security-soc/soc-ui";
 import { Button } from "@/components/ui/button";
 import { formatCompactTokens, formatMicroUsdToIdr, formatMicroUsdToUsd } from "@/lib/ai-nav";
+import { consumeAiStream } from "@/lib/ai-stream-client";
 import { analyzeSecuritySocWithAi, getSocAiPostureSnapshot } from "@/lib/soc-ai.functions";
 import { cn } from "@/lib/utils";
 
@@ -116,6 +117,7 @@ function SocAiSecurityAnalystPage() {
     costMicrousd: number;
     durationMs: number;
   } | null>(null);
+  const [streamingContent, setStreamingContent] = useState("");
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const questionId = useId();
@@ -132,8 +134,23 @@ function SocAiSecurityAnalystPage() {
   });
 
   const analyzeMut = useMutation({
-    mutationFn: (promptText: string) => runSocAi({ data: { question: promptText } }),
+    mutationFn: async (promptText: string) => {
+      setStreamingContent("");
+      try {
+        return await consumeAiStream<Awaited<ReturnType<typeof runSocAi>>>({
+          payload: { mode: "soc_analyst", question: promptText },
+          onDelta: (chunk) => setStreamingContent((prev) => prev + chunk),
+        });
+      } catch (err) {
+        setStreamingContent("");
+        if (err instanceof Error && err.message && !err.message.includes("HTTP 404")) {
+          return { ok: false as const, error: err.message };
+        }
+        return runSocAi({ data: { question: promptText } });
+      }
+    },
     onSuccess: (res, promptText) => {
+      setStreamingContent("");
       if (!res.ok) {
         setStatusMsg(res.error);
         toast.error(res.error);
@@ -151,6 +168,7 @@ function SocAiSecurityAnalystPage() {
       setStatusMsg(`Analisis SOC selesai oleh ${res.modelUsed} dalam ${res.durationMs} ms.`);
     },
     onError: () => {
+      setStreamingContent("");
       setStatusMsg("Gagal menghubungi AI Security Analyst.");
       toast.error("Gagal menghubungi AI Security Analyst.");
     },
@@ -434,10 +452,20 @@ function SocAiSecurityAnalystPage() {
           </form>
 
           {analyzeMut.isPending ? (
-            <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-background p-4 text-xs text-muted-foreground">
-              <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
-              <span>Mengkorelasikan event keamanan, RLS, webhook, dan guardrail AI...</span>
-            </div>
+            streamingContent ? (
+              <div className="space-y-3 rounded-xl border border-border/70 bg-background p-5">
+                <div className="flex items-center gap-2 border-b border-border/60 pb-2.5 text-xs text-primary">
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  <span className="font-mono">Streaming investigasi SOC real-time…</span>
+                </div>
+                <AiMarkdown content={streamingContent} />
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-background p-4 text-xs text-muted-foreground">
+                <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                <span>Mengkorelasikan event keamanan, RLS, webhook, dan guardrail AI...</span>
+              </div>
+            )
           ) : report ? (
             <div className="space-y-3 rounded-xl border border-border/70 bg-background p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3 text-xs">

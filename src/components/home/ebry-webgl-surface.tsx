@@ -104,16 +104,25 @@ export function EbryWebglSurface({
     const canvas = canvasRef.current;
     if (!host || !canvas || typeof window === "undefined") return;
 
+    // Skip downloading Three.js (736 KB) on data-saver or reduced-motion preferences
+    const navConn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || navConn?.saveData) return;
+
     let disposed = false;
+    let initialized = false;
     let rafId = 0;
     let renderer: import("three").WebGLRenderer | null = null;
     let geometry: import("three").PlaneGeometry | null = null;
     let material: import("three").ShaderMaterial | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let intersectionObserver: IntersectionObserver | null = null;
+    let mountObserver: IntersectionObserver | null = null;
     let cleanupListeners: (() => void) | null = null;
 
     async function init() {
+      if (initialized || disposed) return;
+      initialized = true;
       const container = hostRef.current;
       const targetCanvas = canvasRef.current;
       if (!container || !targetCanvas) return;
@@ -282,6 +291,21 @@ export function EbryWebglSurface({
         resizeObserver.observe(container);
       }
 
+      const onContentVisibilityChange = (event: Event) => {
+        const skipped = Boolean((event as Event & { skipped?: boolean }).skipped);
+        visibleRef.current = !skipped;
+        if (!skipped) {
+          computeScrollProgress();
+          lastNow = performance.now();
+        }
+      };
+
+      const supportsContentVisibility =
+        "contentVisibility" in document.documentElement.style;
+      if (supportsContentVisibility) {
+        container.addEventListener("contentvisibilityautostatechange", onContentVisibilityChange);
+      }
+
       if (typeof IntersectionObserver !== "undefined") {
         intersectionObserver = new IntersectionObserver(
           (entries) => {
@@ -297,6 +321,12 @@ export function EbryWebglSurface({
       }
 
       cleanupListeners = () => {
+        if (supportsContentVisibility) {
+          container.removeEventListener(
+            "contentvisibilityautostatechange",
+            onContentVisibilityChange,
+          );
+        }
         targetCanvas.removeEventListener("webglcontextlost", onContextLost);
         document.removeEventListener("visibilitychange", onVisibility);
         window.removeEventListener("scroll", onScroll);
@@ -306,10 +336,26 @@ export function EbryWebglSurface({
       };
     }
 
-    void init();
+    // Defer importing Three.js until the host container approaches the viewport (rootMargin 200px)
+    if (typeof IntersectionObserver !== "undefined") {
+      mountObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            mountObserver?.disconnect();
+            mountObserver = null;
+            void init();
+          }
+        },
+        { rootMargin: "200px" },
+      );
+      mountObserver.observe(host);
+    } else {
+      void init();
+    }
 
     return () => {
       disposed = true;
+      mountObserver?.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
       cleanupListeners?.();
       resizeObserver?.disconnect();
@@ -323,6 +369,7 @@ export function EbryWebglSurface({
   return (
     <div
       ref={hostRef}
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto none auto 360px" }}
       className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
     >
       <canvas

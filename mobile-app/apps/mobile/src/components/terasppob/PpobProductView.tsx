@@ -94,7 +94,7 @@ function StatusNote({ item }: { item: PpobCatalogItemDTO }) {
   return null;
 }
 
-function PpobNominalTile({
+const PpobNominalTile = React.memo(function PpobNominalTile({
   item,
   selected,
   showBrand,
@@ -199,9 +199,9 @@ function PpobNominalTile({
       </View>
     </View>
   );
-}
+});
 
-function PpobPackageCard({
+const PpobPackageCard = React.memo(function PpobPackageCard({
   item,
   selected,
   primaryLabel,
@@ -346,7 +346,7 @@ function PpobPackageCard({
       ) : null}
     </View>
   );
-}
+});
 
 export interface PpobProductViewProps {
   spec: PpobGroupSpec;

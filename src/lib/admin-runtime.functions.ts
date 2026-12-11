@@ -139,12 +139,14 @@ export const getAdminRuntimeOverview = createServerFn({ method: "GET" })
     });
 
     const failedJobs = failedLists.flatMap((entry) => entry.items);
+    const { getPerfTelemetrySnapshot } = await import("./perf-telemetry.server");
 
     return {
       forbidden: false as const,
       checkedAt: new Date().toISOString(),
       valkeyCache: getRedisCacheHealth(),
       cacheStats: getServerCacheStats(),
+      perfTelemetry: getPerfTelemetrySnapshot(),
       queues: queueHealth,
       failedJobs,
       gateways,

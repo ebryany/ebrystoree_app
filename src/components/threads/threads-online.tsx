@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -214,28 +215,39 @@ export function ThreadsOnlineProvider({
     return () => window.clearTimeout(timer);
   }, [leases]);
 
-  const online =
-    active && leases.size
-      ? new Set(ids.filter((id) => leases.has(id) && (id !== userId || (sharing && !saving))))
-      : EMPTY;
+  const online = useMemo(() => {
+    if (!active || !leases.size) return EMPTY;
+    const nextIds = ids.filter(
+      (id) => leases.has(id) && (id !== userId || (sharing && !saving)),
+    );
+    return nextIds.length ? new Set(nextIds) : EMPTY;
+  }, [active, ids, leases, saving, sharing, userId]);
 
-  return (
-    <OnlineContext.Provider
-      value={{
-        observe,
-        online,
-        sharing,
-        preferenceError: preference.isError,
-        unavailable: preference.error?.code === "PGRST202" || preference.error?.code === "42883",
-        saveError,
-        saving,
-        save,
-        retry: () => void preference.refetch(),
-      }}
-    >
-      {children}
-    </OnlineContext.Provider>
+  const { refetch } = preference;
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+
+  const preferenceError = preference.isError;
+  const unavailable =
+    preference.error?.code === "PGRST202" || preference.error?.code === "42883";
+
+  const contextValue = useMemo<OnlineView>(
+    () => ({
+      observe,
+      online,
+      sharing,
+      preferenceError,
+      unavailable,
+      saveError,
+      saving,
+      save,
+      retry,
+    }),
+    [observe, online, preferenceError, retry, save, saveError, saving, sharing, unavailable],
   );
+
+  return <OnlineContext.Provider value={contextValue}>{children}</OnlineContext.Provider>;
 }
 
 export const threadsOnlineRing =

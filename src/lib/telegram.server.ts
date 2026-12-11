@@ -20,15 +20,23 @@ export async function sendTelegramMessage(text: string, chatId?: string): Promis
   const target = chatId ?? env("TELEGRAM_OWNER_CHAT_ID");
   if (!lovableKey || !connectionKey || !target) return { ok: false, error: "telegram not configured" };
 
-  const response = await fetch(`${GATEWAY}/sendMessage`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": connectionKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ chat_id: target, text, parse_mode: "HTML", disable_web_page_preview: true }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${GATEWAY}/sendMessage`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${lovableKey}`,
+        "X-Connection-Api-Key": connectionKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ chat_id: target, text, parse_mode: "HTML", disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "timeout";
+    console.error(`[telegram] timeout/network error: ${message}`);
+    return { ok: false, error: message };
+  }
 
   if (!response.ok) {
     const body = await response.text();

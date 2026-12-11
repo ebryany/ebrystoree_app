@@ -369,19 +369,19 @@ export function chatRoutes() {
     const downloadPaths = authorizedPaths.filter((p) => !CHAT_INLINE_RE.test(p));
     const urls: Record<string, string> = {};
 
-    if (inlinePaths.length > 0) {
-      const { data: signed } = await reader.storage.from(CHAT_BUCKET).createSignedUrls(inlinePaths, 3600);
-      for (const s of (signed ?? []) as Array<{ path: string; signedUrl: string }>) {
-        if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
-      }
+    const [inlineRes, downloadRes] = await Promise.all([
+      inlinePaths.length > 0
+        ? reader.storage.from(CHAT_BUCKET).createSignedUrls(inlinePaths, 3600)
+        : Promise.resolve({ data: null }),
+      downloadPaths.length > 0
+        ? reader.storage.from(CHAT_BUCKET).createSignedUrls(downloadPaths, 3600, { download: true })
+        : Promise.resolve({ data: null }),
+    ]);
+    for (const s of (inlineRes?.data ?? []) as Array<{ path: string; signedUrl: string }>) {
+      if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
     }
-    if (downloadPaths.length > 0) {
-      const { data: signedDocs } = await reader.storage
-        .from(CHAT_BUCKET)
-        .createSignedUrls(downloadPaths, 3600, { download: true });
-      for (const s of (signedDocs ?? []) as Array<{ path: string; signedUrl: string }>) {
-        if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
-      }
+    for (const s of (downloadRes?.data ?? []) as Array<{ path: string; signedUrl: string }>) {
+      if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
     }
 
     return ok(c, { urls });
@@ -403,31 +403,6 @@ export function chatRoutes() {
 
     if (inqErr || !inquiry) return fail(c, "NOT_FOUND", "NOT_FOUND", 404);
 
-    let storePresence: StorePresenceDTO = OFFLINE_PRESENCE;
-    if (inquiry.store_id) {
-      try {
-        const { data: presRow } = await sb
-          .from("store_presence")
-          .select("last_seen_at, online")
-          .eq("store_id", inquiry.store_id)
-          .maybeSingle();
-        storePresence = toStorePresence(presRow);
-      } catch {
-        storePresence = OFFLINE_PRESENCE;
-      }
-    }
-
-    let customerName = "Pelanggan";
-    if (inquiry.user_id) {
-      const reader = c.get("supabaseFactory").admin() ?? sb;
-      const { data: prof } = await reader
-        .from("profiles")
-        .select("full_name")
-        .eq("id", inquiry.user_id)
-        .maybeSingle();
-      if (prof?.full_name) customerName = String(prof.full_name);
-    }
-
     const reader = c.get("supabaseFactory").admin() ?? sb;
     let msgQuery = reader
       .from("product_inquiry_messages")
@@ -440,7 +415,35 @@ export function chatRoutes() {
 
     if (before) msgQuery = msgQuery.lt("created_at", before);
 
-    const { data: rawMessages, error: msgErr } = await msgQuery;
+    const [storePresence, customerName, msgResult] = await Promise.all([
+      inquiry.store_id
+        ? (async (): Promise<StorePresenceDTO> => {
+            try {
+              const { data: presRow } = await sb
+                .from("store_presence")
+                .select("last_seen_at, online")
+                .eq("store_id", inquiry.store_id)
+                .maybeSingle();
+              return toStorePresence(presRow);
+            } catch {
+              return OFFLINE_PRESENCE;
+            }
+          })()
+        : Promise.resolve(OFFLINE_PRESENCE),
+      inquiry.user_id
+        ? (async (): Promise<string> => {
+            const { data: prof } = await reader
+              .from("profiles")
+              .select("full_name")
+              .eq("id", inquiry.user_id)
+              .maybeSingle();
+            return prof?.full_name ? String(prof.full_name) : "Pelanggan";
+          })()
+        : Promise.resolve("Pelanggan"),
+      msgQuery,
+    ]);
+
+    const { data: rawMessages, error: msgErr } = msgResult;
     if (msgErr) return fail(c, "MESSAGES_LOAD_FAILED", msgErr.message, 500);
 
     const rows = (rawMessages ?? []) as any[];

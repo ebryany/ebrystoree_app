@@ -80,7 +80,10 @@ async function verifyStoryVideoMagicBytes(
       .from("social-stories")
       .createSignedUrl(storagePath, 30);
     if (error || !signed?.signedUrl) return false;
-    const res = await fetch(signed.signedUrl, { headers: { Range: "bytes=0-31" } });
+    const res = await fetch(signed.signedUrl, {
+      headers: { Range: "bytes=0-31" },
+      signal: AbortSignal.timeout(5_000),
+    });
     if (!res.ok && res.status !== 206) return false;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length < 12) return false;
@@ -986,35 +989,37 @@ export function storyRoutes() {
     const reactionsCount = Number(row?.reactions_count ?? 0);
 
     if (viewerReaction && String(story.author_id) !== userId) {
-      try {
-        const authors = await hydrateStoryAuthors(admin, [userId], null);
-        const actor = authors.get(userId);
-        await admin.from("notifications").upsert(
-          {
-            recipient_id: story.author_id,
-            type: "social.story_react",
-            title: `${actor?.displayName ?? "Anggota Teras"} bereaksi ${REACTION_EMOJI[viewerReaction]} ke Story Anda`,
-            message: story.caption
-              ? String(story.caption).slice(0, 100)
-              : "Ketuk untuk melihat Story Anda.",
-            related_type: "social_profile",
-            related_id: userId,
-            dedupe_key: `story_react:${parsedId.data}:${userId}`,
-            action_url: "/dashboard",
-            metadata: {
-              actor_id: userId,
-              actor_handle: actor?.handle ?? null,
-              actor_name: actor?.displayName ?? null,
-              actor_avatar: actor?.avatarUrl ?? null,
-              story_id: parsedId.data,
-              action: "like",
+      void (async () => {
+        try {
+          const authors = await hydrateStoryAuthors(admin, [userId], null);
+          const actor = authors.get(userId);
+          await admin.from("notifications").upsert(
+            {
+              recipient_id: story.author_id,
+              type: "social.story_react",
+              title: `${actor?.displayName ?? "Anggota Teras"} bereaksi ${REACTION_EMOJI[viewerReaction]} ke Story Anda`,
+              message: story.caption
+                ? String(story.caption).slice(0, 100)
+                : "Ketuk untuk melihat Story Anda.",
+              related_type: "social_profile",
+              related_id: userId,
+              dedupe_key: `story_react:${parsedId.data}:${userId}`,
+              action_url: "/dashboard",
+              metadata: {
+                actor_id: userId,
+                actor_handle: actor?.handle ?? null,
+                actor_name: actor?.displayName ?? null,
+                actor_avatar: actor?.avatarUrl ?? null,
+                story_id: parsedId.data,
+                action: "like",
+              },
             },
-          },
-          { onConflict: "recipient_id,dedupe_key" },
-        );
-      } catch {
-        /* non-blocking */
-      }
+            { onConflict: "recipient_id,dedupe_key" },
+          );
+        } catch {
+          /* non-blocking */
+        }
+      })();
     }
 
     return ok(c, { viewerReaction, reactionsCount });
@@ -1212,27 +1217,29 @@ export function storyRoutes() {
         .eq("id", parsedId.data);
 
       if (!routedToChat) {
-        try {
-          await admin.from("notifications").insert({
-            recipient_id: story.author_id,
-            type: "social.story_reply",
-            title: `${sender?.displayName ?? "Anggota Teras"} menanggapi Story Anda`,
-            message: parsed.data.body.slice(0, 160),
-            related_type: "social_profile",
-            related_id: userId,
-            action_url: "/dashboard",
-            metadata: {
-              actor_id: userId,
-              actor_handle: sender?.handle ?? null,
-              actor_name: sender?.displayName ?? null,
-              actor_avatar: sender?.avatarUrl ?? null,
-              story_id: parsedId.data,
-              action: "reply",
-            },
-          });
-        } catch {
-          /* non-blocking */
-        }
+        void (async () => {
+          try {
+            await admin.from("notifications").insert({
+              recipient_id: story.author_id,
+              type: "social.story_reply",
+              title: `${sender?.displayName ?? "Anggota Teras"} menanggapi Story Anda`,
+              message: parsed.data.body.slice(0, 160),
+              related_type: "social_profile",
+              related_id: userId,
+              action_url: "/dashboard",
+              metadata: {
+                actor_id: userId,
+                actor_handle: sender?.handle ?? null,
+                actor_name: sender?.displayName ?? null,
+                actor_avatar: sender?.avatarUrl ?? null,
+                story_id: parsedId.data,
+                action: "reply",
+              },
+            });
+          } catch {
+            /* non-blocking */
+          }
+        })();
       }
 
       return ok(c, {

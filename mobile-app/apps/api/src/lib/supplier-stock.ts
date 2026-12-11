@@ -121,8 +121,49 @@ export async function enrichProductCardsWithSupplierStock(
 
   if (candidateIndexes.length === 0) return cards;
 
-  // Batasi maksimal 32 evaluasi paralel (mencakup 1 halaman penuh katalog 30 item)
+  // Batasi maksimal 32 evaluasi (mencakup 1 halaman penuh katalog 30 item).
+  // Gunakan 1 batch RPC `lhie_products_stock_batch` untuk membasmi N+1 (hingga 64 RPC -> 1 RPC),
+  // dengan fallback mulus ke evaluasi per-item bila migrasi SQL belum diterapkan.
   const bounded = candidateIndexes.slice(0, 32);
+  const productIds = bounded.map((idx) => cards[idx]!.id);
+
+  try {
+    const batchRes = await anonSb.rpc("lhie_products_stock_batch", {
+      _product_ids: productIds,
+    });
+    if (!batchRes?.error && Array.isArray(batchRes?.data)) {
+      const byId = new Map<string, SupplierStockResolution>();
+      for (const row of batchRes.data as Array<{
+        product_id?: string;
+        available?: boolean;
+        stock_available?: number | null;
+      }>) {
+        if (!row?.product_id || typeof row.available !== "boolean") continue;
+        const stockNum =
+          row.available &&
+          typeof row.stock_available === "number" &&
+          Number.isFinite(row.stock_available)
+            ? Math.max(0, Math.floor(row.stock_available))
+            : null;
+        byId.set(String(row.product_id), {
+          supplierAvailable: row.available,
+          supplierStock: stockNum,
+        });
+      }
+      const next = [...cards];
+      for (const idx of bounded) {
+        const item = next[idx]!;
+        const res = byId.get(item.id);
+        if (res) {
+          next[idx] = applySupplierStockToCard(item, res);
+        }
+      }
+      return next;
+    }
+  } catch {
+    // Fallback ke evaluasi per-item di bawah
+  }
+
   const resolved = await Promise.all(
     bounded.map((idx) => {
       const item = cards[idx]!;

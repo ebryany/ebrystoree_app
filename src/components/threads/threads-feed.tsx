@@ -26,6 +26,7 @@ import {
   useRealtimeRefresh,
   type RealtimeConnectionStatus,
 } from "@/hooks/use-realtime-refresh";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useSession } from "@/hooks/use-session";
 import { getProductDetail } from "@/lib/orders.functions";
 import { getProductSlugById } from "@/lib/social.functions";
@@ -260,7 +261,8 @@ export function ThreadsFeedView() {
     staleTime: 60_000,
   });
 
-  const normalizedSearch = searchTerm.trim();
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
+  const normalizedSearch = debouncedSearchTerm.trim();
   const feedQueryKey = useMemo(
     () => ["threads-feed", tab, activeTag ?? "", normalizedSearch, authorFilter ?? ""],
     [tab, activeTag, normalizedSearch, authorFilter],
@@ -479,6 +481,9 @@ export function ThreadsFeedView() {
     return flat;
   }, [feedQ.data?.pages]);
 
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
   useEffect(() => {
     const ids = new Set<string>();
     for (const item of items) {
@@ -595,7 +600,7 @@ export function ThreadsFeedView() {
 
   const handleFollow = useCallback(
     async (targetUserId: string) => {
-      const matchedPost = items.find((it) => it.author.id === targetUserId);
+      const matchedPost = itemsRef.current.find((it) => it.author.id === targetUserId);
       const matchedSuggestion = (bootstrapQ.data?.suggestedCreators ?? []).find(
         (c) => c.id === targetUserId,
       );
@@ -645,7 +650,7 @@ export function ThreadsFeedView() {
         },
       });
     },
-    [bootstrapQ.data?.suggestedCreators, feedQueryKey, followFn, items, patchFeedItems, queryClient],
+    [bootstrapQ.data?.suggestedCreators, feedQueryKey, followFn, patchFeedItems, queryClient],
   );
 
   const handleDelete = useCallback(

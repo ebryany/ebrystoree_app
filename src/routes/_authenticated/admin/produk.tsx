@@ -15,6 +15,7 @@ import {
   useCan,
 } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -142,9 +143,12 @@ function AdminProduk() {
   const publish = useServerFn(setProductStatus);
   const remove = useServerFn(deleteProduct);
 
+  const debouncedSearch = useDebouncedValue(search, 300);
+
   const { data, isPending, error } = useQuery({
-    queryKey: ["admin-products", search, status, page],
-    queryFn: () => fetchItems({ data: { search, status, page, pageSize: PAGE_SIZE } }),
+    queryKey: ["admin-products", debouncedSearch, status, page],
+    queryFn: () =>
+      fetchItems({ data: { search: debouncedSearch, status, page, pageSize: PAGE_SIZE } }),
     enabled: canView,
   });
   const { data: categories } = useQuery({

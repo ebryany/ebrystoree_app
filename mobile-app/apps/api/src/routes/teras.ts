@@ -26,7 +26,7 @@ import {
   resolveUserBannerUrl,
 } from "../lib/avatars.js";
 import {
-  getHotCache,
+  getHotCacheAsync,
   invalidateHotCacheByPrefix,
   setHotCache,
   withSingleflight,
@@ -67,7 +67,10 @@ async function verifyReelMagicBytes(admin: any, relPath: string): Promise<boolea
       .from("social-reels")
       .createSignedUrl(relPath, 30);
     if (error || !signed?.signedUrl) return false;
-    const res = await fetch(signed.signedUrl, { headers: { Range: "bytes=0-31" } });
+    const res = await fetch(signed.signedUrl, {
+      headers: { Range: "bytes=0-31" },
+      signal: AbortSignal.timeout(5_000),
+    });
     if (!res.ok && res.status !== 206) return false;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length < 12) return false;
@@ -305,12 +308,12 @@ async function hydratePosts(
 
   const postIdsWithReplies = includeReplyPreviews
     ? Array.from(
-        new Set(
-          effective
-            .filter((p) => Number(p.replies_count ?? 0) > 0)
-            .map((p) => String(p.id)),
-        ),
-      )
+      new Set(
+        effective
+          .filter((p) => Number(p.replies_count ?? 0) > 0)
+          .map((p) => String(p.id)),
+      ),
+    )
     : [];
 
   const [authors, prodRes, svcRes, likesRes, bmRes, repostRes, followRes, replyPreviewsRes] =
@@ -318,59 +321,59 @@ async function hydratePosts(
       loadAuthorMaps(reader, authorIds),
       productIds.length > 0
         ? reader
-            .from("digital_products")
-            .select(
-              "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, available_stock, sold_count, stores(name, slug)",
-            )
-            .in("id", productIds)
-            .eq("status", "published")
-            .is("deleted_at", null)
+          .from("digital_products")
+          .select(
+            "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, available_stock, sold_count, stores(name, slug)",
+          )
+          .in("id", productIds)
+          .eq("status", "published")
+          .is("deleted_at", null)
         : Promise.resolve({ data: [] }),
       serviceIds.length > 0
         ? reader
-            .from("marketplace_services")
-            .select("id, name, price, agreement, media, stores(name, slug)")
-            .in("id", serviceIds)
-            .eq("status", "approved")
+          .from("marketplace_services")
+          .select("id, name, price, agreement, media, stores(name, slug)")
+          .in("id", serviceIds)
+          .eq("status", "approved")
         : Promise.resolve({ data: [] }),
       viewerId && postIds.length > 0
         ? sb
-            .from("social_post_likes")
-            .select("post_id")
-            .eq("user_id", viewerId)
-            .in("post_id", postIds)
+          .from("social_post_likes")
+          .select("post_id")
+          .eq("user_id", viewerId)
+          .in("post_id", postIds)
         : Promise.resolve({ data: [] }),
       viewerId && postIds.length > 0
         ? sb
-            .from("social_post_bookmarks")
-            .select("post_id")
-            .eq("user_id", viewerId)
-            .in("post_id", postIds)
+          .from("social_post_bookmarks")
+          .select("post_id")
+          .eq("user_id", viewerId)
+          .in("post_id", postIds)
         : Promise.resolve({ data: [] }),
       viewerId && postIds.length > 0
         ? reader
-            .from("social_posts")
-            .select("repost_of_id")
-            .eq("author_id", viewerId)
-            .eq("is_repost_only", true)
-            .is("deleted_at", null)
-            .in("repost_of_id", postIds)
+          .from("social_posts")
+          .select("repost_of_id")
+          .eq("author_id", viewerId)
+          .eq("is_repost_only", true)
+          .is("deleted_at", null)
+          .in("repost_of_id", postIds)
         : Promise.resolve({ data: [] }),
       viewerId && authorIds.length > 0
         ? sb
-            .from("social_follows")
-            .select("following_id")
-            .eq("follower_id", viewerId)
-            .in("following_id", authorIds)
+          .from("social_follows")
+          .select("following_id")
+          .eq("follower_id", viewerId)
+          .in("following_id", authorIds)
         : Promise.resolve({ data: [] }),
       postIdsWithReplies.length > 0
         ? reader
-            .from("social_posts")
-            .select("parent_id, author_id")
-            .in("parent_id", postIdsWithReplies)
-            .is("deleted_at", null)
-            .order("created_at", { ascending: false })
-            .limit(40)
+          .from("social_posts")
+          .select("parent_id, author_id")
+          .in("parent_id", postIdsWithReplies)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .limit(40)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -546,14 +549,16 @@ export function terasRoutes() {
         ? `teras:feed:${tab}:${limit}`
         : null;
     if (guestCacheKey) {
-      const cached = getHotCache<{ items: TerasPostDTO[]; nextCursor: string | null }>(
+      const cached = await getHotCacheAsync<{ items: TerasPostDTO[]; nextCursor: string | null }>(
         guestCacheKey,
+        15_000,
       );
       if (cached) {
         c.header("X-Cache", "HIT");
+        c.header("X-Cache-Layer", cached.layer);
         c.header("Vary", "Authorization");
         c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
-        return ok(c, cached.items, { nextCursor: cached.nextCursor });
+        return ok(c, cached.value.items, { nextCursor: cached.value.nextCursor });
       }
     }
 
@@ -636,11 +641,12 @@ export function terasRoutes() {
     const viewerId = c.get("userId") as string | undefined;
     const guestNotesKey = !viewerId ? "teras:notes:guest" : null;
     if (guestNotesKey) {
-      const cached = getHotCache<TerasNoteDTO[]>(guestNotesKey);
+      const cached = await getHotCacheAsync<TerasNoteDTO[]>(guestNotesKey, 15_000);
       if (cached) {
         c.header("X-Cache", "HIT");
+        c.header("X-Cache-Layer", cached.layer);
         c.header("Vary", "Authorization");
-        return ok(c, cached);
+        return ok(c, cached.value);
       }
     }
     const nowIso = new Date().toISOString();
@@ -710,10 +716,10 @@ export function terasRoutes() {
       loadAuthorMaps(reader, ownerIds),
       viewerId
         ? sb
-            .from("social_follows")
-            .select("following_id")
-            .eq("follower_id", viewerId)
-            .in("following_id", ownerIds)
+          .from("social_follows")
+          .select("following_id")
+          .eq("follower_id", viewerId)
+          .in("following_id", ownerIds)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -804,11 +810,11 @@ export function terasRoutes() {
         .eq("follower_id", targetUserId),
       viewerId && !isMe
         ? sb
-            .from("social_follows")
-            .select("following_id")
-            .eq("follower_id", viewerId)
-            .eq("following_id", targetUserId)
-            .maybeSingle()
+          .from("social_follows")
+          .select("following_id")
+          .eq("follower_id", viewerId)
+          .eq("following_id", targetUserId)
+          .maybeSingle()
         : Promise.resolve({ data: null }),
       reader
         .from("social_posts")
@@ -836,11 +842,11 @@ export function terasRoutes() {
         .limit(20),
       isMe && viewerId
         ? sb
-            .from("social_post_bookmarks")
-            .select("post_id")
-            .eq("user_id", viewerId)
-            .order("created_at", { ascending: false })
-            .limit(20)
+          .from("social_post_bookmarks")
+          .select("post_id")
+          .eq("user_id", viewerId)
+          .order("created_at", { ascending: false })
+          .limit(20)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -848,31 +854,31 @@ export function terasRoutes() {
     const [bmPostsRes, storeProductsRes, storeServicesRes] = await Promise.all([
       bmIds.length > 0
         ? reader
-            .from("social_posts")
-            .select(POST_SELECT)
-            .in("id", bmIds)
-            .is("deleted_at", null)
+          .from("social_posts")
+          .select(POST_SELECT)
+          .in("id", bmIds)
+          .is("deleted_at", null)
         : Promise.resolve({ data: [] }),
       storeRes.data?.id
         ? reader
-            .from("digital_products")
-            .select(
-              "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, available_stock, sold_count, stores(name, slug)",
-            )
-            .eq("store_id", storeRes.data.id)
-            .eq("status", "published")
-            .eq("moderation_status", "approved")
-            .is("deleted_at", null)
-            .order("created_at", { ascending: false })
-            .limit(12)
+          .from("digital_products")
+          .select(
+            "id, slug, name, price, discount_price, thumbnail_url, delivery_mode, available_stock, sold_count, stores(name, slug)",
+          )
+          .eq("store_id", storeRes.data.id)
+          .eq("status", "published")
+          .eq("moderation_status", "approved")
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .limit(12)
         : Promise.resolve({ data: [] }),
       storeRes.data?.id
         ? reader
-            .from("marketplace_services")
-            .select("id, name, price, agreement, media, stores(name, slug)")
-            .eq("store_id", storeRes.data.id)
-            .eq("status", "approved")
-            .limit(8)
+          .from("marketplace_services")
+          .select("id, name, price, agreement, media, stores(name, slug)")
+          .eq("store_id", storeRes.data.id)
+          .eq("status", "approved")
+          .limit(8)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -949,9 +955,9 @@ export function terasRoutes() {
         userId: targetUserId,
         displayName: String(
           socRes.data?.display_name ||
-            profRes.data?.full_name ||
-            storeRes.data?.name ||
-            "Pengguna Ebrystore",
+          profRes.data?.full_name ||
+          storeRes.data?.name ||
+          "Pengguna Ebrystore",
         ),
         handle: (socRes.data?.handle as string | null) ?? (storeRes.data?.slug as string | null) ?? null,
         avatarUrl: resolvedProfileAvatar,

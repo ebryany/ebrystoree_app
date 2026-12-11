@@ -47,11 +47,17 @@ export async function fetchGoogleAccessToken(cfg: FcmServiceAccount): Promise<st
     grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
     assertion,
   });
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: body.toString(),
-  });
+  let res: Response;
+  try {
+    res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return null;
+  }
   if (!res.ok) return null;
   const data = (await res.json()) as { access_token?: string; expires_in?: number };
   if (!data.access_token) return null;
@@ -180,14 +186,24 @@ export async function sendFcmNotification(
   accessToken: string,
   payload: FcmPayloadInput,
 ): Promise<{ ok: true; messageId: string } | { ok: false; invalidToken: boolean; error: string }> {
-  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${cfg.projectId}/messages:send`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(buildFcmMessageBody(payload)),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`https://fcm.googleapis.com/v1/projects/${cfg.projectId}/messages:send`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(buildFcmMessageBody(payload)),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      invalidToken: false,
+      error: err instanceof Error ? err.name : "FETCH_TIMEOUT",
+    };
+  }
 
   const text = await res.text();
   if (res.ok) {

@@ -40,7 +40,7 @@ import { Input } from "@/components/ui/input";
 import { priceDetails } from "@/lib/format";
 import { getPublicStore } from "@/lib/seller.functions";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
-import { cn } from "@/lib/utils";
+import { cn, optimizedMediaSrcSet, optimizedMediaUrl } from "@/lib/utils";
 
 export const Route = createFileRoute("/toko/$slug")({
   head: ({ loaderData, match, matches }) => {
@@ -308,12 +308,33 @@ function Storefront() {
               aria-hidden="true"
             >
               {view.bannerUrl ? (
-                <img
-                  src={view.bannerUrl}
-                  alt=""
-                  className="size-full object-cover"
-                  style={{ objectPosition: `50% ${view.bannerPosition}%` }}
-                />
+                <picture>
+                  {optimizedMediaSrcSet(view.bannerUrl, [640, 800, 1200], "avif") ? (
+                    <source
+                      type="image/avif"
+                      srcSet={optimizedMediaSrcSet(view.bannerUrl, [640, 800, 1200], "avif")}
+                      sizes="(max-width: 640px) 100vw, 1152px"
+                    />
+                  ) : null}
+                  {optimizedMediaSrcSet(view.bannerUrl, [640, 800, 1200], "webp") ? (
+                    <source
+                      type="image/webp"
+                      srcSet={optimizedMediaSrcSet(view.bannerUrl, [640, 800, 1200], "webp")}
+                      sizes="(max-width: 640px) 100vw, 1152px"
+                    />
+                  ) : null}
+                  <img
+                    src={optimizedMediaUrl(view.bannerUrl, 1200)}
+                    alt=""
+                    width={1200}
+                    height={240}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="size-full object-cover"
+                    style={{ objectPosition: `50% ${view.bannerPosition}%` }}
+                  />
+                </picture>
               ) : (
                 <div className="ebry-saas-hero-wash size-full bg-surface" />
               )}
@@ -323,7 +344,15 @@ function Storefront() {
               <span className="relative -mt-10 w-fit sm:-mt-12">
                 <span className="grid size-20 place-items-center overflow-hidden rounded-full border-4 border-background bg-surface-selected font-display text-3xl font-bold text-primary sm:size-24">
                   {view.logoUrl ? (
-                    <img src={view.logoUrl} alt="" className="size-full object-cover" />
+                    <img
+                      src={optimizedMediaUrl(view.logoUrl, 240)}
+                      alt=""
+                      width={96}
+                      height={96}
+                      loading="eager"
+                      decoding="async"
+                      className="size-full object-cover"
+                    />
                   ) : (
                     <span aria-hidden="true">{initial}</span>
                   )}

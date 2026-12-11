@@ -84,6 +84,7 @@ import { Route as AuthenticatedSellerPengaturanRouteImport } from './routes/_aut
 import { Route as AuthenticatedSellerPerformaRouteImport } from './routes/_authenticated/seller.performa'
 import { Route as AuthenticatedSellerPesananRouteImport } from './routes/_authenticated/seller.pesanan'
 import { Route as AuthenticatedSellerProdukRouteImport } from './routes/_authenticated/seller.produk'
+import { Route as ApiAiStreamRouteImport } from './routes/api/ai/stream'
 import { Route as AsAiIndexRouteImport } from './routes/as/ai/index'
 import { Route as AsAiAgentsRouteImport } from './routes/as/ai/agents'
 import { Route as AsAiApprovalsRouteImport } from './routes/as/ai/approvals'
@@ -157,6 +158,7 @@ import { Route as AuthenticatedSellerProdukBaruRouteImport } from './routes/_aut
 import { Route as AuthenticatedSellerProdukResellerRouteImport } from './routes/_authenticated/seller.produk.reseller'
 import { Route as ApiMobileV1SplatRouteImport } from './routes/api/mobile/v1/$'
 import { Route as ApiPublicAnalyticsTrackRouteImport } from './routes/api/public/analytics/track'
+import { Route as ApiPublicAnalyticsVitalsRouteImport } from './routes/api/public/analytics/vitals'
 import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/public/catalog-image.$'
 import { Route as ApiPublicJobsDigiflazzReconcileRouteImport } from './routes/api/public/jobs/digiflazz-reconcile'
 import { Route as ApiPublicJobsDigitalpediaReconcileRouteImport } from './routes/api/public/jobs/digitalpedia-reconcile'
@@ -634,6 +636,11 @@ const AuthenticatedSellerProdukRoute =
     path: '/produk',
     getParentRoute: () => AuthenticatedSellerRoute,
   } as any)
+const ApiAiStreamRoute = ApiAiStreamRouteImport.update({
+  id: '/api/ai/stream',
+  path: '/api/ai/stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AsAiIndexRoute = AsAiIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1042,6 +1049,12 @@ const ApiPublicAnalyticsTrackRoute = ApiPublicAnalyticsTrackRouteImport.update({
   path: '/api/public/analytics/track',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAnalyticsVitalsRoute =
+  ApiPublicAnalyticsVitalsRouteImport.update({
+    id: '/api/public/analytics/vitals',
+    path: '/api/public/analytics/vitals',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCatalogImageSplatRoute =
   ApiPublicCatalogImageSplatRouteImport.update({
     id: '/api/public/catalog-image/$',
@@ -1500,6 +1513,7 @@ export interface FileRoutesByFullPath {
   '/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
+  '/api/ai/stream': typeof ApiAiStreamRoute
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
@@ -1561,6 +1575,7 @@ export interface FileRoutesByFullPath {
   '/seller/produk/reseller': typeof AuthenticatedSellerProdukResellerRoute
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
+  '/api/public/analytics/vitals': typeof ApiPublicAnalyticsVitalsRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -1706,6 +1721,7 @@ export interface FileRoutesByTo {
   '/seller/pengaturan': typeof AuthenticatedSellerPengaturanRoute
   '/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
+  '/api/ai/stream': typeof ApiAiStreamRoute
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
@@ -1767,6 +1783,7 @@ export interface FileRoutesByTo {
   '/seller/produk/reseller': typeof AuthenticatedSellerProdukResellerRoute
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
+  '/api/public/analytics/vitals': typeof ApiPublicAnalyticsVitalsRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -1926,6 +1943,7 @@ export interface FileRoutesById {
   '/_authenticated/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/_authenticated/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/_authenticated/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
+  '/api/ai/stream': typeof ApiAiStreamRoute
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
@@ -1987,6 +2005,7 @@ export interface FileRoutesById {
   '/_authenticated/seller/produk/reseller': typeof AuthenticatedSellerProdukResellerRoute
   '/api/mobile/v1/$': typeof ApiMobileV1SplatRoute
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
+  '/api/public/analytics/vitals': typeof ApiPublicAnalyticsVitalsRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -2146,6 +2165,7 @@ export interface FileRouteTypes {
     | '/seller/performa'
     | '/seller/pesanan'
     | '/seller/produk'
+    | '/api/ai/stream'
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
@@ -2207,6 +2227,7 @@ export interface FileRouteTypes {
     | '/seller/produk/reseller'
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
+    | '/api/public/analytics/vitals'
     | '/api/public/catalog-image/$'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
@@ -2352,6 +2373,7 @@ export interface FileRouteTypes {
     | '/seller/pengaturan'
     | '/seller/performa'
     | '/seller/pesanan'
+    | '/api/ai/stream'
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
@@ -2413,6 +2435,7 @@ export interface FileRouteTypes {
     | '/seller/produk/reseller'
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
+    | '/api/public/analytics/vitals'
     | '/api/public/catalog-image/$'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
@@ -2571,6 +2594,7 @@ export interface FileRouteTypes {
     | '/_authenticated/seller/performa'
     | '/_authenticated/seller/pesanan'
     | '/_authenticated/seller/produk'
+    | '/api/ai/stream'
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
@@ -2632,6 +2656,7 @@ export interface FileRouteTypes {
     | '/_authenticated/seller/produk/reseller'
     | '/api/mobile/v1/$'
     | '/api/public/analytics/track'
+    | '/api/public/analytics/vitals'
     | '/api/public/catalog-image/$'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
@@ -2753,8 +2778,10 @@ export interface RootRouteChildren {
   SeeAsSocialadminRouteRoute: typeof SeeAsSocialadminRouteRouteWithChildren
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiMobileV1SplatRoute: typeof ApiMobileV1SplatRoute
   ApiPublicAnalyticsTrackRoute: typeof ApiPublicAnalyticsTrackRoute
+  ApiPublicAnalyticsVitalsRoute: typeof ApiPublicAnalyticsVitalsRoute
   ApiPublicCatalogImageSplatRoute: typeof ApiPublicCatalogImageSplatRoute
   ApiPublicJobsDigiflazzReconcileRoute: typeof ApiPublicJobsDigiflazzReconcileRoute
   ApiPublicJobsDigitalpediaReconcileRoute: typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -3309,6 +3336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSellerProdukRouteImport
       parentRoute: typeof AuthenticatedSellerRoute
     }
+    '/api/ai/stream': {
+      id: '/api/ai/stream'
+      path: '/api/ai/stream'
+      fullPath: '/api/ai/stream'
+      preLoaderRoute: typeof ApiAiStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/as/ai/': {
       id: '/as/ai/'
       path: '/'
@@ -3818,6 +3852,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/analytics/track'
       fullPath: '/api/public/analytics/track'
       preLoaderRoute: typeof ApiPublicAnalyticsTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/analytics/vitals': {
+      id: '/api/public/analytics/vitals'
+      path: '/api/public/analytics/vitals'
+      fullPath: '/api/public/analytics/vitals'
+      preLoaderRoute: typeof ApiPublicAnalyticsVitalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/catalog-image/$': {
@@ -4816,8 +4857,10 @@ const rootRouteChildren: RootRouteChildren = {
   SeeAsSocialadminRouteRoute: SeeAsSocialadminRouteRouteWithChildren,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiAiStreamRoute: ApiAiStreamRoute,
   ApiMobileV1SplatRoute: ApiMobileV1SplatRoute,
   ApiPublicAnalyticsTrackRoute: ApiPublicAnalyticsTrackRoute,
+  ApiPublicAnalyticsVitalsRoute: ApiPublicAnalyticsVitalsRoute,
   ApiPublicCatalogImageSplatRoute: ApiPublicCatalogImageSplatRoute,
   ApiPublicJobsDigiflazzReconcileRoute: ApiPublicJobsDigiflazzReconcileRoute,
   ApiPublicJobsDigitalpediaReconcileRoute:

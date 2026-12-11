@@ -531,6 +531,7 @@ export const getMyOrder = createServerFn({ method: "GET" })
       account,
       instruction,
       methods,
+      ppobJobRow,
     ] = await Promise.all([
       sb
         .from("order_items")
@@ -568,43 +569,49 @@ export const getMyOrder = createServerFn({ method: "GET" })
       // Satu sumber kebenaran: helper yang sama dipakai checkout dan admin,
       // sehingga saklar metode pembayaran di pengaturan benar-benar berlaku.
       helpers.loadPaymentMethods(),
+      order.order_type === "digital_product"
+        ? (async () => {
+            try {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { data: jobRow } = await (supabaseAdmin as any).rpc(
+                "digiflazz_get_buyer_order_job",
+                {
+                  _order_id: order.id,
+                  _user_id: (context as Ctx).userId,
+                },
+              );
+              return jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string"
+                ? jobRow
+                : null;
+            } catch {
+              return null;
+            }
+          })()
+        : Promise.resolve(null),
     ]);
 
     let ppobJob: BuyerPpobJob | null = null;
-    if (order.order_type === "digital_product") {
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: jobRow } = await (supabaseAdmin as any).rpc(
-          "digiflazz_get_buyer_order_job",
-          {
-            _order_id: order.id,
-            _user_id: (context as Ctx).userId,
-          },
-        );
-        if (jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string") {
-          ppobJob = {
-            ref_id: String(jobRow.ref_id),
-            buyer_sku_code: String(jobRow.buyer_sku_code ?? ""),
-            customer_no: String(jobRow.customer_no ?? ""),
-            display_name: String(jobRow.display_name ?? ""),
-            brand: String(jobRow.brand ?? ""),
-            category: String(jobRow.category ?? ""),
-            customer_label: typeof jobRow.customer_label === "string" ? jobRow.customer_label : null,
-            state: jobRow.state,
-            provider_status:
-              typeof jobRow.provider_status === "string" ? jobRow.provider_status : null,
-            provider_rc: typeof jobRow.provider_rc === "string" ? jobRow.provider_rc : null,
-            provider_message:
-              typeof jobRow.provider_message === "string" ? jobRow.provider_message : null,
-            provider_sn: typeof jobRow.provider_sn === "string" ? jobRow.provider_sn : null,
-            dispatched_at: typeof jobRow.dispatched_at === "string" ? jobRow.dispatched_at : null,
-            completed_at: typeof jobRow.completed_at === "string" ? jobRow.completed_at : null,
-            updated_at: String(jobRow.updated_at ?? ""),
-          };
-        }
-      } catch {
-        ppobJob = null;
-      }
+    if (ppobJobRow) {
+      const jobRow = ppobJobRow;
+      ppobJob = {
+        ref_id: String(jobRow.ref_id),
+        buyer_sku_code: String(jobRow.buyer_sku_code ?? ""),
+        customer_no: String(jobRow.customer_no ?? ""),
+        display_name: String(jobRow.display_name ?? ""),
+        brand: String(jobRow.brand ?? ""),
+        category: String(jobRow.category ?? ""),
+        customer_label: typeof jobRow.customer_label === "string" ? jobRow.customer_label : null,
+        state: jobRow.state,
+        provider_status:
+          typeof jobRow.provider_status === "string" ? jobRow.provider_status : null,
+        provider_rc: typeof jobRow.provider_rc === "string" ? jobRow.provider_rc : null,
+        provider_message:
+          typeof jobRow.provider_message === "string" ? jobRow.provider_message : null,
+        provider_sn: typeof jobRow.provider_sn === "string" ? jobRow.provider_sn : null,
+        dispatched_at: typeof jobRow.dispatched_at === "string" ? jobRow.dispatched_at : null,
+        completed_at: typeof jobRow.completed_at === "string" ? jobRow.completed_at : null,
+        updated_at: String(jobRow.updated_at ?? ""),
+      };
     }
 
     return {

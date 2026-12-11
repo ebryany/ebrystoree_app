@@ -154,8 +154,11 @@ export const startQrisPayment = createServerFn({ method: "POST" })
     }
 
     if (payment.provider && payment.provider !== "sumopod") {
-      const { cancelActiveGatewayQrForPayment } = await import("./payment-reconciliation.server");
-      await cancelActiveGatewayQrForPayment(payment, "switched to sumopod");
+      void import("./payment-reconciliation.server")
+        .then(({ cancelActiveGatewayQrForPayment }) =>
+          cancelActiveGatewayQrForPayment(payment, "switched to sumopod"),
+        )
+        .catch(() => {});
     }
 
     return { ok: true as const, qris, payUrl: qris.payUrl };

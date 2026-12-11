@@ -396,54 +396,47 @@ export const getPublicStore = createServerFn({ method: "GET" })
     }
     if (!store) return empty;
 
-    // Kepemilikan dihitung di server, bukan dengan mengirim owner_id ke klien:
-    // halaman toko publik tidak boleh membawa id pemilik sama sekali. Pemanggil
-    // anonim tidak punya sesi, jadi hasilnya false tanpa perlu query tambahan.
-    let isOwner = false;
-    try {
-      const { getRequest } = await import("@tanstack/react-start/server");
-      const request = getRequest();
-      const authHeader = request?.headers?.get("authorization") ?? "";
-      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-      if (token) {
+    // Kepemilikan dihitung di server (tanpa pernah mengirim owner_id ke klien),
+    // dijalankan PARALEL bersama produk, jasa, rating, sold_count, dan presence
+    // sehingga menghemat 2 ronde waterfall penuh.
+    const resolveIsOwner = async (): Promise<boolean> => {
+      try {
+        const { getRequest } = await import("@tanstack/react-start/server");
+        const request = getRequest();
+        const authHeader = request?.headers?.get("authorization") ?? "";
+        const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+        if (!token) return false;
         const { createClient } = await import("@supabase/supabase-js");
         const url = process.env["SUPABASE_URL"];
         const anonKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
-        if (url && anonKey) {
-          const asUser = createClient(url, anonKey, {
-            global: { headers: { Authorization: `Bearer ${token}` } },
-            auth: { persistSession: false, autoRefreshToken: false },
-          });
-          const {
-            data: { user },
-          } = await asUser.auth.getUser();
-          if (!user) {
-            isOwner = false;
-          } else {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { data: ownedStore } = await (supabaseAdmin as any)
-              .from("stores")
-              .select("owner_id")
-              .eq("slug", data.slug)
-              .eq("status", "active")
-              .maybeSingle();
-            isOwner = ownedStore?.owner_id === user.id;
-          }
-        }
+        if (!url || !anonKey) return false;
+        const asUser = createClient(url, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const {
+          data: { user },
+        } = await asUser.auth.getUser();
+        if (!user) return false;
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: ownedStore } = await (supabaseAdmin as any)
+          .from("stores")
+          .select("owner_id")
+          .eq("id", store.id)
+          .maybeSingle();
+        return ownedStore?.owner_id === user.id;
+      } catch {
+        return false;
       }
-    } catch {
-      // Kepemilikan bersifat opsional (hanya untuk tombol Edit toko).
-      // Kegagalan di sini tidak boleh menggagalkan halaman toko.
-      isOwner = false;
-    }
+    };
 
-    // Produk, jasa, rating, dan jumlah terjual diambil paralel; masing-masing
-    // gagal secara terpisah supaya satu error tidak mengosongkan seluruh halaman.
-    // Toko resmi juga menaungi produk platform (store_id NULL).
     const ownerFilter = store.is_platform
       ? `store_id.eq.${store.id},store_id.is.null`
       : `store_id.eq.${store.id}`;
-    const [productsResult, ratingResult, soldResult] = await Promise.all([
+
+    // Jalankan cek isOwner paralel dengan produk, rating, dan sold_count agar menghemat 1 ronde penuh
+    // sambil mempertahankan short-circuit saat query produk gagal.
+    const [productsResult, ratingResult, soldResult, isOwner] = await Promise.all([
       supabase
         .from("digital_products")
         .select(
@@ -464,18 +457,21 @@ export const getPublicStore = createServerFn({ method: "GET" })
         .eq("status", "published")
         .eq("moderation_status", "approved")
         .is("deleted_at", null),
-    ]);
-
-    const { readPublicStoreServices } = await import("./marketplace-service-catalog.server");
-    const { readStorePresence } = await import("./store-presence");
-    const [servicesResult, presence] = await Promise.all([
-      readPublicStoreServices(store.id),
-      readStorePresence(supabase, store.id),
+      resolveIsOwner(),
     ]);
 
     if (productsResult.error) {
       return { ...empty, store, error: "Produk toko tidak dapat dimuat." as const };
     }
+
+    const [{ readPublicStoreServices }, { readStorePresence }] = await Promise.all([
+      import("./marketplace-service-catalog.server"),
+      import("./store-presence"),
+    ]);
+    const [servicesResult, presence] = await Promise.all([
+      readPublicStoreServices(store.id),
+      readStorePresence(supabase, store.id),
+    ]);
 
     const products = productsResult.data ?? [];
     const hasMoreProducts = products.length > 48;

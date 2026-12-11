@@ -16,6 +16,7 @@ import {
   useCan,
 } from "@/components/admin/admin-ui";
 import { StoreChip, StatusBadge, formatDateTime } from "@/components/admin/tx-ui";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,11 +110,15 @@ function AdminOrders() {
     setPage(1);
   }, [routeSearch.q]);
 
+  const debouncedSearch = useDebouncedValue(search, 300);
+
   const fetchOrders = useServerFn(listOrders);
   const { data, isPending, error } = useQuery({
-    queryKey: ["admin-orders", search, status, type, paymentStatus, from, to, sort, page],
+    queryKey: ["admin-orders", debouncedSearch, status, type, paymentStatus, from, to, sort, page],
     queryFn: () =>
-      fetchOrders({ data: { search, status, type, paymentStatus, from, to, sort, page } }),
+      fetchOrders({
+        data: { search: debouncedSearch, status, type, paymentStatus, from, to, sort, page },
+      }),
     enabled: canView,
   });
 

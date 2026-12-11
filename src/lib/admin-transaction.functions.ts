@@ -107,23 +107,25 @@ export const listOrders = createServerFn({ method: "GET" })
       if (error) return { items: [], total: 0, error: "Data order tidak dapat dimuat." };
 
       const ids = Array.from(new Set((rows ?? []).map((r: any) => r.user_id)));
-      const { data: profiles } = ids.length
-        ? await adminSb.from("profiles").select("id, full_name, email").in("id", ids)
-        : { data: [] as any[] };
-      const map = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-
       const orderIds = (rows ?? []).map((r: any) => r.id);
-      const { data: pays } = orderIds.length
-        ? await adminSb
-            .from("payments")
-            .select("order_id, status, method, provider, created_at")
-            .in("order_id", orderIds)
-            .order("created_at", { ascending: false })
-        : { data: [] as any[] };
+
+      const [{ data: profiles }, { data: pays }, stores] = await Promise.all([
+        ids.length
+          ? adminSb.from("profiles").select("id, full_name, email").in("id", ids)
+          : Promise.resolve({ data: [] as any[] }),
+        orderIds.length
+          ? adminSb
+              .from("payments")
+              .select("order_id, status, method, provider, created_at")
+              .in("order_id", orderIds)
+              .order("created_at", { ascending: false })
+          : Promise.resolve({ data: [] as any[] }),
+        storeNameMap(sb, orderIds),
+      ]);
+
+      const map = new Map((profiles ?? []).map((p: any) => [p.id, p]));
       const payMap = new Map<string, any>();
       for (const p of pays ?? []) if (!payMap.has(p.order_id)) payMap.set(p.order_id, p);
-
-      const stores = await storeNameMap(sb, orderIds);
 
       return {
         items: (rows ?? []).map((r: any) => {

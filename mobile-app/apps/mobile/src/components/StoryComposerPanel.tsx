@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -132,11 +132,19 @@ export function StoryComposerPanel({
   const [voucherCode, setVoucherCode] = useState("");
 
   const [publishing, setPublishing] = useState(false);
+  const [debouncedCatalogQ, setDebouncedCatalogQ] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedCatalogQ(catalogQ.trim()), 300);
+    return () => clearTimeout(t);
+  }, [catalogQ]);
 
   const productsQuery = useQuery({
-    queryKey: ["story-picker-products", catalogQ.trim()],
+    queryKey: ["story-picker-products", debouncedCatalogQ],
     queryFn: async () => {
-      const qs = catalogQ.trim() ? `?q=${encodeURIComponent(catalogQ.trim())}&limit=16` : "?limit=16";
+      const qs = debouncedCatalogQ
+        ? `?q=${encodeURIComponent(debouncedCatalogQ)}&limit=16`
+        : "?limit=16";
       return (await apiRequest<ProductCardDTO[]>(`/v1/catalog/products${qs}`, { auth: false })).data;
     },
     enabled: drawer === "commerce" && catalogKind === "product",
@@ -144,9 +152,9 @@ export function StoryComposerPanel({
   });
 
   const servicesQuery = useQuery({
-    queryKey: ["story-picker-services", catalogQ.trim()],
+    queryKey: ["story-picker-services", debouncedCatalogQ],
     queryFn: async () => {
-      const qs = catalogQ.trim() ? `?q=${encodeURIComponent(catalogQ.trim())}` : "";
+      const qs = debouncedCatalogQ ? `?q=${encodeURIComponent(debouncedCatalogQ)}` : "";
       return (await apiRequest<ServiceCardDTO[]>(`/v1/catalog/services${qs}`, { auth: false })).data;
     },
     enabled: drawer === "commerce" && catalogKind === "service",

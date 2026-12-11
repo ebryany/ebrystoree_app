@@ -67,6 +67,7 @@ import {
   type AiChatMessageItem,
   type AiChatSessionItem,
 } from "@/lib/ai-system.functions";
+import { consumeAiStream } from "@/lib/ai-stream-client";
 import { getPublicWebsiteHref } from "@/lib/portal-domains";
 import { cn } from "@/lib/utils";
 
@@ -152,6 +153,7 @@ function AiChatWorkspacePage() {
   const [useRag, setUseRag] = useState(true);
   const [composerText, setComposerText] = useState("");
   const [optimisticUserMsg, setOptimisticUserMsg] = useState<AiChatMessageItem | null>(null);
+  const [streamingAssistantText, setStreamingAssistantText] = useState("");
   const [lastTurnError, setLastTurnError] = useState<{ message: string; prompt: string } | null>(null);
   const [lastTurnStats, setLastTurnStats] = useState<{
     modelUsed: string;
@@ -196,7 +198,7 @@ function AiChatWorkspacePage() {
   });
 
   const sendMut = useMutation({
-    mutationFn: (payload: {
+    mutationFn: async (payload: {
       sessionId: string | null;
       agentKey: ChatAgentKey;
       message: string;
@@ -204,9 +206,31 @@ function AiChatWorkspacePage() {
       modelOverride: string | null;
       idempotencyKey: string;
       clientMessageId: string;
-    }) => sendMessageFn({ data: payload }),
+    }) => {
+      setStreamingAssistantText("");
+      try {
+        return await consumeAiStream<Awaited<ReturnType<typeof sendMessageFn>>>({
+          payload: { mode: "chat", ...payload },
+          onMeta: (meta) => {
+            if (typeof meta.sessionId === "string" && meta.sessionId) {
+              setActiveSessionId(meta.sessionId);
+            }
+          },
+          onDelta: (chunk) => {
+            setStreamingAssistantText((prev) => prev + chunk);
+          },
+        });
+      } catch (err) {
+        setStreamingAssistantText("");
+        if (err instanceof Error && err.message && !err.message.includes("HTTP 404")) {
+          return { ok: false as const, error: err.message };
+        }
+        return sendMessageFn({ data: payload });
+      }
+    },
     onSuccess: (res, vars) => {
       setOptimisticUserMsg(null);
+      setStreamingAssistantText("");
       if (!res.ok) {
         if ("sessionId" in res && res.sessionId) {
           setActiveSessionId(res.sessionId);
@@ -236,6 +260,7 @@ function AiChatWorkspacePage() {
     },
     onError: (_err, vars) => {
       setOptimisticUserMsg(null);
+      setStreamingAssistantText("");
       const msg = "Koneksi ke server AI terputus. Coba kirim ulang pesan Anda.";
       setLastTurnError({ message: msg, prompt: vars.message });
       setLiveStatus(msg);
@@ -318,10 +343,10 @@ function AiChatWorkspacePage() {
     const container = scrollContainerRef.current;
     if (!container) return;
     const nearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 180;
-    if (nearBottom || optimisticUserMsg) {
+    if (nearBottom || optimisticUserMsg || streamingAssistantText) {
       threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [renderedMessages.length, optimisticUserMsg]);
+  }, [renderedMessages.length, optimisticUserMsg, streamingAssistantText]);
 
   function handleThreadScroll() {
     const container = scrollContainerRef.current;
@@ -999,17 +1024,37 @@ function AiChatWorkspacePage() {
                   );
                 })}
 
-                {/* Thinking Indicator */}
+                {/* Live Token Streaming / Thinking Indicator */}
                 {sendMut.isPending ? (
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  streamingAssistantText ? (
+                    <article className="flex items-start gap-3">
+                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
+                        <Bot className="size-4" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span className="font-semibold text-foreground">
+                            {activeAgentMeta.displayName}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-primary">
+                            <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                            Streaming…
+                          </span>
+                        </div>
+                        <AiMarkdown content={streamingAssistantText} />
+                      </div>
+                    </article>
+                  ) : (
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      </div>
+                      <div className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+                        Menyusun jawaban dari <code className="font-mono text-foreground">{effectiveModelDisplay}</code>
+                        {useRag ? " dengan konteks basis pengetahuan RAG..." : "..."}
+                      </div>
                     </div>
-                    <div className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
-                      Menyusun jawaban dari <code className="font-mono text-foreground">{effectiveModelDisplay}</code>
-                      {useRag ? " dengan konteks basis pengetahuan RAG..." : "..."}
-                    </div>
-                  </div>
+                  )
                 ) : null}
 
                 {/* Contextual Turn Error */}

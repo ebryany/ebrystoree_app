@@ -16,6 +16,7 @@ import {
   recordHoneypotHit,
   recordHttpRequestTelemetry,
 } from "./lib/live-security-telemetry.server";
+import { recordServerLatency } from "./lib/perf-telemetry.server";
 import {
   computePortalHostRedirect,
   isIsolatedPortalHost,
@@ -464,9 +465,18 @@ export default {
     }
 
     try {
+      const reqStartMs = performance.now();
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response, request, requestId);
+      const durationMs = Math.round((performance.now() - reqStartMs) * 10) / 10;
+      recordServerLatency({
+        path: pathname,
+        method: request.method,
+        status: normalized.status,
+        durationMs,
+        requestId,
+      });
       recordHttpRequestTelemetry({
         ip: clientIp,
         path: pathname,
@@ -475,7 +485,9 @@ export default {
         userAgent,
         requestId,
       });
-      return applySecurityHeaders(normalized, requestId, request.url, requestHost);
+      const secured = applySecurityHeaders(normalized, requestId, request.url, requestHost);
+      secured.headers.append("Server-Timing", `app;dur=${durationMs}`);
+      return secured;
     } catch (error) {
       console.error(`[server] requestId=${requestId}`, error);
       void import("./lib/observability.server")

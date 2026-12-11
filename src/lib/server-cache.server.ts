@@ -29,7 +29,66 @@ type NamespaceStore = {
 const stores = new Map<string, NamespaceStore>();
 const l2Epochs = new Map<string, { epoch: number; syncedAt: number }>();
 
-const SHARED_L2_PREFIXES = ["catalog:", "terasppob", "mobile:", "tx-settings"];
+const SHARED_L2_PREFIXES = [
+  "catalog:",
+  "terasppob",
+  "mobile:",
+  "tx-settings",
+  "public-settings",
+  "store-presence",
+];
+
+/**
+ * Ekspansi namespace agregat & alias lama (mis. `clearServerCache("catalog")`,
+ * `clearServerCache("mobile")`, atau `clearServerCache("catalog:home")`) agar
+ * invalidasi L1 & L2 Valkey tidak pernah menjadi silent no-op lintas worker.
+ */
+const KNOWN_NAMESPACE_EXPANSIONS: Record<string, readonly string[]> = {
+  catalog: [
+    "catalog:home",
+    "catalog:shelves",
+    "catalog:home-ecosystem-stats",
+    "catalog:products",
+    "catalog:product",
+    "catalog:categories",
+    "catalog:platform-services",
+    "catalog:marketplace-services",
+    "catalog:store",
+    "catalog:articles",
+  ],
+  "catalog:home": ["catalog:home", "catalog:shelves", "catalog:home-ecosystem-stats"],
+  mobile: [
+    "mobile:bootstrap",
+    "mobile:home",
+    "mobile:products",
+    "mobile:services",
+    "mobile:store",
+    "mobile:config",
+  ],
+  terasppob: ["terasppob", "terasppob:pln", "terasppob:buyer-catalog"],
+};
+
+function matchesNamespacePattern(candidate: string, pattern: string): boolean {
+  if (candidate === pattern) return true;
+  if (pattern.endsWith(":")) return candidate.startsWith(pattern);
+  return candidate.startsWith(`${pattern}:`);
+}
+
+function expandInvalidationTargets(namespace: string): string[] {
+  const targets = new Set<string>([namespace]);
+  const mapped = KNOWN_NAMESPACE_EXPANSIONS[namespace];
+  if (mapped) {
+    for (const item of mapped) targets.add(item);
+  }
+  for (const key of stores.keys()) {
+    if (matchesNamespacePattern(key, namespace)) targets.add(key);
+  }
+  for (const key of l2Epochs.keys()) {
+    if (matchesNamespacePattern(key, namespace)) targets.add(key);
+  }
+  return Array.from(targets);
+}
+
 const EPOCH_SYNC_TTL_MS = 5_000;
 const MAX_L2_PAYLOAD_BYTES = 512 * 1024; // 512 KB cap agar tidak membanjiri Valkey 128 MB
 
@@ -91,8 +150,10 @@ onRemoteCacheInvalidation((ns) => {
     l2Epochs.clear();
     return;
   }
-  stores.delete(ns);
-  l2Epochs.delete(ns);
+  for (const target of expandInvalidationTargets(ns)) {
+    stores.delete(target);
+    l2Epochs.delete(target);
+  }
 });
 
 export interface ServerCacheOptions<T> {
@@ -186,11 +247,16 @@ export async function getOrLoad<T>(
 export function clearServerCache(namespace?: string) {
   const client = getRedisCacheClient();
   if (namespace) {
-    stores.delete(namespace);
-    l2Epochs.delete(namespace);
+    const targets = expandInvalidationTargets(namespace);
+    for (const target of targets) {
+      stores.delete(target);
+      l2Epochs.delete(target);
+    }
     if (client && client.status === "ready") {
-      if (isSharedL2Namespace(namespace)) {
-        void client.incr(epochRedisKey(namespace)).catch(() => {});
+      for (const target of targets) {
+        if (isSharedL2Namespace(target)) {
+          void client.incr(epochRedisKey(target)).catch(() => {});
+        }
       }
       publishCacheInvalidation(namespace);
     }
