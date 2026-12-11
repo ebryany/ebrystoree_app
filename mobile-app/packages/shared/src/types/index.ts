@@ -663,4 +663,6 @@ export interface CreatePpobOrderResponseDTO {
   duplicate: boolean;
   settledWithCredit: boolean;
   resellerApplied: boolean;
+  ppobState?: BuyerPpobJobDTO["state"] | null;
+  providerSn?: string | null;
 }

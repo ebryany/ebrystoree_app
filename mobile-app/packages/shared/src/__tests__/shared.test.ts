@@ -20,6 +20,7 @@ import {
   resolveMobileDeepLink,
   resolveNotificationFallbackRoute,
   resolvePpobGroup,
+  resolveReceiptTicketStateShared,
   safeExternalHref,
   statusLabel,
   statusTone,
@@ -321,5 +322,27 @@ describe("@ebrystore/shared utils & security guards", () => {
       "1234 5678 9012 3456 7890 / NAMA PELANGGAN/R1/900VA",
     );
     expect(formatPlnTokenDisplay("SN-PULSA-998877")).toBe("SN-PULSA-998877");
+
+    // Sinkronisasi status Grup 1 Struk dengan state provider TerasPPOB (anti kontradiksi Berhasil vs Review/Gagal)
+    expect(resolveReceiptTicketStateShared("paid", "paid", "review")).toMatchObject({
+      label: "Menunggu Verifikasi",
+      tone: "pending",
+    });
+    expect(resolveReceiptTicketStateShared("paid", "paid", "failed_refunded")).toMatchObject({
+      label: "Gagal · Direfund",
+      tone: "danger",
+    });
+    expect(resolveReceiptTicketStateShared("paid", "paid", "pending")).toMatchObject({
+      label: "Diproses",
+      tone: "pending",
+    });
+    expect(resolveReceiptTicketStateShared("completed", "paid", "succeeded")).toMatchObject({
+      label: "Selesai",
+      tone: "success",
+    });
+    expect(resolveReceiptTicketStateShared("paid", "paid", null)).toMatchObject({
+      label: "Berhasil",
+      tone: "success",
+    });
   });
 });

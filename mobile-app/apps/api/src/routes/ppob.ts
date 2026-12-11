@@ -14,7 +14,7 @@ import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middlew
 import { getHotCacheAsync, setHotCache, withSingleflight } from "../lib/hot-cache.js";
 import { fail, ok, parseJsonBody } from "../lib/response.js";
 import { extractClientIp } from "../lib/soc-telemetry.js";
-import { inquirePlnCustomerMobile } from "../lib/digiflazz.js";
+import { inquirePlnCustomerMobile, loadBuyerPpobJob } from "../lib/digiflazz.js";
 import { runPostSettlementHooks } from "../lib/payment-gateways.js";
 
 const catalogRowRawSchema = z.object({
@@ -255,6 +255,8 @@ export function ppobRoutes() {
     };
 
     let settledWithCredit = false;
+    let ppobState: CreatePpobOrderResponseDTO["ppobState"] = null;
+    let providerSn: string | null = null;
     if (body.data.payWithCredit) {
       const { data: creditRes, error: creditErr } = await sb.rpc("apply_credit_to_order", {
         _order_id: created.order_id,
@@ -268,6 +270,11 @@ export function ppobRoutes() {
       ) {
         settledWithCredit = true;
         await runPostSettlementHooks(admin, { orderId: created.order_id });
+        const latestJob = await loadBuyerPpobJob(admin, created.order_id, userId);
+        if (latestJob) {
+          ppobState = latestJob.state;
+          providerSn = latestJob.state === "succeeded" ? (latestJob.providerSn ?? null) : null;
+        }
       }
     }
 
@@ -280,6 +287,8 @@ export function ppobRoutes() {
       duplicate: Boolean(created.duplicate),
       settledWithCredit,
       resellerApplied: Boolean(created.reseller_applied),
+      ppobState,
+      providerSn,
     };
 
     return ok(c, dto, undefined, 201);

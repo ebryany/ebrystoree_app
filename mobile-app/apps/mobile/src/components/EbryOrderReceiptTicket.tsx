@@ -34,6 +34,7 @@ import {
   extractStockCodeUrl,
   formatIDR,
   formatPlnTokenDisplay,
+  resolveReceiptTicketStateShared,
   toSafeUiErrorMessage,
   type BuyerPpobJobDTO,
   type EntitlementDTO,
@@ -115,77 +116,17 @@ export function resolveReceiptPaymentMethod(data: OrderReceiptData): string {
 export function resolveReceiptTicketState(
   status: string,
   paymentStatus?: string | null,
+  ppobState?: string | null,
 ): {
   label: string;
   subtitle: string;
   tone: "success" | "pending" | "danger";
 } {
-  const s = status.toLowerCase();
-  const ps = (paymentStatus ?? "").toLowerCase();
-
-  if (s === "completed") {
-    return {
-      label: "Selesai",
-      subtitle: "Transaksi tuntas dan struk resmi tersimpan di akun Anda.",
-      tone: "success",
-    };
-  }
-  if (s === "paid") {
-    return {
-      label: "Berhasil",
-      subtitle: "Pembayaran terkonfirmasi lunas. Akses produk tersedia di halaman ini.",
-      tone: "success",
-    };
-  }
-  if (
-    s === "in_progress" ||
-    s === "processing" ||
-    s === "delivered" ||
-    s === "waiting_customer_review" ||
-    s === "queued"
-  ) {
-    return {
-      label: "Diproses",
-      subtitle: "Pembayaran diterima dan pesanan sedang ditangani sesuai alur layanan.",
-      tone: "success",
-    };
-  }
-  if (s === "payment_under_review" || ps === "waiting_verification" || ps === "under_review") {
-    return {
-      label: "Diperiksa",
-      subtitle: "Tim keuangan sedang memverifikasi bukti transfer Anda.",
-      tone: "pending",
-    };
-  }
-  if (s === "refund_requested" || s === "refund_processing" || s === "refunded") {
-    return {
-      label: s === "refunded" ? "Direfund" : "Proses Refund",
-      subtitle:
-        s === "refunded"
-          ? "Dana refund telah dikembalikan ke Saldo Ebrystore akun Anda."
-          : "Permintaan refund Anda sedang ditinjau oleh tim Ebrystore.",
-      tone: "danger",
-    };
-  }
-  if (s === "cancelled" || s === "expired") {
-    return {
-      label: s === "expired" ? "Kedaluwarsa" : "Dibatalkan",
-      subtitle:
-        s === "expired"
-          ? "Batas waktu pembayaran berakhir. Buat pesanan baru kapan saja bila masih perlu."
-          : "Pesanan ini dibatalkan dan tidak lagi menunggu pembayaran.",
-      tone: "danger",
-    };
-  }
-  return {
-    label: "Menunggu Pembayaran",
-    subtitle: "Selesaikan pembayaran sebelum batas waktu berakhir agar pesanan diproses.",
-    tone: "pending",
-  };
+  return resolveReceiptTicketStateShared(status, paymentStatus, ppobState);
 }
 
 export function buildShareReceiptText(data: OrderReceiptData): string {
-  const state = resolveReceiptTicketState(data.status, data.paymentStatus);
+  const state = resolveReceiptTicketState(data.status, data.paymentStatus, data.ppob?.state);
   const method = resolveReceiptPaymentMethod(data);
   const snFormatted = data.ppob?.providerSn?.trim()
     ? formatPlnTokenDisplay(data.ppob.providerSn.trim())
@@ -231,7 +172,7 @@ function printReceiptPdfOnWeb(data: OrderReceiptData): boolean {
   const win = openWin("", "_blank", "noopener,noreferrer,width=520,height=760");
   if (!win) return false;
 
-  const state = resolveReceiptTicketState(data.status, data.paymentStatus);
+  const state = resolveReceiptTicketState(data.status, data.paymentStatus, data.ppob?.state);
   const methodText = resolveReceiptPaymentMethod(data);
   const brandName = data.storeName || "Ebrystore";
 
@@ -1020,7 +961,7 @@ export function EbryOrderReceiptTicket({
   const { colors, isDark } = useTheme();
   const [orderCopied, setOrderCopied] = useState(false);
 
-  const state = resolveReceiptTicketState(data.status, data.paymentStatus);
+  const state = resolveReceiptTicketState(data.status, data.paymentStatus, data.ppob?.state);
   const methodText = resolveReceiptPaymentMethod(data);
   const StatusGlyph =
     state.tone === "danger"

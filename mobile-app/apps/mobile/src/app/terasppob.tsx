@@ -47,6 +47,7 @@ import {
   completeActionPill,
   failActionPill,
   flashCheckPill,
+  showToast,
   startActionPill,
 } from "../components/FeedbackHost";
 import { PpobAllFeaturesView } from "../components/terasppob/PpobAllFeaturesView";
@@ -426,17 +427,62 @@ export default function TerasPpobScreen() {
       void queryClient.invalidateQueries({ queryKey: ["ppob-catalog"] });
 
       if (data.settledWithCredit) {
-        completeActionPill(pillId, "Pembayaran TerasPPOB berhasil");
+        const ppobState = data.ppobState ?? "pending";
+        if (ppobState === "review") {
+          closeCheckoutSplash();
+          completeActionPill(pillId, "Pembayaran diterima · Menunggu verifikasi admin");
+          showToast({
+            title: "Menunggu Verifikasi Admin",
+            message:
+              "Pembayaran Saldo Ebrystore diterima, namun pengisian provider sedang diperiksa tim admin.",
+            kind: "info",
+            badgeTone: "payment",
+          });
+          router.push(`/order/${data.orderId}` as never);
+          return;
+        }
+        if (ppobState === "failed_refunded") {
+          closeCheckoutSplash();
+          failActionPill(pillId, "Pengisian gagal · Dana kembali ke Saldo");
+          showToast({
+            title: "Pengisian Gagal · Dana Kembali",
+            message:
+              "Operator menolak pengisian. Dana otomatis dikembalikan ke Saldo Ebrystore Anda.",
+            kind: "error",
+            badgeTone: "payment",
+          });
+          router.push(`/order/${data.orderId}` as never);
+          return;
+        }
+
+        const isDone = ppobState === "succeeded";
+        completeActionPill(
+          pillId,
+          isDone
+            ? data.providerSn
+              ? "Pengisian berhasil · SN siap"
+              : "Pengisian TerasPPOB berhasil"
+            : "Pembayaran diterima · Memproses ke operator",
+        );
         router.push(`/order/${data.orderId}` as never);
         showCheckoutSuccessSplash({
           kind: "ppob",
           orderId: data.orderId,
+          orderNumber: data.orderNumber,
           itemTitle: snapshotTitle,
           storeName: "TerasPPOB · Ebrystore",
           amount: snapshotAmount,
           paymentMethodLabel: "Saldo Ebrystore",
           ppobTarget: savedTarget,
-          primaryLabel: "Lihat SN & Struk",
+          ppobSn: isDone ? (data.providerSn ?? null) : null,
+          headlineTop: isDone ? "Pengisian" : "Pembayaran",
+          headlineAccent: isDone ? "Berhasil!" : "Diterima!",
+          subtitle: isDone
+            ? data.providerSn
+              ? "Transaksi sukses dan SN/Token resmi sudah terbit."
+              : "Produk TerasPPOB telah terkirim ke nomor tujuan Anda."
+            : "Pesanan sedang diteruskan ke operator. SN tampil otomatis di halaman struk.",
+          primaryLabel: isDone ? "Lihat SN & Struk" : "Pantau SN & Struk",
           onSecondaryReceipt: () => router.replace(`/order/${data.orderId}` as never),
         });
       } else {

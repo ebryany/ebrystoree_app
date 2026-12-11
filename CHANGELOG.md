@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Sinkronisasi Status TerasPPOB pada Respons Checkout, Layar Maskot Sukses & Grup 1 Struk
+
+- **Kontrak API & Shared Guard ([types/index.ts](mobile-app/packages/shared/src/types/index.ts), [digital-receipt.ts](mobile-app/packages/shared/src/utils/digital-receipt.ts), [ppob.ts](mobile-app/apps/api/src/routes/ppob.ts), [shared.test.ts](mobile-app/packages/shared/src/__tests__/shared.test.ts), [api.test.ts](mobile-app/apps/api/src/__tests__/api.test.ts))**:
+  - Memperluas respons `POST /v1/ppob/orders` (`CreatePpobOrderResponseDTO`) agar mengembalikan `ppobState` (`queued|dispatching|pending|succeeded|failed_refunded|review|null`) dan `providerSn` (khusus saat `succeeded`, tanpa membocorkan pesan/IP mentah upstream provider) segera setelah `runPostSettlementHooks` selesai.
+  - Menambahkan helper `resolveReceiptTicketStateShared` untuk menyelaraskan status Grup 1 Struk dengan status fulfillment TerasPPOB (`review` -> `Menunggu Verifikasi` amber, `failed_refunded` -> `Gagal · Direfund` merah, `queued|dispatching|pending` -> `Diproses` pending, `succeeded` -> `Berhasil`/`Selesai` hijau) sehingga kartu struk tidak pernah menampilkan status kontradiktif.
+- **Gate Maskot Sukses & Struk Mobile ([terasppob.tsx](mobile-app/apps/mobile/src/app/terasppob.tsx), [order/[id].tsx](mobile-app/apps/mobile/src/app/order/%5Bid%5D.tsx), [EbryOrderReceiptTicket.tsx](mobile-app/apps/mobile/src/components/EbryOrderReceiptTicket.tsx))**:
+  - Menahan Maskot Sukses saat `ppobState` bernilai `review` atau `failed_refunded` (langsung menutup splash, menampilkan notifikasi jujur, dan membuka halaman struk), menampilkan **SN / Token langsung di kartu Maskot** saat `succeeded`, serta copy akurat *"Pembayaran Diterima!"* saat masih `pending`.
+- **Verifikasi & Rilis**:
+  - `pnpm -r typecheck` (`0` error), `pnpm -r test` (`67/67` lulus termasuk tes baru `resolveReceiptTicketStateShared` & assertion `ppobState`/`providerSn`), `pnpm --filter @ebrystore/api build` (`dist/index.cjs` 2,5 MB), `expo export --platform web` (`2.832` modul, `0` error).
+  - **Status rilis**: Commit & push ke GitHub `main` serta update rilis VPS `ebrystore-mobile-api` (`mobile-api-20261211-02`, `43.156.83.235`, `https://api.ebrystore.my.id`).
+
 ### Aplikasi Mobile Teras Sosial, Story Teras API, TerasPPOB Monokrom, Checkout Bermaskot Editorial & Struk 1:1 Website (Baseline 3)
 
 - **Mobile API Stories, Profil Publik & Hardening ([stories.ts](mobile-app/apps/api/src/routes/stories.ts), [stories.test.ts](mobile-app/apps/api/src/__tests__/stories.test.ts), [teras.ts](mobile-app/apps/api/src/routes/teras.ts), [image-upload.ts](mobile-app/apps/api/src/lib/image-upload.ts), [app.ts](mobile-app/apps/api/src/app.ts), [env.ts](mobile-app/apps/api/src/lib/env.ts), [stories.ts](mobile-app/packages/shared/src/utils/stories.ts))**:

@@ -317,11 +317,17 @@ export default function OrderDetailScreen() {
   const triggerSuccessMascot = useCallback(
     (methodOverride?: string) => {
       if (celebratedRef.current || !order) return;
+      if (ppobJob?.state === "review" || ppobJob?.state === "failed_refunded") {
+        celebratedRef.current = true;
+        closeCheckoutSplash();
+        return;
+      }
       celebratedRef.current = true;
       const itemTitle =
         orderItems.length > 1
           ? `${String(firstItem?.title ?? "Pesanan")} (+${orderItems.length - 1} lainnya)`
           : String(firstItem?.title ?? ppobJob?.displayName ?? "Pesanan Ebrystore");
+      const ppobSucceeded = ppobJob?.state === "succeeded";
       showCheckoutSuccessSplash({
         kind: ppobJob ? "ppob" : isServiceOrder ? "service" : "digital_product",
         orderId: String(order.id ?? id),
@@ -333,9 +339,20 @@ export default function OrderDetailScreen() {
           methodOverride ??
           (receiptTicketData ? resolveReceiptPaymentMethod(receiptTicketData) : "Pembayaran Resmi"),
         ppobTarget: ppobJob?.customerNo ?? null,
-        ppobSn: ppobJob?.providerSn ?? null,
+        ppobSn: ppobSucceeded ? (ppobJob?.providerSn ?? null) : null,
+        ...(ppobJob
+          ? {
+              headlineTop: ppobSucceeded ? "Pengisian" : "Pembayaran",
+              headlineAccent: ppobSucceeded ? "Berhasil!" : "Diterima!",
+              subtitle: ppobSucceeded
+                ? "Transaksi sukses dan SN/Token resmi sudah terbit."
+                : "Pesanan sedang diteruskan ke operator. SN tampil otomatis di halaman struk.",
+            }
+          : {}),
         primaryLabel: ppobJob
-          ? "Lihat SN & Struk"
+          ? ppobSucceeded
+            ? "Lihat SN & Struk"
+            : "Pantau SN & Struk"
           : isServiceOrder
             ? "Buka Ruang Jasa"
             : "Akses Produk & Struk",

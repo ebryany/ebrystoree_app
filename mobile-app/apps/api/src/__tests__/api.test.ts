@@ -2292,6 +2292,8 @@ describe("@ebrystore/api security & business logic contracts", () => {
     const okOrderJson = await okOrder.json();
     expect(okOrderJson.data.settledWithCredit).toBe(true);
     expect(okOrderJson.data.resellerApplied).toBe(true);
+    expect(okOrderJson.data.ppobState).toBe("succeeded");
+    expect(okOrderJson.data.providerSn).toBe("SN-998877665544");
     expect(rpcCalls.some((c) => c.name === "digiflazz_create_ppob_order")).toBe(true);
     expect(rpcCalls.some((c) => c.name === "apply_credit_to_order")).toBe(true);
 

@@ -54,3 +54,118 @@ export function formatPlnTokenDisplay(raw: string | null | undefined): string {
   }
   return trimmed;
 }
+
+export interface ReceiptTicketState {
+  label: string;
+  subtitle: string;
+  tone: "success" | "pending" | "danger";
+}
+
+/**
+ * Penyelaras status Grup 1 Struk dengan state fulfillment TerasPPOB (`ppobState`)
+ * agar status kartu struk tidak pernah kontradiktif (mis. `Berhasil` hijau di atas
+ * status provider `review` atau `failed_refunded`).
+ */
+export function resolveReceiptTicketStateShared(
+  status: string,
+  paymentStatus?: string | null,
+  ppobState?: string | null,
+): ReceiptTicketState {
+  const s = status.toLowerCase();
+  const ps = (paymentStatus ?? "").toLowerCase();
+  const pps = (ppobState ?? "").toLowerCase();
+
+  if (pps && s !== "awaiting_payment" && s !== "cancelled" && s !== "expired") {
+    if (pps === "failed_refunded") {
+      return {
+        label: "Gagal · Direfund",
+        subtitle:
+          "Pengisian ditolak operator. Dana telah dikembalikan otomatis ke Saldo Ebrystore Anda.",
+        tone: "danger",
+      };
+    }
+    if (pps === "review") {
+      return {
+        label: "Menunggu Verifikasi",
+        subtitle:
+          "Pembayaran diterima, namun pengisian provider sedang diverifikasi tim admin.",
+        tone: "pending",
+      };
+    }
+    if (pps === "queued" || pps === "dispatching" || pps === "pending") {
+      return {
+        label: "Diproses",
+        subtitle:
+          "Pembayaran diterima. Sistem sedang mengirim pengisian ke operator dan memperbarui SN otomatis.",
+        tone: "pending",
+      };
+    }
+    if (pps === "succeeded") {
+      return {
+        label: s === "completed" ? "Selesai" : "Berhasil",
+        subtitle: "Pengisian TerasPPOB berhasil dan SN/Token resmi tersimpan di struk ini.",
+        tone: "success",
+      };
+    }
+  }
+
+  if (s === "completed") {
+    return {
+      label: "Selesai",
+      subtitle: "Transaksi tuntas dan struk resmi tersimpan di akun Anda.",
+      tone: "success",
+    };
+  }
+  if (s === "paid") {
+    return {
+      label: "Berhasil",
+      subtitle: "Pembayaran terkonfirmasi lunas. Akses produk tersedia di halaman ini.",
+      tone: "success",
+    };
+  }
+  if (
+    s === "in_progress" ||
+    s === "processing" ||
+    s === "delivered" ||
+    s === "waiting_customer_review" ||
+    s === "queued"
+  ) {
+    return {
+      label: "Diproses",
+      subtitle: "Pembayaran diterima dan pesanan sedang ditangani sesuai alur layanan.",
+      tone: "success",
+    };
+  }
+  if (s === "payment_under_review" || ps === "waiting_verification" || ps === "under_review") {
+    return {
+      label: "Diperiksa",
+      subtitle: "Tim keuangan sedang memverifikasi bukti transfer Anda.",
+      tone: "pending",
+    };
+  }
+  if (s === "refund_requested" || s === "refund_processing" || s === "refunded") {
+    return {
+      label: s === "refunded" ? "Direfund" : "Proses Refund",
+      subtitle:
+        s === "refunded"
+          ? "Dana refund telah dikembalikan ke Saldo Ebrystore akun Anda."
+          : "Permintaan refund Anda sedang ditinjau oleh tim Ebrystore.",
+      tone: "danger",
+    };
+  }
+  if (s === "cancelled" || s === "expired") {
+    return {
+      label: s === "expired" ? "Kedaluwarsa" : "Dibatalkan",
+      subtitle:
+        s === "expired"
+          ? "Batas waktu pembayaran berakhir. Buat pesanan baru kapan saja bila masih perlu."
+          : "Pesanan ini dibatalkan dan tidak lagi menunggu pembayaran.",
+      tone: "danger",
+    };
+  }
+  return {
+    label: "Menunggu Pembayaran",
+    subtitle: "Selesaikan pembayaran sebelum batas waktu berakhir agar pesanan diproses.",
+    tone: "pending",
+  };
+}
