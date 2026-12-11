@@ -26,13 +26,15 @@ export function TerasActiveStrip({
   return (
     <section
       aria-label="Saran kreator dan toko untuk diikuti"
-      className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card py-3.5 shadow-[var(--elev-1)] xl:hidden"
+      className="min-w-0 max-w-full overflow-hidden border-b border-border/75 bg-card py-4 xl:hidden"
     >
-      <div className="mb-2.5 flex items-center justify-between px-4">
-        <h2 className="font-display text-[13px] font-bold text-foreground">Saran untuk diikuti</h2>
-        <span className="text-[11px] font-medium text-muted-foreground">Kreator &amp; toko</span>
+      <div className="mb-2.5 flex items-center justify-between px-4 sm:px-6">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          Saran untuk diikuti
+        </h2>
+        <span className="text-[11px] text-muted-foreground">Kreator &amp; toko</span>
       </div>
-      <div className="teras-avatar-rail flex min-w-0 max-w-full items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-4 pr-8 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="teras-avatar-rail flex min-w-0 max-w-full items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-4 pr-8 sm:px-6 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {creators.map((creator) => {
           const label = creator.verifiedStore?.name ?? creator.displayName;
           const hasTier = Boolean(creator.verificationTier && creator.verificationTier !== "none");
@@ -41,7 +43,7 @@ export function TerasActiveStrip({
           return (
             <div
               key={creator.id}
-              className="flex w-[144px] shrink-0 snap-start flex-col items-center rounded-2xl border border-border/70 bg-surface/55 px-3 pb-3 pt-3.5 text-center"
+              className="flex w-[144px] shrink-0 snap-start flex-col items-center rounded-xl border border-border/80 bg-surface/45 px-3 pb-3 pt-3.5 text-center"
             >
               <Link
                 to="/u/$handle"

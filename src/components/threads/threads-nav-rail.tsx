@@ -311,10 +311,10 @@ export function ThreadsDesktopRail({
 
   const navItemClass = (active: boolean) =>
     cn(
-      "ios-press group relative flex min-h-11 items-center justify-center gap-3 rounded-xl px-3 text-[14px] tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3.5",
+      "ios-press group relative flex min-h-10 items-center justify-center gap-3 rounded-xl px-2.5 text-[13.5px] tracking-[-0.01em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:justify-start xl:px-3",
       active
-        ? "font-semibold text-primary-foreground"
-        : "font-medium text-foreground/75 hover:bg-surface hover:text-foreground",
+        ? "font-semibold text-foreground"
+        : "font-medium text-muted-foreground hover:bg-card/75 hover:text-foreground",
     );
 
   const activeHalo = (
@@ -322,86 +322,19 @@ export function ThreadsDesktopRail({
       layoutId="teras-desktop-nav-pill"
       transition={pillTransition}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 rounded-xl bg-primary shadow-xs"
-    />
+      className="pointer-events-none absolute inset-0 rounded-xl border border-border/85 bg-card shadow-2xs"
+    >
+      <span className="absolute left-0 top-1/2 hidden h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary xl:block" />
+    </motion.span>
   );
 
   return (
     <aside
       aria-label="Navigasi utama akun"
-      className="sticky top-[80px] hidden max-h-[calc(100dvh-5.5rem)] w-[72px] shrink-0 flex-col gap-3.5 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] lg:flex xl:w-[264px] [&::-webkit-scrollbar]:hidden"
+      className="sticky top-[84px] hidden max-h-[calc(100dvh-6rem)] w-[64px] shrink-0 flex-col gap-5 overflow-y-auto overscroll-contain pb-4 [scrollbar-width:none] lg:flex xl:w-[228px] [&::-webkit-scrollbar]:hidden"
     >
-      {/* 1. Kartu Mini Profil & 3 Statistik Real (xl+) */}
-      <section
-        aria-label="Ringkasan profil Anda"
-        className="hidden rounded-2xl border border-border/75 bg-card p-4 shadow-[var(--elev-1)] xl:block"
-      >
-        <Link
-          to="/dashboard/profil"
-          className="group flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <AuthorAvatar
-            authorId={me?.id}
-            displayName={resolvedName}
-            avatarUrl={resolvedAvatar}
-            size="lg"
-          />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1">
-              <p className="truncate font-display text-[14.5px] font-bold leading-tight text-foreground group-hover:underline">
-                {resolvedName}
-              </p>
-              {me?.verificationTier && me.verificationTier !== "none" ? (
-                <SocialVerificationBadge
-                  tier={me.verificationTier}
-                  label={me.verificationLabel}
-                  size="xs"
-                />
-              ) : me?.verifiedStore ? (
-                <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              ) : null}
-            </div>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {me?.handle ? `@${me.handle}` : "Profil Teras"}
-            </p>
-          </div>
-        </Link>
-
-        {me ? (
-          <div className="mt-3.5 grid grid-cols-3 divide-x divide-border/65 rounded-xl bg-surface/75 py-2.5 text-center">
-            <Link
-              to="/dashboard/profil"
-              className="px-1 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-l-xl"
-            >
-              <p className="font-display text-[14.5px] font-bold leading-none tabular-nums text-foreground">
-                {formatCompactCount(myPostsCount)}
-              </p>
-              <p className="mt-1 text-[11px] font-medium text-muted-foreground">Kiriman</p>
-            </Link>
-            <Link
-              to="/dashboard/profil"
-              className="px-1 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <p className="font-display text-[14.5px] font-bold leading-none tabular-nums text-foreground">
-                {formatCompactCount(me.followersCount)}
-              </p>
-              <p className="mt-1 text-[11px] font-medium text-muted-foreground">Pengikut</p>
-            </Link>
-            <Link
-              to="/dashboard/disukai"
-              className="px-1 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-r-xl"
-            >
-              <p className="font-display text-[14.5px] font-bold leading-none tabular-nums text-foreground">
-                {formatCompactCount(me.followingCount)}
-              </p>
-              <p className="mt-1 text-[11px] font-medium text-muted-foreground">Mengikuti</p>
-            </Link>
-          </div>
-        ) : null}
-      </section>
-
-      {/* 2. Kartu Navigasi Utama */}
-      <div className="rounded-2xl border border-border/75 bg-card p-2 shadow-[var(--elev-1)]">
+      {/* 1. Navigasi Utama SaaS Bersih (aktif memakai kartu putih halus + aksen ink-teal, bukan blok warna tebal) */}
+      <div className="flex flex-col">
         <nav aria-label="Menu utama" className="flex flex-col gap-1">
           <Link
             to="/dashboard"
@@ -417,7 +350,7 @@ export function ThreadsDesktopRail({
             className={navItemClass(isHome)}
           >
             {isHome ? activeHalo : null}
-            <span className="relative z-10 shrink-0">
+            <span className={cn("relative z-10 shrink-0", isHome && "text-primary")}>
               <DockHomeIcon active={isHome} />
             </span>
             <span className="relative z-10 hidden truncate xl:inline">Beranda</span>
@@ -432,10 +365,10 @@ export function ThreadsDesktopRail({
             className={navItemClass(isNotif)}
           >
             {isNotif ? activeHalo : null}
-            <span className="relative z-10 shrink-0">
+            <span className={cn("relative z-10 shrink-0", isNotif && "text-primary")}>
               <SocialBellIcon active={isNotif} />
               {totalUnread > 0 ? (
-                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-card xl:hidden">
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-background xl:hidden">
                   {totalUnread > 9 ? "9+" : totalUnread}
                 </span>
               ) : null}
@@ -446,10 +379,10 @@ export function ThreadsDesktopRail({
             {totalUnread > 0 ? (
               <span
                 className={cn(
-                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums xl:grid",
+                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-md px-1.5 text-[11px] font-bold tabular-nums xl:grid",
                   isNotif
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-primary text-primary-foreground",
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-primary/12 text-primary",
                 )}
               >
                 {totalUnread > 99 ? "99+" : totalUnread}
@@ -465,10 +398,10 @@ export function ThreadsDesktopRail({
             className={navItemClass(isChat)}
           >
             {isChat ? activeHalo : null}
-            <span className="relative z-10 shrink-0">
+            <span className={cn("relative z-10 shrink-0", isChat && "text-primary")}>
               <DockChatIcon active={isChat} />
               {unreadChats > 0 ? (
-                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-card xl:hidden">
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-bold tabular-nums text-primary-foreground ring-2 ring-background xl:hidden">
                   {unreadChats > 9 ? "9+" : unreadChats}
                 </span>
               ) : null}
@@ -479,10 +412,10 @@ export function ThreadsDesktopRail({
             {unreadChats > 0 ? (
               <span
                 className={cn(
-                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums xl:grid",
+                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-md px-1.5 text-[11px] font-bold tabular-nums xl:grid",
                   isChat
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-primary text-primary-foreground",
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-primary/12 text-primary",
                 )}
               >
                 {unreadChats > 9 ? "9+" : unreadChats}
@@ -503,10 +436,10 @@ export function ThreadsDesktopRail({
             className={navItemClass(isOrders)}
           >
             {isOrders ? activeHalo : null}
-            <span className="relative z-10 shrink-0">
+            <span className={cn("relative z-10 shrink-0", isOrders && "text-primary")}>
               <SocialBagIcon active={isOrders} />
               {pendingOrdersCount > 0 ? (
-                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-bold tabular-nums text-background ring-2 ring-card xl:hidden">
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-bold tabular-nums text-background ring-2 ring-background xl:hidden">
                   {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
                 </span>
               ) : null}
@@ -515,10 +448,10 @@ export function ThreadsDesktopRail({
             {pendingOrdersCount > 0 ? (
               <span
                 className={cn(
-                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums xl:grid",
+                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-md px-1.5 text-[11px] font-semibold tabular-nums xl:grid",
                   isOrders
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-surface text-foreground",
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card border border-border/80 text-foreground",
                 )}
               >
                 {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
@@ -534,7 +467,7 @@ export function ThreadsDesktopRail({
             className={navItemClass(isProducts)}
           >
             {isProducts ? activeHalo : null}
-            <span className="relative z-10 shrink-0">
+            <span className={cn("relative z-10 shrink-0", isProducts && "text-primary")}>
               <SocialLibraryIcon active={isProducts} />
             </span>
             <span className="relative z-10 hidden truncate xl:inline">Produk Saya</span>
@@ -556,15 +489,15 @@ export function ThreadsDesktopRail({
             <span className="relative z-10 hidden truncate xl:inline">Profil</span>
           </Link>
 
-          <div className="mx-2 my-1 border-t border-border/60" aria-hidden="true" />
+          <div className="my-1.5 border-t border-border/70" aria-hidden="true" />
 
           <Link
             to="/seller"
             title={storeActive ? "Dashboard Toko" : "Buka Toko"}
             aria-label={storeActive ? "Dashboard Toko" : "Buka Toko"}
-            className="ios-press flex min-h-11 items-center justify-center gap-3 rounded-xl px-3 text-[14px] font-medium text-foreground/80 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:justify-start xl:px-3.5"
+            className="ios-press flex min-h-10 items-center justify-center gap-3 rounded-xl px-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-card/75 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:justify-start xl:px-3"
           >
-            <Store className="size-[20px] shrink-0 text-primary" strokeWidth={1.9} aria-hidden="true" />
+            <Store className="size-[19px] shrink-0 text-primary" strokeWidth={1.9} aria-hidden="true" />
             <span className="hidden truncate xl:inline">
               {storeActive ? "Dashboard Toko" : "Buka Toko"}
             </span>
@@ -579,29 +512,31 @@ export function ThreadsDesktopRail({
                 className={navItemClass(isMoreActive)}
               >
                 {isMoreActive ? activeHalo : null}
-                <SocialMenuIcon className="relative z-10 size-[20px] shrink-0" />
+                <SocialMenuIcon
+                  className={cn("relative z-10 size-[19px] shrink-0", isMoreActive && "text-primary")}
+                />
                 <span className="relative z-10 hidden truncate xl:inline">Lainnya</span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               side="right"
               align="end"
-              className="w-56 rounded-2xl border border-border/80 p-1.5 shadow-[var(--elev-2)]"
+              className="w-56 rounded-xl border border-border bg-card p-1.5 shadow-[var(--elev-3)]"
             >
               <DropdownMenuLabel className="px-2.5 text-xs font-semibold text-muted-foreground">
                 Menu Lainnya
               </DropdownMenuLabel>
-              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                 <Link to="/dashboard/disukai">
                   <Heart className="size-4" /> Disukai &amp; Diikuti
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                 <Link to="/dashboard/po">
                   <MessageSquarePlus className="size-4" /> PO Custom
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+              <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                 <Link to="/dashboard/pengaturan">
                   <Settings className="size-4" /> Pengaturan Akun
                 </Link>
@@ -609,13 +544,13 @@ export function ThreadsDesktopRail({
               {storeActive ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                  <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                     <Link to="/seller/keuangan">
                       <Wallet className="size-4" /> Keuangan Toko
                     </Link>
                   </DropdownMenuItem>
                   {storeResellerEnabled ? (
-                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/seller/produk/reseller">
                         <Repeat className="size-4" /> Tambah Produk Otomatis
                       </Link>
@@ -627,14 +562,14 @@ export function ThreadsDesktopRail({
           </DropdownMenu>
         </nav>
 
-        {/* Tombol komposer cepat di rail kiri (terutama berguna saat di luar Beranda / di lg rail) */}
-        <div className="mt-2.5 border-t border-border/60 pt-2.5">
+        {/* Satu CTA utama di rail kiri (aksen ink-teal tunggal, bukan dua blok warna bertumpuk) */}
+        <div className="mt-3.5">
           <button
             type="button"
             onClick={handleComposeClick}
             title="Tulis Kiriman atau Reels Baru"
             aria-label="Tulis Kiriman atau Reels Baru"
-            className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-3 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-4"
+            className="ios-press inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-[13.5px] font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:px-4"
           >
             <SocialQuillIcon />
             <span className="hidden xl:inline">Tulis Kiriman</span>
@@ -642,34 +577,94 @@ export function ThreadsDesktopRail({
         </div>
       </div>
 
-      {/* 3. Kartu Kontak / Akun Diikuti Real (xl+, referensi kolom kiri) */}
+      {/* 2. Kartu Ringkas Identitas Akun (bebas terpotong di dasar layar, xl+) */}
+      <section
+        aria-label="Ringkasan profil Anda"
+        className="hidden rounded-2xl border border-border/80 bg-card p-3 xl:block"
+      >
+        <Link
+          to="/dashboard/profil"
+          className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <AuthorAvatar
+            authorId={me?.id}
+            displayName={resolvedName}
+            avatarUrl={resolvedAvatar}
+            size="sm"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1">
+              <p className="truncate font-display text-[13px] font-bold leading-tight text-foreground group-hover:underline">
+                {resolvedName}
+              </p>
+              {me?.verificationTier && me.verificationTier !== "none" ? (
+                <SocialVerificationBadge
+                  tier={me.verificationTier}
+                  label={me.verificationLabel}
+                  size="xs"
+                />
+              ) : me?.verifiedStore ? (
+                <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              ) : null}
+            </div>
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              {me?.handle ? `@${me.handle}` : "Profil Teras"}
+            </p>
+          </div>
+        </Link>
+
+        {me ? (
+          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/65 pt-2 text-[11px] tabular-nums text-muted-foreground">
+            <Link to="/dashboard/profil" className="hover:text-foreground">
+              <strong className="font-semibold text-foreground">
+                {formatCompactCount(myPostsCount) || "0"}
+              </strong>{" "}
+              kiriman
+            </Link>
+            <Link to="/dashboard/profil" className="hover:text-foreground">
+              <strong className="font-semibold text-foreground">
+                {formatCompactCount(me.followersCount) || "0"}
+              </strong>{" "}
+              pengikut
+            </Link>
+            <Link to="/dashboard/disukai" className="hover:text-foreground">
+              <strong className="font-semibold text-foreground">
+                {formatCompactCount(me.followingCount) || "0"}
+              </strong>{" "}
+              diikuti
+            </Link>
+          </div>
+        ) : null}
+      </section>
+
+      {/* 3. Daftar Akun Diikuti (xl+) */}
       <section
         aria-label="Kreator dan toko yang diikuti"
-        className="hidden rounded-2xl border border-border/75 bg-card p-3.5 shadow-[var(--elev-1)] xl:block"
+        className="hidden border-t border-border/70 pt-3.5 xl:block"
       >
-        <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
-          <h2 className="inline-flex items-center gap-1.5 font-display text-[13px] font-semibold text-foreground">
-            <Users className="size-3.5 text-primary" aria-hidden="true" />
+        <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+          <h2 className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
+            <Users className="size-3.5" aria-hidden="true" />
             <span>Diikuti</span>
           </h2>
           {followedContacts.length > 0 ? (
             <Link
               to="/dashboard/disukai"
-              className="text-[11.5px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+              className="rounded-xs text-[11px] font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              Lihat semua
+              Semua
             </Link>
           ) : null}
         </div>
 
         {followedContacts.length > 0 ? (
-          <ul className="space-y-1">
-            {followedContacts.slice(0, 5).map((contact) => (
+          <ul className="space-y-0.5">
+            {followedContacts.slice(0, 4).map((contact) => (
               <li key={contact.id}>
                 <Link
                   to="/u/$handle"
                   params={{ handle: contact.handle }}
-                  className="group flex min-h-11 items-center gap-2.5 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex min-h-9 items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-card/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <AuthorAvatar
                     authorId={contact.id}
@@ -679,7 +674,7 @@ export function ThreadsDesktopRail({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
-                      <span className="truncate text-[13px] font-semibold text-foreground group-hover:underline">
+                      <span className="truncate text-[12.5px] font-semibold text-foreground group-hover:underline">
                         {contact.verifiedStore?.name ?? contact.displayName}
                       </span>
                       {contact.verificationTier && contact.verificationTier !== "none" ? (
@@ -692,42 +687,38 @@ export function ThreadsDesktopRail({
                         <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                       ) : null}
                     </div>
-                    <p className="truncate text-[11.5px] text-muted-foreground">
-                      @{contact.handle}
-                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">@{contact.handle}</p>
                   </div>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="px-0.5 text-xs leading-relaxed text-muted-foreground">
-            Ikuti kreator atau toko dari linimasa dan panel saran untuk melihat daftar kontak Anda
-            di sini.
+          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+            Ikuti kreator atau toko agar pintasan mereka tampil di sini.
           </p>
         )}
-      </section>
 
-      {/* Footer mikro informatif (xl+) */}
-      <footer className="hidden flex-wrap items-center gap-x-2.5 gap-y-1 px-2 text-[11px] text-muted-foreground xl:flex">
-        <Link to="/bantuan" className="hover:text-foreground hover:underline">
-          Bantuan
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link to="/kebijakan-privasi" className="hover:text-foreground hover:underline">
-          Privasi
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link to="/syarat-ketentuan" className="hover:text-foreground hover:underline">
-          Ketentuan
-        </Link>
-      </footer>
+        <footer className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-muted-foreground">
+          <Link to="/bantuan" className="hover:text-foreground hover:underline">
+            Bantuan
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/kebijakan-privasi" className="hover:text-foreground hover:underline">
+            Privasi
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/syarat-ketentuan" className="hover:text-foreground hover:underline">
+            Ketentuan
+          </Link>
+        </footer>
+      </section>
     </aside>
   );
 }
 
 /**
- * Floating capsule mobile bottom navigation dock baru (`< md`):
+ * Floating capsule mobile bottom navigation dock (`< md`):
  * target sentuh >= 48px, label mikro jelas, safe-area aware, tombol `+` ink-teal di pusat jempol.
  */
 export function ThreadsMobileDock({
@@ -771,7 +762,7 @@ export function ThreadsMobileDock({
 
   const slotClass = (active: boolean) =>
     cn(
-      "ios-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      "ios-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
       active
         ? "font-bold text-primary"
         : "font-medium text-muted-foreground hover:text-foreground",

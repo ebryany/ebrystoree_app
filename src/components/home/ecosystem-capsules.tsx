@@ -1,16 +1,19 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Briefcase, MessagesSquare, Package, Store, Zap } from "lucide-react";
+
 import { SlidingNumber, SpotlightCard } from "@/components/home/motion-primitives";
 import {
-  ScrollHairline,
   ScrollLineMask,
   ScrollRevealItem,
   ScrollRevealSection,
 } from "@/components/home/scroll-choreography";
+import { TerasMark } from "@/components/threads/teras-brand";
 import type { HomeEcosystemStats } from "@/lib/catalog.functions";
 
 /**
- * Strip telemetri editorial terbuka tanpa kotak card maupun blok gelap pembungkus.
- * Menampilkan angka nyata dari server (getHomeEcosystemStats) dengan SlidingNumber
- * (SSR plain text) & scroll-driven reveal 1:1 serta fallback mekanisme aktif bila hitungan masih 0.
+ * Bagian telemetri katalog & mosaik ekosistem bergaya Uiscore:
+ * - Header terpusat dengan pill eyebrow, 4 kartu metrik studio elevasi berisi angka nyata
+ *   dari server (getHomeEcosystemStats), dan pita ringkas 3 dalam 1 + pintasan TerasPPOB.
  */
 export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats | null }) {
   const productCount = stats?.productCount ?? 0;
@@ -21,6 +24,8 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
   const metrics = [
     {
       key: "products",
+      tag: "Katalog Digital",
+      icon: Package,
       value: productCount > 0 ? <SlidingNumber value={productCount} /> : "Auto-Delivery",
       label:
         productCount > 0
@@ -29,6 +34,8 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
     },
     {
       key: "services",
+      tag: "Layanan Escrow",
+      icon: Briefcase,
       value: serviceCount > 0 ? <SlidingNumber value={serviceCount} /> : "Escrow Jasa",
       label:
         serviceCount > 0
@@ -37,6 +44,8 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
     },
     {
       key: "stores",
+      tag: "Kreator & Seller",
+      icon: Store,
       value: activeStoreCount > 0 ? <SlidingNumber value={activeStoreCount} /> : "Kurasi Toko",
       label:
         activeStoreCount > 0
@@ -45,6 +54,8 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
     },
     {
       key: "threads",
+      tag: "Komunitas Teras",
+      icon: MessagesSquare,
       value: publicThreadCount > 0 ? <SlidingNumber value={publicThreadCount} /> : "QRIS & Saldo",
       label:
         publicThreadCount > 0
@@ -56,72 +67,101 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
   return (
     <section
       aria-labelledby="ecosystem-capsules-heading"
-      className="border-b border-border bg-background"
+      className="relative overflow-x-clip border-b border-border bg-surface/60 dark:bg-background"
     >
-      <ScrollRevealSection className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:border-x lg:border-border/70 lg:px-10 lg:py-28 2xl:max-w-[88rem]">
-        {/* Header tipografi editorial asimetris */}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-12">
-          <ScrollLineMask>
+      <ScrollRevealSection className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-10 lg:py-28 2xl:max-w-[88rem]">
+        {/* Header terpusat bergaya Uiscore */}
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="inline-flex items-center rounded-full border border-border bg-card px-3.5 py-1 text-xs font-semibold text-primary shadow-2xs">
+            Ekosistem Digital Terpadu
+          </span>
+          <ScrollLineMask className="mt-4">
             <h2
               id="ecosystem-capsules-heading"
-              className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.35rem]"
+              className="text-balance font-display text-2xl font-bold leading-[1.1] tracking-[-0.032em] text-foreground sm:text-4xl lg:text-[2.65rem]"
             >
               Dirancang untuk transaksi{" "}
-              <span className="text-primary">yang cepat dan tercatat</span>
+              <span className="text-muted-foreground/80">yang cepat dan tercatat</span>
             </h2>
           </ScrollLineMask>
-          <ScrollRevealItem index={1} yOffset={20}>
-            <p className="text-sm leading-relaxed text-muted-foreground sm:text-[15px] lg:pb-1">
-              Setiap angka berasal dari katalog aktif Ebrystore, dipadukan dengan perlindungan
-              transaksi dan verifikasi pembayaran di sisi server.
+          <ScrollRevealItem index={1} yOffset={18}>
+            <p className="mx-auto mt-3.5 max-w-xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+              Setiap angka berasal langsung dari katalog aktif Ebrystore, dipadukan dengan
+              perlindungan transaksi dan verifikasi pembayaran di sisi server.
             </p>
           </ScrollRevealItem>
         </div>
 
-        <ScrollHairline delay={0.1} className="mt-10" />
+        {/* 4 Kartu Metrik Studio Elevasi */}
+        <dl className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+          {metrics.map((item, idx) => (
+            <ScrollRevealItem key={item.key} index={idx + 1} stepDelay={0.07} yOffset={24}>
+              <SpotlightCard className="home-float-card home-studio-lift flex h-full flex-col justify-between rounded-[24px] p-6">
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span className="home-squircle-icon grid size-10 place-items-center rounded-[14px] text-primary">
+                    <item.icon className="size-4.5" aria-hidden="true" />
+                  </span>
+                  <span className="rounded-full border border-border/80 bg-surface px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {item.tag}
+                  </span>
+                </div>
+                <div className="relative z-10 mt-7">
+                  <dt className="sr-only">{item.key}</dt>
+                  <dd className="font-display text-3xl font-bold tracking-[-0.035em] text-foreground sm:text-[2.45rem]">
+                    {item.value}
+                  </dd>
+                  <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    {item.label}
+                  </p>
+                </div>
+              </SpotlightCard>
+            </ScrollRevealItem>
+          ))}
+        </dl>
 
-        {/* 4 kolom metrik murni dengan sorotan kursor halus (SpotlightCard) */}
-        <SpotlightCard>
-          <dl className="relative z-10 grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            {metrics.map((item, idx) => (
-              <ScrollRevealItem
-                key={item.key}
-                index={idx + 1}
-                stepDelay={0.08}
-                yOffset={28}
-                className={`flex flex-col justify-between py-6 sm:px-6 sm:py-8 ${
-                  idx === 0 ? "sm:pl-0" : ""
-                } ${idx >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""} ${
-                  idx % 2 === 1 ? "sm:border-l sm:border-border" : ""
-                } ${idx === metrics.length - 1 ? "lg:pr-0" : ""}`}
+        {/* Pita 3 dalam 1 + Mosaik Ikon Taktil Uiscore + Akses Cepat TerasPPOB */}
+        <ScrollRevealItem index={5} yOffset={22} className="mt-6">
+          <div className="home-float-card flex flex-col items-start justify-between gap-6 rounded-[24px] p-6 sm:p-8 lg:flex-row lg:items-center">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+              {/* Mosaik ikon taktil */}
+              <div
+                aria-hidden="true"
+                className="flex shrink-0 items-center -space-x-2"
               >
-                <dt className="sr-only">{item.key}</dt>
-                <dd className="font-display text-4xl font-bold tracking-[-0.035em] text-primary sm:text-[2.75rem]">
-                  {item.value}
-                </dd>
-                <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                  {item.label}
+                <span className="home-squircle-icon grid size-11 -rotate-6 place-items-center rounded-[14px] text-primary">
+                  <TerasMark className="size-4.5" />
+                </span>
+                <span className="home-squircle-icon relative z-10 grid size-12 place-items-center rounded-[15px] text-accent">
+                  <Package className="size-5" />
+                </span>
+                <span className="home-squircle-icon grid size-11 rotate-6 place-items-center rounded-[14px] text-wa-brand">
+                  <MessagesSquare className="size-4.5" />
+                </span>
+                <span className="home-squircle-icon grid size-11 -rotate-3 place-items-center rounded-[14px] text-primary">
+                  <Zap className="size-4.5" />
+                </span>
+              </div>
+
+              <div className="min-w-0">
+                <p className="font-display text-2xl font-bold tracking-[-0.03em] tabular-nums text-foreground sm:text-3xl">
+                  3 dalam 1
                 </p>
-              </ScrollRevealItem>
-            ))}
-          </dl>
-        </SpotlightCard>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  Teras &amp; Klip, Marketplace Produk Digital &amp; Jasa, serta Chat Toko ala
+                  WhatsApp menyatu dalam satu akun, lengkap dengan layanan TerasPPOB 24 jam.
+                </p>
+              </div>
+            </div>
 
-        <ScrollHairline delay={0.28} />
-
-        {/* Baris penutup 3 dalam 1 langsung di atas kanvas terbuka (tanpa kotak card) */}
-        <ScrollRevealItem
-          index={5}
-          yOffset={22}
-          className="grid gap-3 pt-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-baseline lg:gap-12"
-        >
-          <p className="font-display text-3xl font-bold tracking-[-0.03em] tabular-nums text-foreground sm:text-4xl">
-            3 dalam 1
-          </p>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Teras &amp; Klip, Marketplace Produk Digital &amp; Jasa, serta Chat Toko ala WhatsApp
-            menyatu dalam satu akun tanpa berpindah aplikasi.
-          </p>
+            <Link
+              to="/terasppob"
+              className="home-studio-lift inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-primary/30 bg-surface-selected/75 px-4 text-xs font-semibold text-primary transition-colors hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
+            >
+              <Zap className="size-4 shrink-0" aria-hidden="true" />
+              <span>Coba TerasPPOB</span>
+              <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
         </ScrollRevealItem>
       </ScrollRevealSection>
     </section>

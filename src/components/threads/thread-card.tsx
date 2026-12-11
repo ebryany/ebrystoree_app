@@ -8,7 +8,6 @@ import {
   Bookmark,
   Check,
   Coins,
-  Copy,
   ExternalLink,
   Flag,
   Gift,
@@ -893,6 +892,7 @@ export const ThreadCard = memo(function ThreadCard({
   );
 
   const isCard = variant === "card" && !connectTop && !connectBottom;
+  const showFullIdentity = isCard || (!connectTop && !focal);
 
   return (
     <article
@@ -900,8 +900,12 @@ export const ThreadCard = memo(function ThreadCard({
       className={cn(
         "relative min-w-0 max-w-full overflow-x-clip transition-colors",
         isCard
-          ? "rounded-2xl border border-border/75 bg-card p-3.5 shadow-[var(--elev-1)] sm:p-4.5"
-          : cn("px-4 py-3 sm:px-5 sm:py-3.5", !connectBottom && "border-b border-border/45"),
+          ? "rounded-xl border border-border/80 bg-card p-4 sm:p-5"
+          : cn(
+              "px-4 py-4 sm:px-6 sm:py-5",
+              !connectBottom && "border-b border-border/75",
+              !focal && "hover:bg-surface/35",
+            ),
         focal && "bg-card",
       )}
     >
@@ -939,7 +943,7 @@ export const ThreadCard = memo(function ThreadCard({
             displayName={post.author.displayName}
             avatarUrl={post.author.avatarUrl}
             size={focal ? "lg" : "md"}
-            showFollowBadge={!readOnly && !post.author.isSelf && !post.author.isFollowedByMe}
+            showFollowBadge={!showFullIdentity && !readOnly && !post.author.isSelf && !post.author.isFollowedByMe}
             onFollowClick={() => actions.onFollow(post.author.id)}
           />
 
@@ -989,7 +993,7 @@ export const ThreadCard = memo(function ThreadCard({
                   params={{ handle: post.author.handle }}
                   className="truncate rounded-xs font-display text-[14px] font-bold leading-snug tracking-[-0.012em] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {isCard ? post.author.displayName : post.author.handle}
+                  {showFullIdentity ? post.author.displayName : post.author.handle}
                 </Link>
 
                 {hasVerificationTier ? (
@@ -1005,7 +1009,7 @@ export const ThreadCard = memo(function ThreadCard({
                   />
                 ) : null}
 
-                {isCard ? (
+                {showFullIdentity ? (
                   <span className="truncate text-[12.5px] font-medium text-muted-foreground">
                     @{post.author.handle}
                   </span>
@@ -1030,11 +1034,11 @@ export const ThreadCard = memo(function ThreadCard({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
-              {isCard && !readOnly && !post.author.isSelf && !post.author.isFollowedByMe ? (
+              {showFullIdentity && !readOnly && !post.author.isSelf && !post.author.isFollowedByMe ? (
                 <button
                   type="button"
                   onClick={() => actions.onFollow(post.author.id)}
-                  className="ios-press hidden h-7 items-center rounded-full border border-border/80 bg-surface/80 px-2.5 text-[11.5px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-selected hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+                  className="ios-press inline-flex h-7 items-center rounded-full px-2.5 text-[12px] font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Ikuti
                 </button>
@@ -1051,27 +1055,30 @@ export const ThreadCard = memo(function ThreadCard({
                       <MoreHorizontal className="size-[18px]" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-52 rounded-xl border border-border/80 bg-card p-1.5 shadow-[var(--elev-3)]"
+                  >
                     <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl"
+                      className="min-h-10 gap-2.5 rounded-lg"
                       onSelect={() => actions.onBookmark(post)}
                     >
                       <Bookmark className="size-4" />
                       {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      className="min-h-10 gap-2.5 rounded-xl"
+                      className="min-h-10 gap-2.5 rounded-lg"
                       onSelect={handleShareClick}
                     >
-                      <Copy className="size-4" /> Bagikan / Kartu PNG
+                      <Send className="size-4" /> Bagikan / Kartu PNG
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/u/$handle" params={{ handle: post.author.handle }}>
                         <UserCheck className="size-4" /> Profil @{post.author.handle}
                       </Link>
                     </DropdownMenuItem>
                     {post.author.verifiedStore ? (
-                      <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-xl">
+                      <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                         <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
                           <Store className="size-4" /> Kunjungi toko
                         </Link>
@@ -1079,7 +1086,7 @@ export const ThreadCard = memo(function ThreadCard({
                     ) : null}
                     {!post.author.isSelf ? (
                       <DropdownMenuItem
-                        className="min-h-10 gap-2.5 rounded-xl"
+                        className="min-h-10 gap-2.5 rounded-lg"
                         onSelect={() => actions.onFollow(post.author.id)}
                       >
                         {post.author.isFollowedByMe ? (
@@ -1096,14 +1103,14 @@ export const ThreadCard = memo(function ThreadCard({
                     <DropdownMenuSeparator />
                     {post.author.isSelf ? (
                       <DropdownMenuItem
-                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                        className="min-h-10 gap-2.5 rounded-lg text-destructive focus:text-destructive"
                         onSelect={() => setConfirmDeleteOpen(true)}
                       >
                         <Trash2 className="size-4" /> Hapus utas
                       </DropdownMenuItem>
                     ) : actions.onReport ? (
                       <DropdownMenuItem
-                        className="min-h-10 gap-2.5 rounded-xl text-destructive focus:text-destructive"
+                        className="min-h-10 gap-2.5 rounded-lg text-destructive focus:text-destructive"
                         onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
                       >
                         <Flag className="size-4" /> Laporkan utas
@@ -1444,59 +1451,61 @@ export const ThreadCard = memo(function ThreadCard({
               />
             </button>
 
-            {!readOnly && !post.author.isSelf ? (
-              <>
-                <ThreadHypeButton
-                  hype={localHype}
-                  disabled={hyping}
-                  onHype={() => void handleGiveHype()}
-                />
-                <button
-                  type="button"
-                  onClick={() => setTipPanelOpen((v) => !v)}
-                  aria-expanded={tipPanelOpen}
-                  aria-label={`Traktir saldo untuk @${post.author.handle}`}
-                  title="Traktir Saldo Ebrystore"
-                  className={cn(
-                    "ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[12.5px]",
-                    tipPanelOpen || localTips?.viewerTipped
-                      ? "bg-foreground/[0.08] font-semibold text-foreground dark:bg-white/[0.12]"
-                      : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
-                  )}
-                >
-                  <Coins
-                    className="size-[16px] shrink-0 sm:size-[17px]"
-                    strokeWidth={1.8}
-                    aria-hidden="true"
+            <div className="ml-auto flex items-center gap-0.5">
+              {!readOnly && !post.author.isSelf ? (
+                <>
+                  <ThreadHypeButton
+                    hype={localHype}
+                    disabled={hyping}
+                    onHype={() => void handleGiveHype()}
                   />
-                  <span className="hidden sm:inline">Traktir</span>
-                </button>
-              </>
-            ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setTipPanelOpen((v) => !v)}
+                    aria-expanded={tipPanelOpen}
+                    aria-label={`Traktir saldo untuk @${post.author.handle}`}
+                    title="Traktir Saldo Ebrystore"
+                    className={cn(
+                      "ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[12.5px]",
+                      tipPanelOpen || localTips?.viewerTipped
+                        ? "bg-foreground/[0.08] font-semibold text-foreground dark:bg-white/[0.12]"
+                        : "text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground",
+                    )}
+                  >
+                    <Coins
+                      className="size-[16px] shrink-0 sm:size-[17px]"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                    <span className="hidden sm:inline">Traktir</span>
+                  </button>
+                </>
+              ) : null}
 
-            <button
-              type="button"
-              onClick={() =>
-                readOnly ? void navigate({ to: "/auth" }) : actions.onBookmark(post)
-              }
-              aria-label={post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
-              aria-pressed={post.viewerBookmarked}
-              className={cn(
-                "ios-press -mr-1 ml-auto inline-flex h-8 min-w-7 items-center justify-center rounded-full px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mr-0 sm:h-9 sm:min-w-9 sm:px-2",
-                post.viewerBookmarked
-                  ? "text-foreground"
-                  : "text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground",
-              )}
-            >
-              <Bookmark
+              <button
+                type="button"
+                onClick={() =>
+                  readOnly ? void navigate({ to: "/auth" }) : actions.onBookmark(post)
+                }
+                aria-label={post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
+                aria-pressed={post.viewerBookmarked}
                 className={cn(
-                  "size-[17px] shrink-0 sm:size-[18px]",
-                  post.viewerBookmarked && "fill-current",
+                  "ios-press -mr-1 inline-flex h-8 min-w-7 items-center justify-center rounded-full px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mr-0 sm:h-9 sm:min-w-9 sm:px-2",
+                  post.viewerBookmarked
+                    ? "text-primary"
+                    : "text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground",
                 )}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </button>
+              >
+                <Bookmark
+                  className={cn(
+                    "size-[17px] shrink-0 sm:size-[18px]",
+                    post.viewerBookmarked && "fill-current",
+                  )}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
 
           {localTips && localTips.totalAmount > 0 ? (
@@ -1743,22 +1752,32 @@ export const ThreadCard = memo(function ThreadCard({
         </div>
       ) : null}
 
-      {/* Accessible delete confirmation */}
+      {/* Konfirmasi hapus utas aksesibel (autoFocus pada tombol aman Batal) */}
       <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
-        <AlertDialogContent className="rounded-2xl">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hapus utas ini?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Utas akan dihapus dari linimasa dan tidak dapat dipulihkan kembali.
+        <AlertDialogContent className="max-w-[380px] rounded-2xl border border-border/80 bg-card p-5 shadow-[var(--elev-3)]">
+          <AlertDialogHeader className="space-y-2 text-left">
+            <span className="grid size-10 place-items-center rounded-xl border border-destructive/20 bg-destructive/10 text-destructive">
+              <Trash2 className="size-4" aria-hidden="true" />
+            </span>
+            <AlertDialogTitle className="font-display text-[16px] font-bold tracking-[-0.02em] text-foreground">
+              Hapus utas ini?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs leading-relaxed text-muted-foreground">
+              Utas beserta seluruh lampirannya akan dihapus permanen dari linimasa Teras.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-10 rounded-control">Batal</AlertDialogCancel>
+          <AlertDialogFooter className="mt-2 grid grid-cols-2 gap-2 sm:space-x-0">
+            <AlertDialogCancel
+              autoFocus
+              className="mt-0 min-h-10 rounded-xl border-border/80 bg-surface/65 text-xs font-semibold text-foreground hover:bg-surface"
+            >
+              Batal
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => actions.onDelete(post.id)}
-              className="min-h-10 rounded-control bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="min-h-10 rounded-xl bg-destructive text-xs font-semibold text-destructive-foreground hover:bg-destructive/90"
             >
-              Hapus
+              Hapus utas
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

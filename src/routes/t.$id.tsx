@@ -74,14 +74,14 @@ function PublicThreadPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="teras-shell-bg flex min-h-dvh flex-col">
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-[660px] flex-1 px-4 py-6">
-        <div className="mb-3 flex items-center justify-between gap-2">
+      <main className="mx-auto w-full max-w-[720px] flex-1 px-0 py-0 md:px-4 md:py-6">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 md:px-0 md:pb-3 md:pt-0">
           <Link
             to={data.isAuthenticated ? "/dashboard" : "/"}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             <span>{data.isAuthenticated ? "Kembali ke Teras" : "Jelajahi Ebrystore"}</span>
@@ -91,7 +91,7 @@ function PublicThreadPage() {
             <button
               type="button"
               onClick={() => setSharePost(post)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-bold text-background hover:opacity-90"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Share2 className="size-3.5" aria-hidden="true" />
               <span>Kartu Share PNG</span>
@@ -99,10 +99,10 @@ function PublicThreadPage() {
           ) : null}
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[var(--elev-1)]">
+        <div className="overflow-hidden border-y border-border/80 bg-card md:rounded-2xl md:border">
           {!post ? (
             <div className="space-y-3 p-10 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
                 <TerasMark className="size-5" />
               </span>
               <h1 className="font-display text-base font-bold text-foreground">
@@ -113,7 +113,7 @@ function PublicThreadPage() {
               </p>
               <Link
                 to="/produk"
-                className="inline-flex min-h-10 items-center rounded-full bg-foreground px-5 text-xs font-bold text-background"
+                className="inline-flex min-h-10 items-center rounded-control bg-primary px-5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
               >
                 Lihat Katalog Produk Digital
               </Link>
@@ -187,10 +187,10 @@ function PublicThreadPage() {
         {/* Creator Acquisition Banner */}
         <section
           aria-label="Ajakan bergabung untuk kreator produk digital"
-          className="mt-5 rounded-2xl border border-primary/25 bg-card p-5"
+          className="mt-5 rounded-2xl border border-border/80 bg-card p-5"
         >
           <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-primary">
               <TerasMark className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -198,21 +198,21 @@ function PublicThreadPage() {
                 Punya template, e-book, source code, atau jasa digital?
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Di Ebrystore, toko produk digital, Auto-DM ke Chat, Video Klip, dan komunitas
+                Di Ebrystore, toko produk digital, Auto-DM ke Chat, Video Reels, dan komunitas
                 Teras sudah menyatu dalam satu tempat. Pengiriman file otomatis dan pembayaran
                 QRIS instan.
               </p>
               <div className="mt-3.5 flex flex-wrap gap-2">
                 <Link
                   to={data.isAuthenticated ? "/seller" : "/auth"}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background hover:opacity-90"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
                 >
                   <Store className="size-3.5" aria-hidden="true" />
                   <span>Mulai Jualan Gratis</span>
                 </Link>
                 <Link
                   to="/produk"
-                  className="inline-flex min-h-10 items-center rounded-full border border-border bg-surface px-4 text-xs font-semibold text-foreground hover:bg-surface-selected"
+                  className="inline-flex min-h-10 items-center rounded-control border border-border/80 bg-surface/65 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface"
                 >
                   Jelajahi Katalog
                 </Link>

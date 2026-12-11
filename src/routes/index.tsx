@@ -218,10 +218,10 @@ function Beranda() {
         <EcosystemCapsules stats={ecosystemStats ?? null} />
       </div>
 
-      {/* Babak 2: Pengantar Etalase SaaS + Etalase Live Produk & Jasa */}
+      {/* Babak 2: Pengantar Etalase Editorial (Whenevr) + Etalase Live Produk & Jasa */}
       <div
         id="etalase-langsung"
-        className="scroll-mt-16 w-full px-4 pb-14 pt-12 sm:px-6 sm:pb-18 sm:pt-16 lg:px-8"
+        className="scroll-mt-16 w-full bg-surface/50 px-4 pb-14 pt-12 dark:bg-background sm:px-6 sm:pb-18 sm:pt-16 lg:px-8"
       >
         <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
           <SaasEtalaseHeader />
@@ -240,7 +240,7 @@ function Beranda() {
       {/* Jasa di pita sendiri: alur jasa (brief, pengerjaan, serah terima)
           berbeda dari produk instan, jadi dipisah secara visual. */}
       {showServices ? (
-        <div className="w-full border-y border-border bg-surface px-3 py-9 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_680px] sm:px-6 sm:py-12 lg:px-8">
+        <div className="w-full border-y border-border bg-card px-3 py-10 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_680px] sm:px-6 sm:py-14 lg:px-8">
           <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
             <section aria-labelledby="jasa-heading">
               <SectionHeader
@@ -262,8 +262,8 @@ function Beranda() {
         </div>
       ) : null}
 
-      <div className="w-full px-3 pb-12 pt-9 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1400px] sm:px-6 sm:pb-16 sm:pt-12 lg:px-8">
-        <div className="mx-auto w-full max-w-7xl space-y-9 sm:space-y-12 2xl:max-w-[88rem]">
+      <div className="w-full bg-surface/55 px-3 pb-14 pt-10 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1400px] dark:bg-background sm:px-6 sm:pb-18 sm:pt-14 lg:px-8">
+        <div className="mx-auto w-full max-w-7xl space-y-12 sm:space-y-16 2xl:max-w-[88rem]">
           <FeaturedSellers />
           <TestimonialProofSection />
           <ReviewMarqueeSection />

@@ -10,6 +10,7 @@ import {
   Loader2,
   Lock,
   ShieldAlert,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -137,29 +138,50 @@ export function SocialVerificationRequestDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-display text-base">
-            <BadgeCheck className="size-5 fill-sky-500 text-white" aria-hidden="true" />
-            <span>Verifikasi Centang Biru &amp; Lencana Resmi</span>
-          </DialogTitle>
-          <DialogDescription className="text-xs leading-relaxed">
-            Identitas terverifikasi membantu pembeli dan komunitas mengenali akun asli di Teras
-            &amp; Klip. Setiap pengajuan ditinjau langsung oleh Super Administrator.
-          </DialogDescription>
+      <DialogContent className="bottom-0 left-0 right-0 top-auto flex max-h-[90dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[24px] rounded-b-none border-x-0 border-b-0 border-t border-border/80 bg-card p-0 text-foreground shadow-[var(--elev-3)] [&>button]:hidden sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:max-h-[86dvh] sm:max-w-[520px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-border/80">
+        <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-border" />
+        </div>
+
+        <DialogHeader className="shrink-0 space-y-0 border-b border-border/75 px-4 py-3 text-left sm:px-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border/75 bg-surface text-primary">
+                <BadgeCheck className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <DialogTitle className="font-display text-[15.5px] font-bold tracking-[-0.02em] text-foreground">
+                  Verifikasi Akun Teras
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                  Lencana resmi membantu komunitas mengenali kreator dan toko asli di Teras &amp;
+                  Reels.
+                </DialogDescription>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              aria-label="Tutup dialog verifikasi"
+              className="ios-press grid size-8 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
         </DialogHeader>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-5">
         <div aria-live="polite" className="sr-only">
           {liveError}
         </div>
 
         {stateQuery.isPending ? (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
             <span>Memuat status verifikasi...</span>
           </div>
         ) : data?.migrationPending ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
+          <div className="rounded-xl border border-border/80 bg-surface/65 p-4 text-xs text-muted-foreground">
             Sistem verifikasi Centang Biru sedang dalam persiapan server. Coba kembali beberapa saat
             lagi.
           </div>
@@ -167,7 +189,7 @@ export function SocialVerificationRequestDialog({
           <div className="space-y-4">
             {/* Status verifikasi saat ini */}
             {data.verificationTier !== "none" ? (
-              <div className="rounded-xl border border-sky-200/90 bg-sky-50/60 p-4 dark:border-sky-900/60 dark:bg-sky-950/30">
+              <div className="rounded-xl border border-primary/30 bg-surface-selected/55 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <SocialVerificationBadge
                     tier={data.verificationTier}
@@ -191,7 +213,7 @@ export function SocialVerificationRequestDialog({
                   </p>
                 ) : null}
                 {data.verificationReviewRequired ? (
-                  <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-warning-foreground dark:text-warning">
                     <ShieldAlert className="size-3.5" aria-hidden="true" />
                     <span>
                       Perubahan profil Anda sedang dalam antrean tinjauan ulang Super Admin.
@@ -203,7 +225,7 @@ export function SocialVerificationRequestDialog({
             ) : null}
 
             {/* Ringkasan kelayakan profil */}
-            <div className="grid grid-cols-3 gap-2 rounded-xl border border-border/80 bg-surface/60 p-3 text-center">
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-border/80 bg-surface/55 p-3 text-center">
               <div>
                 <p className="text-[11px] text-muted-foreground">Kiriman aktif</p>
                 <p className="mt-0.5 font-display text-base font-bold tabular-nums text-foreground">
@@ -226,15 +248,15 @@ export function SocialVerificationRequestDialog({
 
             {/* Riwayat pengajuan terakhir */}
             {data.latestRequest ? (
-              <div className="rounded-xl border border-border/85 bg-card p-3.5 text-xs">
+              <div className="rounded-xl border border-border/80 bg-surface/40 p-3.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
                     {data.latestRequest.status === "approved" ? (
-                      <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+                      <CheckCircle2 className="size-4 text-primary" aria-hidden="true" />
                     ) : data.latestRequest.status === "rejected" ? (
                       <AlertCircle className="size-4 text-destructive" aria-hidden="true" />
                     ) : (
-                      <Clock className="size-4 text-amber-600" aria-hidden="true" />
+                      <Clock className="size-4 text-warning-foreground dark:text-warning" aria-hidden="true" />
                     )}
                     <span>
                       Status pengajuan terakhir:{" "}
@@ -254,7 +276,7 @@ export function SocialVerificationRequestDialog({
                   </span>
                 </div>
                 {data.latestRequest.reviewNote ? (
-                  <p className="mt-1.5 rounded-lg bg-surface/80 p-2 text-foreground/85">
+                  <p className="mt-1.5 rounded-lg border border-border/70 bg-card p-2 text-foreground/85">
                     Catatan Super Admin: {data.latestRequest.reviewNote}
                   </p>
                 ) : null}
@@ -279,21 +301,21 @@ export function SocialVerificationRequestDialog({
             {/* Form pengajuan baru */}
             {data.verificationTier === "none" ? (
               !data.applicationsEnabled ? (
-                <p className="rounded-xl border border-border bg-surface/70 p-3.5 text-xs text-muted-foreground">
+                <p className="rounded-xl border border-border/80 bg-surface/65 p-3.5 text-xs text-muted-foreground">
                   Pendaftaran verifikasi Centang Biru sedang ditutup sementara oleh Super Admin.
                 </p>
               ) : data.eligibility.hasBlockingSanction ? (
-                <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-xs text-destructive">
+                <p className="rounded-xl border border-destructive/30 bg-destructive/8 p-3.5 text-xs text-destructive">
                   Akun dengan pembatasan sosial aktif belum memenuhi syarat untuk mengajukan
                   verifikasi.
                 </p>
               ) : hasActivePending ? (
-                <p className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+                <p className="rounded-xl border border-border/80 bg-surface/65 p-3.5 text-xs text-foreground/85">
                   Pengajuan Anda sedang dalam antrean tinjauan Super Administrator. Anda akan
                   menerima notifikasi segera setelah keputusan diterbitkan.
                 </p>
               ) : inCooldown && data.latestRequest?.cooldownUntil ? (
-                <p className="rounded-xl border border-border bg-surface/70 p-3.5 text-xs text-muted-foreground">
+                <p className="rounded-xl border border-border/80 bg-surface/65 p-3.5 text-xs text-muted-foreground">
                   Anda dapat mengajukan verifikasi kembali setelah{" "}
                   <strong className="text-foreground">
                     {new Date(data.latestRequest.cooldownUntil).toLocaleDateString("id-ID", {
@@ -310,8 +332,8 @@ export function SocialVerificationRequestDialog({
                       onClick={() => setRequestedTier("verified_blue")}
                       className={`rounded-xl border p-3 text-left transition-colors ${
                         requestedTier === "verified_blue"
-                          ? "border-sky-500 bg-sky-50/60"
-                          : "border-border hover:bg-surface/70"
+                          ? "border-primary/50 bg-surface-selected/65"
+                          : "border-border/80 bg-card hover:bg-surface/65"
                       }`}
                     >
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -329,8 +351,8 @@ export function SocialVerificationRequestDialog({
                       onClick={() => setRequestedTier("official_brand")}
                       className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                         requestedTier === "official_brand"
-                          ? "border-amber-500 bg-amber-50/60"
-                          : "border-border hover:bg-surface/70"
+                          ? "border-primary/50 bg-surface-selected/65"
+                          : "border-border/80 bg-card hover:bg-surface/65"
                       }`}
                     >
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -357,7 +379,7 @@ export function SocialVerificationRequestDialog({
                       id={`${urlId}-cat`}
                       value={category}
                       onChange={(e) => setCategory(e.target.value as SocialVerificationCategory)}
-                      className="mt-1 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="mt-1 h-10 w-full rounded-xl border border-border/80 bg-surface/55 px-3 text-sm text-foreground focus:border-primary focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {CATEGORY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -385,7 +407,7 @@ export function SocialVerificationRequestDialog({
                       placeholder="https://instagram.com/namaanda"
                       aria-invalid={urlError ? "true" : "false"}
                       aria-describedby={urlError ? `${urlId}-hint ${urlId}-err` : `${urlId}-hint`}
-                      className="mt-1.5 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border/80 bg-surface/55 px-3 text-sm text-foreground focus:border-primary focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive"
                     />
                     {urlError ? (
                       <p
@@ -418,7 +440,7 @@ export function SocialVerificationRequestDialog({
                       aria-describedby={
                         noteError ? `${noteId}-hint ${noteId}-err` : `${noteId}-hint`
                       }
-                      className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive"
+                      className="mt-1.5 w-full rounded-xl border border-border/80 bg-surface/55 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive"
                     />
                     {noteError ? (
                       <p
@@ -431,18 +453,18 @@ export function SocialVerificationRequestDialog({
                     ) : null}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
+                  <div className="flex items-center justify-end gap-2 border-t border-border/70 pt-3">
                     <button
                       type="button"
                       onClick={() => onOpenChange(false)}
-                      className="inline-flex min-h-10 items-center rounded-full border border-border px-4 text-xs font-semibold text-foreground hover:bg-surface"
+                      className="ios-press inline-flex min-h-10 items-center rounded-xl border border-border/80 bg-surface/65 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-xs font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-60"
+                      className="ios-press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {submitting ? (
                         <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -455,6 +477,7 @@ export function SocialVerificationRequestDialog({
             ) : null}
           </div>
         ) : null}
+        </div>
       </DialogContent>
     </Dialog>
   );

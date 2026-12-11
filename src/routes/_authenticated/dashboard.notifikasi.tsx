@@ -382,10 +382,10 @@ function Notifikasi() {
   return (
     <div className="min-w-0 space-y-4">
       {/* Header Domain Switcher: Memisahkan Pesanan Marketplace vs Sosial Media Teras */}
-      <div className="overflow-hidden rounded-[22px] border border-border/80 bg-card">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
           <div className="min-w-0">
-            <h1 className="font-display text-[20px] font-bold tracking-[-0.025em] text-foreground sm:text-[22px]">
+            <h1 className="font-display text-[19px] font-bold tracking-[-0.025em] text-foreground sm:text-[21px]">
               Notifikasi
             </h1>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -393,13 +393,13 @@ function Notifikasi() {
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={sound.toggle}
               aria-label={sound.enabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
               title={sound.enabled ? "Suara aktif" : "Suara senyap"}
-              className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/80 bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {sound.enabled ? (
                 <Volume2 className="size-3.5 text-foreground" aria-hidden="true" />
@@ -413,7 +413,7 @@ function Notifikasi() {
               <button
                 type="button"
                 onClick={() => void handleReadDomain(activeDomain)}
-                className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl bg-foreground px-3 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary dark:text-primary-foreground"
+                className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <CheckCheck className="size-3.5" aria-hidden="true" />
                 <span>
@@ -449,7 +449,7 @@ function Notifikasi() {
             <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
             <span>Pesanan &amp; Transaksi</span>
             {unreadOrders > 0 ? (
-              <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-white">
+              <span className="rounded-md bg-primary px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-primary-foreground">
                 {unreadOrders > 99 ? "99+" : unreadOrders}
               </span>
             ) : null}
@@ -473,7 +473,7 @@ function Notifikasi() {
             <Heart className="size-4 shrink-0" aria-hidden="true" />
             <span>Aktivitas Teras</span>
             {unreadSocial > 0 ? (
-              <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-white">
+              <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-primary">
                 {unreadSocial > 99 ? "99+" : unreadSocial}
               </span>
             ) : null}
@@ -505,7 +505,7 @@ function Notifikasi() {
           aria-labelledby="notif-domain-tab-pesanan"
         >
           {/* Desktop (lg+): Inbox Marketplace kiri + Struk Tiket Marketplace kanan */}
-          <div className="hidden overflow-hidden rounded-[22px] border border-border/80 bg-card lg:grid lg:min-h-[calc(100dvh-13.5rem)] lg:grid-cols-[minmax(350px,0.96fr)_minmax(390px,1.04fr)]">
+          <div className="hidden overflow-hidden rounded-2xl border border-border/80 bg-card lg:grid lg:min-h-[calc(100dvh-13.5rem)] lg:grid-cols-[minmax(350px,0.96fr)_minmax(390px,1.04fr)]">
             <section aria-label="Daftar notifikasi pesanan dan transaksi" className="flex min-w-0 flex-col">
               {/* Sub-filter transaksi */}
               <div className="flex items-center justify-between gap-2 border-b border-border/75 px-3 py-2">
@@ -545,8 +545,8 @@ function Notifikasi() {
                   className={cn(
                     "ios-press inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     unreadOnly
-                      ? "border-transparent bg-foreground text-background dark:bg-primary dark:text-primary-foreground"
-                      : "border-border/80 bg-background text-muted-foreground hover:text-foreground",
+                      ? "border-transparent bg-primary text-primary-foreground"
+                      : "border-border/80 bg-surface/65 text-muted-foreground hover:bg-surface hover:text-foreground",
                   )}
                 >
                   <span
@@ -555,7 +555,7 @@ function Notifikasi() {
                       unreadOnly
                         ? "bg-current"
                         : unreadOrders > 0
-                          ? "bg-emerald-600"
+                          ? "bg-primary"
                           : "bg-muted-foreground/40",
                     )}
                     aria-hidden="true"
@@ -604,7 +604,7 @@ function Notifikasi() {
                       <Link
                         to="/dashboard/pesanan"
                         search={{ filter: "all" }}
-                        className="ios-press mt-4 inline-flex min-h-9 items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background dark:bg-primary dark:text-primary-foreground"
+                        className="ios-press mt-4 inline-flex min-h-9 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-92"
                       >
                         Buka Pesanan Saya
                       </Link>
@@ -635,9 +635,9 @@ function Notifikasi() {
                                   if (isUnread) void handleRead(item.id);
                                 }}
                                 className={cn(
-                                  "group flex w-full items-start gap-3 rounded-2xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  "group flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                   isSelected
-                                    ? "border-emerald-600/35 bg-emerald-500/[0.06] dark:border-emerald-500/35 dark:bg-emerald-500/[0.1]"
+                                    ? "border-primary/35 bg-surface-selected/65"
                                     : "border-transparent hover:bg-surface/75",
                                 )}
                               >
@@ -656,7 +656,7 @@ function Notifikasi() {
                                     <div className="flex min-w-0 items-center gap-1.5">
                                       {isUnread ? (
                                         <span
-                                          className="size-1.5 shrink-0 rounded-full bg-emerald-600"
+                                          className="size-1.5 shrink-0 rounded-full bg-primary"
                                           aria-label="Belum dibaca"
                                         />
                                       ) : null}
@@ -736,7 +736,7 @@ function Notifikasi() {
             {/* Panel Kanan: Kanvas Struk Tiket Marketplace */}
             <aside
               aria-label="Detail struk pesanan terpilih"
-              className="flex min-w-0 items-start justify-center overflow-y-auto border-l border-border/75 bg-[#F5F5F5] p-6 dark:bg-[#0A0A0A]"
+              className="flex min-w-0 items-start justify-center overflow-y-auto border-l border-border/75 bg-surface/45 p-6"
             >
               {activeOrderItem ? (
                 <OrderReceiptNotificationCard
@@ -785,8 +785,8 @@ function Notifikasi() {
                       className={cn(
                         "ios-press inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         active
-                          ? "border-transparent bg-foreground text-background dark:bg-primary dark:text-primary-foreground"
-                          : "border-border/80 bg-card text-muted-foreground",
+                          ? "border-transparent bg-primary text-primary-foreground"
+                          : "border-border/80 bg-card text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {f.label}
@@ -802,7 +802,7 @@ function Notifikasi() {
                 className={cn(
                   "ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   unreadOnly
-                    ? "border-transparent bg-emerald-700 text-white"
+                    ? "border-transparent bg-primary text-primary-foreground"
                     : "border-border/80 bg-card text-muted-foreground",
                 )}
               >
@@ -849,7 +849,7 @@ function Notifikasi() {
                   <Link
                     to="/dashboard/pesanan"
                     search={{ filter: "all" }}
-                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background dark:bg-primary dark:text-primary-foreground"
+                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-92"
                   >
                     Buka Pesanan Saya
                   </Link>
@@ -899,7 +899,7 @@ function Notifikasi() {
                                 <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                                   {isUnread ? (
                                     <span
-                                      className="size-1.5 shrink-0 rounded-full bg-emerald-600"
+                                      className="size-1.5 shrink-0 rounded-full bg-primary"
                                       aria-hidden="true"
                                     />
                                   ) : null}
@@ -965,7 +965,7 @@ function Notifikasi() {
             <Sheet open={mobileSheetOpen && Boolean(activeOrderItem)} onOpenChange={setMobileSheetOpen}>
               <SheetContent
                 side="bottom"
-                className="max-h-[92dvh] overflow-y-auto rounded-t-[24px] border-t border-border/80 bg-[#F5F5F5] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-10 dark:bg-[#0A0A0A]"
+                className="max-h-[92dvh] overflow-y-auto rounded-t-[24px] border-t border-border/80 bg-background px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-10"
               >
                 <SheetHeader className="sr-only">
                   <SheetTitle>Detail Struk Transaksi</SheetTitle>

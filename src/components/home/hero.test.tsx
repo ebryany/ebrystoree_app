@@ -288,4 +288,27 @@ describe("Modern SaaS Home Motion System (PatternCraft, FeralUI, Motion Primitiv
     expect(marqueeSectionSrc).toContain("Jeda ulasan");
     expect(marqueeSectionSrc).toContain("Putar ulasan");
   });
+
+  it("renders studio aesthetic tokens, TerasPPOB integration, isolated dark CTA, and Nexiron footer watermark", () => {
+    const heroHtml = renderToStaticMarkup(<HomeHero />);
+    expect(heroHtml).toContain("home-studio-dots");
+    expect(heroHtml).toContain("home-squircle-icon");
+    expect(heroHtml).toContain("home-float-card");
+    expect(heroHtml).toContain('href="/terasppob"');
+
+    const etalaseHtml = renderToStaticMarkup(<SaasEtalaseHeader />);
+    expect(etalaseHtml).toContain("TerasPPOB");
+    expect(etalaseHtml).toContain('href="/terasppob"');
+    expect(etalaseHtml).toContain("home-float-card");
+
+    const sellerHtml = renderToStaticMarkup(<SellerJoinSection />);
+    expect(sellerHtml).toContain("home-nexiron-dark");
+    expect(sellerHtml).not.toContain("—");
+
+    const stylesSrc = readFileSync("src/styles.css", "utf8");
+    expect(stylesSrc).toContain(".home-studio-dots");
+    expect(stylesSrc).toContain(".home-nexiron-dark");
+    expect(stylesSrc).toContain("color-scheme: only dark;");
+    expect(stylesSrc).toContain(".home-footer-watermark");
+  });
 });

@@ -210,7 +210,8 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(navRailSrc).toContain("followedContacts");
     expect(navRailSrc).toContain("Ringkasan profil Anda");
     expect(navRailSrc).toContain("Kreator dan toko yang diikuti");
-    expect(navRailSrc).toContain("bg-primary shadow-xs");
+    expect(navRailSrc).toContain("border border-border/85 bg-card shadow-2xs");
+    expect(navRailSrc).toContain("bg-primary");
 
     // Desktop 3-column right rail: real Messages/Chat Toko panel + MiniChatDock trigger + Suggestions + Saldo
     expect(rightRailSrc).toContain("listMyInquiries");
@@ -218,17 +219,13 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(rightRailSrc).toContain("Saran untuk Anda");
     expect(rightRailSrc).toContain("Saldo Ebrystore");
 
-    // Center feed: desktop Search + Buat Kiriman bar, Stories/Notes card, inline quick composer, modular elevated cards
+    // Center feed: unified single sticky flush-underline tab bar (mobile & desktop), zero duplicate search/compose chrome
     expect(feedSrc).toContain('layoutId="teras-active-tab-line"');
-    expect(feedSrc).toContain('layoutId="teras-desktop-tab-pill"');
-    expect(feedSrc).toContain("teras-tab-pill");
+    expect(feedSrc).toContain("teras-center-stage");
     expect(feedSrc).toContain("bg-primary");
-    const stylesSrc = readFileSync("src/styles.css", "utf8");
-    expect(stylesSrc).toContain('.teras-tab-pill[aria-selected="true"]');
-    expect(stylesSrc).toContain("color: var(--color-primary-foreground);");
+    expect(feedSrc).not.toContain("Buat Kiriman");
+    expect(feedSrc).toContain('variant="flat"');
     expect(feedSrc).toContain("terasHeaderHidden");
-    expect(feedSrc).toContain("Buat Kiriman");
-    expect(feedSrc).toContain('variant="card"');
     expect(feedSrc).not.toContain("<TerasUtilityStrip />");
     expect(feedSrc).toContain("onFollow={(uid) => void handleFollow(uid)}");
 
@@ -310,8 +307,9 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
     expect(threadDetailSrc).toContain("handleInlineReplySubmit");
     expect(threadDetailSrc).toContain('aria-label="Memuat detail utas"');
     expect(cardSrc).toContain('aria-label={post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}');
-    expect(rightRailSrc).toContain("rounded-2xl border border-border/75 bg-card");
-    expect(activeStripSrc).toContain("rounded-2xl border border-border/75 bg-card");
+    expect(rightRailSrc).toContain("divide-y divide-border/75");
+    expect(rightRailSrc).not.toContain("shadow-[var(--elev-1)]");
+    expect(activeStripSrc).toContain("border-b border-border/75 bg-card");
     expect(navRailSrc).toContain("ebry:teras-scroll-top");
     expect(feedSrc).toContain("ebry:teras-scroll-top");
     expect(feedSrc).toContain('aria-label="Topik aktif Teras"');
@@ -412,5 +410,30 @@ describe("Teras Super-App UX, Rebrand, and Conversational Commerce Contracts", (
       "threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full",
     );
     expect(threadDetailSrc).not.toContain("threads-stage-column min-h-[calc(100dvh-5rem)] overflow-hidden");
+
+    // Low-elevation SaaS architectural discipline across Teras Desktop + Mobile + Public Social (zero box-shadow/dot-grid slop)
+    expect(dashboardLayoutSrc).toContain("teras-shell-bg");
+    expect(dashboardLayoutSrc).not.toContain("teras-studio-canvas");
+    expect(navRailSrc).not.toContain("teras-studio-card");
+    expect(rightRailSrc).not.toContain("teras-studio-card");
+    expect(cardSrc).not.toContain("teras-studio-card");
+    expect(composerSrc).not.toContain("teras-studio-card");
+    expect(profileViewSrc).toContain("teras-center-stage");
+    expect(publicProfileSrc).toContain("teras-shell-bg");
+    expect(publicThreadSrc).toContain("teras-shell-bg");
+
+    // Editorial Share PNG Studio & Pop-up Native Dialog Discipline
+    const shareCardSrc = readFileSync("src/components/threads/thread-share-card.tsx", "utf8");
+    const verifyDialogSrc = readFileSync(
+      "src/components/threads/social-verification-request-dialog.tsx",
+      "utf8",
+    );
+    expect(shareCardSrc).toContain("renderShareCardToCanvas");
+    expect(shareCardSrc).toContain('closedby: "any"');
+    expect(shareCardSrc).not.toContain("EBRYSTORE TERAS");
+    expect(shareCardSrc).not.toContain("emerald-600");
+    expect(shareCardSrc).not.toContain("\u2014");
+    expect(verifyDialogSrc).not.toContain("Teras &amp; Klip");
+    expect(verifyDialogSrc).not.toContain("\u2014");
   });
 });

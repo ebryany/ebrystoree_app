@@ -4,16 +4,16 @@ import { ArrowRight, BarChart3, MessagesSquare, ShieldCheck, Store, Wallet } fro
 import { EbryWebglSurface } from "@/components/home/ebry-webgl-surface";
 import { SpotlightCard } from "@/components/home/motion-primitives";
 import {
-  ScrollHairline,
   ScrollLineMask,
   ScrollRevealItem,
   ScrollRevealSection,
 } from "@/components/home/scroll-choreography";
 
 /**
- * Jalur masuk seller terbuka tanpa outer card maupun blok gelap bertumpuk:
- * tipografi editorial di kiri + daftar 4 kemampuan bernomor murni di bawah
- * dengan gelombang 3D Three.js transparan yang bereaksi terhadap scroll.
+ * Jalur masuk seller bergaya Nexiron:
+ * - Kartu gelap obsidian membulat dengan sorotan cahaya studio lembut di puncak tengah
+ *   (`color-scheme: only dark` + latar & teks eksplisit sesuai modern-web-guidance).
+ * - Tombol CTA putih kontras tinggi, daftar 4 manfaat bernomor, dan bukti toko nyata.
  */
 
 const PERKS = [
@@ -46,127 +46,116 @@ export function SellerJoinSection({
   stores?: Array<{ name: string; slug: string }>;
 }) {
   return (
-    <section
-      aria-labelledby="seller-join-heading"
-      className="relative overflow-hidden border-t border-border pt-14 sm:pt-20"
-    >
-      {/* Latar PatternCraft grid & FeralUI mesh tipis menyatu dengan permukaan Three.js */}
-      <div
-        aria-hidden="true"
-        className="ebry-patterncraft-grid pointer-events-none absolute inset-0 opacity-70"
-      />
-      <div
-        aria-hidden="true"
-        className="ebry-feral-mesh pointer-events-none absolute inset-0 opacity-85"
-      />
-      {/* Gelombang 3D Three.js transparan menyatu langsung dengan latar halaman */}
-      <EbryWebglSurface activePillar="teras" className="opacity-75 lg:left-[42%]" />
+    <section aria-labelledby="seller-join-heading" className="pt-4 sm:pt-8">
+      <div className="home-nexiron-dark relative overflow-hidden rounded-[32px] px-6 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-20">
+        {/* Pola dot studio tipis + gelombang WebGL halus yang bisa dijeda */}
+        <div
+          aria-hidden="true"
+          className="home-studio-dots pointer-events-none absolute inset-0 opacity-25"
+        />
+        <EbryWebglSurface activePillar="teras" className="opacity-35" />
 
-      <ScrollRevealSection className="relative z-10 pb-14">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-end lg:gap-12">
-          <div className="min-w-0">
-            <ScrollLineMask>
+        <ScrollRevealSection className="relative z-10">
+          {/* Poros Tengah Kontras Tinggi (Nexiron signature) */}
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3.5 py-1 text-xs font-semibold text-white/90">
+              <Store className="size-3.5" aria-hidden="true" />
+              <span>Buka Toko di Ebrystore</span>
+            </span>
+
+            <ScrollLineMask className="mt-5">
               <h2
                 id="seller-join-heading"
-                className="max-w-[20ch] font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.45rem]"
+                className="text-balance font-display text-3xl font-bold leading-[1.08] tracking-[-0.035em] text-white sm:text-4xl lg:text-[2.85rem]"
               >
-                Punya produk digital atau jasa untuk <span className="text-primary">dijual?</span>
+                Punya produk digital atau jasa untuk{" "}
+                <span className="text-white/70">dijual?</span>
               </h2>
             </ScrollLineMask>
-            <ScrollRevealItem index={0} yOffset={20}>
-              <p className="mt-3.5 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+
+            <ScrollRevealItem index={0} yOffset={18}>
+              <p className="mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-white/75 sm:text-base">
                 Buka toko, susun kesepakatan kerja, dan terima pendapatan yang tercatat di saldo
                 toko setelah pembeli menerima hasil.
               </p>
             </ScrollRevealItem>
+
+            <ScrollRevealItem
+              index={1}
+              yOffset={18}
+              className="mt-8 flex flex-col items-center gap-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/auth"
+                  className="home-studio-lift inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-neutral-950 shadow-[0_14px_30px_-12px_rgba(255,255,255,0.45)] transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <span>Mulai jualan</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/bantuan"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/18 bg-white/8 px-5 text-sm font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/14 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  Cara kerja jualan
+                </Link>
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-xs text-white/65">
+                <ShieldCheck className="size-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                <span>Setiap jasa ditinjau admin sebelum tayang</span>
+              </p>
+            </ScrollRevealItem>
           </div>
 
-          <ScrollRevealItem
-            index={1}
-            yOffset={20}
-            className="flex flex-col items-start gap-3 lg:items-end"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                to="/auth"
-                className="ebry-spring-lift inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span>Mulai jualan</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/bantuan"
-                className="inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-card/90 px-4 text-sm font-semibold text-foreground backdrop-blur-sm transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Cara kerja jualan
-              </Link>
-            </div>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              Setiap jasa ditinjau admin sebelum tayang
-            </p>
-          </ScrollRevealItem>
-        </div>
+          {/* 4 Manfaat Bernomor di Pita Gelap Translusen */}
+          <SpotlightCard className="mt-12 rounded-[24px] border border-white/12 bg-white/[0.04]">
+            <ol className="relative z-10 grid grid-cols-1 divide-y divide-white/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+              {PERKS.map((perk, i) => (
+                <li
+                  key={perk.title}
+                  className={`p-5 sm:p-6 ${
+                    i >= 2 ? "sm:border-t sm:border-white/10 lg:border-t-0" : ""
+                  } ${i % 2 === 1 ? "sm:border-l sm:border-white/10" : ""}`}
+                >
+                  <ScrollRevealItem index={i + 1} stepDelay={0.07} yOffset={22}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="grid size-8 place-items-center rounded-lg border border-white/12 bg-white/8 text-white">
+                        <perk.icon className="size-4" aria-hidden="true" strokeWidth={1.75} />
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="font-mono text-xs font-semibold tabular-nums text-white/50"
+                      >
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+                    <p className="mt-4 font-display text-sm font-bold text-white sm:text-base">
+                      {perk.title}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-white/70 sm:text-sm">
+                      {perk.body}
+                    </p>
+                  </ScrollRevealItem>
+                </li>
+              ))}
+            </ol>
+          </SpotlightCard>
 
-        <ScrollHairline delay={0.12} className="mt-10" />
-
-        {/* 4 manfaat bernomor terbuka dengan sorotan kursor halus (SpotlightCard) */}
-        <SpotlightCard>
-          <ol className="relative z-10 grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            {PERKS.map((perk, i) => (
-              <li
-                key={perk.title}
-                className={`py-6 sm:px-6 sm:py-8 ${i === 0 ? "sm:pl-0" : ""} ${
-                  i >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""
-                } ${i % 2 === 1 ? "sm:border-l sm:border-border" : ""} ${
-                  i === PERKS.length - 1 ? "lg:pr-0" : ""
-                }`}
-              >
-                <ScrollRevealItem index={i + 1} stepDelay={0.075} yOffset={26}>
-                  <div className="flex items-center justify-between gap-2">
-                    <perk.icon
-                      className="size-4 text-primary"
-                      aria-hidden="true"
-                      strokeWidth={1.75}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"
-                    >
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                  </div>
-                  <p className="mt-4 font-display text-sm font-bold text-foreground sm:text-base">
-                    {perk.title}
-                  </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                    {perk.body}
-                  </p>
-                </ScrollRevealItem>
-              </li>
-            ))}
-          </ol>
-        </SpotlightCard>
-
-        {/* Bukti nyata: toko yang benar-benar punya jasa tayang */}
-        {stores.length > 0 ? (
-          <>
-            <ScrollHairline delay={0.26} />
+          {/* Bukti Nyata: Toko yang Benar-Benar Punya Jasa Tayang */}
+          {stores.length > 0 ? (
             <ScrollRevealItem
               index={5}
-              yOffset={18}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-6"
+              yOffset={16}
+              className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row"
             >
-              <p className="text-xs font-semibold text-muted-foreground">
-                Toko yang sudah berjualan
-              </p>
-              <ul className="flex min-w-0 flex-wrap gap-2">
+              <p className="text-xs font-semibold text-white/65">Toko yang sudah berjualan</p>
+              <ul className="flex min-w-0 flex-wrap justify-center gap-2 sm:justify-end">
                 {stores.map((store) => (
                   <li key={store.slug}>
                     <Link
                       to="/toko/$slug"
                       params={{ slug: store.slug }}
-                      className="ebry-transition-card inline-flex min-h-11 items-center rounded-control border border-border bg-card/90 px-3.5 text-xs font-semibold text-foreground backdrop-blur-sm hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-10 items-center rounded-xl border border-white/14 bg-white/[0.06] px-3.5 text-xs font-semibold text-white/90 transition-colors hover:border-white/30 hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
                       {store.name}
                     </Link>
@@ -174,9 +163,9 @@ export function SellerJoinSection({
                 ))}
               </ul>
             </ScrollRevealItem>
-          </>
-        ) : null}
-      </ScrollRevealSection>
+          ) : null}
+        </ScrollRevealSection>
+      </div>
     </section>
   );
 }

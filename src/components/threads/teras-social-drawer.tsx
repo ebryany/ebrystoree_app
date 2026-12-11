@@ -98,13 +98,13 @@ export function TerasSocialDrawerContent({
   }
 
   const primaryRowClass =
-    "ios-press flex min-h-11 items-center gap-3.5 rounded-xl px-3 text-[15px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "ios-press flex min-h-11 items-center gap-3.5 rounded-xl px-3 text-[14.5px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   const secondaryRowClass =
-    "ios-press flex min-h-10 items-center gap-3.5 rounded-xl px-3 text-[14px] font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "ios-press flex min-h-10 items-center gap-3.5 rounded-xl px-3 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white text-foreground dark:bg-[#0a0a0a]">
+    <div className="flex h-full min-h-0 flex-col bg-card text-foreground">
       {/* Header profil sosial bersih tanpa kotak border */}
       <div className="px-4 pb-3 pt-4">
         <div className="flex items-start justify-between gap-2">
@@ -126,9 +126,9 @@ export function TerasSocialDrawerContent({
             onClick={close}
             aria-label="Tutup menu"
             autoFocus
-            className="ios-press -mr-1 -mt-1 grid size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press -mr-1 -mt-1 grid size-9 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X className="size-5" strokeWidth={1.9} aria-hidden="true" />
+            <X className="size-4" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -170,7 +170,7 @@ export function TerasSocialDrawerContent({
       </div>
 
       {/* Ringkasan saldo ringkas + Top up 1-tap (native dialog tetap aktif) */}
-      <div className="border-y border-border/45 py-1.5">
+      <div className="border-y border-border/75 py-1.5">
         <TerasUtilityStrip />
       </div>
 
@@ -236,7 +236,7 @@ export function TerasSocialDrawerContent({
             />
             <span className="flex-1">Keranjang</span>
             {cart.count > 0 ? (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-[11px] font-bold tabular-nums text-background">
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-primary-foreground">
                 {cart.count > 9 ? "9+" : cart.count}
               </span>
             ) : null}

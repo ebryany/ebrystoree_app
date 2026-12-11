@@ -443,7 +443,7 @@ export function OrderReceiptNotificationCard({
       </div>
 
       {/* Grup 1: Status & Ringkasan + Salin Nomor Pesanan */}
-      <div className="divide-y divide-black/[0.06] overflow-hidden rounded-[16px] bg-white ring-1 ring-black/[0.06] dark:divide-white/[0.08] dark:bg-[#161616] dark:ring-white/[0.08]">
+      <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/80 bg-card">
         <div className="px-4 py-3.5">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[13px] text-neutral-500 dark:text-neutral-400">Status</span>
@@ -484,7 +484,7 @@ export function OrderReceiptNotificationCard({
         <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
           Rincian Transaksi
         </p>
-        <div className="overflow-hidden rounded-[16px] bg-white ring-1 ring-black/[0.06] dark:bg-[#161616] dark:ring-white/[0.08]">
+        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
           {order ? (
             <dl className="divide-y divide-black/[0.06] text-[13px] dark:divide-white/[0.08]">
               {order.paymentNumber ? (
@@ -582,7 +582,7 @@ export function OrderReceiptNotificationCard({
         </div>
       </div>
 
-      {/* Tombol Aksi iOS Crisp */}
+      {/* Tombol Aksi Utama & Sekunder (selaras palet ink-teal SaaS) */}
       <div className="mt-4 flex flex-col gap-2">
         {href ? (
           <Link
@@ -591,7 +591,7 @@ export function OrderReceiptNotificationCard({
             onClick={() => {
               if (!item.read_at && onMarkRead) onMarkRead(item.id);
             }}
-            className="ios-press inline-flex min-h-[46px] w-full items-center justify-center rounded-[13px] bg-neutral-950 px-4 text-[14px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white dark:text-neutral-950"
+            className="ios-press inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {primaryCtaLabel(item, staff)}
           </Link>
@@ -600,9 +600,9 @@ export function OrderReceiptNotificationCard({
         <button
           type="button"
           onClick={() => printReceiptPdf(item, brandName, brandLogo)}
-          className="ios-press inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[13px] bg-white px-4 text-[14px] font-semibold text-neutral-900 ring-1 ring-black/[0.08] transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#161616] dark:text-neutral-100 dark:ring-white/[0.1] dark:hover:bg-[#222222]"
+          className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border/80 bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Download className="size-4 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+          <Download className="size-4 text-muted-foreground" aria-hidden="true" />
           <span>Unduh Struk PDF</span>
         </button>
       </div>

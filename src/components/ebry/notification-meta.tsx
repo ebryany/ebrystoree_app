@@ -135,6 +135,22 @@ const PREFIX_TONE: Array<[RegExp, NotificationTone]> = [
     },
   ],
   [
+    /^social\.story_react/,
+    {
+      icon: Heart,
+      label: "Reaksi Story",
+      wrap: "bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20",
+    },
+  ],
+  [
+    /^social\.story_reply/,
+    {
+      icon: MessageCircle,
+      label: "Balasan Story",
+      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+    },
+  ],
+  [
     /^(social\.reply|social\.quote|social_thread)/,
     {
       icon: MessageCircle,
@@ -252,10 +268,15 @@ export function socialNotificationKind(
   type?: string | null,
 ): Exclude<SocialNotificationFilter, "all"> | "other" {
   const t = (type ?? "").toLowerCase();
-  if (t.startsWith("social.like")) return "like";
+  if (t.startsWith("social.like") || t.startsWith("social.story_react")) return "like";
   if (t.startsWith("social.follow")) return "follow";
   if (t.startsWith("social.repost") || t.startsWith("social.mention")) return "repost_mention";
-  if (t.startsWith("social.reply") || t.startsWith("social.quote") || t === "social_thread") {
+  if (
+    t.startsWith("social.reply") ||
+    t.startsWith("social.story_reply") ||
+    t.startsWith("social.quote") ||
+    t === "social_thread"
+  ) {
     return "reply";
   }
   return "other";

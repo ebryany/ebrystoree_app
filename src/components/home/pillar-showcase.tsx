@@ -135,16 +135,20 @@ export function PillarShowcase({
       {/* Gelombang 3D Three.js transparan menyatu langsung dengan kanvas section */}
       <EbryWebglSurface activePillar={activePillar} className="opacity-90 lg:left-[38%]" />
 
-      <ScrollRevealSection className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:border-x lg:border-border/70 lg:px-10 lg:py-28 2xl:max-w-[88rem]">
+      <ScrollRevealSection className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-10 lg:py-28 2xl:max-w-[88rem]">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-center lg:gap-16">
-          {/* Kolom Kiri: Editorial stepper terbuka tanpa card */}
+          {/* Kolom Kiri: Editorial stepper studio */}
           <div className="min-w-0">
-            <ScrollLineMask>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-primary shadow-2xs">
+              Alur Ekosistem
+            </span>
+            <ScrollLineMask className="mt-4">
               <h2
                 id={`${baseId}-heading`}
-                className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.45rem]"
+                className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.032em] text-foreground sm:text-3xl lg:text-[2.55rem]"
               >
-                Dari unggahan Teras sampai <span className="text-primary">pesanan selesai</span>
+                Dari unggahan Teras sampai{" "}
+                <span className="text-muted-foreground/80">pesanan selesai</span>
               </h2>
             </ScrollLineMask>
 
@@ -162,7 +166,7 @@ export function PillarShowcase({
               aria-label="Pilih pilar Ebrystore"
               aria-orientation="vertical"
               onKeyDown={onTabKeyDown}
-              className="divide-y divide-border border-b border-border"
+              className="mt-4 space-y-2"
             >
               {PILLARS.map((pillar, i) => {
                 const selected = pillar.key === activePillar;
@@ -179,17 +183,19 @@ export function PillarShowcase({
                       tabIndex={selected ? 0 : -1}
                       onClick={() => onSelectPillar(pillar.key)}
                       className={cn(
-                        "group relative flex w-full items-start gap-4 py-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:py-5",
+                        "group relative flex w-full items-start gap-4 rounded-2xl border px-4 py-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:px-5 sm:py-4.5",
                         selected
-                          ? "text-foreground"
-                          : "text-muted-foreground hover:text-foreground",
+                          ? "border-border bg-surface/90 text-foreground shadow-xs"
+                          : "border-transparent bg-transparent text-muted-foreground hover:border-border/60 hover:bg-surface/45 hover:text-foreground",
                       )}
                     >
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "mt-0.5 shrink-0 font-mono text-xs font-semibold tabular-nums transition-colors",
-                          selected ? "text-primary" : "text-muted-foreground/75",
+                          "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg font-mono text-[11px] font-bold tabular-nums transition-colors",
+                          selected
+                            ? "bg-primary text-primary-foreground"
+                            : "border border-border bg-card text-muted-foreground",
                         )}
                       >
                         {pillar.index}
@@ -208,7 +214,7 @@ export function PillarShowcase({
                         </span>
                         <span
                           className={cn(
-                            "mt-1.5 block text-xs leading-relaxed transition-colors sm:text-sm",
+                            "mt-1 block text-xs leading-relaxed transition-colors sm:text-sm",
                             selected ? "text-muted-foreground" : "text-muted-foreground/80",
                           )}
                         >
@@ -221,7 +227,7 @@ export function PillarShowcase({
                           layoutId="ebry-pillar-active-line"
                           transition={spring}
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-primary"
+                          className="pointer-events-none absolute inset-y-3 left-0 w-[3px] rounded-full bg-primary"
                         />
                       ) : null}
                     </button>
@@ -237,23 +243,41 @@ export function PillarShowcase({
             >
               <Link
                 to={resolvedCtaTo}
-                className="ebry-spring-lift inline-flex min-h-11 items-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="home-studio-lift inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--color-primary)_60%,transparent)] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span>{current.ctaLabel}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <a
                 href="#etalase-langsung"
-                className="inline-flex min-h-11 items-center rounded-control border border-border bg-card/85 px-4 text-sm font-semibold text-foreground backdrop-blur-sm transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card/90 px-4 text-sm font-semibold text-foreground shadow-2xs transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Lihat etalase live
               </a>
             </ScrollRevealItem>
           </div>
 
-          {/* Kolom Kanan: Satu bingkai produk bersih dengan sorotan kursor halus (SpotlightCard) */}
+          {/* Kolom Kanan: Jendela Pratinjau Studio Elevasi */}
           <ScrollDepthFrame>
-            <SpotlightCard className="rounded-2xl border border-border bg-card/95 shadow-[var(--elev-2)] backdrop-blur-sm">
+            <SpotlightCard className="home-float-card rounded-[28px] overflow-hidden">
+              {/* Bar krom studio halus di atas jendela pratinjau */}
+              <div
+                aria-hidden="true"
+                className="relative z-10 flex items-center justify-between gap-3 border-b border-border/80 bg-surface/75 px-5 py-3"
+              >
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-full bg-border" />
+                  <span className="size-2.5 rounded-full bg-border" />
+                  <span className="size-2.5 rounded-full bg-border" />
+                </span>
+                <span className="rounded-full border border-border/80 bg-card px-3 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  Pratinjau · {current.title}
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-primary">
+                  {current.index}
+                </span>
+              </div>
+
               <div
                 role="tabpanel"
                 aria-labelledby={`${baseId}-tab-${current.key}`}

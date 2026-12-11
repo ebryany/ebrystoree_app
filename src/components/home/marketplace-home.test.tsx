@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
     options,
     useParams: () => ({ slug: "template-asli" }),
+    useLoaderData: () => ({ initialStats: null, initialShelves: null }),
   }),
   useNavigate: () => vi.fn(),
   useRouterState: (opts?: { select?: (s: unknown) => unknown }) => {

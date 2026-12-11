@@ -81,30 +81,27 @@ export function TerasWeeklyHypeSpotlight() {
   if (!data || data.topPosts.length === 0) return null;
 
   return (
-    <section
-      aria-labelledby="teras-hype-spotlight-heading"
-      className="overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]"
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
+    <section aria-labelledby="teras-hype-spotlight-heading" className="p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <h2
           id="teras-hype-spotlight-heading"
-          className="inline-flex items-center gap-1.5 font-display text-[13px] font-semibold tracking-[-0.01em] text-foreground"
+          className="inline-flex items-center gap-1.5 font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground"
         >
-          <Flame className="size-3.5 text-foreground/80" aria-hidden="true" />
-          <span>Sorotan Hype minggu ini</span>
+          <Flame className="size-3.5 text-primary" aria-hidden="true" />
+          <span>Hype minggu ini</span>
         </h2>
-        <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-muted-foreground dark:bg-white/[0.08]">
+        <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
           Sisa {data.remaining}/{TERAS_WEEKLY_HYPE_QUOTA}
         </span>
       </div>
 
-      <ul className="divide-y divide-border/45">
+      <ul className="space-y-1">
         {data.topPosts.map((item, idx) => (
           <li key={item.postId}>
             <Link
               to="/dashboard/thread/$id"
               params={{ id: item.postId }}
-              className="group flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="group -mx-2 flex items-start gap-2.5 rounded-control px-2 py-2 transition-colors hover:bg-surface/85 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
             >
               <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-foreground/[0.06] text-[11px] font-bold tabular-nums text-foreground dark:bg-white/[0.08]">
                 {idx + 1}
@@ -186,31 +183,31 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
       aria-labelledby={compact ? "teras-starter-packs-mobile" : "teras-starter-packs-desktop"}
       className={cn(
         compact
-          ? "min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/75 bg-card py-3.5 shadow-[var(--elev-1)] xl:hidden"
-          : "overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]",
+          ? "min-w-0 max-w-full overflow-hidden border-b border-border/75 bg-card py-4 xl:hidden"
+          : "p-4",
       )}
     >
       <div
         className={cn(
           "flex items-center justify-between gap-2",
-          compact ? "mb-2.5 px-4 sm:px-5" : "border-b border-border/50 px-4 py-3",
+          compact ? "mb-2.5 px-4 sm:px-5" : "mb-2.5",
         )}
       >
         <h2
           id={compact ? "teras-starter-packs-mobile" : "teras-starter-packs-desktop"}
-          className="inline-flex items-center gap-1.5 font-display text-[13px] font-semibold tracking-[-0.01em] text-foreground"
+          className="inline-flex items-center gap-1.5 font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground"
         >
-          <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          <Users className="size-3.5 text-primary" aria-hidden="true" />
           <span>Starter Packs Teras</span>
         </h2>
-        <span className="text-[11px] font-medium text-muted-foreground">Ikuti 1-klik</span>
+        <span className="text-[11px] text-muted-foreground">Ikuti 1-klik</span>
       </div>
 
       <div
         className={cn(
           compact
-            ? "flex min-w-0 max-w-full gap-2.5 overflow-x-auto overscroll-x-contain px-4 sm:px-5 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            : "divide-y divide-border/45",
+            ? "flex min-w-0 max-w-full gap-2.5 overflow-x-auto overscroll-x-contain px-4 sm:px-6 [scroll-snap-type:inline_proximity] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "divide-y divide-border/60",
         )}
       >
         {packs.map((pack) => {
@@ -222,8 +219,8 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
               key={pack.id}
               className={cn(
                 compact
-                  ? "flex w-[256px] shrink-0 snap-start flex-col justify-between gap-2.5 rounded-2xl border border-border/70 bg-surface/55 p-3.5"
-                  : "space-y-2.5 px-4 py-3.5",
+                  ? "flex w-[256px] shrink-0 snap-start flex-col justify-between gap-2.5 rounded-xl border border-border/80 bg-surface/50 p-3.5"
+                  : "space-y-2.5 py-3 first:pt-1 last:pb-0",
               )}
             >
               <div>

@@ -93,13 +93,13 @@ function IosIconChip({
   return (
     <span
       className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-[10px]",
+        "grid size-8 shrink-0 place-items-center rounded-xl border",
         tone === "danger"
-          ? "bg-destructive/10 text-destructive"
-          : "bg-foreground/[0.055] text-foreground/80 dark:bg-white/[0.08] dark:text-foreground/90",
+          ? "border-destructive/20 bg-destructive/10 text-destructive"
+          : "border-border/70 bg-surface text-primary",
       )}
     >
-      <Icon className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
+      <Icon className="size-[16px]" strokeWidth={1.9} aria-hidden="true" />
     </span>
   );
 }
@@ -129,7 +129,7 @@ function SettingsGroup({
         </h2>
         {trailing}
       </div>
-      <div className="teras-ios-glass-card overflow-hidden">{children}</div>
+      <div className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card">{children}</div>
     </section>
   );
 }
@@ -444,9 +444,9 @@ function PengaturanTerasPage() {
   const activeMeta = activeEdit ? SECTION_TITLE[activeEdit] : null;
 
   return (
-    <div className="mx-auto w-full max-w-[660px] space-y-6 pb-8">
-      {/* Sticky iOS Liquid Glass Header Bar */}
-      <header className="teras-ios-glass-bar sticky top-[56px] z-20 -mx-4 flex items-center gap-3 px-4 py-3 md:static md:mx-0 md:rounded-[20px] md:border md:border-border/60 md:px-4 md:py-3.5">
+    <div className="mx-auto w-full max-w-[740px] space-y-5 pb-8">
+      {/* Sticky Header Bar selaras dengan Notifikasi & Beranda */}
+      <header className="teras-ios-glass-bar sticky top-[56px] z-20 -mx-4 flex items-center gap-3 border-b border-border/80 px-4 py-3 md:static md:mx-0 md:rounded-2xl md:border md:border-border/80 md:bg-card md:px-4 md:py-3.5">
         {activeEdit ? (
           <button
             type="button"
@@ -456,25 +456,25 @@ function PengaturanTerasPage() {
                 ? "Kembali ke profil Teras"
                 : "Kembali ke Pengaturan"
             }
-            className="ios-press grid size-10 shrink-0 place-items-center rounded-full border border-border/75 bg-card/85 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press grid size-9 shrink-0 place-items-center rounded-xl border border-border/80 bg-surface/65 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ChevronLeft className="size-5" aria-hidden="true" />
+            <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
         ) : (
           <Link
             to="/dashboard/profil"
             aria-label="Kembali ke profil Teras"
-            className="ios-press grid size-10 shrink-0 place-items-center rounded-full border border-border/75 bg-card/85 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press grid size-9 shrink-0 place-items-center rounded-xl border border-border/80 bg-surface/65 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ChevronLeft className="size-5" aria-hidden="true" />
+            <ChevronLeft className="size-4" aria-hidden="true" />
           </Link>
         )}
 
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl font-bold tracking-[-0.03em] text-foreground sm:text-2xl [text-wrap:balance]">
+          <h1 className="font-display text-[19px] font-bold tracking-[-0.025em] text-foreground sm:text-[21px] [text-wrap:balance]">
             {activeMeta ? activeMeta.title : "Pengaturan"}
           </h1>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-[13px]">
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {activeMeta ? activeMeta.subtitle : "Profil Teras, privasi, dan akun Ebrystore."}
           </p>
         </div>
@@ -559,14 +559,14 @@ function PengaturanTerasPage() {
               type="button"
               onClick={closeInlineEditor}
               disabled={profileMutation.isPending}
-              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl border border-border/80 bg-card/85 px-5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl border border-border/80 bg-card px-5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={profileMutation.isPending}
-              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white dark:text-black"
+              className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:opacity-92 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {profileMutation.isPending ? "Menyimpan..." : "Simpan perubahan"}
             </button>
@@ -680,14 +680,14 @@ function PengaturanTerasPage() {
               type="button"
               onClick={closeInlineEditor}
               disabled={passwordMutation.isPending}
-              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl border border-border/80 bg-card/85 px-5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl border border-border/80 bg-card px-5 text-sm font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={passwordMutation.isPending}
-              className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white dark:text-black"
+              className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:opacity-92 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {passwordMutation.isPending ? "Memperbarui..." : "Perbarui kata sandi"}
             </button>
@@ -696,10 +696,10 @@ function PengaturanTerasPage() {
       ) : (
         /* Tampilan utama Pengaturan bergaya Teras x Apple iOS Settings Frosted Glass */
         <>
-          {/* Kartu Identitas Teras bergaya Apple Account di iPhone Settings */}
-          <section aria-labelledby="teras-profile-card-heading" className="teras-ios-glass-card overflow-hidden">
+          {/* Kartu Identitas Teras */}
+          <section aria-labelledby="teras-profile-card-heading" className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card">
             {isRenderableImageUrl(banner) ? (
-              <div className="h-24 w-full overflow-hidden border-b border-border/55 bg-surface sm:h-28">
+              <div className="h-24 w-full overflow-hidden border-b border-border/70 bg-surface sm:h-28">
                 <img
                   src={banner}
                   alt=""
@@ -728,7 +728,7 @@ function PengaturanTerasPage() {
                       <span className="truncate text-[13px] font-medium text-muted-foreground">
                         @{creator.handle}
                       </span>
-                      <span className="inline-flex items-center rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground dark:bg-white/[0.08]">
+                      <span className="inline-flex items-center rounded-md border border-border/75 bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
                         teras
                       </span>
                     </div>
@@ -743,9 +743,9 @@ function PengaturanTerasPage() {
                     data-profile-editor-trigger
                     onClick={() => openInlineEditor("profil")}
                     disabled={creatorQ.isPending}
-                    className="ios-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-foreground/[0.05] px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.09] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.08] dark:hover:bg-white/[0.13]"
+                    className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Pencil className="size-3.5" aria-hidden="true" />
+                    <Pencil className="size-3.5 text-primary" aria-hidden="true" />
                     <span>Edit profil</span>
                   </button>
                 </div>
@@ -854,7 +854,7 @@ function PengaturanTerasPage() {
                     <li key={s.to} className="min-w-0">
                       <Link
                         to={s.to}
-                        className="teras-ios-glass-card ios-press flex h-full min-h-[82px] flex-col justify-between gap-2.5 p-3.5 transition-colors hover:bg-white/95 dark:hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="teras-ios-glass-card ios-press flex h-full min-h-[82px] flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-3.5 transition-colors hover:border-primary/35 hover:bg-surface/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <IosIconChip icon={s.icon} />
                         <span className="min-w-0">
@@ -933,7 +933,7 @@ function PengaturanTerasPage() {
                 </ul>
               </SettingsGroup>
 
-              <div className="teras-ios-glass-card overflow-hidden">
+              <div className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card">
                 <ul>
                   <MenuRow
                     icon={LogOut}

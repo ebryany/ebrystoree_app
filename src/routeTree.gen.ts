@@ -166,11 +166,13 @@ import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/publ
 import { Route as ApiPublicJobsRuntimeHealthRouteImport } from './routes/api/public/jobs/runtime-health'
 import { Route as ApiPublicJobsSennpayyReconcileRouteImport } from './routes/api/public/jobs/sennpayy-reconcile'
 import { Route as ApiPublicJobsShopeepayReconcileRouteImport } from './routes/api/public/jobs/shopeepay-reconcile'
+import { Route as ApiPublicJobsSocialStoryCleanupRouteImport } from './routes/api/public/jobs/social-story-cleanup'
 import { Route as ApiPublicJobsTelegramDispatchRouteImport } from './routes/api/public/jobs/telegram-dispatch'
 import { Route as ApiPublicJobsWaDispatchRouteImport } from './routes/api/public/jobs/wa-dispatch'
 import { Route as ApiPublicOgImageSplatRouteImport } from './routes/api/public/og-image.$'
 import { Route as ApiPublicServiceMediaSplatRouteImport } from './routes/api/public/service-media.$'
 import { Route as ApiPublicSocialReelSplatRouteImport } from './routes/api/public/social-reel.$'
+import { Route as ApiPublicSocialStorySplatRouteImport } from './routes/api/public/social-story.$'
 import { Route as ApiPublicWaWebhookRouteImport } from './routes/api/public/wa/webhook'
 import { Route as ApiV1CatalogSplatRouteImport } from './routes/api/v1/catalog/$'
 import { Route as AsFebAuthAdminRouteImport } from './routes/as.feb.auth.admin'
@@ -1094,6 +1096,12 @@ const ApiPublicJobsShopeepayReconcileRoute =
     path: '/api/public/jobs/shopeepay-reconcile',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsSocialStoryCleanupRoute =
+  ApiPublicJobsSocialStoryCleanupRouteImport.update({
+    id: '/api/public/jobs/social-story-cleanup',
+    path: '/api/public/jobs/social-story-cleanup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsTelegramDispatchRoute =
   ApiPublicJobsTelegramDispatchRouteImport.update({
     id: '/api/public/jobs/telegram-dispatch',
@@ -1120,6 +1128,12 @@ const ApiPublicSocialReelSplatRoute =
   ApiPublicSocialReelSplatRouteImport.update({
     id: '/api/public/social-reel/$',
     path: '/api/public/social-reel/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicSocialStorySplatRoute =
+  ApiPublicSocialStorySplatRouteImport.update({
+    id: '/api/public/social-story/$',
+    path: '/api/public/social-story/$',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicWaWebhookRoute = ApiPublicWaWebhookRouteImport.update({
@@ -1556,11 +1570,13 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
+  '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
+  '/api/public/social-story/$': typeof ApiPublicSocialStorySplatRoute
   '/api/public/wa/webhook': typeof ApiPublicWaWebhookRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
@@ -1760,11 +1776,13 @@ export interface FileRoutesByTo {
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
+  '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
+  '/api/public/social-story/$': typeof ApiPublicSocialStorySplatRoute
   '/api/public/wa/webhook': typeof ApiPublicWaWebhookRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
@@ -1978,11 +1996,13 @@ export interface FileRoutesById {
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
+  '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
   '/api/public/service-media/$': typeof ApiPublicServiceMediaSplatRoute
   '/api/public/social-reel/$': typeof ApiPublicSocialReelSplatRoute
+  '/api/public/social-story/$': typeof ApiPublicSocialStorySplatRoute
   '/api/public/wa/webhook': typeof ApiPublicWaWebhookRoute
   '/api/v1/catalog/$': typeof ApiV1CatalogSplatRoute
   '/as/feb/auth/admin': typeof AsFebAuthAdminRoute
@@ -2196,11 +2216,13 @@ export interface FileRouteTypes {
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
+    | '/api/public/jobs/social-story-cleanup'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
+    | '/api/public/social-story/$'
     | '/api/public/wa/webhook'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
@@ -2400,11 +2422,13 @@ export interface FileRouteTypes {
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
+    | '/api/public/jobs/social-story-cleanup'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
+    | '/api/public/social-story/$'
     | '/api/public/wa/webhook'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
@@ -2617,11 +2641,13 @@ export interface FileRouteTypes {
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
+    | '/api/public/jobs/social-story-cleanup'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
     | '/api/public/service-media/$'
     | '/api/public/social-reel/$'
+    | '/api/public/social-story/$'
     | '/api/public/wa/webhook'
     | '/api/v1/catalog/$'
     | '/as/feb/auth/admin'
@@ -2738,11 +2764,13 @@ export interface RootRouteChildren {
   ApiPublicJobsRuntimeHealthRoute: typeof ApiPublicJobsRuntimeHealthRoute
   ApiPublicJobsSennpayyReconcileRoute: typeof ApiPublicJobsSennpayyReconcileRoute
   ApiPublicJobsShopeepayReconcileRoute: typeof ApiPublicJobsShopeepayReconcileRoute
+  ApiPublicJobsSocialStoryCleanupRoute: typeof ApiPublicJobsSocialStoryCleanupRoute
   ApiPublicJobsTelegramDispatchRoute: typeof ApiPublicJobsTelegramDispatchRoute
   ApiPublicJobsWaDispatchRoute: typeof ApiPublicJobsWaDispatchRoute
   ApiPublicOgImageSplatRoute: typeof ApiPublicOgImageSplatRoute
   ApiPublicServiceMediaSplatRoute: typeof ApiPublicServiceMediaSplatRoute
   ApiPublicSocialReelSplatRoute: typeof ApiPublicSocialReelSplatRoute
+  ApiPublicSocialStorySplatRoute: typeof ApiPublicSocialStorySplatRoute
   ApiPublicWaWebhookRoute: typeof ApiPublicWaWebhookRoute
   ApiV1CatalogSplatRoute: typeof ApiV1CatalogSplatRoute
   AsFebAuthAdminRoute: typeof AsFebAuthAdminRoute
@@ -3855,6 +3883,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsShopeepayReconcileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/social-story-cleanup': {
+      id: '/api/public/jobs/social-story-cleanup'
+      path: '/api/public/jobs/social-story-cleanup'
+      fullPath: '/api/public/jobs/social-story-cleanup'
+      preLoaderRoute: typeof ApiPublicJobsSocialStoryCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/telegram-dispatch': {
       id: '/api/public/jobs/telegram-dispatch'
       path: '/api/public/jobs/telegram-dispatch'
@@ -3888,6 +3923,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/social-reel/$'
       fullPath: '/api/public/social-reel/$'
       preLoaderRoute: typeof ApiPublicSocialReelSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/social-story/$': {
+      id: '/api/public/social-story/$'
+      path: '/api/public/social-story/$'
+      fullPath: '/api/public/social-story/$'
+      preLoaderRoute: typeof ApiPublicSocialStorySplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/wa/webhook': {
@@ -4786,11 +4828,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsRuntimeHealthRoute: ApiPublicJobsRuntimeHealthRoute,
   ApiPublicJobsSennpayyReconcileRoute: ApiPublicJobsSennpayyReconcileRoute,
   ApiPublicJobsShopeepayReconcileRoute: ApiPublicJobsShopeepayReconcileRoute,
+  ApiPublicJobsSocialStoryCleanupRoute: ApiPublicJobsSocialStoryCleanupRoute,
   ApiPublicJobsTelegramDispatchRoute: ApiPublicJobsTelegramDispatchRoute,
   ApiPublicJobsWaDispatchRoute: ApiPublicJobsWaDispatchRoute,
   ApiPublicOgImageSplatRoute: ApiPublicOgImageSplatRoute,
   ApiPublicServiceMediaSplatRoute: ApiPublicServiceMediaSplatRoute,
   ApiPublicSocialReelSplatRoute: ApiPublicSocialReelSplatRoute,
+  ApiPublicSocialStorySplatRoute: ApiPublicSocialStorySplatRoute,
   ApiPublicWaWebhookRoute: ApiPublicWaWebhookRoute,
   ApiV1CatalogSplatRoute: ApiV1CatalogSplatRoute,
   AsFebAuthAdminRoute: AsFebAuthAdminRoute,

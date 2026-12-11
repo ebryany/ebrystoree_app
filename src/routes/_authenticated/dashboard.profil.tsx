@@ -78,9 +78,9 @@ function MyThreadsProfilePage() {
 
   if (bootstrapQ.isPending || (Boolean(handle) && profileQ.isPending)) {
     return (
-      <div className="flex w-full items-start justify-center gap-7 lg:justify-start lg:gap-8">
-        <div className="threads-stage-column flex min-h-[24rem] w-full max-w-[660px] flex-1 items-center justify-center text-xs text-muted-foreground sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
-          <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+      <div className="flex w-full min-w-0 items-start gap-6">
+        <div className="threads-stage-column teras-center-stage flex min-h-[24rem] w-full min-w-0 flex-1 items-center justify-center text-xs text-muted-foreground md:rounded-2xl md:border md:border-border/80">
+          <Loader2 className="mr-2 size-4 animate-spin text-primary" aria-hidden="true" />
           Memuat profil Teras...
         </div>
       </div>
@@ -90,12 +90,14 @@ function MyThreadsProfilePage() {
   const creator = profileQ.data?.creator ?? bootstrapQ.data?.me ?? null;
   if (!creator) {
     return (
-      <div className="threads-stage-column max-w-[660px] space-y-3 p-10 text-center sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
-        <TerasMark className="mx-auto size-6 text-foreground" />
-        <p className="text-sm font-semibold text-foreground">Profil belum tersedia</p>
+      <div className="threads-stage-column teras-center-stage space-y-3 p-10 text-center md:rounded-2xl md:border md:border-border/80">
+        <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
+          <TerasMark className="size-5" />
+        </span>
+        <p className="font-display text-sm font-bold text-foreground">Profil belum tersedia</p>
         <Link
           to="/dashboard"
-          className="ios-press inline-flex min-h-11 items-center rounded-xl bg-foreground px-5 text-xs font-semibold text-background"
+          className="ios-press inline-flex min-h-10 items-center rounded-control bg-primary px-5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
         >
           Kembali ke Beranda
         </Link>
@@ -114,7 +116,7 @@ function MyThreadsProfilePage() {
   };
 
   return (
-    <div className="flex w-full items-start justify-center gap-7 lg:justify-start lg:gap-8">
+    <div className="flex w-full min-w-0 items-start gap-6">
       <ThreadsProfileView
         creator={resolvedCreator}
         threads={profileQ.data?.threads ?? []}

@@ -86,14 +86,14 @@ function SocialActionBadge({
   }
   if (action === "follow") {
     return (
-      <span className="grid size-[19px] place-items-center rounded-full bg-indigo-600 text-white ring-2 ring-card">
+      <span className="grid size-[19px] place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
         <UserPlus className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   if (action === "repost") {
     return (
-      <span className="grid size-[19px] place-items-center rounded-full bg-emerald-600 text-white ring-2 ring-card">
+      <span className="grid size-[19px] place-items-center rounded-full bg-teal-600 text-white ring-2 ring-card">
         <Repeat2 className="size-2.5" aria-hidden="true" />
       </span>
     );
@@ -232,7 +232,7 @@ export function SocialActivityFeed({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[680px] overflow-hidden rounded-[22px] border border-border/80 bg-card">
+    <div className="w-full overflow-hidden rounded-2xl border border-border/80 bg-card">
       {/* Header Aktivitas Teras */}
       <div className="flex items-center justify-between gap-3 border-b border-border/75 px-5 py-3.5">
         <div className="min-w-0">
@@ -325,7 +325,7 @@ export function SocialActivityFeed({
             </p>
             <Link
               to="/dashboard"
-              className="ios-press mt-4 inline-flex min-h-10 items-center justify-center rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
+              className="ios-press mt-4 inline-flex min-h-10 items-center justify-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
             >
               Buka Beranda Teras
             </Link>
@@ -463,10 +463,10 @@ export function SocialActivityFeed({
                             }}
                             disabled={followMut.isPending && followMut.variables === actorId}
                             className={cn(
-                              "ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "ios-press inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               isFollowing
-                                ? "border border-border bg-background text-foreground hover:bg-muted"
-                                : "bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground",
+                                ? "border border-border/80 bg-surface/65 text-foreground hover:bg-surface"
+                                : "bg-primary text-primary-foreground hover:opacity-92",
                             )}
                           >
                             {isFollowing ? (

@@ -213,7 +213,7 @@ export function MobileAppDownloadSection() {
           <ScrollRevealItem index={2} yOffset={20} className="min-w-0">
             <article
               aria-labelledby="apk-verify-heading"
-              className="rounded-2xl border border-border bg-card p-5 shadow-[var(--elev-1)] sm:p-6"
+              className="home-float-card rounded-[24px] p-5 sm:p-6"
             >
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
                 <div className="flex items-center gap-2">

@@ -629,7 +629,7 @@ export function ThreadsReelsFeed({
         <button
           type="button"
           onClick={onCreateReel}
-          className="ios-press mt-5 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press mt-5 inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="size-4" aria-hidden="true" />
           <span>Unggah Reels pertama</span>
@@ -641,14 +641,14 @@ export function ThreadsReelsFeed({
   return (
     <div>
       {/* Bar kontrol minimalis tanpa banner kotak */}
-      <div className="flex items-center justify-between gap-3 border-b border-border/50 px-4 py-2.5 sm:px-5">
+      <div className="flex items-center justify-between gap-3 border-b border-border/75 bg-card px-4 py-2.5 sm:px-5">
         <p className="text-xs font-medium text-muted-foreground tabular-nums">
           <span className="font-semibold text-foreground">Reels</span> · {items.length} video
         </p>
         <button
           type="button"
           onClick={onCreateReel}
-          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-foreground px-3.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           <span>Buat Reels</span>

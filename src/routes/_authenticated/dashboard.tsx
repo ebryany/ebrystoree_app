@@ -95,14 +95,14 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh w-full max-w-full flex-col overflow-x-clip bg-surface/75 dark:bg-background">
+    <div className="teras-shell-bg flex min-h-dvh w-full max-w-full flex-col overflow-x-clip">
       <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
       {/* Bilah navigasi ringkas untuk tablet (md..lg) */}
       <div className="ios-glass-bar sticky top-[56px] z-30 hidden border-b border-border/80 md:block lg:hidden">
         <nav
           aria-label="Menu akun"
-          className="mx-auto flex h-13 w-full max-w-6xl items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mx-auto flex h-12 w-full max-w-7xl items-center gap-1 overflow-x-auto overscroll-x-contain px-4 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => (
             <Link
@@ -110,13 +110,13 @@ function DashboardLayout() {
               to={tab.to}
               activeOptions={{ exact: "exact" in tab }}
               activeProps={{
-                className: "bg-primary text-primary-foreground shadow-xs",
+                className: "bg-primary text-primary-foreground",
               }}
               inactiveProps={{
                 className:
-                  "bg-transparent text-muted-foreground hover:bg-card hover:text-foreground",
+                  "bg-transparent text-muted-foreground hover:bg-surface hover:text-foreground",
               }}
-              className="ios-press inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {tab.label}
             </Link>
@@ -124,8 +124,8 @@ function DashboardLayout() {
         </nav>
       </div>
 
-      {/* Unified Desktop 3-Column Social Hub Shell untuk seluruh rute /dashboard/* */}
-      <div className="mx-auto flex w-full min-w-0 max-w-[1380px] flex-1 items-start pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 lg:gap-6 lg:px-6 lg:pt-5">
+      {/* Unified Locked Shell Geometry untuk SEMUA rute /dashboard/* (selaras persis dengan SiteHeader max-w-7xl lg:px-8, nol pergeseran saat pindah tab) */}
+      <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-1 items-start pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-8 lg:gap-6 lg:px-8 lg:pt-5 2xl:max-w-[88rem]">
         <ThreadsDesktopRail
           unread={unread}
           unreadOrders={unreadOrders}
@@ -142,7 +142,7 @@ function DashboardLayout() {
                 ? "min-w-0 w-full"
                 : isChatSurface
                   ? "min-w-0 w-full px-0 md:px-4 md:pt-3 lg:px-0 lg:pt-0"
-                  : "mx-auto min-w-0 w-full max-w-5xl px-4 pt-3 lg:mx-0 lg:px-0 lg:pt-0"
+                  : "min-w-0 w-full px-4 pt-3 lg:px-0 lg:pt-0"
             }
           >
             {needsThreadsOnline && user ? (

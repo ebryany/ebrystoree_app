@@ -701,7 +701,7 @@ export function ChatSplit({
       className={
         modern
           ? cn(
-              "buyer-chat mx-auto max-w-2xl border-border/80 bg-card sm:rounded-[28px] sm:border md:overflow-hidden lg:flex lg:h-[calc(100dvh-7rem)] lg:min-h-[26rem] lg:max-w-none lg:overflow-hidden",
+              "buyer-chat mx-auto max-w-2xl border-border/80 bg-card sm:rounded-2xl sm:border md:overflow-hidden lg:flex lg:h-[calc(100dvh-7rem)] lg:min-h-[26rem] lg:max-w-none lg:overflow-hidden",
               activeId
                 ? "max-md:border-0"
                 : mode === "seller"

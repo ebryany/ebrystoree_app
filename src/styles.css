@@ -1837,23 +1837,24 @@ html:has(.ppob-app) {
   }
 }
 
-/* Modern floating capsule mobile bottom dock (Ebrystore surface + subtle frosted chrome) */
+/* Modern floating capsule mobile bottom dock (SaaS Studio frosted chrome) */
 .teras-mobile-dock {
-  background-color: color-mix(in oklch, var(--color-card) 92%, transparent);
+  background-color: color-mix(in oklch, var(--color-card) 93%, transparent);
   border-color: color-mix(in oklch, var(--color-border) 82%, transparent);
   box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 70%),
-    0 12px 32px -12px oklch(0.2 0.03 205 / 22%);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+    inset 0 1px 0 0 oklch(1 0 0 / 82%),
+    0 2px 6px oklch(0.2 0.03 205 / 6%),
+    0 18px 38px -14px oklch(0.2 0.03 205 / 26%);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
 }
 
 .dark .teras-mobile-dock {
-  background-color: color-mix(in oklch, var(--color-card) 88%, transparent);
-  border-color: oklch(1 0 0 / 12%);
+  background-color: color-mix(in oklch, var(--color-card) 89%, transparent);
+  border-color: oklch(1 0 0 / 13%);
   box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 9%),
-    0 14px 36px -12px oklch(0 0 0 / 62%);
+    inset 0 1px 0 0 oklch(1 0 0 / 10%),
+    0 18px 40px -12px oklch(0 0 0 / 68%);
 }
 
 @supports not (backdrop-filter: blur(1px)) {
@@ -2900,4 +2901,163 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   .ebry-transition-card:hover {
     transform: none;
   }
+}
+
+/* ==========================================================================
+   Studio Aesthetic Homepage System (ChronoTask / Frame / Signal / Whenevr /
+   Tasked / Nexiron inspired — Light & Dark mode, WCAG AA, Reduced Motion)
+   ========================================================================== */
+
+/* Micro-dot architectural canvas (ChronoTask / Tasked studio feel, non-focusable bg) */
+.home-studio-dots {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklch, var(--color-foreground) 13%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 18px 18px;
+}
+
+.dark .home-studio-dots {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    oklch(1 0 0 / 10%) 1px,
+    transparent 0
+  );
+}
+
+/* Elevated studio white tactile card (ChronoTask / Whenevr / Nexiron footer card) */
+.home-float-card {
+  background-color: var(--card);
+  border: 1px solid color-mix(in oklch, var(--border) 82%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 75%),
+    0 1px 2px oklch(0.22 0.03 205 / 5%),
+    0 16px 38px -18px oklch(0.22 0.03 205 / 16%);
+}
+
+.dark .home-float-card {
+  border-color: oklch(1 0 0 / 12%);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 8%),
+    0 1px 2px oklch(0 0 0 / 35%),
+    0 20px 44px -18px oklch(0 0 0 / 55%);
+}
+
+/* Floating white tactile app-emblem squircle (ChronoTask / Uiscore / Frame) */
+.home-squircle-icon {
+  background: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.975 0.004 220) 100%);
+  border: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0),
+    0 2px 4px oklch(0.22 0.03 205 / 6%),
+    0 14px 32px -10px oklch(0.22 0.03 205 / 22%);
+}
+
+.dark .home-squircle-icon {
+  background: linear-gradient(180deg, oklch(0.29 0.035 203) 0%, oklch(0.23 0.03 205) 100%);
+  border-color: oklch(1 0 0 / 14%);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 12%),
+    0 2px 4px oklch(0 0 0 / 40%),
+    0 16px 32px -10px oklch(0 0 0 / 60%);
+}
+
+/* Tactile warm sticky note preview (ChronoTask top-left decorative widget) */
+.home-sticky-note {
+  background: linear-gradient(155deg, #fef9c3 0%, #fef08a 100%);
+  color: #422006;
+  border: 1px solid rgb(202 138 4 / 22%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 65%),
+    0 18px 34px -16px rgb(66 32 6 / 24%),
+    0 2px 6px rgb(66 32 6 / 8%);
+}
+
+.dark .home-sticky-note {
+  background: linear-gradient(155deg, #422006 0%, #311705 100%);
+  color: #fef3c7;
+  border-color: rgb(251 191 36 / 24%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 8%),
+    0 20px 38px -16px rgb(0 0 0 / 65%);
+}
+
+/* Nexiron obsidian dark showcase band with luminous top-center studio light falloff.
+   Follows modern-web-guidance `component-specific-light-dark-theme`:
+   sets explicit background + explicit text color alongside `color-scheme: only dark`. */
+.home-nexiron-dark {
+  color-scheme: only dark;
+  background-color: #06080b;
+  color: #f8fafc;
+  background-image:
+    radial-gradient(66% 52% at 50% -6%, rgb(255 255 255 / 34%) 0%, rgb(226 232 240 / 11%) 38%, transparent 72%),
+    radial-gradient(48% 40% at 50% 108%, oklch(0.52 0.098 195 / 16%) 0%, transparent 72%);
+  border: 1px solid rgb(255 255 255 / 10%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 22%),
+    0 28px 64px -28px rgb(2 6 23 / 52%);
+}
+
+/* Nexiron giant whisper-subtle cropped footer wordmark (aria-hidden decorative element) */
+.home-footer-watermark {
+  font-size: clamp(3.75rem, 15.5vw, 13.5rem);
+  line-height: 0.78;
+  letter-spacing: -0.055em;
+  color: color-mix(in oklch, var(--color-foreground) 9%, transparent);
+  mask-image: linear-gradient(to bottom, #000 18%, rgb(0 0 0 / 32%) 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 18%, rgb(0 0 0 / 32%) 68%, transparent 100%);
+}
+
+.dark .home-footer-watermark {
+  color: oklch(1 0 0 / 8%);
+}
+
+/* Opt-in compositor micro-lift only when reduced motion is not requested (motion guide) */
+.home-studio-lift {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .home-studio-lift {
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      box-shadow 220ms ease;
+  }
+
+  .home-studio-lift:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 80%),
+      0 2px 6px oklch(0.22 0.03 205 / 6%),
+      0 22px 46px -18px oklch(0.22 0.03 205 / 20%);
+  }
+
+  .dark .home-studio-lift:hover {
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 12%),
+      0 24px 48px -18px oklch(0 0 0 / 65%);
+  }
+}
+
+/* ==========================================================================
+   Teras Social Media Low-Elevation SaaS Architectural System (DESIGN.md)
+   - Crisp cool-neutral ground (`#F7F8FA` light / obsidian dark), pure white `bg-card` surfaces
+   - Zero dot-grid wallpaper and zero floating box-shadow soup on feed cards
+   ========================================================================== */
+
+.teras-shell-bg {
+  background-color: oklch(0.976 0.003 240);
+}
+
+.dark .teras-shell-bg {
+  background-color: var(--color-background);
+}
+
+.teras-center-stage {
+  background-color: var(--color-card);
+  overflow-anchor: none;
 }

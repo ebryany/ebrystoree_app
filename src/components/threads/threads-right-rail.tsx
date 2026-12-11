@@ -17,6 +17,7 @@ import {
   SquarePen,
   Store,
   Wallet,
+  X,
 } from "lucide-react";
 
 import { openMiniChat } from "@/components/chat/mini-chat-dock";
@@ -49,11 +50,11 @@ type InquirySummaryItem = {
 };
 
 /**
- * Panel kanan 3-kolom Desktop Teras (`xl+`, sintesis referensi + identitas Ebrystore):
- * 1. Pesan / Chat Toko real (`listMyInquiries`) dengan pencarian & tab Utama/Belum dibaca + buka MiniChatDock.
- * 2. Saran Kreator & Toko (`Saran untuk Anda`) dengan tombol Ikuti 1-klik.
- * 3. Ringkasan Saldo Ebrystore, Pesanan, Produk Siap & Tautan Toko.
- * 4. Sorotan Hype Mingguan, Starter Packs 1-klik, & Topik Aktif.
+ * Kolom utilitas kanan Desktop Teras (`xl+`) dalam 3 modul bersih low-elevation
+ * selaras dengan `rounded-2xl border border-border/80 bg-card` pada seluruh rute `/dashboard/*`:
+ * 1. Saldo & Aktivitas (angka tabular + Top up + Pesanan + Produk + TerasPPOB).
+ * 2. Pesan Toko (inbox ringkas + filter pencarian on-demand + buka MiniChatDock).
+ * 3. Komunitas & Saran (Saran untuk Anda, Hype Mingguan, Starter Packs, & Topik Aktif).
  */
 export function ThreadsRightRail({
   me,
@@ -76,6 +77,7 @@ export function ThreadsRightRail({
   const [showTopup, setShowTopup] = useState(false);
   const [copiedBio, setCopiedBio] = useState(false);
   const [msgTab, setMsgTab] = useState<"primary" | "unread">("primary");
+  const [msgSearchOpen, setMsgSearchOpen] = useState(false);
   const [msgSearch, setMsgSearch] = useState("");
 
   const fetchSummary = useServerFn(getCustomerSummary);
@@ -134,7 +136,7 @@ export function ThreadsRightRail({
           (it.last_message_body ?? "").toLowerCase().includes(needle)
         );
       })
-      .slice(0, 5);
+      .slice(0, 3);
   }, [inquiries, msgSearch, msgTab, unreadMap]);
 
   const balance = credit?.balance ?? 0;
@@ -168,89 +170,224 @@ export function ThreadsRightRail({
   return (
     <aside
       aria-label="Pesan, saran kreator, saldo, dan topik aktif"
-      className="sticky top-[80px] hidden max-h-[calc(100dvh-5.5rem)] w-[316px] shrink-0 space-y-4 overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] xl:block [&::-webkit-scrollbar]:hidden"
+      className="sticky top-[84px] hidden max-h-[calc(100dvh-6rem)] w-[316px] shrink-0 space-y-4 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] xl:block 2xl:w-[328px] [&::-webkit-scrollbar]:hidden"
     >
-      {/* 1. Panel Pesan / Chat Toko Real (Referensi 2 + klik buka MiniChatDock ala Referensi 3) */}
+      {/* Modul 1: Saldo & Ringkasan Akun */}
       <section
-        aria-labelledby="teras-right-messages-heading"
-        className="overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]"
+        aria-label="Ringkasan saldo dan pesanan Ebrystore"
+        className="overflow-hidden rounded-2xl border border-border/80 bg-card"
       >
-        <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
-          <h2
-            id="teras-right-messages-heading"
-            className="font-display text-[14px] font-bold tracking-[-0.015em] text-foreground"
-          >
-            Pesan
-          </h2>
+        <div className="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Wallet className="size-3.5 text-primary" aria-hidden="true" />
+              <span>Saldo Ebrystore</span>
+            </p>
+            {me ? (
+              <button
+                type="button"
+                onClick={handleCopyBio}
+                title={`Salin tautan /u/${me.handle}`}
+                aria-label={`Salin tautan profil /u/${me.handle}`}
+                className="ios-press inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {copiedBio ? (
+                  <Check className="size-3 text-primary" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-3" aria-hidden="true" />
+                )}
+                <span>{copiedBio ? "Disalin" : "Salin bio"}</span>
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="truncate font-display text-[21px] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+              {formatRupiah(balance)}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowTopup(true)}
+              className="ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Top up</span>
+            </button>
+          </div>
+
+          <TopupBottomSheet
+            open={showTopup}
+            onOpenChange={setShowTopup}
+            balance={balance}
+            onPaid={() => {
+              void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
+            }}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 divide-x divide-border/70 border-t border-border/70">
           <Link
-            to="/dashboard/chat"
-            aria-label="Buka semua percakapan Chat Toko"
-            title="Buka Chat Toko"
-            className="ios-press grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            to="/dashboard/pesanan"
+            search={{ filter: awaiting > 0 ? "unpaid" : "all" }}
+            className="flex items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-surface/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
           >
-            <SquarePen className="size-4" aria-hidden="true" />
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{awaiting > 0 ? "Belum bayar" : "Pesanan"}</span>
+            </span>
+            <span
+              className={cn(
+                "font-display text-sm font-bold tabular-nums",
+                awaiting > 0 ? "text-warning-foreground dark:text-warning" : "text-foreground",
+              )}
+            >
+              {awaiting > 0 ? awaiting : activeOrders}
+            </span>
+          </Link>
+
+          <Link
+            to="/dashboard/produk-saya"
+            className="flex items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-surface/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <Package className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Produk</span>
+            </span>
+            <span className="font-display text-sm font-bold tabular-nums text-foreground">
+              {entitlements}
+            </span>
           </Link>
         </div>
 
-        <div className="px-3.5 pb-2.5">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={msgSearch}
-              onChange={(e) => setMsgSearch(e.target.value)}
-              placeholder="Cari toko atau pesan..."
-              aria-label="Cari percakapan Chat Toko"
-              className="h-9 w-full rounded-xl border border-border/75 bg-surface/75 pl-8.5 pr-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/35"
-            />
+        {me ? (
+          <div className="flex items-center justify-between gap-2 border-t border-border/70 bg-surface/40 px-4 py-2 text-xs">
+            <Link
+              to="/terasppob"
+              className="inline-flex items-center gap-1 font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span>TerasPPOB 24 Jam</span>
+              <ArrowUpRight className="size-3" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/seller"
+              className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Store className="size-3" aria-hidden="true" />
+              <span>{me.verifiedStore ? "Kelola toko" : "Buka toko"}</span>
+            </Link>
           </div>
+        ) : null}
+      </section>
 
-          <div
-            role="tablist"
-            aria-label="Filter pesan"
-            className="mt-2.5 flex items-center gap-4 border-b border-border/60 text-xs"
+      {/* Modul 2: Pesan Toko Ringkas */}
+      <section
+        aria-labelledby="teras-right-messages-heading"
+        className="overflow-hidden rounded-2xl border border-border/80 bg-card"
+      >
+        <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
+          <h2
+            id="teras-right-messages-heading"
+            className="font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground"
           >
+            Pesan Toko
+          </h2>
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
-              role="tab"
-              aria-selected={msgTab === "primary"}
-              onClick={() => setMsgTab("primary")}
+              onClick={() => {
+                setMsgSearchOpen((v) => !v);
+                if (msgSearchOpen) setMsgSearch("");
+              }}
+              aria-label="Cari percakapan Chat Toko"
+              aria-expanded={msgSearchOpen}
               className={cn(
-                "relative pb-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs",
-                msgTab === "primary"
-                  ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
-                  : "text-muted-foreground hover:text-foreground",
+                "ios-press grid size-7 place-items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                msgSearchOpen || msgSearch
+                  ? "bg-surface-selected text-primary"
+                  : "text-muted-foreground hover:bg-surface hover:text-foreground",
               )}
             >
-              Utama
+              <Search className="size-3.5" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={msgTab === "unread"}
-              onClick={() => setMsgTab("unread")}
-              className={cn(
-                "relative inline-flex items-center gap-1.5 pb-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs",
-                msgTab === "unread"
-                  ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+            <Link
+              to="/dashboard/chat"
+              aria-label="Buka semua percakapan Chat Toko"
+              title="Buka Chat Toko"
+              className="ios-press grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span>Belum dibaca</span>
-              {unreadThreadsCount > 0 ? (
-                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold tabular-nums text-primary-foreground">
-                  {unreadThreadsCount}
-                </span>
-              ) : null}
-            </button>
+              <SquarePen className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </div>
 
+        {msgSearchOpen ? (
+          <div className="px-3.5 pb-2">
+            <div className="relative">
+              <input
+                type="search"
+                autoFocus
+                value={msgSearch}
+                onChange={(e) => setMsgSearch(e.target.value)}
+                placeholder="Cari toko atau pesan..."
+                aria-label="Kata kunci percakapan Chat Toko"
+                className="h-8 w-full rounded-lg border border-border bg-surface/65 px-2.5 pr-7 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/30"
+              />
+              {msgSearch ? (
+                <button
+                  type="button"
+                  onClick={() => setMsgSearch("")}
+                  aria-label="Hapus pencarian pesan"
+                  className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <div
+          role="tablist"
+          aria-label="Filter pesan"
+          className="flex items-center gap-4 border-b border-border/70 px-4 text-xs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={msgTab === "primary"}
+            onClick={() => setMsgTab("primary")}
+            className={cn(
+              "relative pb-2 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              msgTab === "primary"
+                ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Utama
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={msgTab === "unread"}
+            onClick={() => setMsgTab("unread")}
+            className={cn(
+              "relative inline-flex items-center gap-1.5 pb-2 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              msgTab === "unread"
+                ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <span>Belum dibaca</span>
+            {unreadThreadsCount > 0 ? (
+              <span className="grid h-4 min-w-4 place-items-center rounded bg-primary/12 px-1 text-[10px] font-bold tabular-nums text-primary">
+                {unreadThreadsCount}
+              </span>
+            ) : null}
+          </button>
+        </div>
+
         {filteredInquiries.length > 0 ? (
-          <ul className="divide-y divide-border/45">
+          <ul className="divide-y divide-border/55">
             {filteredInquiries.map((item) => {
               const unreadCount = unreadMap.get(item.id) ?? 0;
               const safeLogo = isRenderableImageUrl(item.store_logo_url)
@@ -261,15 +398,15 @@ export function ThreadsRightRail({
                   <button
                     type="button"
                     onClick={() => handleOpenChat(item)}
-                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-surface/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-surface/65 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                   >
-                    <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border/70 bg-surface font-display text-xs font-bold text-foreground">
+                    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border border-border/75 bg-surface font-display text-xs font-bold text-foreground">
                       {safeLogo ? (
                         <img
                           src={optimizedMediaUrl(safeLogo, 96)}
                           alt=""
-                          width={36}
-                          height={36}
+                          width={32}
+                          height={32}
                           loading="lazy"
                           className="size-full object-cover"
                         />
@@ -293,7 +430,7 @@ export function ThreadsRightRail({
                       </p>
                     </div>
                     {unreadCount > 0 ? (
-                      <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[10.5px] font-bold tabular-nums text-primary-foreground">
+                      <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded bg-primary px-1 text-[10px] font-bold tabular-nums text-primary-foreground">
                         {unreadCount > 9 ? "9+" : unreadCount}
                       </span>
                     ) : null}
@@ -305,10 +442,10 @@ export function ThreadsRightRail({
         ) : (
           <div className="px-4 py-5 text-center">
             <MessageSquare
-              className="mx-auto size-5 text-muted-foreground/70"
+              className="mx-auto size-4 text-muted-foreground/70"
               aria-hidden="true"
             />
-            <p className="mt-1.5 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {msgTab === "unread"
                 ? "Semua pesan sudah dibaca."
                 : msgSearch.trim()
@@ -318,10 +455,10 @@ export function ThreadsRightRail({
           </div>
         )}
 
-        <div className="border-t border-border/55 px-4 py-2.5">
+        <div className="border-t border-border/65 px-4 py-2">
           <Link
             to="/dashboard/chat"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span>Lihat semua pesan</span>
             <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -329,264 +466,134 @@ export function ThreadsRightRail({
         </div>
       </section>
 
-      {/* 2. Panel Saran Kreator & Toko ("Saran untuk Anda" - Referensi 1) */}
-      {suggestedCreators.length > 0 ? (
-        <section
-          aria-labelledby="teras-right-suggestions-heading"
-          className="overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]"
-        >
-          <div className="flex items-center justify-between border-b border-border/55 px-4 py-3">
-            <h2
-              id="teras-right-suggestions-heading"
-              className="font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground"
-            >
-              Saran untuk Anda
-            </h2>
-            <span className="text-[11px] font-medium text-muted-foreground">Kreator &amp; toko</span>
-          </div>
-          <ul className="divide-y divide-border/45">
-            {suggestedCreators.map((creator) => {
-              const subtitle = creator.verifiedStore?.name ?? creator.displayName;
-              const isStore = Boolean(creator.verifiedStore);
-              return (
-                <li
-                  key={creator.id}
-                  className="flex items-center gap-2.5 px-4 py-3 transition-colors hover:bg-surface/60"
-                >
-                  <Link
-                    to="/u/$handle"
-                    params={{ handle: creator.handle }}
-                    className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      {/* Modul 3: Komunitas Terpadu (Saran Kreator + Hype + Starter Packs + Topik Aktif dalam 1 kartu bersih) */}
+      <div className="divide-y divide-border/75 overflow-hidden rounded-2xl border border-border/80 bg-card">
+        {suggestedCreators.length > 0 ? (
+          <section aria-labelledby="teras-right-suggestions-heading" className="p-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h2
+                id="teras-right-suggestions-heading"
+                className="font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground"
+              >
+                Saran untuk Anda
+              </h2>
+              <span className="text-[11px] text-muted-foreground">Kreator &amp; toko</span>
+            </div>
+            <ul className="space-y-1">
+              {suggestedCreators.slice(0, 4).map((creator) => {
+                const subtitle = creator.verifiedStore?.name ?? creator.displayName;
+                const isStore = Boolean(creator.verifiedStore);
+                return (
+                  <li
+                    key={creator.id}
+                    className="-mx-2 flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface/75"
                   >
-                    <AuthorAvatar
-                      authorId={creator.id}
-                      displayName={creator.displayName}
-                      avatarUrl={creator.avatarUrl}
-                      size="md"
-                    />
-                  </Link>
-                  <div className="min-w-0 flex-1">
                     <Link
                       to="/u/$handle"
                       params={{ handle: creator.handle }}
-                      className="flex items-center gap-1 rounded-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
-                      <span className="truncate text-[13px] font-semibold leading-tight text-foreground">
-                        {creator.handle}
-                      </span>
-                      <SocialVerificationBadge
-                        tier={creator.verificationTier}
-                        label={creator.verificationLabel}
-                        size="xs"
+                      <AuthorAvatar
+                        authorId={creator.id}
+                        displayName={creator.displayName}
+                        avatarUrl={creator.avatarUrl}
+                        size="sm"
                       />
-                      {isStore &&
-                      (!creator.verificationTier || creator.verificationTier === "none") ? (
-                        <BadgeCheck
-                          className="size-3.5 shrink-0 text-primary"
-                          aria-label="Toko terverifikasi"
-                        />
-                      ) : null}
                     </Link>
-                    <p className="mt-0.5 flex items-center gap-1 truncate text-[11.5px] text-muted-foreground">
-                      {isStore ? (
-                        <Store className="size-3 shrink-0 text-muted-foreground/80" aria-hidden="true" />
-                      ) : null}
-                      <span className="truncate">{subtitle}</span>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onFollowCreator(creator.id)}
-                    aria-pressed={creator.isFollowedByMe}
-                    className={cn(
-                      "ios-press h-8 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      creator.isFollowedByMe
-                        ? "border border-border bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                        : "bg-primary text-primary-foreground hover:opacity-92",
-                    )}
-                  >
-                    {creator.isFollowedByMe ? "Mengikuti" : "Ikuti"}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* 3. Kartu Saldo & Ringkasan Transaksi Ebrystore */}
-      <section
-        aria-label="Ringkasan saldo dan pesanan Ebrystore"
-        className="overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]"
-      >
-        <div className="px-4 py-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
-              <Wallet className="size-3.5 text-primary" aria-hidden="true" />
-              <span>Saldo Ebrystore</span>
-            </p>
-            {me ? (
-              <button
-                type="button"
-                onClick={handleCopyBio}
-                title={`Salin tautan /u/${me.handle}`}
-                aria-label={`Salin tautan profil /u/${me.handle}`}
-                className="ios-press inline-flex items-center gap-1 rounded-full border border-border/75 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {copiedBio ? (
-                  <Check className="size-3 text-primary" aria-hidden="true" />
-                ) : (
-                  <Copy className="size-3" aria-hidden="true" />
-                )}
-                <span>{copiedBio ? "Disalin" : "Salin bio"}</span>
-              </button>
-            ) : null}
-          </div>
-
-          <div className="mt-2 flex items-end justify-between gap-3">
-            <p className="truncate font-display text-[21px] font-bold leading-none tracking-[-0.025em] tabular-nums text-foreground">
-              {formatRupiah(balance)}
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowTopup(true)}
-              className="ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              <span>Top up</span>
-            </button>
-          </div>
-
-          <TopupBottomSheet
-            open={showTopup}
-            onOpenChange={setShowTopup}
-            balance={balance}
-            onPaid={() => {
-              void queryClient.invalidateQueries({ queryKey: ["my-credit"] });
-            }}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 divide-x divide-border/55 border-t border-border/55">
-          <Link
-            to="/dashboard/pesanan"
-            search={{ filter: awaiting > 0 ? "unpaid" : "all" }}
-            className="group flex flex-col gap-0.5 px-4 py-2.5 transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{awaiting > 0 ? "Menunggu bayar" : "Pesanan aktif"}</span>
-            </span>
-            <span className="flex items-center justify-between pt-0.5">
-              <span
-                className={cn(
-                  "font-display text-[16px] font-bold tabular-nums",
-                  awaiting > 0 ? "text-warning-foreground dark:text-warning" : "text-foreground",
-                )}
-              >
-                {awaiting > 0 ? awaiting : activeOrders}
-              </span>
-              <ChevronRight
-                className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </span>
-          </Link>
-
-          <Link
-            to="/dashboard/produk-saya"
-            className="group flex flex-col gap-0.5 px-4 py-2.5 transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <Package className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Produk siap</span>
-            </span>
-            <span className="flex items-center justify-between pt-0.5">
-              <span className="font-display text-[16px] font-bold tabular-nums text-foreground">
-                {entitlements}
-              </span>
-              <ChevronRight
-                className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </span>
-          </Link>
-        </div>
-
-        {me ? (
-          <Link
-            to="/seller"
-            className="group flex min-h-10 items-center justify-between gap-2 border-t border-border/55 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Store className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span>{me.verifiedStore ? "Kelola toko saya" : "Buka toko seller"}</span>
-            </span>
-            <ArrowUpRight
-              className="size-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </Link>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to="/u/$handle"
+                        params={{ handle: creator.handle }}
+                        className="flex items-center gap-1 rounded-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <span className="truncate text-[13px] font-semibold leading-tight text-foreground">
+                          {creator.handle}
+                        </span>
+                        <SocialVerificationBadge
+                          tier={creator.verificationTier}
+                          label={creator.verificationLabel}
+                          size="xs"
+                        />
+                        {isStore &&
+                          (!creator.verificationTier || creator.verificationTier === "none") ? (
+                          <BadgeCheck
+                            className="size-3.5 shrink-0 text-primary"
+                            aria-label="Toko terverifikasi"
+                          />
+                        ) : null}
+                      </Link>
+                      <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+                        {isStore ? (
+                          <Store className="size-3 shrink-0 text-muted-foreground/80" aria-hidden="true" />
+                        ) : null}
+                        <span className="truncate">{subtitle}</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onFollowCreator(creator.id)}
+                      aria-pressed={creator.isFollowedByMe}
+                      className={cn(
+                        "ios-press h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        creator.isFollowedByMe
+                          ? "border border-border bg-transparent text-muted-foreground hover:text-foreground"
+                          : "bg-surface text-foreground hover:bg-foreground hover:text-background",
+                      )}
+                    >
+                      {creator.isFollowedByMe ? "Mengikuti" : "Ikuti"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ) : null}
-      </section>
 
-      {/* 4. Sorotan Hype Mingguan & Starter Packs 1-klik */}
-      <TerasWeeklyHypeSpotlight />
-      <TerasStarterPacksPanel />
+        <TerasWeeklyHypeSpotlight />
+        <TerasStarterPacksPanel />
 
-      {/* 5. Panel Topik Aktif (#hashtag) */}
-      {trendingTags.length > 0 ? (
-        <section className="overflow-hidden rounded-2xl border border-border/75 bg-card shadow-[var(--elev-1)]">
-          <div className="flex items-center justify-between border-b border-border/55 px-4 py-3">
-            <h2 className="font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground">
-              Topik aktif
-            </h2>
-            {activeTag ? (
-              <button
-                type="button"
-                onClick={() => onSelectTag(null)}
-                className="rounded-xs text-[11px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Reset
-              </button>
-            ) : null}
-          </div>
-          <ul className="divide-y divide-border/45">
-            {trendingTags.map((item) => {
-              const active = activeTag === item.tag;
-              return (
-                <li key={item.tag}>
+        {trendingTags.length > 0 ? (
+          <section className="p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground">
+                Topik aktif
+              </h2>
+              {activeTag ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectTag(null)}
+                  className="rounded-xs text-[11px] font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Reset
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {trendingTags.map((item) => {
+                const active = activeTag === item.tag;
+                return (
                   <button
+                    key={item.tag}
                     type="button"
                     onClick={() => onSelectTag(active ? null : item.tag)}
                     aria-pressed={active}
                     className={cn(
-                      "flex min-h-10 w-full items-center justify-between gap-2 px-4 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      "ios-press inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
-                        ? "bg-surface-selected font-semibold text-foreground"
-                        : "text-foreground/90 hover:bg-surface/65",
+                        ? "border-primary bg-primary text-primary-foreground font-semibold"
+                        : "border-border/75 bg-surface/65 font-medium text-foreground/90 hover:bg-surface",
                     )}
                   >
-                    <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <Hash
-                        className={cn(
-                          "size-3.5 shrink-0",
-                          active ? "text-primary" : "text-muted-foreground/75",
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.tag}</span>
-                    </span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                      {item.count} kiriman
-                    </span>
+                    <Hash className="size-3 opacity-75" aria-hidden="true" />
+                    <span>{item.tag}</span>
+                    <span className="text-[10.5px] tabular-nums opacity-70">{item.count}</span>
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+      </div>
     </aside>
   );
 }

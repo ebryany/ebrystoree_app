@@ -166,8 +166,8 @@ export function TerasProfileEditorInline({
         Edit Profil Teras
       </h2>
 
-      {/* Kartu media profil: foto & sampul Teras bergaya iOS glass */}
-      <fieldset disabled={saving} className="teras-ios-glass-card overflow-hidden p-4 sm:p-5">
+      {/* Kartu media profil: foto & sampul Teras */}
+      <fieldset disabled={saving} className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
         <legend className="sr-only">Foto dan sampul profil Teras</legend>
 
         <div className="relative pb-9">
@@ -238,7 +238,7 @@ export function TerasProfileEditorInline({
             ) : (
               creator.displayName.trim()[0]?.toUpperCase()
             )}
-            <span className="absolute -bottom-0.5 -right-0.5 grid size-7 place-items-center rounded-full border-2 border-background bg-foreground text-background shadow-xs">
+            <span className="absolute -bottom-0.5 -right-0.5 grid size-7 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xs">
               <Camera className="size-3.5" aria-hidden="true" />
             </span>
             <span className="sr-only">Ganti foto profil Teras</span>
@@ -269,8 +269,8 @@ export function TerasProfileEditorInline({
         ) : null}
       </fieldset>
 
-      {/* Grup input bergaya iOS Settings inset */}
-      <fieldset disabled={saving} className="teras-ios-glass-card overflow-hidden">
+      {/* Grup input profil */}
+      <fieldset disabled={saving} className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card">
         <legend className="sr-only">Identitas publik Teras</legend>
 
         <div className="divide-y divide-border/55">
@@ -301,7 +301,7 @@ export function TerasProfileEditorInline({
                 if (error) setError(undefined);
               }}
               placeholder="Nama yang tampil di profil Teras"
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-transparent bg-foreground/[0.035] px-3 text-base font-medium text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-border focus:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.045] dark:focus:bg-background"
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-border/75 bg-surface/55 px-3 text-base font-medium text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
@@ -346,7 +346,7 @@ export function TerasProfileEditorInline({
                   if (error) setError(undefined);
                 }}
                 placeholder="username_anda"
-                className="min-h-11 w-full rounded-xl border border-transparent bg-foreground/[0.035] pl-8 pr-3 text-base font-medium text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-border focus:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.045] dark:focus:bg-background"
+                className="min-h-11 w-full rounded-xl border border-border/75 bg-surface/55 pl-8 pr-3 text-base font-medium text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
           </div>
@@ -374,7 +374,7 @@ export function TerasProfileEditorInline({
                 if (error) setError(undefined);
               }}
               placeholder="Ceritakan singkat tentang Anda atau toko Anda di Teras"
-              className="mt-1.5 min-h-[84px] w-full resize-y rounded-xl border border-transparent bg-foreground/[0.035] px-3 py-2.5 text-base leading-relaxed text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-border focus:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.045] dark:focus:bg-background"
+              className="mt-1.5 min-h-[84px] w-full resize-y rounded-xl border border-border/75 bg-surface/55 px-3 py-2.5 text-base leading-relaxed text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
         </div>
@@ -395,7 +395,7 @@ export function TerasProfileEditorInline({
           disabled={saving}
           onClick={onCancel}
           className={cn(
-            "ios-press inline-flex min-h-12 items-center justify-center rounded-2xl border border-border/80 bg-card/80 px-5 text-sm font-semibold text-foreground backdrop-blur-md transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "ios-press inline-flex min-h-11 items-center justify-center rounded-xl border border-border/80 bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
           Batal
@@ -403,7 +403,7 @@ export function TerasProfileEditorInline({
         <button
           type="submit"
           disabled={saving}
-          className="ios-press inline-flex min-h-12 items-center justify-center rounded-2xl bg-foreground px-6 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:bg-white dark:text-black"
+          className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {saving ? "Menyimpan profil..." : "Simpan perubahan"}
         </button>

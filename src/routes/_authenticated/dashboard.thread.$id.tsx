@@ -10,6 +10,7 @@ import { AuthorAvatar, ThreadCard, type ThreadCardActions } from "@/components/t
 import { ThreadComposerModal } from "@/components/threads/thread-composer";
 import { ThreadImageLightbox } from "@/components/threads/thread-lightbox";
 import { ThreadShareModal } from "@/components/threads/thread-share-card";
+import { ThreadsRightRail } from "@/components/threads/threads-right-rail";
 import {
   realtimeStatusKey,
   useRealtimeRefresh,
@@ -286,10 +287,10 @@ function ThreadDetailPage() {
         patchDetailPosts((item) =>
           item.targetPostId === p.targetPostId
             ? {
-                ...item,
-                viewerReposted: nextReposted,
-                repostsCount: Math.max(0, item.repostsCount + delta),
-              }
+              ...item,
+              viewerReposted: nextReposted,
+              repostsCount: Math.max(0, item.repostsCount + delta),
+            }
             : item,
         );
         void repostFn({ data: { postId: p.targetPostId } }).then((res) => {
@@ -466,196 +467,209 @@ function ThreadDetailPage() {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[660px] lg:mx-0">
-      <div className="threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full sm:rounded-t-[24px] sm:border-x sm:border-t sm:border-border/55">
-        <header className="teras-ios-glass-bar sticky top-[56px] z-20 flex items-center justify-between gap-3 px-4 py-3 sm:rounded-t-[24px] sm:px-5">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/dashboard"
-              aria-label="Kembali ke Teras"
-              className="ios-press grid size-9 place-items-center rounded-full border border-border/70 bg-card/85 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-            </Link>
-            <h1 className="font-display text-base font-bold tracking-[-0.02em] text-foreground">
-              Kiriman Teras
-            </h1>
-          </div>
-          {realtimeStatusQ.data === "subscribed" ? (
-            <span
-              title="Pembaruan langsung aktif"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card/80 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground/80"
-            >
-              <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              Live
-            </span>
-          ) : null}
-        </header>
-
-        {detailQ.isPending ? (
-          <div aria-label="Memuat detail utas" className="divide-y divide-border/55">
-            <div className="space-y-3.5 px-4 py-5 sm:px-5">
-              <div className="flex items-center gap-3">
-                <div className="size-10 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
-                <div className="space-y-1.5">
-                  <div className="h-3.5 w-32 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                  <div className="h-3 w-20 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                </div>
-              </div>
-              <div className="space-y-2 pt-1">
-                <div className="h-4 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                <div className="h-4 w-5/6 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                <div className="h-4 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-              </div>
-            </div>
-            {[0, 1].map((idx) => (
-              <div
-                key={idx}
-                className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-4 py-4 sm:px-5"
+    <div className="flex w-full min-w-0 items-start gap-6">
+      <div className="w-full min-w-0 flex-1">
+        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full teras-center-stage md:min-h-[calc(100dvh-6rem)] md:rounded-2xl md:border md:border-border/80">
+          <header className="teras-ios-glass-bar sticky top-[56px] z-20 flex items-center justify-between gap-3 border-b border-border/75 px-4 py-3 sm:px-5 md:rounded-t-2xl lg:top-[64px]">
+            <div className="flex items-center gap-3">
+              <Link
+                to="/dashboard"
+                aria-label="Kembali ke Teras"
+                className="ios-press grid size-9 place-items-center rounded-xl border border-border/80 bg-surface/65 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="size-9 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
-                <div className="space-y-2">
-                  <div className="h-3 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                  <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                <ArrowLeft className="size-4" aria-hidden="true" />
+              </Link>
+              <h1 className="font-display text-base font-bold tracking-[-0.02em] text-foreground">
+                Kiriman Teras
+              </h1>
+            </div>
+            {realtimeStatusQ.data === "subscribed" ? (
+              <span
+                title="Pembaruan langsung aktif"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/75 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground/85"
+              >
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                Live
+              </span>
+            ) : null}
+          </header>
+
+          {detailQ.isPending ? (
+            <div aria-label="Memuat detail utas" className="divide-y divide-border/70">
+              <div className="space-y-3.5 px-4 py-5 sm:px-5">
+                <div className="flex items-center gap-3">
+                  <div className="size-10 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
+                  <div className="space-y-1.5">
+                    <div className="h-3.5 w-32 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-3 w-20 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  </div>
+                </div>
+                <div className="space-y-2 pt-1">
+                  <div className="h-4 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  <div className="h-4 w-5/6 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
                 </div>
               </div>
-            ))}
-          </div>
-        ) : !post ? (
-          <div className="space-y-3 p-8 text-center">
-            <p className="text-sm font-semibold text-foreground">Utas tidak ditemukan</p>
-            <p className="text-xs text-muted-foreground">
-              Utas mungkin telah dihapus oleh penulisnya.
-            </p>
-            <Link
-              to="/dashboard"
-              className="inline-flex min-h-10 items-center rounded-full bg-foreground px-4 text-xs font-bold text-background"
-            >
-              Kembali ke Linimasa
-            </Link>
-          </div>
-        ) : (
-          <div>
-            {/* Ancestor thread chain */}
-            {ancestors.map((anc, idx) => (
-              <ThreadCard
-                key={anc.id}
-                post={anc}
-                actions={actions}
-                connectTop={idx > 0}
-                connectBottom
-              />
-            ))}
-
-            {/* Focal thread post */}
-            <ThreadCard
-              post={post}
-              actions={actions}
-              focal
-              connectTop={ancestors.length > 0}
-            />
-
-            {/* Komposer Balasan Inline Nyata (tanpa pop-up, dengan tombol opsional komposer lengkap) */}
-            <form
-              onSubmit={(e) => void handleInlineReplySubmit(e)}
-              aria-label={`Balas @${post.author.handle}`}
-              aria-busy={sendingInlineReply}
-              className="border-b border-border/70 bg-foreground/[0.018] px-4 py-3.5 dark:bg-white/[0.02] sm:px-5"
-            >
-              <div className="flex items-start gap-3">
-                <div className="pt-0.5">
-                  <AuthorAvatar
-                    displayName={me?.displayName ?? "Anda"}
-                    avatarUrl={me?.avatarUrl ?? null}
-                    size="sm"
-                  />
+              {[0, 1].map((idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-4 py-4 sm:px-5"
+                >
+                  <div className="size-9 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
+                  <div className="space-y-2">
+                    <div className="h-3 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1 space-y-2">
-                  <textarea
-                    rows={1}
-                    maxLength={THREAD_MAX_CHARS}
-                    value={inlineReplyDraft}
-                    onChange={(e) => setInlineReplyDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                        e.preventDefault();
-                        if (inlineReplyDraft.trim() && !sendingInlineReply) {
-                          e.currentTarget.form?.requestSubmit();
+              ))}
+            </div>
+          ) : !post ? (
+            <div className="space-y-3 p-8 text-center">
+              <p className="font-display text-sm font-bold text-foreground">Utas tidak ditemukan</p>
+              <p className="text-xs text-muted-foreground">
+                Utas mungkin telah dihapus oleh penulisnya.
+              </p>
+              <Link
+                to="/dashboard"
+                className="inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+              >
+                Kembali ke Linimasa
+              </Link>
+            </div>
+          ) : (
+            <div>
+              {/* Ancestor thread chain */}
+              {ancestors.map((anc, idx) => (
+                <ThreadCard
+                  key={anc.id}
+                  post={anc}
+                  actions={actions}
+                  connectTop={idx > 0}
+                  connectBottom
+                />
+              ))}
+
+              {/* Focal thread post */}
+              <ThreadCard
+                post={post}
+                actions={actions}
+                focal
+                connectTop={ancestors.length > 0}
+              />
+
+              {/* Komposer Balasan Inline Nyata (selaras komposer terbuka Beranda) */}
+              <form
+                onSubmit={(e) => void handleInlineReplySubmit(e)}
+                aria-label={`Balas @${post.author.handle}`}
+                aria-busy={sendingInlineReply}
+                className="border-b border-border/75 bg-surface/40 px-4 py-3.5 sm:px-5"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="pt-0.5">
+                    <AuthorAvatar
+                      displayName={me?.displayName ?? "Anda"}
+                      avatarUrl={me?.avatarUrl ?? null}
+                      size="sm"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <textarea
+                      rows={1}
+                      maxLength={THREAD_MAX_CHARS}
+                      value={inlineReplyDraft}
+                      onChange={(e) => setInlineReplyDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                          e.preventDefault();
+                          if (inlineReplyDraft.trim() && !sendingInlineReply) {
+                            e.currentTarget.form?.requestSubmit();
+                          }
                         }
-                      }
-                    }}
-                    placeholder={
-                      post.autoDm
-                        ? `Ketik "${post.autoDm.keyword}" atau balas @${post.author.handle}...`
-                        : `Tulis balasan untuk @${post.author.handle}...`
-                    }
-                    aria-label={`Tulis balasan untuk @${post.author.handle}`}
-                    className="threads-textarea w-full resize-none rounded-xl border border-border/75 bg-background px-3.5 py-2.5 text-base leading-snug text-foreground outline-none placeholder:text-muted-foreground/75 focus:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring sm:text-[14.5px]"
-                  />
-
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuoteTarget(null);
-                        setReplyTarget(post);
-                        setComposeOpen(true);
                       }}
-                      className="ios-press inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Maximize2 className="size-3.5" aria-hidden="true" />
-                      <span>Lampirkan foto / produk</span>
-                    </button>
+                      placeholder={
+                        post.autoDm
+                          ? `Ketik "${post.autoDm.keyword}" atau balas @${post.author.handle}...`
+                          : `Tulis balasan untuk @${post.author.handle}...`
+                      }
+                      aria-label={`Tulis balasan untuk @${post.author.handle}`}
+                      className="threads-textarea w-full resize-none rounded-xl border border-border/80 bg-card px-3.5 py-2.5 text-base leading-snug text-foreground outline-none placeholder:text-muted-foreground/75 focus:border-primary focus-visible:ring-2 focus-visible:ring-ring sm:text-[14.5px]"
+                    />
 
-                    <div className="flex items-center gap-2">
-                      {inlineReplyDraft.length > 0 ? (
-                        <span className="text-[11px] tabular-nums text-muted-foreground">
-                          {inlineReplyDraft.length}/{THREAD_MAX_CHARS}
-                        </span>
-                      ) : null}
+                    <div className="flex items-center justify-between gap-2">
                       <button
-                        type="submit"
-                        disabled={sendingInlineReply || inlineReplyDraft.trim().length === 0}
-                        className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        type="button"
+                        onClick={() => {
+                          setQuoteTarget(null);
+                          setReplyTarget(post);
+                          setComposeOpen(true);
+                        }}
+                        className="ios-press inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {sendingInlineReply ? (
-                          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Send className="size-3.5" aria-hidden="true" />
-                        )}
-                        <span>Balas</span>
+                        <Maximize2 className="size-3.5 text-primary" aria-hidden="true" />
+                        <span>Lampirkan foto / produk</span>
                       </button>
+
+                      <div className="flex items-center gap-2">
+                        {inlineReplyDraft.length > 0 ? (
+                          <span className="text-[11px] tabular-nums text-muted-foreground">
+                            {inlineReplyDraft.length}/{THREAD_MAX_CHARS}
+                          </span>
+                        ) : null}
+                        <button
+                          type="submit"
+                          disabled={sendingInlineReply || inlineReplyDraft.trim().length === 0}
+                          className="ios-press inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {sendingInlineReply ? (
+                            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Send className="size-3.5" aria-hidden="true" />
+                          )}
+                          <span>Balas</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </form>
+              </form>
 
-            {/* Chronological replies */}
-            <section aria-label="Balasan utas">
-              <div className="border-b border-border/60 px-4 py-2.5 text-xs font-bold text-muted-foreground sm:px-5">
-                Balasan ({replies.length})
-              </div>
-              {replies.length === 0 ? (
-                <p className="px-5 py-10 text-center text-xs text-muted-foreground">
-                  Belum ada balasan. Jadilah yang pertama menanggapi utas ini.
-                </p>
-              ) : (
-                replies.map((reply: ThreadPostItem, rIdx: number) => (
-                  <ThreadCard
-                    key={reply.id}
-                    post={reply}
-                    actions={actions}
-                    viewer={me}
-                    connectTop={rIdx > 0}
-                    connectBottom={rIdx < replies.length - 1}
-                  />
-                ))
-              )}
-            </section>
-          </div>
-        )}
+              {/* Chronological replies */}
+              <section aria-label="Balasan utas">
+                <div className="border-b border-border/75 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground sm:px-5">
+                  Balasan ({replies.length})
+                </div>
+                {replies.length === 0 ? (
+                  <p className="px-5 py-10 text-center text-xs text-muted-foreground">
+                    Belum ada balasan. Jadilah yang pertama menanggapi utas ini.
+                  </p>
+                ) : (
+                  replies.map((reply: ThreadPostItem, rIdx: number) => (
+                    <ThreadCard
+                      key={reply.id}
+                      post={reply}
+                      actions={actions}
+                      viewer={me}
+                      connectTop={rIdx > 0}
+                      connectBottom={rIdx < replies.length - 1}
+                    />
+                  ))
+                )}
+              </section>
+            </div>
+          )}
+        </div>
       </div>
+
+      <ThreadsRightRail
+        me={me}
+        trendingTags={bootstrapQ.data?.trendingTags ?? []}
+        suggestedCreators={bootstrapQ.data?.suggestedCreators ?? []}
+        activeTag={null}
+        onSelectTag={() => {
+          void navigate({ to: "/dashboard" });
+        }}
+        onFollowCreator={(uid) => actions.onFollow(uid)}
+      />
 
       <ThreadComposerModal
         open={composeOpen}
