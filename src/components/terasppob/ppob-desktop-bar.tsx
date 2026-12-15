@@ -36,7 +36,7 @@ export function PpobDesktopBar({
     cn(
       "relative inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
       isActive
-        ? "bg-[var(--ppob-green-tint)] font-bold text-[#0E7C71] ring-1 ring-[#0E7C71]/20"
+        ? "bg-[var(--ppob-green-tint)] font-bold text-[#111418] ring-1 ring-[#111418]/20"
         : "font-semibold text-[var(--ppob-muted)] hover:bg-[var(--ppob-hover)] hover:text-[var(--ppob-text)]",
     );
 
@@ -48,7 +48,7 @@ export function PpobDesktopBar({
           onClick={onGoHub}
           className="flex items-center gap-2 rounded-xl px-1 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
         >
-          <span className="grid size-7 place-items-center rounded-[9px] bg-[#0E7C71] text-white shadow-[0_2px_6px_rgba(14,124,113,0.24)]">
+          <span className="grid size-7 place-items-center rounded-[9px] bg-[#111418] text-white shadow-[0_2px_6px_rgba(17,20,24,0.22)]">
             <TerasMark className="size-[15px]" />
           </span>
           <span className="font-display text-[14.5px] font-bold tracking-tight text-[var(--ppob-text)]">

@@ -57,7 +57,7 @@ const chipBase =
 const chipIdle =
   "border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-text)] hover:border-[var(--ppob-line-strong)]";
 const chipActive =
-  "border-[var(--ppob-select)] bg-[var(--ppob-green-tint)] font-semibold text-[#0E7C71]";
+  "border-[#111418] bg-[#111418] font-semibold text-white";
 
 interface PpobProductScreenProps {
   spec: PpobGroupSpec;

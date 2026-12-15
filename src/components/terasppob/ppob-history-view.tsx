@@ -11,7 +11,6 @@ import {
   ReceiptText,
   RefreshCw,
   RotateCcw,
-  Wallet,
   XCircle,
 } from "lucide-react";
 
@@ -27,7 +26,7 @@ import {
   type PpobHistoryTopupItem,
 } from "@/lib/terasppob.functions";
 import { cn } from "@/lib/utils";
-import { OperatorBadge } from "./ppob-icons";
+import { EbryAppBadge, OperatorBadge } from "./ppob-icons";
 import { PpobCopyButton } from "./ppob-motion";
 
 type HistoryFilter = "all" | "succeeded" | "pending" | "topup";
@@ -154,7 +153,7 @@ export function PpobHistoryView({
 
       {!isLoggedIn ? (
         <section className="ppob-surface-panel mt-2 rounded-[22px] p-6 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--ppob-green-tint)] text-[#0E7C71]">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#111418] text-white">
             <ReceiptText className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-3 font-display text-base font-bold text-[var(--ppob-text)]">
@@ -191,7 +190,7 @@ export function PpobHistoryView({
                 className={cn(
                   "min-h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
                   filter === pill.key
-                    ? "bg-[#0E7C71] text-white shadow-[0_2px_8px_rgba(14,124,113,0.22)]"
+                    ? "bg-[#111418] text-white shadow-[0_2px_8px_rgba(17,20,24,0.20)]"
                     : "border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
                 )}
               >
@@ -307,7 +306,7 @@ export function PpobHistoryView({
                               <button
                                 type="button"
                                 onClick={() => onOpenOrder(item.orderId)}
-                                className="inline-flex min-h-8 items-center gap-0.5 rounded-full bg-[#0E7C71] px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#0B665D]"
+                                className="inline-flex min-h-8 items-center gap-0.5 rounded-full bg-[#111418] px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#222731]"
                               >
                                 Struk
                                 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -358,7 +357,7 @@ export function PpobHistoryView({
                     <button
                       type="button"
                       onClick={onOpenTopup}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0E7C71] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#111418] hover:underline"
                     >
                       <PlusCircle className="size-3.5" aria-hidden="true" />
                       Top up
@@ -370,9 +369,7 @@ export function PpobHistoryView({
                       {topups.slice(0, filter === "topup" ? 25 : 6).map((entry) => (
                         <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3">
                           <div className="flex min-w-0 items-center gap-3">
-                            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--ppob-green-tint)] text-[var(--ppob-go-text)]">
-                              <Wallet className="size-4" aria-hidden="true" />
-                            </span>
+                            <EbryAppBadge size={38} shape="circle" />
                             <div className="min-w-0">
                               <p className="truncate text-[13.5px] font-bold text-[var(--ppob-text)]">
                                 {topupSourceLabel(entry)}

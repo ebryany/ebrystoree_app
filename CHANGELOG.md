@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Redesain Monokrom Hitam TerasPPOB Website (`/terasppob`), Logo Aplikasi/Bank/QRIS & Popup Modern + Hapus Sub-Bar Desktop
+
+- **Tema Monokrom Hitam & Hapus Sub-Bar Desktop ([styles.css](src/styles.css), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx), [ppob-bottom-nav.tsx](src/components/terasppob/ppob-bottom-nav.tsx), [ppob-desktop-bar.tsx](src/components/terasppob/ppob-desktop-bar.tsx))**:
+  - Mengganti seluruh aksen hijau/teal (`#0E7C71`, `#E8F6F4`, `#2DD4BF`) pada `/terasppob` menjadi palet monokrom Obsidian Ink (`#111418`) di atas kanvas porcelain terang (`#F5F7FA`) + kartu kaca Light iOS 18 Liquid Glassmorphism (Porcelain Pearl -> Warm Gold `#F3C04B` pada maskot).
+  - Menghapus `PpobDesktopBar` pada tampilan desktop agar langsung menampilkan cockpit TerasPPOB tepat di bawah navbar global Ebrystore (`SiteHeader`), sementara `PpobBottomNav` full-width frosted glass tetap dipertahankan di mobile dengan indikator aktif garis hitam `#111418`.
+- **Logo Aplikasi Resmi & Redesain Popup UI/UX ([ppob-icons.tsx](src/components/terasppob/ppob-icons.tsx), [ppob-topup-sheet.tsx](src/components/terasppob/ppob-topup-sheet.tsx), [ppob-confirm-sheet.tsx](src/components/terasppob/ppob-confirm-sheet.tsx), [ppob-help-sheet.tsx](src/components/terasppob/ppob-help-sheet.tsx), [ppob-product-screen.tsx](src/components/terasppob/ppob-product-screen.tsx), [ppob-all-features.tsx](src/components/terasppob/ppob-all-features.tsx), [ppob-history-view.tsx](src/components/terasppob/ppob-history-view.tsx), [ppob-order-view.tsx](src/components/terasppob/ppob-order-view.tsx), [terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts))**:
+  - Menambahkan `EbryAppBadge` (menggunakan `site_logo_url` asli aplikasi dengan fallback `TerasMark` hitam), `QrisBrandBadge` (logo QRIS resmi), serta memperluas `OperatorBadge` mencakup bank Indonesia (`BCA`, `BRI`, `BNI`, `Mandiri`, `BSI`, `SeaBank`, `Jago`, `CIMB`), e-wallet (`DANA`, `GoPay`, `OVO`, `ShopeePay`, `LinkAja`), operator, PLN, dan game/aplikasi digital (`MLBB`, `Free Fire`, `PUBG`, `Valorant`, `Genshin`, `Roblox`, `Steam`, `Netflix`, `Spotify`, `YouTube`, `Google Play`).
+  - Meredesain penuh popup `PpobTopupSheet`, `PpobConfirmSheet`, dan `PpobHelpSheet` dengan grab handle mobile, header ber-logo aplikasi, kartu rincian rapi, pilihan sumber dana/metode bayar ber-logo aplikasi & bank, strip Auto-Refund porcelain monokrom, serta CTA pill hitam `#111418`.
+- **Verifikasi & Status Rilis**:
+  - Audit higienitas `0` aksen hijau sisa / `0` em-dash / `0` `"MyPay"`, 4 suite Vitest lulus (`40/40`), `npx tsc --noEmit` lulus (`0` error), dan build Nitro `node-server` (`BUILD_RC=0`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push khusus website ke GitHub `main` serta deploy rilis `ebrystore-20261215-05` ke VPS produksi `43.156.83.235`.
+
 ### Redesain Halaman TerasPPOB Website (`/terasppob`) Selaras 1:1 Light iOS 18 Liquid Glassmorphism Aplikasi Mobile
 
 - **Kanvas Terang, Token Kaca & Maskot Editorial ([page-shell.tsx](src/components/page-shell.tsx), [styles.css](src/styles.css), [wallet-mascot.png](src/assets/terasppob/wallet-mascot.png), [ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx))**:

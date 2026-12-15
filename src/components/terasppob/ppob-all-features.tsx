@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight, ChevronUp, Search } from "lucide-react";
 
 import type { PpobGroupKey } from "@/lib/terasppob";
 import { cn } from "@/lib/utils";
-import { PpobFeatureIcon, type PpobIconKey } from "./ppob-icons";
+import { EbryAppBadge, PpobFeatureIcon, type PpobIconKey } from "./ppob-icons";
 
 interface FeatureItem {
   id: string;
@@ -125,7 +125,7 @@ export function PpobAllFeatures({
           className="group flex flex-col items-center focus-visible:outline-none"
         >
           <span className={boxCls}>
-            <PpobFeatureIcon kind={item.icon} className="size-10" />
+            <EbryAppBadge size={36} />
           </span>
           <span className={captionCls}>{item.label}</span>
         </Link>
@@ -231,7 +231,7 @@ export function PpobAllFeatures({
             className={cn(
               "min-h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
               tab === pill.key
-                ? "bg-[#0E7C71] text-white shadow-[0_2px_8px_rgba(14,124,113,0.22)]"
+                ? "bg-[#111418] text-white shadow-[0_2px_8px_rgba(17,20,24,0.20)]"
                 : "border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
             )}
           >

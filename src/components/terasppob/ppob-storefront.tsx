@@ -27,7 +27,6 @@ import {
 import { PpobAllFeatures } from "./ppob-all-features";
 import { PpobBottomNav } from "./ppob-bottom-nav";
 import { PpobConfirmSheet, type PpobPaymentMode } from "./ppob-confirm-sheet";
-import { PpobDesktopBar, type PpobDesktopNavKey } from "./ppob-desktop-bar";
 import { PpobHelpSheet } from "./ppob-help-sheet";
 import { PpobHistoryView } from "./ppob-history-view";
 import { PpobHub, type PpobRecentShortcut } from "./ppob-hub";
@@ -485,29 +484,8 @@ export function PpobStorefront({
     }
   };
 
-  const desktopActive: PpobDesktopNavKey = activeOrderId
-    ? "order"
-    : spec
-      ? "product"
-      : activeView === "all"
-        ? "all"
-        : activeView === "history"
-          ? "history"
-          : "hub";
-
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] w-full min-w-0 overflow-x-clip lg:mx-auto lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1220px] lg:px-6 lg:pb-10 lg:pt-5">
-      <PpobDesktopBar
-        active={desktopActive}
-        isLoggedIn={Boolean(user)}
-        userBalance={userBalance}
-        balanceLoading={Boolean(user) && creditQ.isPending}
-        onGoHub={goBackToHub}
-        onGoAll={openAllFeatures}
-        onGoHistory={openHistory}
-        onOpenTopup={openTopup}
-      />
-
+    <div className="min-h-[calc(100dvh-3.5rem)] w-full min-w-0 overflow-x-clip lg:mx-auto lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1220px] lg:px-6 lg:pb-10 lg:pt-6">
       {activeOrderId ? (
           <>
             <PpobSpringStage stageKey={`order:${activeOrderId}`} direction="forward">

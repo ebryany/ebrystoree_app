@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, HelpCircle, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, ExternalLink, ShieldCheck, X } from "lucide-react";
+
+import { EbryAppBadge } from "./ppob-icons";
 
 const FAQ_ITEMS = [
   {
@@ -22,8 +24,8 @@ const FAQ_ITEMS = [
 ] as const;
 
 /**
- * Sheet bantuan ringkas bertema gelap khusus TerasPPOB (tombol `?` di Beranda).
- * Tetap menyediakan tautan keluar ke Pusat Bantuan penuh Ebrystore bila dibutuhkan.
+ * Popup bantuan ringkas bertema terang monokrom khusus TerasPPOB (tombol `?` di Beranda).
+ * Menggunakan logo aplikasi resmi Ebrystore dan tautan ke Pusat Bantuan penuh.
  */
 export function PpobHelpSheet({
   open,
@@ -76,34 +78,49 @@ export function PpobHelpSheet({
         if (dialogRef.current) dialogRef.current.returnValue = "";
         onClose();
       }}
-      className="teras-sheet-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[var(--ppob-bg)] p-0 text-[var(--ppob-text)] sm:m-auto sm:h-fit sm:max-h-[86dvh] sm:w-[min(100dvw-2rem,28rem)] sm:rounded-[28px] sm:border sm:border-[var(--ppob-line-strong)] sm:shadow-[var(--ppob-shadow-shell)]"
+      className="teras-sheet-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[var(--ppob-bg)] p-0 text-[var(--ppob-text)] sm:m-auto sm:h-fit sm:max-h-[86dvh] sm:w-[min(100dvw-2rem,28.5rem)] sm:rounded-[28px] sm:border sm:border-[var(--ppob-line)] sm:shadow-[var(--ppob-shadow-shell)]"
     >
       <div className="flex h-full flex-col sm:h-auto sm:max-h-[86dvh]">
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--ppob-line)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-full bg-[var(--ppob-green-tint)] text-[#0E7C71]">
-              <HelpCircle className="size-5" aria-hidden="true" />
-            </span>
-            <h1 id={titleId} className="font-display text-lg font-bold tracking-tight">
-              Bantuan TerasPPOB
-            </h1>
+        <header className="shrink-0 border-b border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-4 pb-3 pt-[max(0.65rem,env(safe-area-inset-top))] sm:rounded-t-[28px] sm:pt-3.5">
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--ppob-line-strong)] sm:hidden"
+          />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <EbryAppBadge size={34} />
+              <div className="min-w-0">
+                <h1
+                  id={titleId}
+                  className="truncate font-display text-[17px] font-bold leading-tight tracking-tight text-[var(--ppob-text)]"
+                >
+                  Bantuan TerasPPOB
+                </h1>
+                <p className="truncate text-[11.5px] font-medium text-[var(--ppob-muted)]">
+                  Panduan cepat &amp; jaminan transaksi
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Tutup bantuan TerasPPOB"
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-field)] text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            autoFocus
-            onClick={() => dialogRef.current?.close()}
-            aria-label="Tutup bantuan TerasPPOB"
-            className="grid size-10 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-[var(--ppob-hover)] hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
-          >
-            <X className="size-5" aria-hidden="true" />
-          </button>
         </header>
 
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
-          <div className="flex items-center gap-3 rounded-2xl border border-[var(--ppob-select)]/35 bg-[var(--ppob-green-tint)] px-3.5 py-3">
-            <ShieldCheck className="size-5 shrink-0 text-[var(--ppob-go-text)]" aria-hidden="true" />
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-3.5 py-3 shadow-xs">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#111418] text-white">
+              <ShieldCheck className="size-4.5" aria-hidden="true" />
+            </span>
             <p className="text-xs leading-relaxed text-[var(--ppob-text)]">
-              Sistem otomatis aktif 24 jam dengan pemantauan status provider dan Auto-Refund 100%.
+              Sistem otomatis aktif 24 jam dengan pemantauan status provider dan Auto-Refund 100% ke
+              Saldo Ebrystore.
             </p>
           </div>
 
@@ -131,7 +148,7 @@ export function PpobHelpSheet({
           <Link
             to="/bantuan"
             onClick={() => dialogRef.current?.close()}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-4 text-xs font-bold text-[var(--ppob-text)] transition-colors hover:border-[#0E7C71]/50 hover:bg-[var(--ppob-green-tint)]/55"
+            className="ppob-cta-btn flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-bold text-white transition-transform active:scale-[0.98]"
           >
             <span>Buka Pusat Bantuan Ebrystore</span>
             <ExternalLink className="size-3.5" aria-hidden="true" />

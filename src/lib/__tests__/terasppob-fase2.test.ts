@@ -304,7 +304,7 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
 
       const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
       expect(storefront).toContain("overflow-x-clip");
-      expect(storefront).toContain("<PpobDesktopBar");
+      expect(storefront).not.toContain("<PpobDesktopBar");
       expect(storefront).toContain("<PpobLoadingOverlay");
       expect(storefront).toContain("<PpobBottomNav");
       expect(storefront).toContain("<PpobAllFeatures");
@@ -323,18 +323,21 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(hub).toContain("ppob-hero");
       expect(hub).toContain("ppob-glass-sheet");
       expect(hub).toContain("wallet-mascot.png");
+      expect(hub).toContain("EbryAppBadge");
       expect(hub).toContain("PpobFeatureIcon");
       expect(hub).toContain("PpobSlidingRupiah");
       expect(hub).toContain("ppob-icon-ribbon");
       expect(hub).toContain("aria-pressed={hideBalance}");
       expect(hub).not.toContain("disabled={empty}");
       expect(hub).not.toContain("backdrop-blur");
+      expect(hub).not.toContain("#0E7C71");
 
       const bottomNav = readFileSync("src/components/terasppob/ppob-bottom-nav.tsx", "utf8");
       expect(bottomNav).toContain("ppob-glass-bottomnav");
       expect(bottomNav).toContain('aria-current={active === "hub" ? "page" : undefined}');
       expect(bottomNav).not.toContain("-mt-6");
       expect(bottomNav).not.toContain("#16191D");
+      expect(bottomNav).not.toContain("#0E7C71");
 
       const topup = readFileSync("src/components/terasppob/ppob-topup-sheet.tsx", "utf8");
       expect(topup).toContain("<dialog");

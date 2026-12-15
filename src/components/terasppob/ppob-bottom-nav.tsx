@@ -16,7 +16,7 @@ interface PpobBottomNavProps {
  * Full-Width Clean Glass Bottom Navbar ala GoPay / iOS modern untuk TerasPPOB (< lg):
  * - Menempel penuh di tepi bawah layar tanpa tombol tengah menonjol
  * - 5 tab sejajar presisi (Beranda | Fitur | Top up | Riwayat | Toko)
- * - Indikator aktif non-warna berupa garis tipis Ink-Teal (#0E7C71) di tepi atas + bobot tebal.
+ * - Indikator aktif non-warna berupa garis tipis monokrom hitam (#111418) di tepi atas + bobot tebal.
  */
 export function PpobBottomNav({
   active,
@@ -29,13 +29,13 @@ export function PpobBottomNav({
   const itemCls =
     "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-1 px-1 pt-1.5 pb-1 text-[10.5px] leading-tight transition-colors active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ppob-select)]";
 
-  const activeCls = "font-bold text-[#0E7C71]";
+  const activeCls = "font-bold text-[#111418]";
   const idleCls = "font-medium text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]";
 
   const topIndicator = (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-1/2 h-[2.5px] w-6 -translate-x-1/2 rounded-b-[2px] bg-[#0E7C71]"
+      className="pointer-events-none absolute top-0 left-1/2 h-[2.5px] w-6 -translate-x-1/2 rounded-b-[2px] bg-[#111418]"
     />
   );
 
