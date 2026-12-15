@@ -528,7 +528,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                 onClick={resetToForm}
                 disabled={creating || uploadingProof}
                 aria-label="Kembali pilih nominal"
-                className="grid size-10 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                className="grid size-10 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
               >
                 <ChevronLeft className="size-5" aria-hidden="true" />
               </button>
@@ -538,7 +538,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                 onClick={() => dialogRef.current?.close()}
                 disabled={creating || uploadingProof}
                 aria-label="Tutup Isi Saldo"
-                className="grid size-10 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                className="grid size-10 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
               >
                 <X className="size-5" aria-hidden="true" />
               </button>
@@ -611,7 +611,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs font-bold tabular-nums",
                       expired
-                        ? "border-[var(--ppob-danger)]/50 bg-[#2A1718] text-[var(--ppob-danger)]"
+                        ? "border-[var(--ppob-danger)]/40 bg-[var(--ppob-danger-soft)] text-[var(--ppob-danger)]"
                         : "border-[var(--ppob-select)]/40 bg-[var(--ppob-green-tint)] text-[var(--ppob-go-text)]",
                     )}
                   >
@@ -681,7 +681,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                     <button
                       type="button"
                       onClick={handleDownloadQr}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-3 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:bg-white/10"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-3 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover-strong)]"
                     >
                       <Download className="size-3.5" aria-hidden="true" />
                       Simpan QR
@@ -852,7 +852,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
               {/* Strip Saldo Aktif */}
               <div className="ppob-surface-panel flex items-center justify-between gap-3 rounded-[20px] px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-2xl bg-[#0EA5E9]/20 text-[#38BDF8]">
+                  <span className="grid size-10 place-items-center rounded-2xl bg-[var(--ppob-green-tint)] text-[#0E7C71]">
                     <Wallet className="size-5" aria-hidden="true" />
                   </span>
                   <div>
@@ -902,7 +902,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                       type="button"
                       onClick={() => setAmountInput("")}
                       aria-label="Hapus nominal"
-                      className="grid size-8 place-items-center rounded-full text-[var(--ppob-muted)] hover:bg-white/5 hover:text-[var(--ppob-text)]"
+                      className="grid size-8 place-items-center rounded-full text-[var(--ppob-muted)] hover:bg-[var(--ppob-hover)] hover:text-[var(--ppob-text)]"
                     >
                       <X className="size-4" aria-hidden="true" />
                     </button>
@@ -1012,7 +1012,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                             onChange={() => setMethodId(opt.id)}
                             className="size-4 shrink-0 accent-[var(--ppob-select)]"
                           />
-                          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--ppob-card)] text-[#38BDF8]">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--ppob-green-tint)] text-[#0E7C71]">
                             {opt.kind === "qris" ? (
                               <QrCode className="size-4" aria-hidden="true" />
                             ) : (
@@ -1031,7 +1031,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                             className={cn(
                               "shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold",
                               opt.kind === "qris"
-                                ? "bg-[var(--ppob-go)]/20 text-[var(--ppob-go-text)]"
+                                ? "bg-[var(--ppob-green-tint)] text-[#0E7C71]"
                                 : "bg-[var(--ppob-card)] text-[var(--ppob-muted)]",
                             )}
                           >
@@ -1046,7 +1046,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                 {failed ? (
                   <p
                     role="alert"
-                    className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--ppob-danger)]/40 bg-[#2A1718] px-3 py-2 text-xs text-[var(--ppob-danger)]"
+                    className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--ppob-danger)]/35 bg-[var(--ppob-danger-soft)] px-3 py-2 text-xs text-[var(--ppob-danger)]"
                   >
                     <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                     {failed}
@@ -1071,13 +1071,13 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
         ) : !qris && !manual ? (
           <div className="shrink-0">
             <div
-              className="-mb-4 flex items-center gap-2.5 rounded-t-[24px] px-4 pb-6 pt-3 text-white"
+              className="-mb-4 flex items-center gap-2.5 rounded-t-[24px] border-t border-[#0E7C71]/15 px-4 pb-6 pt-3 text-[#0F172A]"
               style={{ background: "var(--ppob-banner-grad)" }}
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#0A6C86]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#0E7C71] shadow-[0_2px_8px_rgba(14,124,113,0.14)]">
                 <ShieldCheck className="size-4" aria-hidden="true" />
               </span>
-              <p className="min-w-0 truncate text-xs font-semibold">
+              <p className="min-w-0 truncate text-xs font-semibold text-[#0F172A]">
                 Saldo langsung aktif untuk TerasPPOB &amp; seluruh Ebrystore
               </p>
             </div>

@@ -1531,79 +1531,93 @@ dialog.teras-sheet-dialog[open]::backdrop {
 }
 
 /*
- * TerasPPOB (/terasppob): kanvas gelap gaya dompet digital (GoPay-grade).
- * Token dibatasi pada `.ppob-app` agar tidak mengubah halaman lain.
+ * TerasPPOB (/terasppob): kanvas terang Light iOS 18 Liquid Glassmorphism
+ * selaras 1:1 dengan desain aplikasi mobile TerasPPOB (tanpa dinding gelap).
+ * Token dibatasi pada `.ppob-app` agar tidak mengubah halaman Marketplace lain.
  */
 html:has(.ppob-app) {
-  color-scheme: dark;
-  background-color: oklch(0.14 0.004 240);
+  color-scheme: light;
+  background-color: #f5f7fa;
+  scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  html:has(.ppob-app) {
+    scroll-padding-top: 4.75rem;
+    scroll-padding-bottom: 1.5rem;
+  }
 }
 
 .ppob-app {
-  --ppob-bg: oklch(0.14 0.004 240);
-  --ppob-panel: oklch(0.205 0.005 240);
-  --ppob-card: oklch(0.245 0.006 240);
-  --ppob-card-foot: oklch(0.165 0.005 240);
-  --ppob-field: oklch(0.17 0.005 240);
-  --ppob-line: oklch(1 0 0 / 8%);
-  --ppob-line-strong: oklch(1 0 0 / 16%);
-  --ppob-text: oklch(0.97 0.002 240);
-  --ppob-muted: oklch(0.68 0.008 240);
-  --ppob-go: oklch(0.58 0.19 146);
-  --ppob-go-hover: oklch(0.53 0.18 146);
-  --ppob-go-grad: linear-gradient(90deg, oklch(0.65 0.2 145) 0%, oklch(0.54 0.18 148) 100%);
-  --ppob-go-text: oklch(0.75 0.19 148);
-  --ppob-select: oklch(0.64 0.19 146);
-  --ppob-green-tint: oklch(0.21 0.045 150);
-  --ppob-ribbon-green: oklch(0.59 0.2 145);
-  --ppob-hemat: oklch(0.61 0.175 46);
-  --ppob-deal: oklch(0.83 0.145 78);
-  --ppob-deal-bg: linear-gradient(180deg, oklch(0.27 0.044 64) 0%, oklch(0.22 0.036 62) 100%);
-  --ppob-info-strip: oklch(0.92 0.032 215);
-  --ppob-info-strip-fg: oklch(0.2 0.015 230);
-  --ppob-banner-grad: linear-gradient(105deg, oklch(0.66 0.13 212) 0%, oklch(0.5 0.11 215) 100%);
-  --ppob-fab-grad: linear-gradient(180deg, oklch(0.73 0.13 218) 0%, oklch(0.53 0.12 218) 100%);
-  --ppob-danger: oklch(0.66 0.21 25);
-  /* Dedicated TerasPPOB dark-fintech elevation & specular rim system */
+  --ppob-bg: #f5f7fa;
+  --ppob-panel: #ffffff;
+  --ppob-card: #f8fafc;
+  --ppob-card-foot: #f1f5f9;
+  --ppob-field: #f4f6f9;
+  --ppob-line: #e6ebf2;
+  --ppob-line-strong: #cbd5e1;
+  --ppob-text: #0f172a;
+  --ppob-muted: #64748b;
+  --ppob-hover: rgba(15, 23, 42, 0.05);
+  --ppob-hover-strong: rgba(15, 23, 42, 0.085);
+  --ppob-go: #0e7c71;
+  --ppob-go-hover: #0b665d;
+  --ppob-go-grad: linear-gradient(135deg, #0e7c71 0%, #0b665d 100%);
+  --ppob-go-text: #0e7c71;
+  --ppob-select: #0e7c71;
+  --ppob-green-tint: #e8f6f4;
+  --ppob-ribbon-green: #ea580c;
+  --ppob-hemat: #ea580c;
+  --ppob-deal: #0e7c71;
+  --ppob-deal-bg: linear-gradient(180deg, #ecfdf5 0%, #e6f6f3 100%);
+  --ppob-info-strip: #f1f5f9;
+  --ppob-info-strip-fg: #334155;
+  --ppob-banner-grad: linear-gradient(105deg, #e8f6f4 0%, #eef9f7 100%);
+  --ppob-fab-grad: linear-gradient(135deg, #0e7c71 0%, #0b665d 100%);
+  --ppob-danger: #dc2626;
+  --ppob-danger-soft: #fef2f2;
   --ppob-shadow-panel:
-    inset 0 1px 0 oklch(1 0 0 / 6%),
-    0 12px 28px -14px oklch(0 0 0 / 62%),
-    0 2px 6px oklch(0 0 0 / 34%);
+    0 4px 16px -6px rgba(15, 23, 42, 0.06),
+    0 1px 3px rgba(15, 23, 42, 0.04);
   --ppob-shadow-card:
-    inset 0 1px 0 oklch(1 0 0 / 8%),
-    0 8px 20px -10px oklch(0 0 0 / 56%),
-    0 2px 5px oklch(0 0 0 / 32%);
+    0 3px 10px -4px rgba(15, 23, 42, 0.055),
+    0 1px 2px rgba(15, 23, 42, 0.035);
   --ppob-shadow-card-hover:
-    inset 0 1px 0 oklch(1 0 0 / 13%),
-    0 14px 30px -12px oklch(0 0 0 / 72%),
-    0 4px 10px oklch(0 0 0 / 40%);
+    0 10px 24px -10px rgba(14, 124, 113, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.05);
   --ppob-shadow-tile:
-    inset 0 1px 0 oklch(1 0 0 / 10%),
-    0 6px 14px -6px oklch(0 0 0 / 55%);
+    0 2px 6px -2px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --ppob-shadow-cta:
-    inset 0 1px 0 oklch(1 0 0 / 28%),
-    0 10px 24px -4px oklch(0.58 0.19 146 / 44%),
-    0 2px 6px oklch(0 0 0 / 36%);
+    0 8px 20px -6px rgba(14, 124, 113, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --ppob-shadow-fab:
-    inset 0 1px 0 oklch(1 0 0 / 32%),
-    0 10px 24px -2px oklch(0.6 0.13 218 / 50%),
-    0 3px 8px oklch(0 0 0 / 44%);
+    0 6px 16px -4px rgba(14, 124, 113, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --ppob-shadow-shell:
-    inset 0 1px 0 oklch(1 0 0 / 8%),
-    0 32px 72px -16px oklch(0 0 0 / 74%),
-    0 12px 28px -8px oklch(0 0 0 / 48%);
-  color-scheme: dark;
+    0 24px 56px -16px rgba(15, 23, 42, 0.16),
+    0 6px 18px -6px rgba(15, 23, 42, 0.08);
+  color-scheme: light;
   background-color: var(--ppob-bg);
   color: var(--ppob-text);
 }
 
-/* Subtle dark dot-grid canvas texture (PatternCraft-inspired, zero decorative blobs) */
+.ppob-app :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.ppob-app p {
+  text-wrap: pretty;
+}
+
+/* Porcelain light paper canvas with subtle atmospheric top sheen */
 .ppob-canvas-pattern {
-  background-image:
-    radial-gradient(circle at 50% 0%, oklch(0.42 0.085 214 / 16%) 0%, transparent 48%),
-    radial-gradient(oklch(1 0 0 / 5.5%) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
-  background-position: 0 0, 0 0;
+  background-image: radial-gradient(
+    ellipse 85% 380px at 50% -90px,
+    rgba(45, 212, 191, 0.08) 0%,
+    transparent 70%
+  );
+  background-repeat: no-repeat;
 }
 
 .ppob-surface-panel {
@@ -1619,18 +1633,55 @@ html:has(.ppob-app) {
   transition:
     transform 150ms var(--ease-ebry),
     border-color 150ms ease,
+    background-color 150ms ease,
     box-shadow 180ms ease;
 }
 
 .ppob-surface-card:hover {
   border-color: var(--ppob-line-strong);
+  background-color: var(--ppob-panel);
   box-shadow: var(--ppob-shadow-card-hover);
 }
 
 .ppob-surface-tile {
-  background: linear-gradient(180deg, oklch(0.265 0.007 240) 0%, oklch(0.225 0.005 240) 100%);
-  border: 1px solid oklch(1 0 0 / 7%);
+  background-color: #f4f6f9;
+  border: 1px solid #e6ebf2;
   box-shadow: var(--ppob-shadow-tile);
+}
+
+.ppob-tile-pulsa {
+  background-color: #f0f9ff;
+  border-color: #dbeafe;
+}
+
+.ppob-tile-data {
+  background-color: #ecfdf5;
+  border-color: #d1fae5;
+}
+
+.ppob-tile-pln {
+  background-color: #fffbeb;
+  border-color: #fef3c7;
+}
+
+.ppob-tile-ewallet {
+  background-color: #eef2ff;
+  border-color: #e0e7ff;
+}
+
+.ppob-tile-games {
+  background-color: #f5f3ff;
+  border-color: #ede9fe;
+}
+
+.ppob-tile-lainnya {
+  background-color: #fff1f2;
+  border-color: #ffe4e6;
+}
+
+.ppob-tile-neutral {
+  background-color: #f4f6f9;
+  border-color: #e6ebf2;
 }
 
 .ppob-cta-btn {
@@ -1639,7 +1690,7 @@ html:has(.ppob-app) {
 }
 
 .ppob-cta-btn:hover:not(:disabled) {
-  filter: brightness(1.05);
+  background: linear-gradient(135deg, #0b665d 0%, #09564e 100%);
 }
 
 .ppob-copy-tip {
@@ -1652,75 +1703,157 @@ html:has(.ppob-app) {
   opacity: 1;
 }
 
+/* Floating Light iOS 18 Liquid Glassmorphism Wallet Stage (ZERO black!) */
 .ppob-hero {
-  background-color: oklch(0.18 0.025 225);
+  background-color: #eaf6f5;
   background-image:
-    radial-gradient(88% 120% at 6% 0%, oklch(0.48 0.13 176 / 55%) 0%, transparent 58%),
-    radial-gradient(76% 110% at 96% 8%, oklch(0.44 0.12 242 / 54%) 0%, transparent 60%),
-    radial-gradient(65% 85% at 54% 112%, oklch(0.4 0.115 152 / 30%) 0%, transparent 64%),
-    radial-gradient(oklch(1 0 0 / 7%) 1px, transparent 1px),
-    linear-gradient(155deg, oklch(0.205 0.034 218) 0%, oklch(0.165 0.024 234) 55%, oklch(0.145 0.018 228) 100%);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px, 100% 100%;
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 12%);
+    radial-gradient(64% 88% at 14% 12%, rgba(45, 212, 191, 0.48) 0%, rgba(94, 234, 212, 0.2) 48%, transparent 74%),
+    radial-gradient(54% 80% at 88% 48%, rgba(243, 192, 75, 0.52) 0%, rgba(253, 230, 138, 0.26) 46%, transparent 72%),
+    radial-gradient(56% 78% at 22% 96%, rgba(56, 189, 248, 0.32) 0%, rgba(186, 230, 253, 0.16) 48%, transparent 72%),
+    linear-gradient(135deg, #e6f6f4 0%, #f3f9fd 52%, #fff6e3 100%);
+  border: 1px solid rgba(14, 124, 113, 0.15);
+  box-shadow:
+    0 14px 34px -14px rgba(14, 124, 113, 0.18),
+    0 3px 10px -4px rgba(15, 23, 42, 0.05);
+}
+
+.ppob-glass-sheet {
+  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(14, 124, 113, 0.08),
+    0 10px 26px rgba(14, 124, 113, 0.09);
+}
+
+.ppob-glass-pill {
+  background-color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 2px 8px rgba(14, 124, 113, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.ppob-glass-secondary-btn {
+  background-color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+.ppob-glass-secondary-btn:hover {
+  background-color: rgba(255, 255, 255, 0.98);
+  border-color: rgba(14, 124, 113, 0.25);
+}
+
+.ppob-glass-footer {
+  background-color: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+}
+
+.ppob-glass-footer:hover {
+  background-color: rgba(255, 255, 255, 0.86);
+}
+
+.ppob-glass-topbar {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.05);
+}
+
+.ppob-glass-bottomnav {
+  background-color: rgba(255, 255, 255, 0.94);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 -4px 18px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .ppob-glass-sheet {
+    background-color: rgba(255, 255, 255, 0.56);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    backdrop-filter: blur(26px) saturate(190%);
+  }
+
+  .ppob-glass-pill {
+    background-color: rgba(255, 255, 255, 0.68);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(170%);
+  }
+
+  .ppob-glass-secondary-btn {
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+  }
+
+  .ppob-glass-topbar {
+    background-color: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  .ppob-glass-bottomnav {
+    background-color: rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
 }
 
 .ppob-ribbon {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
+  inset-block-start: 0.15rem;
+  inset-inline-start: 0.55rem;
   z-index: 2;
-  border-radius: 0.625rem 0.625rem 0.625rem 0.125rem;
+  border-radius: 9999px;
   background-color: var(--ppob-hemat);
   padding: 0.125rem 0.55rem;
-  font-size: 0.6875rem;
+  font-size: 0.65rem;
   font-weight: 700;
-  line-height: 1.15rem;
-  color: oklch(0.99 0.004 95);
-  box-shadow: 0 2px 6px oklch(0 0 0 / 35%);
-}
-
-.ppob-ribbon::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline-start: 0;
-  inline-size: 0.3rem;
-  block-size: 0.25rem;
-  background-color: oklch(0.42 0.13 44);
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  line-height: 1.05rem;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.28);
 }
 
 .ppob-icon-ribbon {
   position: absolute;
-  inset-block-end: -0.25rem;
-  inset-inline: -0.2rem;
+  inset-block-end: -0.35rem;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
   z-index: 2;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  border-radius: 9999px;
   background-color: var(--ppob-ribbon-green);
-  padding: 0.0625rem 0.35rem 0.0625rem 0.5rem;
-  font-size: 0.5625rem;
+  padding: 0.0625rem 0.42rem;
+  font-size: 0.53rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-  line-height: 0.95rem;
+  line-height: 0.85rem;
   text-transform: uppercase;
-  color: oklch(0.99 0.004 95);
-  clip-path: polygon(0.3rem 0, 100% 0, 100% 100%, 0.3rem 100%, 0 50%);
-  box-shadow: 0 2px 6px oklch(0 0 0 / 40%);
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.28);
+  white-space: nowrap;
 }
 
 .ppob-spinner {
   display: block;
-  inline-size: 3.125rem;
-  block-size: 3.125rem;
+  inline-size: 3rem;
+  block-size: 3rem;
   border-radius: 9999px;
-  background: conic-gradient(oklch(0.62 0.2 262) 0 28%,
-      oklch(0.75 0.19 148) 28% 54%,
-      oklch(0.86 0.1 12) 54% 76%,
-      oklch(0.87 0.16 92) 76% 100%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 4.5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 4.5px));
+  background: conic-gradient(
+    #0e7c71 0 34%,
+    #2dd4bf 34% 62%,
+    #f3c04b 62% 84%,
+    #e2e8f0 84% 100%
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   animation: ppob-spin 780ms linear infinite;
 }
 

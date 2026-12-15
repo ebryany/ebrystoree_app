@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Home, LayoutGrid, Plus, ReceiptText, Store } from "lucide-react";
+import { Home, LayoutGrid, ReceiptText, Store, Wallet } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,8 +13,10 @@ interface PpobBottomNavProps {
 }
 
 /**
- * Navigasi bawah 5 slot bergaya GoPay dengan tombol tengah bulat menonjol (Top up Saldo)
- * khusus viewport mobile (< lg) pada layar Beranda, Semua Fitur, dan Riwayat TerasPPOB.
+ * Full-Width Clean Glass Bottom Navbar ala GoPay / iOS modern untuk TerasPPOB (< lg):
+ * - Menempel penuh di tepi bawah layar tanpa tombol tengah menonjol
+ * - 5 tab sejajar presisi (Beranda | Fitur | Top up | Riwayat | Toko)
+ * - Indikator aktif non-warna berupa garis tipis Ink-Teal (#0E7C71) di tepi atas + bobot tebal.
  */
 export function PpobBottomNav({
   active,
@@ -25,29 +27,35 @@ export function PpobBottomNav({
   onOpenTopup,
 }: PpobBottomNavProps) {
   const itemCls =
-    "flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ppob-select)]";
+    "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-1 px-1 pt-1.5 pb-1 text-[10.5px] leading-tight transition-colors active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ppob-select)]";
+
+  const activeCls = "font-bold text-[#0E7C71]";
+  const idleCls = "font-medium text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]";
+
+  const topIndicator = (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 left-1/2 h-[2.5px] w-6 -translate-x-1/2 rounded-b-[2px] bg-[#0E7C71]"
+    />
+  );
 
   return (
     <nav
       aria-label="Navigasi TerasPPOB"
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[var(--ppob-line)] bg-[#16191D] shadow-[0_-4px_20px_oklch(0_0_0/45%)] lg:hidden"
+      className="ppob-glass-bottomnav fixed inset-x-0 bottom-0 z-40 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:hidden"
     >
-      <ul role="list" className="grid grid-cols-5 items-end">
+      <ul role="list" className="grid h-[58px] grid-cols-5 items-stretch px-1">
         <li className="min-w-0">
           <button
             type="button"
             onClick={onGoHub}
             aria-current={active === "hub" ? "page" : undefined}
-            className={cn(
-              itemCls,
-              "w-full",
-              active === "hub" ? "text-[#38BDF8]" : "text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
-            )}
+            className={cn(itemCls, active === "hub" ? activeCls : idleCls)}
           >
+            {active === "hub" ? topIndicator : null}
             <Home
-              className="size-5"
-              strokeWidth={active === "hub" ? 2.3 : 1.8}
-              fill={active === "hub" ? "currentColor" : "none"}
+              className="size-[21px]"
+              strokeWidth={active === "hub" ? 2.25 : 1.8}
               aria-hidden="true"
             />
             <span className="truncate leading-none">Beranda</span>
@@ -59,56 +67,38 @@ export function PpobBottomNav({
             type="button"
             onClick={onGoAll}
             aria-current={active === "all" ? "page" : undefined}
-            className={cn(
-              itemCls,
-              "w-full",
-              active === "all" ? "text-[#38BDF8]" : "text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
-            )}
+            className={cn(itemCls, active === "all" ? activeCls : idleCls)}
           >
+            {active === "all" ? topIndicator : null}
             <LayoutGrid
-              className="size-5"
-              strokeWidth={active === "all" ? 2.3 : 1.8}
+              className="size-[21px]"
+              strokeWidth={active === "all" ? 2.25 : 1.8}
               aria-hidden="true"
             />
             <span className="truncate leading-none">Fitur</span>
           </button>
         </li>
 
-        {/* Tombol Tengah Bulat Menonjol (signature GoPay center FAB) */}
-        <li className="flex min-w-0 flex-col items-center justify-end pb-1.5">
+        <li className="min-w-0">
           {isLoggedIn ? (
             <button
               type="button"
               onClick={onOpenTopup}
               aria-label="Isi Saldo Ebrystore"
-              className="group flex flex-col items-center focus-visible:outline-none"
+              className={cn(itemCls, idleCls)}
             >
-              <span
-                className="-mt-6 grid size-[54px] place-items-center rounded-full text-white ring-[5px] ring-[#16191D] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-[var(--ppob-select)]"
-                style={{ background: "var(--ppob-fab-grad)", boxShadow: "var(--ppob-shadow-fab)" }}
-              >
-                <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
-              </span>
-              <span className="mt-1 text-[11px] font-medium leading-none text-[var(--ppob-text)]">
-                Top up
-              </span>
+              <Wallet className="size-[21px]" strokeWidth={1.85} aria-hidden="true" />
+              <span className="truncate leading-none">Top up</span>
             </button>
           ) : (
             <Link
               to="/auth"
               search={{ next: "/terasppob" } as never}
               aria-label="Masuk dan Isi Saldo"
-              className="group flex flex-col items-center focus-visible:outline-none"
+              className={cn(itemCls, idleCls)}
             >
-              <span
-                className="-mt-6 grid size-[54px] place-items-center rounded-full text-white ring-[5px] ring-[#16191D] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-[var(--ppob-select)]"
-                style={{ background: "var(--ppob-fab-grad)", boxShadow: "var(--ppob-shadow-fab)" }}
-              >
-                <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
-              </span>
-              <span className="mt-1 text-[11px] font-medium leading-none text-[var(--ppob-text)]">
-                Top up
-              </span>
+              <Wallet className="size-[21px]" strokeWidth={1.85} aria-hidden="true" />
+              <span className="truncate leading-none">Top up</span>
             </Link>
           )}
         </li>
@@ -118,17 +108,12 @@ export function PpobBottomNav({
             type="button"
             onClick={onGoHistory}
             aria-current={active === "history" ? "page" : undefined}
-            className={cn(
-              itemCls,
-              "w-full",
-              active === "history"
-                ? "text-[#38BDF8]"
-                : "text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
-            )}
+            className={cn(itemCls, active === "history" ? activeCls : idleCls)}
           >
+            {active === "history" ? topIndicator : null}
             <ReceiptText
-              className="size-5"
-              strokeWidth={active === "history" ? 2.3 : 1.8}
+              className="size-[21px]"
+              strokeWidth={active === "history" ? 2.25 : 1.8}
               aria-hidden="true"
             />
             <span className="truncate leading-none">Riwayat</span>
@@ -136,11 +121,8 @@ export function PpobBottomNav({
         </li>
 
         <li className="min-w-0">
-          <Link
-            to="/"
-            className={cn(itemCls, "text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]")}
-          >
-            <Store className="size-5" strokeWidth={1.8} aria-hidden="true" />
+          <Link to="/" className={cn(itemCls, idleCls)}>
+            <Store className="size-[21px]" strokeWidth={1.8} aria-hidden="true" />
             <span className="truncate leading-none">Toko</span>
           </Link>
         </li>

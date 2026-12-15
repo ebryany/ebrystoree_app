@@ -9,7 +9,7 @@ export function PageShell({
   tone = "default",
 }: {
   children: ReactNode;
-  /** `ppob`: aplikasi mandiri bertema gelap untuk TerasPPOB (bebas header/footer marketplace di mobile & desktop). */
+  /** `ppob`: aplikasi mandiri bertema terang (Light iOS 18 Liquid Glass) untuk TerasPPOB (bebas header/footer marketplace di mobile & desktop). */
   tone?: "default" | "ppob";
 }) {
   const isPpob = tone === "ppob";
@@ -17,7 +17,7 @@ export function PageShell({
     <div
       className={cn(
         "flex min-h-screen min-w-0 flex-col",
-        isPpob && "dark ppob-app ppob-canvas-pattern",
+        isPpob && "ppob-app ppob-canvas-pattern",
       )}
     >
       <a

@@ -56,7 +56,8 @@ const chipBase =
   "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]";
 const chipIdle =
   "border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-text)] hover:border-[var(--ppob-line-strong)]";
-const chipActive = "border-[var(--ppob-select)] bg-[var(--ppob-go)]/20 text-[var(--ppob-go-text)]";
+const chipActive =
+  "border-[var(--ppob-select)] bg-[var(--ppob-green-tint)] font-semibold text-[#0E7C71]";
 
 interface PpobProductScreenProps {
   spec: PpobGroupSpec;
@@ -221,7 +222,7 @@ export function PpobProductScreen({
             type="button"
             onClick={onBack}
             aria-label="Kembali ke menu TerasPPOB"
-            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
@@ -298,7 +299,7 @@ export function PpobProductScreen({
                     type="button"
                     onClick={onClear}
                     aria-label="Hapus nomor tujuan"
-                    className="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-white/5 hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                    className="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-[var(--ppob-hover)] hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
@@ -316,7 +317,7 @@ export function PpobProductScreen({
                 onClick={contactsSupported && isPhoneGroup ? onPickContact : onPaste}
                 className="group flex shrink-0 flex-col items-center gap-1.5 focus-visible:outline-none"
               >
-                <span className="grid size-11 place-items-center rounded-2xl bg-[var(--ppob-go)] text-white shadow-[0_4px_12px_oklch(0.58_0.19_146/35%)] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ppob-select)]">
+                <span className="grid size-11 place-items-center rounded-2xl bg-[var(--ppob-go)] text-white shadow-[var(--ppob-shadow-cta)] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ppob-select)]">
                   {contactsSupported && isPhoneGroup ? (
                     <BookUser className="size-5" aria-hidden="true" />
                   ) : (
@@ -370,7 +371,7 @@ export function PpobProductScreen({
                   type="button"
                   onClick={onPlnInquiry}
                   disabled={plnChecking || !serviceActive || normalizedTarget.length < 11}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-field)] px-3.5 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-field)] px-3.5 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {plnChecking ? (
                     <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -609,7 +610,7 @@ export function PpobProductScreen({
                         key={item.key}
                         type="button"
                         onClick={() => onSwitchGroup(item.key)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-3.5 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-select)]/60 hover:bg-white/10"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-3.5 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-select)]/60 hover:bg-[var(--ppob-hover-strong)]"
                       >
                         <PpobFeatureIcon kind={item.key} className="size-4" />
                         {item.label}
@@ -625,7 +626,7 @@ export function PpobProductScreen({
                   setUnder50(false);
                   setSearch("");
                 }}
-                className="mt-3 inline-flex min-h-10 items-center rounded-full border border-[var(--ppob-line-strong)] px-4 text-sm font-medium text-[var(--ppob-text)] hover:bg-white/5"
+                className="mt-3 inline-flex min-h-10 items-center rounded-full border border-[var(--ppob-line-strong)] px-4 text-sm font-medium text-[var(--ppob-text)] hover:bg-[var(--ppob-hover)]"
               >
                 Tampilkan semua produk
               </button>

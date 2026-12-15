@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Redesain Halaman TerasPPOB Website (`/terasppob`) Selaras 1:1 Light iOS 18 Liquid Glassmorphism Aplikasi Mobile
+
+- **Kanvas Terang, Token Kaca & Maskot Editorial ([page-shell.tsx](src/components/page-shell.tsx), [styles.css](src/styles.css), [wallet-mascot.png](src/assets/terasppob/wallet-mascot.png), [ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx))**:
+  - Mengubah tema `/terasppob` dari mode gelap permanen menjadi kanvas terang porcelain (`#F5F7FA`) dengan token Light iOS 18 Liquid Glassmorphism yang terisolasi pada `.ppob-app` (`scroll-padding-bottom`, `text-wrap: balance/pretty`, dan progressive enhancement `@supports (backdrop-filter: blur(1px))`).
+  - Meredesain kartu saldo menjadi Floating Light iOS 18 Liquid Glass Card (Mint-Teal `#E6F6F4` -> Sky-Ice `#F3F9FD` -> Warm Gold `#FFF6E3`, nol latar hitam) lengkap dengan emblem `TerasMark`, maskot cutout `wallet-mascot.png` di atas medali `#F3C04B` berbezel kaca putih, bar aksi horizontal (`+ Top up saldo` Ink-Teal `#0E7C71` + `Riwayat` kaca frosted), kapsul info kaki kartu, shortcut `Token PLN 24 Jam` & `Ke Ebrystore`, serta halo tint lembut per kategori pada panel `Layanan cepat` (mobile 4×2 & desktop Bento 3×2).
+- **Navigasi Bersih & Penyelarasan Seluruh Sub-Layar ([ppob-bottom-nav.tsx](src/components/terasppob/ppob-bottom-nav.tsx), [ppob-desktop-bar.tsx](src/components/terasppob/ppob-desktop-bar.tsx), [ppob-confirm-sheet.tsx](src/components/terasppob/ppob-confirm-sheet.tsx), [ppob-topup-sheet.tsx](src/components/terasppob/ppob-topup-sheet.tsx), [ppob-product-screen.tsx](src/components/terasppob/ppob-product-screen.tsx), [ppob-all-features.tsx](src/components/terasppob/ppob-all-features.tsx), [ppob-history-view.tsx](src/components/terasppob/ppob-history-view.tsx), [ppob-order-view.tsx](src/components/terasppob/ppob-order-view.tsx), [ppob-help-sheet.tsx](src/components/terasppob/ppob-help-sheet.tsx), [ppob-motion.tsx](src/components/terasppob/ppob-motion.tsx), [ppob-loading.tsx](src/components/terasppob/ppob-loading.tsx), [ppob-icons.tsx](src/components/terasppob/ppob-icons.tsx))**:
+  - Mengganti bottom navbar gelap ber-FAB menonjol dengan Full-Width Clean Frosted Glass Bar 5 tab sejajar (`Beranda | Fitur | Top up | Riwayat | Toko`) beserta indikator aktif non-warna garis tipis Ink-Teal `#0E7C71` (`[aria-current="page"]`).
+  - Menyelaraskan header kaca terang desktop (`PpobDesktopBar`) dan seluruh sheet/layar turunan (banner Auto-Refund Mint-Teal, pilihan metode bayar, top up, riwayat, struk SN/Token PLN, bantuan, dan loading) tanpa sisa kelas warna gelap maupun off-palette.
+- **Verifikasi & Status Rilis ([terasppob-fase2.test.ts](src/lib/__tests__/terasppob-fase2.test.ts))**:
+  - `npx tsc --noEmit` (`0` error), 4 suite Vitest (`40/40` lulus termasuk kontrak baru mode terang, maskot, dan bottom navbar di `terasppob-fase2.test.ts`), dan build Nitro `node-server` (`BUILD_RC=0`, `wallet-mascot-*.png` terbundel di `.output/public/assets/`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push khusus website ke GitHub `main` serta deploy rilis `ebrystore-20261215-03` ke VPS produksi `43.156.83.235`.
+
 ### Ketahanan Backend Produksi: Stale-While-Revalidate (SWR), Circuit Breaker + Bounded Timeout, Async Batching `analytics/track`, dan Staggered Cron Timers
 
 - **SWR Cache + Circuit Breaker + Bounded Timeout ([circuit-breaker.server.ts](src/lib/circuit-breaker.server.ts), [server-cache.server.ts](src/lib/server-cache.server.ts), [website-settings.server.ts](src/lib/website-settings.server.ts), [supabase-public.server.ts](src/lib/supabase-public.server.ts))**:

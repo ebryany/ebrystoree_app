@@ -40,8 +40,27 @@ interface PpobAllFeaturesProps {
   onOpenHistory: () => void;
 }
 
+function getTileTintClass(icon: PpobIconKey): string {
+  switch (icon) {
+    case "pulsa":
+      return "ppob-tile-pulsa";
+    case "data":
+      return "ppob-tile-data";
+    case "pln":
+      return "ppob-tile-pln";
+    case "ewallet":
+      return "ppob-tile-ewallet";
+    case "games":
+      return "ppob-tile-games";
+    case "lainnya":
+      return "ppob-tile-lainnya";
+    default:
+      return "ppob-tile-neutral";
+  }
+}
+
 /**
- * Layar "Semua fitur" bergaya GoPay (pencarian, rekomendasi lipat, pil kategori, panel grup).
+ * Layar "Semua fitur" bertema terang Light iOS 18 (pencarian, rekomendasi lipat, pil kategori, panel grup).
  */
 export function PpobAllFeatures({
   loading: _loading,
@@ -76,8 +95,10 @@ export function PpobAllFeatures({
 
   const renderTile = (item: FeatureItem) => {
     const hasDeal = Boolean(item.group && groupCounts[item.group] > 0 && groupDeals[item.group]);
-    const boxCls =
-      "ppob-surface-tile relative grid size-[56px] place-items-center rounded-[18px] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0";
+    const boxCls = cn(
+      "ppob-surface-tile relative grid size-[56px] place-items-center rounded-[18px] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0",
+      getTileTintClass(item.icon),
+    );
     const captionCls =
       "mt-2 line-clamp-2 text-center text-[12px] font-medium leading-[1.2] text-[var(--ppob-text)]";
 
@@ -137,7 +158,7 @@ export function PpobAllFeatures({
           type="button"
           onClick={onBack}
           aria-label="Kembali ke Beranda TerasPPOB"
-          className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+          className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
         >
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
@@ -210,8 +231,8 @@ export function PpobAllFeatures({
             className={cn(
               "min-h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
               tab === pill.key
-                ? "bg-[#223F47] text-white"
-                : "bg-[var(--ppob-panel)] text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
+                ? "bg-[#0E7C71] text-white shadow-[0_2px_8px_rgba(14,124,113,0.22)]"
+                : "border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
             )}
           >
             {pill.label}

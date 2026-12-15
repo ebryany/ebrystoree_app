@@ -197,7 +197,7 @@ export function PpobCopyButton({
         data-failed={state === "failed" ? "" : undefined}
         aria-label={compact ? `Salin ${label}` : undefined}
         className={cn(
-          "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-3 text-xs font-semibold text-[var(--ppob-text)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--ppob-select)]/60 hover:bg-white/10 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
+          "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-3 text-xs font-semibold text-[var(--ppob-text)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--ppob-select)]/60 hover:bg-[var(--ppob-hover-strong)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
           state === "copied" && "border-[var(--ppob-select)] bg-[var(--ppob-green-tint)] text-[var(--ppob-go-text)]",
           state === "failed" && "border-[var(--ppob-danger)] text-[var(--ppob-danger)]",
           compact && "px-2.5",
@@ -217,8 +217,8 @@ export function PpobCopyButton({
         className={cn(
           "ppob-copy-tip absolute -top-8 right-0 z-20 whitespace-nowrap rounded-lg border px-2 py-0.5 text-[11px] font-semibold shadow-md",
           state === "failed"
-            ? "border-[var(--ppob-danger)]/50 bg-[#2A1718] text-[var(--ppob-danger)]"
-            : "border-[var(--ppob-select)]/40 bg-[#14251B] text-[var(--ppob-go-text)]",
+            ? "border-[var(--ppob-danger)]/40 bg-[var(--ppob-danger-soft)] text-[var(--ppob-danger)]"
+            : "border-[var(--ppob-select)]/35 bg-[var(--ppob-green-tint)] text-[var(--ppob-go-text)]",
         )}
       >
         {announcement}

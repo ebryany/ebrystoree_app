@@ -356,7 +356,7 @@ export function PpobOrderView({
             type="button"
             onClick={onGoHistory}
             aria-label="Kembali ke Riwayat TerasPPOB"
-            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
@@ -437,7 +437,7 @@ export function PpobOrderView({
                       </div>
                     </div>
                   ) : qrisError ? (
-                    <div className="rounded-2xl border border-[var(--ppob-danger)]/40 bg-[#2A1718] p-4 text-center">
+                    <div className="rounded-2xl border border-[var(--ppob-danger)]/35 bg-[var(--ppob-danger-soft)] p-4 text-center">
                       <p className="text-xs text-[var(--ppob-danger)]">{qrisError}</p>
                       {pendingPayment?.id ? (
                         <button
@@ -478,7 +478,7 @@ export function PpobOrderView({
                       <button
                         type="button"
                         onClick={handleSaveQr}
-                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-4 text-xs font-semibold text-[var(--ppob-text)] hover:bg-white/10"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-4 text-xs font-semibold text-[var(--ppob-text)] hover:bg-[var(--ppob-hover-strong)]"
                       >
                         <Download className="size-3.5" aria-hidden="true" />
                         Simpan QR
@@ -495,7 +495,7 @@ export function PpobOrderView({
                   <Link
                     to="/dashboard/pesanan/$id"
                     params={{ id: order.id }}
-                    className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#223F47] px-4 text-xs font-bold text-white"
+                    className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#0E7C71] px-4 text-xs font-bold text-white transition-colors hover:bg-[#0B665D]"
                   >
                     Lanjut ke Transfer Manual
                     <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -554,7 +554,7 @@ export function PpobOrderView({
                   </>
                 ) : isAutoRefunded ? (
                   <>
-                    <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#2A1718] text-[var(--ppob-danger)] ring-4 ring-[var(--ppob-danger)]/20">
+                    <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--ppob-danger-soft)] text-[var(--ppob-danger)] ring-4 ring-[var(--ppob-danger)]/15">
                       <RotateCcw className="size-7" aria-hidden="true" />
                     </span>
                     <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[var(--ppob-danger)]">
@@ -572,7 +572,7 @@ export function PpobOrderView({
                   </>
                 ) : (
                   <>
-                    <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#2A1718] text-[var(--ppob-danger)]">
+                    <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--ppob-danger-soft)] text-[var(--ppob-danger)]">
                       <XCircle className="size-7" aria-hidden="true" />
                     </span>
                     <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[var(--ppob-danger)]">
@@ -592,7 +592,7 @@ export function PpobOrderView({
 
                 {/* KOTAK SPOTLIGHT SN / TOKEN PLN 20 DIGIT */}
                 {ppobJob?.provider_sn ? (
-                  <div className="mt-5 rounded-2xl border border-[var(--ppob-select)]/45 bg-[var(--ppob-field)] p-4 text-left shadow-[inset_0_1px_0_oklch(1_0_0/8%)]">
+                  <div className="mt-5 rounded-2xl border border-[#0E7C71]/30 bg-[var(--ppob-green-tint)]/60 p-4 text-left">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ppob-go-text)]">
                         {isPln ? "Token Listrik PLN (20 Digit)" : "Serial Number (SN) Resmi"}
@@ -683,7 +683,7 @@ export function PpobOrderView({
             <button
               type="button"
               onClick={onGoHistory}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)] px-5 text-sm font-bold text-[var(--ppob-text)] transition-colors hover:bg-white/5"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)] px-5 text-sm font-bold text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)]"
             >
               <ReceiptText className="size-4" aria-hidden="true" />
               Lihat Riwayat

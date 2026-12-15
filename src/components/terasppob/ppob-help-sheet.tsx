@@ -81,7 +81,7 @@ export function PpobHelpSheet({
       <div className="flex h-full flex-col sm:h-auto sm:max-h-[86dvh]">
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--ppob-line)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-full bg-[#0EA5E9]/20 text-[#38BDF8]">
+            <span className="grid size-9 place-items-center rounded-full bg-[var(--ppob-green-tint)] text-[#0E7C71]">
               <HelpCircle className="size-5" aria-hidden="true" />
             </span>
             <h1 id={titleId} className="font-display text-lg font-bold tracking-tight">
@@ -93,7 +93,7 @@ export function PpobHelpSheet({
             autoFocus
             onClick={() => dialogRef.current?.close()}
             aria-label="Tutup bantuan TerasPPOB"
-            className="grid size-10 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-white/5 hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+            className="grid size-10 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-[var(--ppob-hover)] hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -131,7 +131,7 @@ export function PpobHelpSheet({
           <Link
             to="/bantuan"
             onClick={() => dialogRef.current?.close()}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-4 text-xs font-bold text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-select)]/60 hover:bg-white/10"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-card)] px-4 text-xs font-bold text-[var(--ppob-text)] transition-colors hover:border-[#0E7C71]/50 hover:bg-[var(--ppob-green-tint)]/55"
           >
             <span>Buka Pusat Bantuan Ebrystore</span>
             <ExternalLink className="size-3.5" aria-hidden="true" />

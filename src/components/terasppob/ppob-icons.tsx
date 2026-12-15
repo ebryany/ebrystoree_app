@@ -5,7 +5,7 @@ export type PpobIconKey = PpobGroupKey | "riwayat" | "topup" | "semua" | "toko";
 
 /**
  * Ikon fitur vektor berlapis tajam (gaya dompet digital modern) dengan warna cerah
- * dan kontras tinggi di atas ubin gelap tanpa artefak 3D generik.
+ * dan kontras tinggi di atas ubin kategori lembut bertema terang.
  */
 export function PpobFeatureIcon({
   kind,
@@ -130,7 +130,7 @@ export function PpobFeatureIcon({
           <rect x="16" y="13" width="12" height="2.8" rx="1.4" fill="#FFFFFF" />
           <rect x="16" y="19" width="12" height="2.8" rx="1.4" fill="#E0F2FE" />
           <rect x="16" y="25" width="8" height="2.8" rx="1.4" fill="#E0F2FE" />
-          <circle cx="33" cy="31" r="8.5" fill="#F97316" stroke="#25282D" strokeWidth="2" />
+          <circle cx="33" cy="31" r="8.5" fill="#F97316" stroke="#FFFFFF" strokeWidth="2.2" />
           <path d="M33 27V31.5L36 33" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
@@ -141,7 +141,7 @@ export function PpobFeatureIcon({
           <rect x="7" y="11" width="30" height="24" rx="6" fill="#EF4444" />
           <rect x="11" y="16" width="16" height="3.2" rx="1.6" fill="#FCA5A5" />
           <rect x="11" y="22" width="10" height="3" rx="1.5" fill="#FECACA" />
-          <circle cx="34" cy="31" r="9" fill="#0EA5E9" stroke="#25282D" strokeWidth="2" />
+          <circle cx="34" cy="31" r="9" fill="#0E7C71" stroke="#FFFFFF" strokeWidth="2.2" />
           <path d="M34 26.8V35.2M29.8 31H38.2" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" />
         </svg>
       );
@@ -160,10 +160,10 @@ export function PpobFeatureIcon({
     default:
       return (
         <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={cls}>
-          <circle cx="17.5" cy="17.5" r="4.2" fill="#B0B7C0" />
-          <circle cx="30.5" cy="17.5" r="4.2" fill="#B0B7C0" />
-          <circle cx="17.5" cy="30.5" r="4.2" fill="#B0B7C0" />
-          <circle cx="30.5" cy="30.5" r="4.2" fill="#B0B7C0" />
+          <circle cx="17.5" cy="17.5" r="4.2" fill="#64748B" />
+          <circle cx="30.5" cy="17.5" r="4.2" fill="#64748B" />
+          <circle cx="17.5" cy="30.5" r="4.2" fill="#64748B" />
+          <circle cx="30.5" cy="30.5" r="4.2" fill="#0E7C71" />
         </svg>
       );
   }

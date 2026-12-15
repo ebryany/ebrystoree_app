@@ -130,7 +130,7 @@ export function PpobHistoryView({
             type="button"
             onClick={onBack}
             aria-label="Kembali ke Beranda TerasPPOB"
-            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
@@ -154,7 +154,7 @@ export function PpobHistoryView({
 
       {!isLoggedIn ? (
         <section className="ppob-surface-panel mt-2 rounded-[22px] p-6 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#223F47] text-[#38BDF8]">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--ppob-green-tint)] text-[#0E7C71]">
             <ReceiptText className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-3 font-display text-base font-bold text-[var(--ppob-text)]">
@@ -191,7 +191,7 @@ export function PpobHistoryView({
                 className={cn(
                   "min-h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
                   filter === pill.key
-                    ? "bg-[#223F47] text-white shadow-[inset_0_1px_0_oklch(1_0_0/12%)]"
+                    ? "bg-[#0E7C71] text-white shadow-[0_2px_8px_rgba(14,124,113,0.22)]"
                     : "border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
                 )}
               >
@@ -256,7 +256,7 @@ export function PpobHistoryView({
                                           ? "text-[var(--ppob-go-text)]"
                                           : status.tone === "danger"
                                             ? "text-[var(--ppob-danger)]"
-                                            : "text-[var(--ppob-deal)]",
+                                            : "text-[#D97706]",
                                       )}
                                     >
                                       {status.tone === "success" ? (
@@ -307,7 +307,7 @@ export function PpobHistoryView({
                               <button
                                 type="button"
                                 onClick={() => onOpenOrder(item.orderId)}
-                                className="inline-flex min-h-8 items-center gap-0.5 rounded-full bg-[#223F47] px-3 text-[11.5px] font-semibold text-white transition-colors hover:brightness-110"
+                                className="inline-flex min-h-8 items-center gap-0.5 rounded-full bg-[#0E7C71] px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#0B665D]"
                               >
                                 Struk
                                 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -358,7 +358,7 @@ export function PpobHistoryView({
                     <button
                       type="button"
                       onClick={onOpenTopup}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#38BDF8] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0E7C71] hover:underline"
                     >
                       <PlusCircle className="size-3.5" aria-hidden="true" />
                       Top up
