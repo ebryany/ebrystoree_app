@@ -1538,12 +1538,13 @@ dialog.teras-sheet-dialog[open]::backdrop {
 html:has(.ppob-app) {
   color-scheme: light;
   background-color: #f5f7fa;
+  scroll-padding-top: 4.5rem;
   scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
   html:has(.ppob-app) {
-    scroll-padding-top: 4.75rem;
+    scroll-padding-top: 5.5rem;
     scroll-padding-bottom: 1.5rem;
   }
 }
@@ -3062,8 +3063,20 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   );
 }
 
-/* Elevated studio white tactile card (ChronoTask / Whenevr / Nexiron footer card) */
+/* Kartu home: elevasi rendah sesuai DESIGN.md (border tipis + bg-card, bayangan 1px saja) */
 .home-float-card {
+  background-color: var(--card);
+  border: 1px solid color-mix(in oklch, var(--border) 82%, transparent);
+  box-shadow: 0 1px 2px oklch(0.22 0.03 205 / 5%);
+}
+
+.dark .home-float-card {
+  border-color: oklch(1 0 0 / 12%);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 35%);
+}
+
+/* Bingkai mockup produk di PillarShowcase: satu-satunya kartu home yang memang mengambang */
+.home-mockup-frame {
   background-color: var(--card);
   border: 1px solid color-mix(in oklch, var(--border) 82%, transparent);
   box-shadow:
@@ -3072,7 +3085,7 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
     0 16px 38px -18px oklch(0.22 0.03 205 / 16%);
 }
 
-.dark .home-float-card {
+.dark .home-mockup-frame {
   border-color: oklch(1 0 0 / 12%);
   box-shadow:
     inset 0 1px 0 0 oklch(1 0 0 / 8%),
@@ -3080,14 +3093,13 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
     0 20px 44px -18px oklch(0 0 0 / 55%);
 }
 
-/* Floating white tactile app-emblem squircle (ChronoTask / Uiscore / Frame) */
+/* Ikon squircle: elevasi rendah */
 .home-squircle-icon {
   background: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.975 0.004 220) 100%);
   border: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
   box-shadow:
     inset 0 1px 0 0 oklch(1 0 0),
-    0 2px 4px oklch(0.22 0.03 205 / 6%),
-    0 14px 32px -10px oklch(0.22 0.03 205 / 22%);
+    0 1px 2px oklch(0.22 0.03 205 / 6%);
 }
 
 .dark .home-squircle-icon {
@@ -3095,8 +3107,7 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   border-color: oklch(1 0 0 / 14%);
   box-shadow:
     inset 0 1px 0 0 oklch(1 0 0 / 12%),
-    0 2px 4px oklch(0 0 0 / 40%),
-    0 16px 32px -10px oklch(0 0 0 / 60%);
+    0 1px 2px oklch(0 0 0 / 40%);
 }
 
 /* Tactile warm sticky note preview (ChronoTask top-left decorative widget) */

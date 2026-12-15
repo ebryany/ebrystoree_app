@@ -152,7 +152,7 @@ export function PpobAllFeatures({
   };
 
   return (
-    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:max-w-none lg:px-0 lg:pb-12 lg:pt-0">
+    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-3 lg:max-w-none lg:px-0 lg:pb-12 lg:pt-0">
       <div className="flex items-center gap-1 pb-3">
         <button
           type="button"

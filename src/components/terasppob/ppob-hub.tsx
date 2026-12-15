@@ -174,7 +174,7 @@ export function PpobHub({
       : "Dijeda sementara";
 
   return (
-    <div className="ppob-screen-back w-full min-w-0 px-3.5 pb-24 pt-[max(0.85rem,env(safe-area-inset-top))] lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-0 lg:pb-8 lg:pt-0">
+    <div className="ppob-screen-back w-full min-w-0 px-3.5 pb-24 pt-3.5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-0 lg:pb-8 lg:pt-0">
       {/* KOLOM UTAMA (Mobile: 1 kolom lega | Desktop: 8 kolom cockpit kiri) */}
       <div className="min-w-0 space-y-3.5 lg:col-span-8 lg:space-y-6">
         {/* 1. Floating Light iOS 18 Liquid Glassmorphism Wallet Card + Maskot TerasPPOB */}

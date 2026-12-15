@@ -496,7 +496,7 @@ export function PpobStorefront({
           : "hub";
 
   return (
-    <>
+    <div className="min-h-[calc(100dvh-3.5rem)] w-full min-w-0 overflow-x-clip lg:mx-auto lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1220px] lg:px-6 lg:pb-10 lg:pt-5">
       <PpobDesktopBar
         active={desktopActive}
         isLoggedIn={Boolean(user)}
@@ -508,8 +508,7 @@ export function PpobStorefront({
         onOpenTopup={openTopup}
       />
 
-      <div className="min-h-dvh w-full min-w-0 overflow-x-clip lg:mx-auto lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1220px] lg:px-6 lg:py-6">
-        {activeOrderId ? (
+      {activeOrderId ? (
           <>
             <PpobSpringStage stageKey={`order:${activeOrderId}`} direction="forward">
               <PpobOrderView
@@ -700,7 +699,6 @@ export function PpobStorefront({
           show={navLoading || pickLoading}
           label={pickLoading ? "Menyiapkan konfirmasi pembayaran" : "Membuka layanan"}
         />
-      </div>
-    </>
+    </div>
   );
 }

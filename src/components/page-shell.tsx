@@ -9,7 +9,7 @@ export function PageShell({
   tone = "default",
 }: {
   children: ReactNode;
-  /** `ppob`: aplikasi mandiri bertema terang (Light iOS 18 Liquid Glass) untuk TerasPPOB (bebas header/footer marketplace di mobile & desktop). */
+  /** `ppob`: aplikasi TerasPPOB bertema terang (Light iOS 18 Liquid Glass) dengan navbar global Ebrystore dan tanpa footer marketplace. */
   tone?: "default" | "ppob";
 }) {
   const isPpob = tone === "ppob";
@@ -26,7 +26,7 @@ export function PageShell({
       >
         Lewati ke konten utama
       </a>
-      {isPpob ? null : <SiteHeader />}
+      <SiteHeader />
       <main id="konten-utama" className="min-w-0 flex-1">
         {children}
       </main>

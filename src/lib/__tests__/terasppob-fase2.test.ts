@@ -299,7 +299,8 @@ describe("TerasPPOB Fase 2 (/terasppob, Checkout, Dispatch, Struk SN & WA)", () 
       expect(pageShell).toContain("min-w-0 flex-1");
       expect(pageShell).toContain("ppob-app ppob-canvas-pattern");
       expect(pageShell).not.toContain("dark ppob-app");
-      expect(pageShell).toContain("{isPpob ? null : <SiteHeader />}");
+      expect(pageShell).toContain("<SiteHeader />");
+      expect(pageShell).toContain("{isPpob ? null : <SiteFooter />}");
 
       const storefront = readFileSync("src/components/terasppob/ppob-storefront.tsx", "utf8");
       expect(storefront).toContain("overflow-x-clip");

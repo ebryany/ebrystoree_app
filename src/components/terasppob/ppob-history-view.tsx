@@ -122,7 +122,7 @@ export function PpobHistoryView({
   const showTopups = filter === "topup" || filter === "all";
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-[max(0.75rem,env(safe-area-inset-top))] lg:max-w-none lg:px-0 lg:pb-10 lg:pt-0">
+    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-24 pt-3 lg:max-w-none lg:px-0 lg:pb-10 lg:pt-0">
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 pb-3">
         <div className="flex min-w-0 items-center gap-1">

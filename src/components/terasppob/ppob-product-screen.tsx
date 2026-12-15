@@ -214,7 +214,7 @@ export function PpobProductScreen({
     );
 
   return (
-    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-14 pt-[max(0.75rem,env(safe-area-inset-top))] lg:max-w-none lg:px-0 lg:pt-0">
+    <div className="ppob-screen-enter mx-auto w-full min-w-0 max-w-3xl px-4 pb-14 pt-3 lg:max-w-none lg:px-0 lg:pt-0">
       {/* Bar atas persis GoPay */}
       <div className="flex items-center justify-between gap-2 pb-3 lg:pb-5">
         <div className="flex min-w-0 items-center gap-1">
