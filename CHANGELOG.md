@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Hapus Blok Hitam pada Section Seller & Kartu TerasPPOB di Halaman Home (`/`)
+
+- **Konversi Permukaan Studio Terang ([home-hero.tsx](src/components/home/home-hero.tsx), [saas-etalase-header.tsx](src/components/home/saas-etalase-header.tsx), [styles.css](src/styles.css), [hero.test.tsx](src/components/home/hero.test.tsx))**:
+  - Menghapus `.home-nexiron-dark` (`#06080b`) dari `SellerJoinSection` (*"Punya produk digital atau jasa untuk dijual?"*) dan panel kiri/atas kartu `TerasPPOB` pada `SaasEtalaseHeader`, menggantinya dengan kanvas terang `.home-studio-surface` dan `.home-ppob-panel` berbasis token semantik (`bg-card`, `bg-surface`) + `color-mix(in oklab, ...)` serta fallback `@media (forced-colors: active)` yang otomatis beradaptasi ke mode gelap.
+  - Mengisi panel terang kartu `TerasPPOB` dengan badge **Buka 24 jam**, dua mini-kartu keunggulan nyata (**Auto-refund ke saldo** & **Cek nama PLN & SN**), serta 4 pil kategori terang (`Pulsa`, `Paket data`, `Token PLN`, `E-wallet`).
+- **Verifikasi & Status Rilis**:
+  - Vitest `3/3` suite lulus (`34/34`, termasuk `hero.test.tsx` `12/12` yang mengunci penghapusan `.home-nexiron-dark`), `npx tsc --noEmit` lulus (`0` error), dan build Nitro `node-server` lulus (`BUILD_RC=0`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` serta deploy rilis `ebrystore-20261215-07` ke VPS produksi `43.156.83.235`.
+
 ### Notifikasi Pembeli Nyata Saat Scroll & Fitur Rating Publik Ebrystore di Halaman Home (`/`)
 
 - **Notifikasi Aktivitas Pesanan Nyata Saat Scroll ([live-order-scroll-toast.tsx](src/components/home/live-order-scroll-toast.tsx), [community-proof.ts](src/lib/community-proof.ts), [community-proof.functions.ts](src/lib/community-proof.functions.ts), [styles.css](src/styles.css))**:

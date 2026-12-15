@@ -21,7 +21,6 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { HomeHero, PromoBannerCarousel } from "./hero";
-import { EcosystemStrip } from "./ecosystem-strip";
 import { PillarShowcase } from "./pillar-showcase";
 import { EcosystemCapsules } from "./ecosystem-capsules";
 import { SaasEtalaseHeader } from "./saas-etalase-header";
@@ -108,14 +107,31 @@ describe("HomeHero (SaaS 3-Pilar: Teras, Marketplace Digital, Chat Toko)", () =>
 });
 
 describe("SaaS Homepage 3-pillar supporting sections", () => {
-  it("renders EcosystemStrip with 5 real active capabilities and no fake brand logos", () => {
-    const html = renderToStaticMarkup(<EcosystemStrip />);
-    expect(html).toContain("Teras &amp; Klip");
-    expect(html).toContain("QRIS &amp; Saldo");
-    expect(html).toContain("Auto-Delivery");
-    expect(html).toContain("Escrow Jasa");
-    expect(html).toContain("Chat Real-Time");
-    expect(html).not.toMatch(/Codecraft|CoreOS|Trusted by|—/);
+  it("keeps home copy free of repeated pillar cards, internal jargon, fictional stores, and mixed address forms", () => {
+    const sections = [
+      renderToStaticMarkup(<HomeHero />),
+      renderToStaticMarkup(
+        <PillarShowcase activePillar="marketplace" onSelectPillar={vi.fn()} />,
+      ),
+      renderToStaticMarkup(<EcosystemCapsules stats={null} />),
+      renderToStaticMarkup(<SaasEtalaseHeader />),
+      renderToStaticMarkup(<SellerJoinSection />),
+      renderToStaticMarkup(<TrackingPreviewSection />),
+    ].join("\n");
+    expect(sections).not.toMatch(/\bAnda\b/);
+    expect(sections).not.toContain("Toko Terverifikasi");
+    expect(sections).not.toContain("Alur Sinkronisasi Server");
+    expect(sections).not.toContain("3 dalam 1");
+    expect(sections).not.toContain("Pesanan real-time");
+    expect(sections).not.toContain("REKBER OTOMATIS");
+    expect(sections).not.toContain("—");
+
+    const appSrc = readFileSync("src/components/home/mobile-app-download.tsx", "utf8");
+    expect(appSrc).not.toContain("MyPay");
+    expect(appSrc).not.toContain("14 MB");
+
+    const routeSrc = readFileSync("src/routes/index.tsx", "utf8");
+    expect(routeSrc).not.toContain("<EcosystemStrip");
   });
 
   it("renders PillarShowcase with accessible tabs and authentic UI cards without duplicating product links", () => {
@@ -152,10 +168,10 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
 
   it("renders EcosystemCapsules with real server counts or honest mechanism fallbacks", () => {
     const emptyHtml = renderToStaticMarkup(<EcosystemCapsules stats={null} />);
-    expect(emptyHtml).toContain("Auto-Delivery");
-    expect(emptyHtml).toContain("Escrow Jasa");
-    expect(emptyHtml).toContain("Kurasi Toko");
-    expect(emptyHtml).toContain("3 dalam 1");
+    expect(emptyHtml).toContain("Kirim otomatis");
+    expect(emptyHtml).toContain("Escrow jasa");
+    expect(emptyHtml).toContain("Toko ditinjau");
+    expect(emptyHtml).toContain("QRIS &amp; Saldo");
     expect(emptyHtml).not.toMatch(/98%|200\+|—/);
 
     const populatedHtml = renderToStaticMarkup(
@@ -173,7 +189,7 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
     expect(populatedHtml).toContain("11");
     expect(populatedHtml).toContain("9");
     expect(populatedHtml).toContain("27");
-    expect(populatedHtml).toContain("3 dalam 1");
+    expect(populatedHtml).toContain("<dl");
     expect(populatedHtml).not.toContain("—");
   });
 
@@ -216,9 +232,10 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
     expect(sellerHtml).not.toContain("—");
 
     const etalaseHeaderHtml = renderToStaticMarkup(<SaasEtalaseHeader />);
-    expect(etalaseHeaderHtml).toContain("Etalase langsung dari");
-    expect(etalaseHeaderHtml).toContain("Produk Digital Instan");
-    expect(etalaseHeaderHtml).toContain("Jasa Seller Ber-Escrow");
+    expect(etalaseHeaderHtml).toContain("Etalase langsung dari kreator dan toko aktif");
+    expect(etalaseHeaderHtml).toContain("Isi pulsa, paket data, dan token PLN");
+    expect(etalaseHeaderHtml).not.toContain("Produk Digital Instan");
+    expect(etalaseHeaderHtml).not.toContain("Jasa Seller Ber-Escrow");
     expect(etalaseHeaderHtml).not.toContain("—");
   });
 });
@@ -291,7 +308,7 @@ describe("Modern SaaS Home Motion System (PatternCraft, FeralUI, Motion Primitiv
 
   it("renders studio aesthetic tokens, TerasPPOB integration, isolated dark CTA, and Nexiron footer watermark", () => {
     const heroHtml = renderToStaticMarkup(<HomeHero />);
-    expect(heroHtml).toContain("home-studio-dots");
+    expect(heroHtml).not.toContain("home-studio-dots");
     expect(heroHtml).toContain("home-squircle-icon");
     expect(heroHtml).toContain("home-float-card");
     expect(heroHtml).toContain('href="/terasppob"');
@@ -300,15 +317,19 @@ describe("Modern SaaS Home Motion System (PatternCraft, FeralUI, Motion Primitiv
     expect(etalaseHtml).toContain("TerasPPOB");
     expect(etalaseHtml).toContain('href="/terasppob"');
     expect(etalaseHtml).toContain("home-float-card");
+    expect(etalaseHtml).toContain("home-ppob-panel");
+    expect(etalaseHtml).not.toContain("home-nexiron-dark");
 
     const sellerHtml = renderToStaticMarkup(<SellerJoinSection />);
-    expect(sellerHtml).toContain("home-nexiron-dark");
+    expect(sellerHtml).toContain("home-studio-surface");
+    expect(sellerHtml).not.toContain("home-nexiron-dark");
     expect(sellerHtml).not.toContain("—");
 
     const stylesSrc = readFileSync("src/styles.css", "utf8");
     expect(stylesSrc).toContain(".home-studio-dots");
-    expect(stylesSrc).toContain(".home-nexiron-dark");
-    expect(stylesSrc).toContain("color-scheme: only dark;");
+    expect(stylesSrc).toContain(".home-studio-surface");
+    expect(stylesSrc).toContain(".home-ppob-panel");
+    expect(stylesSrc).not.toContain(".home-nexiron-dark");
     expect(stylesSrc).toContain(".home-footer-watermark");
   });
 });

@@ -3121,20 +3121,83 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
     0 20px 38px -16px rgb(0 0 0 / 65%);
 }
 
-/* Nexiron obsidian dark showcase band with luminous top-center studio light falloff.
-   Follows modern-web-guidance `component-specific-light-dark-theme`:
-   sets explicit background + explicit text color alongside `color-scheme: only dark`. */
-.home-nexiron-dark {
-  color-scheme: only dark;
-  background-color: #06080b;
-  color: #f8fafc;
+/* Light studio architectural surfaces for Home showcase bands (SellerJoinSection & TerasPPOB card).
+   Follows modern-web-guidance `color`: uses existing semantic design tokens and mixes in `oklab`
+   (avoiding Chromium's `in oklch` low-chroma magenta hue drift), adapts cleanly to `.dark`,
+   and falls back to system borders under `@media (forced-colors: active)`. */
+.home-studio-surface {
+  background-color: var(--color-card);
+  color: var(--color-foreground);
   background-image:
-    radial-gradient(66% 52% at 50% -6%, rgb(255 255 255 / 34%) 0%, rgb(226 232 240 / 11%) 38%, transparent 72%),
-    radial-gradient(48% 40% at 50% 108%, oklch(0.52 0.098 195 / 16%) 0%, transparent 72%);
-  border: 1px solid rgb(255 255 255 / 10%);
+    radial-gradient(
+      70% 54% at 50% -8%,
+      color-mix(in oklab, var(--color-primary) 10%, transparent) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      52% 44% at 88% 104%,
+      color-mix(in oklab, var(--color-accent) 9%, transparent) 0%,
+      transparent 72%
+    );
   box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 22%),
-    0 28px 64px -28px rgb(2 6 23 / 52%);
+    inset 0 1px 0 0 rgb(255 255 255 / 72%),
+    0 24px 60px -36px rgb(15 23 42 / 14%);
+}
+
+.dark .home-studio-surface {
+  background-image:
+    radial-gradient(
+      70% 54% at 50% -8%,
+      color-mix(in oklab, var(--color-primary) 16%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      52% 44% at 88% 104%,
+      color-mix(in oklab, var(--color-accent) 12%, transparent) 0%,
+      transparent 74%
+    );
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 8%),
+    0 26px 64px -32px rgb(0 0 0 / 55%);
+}
+
+.home-ppob-panel {
+  background-color: var(--color-surface);
+  color: var(--color-foreground);
+  background-image:
+    radial-gradient(
+      78% 72% at 12% 8%,
+      color-mix(in oklab, var(--color-primary) 12%, transparent) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      68% 66% at 94% 96%,
+      color-mix(in oklab, var(--color-aurora) 14%, transparent) 0%,
+      transparent 70%
+    );
+}
+
+.dark .home-ppob-panel {
+  background-image:
+    radial-gradient(
+      78% 72% at 12% 8%,
+      color-mix(in oklab, var(--color-primary) 18%, transparent) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      68% 66% at 94% 96%,
+      color-mix(in oklab, var(--color-aurora) 12%, transparent) 0%,
+      transparent 72%
+    );
+}
+
+@media (forced-colors: active) {
+  .home-studio-surface,
+  .home-ppob-panel {
+    background-image: none;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
 }
 
 /* Nexiron giant whisper-subtle cropped footer wordmark (aria-hidden decorative element) */
@@ -3228,11 +3291,9 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   --_display-value: var(--control-value);
   inline-size: calc(var(--star-size) * var(--max));
   block-size: var(--star-size);
-  --_stars-bg: linear-gradient(
-    var(--_dir),
-    var(--ebry-star-filled) calc(var(--_offset) + var(--_display-value) * var(--star-size)),
-    var(--ebry-star-empty) 0
-  );
+  --_stars-bg: linear-gradient(var(--_dir),
+      var(--ebry-star-filled) calc(var(--_offset) + var(--_display-value) * var(--star-size)),
+      var(--ebry-star-empty) 0);
   --_stars-mask: var(--ebry-star-icon) 0 0 / var(--star-size) var(--star-size) repeat-x;
 }
 
@@ -3314,9 +3375,7 @@ input[type="range"].ebry-rating {
   --min: attr(min type(<number>), 1);
   --step: attr(step type(<number>), 1);
   --_offset: max(0px, calc((var(--step) - var(--min)) * var(--star-size)));
-  --_raw-preview: calc(
-    var(--min) - var(--step) / 2 + var(--pointer-x) * (var(--max) - var(--min) + var(--step))
-  );
+  --_raw-preview: calc(var(--min) - var(--step) / 2 + var(--pointer-x) * (var(--max) - var(--min) + var(--step)));
   --_preview-value: clamp(var(--min), round(nearest, var(--_raw-preview), var(--step)), var(--max));
   --_display-value: var(--_preview-value, var(--control-value));
   inline-size: calc(var(--_offset) + var(--max) * var(--star-size));
