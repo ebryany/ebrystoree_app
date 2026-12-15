@@ -1,4 +1,5 @@
-import { clearServerCache } from "./server-cache.server";
+import { getCircuitBreaker } from "./circuit-breaker.server";
+import { clearServerCache, getOrLoad } from "./server-cache.server";
 import {
   FIELD_BY_KEY,
   PUBLIC_DEFAULTS,
@@ -18,18 +19,21 @@ function coerce(rows: Row[], base: Record<string, unknown>) {
   return out as Record<string, any>;
 }
 
-// Cache singkat di memori proses + singleflight coalescing: setiap halaman SSR
-// membaca pengaturan publik, jadi saat TTL habis ratusan request serentak cukup
-// memicu satu query ke database (mencegah cache stampede).
+// Cache 2-lapis (L1 + Valkey L2) dengan Stale-While-Revalidate + Circuit Breaker:
+// - Saat TTL 30 detik habis, SSR langsung mendapat nilai sebelumnya (<1ms) sambil
+//   1 proses singleflight menyegarkan data di latar belakang lintas Worker 1 & Worker 2.
+// - Saat admin menyimpan perubahan, `clearServerCache("public-settings")` mem-broadcast
+//   invalidasi ke kedua worker dalam <2ms.
 const PUBLIC_TTL_MS = 30_000;
-let publicCache: { at: number; value: Awaited<ReturnType<typeof fetchPublicSettings>> } | null =
-  null;
-let publicInflight: Promise<Awaited<ReturnType<typeof fetchPublicSettings>>> | null = null;
+const PUBLIC_SWR_MS = 300_000;
+const publicSettingsBreaker = getCircuitBreaker("public-settings", {
+  failureThreshold: 4,
+  openDurationMs: 15_000,
+});
 
-/** Dipanggil setelah admin menyimpan pengaturan agar perubahan langsung tampil. */
+/** Dipanggil setelah admin menyimpan pengaturan agar perubahan langsung tampil lintas worker. */
 export function clearPublicSettingsCache() {
-  publicCache = null;
-  publicInflight = null;
+  clearServerCache("public-settings");
   clearServerCache("tx-settings");
   clearServerCache("sennpayy-cfg");
   clearServerCache("digitalpedia-cfg");
@@ -37,35 +41,33 @@ export function clearPublicSettingsCache() {
 
 /** Nilai publik (anon) — dipakai SSR header/footer/metadata/maintenance. */
 export async function readPublicSettings() {
-  if (publicCache && Date.now() - publicCache.at < PUBLIC_TTL_MS) return publicCache.value;
-  if (publicInflight) return publicInflight;
-  publicInflight = fetchPublicSettings()
-    .then((value) => {
-      // Hasil fallback (gagal baca DB) tidak di-cache supaya segera pulih.
-      if (value.updatedAt !== null) publicCache = { at: Date.now(), value };
-      return value;
-    })
-    .finally(() => {
-      publicInflight = null;
-    });
-  return publicInflight;
-}
-
-async function fetchPublicSettings() {
-  const { createPublicClient } = await import("./supabase-public.server");
   try {
-    const supabase = createPublicClient();
-    const { data, error } = await supabase
-      .from("system_settings")
-      .select("key, value, updated_at")
-      .eq("is_public", true);
-    if (error) throw error;
-    const rows = ((data ?? []) as Row[]).filter((r) => PUBLIC_KEYS.includes(r.key));
-    return { values: coerce(rows, PUBLIC_DEFAULTS), updatedAt: latest(rows) };
+    return await getOrLoad(
+      "public-settings",
+      "all",
+      PUBLIC_TTL_MS,
+      () => publicSettingsBreaker.execute(fetchPublicSettingsStrict, 8_000),
+      {
+        staleTtlMs: PUBLIC_SWR_MS,
+        shouldCache: (value) => value.updatedAt !== null,
+      },
+    );
   } catch (e) {
     console.error("[settings] gagal membaca pengaturan publik:", (e as Error).message);
     return { values: { ...PUBLIC_DEFAULTS }, updatedAt: null as string | null };
   }
+}
+
+async function fetchPublicSettingsStrict() {
+  const { createPublicClient } = await import("./supabase-public.server");
+  const supabase = createPublicClient();
+  const { data, error } = await supabase
+    .from("system_settings")
+    .select("key, value, updated_at")
+    .eq("is_public", true);
+  if (error) throw error;
+  const rows = ((data ?? []) as Row[]).filter((r) => PUBLIC_KEYS.includes(r.key));
+  return { values: coerce(rows, PUBLIC_DEFAULTS), updatedAt: latest(rows) };
 }
 
 /** Pembacaan satu flag di sisi server untuk penegakan feature flag. */

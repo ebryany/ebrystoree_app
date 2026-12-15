@@ -130,53 +130,38 @@ export const Route = createFileRoute("/api/public/analytics/track")({
         const hash = sessionHash(ip, userAgent, today);
         const bot = isBot(userAgent || null);
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { checkAnalyticsRateLimit, enqueueAnalyticsEvent } = await import(
+          "@/lib/analytics-batch.server"
+        );
 
-        // Pengguna yang login: dipakai HANYA untuk atribusi kampanye yang benar
-        // (menghubungkan kunjungan ke order milik orang yang sama). Token
-        // diverifikasi server, jadi klien tidak bisa memalsukan identitas.
-        // Pengunjung anonim tetap hanya punya hash sesi harian.
-        let userId: string | null = null;
+        // Rate limit cepat via Valkey (<1ms) tanpa membebani PostgreSQL.
+        const allowed = await checkAnalyticsRateLimit(hash);
+        if (!allowed) return ok;
+
+        // Token opsional (untuk atribusi kampanye) diverifikasi di latar belakang oleh server,
+        // tidak pernah menahan respons HTTP 204 ke browser.
         const authHeader = request.headers.get("authorization") ?? "";
         const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
-        if (bearer) {
-          try {
-            const { data: userData } = await supabaseAdmin.auth.getUser(bearer);
-            userId = userData?.user?.id ?? null;
-          } catch {
-            userId = null;
-          }
-        }
+        const cleanedPath = cleanPath(parsed.data.path);
+        const articleSlug =
+          parsed.data.event === "article_view" && !bot
+            ? cleanedPath.split("/").filter(Boolean).pop()
+            : undefined;
 
-        // Rate limit ringan per sesi: cukup untuk mencegah banjir, tidak
-        // mengganggu pengunjung normal (yang membuka beberapa halaman per menit).
-        const { data: rate } = await supabaseAdmin.rpc("check_rate_limit", {
-          _bucket: "analytics.track",
-          _subject: hash,
-          _limit: 60,
-          _window_seconds: 60,
-        });
-        if (rate && (rate as { allowed?: boolean }).allowed === false) return ok;
-
-        await supabaseAdmin.from("analytics_events").insert({
-          event_type: parsed.data.event,
-          path: cleanPath(parsed.data.path),
-          session_hash: hash,
-          user_id: userId,
-          referrer_host: referrerHost(parsed.data.referrer),
-          utm_source: parsed.data.utmSource?.slice(0, 120) ?? null,
-          utm_medium: parsed.data.utmMedium?.slice(0, 120) ?? null,
-          utm_campaign: parsed.data.utmCampaign?.slice(0, 120) ?? null,
-          is_bot: bot,
-        });
-
-        // Artikel dibaca: naikkan view_count lewat RPC yang benar.
-        if (parsed.data.event === "article_view" && !bot) {
-          const slug = cleanPath(parsed.data.path).split("/").filter(Boolean).pop();
-          if (slug) {
-            await supabaseAdmin.rpc("record_article_view", { _slug: slug });
-          }
-        }
+        enqueueAnalyticsEvent(
+          {
+            event_type: parsed.data.event,
+            path: cleanedPath,
+            session_hash: hash,
+            user_id: null,
+            referrer_host: referrerHost(parsed.data.referrer),
+            utm_source: parsed.data.utmSource?.slice(0, 120) ?? null,
+            utm_medium: parsed.data.utmMedium?.slice(0, 120) ?? null,
+            utm_campaign: parsed.data.utmCampaign?.slice(0, 120) ?? null,
+            is_bot: bot,
+          },
+          { bearer: bearer || undefined, articleSlug },
+        );
 
         return ok;
       },

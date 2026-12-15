@@ -3,13 +3,26 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  _resetAnalyticsBatchForTest,
+  checkAnalyticsRateLimit,
+  enqueueAnalyticsEvent,
+  flushAnalyticsBatch,
+  getAnalyticsBatchStats,
+} from "@/lib/analytics-batch.server";
+import {
+  CircuitBreaker,
+  CircuitOpenError,
+  OperationTimeoutError,
+  withTimeout,
+} from "@/lib/circuit-breaker.server";
+import {
   _resetPerfTelemetryForTest,
   getPerfTelemetrySnapshot,
   normalizePerfPath,
   recordClientWebVital,
   recordServerLatency,
 } from "@/lib/perf-telemetry.server";
-import { clearServerCache, getOrLoad } from "@/lib/server-cache.server";
+import { clearServerCache, getOrLoad, getServerCacheStats } from "@/lib/server-cache.server";
 import { optimizedMediaSrcSet, optimizedMediaUrl } from "@/lib/utils";
 import { aiStreamRequestSchema } from "@/routes/api/ai/stream";
 import { webVitalsPayloadSchema } from "@/routes/api/public/analytics/vitals";
@@ -176,5 +189,131 @@ describe("35-Point Performance Hardening Regression Guards", () => {
         injected: true,
       }).success,
     ).toBe(false);
+  });
+
+  it("serves stale cache immediately via SWR while refreshing in background and survives upstream errors", async () => {
+    let calls = 0;
+    const first = await getOrLoad(
+      "catalog:swr-test",
+      "k1",
+      15,
+      async () => {
+        calls += 1;
+        return `v${calls}`;
+      },
+      { staleTtlMs: 2_000 },
+    );
+    expect(first).toBe("v1");
+    expect(calls).toBe(1);
+
+    // Tunggu melampaui TTL segar (15ms) namun masih dalam jendela SWR
+    await new Promise((r) => setTimeout(r, 25));
+
+    const beforeSwr = getServerCacheStats().swrHits;
+    const swrResult = await getOrLoad(
+      "catalog:swr-test",
+      "k1",
+      15,
+      async () => {
+        calls += 1;
+        await new Promise((r) => setTimeout(r, 15));
+        return `v${calls}`;
+      },
+      { staleTtlMs: 2_000 },
+    );
+    // Langsung menerima nilai lama tanpa menunggu loader 15ms
+    expect(swrResult).toBe("v1");
+    expect(getServerCacheStats().swrHits).toBe(beforeSwr + 1);
+
+    // Setelah background refresh selesai, panggilan berikut mendapat nilai baru `v2`
+    await new Promise((r) => setTimeout(r, 35));
+    const refreshed = await getOrLoad(
+      "catalog:swr-test",
+      "k1",
+      60_000,
+      async () => "should-not-run",
+      { staleTtlMs: 2_000 },
+    );
+    expect(refreshed).toBe("v2");
+    expect(calls).toBe(2);
+  });
+
+  it("trips Circuit Breaker after consecutive failures and enforces withTimeout", async () => {
+    await expect(
+      withTimeout(
+        () => new Promise((resolve) => setTimeout(() => resolve("late"), 80)),
+        15,
+        "slow-op",
+      ),
+    ).rejects.toBeInstanceOf(OperationTimeoutError);
+
+    const cb = new CircuitBreaker("test-resilience-cb", {
+      failureThreshold: 2,
+      openDurationMs: 1_000,
+    });
+    expect(cb.getState()).toBe("CLOSED");
+
+    await expect(cb.execute(async () => Promise.reject(new Error("boom1")))).rejects.toThrow("boom1");
+    await expect(cb.execute(async () => Promise.reject(new Error("boom2")))).rejects.toThrow("boom2");
+    expect(cb.getState()).toBe("OPEN");
+
+    // Saat OPEN, permintaan gagal instan tanpa menjalankan loader
+    let ran = false;
+    await expect(
+      cb.execute(async () => {
+        ran = true;
+        return "ok";
+      }),
+    ).rejects.toBeInstanceOf(CircuitOpenError);
+    expect(ran).toBe(false);
+  });
+
+  it("batches analytics events asynchronously with rate limiting and circuit breaker protection", async () => {
+    _resetAnalyticsBatchForTest();
+    // Rate limiter memori fallback mengizinkan 60 req lalu menolak req ke-61
+    for (let i = 0; i < 60; i += 1) {
+      expect(await checkAnalyticsRateLimit("sess-hash-1")).toBe(true);
+    }
+    expect(await checkAnalyticsRateLimit("sess-hash-1")).toBe(false);
+
+    // Enqueue 3 event -> 1 bulk insert saat flush
+    for (let i = 0; i < 3; i += 1) {
+      enqueueAnalyticsEvent(
+        {
+          event_type: "page_view",
+          path: `/produk/item-${i}`,
+          session_hash: "sess-hash-2",
+          user_id: null,
+          referrer_host: null,
+          utm_source: null,
+          utm_medium: null,
+          utm_campaign: null,
+          is_bot: false,
+        },
+        i === 0 ? { articleSlug: "artikel-uji" } : undefined,
+      );
+    }
+    expect(getAnalyticsBatchStats().queued).toBe(3);
+
+    let batchInsertCalls = 0;
+    let insertedRows = 0;
+    let seenSlugs: string[] = [];
+    const res = await flushAnalyticsBatch(async (rows, slugs) => {
+      batchInsertCalls += 1;
+      insertedRows += rows.length;
+      seenSlugs = slugs;
+    });
+
+    expect(res.flushed).toBe(3);
+    expect(batchInsertCalls).toBe(1);
+    expect(insertedRows).toBe(3);
+    expect(seenSlugs).toEqual(["artikel-uji"]);
+    expect(getAnalyticsBatchStats().queued).toBe(0);
+    _resetAnalyticsBatchForTest();
+  });
+
+  it("enforces bounded AbortSignal.timeout on public Supabase SSR client", () => {
+    const pubSrc = readFileSync(resolve(process.cwd(), "src/lib/supabase-public.server.ts"), "utf8");
+    expect(pubSrc).toContain("AbortSignal.timeout(");
   });
 });

@@ -10,6 +10,7 @@
  * - Kegagalan atau ketiadaan Valkey otomatis fallback mulus ke L1 + loader tanpa error.
  */
 import { createHash } from "node:crypto";
+import { withTimeout } from "./circuit-breaker.server";
 import {
   getRedisCacheClient,
   onRemoteCacheInvalidation,
@@ -94,6 +95,8 @@ const MAX_L2_PAYLOAD_BYTES = 512 * 1024; // 512 KB cap agar tidak membanjiri Val
 
 let l1Hits = 0;
 let l2Hits = 0;
+let swrHits = 0;
+let staleFallbackHits = 0;
 let misses = 0;
 
 function isSharedL2Namespace(namespace: string, override?: boolean): boolean {
@@ -161,6 +164,15 @@ export interface ServerCacheOptions<T> {
   shouldCache?: (value: T) => boolean;
   /** Paksa aktifkan atau matikan cerminan Valkey L2 untuk namespace ini. */
   sharedL2?: boolean;
+  /**
+   * Jendela Stale-While-Revalidate (ms) setelah `ttlMs` habis.
+   * Selama masih berada di jendela `ttlMs + staleTtlMs`, data lama langsung dikirim (<1ms)
+   * sambil 1 proses singleflight menyegarkan cache di latar belakang.
+   * Default: otomatis aktif untuk namespace publik L2 (`max(ttlMs * 4, 180_000)`), `0` untuk privat.
+   */
+  staleTtlMs?: number;
+  /** Batas waktu pemuatan upstream (ms) agar singleflight tidak macet tak terbatas. */
+  timeoutMs?: number;
 }
 
 export async function getOrLoad<T>(
@@ -172,10 +184,85 @@ export async function getOrLoad<T>(
 ): Promise<T> {
   const store = getStore(namespace);
   const now = Date.now();
+  const maxEntries = options.maxEntries ?? 64;
+  const shouldCache = options.shouldCache ?? (() => true);
+  const useL2 = isSharedL2Namespace(namespace, options.sharedL2);
+  const staleTtlMs =
+    typeof options.staleTtlMs === "number"
+      ? Math.max(0, options.staleTtlMs)
+      : useL2 && ttlMs > 0
+        ? Math.max(ttlMs * 4, 180_000)
+        : 0;
+  const totalWindowMs = ttlMs + staleTtlMs;
+
+  const writeL1 = (value: T, at = Date.now()) => {
+    if (store.entries.size >= maxEntries && !store.entries.has(key)) {
+      const oldestKey = store.entries.keys().next().value;
+      if (oldestKey !== undefined) store.entries.delete(oldestKey);
+    }
+    store.entries.set(key, { at, value });
+  };
+
+  const writeL2Async = (value: T, at: number) => {
+    const client = useL2 ? getRedisCacheClient() : null;
+    if (!client || client.status !== "ready" || totalWindowMs <= 0) return;
+    void (async () => {
+      try {
+        const serialized = JSON.stringify({ v: value, at });
+        if (Buffer.byteLength(serialized, "utf8") <= MAX_L2_PAYLOAD_BYTES) {
+          const epoch = await resolveNamespaceEpoch(namespace);
+          await client.set(
+            dataRedisKey(namespace, epoch, key),
+            serialized,
+            "PX",
+            totalWindowMs,
+          );
+        }
+      } catch {
+        // Non-fatal: L1 tetap valid
+      }
+    })();
+  };
+
+  const runLoader = () =>
+    options.timeoutMs && options.timeoutMs > 0
+      ? withTimeout(loader, options.timeoutMs, `cache:${namespace}`)
+      : loader();
+
+  const triggerBackgroundRevalidate = () => {
+    if (store.inflight.has(key)) return;
+    const bgTask = (async () => {
+      try {
+        const fresh = await runLoader();
+        if (shouldCache(fresh)) {
+          const refreshedAt = Date.now();
+          writeL1(fresh, refreshedAt);
+          writeL2Async(fresh, refreshedAt);
+        }
+        return fresh;
+      } catch {
+        // Kegagalan revalidasi latar belakang ditelan aman; entri stale tetap menjaga layanan responsif.
+        return undefined as unknown as T;
+      } finally {
+        store.inflight.delete(key);
+      }
+    })();
+    store.inflight.set(key, bgTask);
+    void bgTask;
+  };
+
   const hit = store.entries.get(key) as CacheEntry<T> | undefined;
-  if (hit && now - hit.at < ttlMs) {
-    l1Hits += 1;
-    return hit.value;
+  if (hit) {
+    const age = now - hit.at;
+    if (age < ttlMs) {
+      l1Hits += 1;
+      return hit.value;
+    }
+    if (staleTtlMs > 0 && age < totalWindowMs) {
+      swrHits += 1;
+      triggerBackgroundRevalidate();
+      return hit.value;
+    }
   }
 
   const pending = store.inflight.get(key) as Promise<T> | undefined;
@@ -183,32 +270,35 @@ export async function getOrLoad<T>(
     return pending;
   }
 
-  const maxEntries = options.maxEntries ?? 64;
-  const shouldCache = options.shouldCache ?? (() => true);
-  const useL2 = isSharedL2Namespace(namespace, options.sharedL2);
-
-  const writeL1 = (value: T) => {
-    if (store.entries.size >= maxEntries && !store.entries.has(key)) {
-      const oldestKey = store.entries.keys().next().value;
-      if (oldestKey !== undefined) store.entries.delete(oldestKey);
-    }
-    store.entries.set(key, { at: Date.now(), value });
-  };
-
+  let handedOffToSwr = false;
   const task = (async () => {
     try {
-      // L2 Valkey lookup (terbagi lintas Worker 1 & Worker 2)
+      // L2 Valkey lookup (terbagi lintas Worker 1 & Worker 2, mendukung SWR lintas worker)
       const client = useL2 ? getRedisCacheClient() : null;
       if (client && client.status === "ready") {
         try {
           const epoch = await resolveNamespaceEpoch(namespace);
           const raw = await client.get(dataRedisKey(namespace, epoch, key));
           if (raw) {
-            const parsed = JSON.parse(raw) as { v: T };
+            const parsed = JSON.parse(raw) as { v: T; at?: number };
             if (parsed && "v" in parsed && shouldCache(parsed.v)) {
-              l2Hits += 1;
-              writeL1(parsed.v);
-              return parsed.v;
+              const entryAt =
+                typeof parsed.at === "number" && Number.isFinite(parsed.at) ? parsed.at : Date.now();
+              const age = Date.now() - entryAt;
+              if (age < ttlMs) {
+                l2Hits += 1;
+                writeL1(parsed.v, entryAt);
+                return parsed.v;
+              }
+              if (staleTtlMs > 0 && age < totalWindowMs) {
+                swrHits += 1;
+                writeL1(parsed.v, entryAt);
+                // Bebaskan inflight dulu sebelum memicu revalidasi latar belakang
+                store.inflight.delete(key);
+                handedOffToSwr = true;
+                triggerBackgroundRevalidate();
+                return parsed.v;
+              }
             }
           }
         } catch {
@@ -217,26 +307,27 @@ export async function getOrLoad<T>(
       }
 
       misses += 1;
-      const value = await loader();
-      if (shouldCache(value)) {
-        writeL1(value);
-        if (client && client.status === "ready" && ttlMs > 0) {
-          void (async () => {
-            try {
-              const serialized = JSON.stringify({ v: value });
-              if (Buffer.byteLength(serialized, "utf8") <= MAX_L2_PAYLOAD_BYTES) {
-                const epoch = await resolveNamespaceEpoch(namespace);
-                await client.set(dataRedisKey(namespace, epoch, key), serialized, "PX", ttlMs);
-              }
-            } catch {
-              // Non-fatal: L1 tetap valid
-            }
-          })();
+      try {
+        const value = await runLoader();
+        if (shouldCache(value)) {
+          const savedAt = Date.now();
+          writeL1(value, savedAt);
+          writeL2Async(value, savedAt);
         }
+        return value;
+      } catch (err) {
+        // Stale-on-Error: jika upstream gagal namun kita masih punya salinan sebelumnya yang valid,
+        // kembalikan salinan tersebut agar halaman publik tidak meledak 500.
+        if (hit && staleTtlMs > 0) {
+          staleFallbackHits += 1;
+          return hit.value;
+        }
+        throw err;
       }
-      return value;
     } finally {
-      store.inflight.delete(key);
+      if (!handedOffToSwr) {
+        store.inflight.delete(key);
+      }
     }
   })();
 
@@ -288,6 +379,8 @@ export function getServerCacheStats() {
     inflight,
     l1Hits,
     l2Hits,
+    swrHits,
+    staleFallbackHits,
     misses,
   };
 }

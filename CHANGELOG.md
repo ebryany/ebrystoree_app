@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Ketahanan Backend Produksi: Stale-While-Revalidate (SWR), Circuit Breaker + Bounded Timeout, Async Batching `analytics/track`, dan Staggered Cron Timers
+
+- **SWR Cache + Circuit Breaker + Bounded Timeout ([circuit-breaker.server.ts](src/lib/circuit-breaker.server.ts), [server-cache.server.ts](src/lib/server-cache.server.ts), [website-settings.server.ts](src/lib/website-settings.server.ts), [supabase-public.server.ts](src/lib/supabase-public.server.ts))**:
+  - Menambahkan modul standar `CircuitBreaker` 3-status (`CLOSED` -> `OPEN` -> `HALF_OPEN`) dan `withTimeout` untuk mencegah *cascading hang* saat database/upstream melambat.
+  - Meng-upgrade `server-cache.server.ts` dengan **Stale-While-Revalidate (SWR)** lintas Worker 1 & Worker 2 di Valkey L2 + fallback *Stale-on-Error* (hanya untuk namespace publik non-sensitif; invalidasi `clearServerCache` tetap real-time `<2ms`).
+  - Memigrasikan `readPublicSettings()` ke `getOrLoad("public-settings", ...)` dengan SWR 5 menit, timeout 8 detik, dan Circuit Breaker; serta menambahkan `AbortSignal.timeout(12_000)` pada `createPublicClient()` agar SSR publik tidak pernah menggantung hingga timeout Nginx (60–120 detik).
+- **Valkey Rate-Limit + Write-Behind Batching Analitik ([analytics-batch.server.ts](src/lib/analytics-batch.server.ts), [track.ts](src/routes/api/public/analytics/track.ts))**:
+  - Memindahkan rate-limit `POST /api/public/analytics/track` dari RPC PostgreSQL ke Valkey (`INCR`/`PEXPIRE`, `<1ms`, fallback memori berbatas) dan memproses penulisan `analytics_events` lewat buffer berbatas (`max 500`, bulk `INSERT` tiap 25 event / 5 detik) berpelindung Circuit Breaker sehingga HTTP `204` kembali dalam `<2ms`.
+- **Staggered Cron Timers di VPS (`43.156.83.235`)**:
+  - Menyebar 5 timer `systemd` (`wa-dispatch`, `lhie-fulfillment`, `digiflazz-reconcile`, `digitalpedia-reconcile`, `email-dispatch`) dengan jeda 12 detik (`:05`, `:17`, `:29`, `:41`, `:53` + `RandomizedDelaySec=2s`) untuk menghilangkan *Thundering Herd* setiap menit (backup di `/srv/ebrystore/backups/timers-20261215/`).
+- **Verifikasi & Status Rilis ([perf-hardening-35-points.test.ts](src/lib/__tests__/perf-hardening-35-points.test.ts))**:
+  - Menambahkan 4 uji regresi baru (SWR + background refresh, Circuit Breaker 3-status + `withTimeout`, batching + rate-limit `analytics/track`, dan `AbortSignal.timeout` pada `supabase-public.server.ts`).
+  - 5 suite Vitest lulus `41/41`, `npx tsc --noEmit` `0` error, build Nitro `node-server` sukses; siap commit/push ke `main` dan deploy Website (`ebrystore-20261215-02`) ke VPS `43.156.83.235`.
+
 ### Pemetaan Pesan Error Checkout Website (`SELF_PURCHASE_DENIED`, `INSUFFICIENT_BALANCE`, `IDEMPOTENCY_CONFLICT`, `STALE_QUOTE`)
 
 - **Pemetaan RPC & Uji Regresi ([transaction.server.ts](src/lib/transaction.server.ts), [backend-security-hardening.test.ts](src/lib/__tests__/backend-security-hardening.test.ts))**:
