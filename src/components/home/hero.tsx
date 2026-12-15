@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Smartphone,
-  Wallet,
+  Star,
   Zap,
 } from "lucide-react";
 
@@ -38,6 +38,7 @@ export type HomeHeroProps = {
   stores?: HomeHeroStoreBadge[];
   activePillar?: HomePillarKey;
   onSelectPillar?: (pillar: HomePillarKey) => void;
+  platformRating?: { average: number; total: number } | null;
 };
 
 const HERO_PILLARS: Array<{
@@ -56,13 +57,13 @@ const HERO_PILLARS: Array<{
     key: "marketplace",
     index: "02",
     label: "Marketplace",
-    description: "Produk digital kirim otomatis dan jasa seller dengan dana aman di escrow.",
+    description: "Produk digital terkirim otomatis. Uang jasa ditahan di escrow sampai pekerjaan selesai.",
   },
   {
     key: "chat",
     index: "03",
     label: "Chat Toko",
-    description: "Obrolan ala WhatsApp lengkap dengan kartu katalog dan beli langsung di chat.",
+    description: "Chat ala WhatsApp. Kirim kartu produk, pembeli bisa bayar dari obrolan.",
   },
 ];
 
@@ -320,6 +321,7 @@ export function HomeHero({
   stores = [],
   activePillar = "teras",
   onSelectPillar,
+  platformRating = null,
 }: HomeHeroProps = {}) {
   const settings = useWebsiteSettings();
   const brandName = String(settings.store_name ?? "Ebrystore");
@@ -348,11 +350,7 @@ export function HomeHero({
       className="relative overflow-x-clip border-b border-border bg-surface/55 dark:bg-background xl:px-5 xl:py-5"
     >
       <div className="relative mx-auto w-full max-w-[92rem] overflow-hidden bg-card xl:rounded-[32px] xl:border xl:border-border/80 xl:shadow-[0_24px_64px_-38px_rgba(15,23,42,0.16)]">
-        {/* Latar Studio: micro-dot ChronoTask + PatternCraft grid tipis + FeralUI calm mesh */}
-        <div
-          aria-hidden="true"
-          className="home-studio-dots pointer-events-none absolute inset-0 opacity-80"
-        />
+        {/* Latar hero: grid tipis + mesh lembut (dua lapis saja, sesuai DESIGN.md) */}
         <div
           aria-hidden="true"
           className="ebry-patterncraft-grid pointer-events-none absolute inset-0 opacity-35"
@@ -363,7 +361,7 @@ export function HomeHero({
         />
 
         <div className="relative z-10 mx-auto w-full max-w-[84rem] px-4 pb-10 pt-10 sm:px-6 sm:pb-14 sm:pt-14 lg:px-10 lg:pb-16 lg:pt-16">
-          {/* 4 Mini-Widget Taktil Dekoratif Sudut Desktop (ChronoTask style, strictly aria-hidden, 0 focusables) */}
+          {/* Dua catatan sudut desktop (aria-hidden, tanpa elemen fokus): escrow dan TerasPPOB */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-6 top-8 hidden h-[26.5rem] xl:block 2xl:inset-x-10"
@@ -373,10 +371,7 @@ export function HomeHero({
               <div className="home-sticky-note relative rounded-2xl p-4">
                 <span className="absolute left-1/2 top-2 size-2 -translate-x-1/2 rounded-full bg-destructive/75 shadow-xs" />
                 <p className="mt-1.5 text-[11px] font-semibold leading-relaxed">
-                  Dana pesanan jasa ditahan aman di escrow sampai hasil kamu terima.
-                </p>
-                <p className="mt-2 font-mono text-[10px] font-semibold opacity-70">
-                  REKBER OTOMATIS
+                  Uang pesanan jasa ditahan di escrow sampai hasilnya kamu terima.
                 </p>
               </div>
               <div className="home-squircle-icon -mt-5 ml-4 grid size-12 rotate-6 place-items-center rounded-[16px]">
@@ -401,7 +396,7 @@ export function HomeHero({
                     Pulsa, Data &amp; Token PLN
                   </p>
                   <p className="mt-0.5 text-[10px] text-muted-foreground">
-                    Deteksi operator · Auto-refund
+                    Gagal, uang kembali ke Saldo
                   </p>
                 </div>
               </div>
@@ -409,52 +404,11 @@ export function HomeHero({
                 <Zap className="size-5" strokeWidth={2} />
               </div>
             </div>
-
-            {/* Kiri Bawah: Kartu Progres Pesanan & Pengerjaan */}
-            <div className="home-float-card absolute bottom-0 left-2 w-56 -rotate-2 select-none rounded-2xl p-3.5">
-              <p className="text-[11px] font-bold text-foreground">Pesanan real-time</p>
-              <div className="mt-2.5 space-y-2.5">
-                <div className="rounded-xl border border-border/70 bg-surface/70 p-2">
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="font-semibold text-foreground">Produk Digital</span>
-                    <span className="font-mono font-bold text-primary">Instan</span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border">
-                    <div className="h-full w-full rounded-full bg-primary" />
-                  </div>
-                </div>
-                <div className="rounded-xl border border-border/70 bg-surface/70 p-2">
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="font-semibold text-foreground">Jasa Seller</span>
-                    <span className="font-mono font-semibold text-muted-foreground">Escrow</span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border">
-                    <div className="h-full w-3/4 rounded-full bg-accent" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Kanan Bawah: Kartu 3 Squircle Ekosistem Terhubung */}
-            <div className="home-float-card absolute bottom-1 right-2 w-56 rotate-2 select-none rounded-2xl p-3.5">
-              <p className="text-[11px] font-bold text-foreground">Satu akun terhubung</p>
-              <div className="mt-3 flex items-center justify-center -space-x-2 pb-1">
-                <span className="home-squircle-icon grid size-12 -rotate-6 place-items-center rounded-[15px] text-primary">
-                  <TerasMark className="size-5" />
-                </span>
-                <span className="home-squircle-icon relative z-10 grid size-13 place-items-center rounded-[16px] text-accent">
-                  <Wallet className="size-5" />
-                </span>
-                <span className="home-squircle-icon grid size-12 rotate-6 place-items-center rounded-[15px] text-wa-brand">
-                  <MessagesSquare className="size-5" />
-                </span>
-              </div>
-            </div>
           </div>
 
-          {/* Poros Tengah Studio: Emblem Squircle + Display 2-Nada + Frame Chips + Aksi Utama */}
+          {/* Poros tengah: emblem, judul dua nada, ringkasan, aksi utama */}
           <div className="relative z-10 mx-auto max-w-[42rem] text-center">
-            {/* Emblem Squircle Melayang (ChronoTask signature) */}
+            {/* Emblem logo */}
             <div className="home-squircle-icon mx-auto mb-6 grid size-15 place-items-center rounded-[20px] sm:mb-7 sm:size-[4.5rem] sm:rounded-[22px]">
               {logoUrl ? (
                 <img
@@ -489,41 +443,19 @@ export function HomeHero({
               </span>
             </h1>
 
-            {/* Frame-style inline interactive boxed-pill subtitle */}
-            <p className="mx-auto mt-5 max-w-[56ch] text-pretty text-sm leading-[2.15] text-muted-foreground sm:mt-6 sm:text-[15px]">
-              Kelola{" "}
-              <button
-                type="button"
-                onClick={() => handlePickPillar("teras")}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-0.5 align-baseline text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[13px]"
-              >
-                Teras &amp; Klip
-              </button>{" "}
-              <button
-                type="button"
-                onClick={() => handlePickPillar("marketplace")}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-0.5 align-baseline text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[13px]"
-              >
-                Marketplace
-              </button>{" "}
-              <button
-                type="button"
-                onClick={() => handlePickPillar("chat")}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-0.5 align-baseline text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[13px]"
-              >
-                Chat Toko
-              </button>{" "}
-              dan{" "}
+            <p className="mx-auto mt-5 max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground sm:mt-6 sm:text-[15px]">
+              Unggah karya di Teras, jual produk digital dan jasa, lalu jawab pembeli lewat chat
+              toko. Pulsa, paket data, dan token PLN ada di{" "}
               <Link
                 to="/terasppob"
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-primary/30 bg-surface-selected/75 px-2.5 py-0.5 align-baseline text-xs font-semibold text-primary shadow-xs transition-colors hover:border-primary/60 hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[13px]"
+                className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 TerasPPOB
-              </Link>{" "}
-              dalam satu akun tanpa pindah aplikasi.
+              </Link>
+              . Semua dengan satu akun.
             </p>
 
-            {/* Aksi Utama & Sekunder Terpusat */}
+            {/* Aksi utama dan sekunder */}
             <div className="mt-7 grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:mt-8 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
               {isAuthenticated ? (
                 <Link
@@ -558,7 +490,7 @@ export function HomeHero({
               </a>
             </div>
 
-            {/* Baris Meta Rapi: Bukti Katalog Nyata + Tautan Unduh APK Android */}
+            {/* Bukti katalog dari database + tautan APK Android */}
             <div className="mt-6 flex flex-col items-center justify-center gap-2.5 text-xs text-muted-foreground sm:mt-7 sm:flex-row sm:flex-wrap sm:gap-x-5 sm:gap-y-2">
               <a
                 href="#etalase-langsung"
@@ -618,6 +550,27 @@ export function HomeHero({
 
               <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
 
+              {platformRating && platformRating.total > 0 ? (
+                <>
+                  <a
+                    href="#rating-ebrystore"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <Star
+                      className="size-3.5 shrink-0 fill-[#f59e0b] text-[#f59e0b]"
+                      aria-hidden="true"
+                    />
+                    <span className="tabular-nums">
+                      <strong className="font-semibold text-foreground">
+                        {platformRating.average.toFixed(1)}
+                      </strong>{" "}
+                      ({platformRating.total} rating Ebrystore)
+                    </span>
+                  </a>
+                  <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
+                </>
+              ) : null}
+
               <div className="flex w-full max-w-sm items-center justify-between gap-2.5 rounded-xl border border-border bg-surface/75 px-3 py-1.5 text-left sm:w-auto sm:max-w-none sm:border-0 sm:bg-transparent sm:p-0 sm:text-center">
                 <a
                   href="#download-app"
@@ -659,7 +612,7 @@ export function HomeHero({
             </div>
           </div>
 
-          {/* Dock 3-Pilar Elevasi Studio (BorderTrail + SpotlightCard, bebas benturan dengan widget sudut) */}
+          {/* Pemilih tiga pilar: satu-satunya tempat pilar dipilih di hero */}
           <SpotlightCard className="home-float-card mx-auto mt-10 max-w-5xl rounded-[24px] sm:mt-12 xl:mt-16">
             <BorderTrail size={84} />
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-surface/65 px-4 py-2.5 sm:px-6">
@@ -682,7 +635,7 @@ export function HomeHero({
                   Tiga pilar {brandName}
                 </p>
                 <span className="hidden text-xs text-muted-foreground sm:inline">
-                  Pilih ruang untuk melihat pratinjau langsung
+                  Pilih salah satu untuk melihat contohnya di bawah
                 </span>
               </div>
 
@@ -690,11 +643,7 @@ export function HomeHero({
                 href="#pilar-ekosistem"
                 className="group inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <span>Lihat pratinjau</span>
-                <ArrowRight
-                  className="size-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                  aria-hidden="true"
-                />
+                <span>Lihat contoh</span>
               </a>
             </div>
 

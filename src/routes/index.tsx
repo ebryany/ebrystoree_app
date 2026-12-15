@@ -6,7 +6,6 @@ import { Briefcase, FileText, ListChecks, MessagesSquare, Wallet } from "lucide-
 import { PageShell } from "@/components/page-shell";
 import { RouteError } from "@/components/route-fallback";
 import { HomeHero, type HomePillarKey } from "@/components/home/hero";
-import { EcosystemStrip } from "@/components/home/ecosystem-strip";
 import { PillarShowcase } from "@/components/home/pillar-showcase";
 import { EcosystemCapsules } from "@/components/home/ecosystem-capsules";
 import { SaasEtalaseHeader } from "@/components/home/saas-etalase-header";
@@ -14,6 +13,11 @@ import { SellerJoinSection } from "@/components/home/home-hero";
 import { MobileAppDownloadSection } from "@/components/home/mobile-app-download";
 import { FaqSection, TrackingPreviewSection } from "@/components/home/sections";
 import { ReviewMarqueeSection } from "@/components/home/review-marquee-section";
+import { LiveOrderScrollToast } from "@/components/home/live-order-scroll-toast";
+import {
+  homePlatformRatingsQuery,
+  PlatformRatingSection,
+} from "@/components/home/platform-rating-section";
 import {
   homeTestimonialProofsQuery,
   TestimonialProofSection,
@@ -132,16 +136,18 @@ export const Route = createFileRoute("/")({
     ],
   }),
   loader: async ({ context }) => {
-    const [statsResult, shelvesResult] = await Promise.allSettled([
+    const [statsResult, shelvesResult, , , , ratingsResult] = await Promise.allSettled([
       context.queryClient.ensureQueryData(homeStatsQuery),
       context.queryClient.ensureQueryData(shelvesQuery),
       context.queryClient.ensureQueryData(servicesQuery),
       context.queryClient.ensureQueryData(sellerServicesQuery),
       context.queryClient.ensureQueryData(homeTestimonialProofsQuery),
+      context.queryClient.ensureQueryData(homePlatformRatingsQuery),
     ]);
     return {
       initialStats: statsResult.status === "fulfilled" ? statsResult.value : null,
       initialShelves: shelvesResult.status === "fulfilled" ? shelvesResult.value : null,
+      initialPlatformRatings: ratingsResult.status === "fulfilled" ? ratingsResult.value : null,
     };
   },
   pendingMs: 200,
@@ -163,7 +169,11 @@ export const Route = createFileRoute("/")({
 function Beranda() {
   const { user } = useSession();
   const settings = useWebsiteSettings();
-  const { initialStats, initialShelves } = Route.useLoaderData();
+  const {
+    initialStats,
+    initialShelves,
+    initialPlatformRatings = null,
+  } = Route.useLoaderData();
   const [activePillar, setActivePillar] = useState<HomePillarKey>("teras");
   const showProducts = settings.storefront_show_products !== false;
   const showServices = settings.storefront_show_services !== false;
@@ -171,6 +181,10 @@ function Beranda() {
   const { data: ecosystemStats } = useQuery({
     ...homeStatsQuery,
     initialData: initialStats ?? undefined,
+  });
+  const { data: platformRatings } = useQuery({
+    ...homePlatformRatingsQuery,
+    initialData: initialPlatformRatings ?? undefined,
   });
   const { data: shelvesPreview } = useQuery({
     ...shelvesQuery,
@@ -195,7 +209,7 @@ function Beranda() {
     <PageShell>
       {/* Indikator progres gulir 1:1 berbasis CSS Scroll-Driven Animations */}
       <ScrollProgressBar />
-      {/* Babak 1: Panggung SaaS 3-Pilar (Teras & Klip, Marketplace Digital & Jasa, Chat Toko) */}
+      {/* Hero: tiga pilar dipilih di sini, lalu dijelaskan sekali di PillarShowcase */}
       <HomeHero
         isAuthenticated={Boolean(user)}
         stats={ecosystemStats ?? null}
@@ -206,8 +220,15 @@ function Beranda() {
         }))}
         activePillar={activePillar}
         onSelectPillar={setActivePillar}
+        platformRating={
+          platformRatings?.summary.total
+            ? {
+                average: platformRatings.summary.average,
+                total: platformRatings.summary.total,
+              }
+            : null
+        }
       />
-      <EcosystemStrip />
       <div className="[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_760px]">
         <PillarShowcase
           activePillar={activePillar}
@@ -218,7 +239,7 @@ function Beranda() {
         <EcosystemCapsules stats={ecosystemStats ?? null} />
       </div>
 
-      {/* Babak 2: Pengantar Etalase Editorial (Whenevr) + Etalase Live Produk & Jasa */}
+      {/* Etalase produk dan jasa */}
       <div
         id="etalase-langsung"
         className="scroll-mt-16 w-full bg-surface/50 px-4 pb-14 pt-12 dark:bg-background sm:px-6 sm:pb-18 sm:pt-16 lg:px-8"
@@ -246,7 +267,7 @@ function Beranda() {
               <SectionHeader
                 id="jasa-heading"
                 title="Jasa seller"
-                desc="Dikerjakan seller sesuai kesepakatan. Dana ditahan sampai hasil Anda terima."
+                desc="Dikerjakan seller sesuai kesepakatan. Uangnya ditahan sampai hasilnya kamu terima."
                 action={<SeeAllLink to="/layanan" />}
               />
               <SectionSuspense
@@ -265,6 +286,7 @@ function Beranda() {
       <div className="w-full bg-surface/55 px-3 pb-14 pt-10 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1400px] dark:bg-background sm:px-6 sm:pb-18 sm:pt-14 lg:px-8">
         <div className="mx-auto w-full max-w-7xl space-y-12 sm:space-y-16 2xl:max-w-[88rem]">
           <FeaturedSellers />
+          <PlatformRatingSection initialData={initialPlatformRatings} />
           <TestimonialProofSection />
           <ReviewMarqueeSection />
           {settings.feature_home_tracking_preview !== false ? <TrackingPreviewSection /> : null}
@@ -273,6 +295,7 @@ function Beranda() {
           <SellerJoinSection stores={proofStores} />
         </div>
       </div>
+      <LiveOrderScrollToast />
     </PageShell>
   );
 }

@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Notifikasi Pembeli Nyata Saat Scroll & Fitur Rating Publik Ebrystore di Halaman Home (`/`)
+
+- **Notifikasi Aktivitas Pesanan Nyata Saat Scroll ([live-order-scroll-toast.tsx](src/components/home/live-order-scroll-toast.tsx), [community-proof.ts](src/lib/community-proof.ts), [community-proof.functions.ts](src/lib/community-proof.functions.ts), [styles.css](src/styles.css))**:
+  - Menambahkan `listPublicRecentOrders` (cache L1/L2 Valkey `catalog:recent-orders` SWR + Circuit Breaker) yang membaca transaksi nyata non-test (`paid`, `processing`, `delivered`, `completed`) dengan privasi ketat: nama pembeli disamarkan (`maskPublicBuyerName`), nomor HP/ID meter PLN/email dibersihkan dari judul item (`sanitizePublicOrderItemTitle`), dan UUID order, nomor transaksi, maupun nominal tidak dikirim ke klien.
+  - Membangun `LiveOrderScrollToast` berbasis `popover="manual"` di dalam `role="region"` (`persistent-toast-notifications` Modern Web Guidance): muncul hanya setelah scroll melewati hero (`>= 340px`), jeda antar kemunculan `>= 420px` scroll dan `>= 24 detik` (maksimal `5` kali per sesi), berhenti otomatis saat hover/fokus, tersembunyi saat `<dialog open>` aktif, aman di atas `MobileBottomNav`, dan tombol tutup menyimpan mute di `sessionStorage`.
+- **Rating Publik Ebrystore & Penempatan Optimal di Home ([20261215120000_platform_ratings.sql](supabase/migrations/20261215120000_platform_ratings.sql), [rate-limit.server.ts](src/lib/rate-limit.server.ts), [platform-rating-section.tsx](src/components/home/platform-rating-section.tsx), [hero.tsx](src/components/home/hero.tsx), [index.tsx](src/routes/index.tsx))**:
+  - Menambahkan tabel `public.platform_ratings` dengan `ENABLE` + `FORCE ROW LEVEL SECURITY`, `REVOKE ALL` + `GRANT SELECT` khusus kolom publik (tanpa mengekspos `ip_hash`/`user_id`), constraint `UNIQUE (user_id)`, serta rate limit fail-closed `platform.rating.public`, honeypot anti-bot, throttle tamu 12 jam per hash IP, validasi Zod `.strict()`, dan penentuan lencana **Pembeli Terverifikasi** murni di server.
+  - Menampilkan ringkasan skor di Hero proof strip (saat `total > 0`) dan section editorial `#rating-ebrystore` tepat di puncak zona bukti kepercayaan Home (sesudah `FeaturedSellers`, sebelum `TestimonialProofSection` & `ReviewMarqueeSection`) dengan `<meter class="ebry-rating">`, sebaran bintang 5–1, filter, serta modal `<dialog>` native ber-`<input type="range" class="ebry-rating">` yang terbuka untuk publik maupun pengguna login.
+- **Verifikasi & Status Rilis ([community-proof.test.tsx](src/lib/__tests__/community-proof.test.tsx))**:
+  - Migrasi SQL `20261215120000_platform_ratings.sql` diterapkan dan diverifikasi di Supabase produksi (`wcxaheqnnsbhifpgiedk`: `relrowsecurity=true`, `relforcerowsecurity=true`, `anon` tidak memiliki akses `ip_hash`/`user_id`, `0` warning Advisor untuk `platform_ratings`).
+  - 6 suite Vitest lulus (`62/62`, termasuk `community-proof.test.tsx` `10/10`), `npx tsc --noEmit` lulus (`0` error), dan build Nitro `node-server` lulus (`BUILD_RC=0`).
+  - **Status rilis**: Disetujui pemilik untuk migrasi Supabase produksi, commit/push ke GitHub `main`, serta deploy rilis `ebrystore-20261215-06` ke VPS produksi `43.156.83.235`.
+
 ### Redesain Monokrom Hitam TerasPPOB Website (`/terasppob`), Logo Aplikasi/Bank/QRIS & Popup Modern + Hapus Sub-Bar Desktop
 
 - **Tema Monokrom Hitam & Hapus Sub-Bar Desktop ([styles.css](src/styles.css), [ppob-storefront.tsx](src/components/terasppob/ppob-storefront.tsx), [ppob-hub.tsx](src/components/terasppob/ppob-hub.tsx), [ppob-bottom-nav.tsx](src/components/terasppob/ppob-bottom-nav.tsx), [ppob-desktop-bar.tsx](src/components/terasppob/ppob-desktop-bar.tsx))**:

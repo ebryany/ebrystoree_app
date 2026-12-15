@@ -37,6 +37,7 @@ const DEFAULT_POLICIES = {
   "admin.social.decision": { limit: 90, windowSeconds: 300 },
   "review.guest": { limit: 3, windowSeconds: 3600 },
   "review.service.guest": { limit: 3, windowSeconds: 3600 },
+  "platform.rating.public": { limit: 5, windowSeconds: 3600 },
   "po.create": { limit: 5, windowSeconds: 300 },
   "po.message": { limit: 20, windowSeconds: 60 },
   "order.create": { limit: 20, windowSeconds: 60 },
@@ -138,6 +139,7 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "admin.testimonial.upload",
   "push.web_test",
   "social.tip",
+  "platform.rating.public",
 ]);
 
 export function getFailClosedRateLimitBuckets(): RateLimitBucket[] {
