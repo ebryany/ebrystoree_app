@@ -13,7 +13,7 @@ import { router } from "expo-router";
 import { Image } from "expo-image";
 import { useQuery } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
-import { Lock, MessageCircle, Search, Store, X } from "lucide-react-native";
+import { MessageCircle, Search, Store, X } from "lucide-react-native";
 import { toStorePresence, type ChatThreadSummaryDTO } from "@ebrystore/shared";
 
 import { apiRequest } from "../../services/api";
@@ -173,19 +173,7 @@ export default function BuyerChatInboxScreen() {
                         {totalUnread > 99 ? "99+" : totalUnread} baru
                       </Text>
                     </View>
-                  ) : (
-                    <View
-                      style={[
-                        styles.securePill,
-                        { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#F2F4F7" },
-                      ]}
-                    >
-                      <Lock size={11} color={colors.mutedForeground} strokeWidth={2.2} />
-                      <Text style={[styles.securePillText, { color: colors.mutedForeground }]}>
-                        Escrow aman
-                      </Text>
-                    </View>
-                  )}
+                  ) : null}
                 </View>
 
                 <Pressable
@@ -452,7 +440,7 @@ export default function BuyerChatInboxScreen() {
                   description={
                     search.trim()
                       ? "Coba kata kunci nama toko atau subjek lain."
-                      : "Mulai obrolan langsung dari halaman produk digital atau jasa ber-escrow yang Anda minati."
+                      : "Mulai obrolan langsung dari halaman produk digital atau jasa yang kamu minati."
                   }
                   actionLabel={search.trim() ? "Reset pencarian" : "Buka Marketplace"}
                   onAction={() => {
@@ -509,18 +497,6 @@ const styles = StyleSheet.create({
   unreadSummaryText: {
     fontFamily: FONTS.bodyBold,
     fontSize: 11.5,
-  },
-  securePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-  },
-  securePillText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
   },
   headerActionBtn: {
     width: 38,

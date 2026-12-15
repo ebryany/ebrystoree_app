@@ -157,6 +157,20 @@ export const chatAttachmentSchema = z.discriminatedUnion("kind", [
     revisionLimit: z.number().optional(),
     storeName: z.string().nullable().optional(),
   }),
+  z.object({
+    kind: z.literal("service_offer"),
+    offerId: uuidSchema,
+    offerNumber: z.string().max(40).optional(),
+    title: z.string().max(200),
+    quotedTotal: z.number().int().min(10_000),
+    paymentScheme: z.enum(["full", "dp_50_50", "custom_dp"]).optional(),
+    dpPercent: z.number().int().min(10).max(100).optional(),
+    dpAmount: z.number().int().min(1).optional(),
+    finalAmount: z.number().int().min(0).optional(),
+    estimatedDays: z.number().int().min(1).max(180).optional(),
+    revisionLimit: z.number().int().min(0).max(20).optional(),
+    status: z.string().max(40).optional(),
+  }),
 ]);
 
 export type ChatAttachmentDTO = z.infer<typeof chatAttachmentSchema>;
@@ -673,3 +687,79 @@ export const reportStoryMobileSchema = z
     reason: z.enum(["spam", "scam", "harassment", "inappropriate"]),
   })
   .strict();
+
+export const createServiceBriefMobileSchema = z
+  .object({
+    providerType: z.enum(["platform", "seller"]).default("platform"),
+    title: z.string().trim().min(3, "Judul minimal 3 karakter.").max(160),
+    categorySlug: z.string().trim().min(2).max(60).default("proposal"),
+    briefDescription: z.string().trim().min(10, "Jelaskan kebutuhan minimal 10 karakter.").max(5000),
+    storeId: uuidSchema.nullable().optional(),
+    serviceId: uuidSchema.nullable().optional(),
+    marketplaceServiceId: uuidSchema.nullable().optional(),
+    inquiryId: uuidSchema.nullable().optional(),
+    requestedDeadlineAt: z.string().datetime().nullable().optional(),
+    budgetEstimate: z.number().int().min(10_000).max(500_000_000).nullable().optional(),
+  })
+  .strict();
+
+export const sendServiceOfferMobileSchema = z
+  .object({
+    quotedTotal: z.number().int().min(10_000).max(500_000_000),
+    paymentScheme: z.enum(["full", "dp_50_50", "custom_dp"]).default("dp_50_50"),
+    dpPercent: z.number().int().min(10).max(100).default(50),
+    estimatedDays: z.number().int().min(1).max(180).default(3),
+    revisionLimit: z.number().int().min(0).max(20).default(2),
+    scope: z.string().trim().min(5).max(3000).optional(),
+    offerNote: z.string().trim().max(1500).optional(),
+    expiresHours: z.number().int().min(6).max(336).default(72),
+  })
+  .strict();
+
+export const respondServiceOfferMobileSchema = z
+  .object({
+    accept: z.boolean(),
+    rejectReason: z.string().trim().max(500).optional(),
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
+  })
+  .strict();
+
+export interface ServiceOfferMobileDTO {
+  id: string;
+  offerNumber: string;
+  providerType: "platform" | "seller";
+  storeId: string | null;
+  storeName: string | null;
+  buyerId: string;
+  title: string;
+  categorySlug: string;
+  briefDescription: string;
+  requestedDeadlineAt: string | null;
+  budgetEstimate: number | null;
+  quotedTotal: number | null;
+  paymentScheme: "full" | "dp_50_50" | "custom_dp";
+  dpPercent: number;
+  dpAmount: number | null;
+  finalAmount: number | null;
+  estimatedDays: number | null;
+  revisionLimit: number;
+  offerNote: string | null;
+  status: "brief_submitted" | "offer_sent" | "offer_rejected" | "accepted" | "expired" | "cancelled";
+  rejectReason: string | null;
+  orderId: string | null;
+  createdAt: string;
+}
+
+export interface OrderPaymentStageMobileDTO {
+  id: string;
+  orderId: string;
+  stageNo: number;
+  stageCode: "full" | "dp" | "milestone" | "final";
+  title: string;
+  amount: number;
+  creditUsed: number;
+  amountDue: number;
+  status: "locked" | "payable" | "paid" | "refunded" | "cancelled";
+  paymentId: string | null;
+  paidAt: string | null;
+}

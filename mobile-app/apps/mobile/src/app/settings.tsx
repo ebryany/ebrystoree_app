@@ -59,9 +59,8 @@ import { formatIDR, toSafeUiErrorMessage } from "@ebrystore/shared";
 
 import { apiRequest } from "../services/api";
 import { supabase } from "../services/supabase";
-import { revokeDevicePushToken } from "../services/push";
-import { clearQueryDiskCache } from "../services/queryCache";
 import { hapticLight, hapticSuccess, hapticTick } from "../services/haptics";
+import { openLogoutSheet } from "../components/LogoutConfirmSheet";
 import {
   setNotificationSoundEnabled,
   useSoundPrefStore,
@@ -191,7 +190,7 @@ export default function SettingsScreen() {
   const [optimisticBannerUrl, setOptimisticBannerUrl] = useState<string | null | undefined>(
     undefined,
   );
-  const editCoverGradId = useId();
+  const editCoverGradId = `editCov_${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   useEffect(() => {
     if (initialEdit) {
@@ -453,20 +452,7 @@ export default function SettingsScreen() {
   }
 
   function handleLogout() {
-    appAlert("Keluar dari akun?", "Sesi login Anda pada perangkat ini akan dibersihkan.", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Keluar",
-        style: "destructive",
-        onPress: async () => {
-          await revokeDevicePushToken();
-          await clearQueryDiskCache();
-          await supabase.auth.signOut();
-          clearSession();
-          router.replace("/(auth)/login");
-        },
-      },
-    ]);
+    openLogoutSheet({ redirectTo: "/(auth)/login" });
   }
 
   function handleHeaderBack() {
@@ -730,6 +716,7 @@ export default function SettingsScreen() {
                             source={{ uri: bootstrap.user.avatarUrl }}
                             style={StyleSheet.absoluteFill}
                             contentFit="cover"
+                            cachePolicy="memory-disk"
                           />
                         ) : (
                           <Text style={[styles.previewAvatarInit, { color: colors.foreground }]}>
@@ -1051,32 +1038,98 @@ export default function SettingsScreen() {
              * PUSAT KEAMANAN & KONFIGURASI AKUN (Standar Sosial Media / Meta Accounts Center)
              * ============================================================ */
             <View style={{ gap: 18 }}>
-              {/* Kartu Status Perlindungan Akun */}
-              <View style={[styles.secHeroCard, { backgroundColor: "#111418" }]}>
+              {/* Kartu Status Perlindungan Akun (Permukaan Terang Bersih tanpa Blok Hitam) */}
+              <View
+                style={[
+                  styles.secHeroCard,
+                  cardGlass,
+                  {
+                    backgroundColor: isDark ? "#151821" : "#F8FAFC",
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
                 <View style={styles.secHeroTop}>
-                  <View style={styles.secHeroOrb}>
-                    <ShieldCheck size={20} color="#FFFFFF" strokeWidth={2.2} />
+                  <View
+                    style={[
+                      styles.secHeroOrb,
+                      {
+                        backgroundColor: isDark
+                          ? "rgba(45, 212, 191, 0.14)"
+                          : "rgba(14, 124, 113, 0.10)",
+                      },
+                    ]}
+                  >
+                    <ShieldCheck
+                      size={19}
+                      color={isDark ? "#2DD4BF" : "#0E7C71"}
+                      strokeWidth={2.2}
+                    />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.secHeroTitle}>Pusat Keamanan Akun</Text>
-                    <Text style={styles.secHeroSub}>
-                      Kelola login, kata sandi, privasi sosial, dan kendali data akun Teras Anda.
+                    <Text style={[styles.secHeroTitle, { color: colors.foreground }]}>
+                      Pusat Keamanan Akun
+                    </Text>
+                    <Text style={[styles.secHeroSub, { color: colors.mutedForeground }]}>
+                      Kelola login, kata sandi, privasi sosial, dan kendali data akun Teras kamu.
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.secHeroChips}>
-                  <View style={styles.secStatusPill}>
-                    <CheckCircle2 size={12} color="#6EE7B7" />
-                    <Text style={styles.secStatusPillText}>Email Terverifikasi</Text>
+                  <View
+                    style={[
+                      styles.secStatusPill,
+                      {
+                        backgroundColor: isDark
+                          ? "rgba(45, 212, 191, 0.12)"
+                          : "rgba(14, 124, 113, 0.08)",
+                      },
+                    ]}
+                  >
+                    <CheckCircle2 size={12} color={isDark ? "#2DD4BF" : "#0E7C71"} />
+                    <Text
+                      style={[
+                        styles.secStatusPillText,
+                        { color: isDark ? "#2DD4BF" : "#0E7C71" },
+                      ]}
+                    >
+                      Email Terverifikasi
+                    </Text>
                   </View>
-                  <View style={styles.secStatusPill}>
-                    <CheckCircle2 size={12} color="#6EE7B7" />
-                    <Text style={styles.secStatusPillText}>OTP Aktif</Text>
+                  <View
+                    style={[
+                      styles.secStatusPill,
+                      {
+                        backgroundColor: isDark
+                          ? "rgba(45, 212, 191, 0.12)"
+                          : "rgba(14, 124, 113, 0.08)",
+                      },
+                    ]}
+                  >
+                    <CheckCircle2 size={12} color={isDark ? "#2DD4BF" : "#0E7C71"} />
+                    <Text
+                      style={[
+                        styles.secStatusPillText,
+                        { color: isDark ? "#2DD4BF" : "#0E7C71" },
+                      ]}
+                    >
+                      OTP Aktif
+                    </Text>
                   </View>
-                  <View style={styles.secStatusPill}>
-                    <ShieldCheck size={12} color="#FFFFFF" />
-                    <Text style={styles.secStatusPillText}>
+                  <View
+                    style={[
+                      styles.secStatusPill,
+                      {
+                        backgroundColor: isDark
+                          ? "rgba(255,255,255,0.08)"
+                          : "#EEF1F5",
+                      },
+                    ]}
+                  >
+                    <ShieldCheck size={12} color={colors.foreground} />
+                    <Text style={[styles.secStatusPillText, { color: colors.foreground }]}>
                       {secPrefs.privateAccount ? "Akun Privat" : "Akun Publik"}
                     </Text>
                   </View>
@@ -1466,6 +1519,7 @@ export default function SettingsScreen() {
                         source={{ uri: bootstrap.user.avatarUrl }}
                         style={{ width: "100%", height: "100%" }}
                         contentFit="cover"
+                        cachePolicy="memory-disk"
                       />
                     ) : (
                       <Text style={[styles.avatarLetter, { color: colors.foreground }]}>

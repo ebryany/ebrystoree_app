@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Ban,
@@ -29,6 +29,7 @@ import {
 } from "@/components/home/scroll-choreography";
 import { Button } from "@/components/ui/button";
 import { StickyActionBar } from "@/components/ebry/cards";
+import { ServiceBriefSheet } from "@/components/ebry/service-brief-sheet";
 import { OnlineDot, PresenceLabel } from "@/components/ebry/online-status";
 import { ServiceChatButton } from "@/components/home/service-chat-button";
 import { RouteError, routeFailureHead } from "@/components/route-fallback";
@@ -129,10 +130,12 @@ function JasaTidakDitemukan() {
 
 function DetailJasa() {
   const { id } = Route.useParams();
+  const navigate = useNavigate();
   const { data } = useSuspenseQuery(detailQuery(id));
   const s = data.service!;
   const stats = data.stats;
   const [active, setActive] = useState(0);
+  const [briefOpen, setBriefOpen] = useState(false);
   const presence = useStorePresence(s.store.id, s.store.presence);
   const { total: reviewTotal, average: reviewAverage } = useReviewSummary({
     kind: "service",
@@ -363,6 +366,32 @@ function DetailJasa() {
                 </Link>
               </Button>
             </div>
+
+            <div className="mt-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBriefOpen(true)}
+                className="min-h-11 w-full gap-2 border-dashed border-border/90 bg-surface/40 text-xs font-semibold text-foreground hover:bg-surface sm:text-sm"
+              >
+                <ClipboardList className="size-4 text-primary" aria-hidden="true" />
+                <span>Ajukan Brief & Minta Penawaran (Deal Dulu · Bisa DP 50%)</span>
+              </Button>
+            </div>
+
+            <ServiceBriefSheet
+              open={briefOpen}
+              onOpenChange={setBriefOpen}
+              providerType="seller"
+              storeId={s.store.id}
+              storeName={s.store.name}
+              marketplaceServiceId={s.id}
+              defaultCategory={s.category.slug || "umum"}
+              defaultTitle={s.name}
+              onCreated={() => {
+                void navigate({ to: "/dashboard/jasa-penawaran" });
+              }}
+            />
           </div>
         </section>
 

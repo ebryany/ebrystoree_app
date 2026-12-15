@@ -17,6 +17,11 @@ import { Button } from "@/components/ui/button";
 import { formatRupiah } from "@/lib/format";
 import { cn, safeExternalHref, toSafeUiErrorMessage } from "@/lib/utils";
 import {
+  QrisFrameStatusOverlay,
+  useQrisAutoDetect,
+  useQrisPaidSequence,
+} from "@/components/ebry/qris-payment-transition";
+import {
   checkDigitalpediaPayment,
   checkQrisPayment,
   checkSennpayyPayment,
@@ -129,11 +134,15 @@ async function buildBrandedQrPng(
 export function QrisPayment({
   paymentId,
   onPaid,
+  onPaidTransitionStart,
+  externalPaid = false,
   provider = "sumopod",
   orderNumber,
 }: {
   paymentId: string;
   onPaid: () => void | Promise<void>;
+  onPaidTransitionStart?: () => void;
+  externalPaid?: boolean;
   provider?: QrisProvider;
   orderNumber?: string;
 }) {
@@ -179,7 +188,29 @@ export function QrisPayment({
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAnnouncement = useRef("");
 
+  const {
+    phase: paidPhase,
+    trigger: triggerPaidSequence,
+    reset: resetPaidSequence,
+  } = useQrisPaidSequence({
+    onStart: () => {
+      settled.current = true;
+      setStatus("paid");
+      onPaidTransitionStart?.();
+    },
+    onComplete: async () => {
+      // Tanpa toast sukses redundan: kartu notifikasi `order.paid` dari server dan panel struk lunas sudah tampil.
+      await onPaid();
+    },
+  });
+
   const secondsLeft = useCountdown(qris?.expiredAt ?? null);
+
+  useEffect(() => {
+    if (externalPaid) {
+      triggerPaidSequence();
+    }
+  }, [externalPaid, triggerPaidSequence]);
 
   useEffect(() => {
     return () => {
@@ -201,9 +232,11 @@ export function QrisPayment({
       }
       setStatus("pending");
       setNotice(null);
+      settled.current = false;
+      resetPaidSequence();
       setQris(result.qris);
     },
-    [paymentId, start],
+    [paymentId, resetPaidSequence, start],
   );
 
   useEffect(() => {
@@ -245,9 +278,7 @@ export function QrisPayment({
       if (typeof result.status === "string" && STATUS_TEXT[result.status]) setStatus(result.status);
       if (result.message) setNotice(result.message);
       if (result.status === "paid") {
-        settled.current = true;
-        // Tanpa toast sukses redundan: kartu notifikasi `order.paid` dari server dan panel struk lunas sudah tampil.
-        await onPaid();
+        triggerPaidSequence();
       } else if (result.status === "failed") {
         settled.current = true;
         if (manual) toast.error(result.message ?? "Pembayaran perlu diperiksa tim Ebrystore.");
@@ -259,16 +290,26 @@ export function QrisPayment({
         );
       }
     },
-    [check, onPaid, paymentId],
+    [check, paymentId, triggerPaidSequence],
   );
 
+  useQrisAutoDetect({
+    table: "payments",
+    recordId: paymentId,
+    enabled: Boolean(qris) && paidPhase === "idle" && !settled.current,
+    onCheckNow: () => void verify(false),
+    onDetectedPaid: () => {
+      triggerPaidSequence();
+    },
+  });
+
   useEffect(() => {
-    if (!qris) return;
+    if (!qris || paidPhase !== "idle") return;
     // DigitalPedia memiliki cooldown status 30 detik per deposit_id; SennPayy disarankan 10-30 detik.
     const intervalMs = isDigitalpedia ? 31_000 : isSennpayy ? 12_000 : 8_000;
     const id = setInterval(() => void verify(false), intervalMs);
     return () => clearInterval(id);
-  }, [isDigitalpedia, isSennpayy, qris, verify]);
+  }, [isDigitalpedia, isSennpayy, paidPhase, qris, verify]);
 
   const expired = secondsLeft <= 0;
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
@@ -423,17 +464,28 @@ export function QrisPayment({
         {/* Badan kartu QRIS: adaptif container query agar rapi di kolom sticky maupun mobile */}
         <div className="flex flex-col items-center gap-4 p-4 sm:p-5">
           {/* Bingkai QR putih solid (aman untuk scan kamera pada mode terang & gelap) */}
-          {!expired && displayQrSrc ? (
-            <div className="mx-auto flex w-full max-w-[248px] items-center justify-center rounded-xl border border-border/90 bg-white p-3 shadow-[var(--elev-1)] sm:max-w-[264px]">
-              <img
-                src={displayQrSrc}
-                alt="Kode QRIS pembayaran Ebrystore"
-                className="block aspect-square h-auto w-full object-contain"
-                width={240}
-                height={240}
-                onError={() => {
-                  if (!qrImage) setRemoteQrFailed(true);
-                }}
+          {(!expired || paidPhase !== "idle") && (displayQrSrc || paidPhase !== "idle") ? (
+            <div className="relative overflow-hidden mx-auto flex w-full max-w-[248px] items-center justify-center rounded-xl border border-border/90 bg-white p-3 shadow-[var(--elev-1)] sm:max-w-[264px]">
+              {displayQrSrc ? (
+                <img
+                  src={displayQrSrc}
+                  alt="Kode QRIS pembayaran Ebrystore"
+                  className={cn(
+                    "block aspect-square h-auto w-full object-contain transition-[opacity,transform] duration-200",
+                    paidPhase !== "idle" && "ebry-qris-img-exit",
+                  )}
+                  width={240}
+                  height={240}
+                  onError={() => {
+                    if (!qrImage) setRemoteQrFailed(true);
+                  }}
+                />
+              ) : (
+                <div className="block aspect-square h-auto w-full" aria-hidden="true" />
+              )}
+              <QrisFrameStatusOverlay
+                phase={paidPhase}
+                confirmedSubtitle="Menampilkan struk pesanan..."
               />
             </div>
           ) : !expired && qris && !displayQrSrc ? (

@@ -1,26 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Stack } from "expo-router";
+import { Pressable, Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { router, Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as Font from "expo-font";
 import { useFonts } from "expo-font";
-import {
-  BricolageGrotesque_600SemiBold,
-  BricolageGrotesque_700Bold,
-  BricolageGrotesque_800ExtraBold,
-} from "@expo-google-fonts/bricolage-grotesque";
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from "@expo-google-fonts/plus-jakarta-sans";
-import {
-  JetBrainsMono_500Medium,
-  JetBrainsMono_600SemiBold,
-} from "@expo-google-fonts/jetbrains-mono";
+import { BricolageGrotesque_600SemiBold } from "@expo-google-fonts/bricolage-grotesque/600SemiBold";
+import { BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque/700Bold";
+import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque/800ExtraBold";
+import { PlusJakartaSans_400Regular } from "@expo-google-fonts/plus-jakarta-sans/400Regular";
+import { PlusJakartaSans_500Medium } from "@expo-google-fonts/plus-jakarta-sans/500Medium";
+import { PlusJakartaSans_600SemiBold } from "@expo-google-fonts/plus-jakarta-sans/600SemiBold";
+import { PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans/700Bold";
+import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
+import { JetBrainsMono_600SemiBold } from "@expo-google-fonts/jetbrains-mono/600SemiBold";
 import type {
   NotificationItemDTO,
   StoryFeedResponseDTO,
@@ -43,6 +38,7 @@ import { clearNativeGoogleCredentialState } from "../services/googleAuth";
 import { useSessionStore } from "../store/sessionStore";
 import { QuickCheckoutSheetHost } from "../components/QuickCheckoutSheet";
 import { TopupBottomSheetHost } from "../components/TopupBottomSheet";
+import { LogoutConfirmSheetHost } from "../components/LogoutConfirmSheet";
 import { CheckoutTransitionOverlayHost } from "../components/CheckoutTransitionOverlay";
 import { FeedbackHost } from "../components/FeedbackHost";
 import { TerasMark } from "../components/BrandMarks";
@@ -244,6 +240,7 @@ function RootNavigator({
       </Stack>
       <QuickCheckoutSheetHost />
       <TopupBottomSheetHost />
+      <LogoutConfirmSheetHost />
       <CheckoutTransitionOverlayHost />
       <FeedbackHost />
     </>
@@ -284,17 +281,24 @@ function RootNavigator({
 }
 
 export default function RootLayout() {
+  // Muat 5 bobot inti terlebih dulu agar splash boot selesai lebih cepat (~45% lebih ringan)
   const [fontsLoaded, fontError] = useFonts({
-    BricolageGrotesque_600SemiBold,
     BricolageGrotesque_700Bold,
-    BricolageGrotesque_800ExtraBold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
-    JetBrainsMono_500Medium,
-    JetBrainsMono_600SemiBold,
   });
+
+  // Bobot display/mono sekunder dimuat non-blocking di latar belakang segera setelah mount
+  useEffect(() => {
+    void Font.loadAsync({
+      BricolageGrotesque_600SemiBold,
+      BricolageGrotesque_800ExtraBold,
+      JetBrainsMono_500Medium,
+      JetBrainsMono_600SemiBold,
+    }).catch(() => {});
+  }, []);
 
   const [sessionHydrated, setSessionHydrated] = useState(false);
 
@@ -326,6 +330,91 @@ export default function RootLayout() {
         </ThemeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
+  );
+}
+
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={[styles.bootRoot, { backgroundColor: "#F7F8FA", paddingHorizontal: 24 }]}>
+      <View
+        style={{
+          width: "100%",
+          maxWidth: 360,
+          backgroundColor: "#FFFFFF",
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: "#E5E9F0",
+          padding: 22,
+          alignItems: "center",
+          gap: 10,
+        }}
+      >
+        <View style={[styles.bootTile, { backgroundColor: "#111418", width: 52, height: 52, borderRadius: 16 }]}>
+          <TerasMark size={24} color="#FFFFFF" />
+        </View>
+        <Text
+          style={{
+            fontFamily: FONTS.displayBold,
+            fontSize: 18,
+            color: "#111418",
+            textAlign: "center",
+          }}
+        >
+          Terjadi kendala pada tampilan ini
+        </Text>
+        <Text
+          style={{
+            fontFamily: FONTS.body,
+            fontSize: 13.5,
+            lineHeight: 20,
+            color: "#64748B",
+            textAlign: "center",
+          }}
+        >
+          Halaman mengalami gangguan sementara. Data akun dan saldo Anda tetap aman.
+        </Text>
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 8, width: "100%" }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              void retry();
+            }}
+            style={({ pressed }) => ({
+              flex: 1,
+              minHeight: 44,
+              borderRadius: 12,
+              backgroundColor: "#111418",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: pressed ? 0.84 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 13.5, color: "#FFFFFF" }}>
+              Coba lagi
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              router.replace("/(buyer)/teras" as never);
+            }}
+            style={({ pressed }) => ({
+              flex: 1,
+              minHeight: 44,
+              borderRadius: 12,
+              backgroundColor: "#F2F4F7",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 13.5, color: "#111418" }}>
+              Ke Beranda
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
   );
 }
 

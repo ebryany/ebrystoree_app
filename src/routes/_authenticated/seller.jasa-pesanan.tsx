@@ -10,11 +10,13 @@ import {
   SellerPageHeader,
 } from "@/components/seller/seller-ui";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/ebry/states";
+import { ServiceOfferCard } from "@/components/ebry/service-offer-card";
 import { ServiceOrderCard } from "@/components/seller/service-order-card";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { listMyServiceOrders } from "@/lib/marketplace-service.functions";
+import { listSellerServiceOffers } from "@/lib/service-offers.functions";
 import {
   SERVICE_ORDER_TABS,
   countServiceComplaints,
@@ -42,10 +44,22 @@ function SellerServiceOrders() {
   const [tab, setTab] = useState<ServiceOrderTabKey>("needs_action");
   const [expanded, setExpanded] = useState<string | null>(null);
   const fetchOrders = useServerFn(listMyServiceOrders);
+  const fetchOffers = useServerFn(listSellerServiceOffers);
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ["my-service-orders"],
     queryFn: () => fetchOrders({}),
   });
+  const offersQ = useQuery({
+    queryKey: ["seller-service-offers"],
+    queryFn: () => fetchOffers({}),
+  });
+  const pendingOffers = useMemo(
+    () =>
+      (offersQ.data?.items ?? []).filter((it) =>
+        ["brief_submitted", "offer_sent", "offer_rejected"].includes(it.status),
+      ),
+    [offersQ.data?.items],
+  );
   useRealtimeRefresh({
     channel: "my-service-orders",
     tables: [
@@ -99,6 +113,34 @@ function SellerServiceOrders() {
         <SellerAlertBanner tone="danger" title="Pesanan dalam komplain">
           {complaints} pesanan sedang dikomplain. Pencairan dana dibekukan sampai admin memutuskan.
         </SellerAlertBanner>
+      ) : null}
+
+      {pendingOffers.length > 0 ? (
+        <section aria-label="Pengajuan brief jasa masuk" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-semibold text-foreground">
+                Pengajuan Brief & Penawaran Jasa ({pendingOffers.length})
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Kirim penawaran harga, estimasi hari, revisi, dan skema DP 50% sebelum klien
+                membayar.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {pendingOffers.map((offer) => (
+              <ServiceOfferCard
+                key={offer.id}
+                offer={offer}
+                role="provider"
+                onUpdated={async () => {
+                  await Promise.all([offersQ.refetch(), refetch()]);
+                }}
+              />
+            ))}
+          </div>
+        </section>
       ) : null}
 
       <div className="space-y-2.5">

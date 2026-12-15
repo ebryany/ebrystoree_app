@@ -72,7 +72,14 @@ function isValidChatPath(inquiryId: string, rawPath: string): boolean {
 
 function hasValidAttachmentPaths(inquiryId: string, att?: ChatAttachmentDTO | null): boolean {
   if (!att) return true;
-  if (att.kind === "location" || att.kind === "product" || att.kind === "service") return true;
+  if (
+    att.kind === "location" ||
+    att.kind === "product" ||
+    att.kind === "service" ||
+    att.kind === "service_offer"
+  ) {
+    return true;
+  }
   if (att.kind === "gallery") return att.items.every((it) => isValidChatPath(inquiryId, it.path));
   return isValidChatPath(inquiryId, att.path);
 }
@@ -272,6 +279,114 @@ export function chatRoutes() {
 
     if (msgErr) return fail(c, "CHAT_SEND_FAILED", msgErr, 400, "Pesan gagal dikirim.");
     return ok(c, { inquiryId }, undefined, reused ? 200 : 201);
+  });
+
+  /**
+   * Pencarian tempat/alamat via Nominatim OpenStreetMap (khusus pengguna terautentikasi)
+   * untuk mendukung fitur Share Lokasi bergaya WhatsApp di ruang chat mobile.
+   */
+  app.get("/location/search", rateLimit("chat.location", 25, 60_000), async (c) => {
+    const q = (c.req.query("q") ?? "").trim();
+    if (q.length < 2 || q.length > 120) {
+      return fail(c, "INVALID_QUERY", "Kata kunci lokasi harus 2 hingga 120 karakter.", 400);
+    }
+
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=id&limit=5&accept-language=id&q=${encodeURIComponent(q)}`;
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent": "EbrystoreMobile/1.0 (https://app.ebrystore.my.id)",
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return ok(c, { results: [] });
+
+      const raw = (await res.json()) as Array<{
+        lat?: string;
+        lon?: string;
+        name?: string;
+        display_name?: string;
+      }>;
+      const results = (Array.isArray(raw) ? raw : [])
+        .map((item) => {
+          const lat = Number(item.lat);
+          const lng = Number(item.lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+          if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+          const display = String(item.display_name ?? "").trim();
+          const firstSeg = display.split(",")[0]?.trim() ?? "";
+          const label = (String(item.name ?? "").trim() || firstSeg || "Lokasi").slice(0, 120);
+          const address = (display || `${lat.toFixed(5)}, ${lng.toFixed(5)}`).slice(0, 260);
+          return {
+            lat: Number(lat.toFixed(6)),
+            lng: Number(lng.toFixed(6)),
+            label,
+            address,
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .slice(0, 5);
+
+      return ok(c, { results });
+    } catch {
+      return ok(c, { results: [] });
+    }
+  });
+
+  /**
+   * Reverse geocoding koordinat (lat, lng) ke nama tempat & alamat ringkas Indonesia.
+   */
+  app.get("/location/reverse", rateLimit("chat.location", 25, 60_000), async (c) => {
+    const lat = Number(c.req.query("lat"));
+    const lng = Number(c.req.query("lng"));
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 ||
+      Math.abs(lng) > 180
+    ) {
+      return fail(c, "INVALID_COORDS", "Koordinat lokasi tidak valid.", 400);
+    }
+
+    const fallbackAddress = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=id&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent": "EbrystoreMobile/1.0 (https://app.ebrystore.my.id)",
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        return ok(c, { label: "Lokasi terpilih", address: fallbackAddress });
+      }
+      const data = (await res.json()) as {
+        name?: string;
+        display_name?: string;
+        address?: Record<string, string | undefined>;
+      };
+      const addr = data?.address ?? {};
+      const labelCandidate =
+        String(data?.name ?? "").trim() ||
+        addr.amenity ||
+        addr.building ||
+        addr.road ||
+        addr.neighbourhood ||
+        addr.suburb ||
+        addr.village ||
+        addr.city ||
+        addr.town ||
+        "Lokasi terpilih";
+      const display = String(data?.display_name ?? "").trim();
+      return ok(c, {
+        label: String(labelCandidate).trim().slice(0, 120),
+        address: (display || fallbackAddress).slice(0, 260),
+      });
+    } catch {
+      return ok(c, { label: "Lokasi terpilih", address: fallbackAddress });
+    }
   });
 
   /** Siapkan signed upload URL untuk foto, dokumen, atau Voice Note ke bucket `chat-attachments`. */

@@ -7,11 +7,12 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Briefcase, ShieldCheck } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
 import { RouteError } from "@/components/route-fallback";
 import { Button } from "@/components/ui/button";
+import { ServiceBriefSheet } from "@/components/ebry/service-brief-sheet";
 import { ServiceTile } from "@/components/home/service-tile";
 import { CardsSkeleton, SectionEmpty, SectionError } from "@/components/home/section-states";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/components/home/scroll-choreography";
 import { CatalogFilters } from "@/components/catalog-filters";
 import { listCatalogCategories, listPublicMarketplaceServices } from "@/lib/catalog.functions";
+import { BANTUAN_TUGAS_CATEGORIES } from "@/lib/service-offers.functions";
 
 const PAGE_SIZE = 12;
 type ServiceSort = "latest" | "price_asc" | "price_desc" | "fastest" | "most_revisions";
@@ -109,6 +111,8 @@ function HalamanLayanan() {
   const query = useSuspenseInfiniteQuery(servicesQuery(filters));
   const categories = useSuspenseQuery(categoriesQuery);
   const [sortBy, setSortBy] = useState<ServiceSort>("latest");
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [briefCategory, setBriefCategory] = useState("proposal");
 
   const firstPage = query.data.pages[0];
   const rawItems = useMemo(
@@ -160,28 +164,99 @@ function HalamanLayanan() {
               <div className="min-w-0">
                 <ScrollLineMask>
                   <h1 className="font-display text-3xl font-semibold tracking-[-0.035em] text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-[1.06]">
-                    Jasa dari seller
+                    Layanan Jasa & Bantuan Tugas
                   </h1>
                 </ScrollLineMask>
                 <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Bandingkan harga, durasi pengerjaan, dan jatah revisi. Dana ditahan sampai hasil
-                  Anda terima.
+                  Ajukan brief terlebih dahulu, sepakat harga dulu, lalu bayar DP 50% lewat QRIS
+                  atau Saldo. Dana aman di Escrow hingga hasil akhir kamu terima.
                 </p>
               </div>
-              <Button
-                asChild
-                variant="outline"
-                className="min-h-11 w-fit shrink-0 rounded-control border-border/90 bg-transparent shadow-none hover:bg-surface"
-              >
-                <Link to="/produk" className="gap-1.5">
-                  <span>Cari produk siap pakai</span>
-                  <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setBriefCategory("proposal");
+                    setBriefOpen(true);
+                  }}
+                  className="min-h-11 gap-1.5 rounded-control"
+                >
+                  <Briefcase className="size-4" aria-hidden="true" />
+                  <span>Ajukan Brief Gratis</span>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="min-h-11 w-fit shrink-0 rounded-control border-border/90 bg-transparent shadow-none hover:bg-surface"
+                >
+                  <Link to="/produk" className="gap-1.5">
+                    <span>Cari produk digital</span>
+                    <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
             </div>
+
+            {/* Bagian Bantuan Tugas & Proyek Resmi Ebrystore (Deal Dulu + DP 50%) */}
+            <section
+              aria-label="Bantuan Tugas dan Proyek Resmi Ebrystore"
+              className="mt-6 rounded-2xl border border-border/90 bg-surface/55 p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                    Bantuan Tugas & Proyek Resmi · Deal Dulu, Bisa DP 50%
+                  </p>
+                  <h2 className="mt-0.5 font-display text-lg font-semibold text-foreground sm:text-xl">
+                    Proposal, Makalah, Website, Android & Pembuatan Aplikasi
+                  </h2>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+                  <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
+                  Konsultasi Rp0 · DP 50% + Pelunasan 50%
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                {BANTUAN_TUGAS_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.slug}
+                    type="button"
+                    onClick={() => {
+                      setBriefCategory(cat.slug);
+                      setBriefOpen(true);
+                    }}
+                    className="group flex flex-col justify-between rounded-xl border border-border/80 bg-card p-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div>
+                      <p className="font-display text-sm font-semibold text-foreground">
+                        {cat.label}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        {cat.summary}
+                      </p>
+                    </div>
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                      Ajukan brief
+                      <ArrowUpRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
 
             <ScrollHairline className="mt-7" />
           </ScrollRevealSection>
+
+          <ServiceBriefSheet
+            open={briefOpen}
+            onOpenChange={setBriefOpen}
+            providerType="platform"
+            defaultCategory={briefCategory}
+            onCreated={() => {
+              void navigate({ to: "/dashboard/jasa-penawaran" });
+            }}
+          />
 
           <div className="border-b border-border/80 py-5">
             <CatalogFilters

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -45,6 +45,11 @@ import {
 import { apiRequest } from "../services/api";
 import { supabase } from "../services/supabase";
 import { playAppSound } from "../services/sounds";
+import {
+  QrisFrameStatusOverlay,
+  useForegroundResumeCheck,
+  useMobileQrisPaidSequence,
+} from "./QrisFrameOverlay";
 import { hapticTick } from "../services/haptics";
 import { SocialBottomSheet } from "./SocialBottomSheet";
 import { useTheme } from "../theme/ThemeProvider";
@@ -245,25 +250,66 @@ export function TopupBottomSheetBody({
     return () => clearInterval(t);
   }, [checkCooldown]);
 
-  function triggerPaidCelebration(amount: number, topupNumber: string) {
-    setPaidCelebration({ phase: "verifying", amount, topupNumber });
-    setTimeout(() => {
-      playAppSound("success");
-      checkScale.setValue(0.4);
-      setPaidCelebration({ phase: "done", amount, topupNumber });
-      Animated.spring(checkScale, {
-        toValue: 1,
-        friction: 5,
-        tension: 170,
-        useNativeDriver: true,
-      }).start();
-      completeActionPill(null, `Saldo +${formatIDR(amount)} berhasil masuk`, { silent: true });
-    }, 480);
-  }
+  const celebratedTopupIdRef = useRef<string | null>(null);
+  const pendingPaidMetaRef = useRef<{ amount: number; topupNumber: string } | null>(null);
+  const silentTopupPollBusyRef = useRef(false);
+
+  const {
+    phase: qrisPaidPhase,
+    trigger: triggerQrisInFramePaid,
+    reset: resetQrisInFramePaid,
+  } = useMobileQrisPaidSequence({
+    onComplete: () => {
+      const meta = pendingPaidMetaRef.current;
+      resetQrisInFramePaid();
+      if (meta) {
+        checkScale.setValue(1);
+        setPaidCelebration({ phase: "done", amount: meta.amount, topupNumber: meta.topupNumber });
+        completeActionPill(null, `Saldo +${formatIDR(meta.amount)} berhasil masuk`, {
+          silent: true,
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
+      void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
+      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+    },
+  });
+
+  const triggerPaidCelebration = useCallback(
+    (amount: number, topupNumber: string, topupIdKey?: string | null, inQrFrame = false) => {
+      const guardKey = topupIdKey || `${topupNumber}:${amount}`;
+      if (celebratedTopupIdRef.current === guardKey) return;
+      celebratedTopupIdRef.current = guardKey;
+      pendingPaidMetaRef.current = { amount, topupNumber };
+
+      if (inQrFrame) {
+        triggerQrisInFramePaid();
+        return;
+      }
+
+      setPaidCelebration({ phase: "verifying", amount, topupNumber });
+      setTimeout(() => {
+        playAppSound("success");
+        checkScale.setValue(0.4);
+        setPaidCelebration({ phase: "done", amount, topupNumber });
+        Animated.spring(checkScale, {
+          toValue: 1,
+          friction: 5,
+          tension: 170,
+          useNativeDriver: true,
+        }).start();
+        completeActionPill(null, `Saldo +${formatIDR(amount)} berhasil masuk`, { silent: true });
+      }, 480);
+    },
+    [checkScale, triggerQrisInFramePaid],
+  );
 
   const pendingId = pending?.id ?? null;
   const pendingAmountSnap = pending?.amount ?? 0;
   const pendingNumberSnap = pending?.topupNumber ?? "";
+  const pendingHasQris = Boolean(pending?.qris && (pending.qris.qrImageUrl || pending.qris.payUrl));
+  const pendingProvider = pending?.provider ?? "digitalpedia";
+
   useEffect(() => {
     if (!pendingId) return;
     const ch = supabase
@@ -274,19 +320,78 @@ export function TopupBottomSheetBody({
         (payload) => {
           const nextStatus = String((payload.new as { status?: string } | null)?.status ?? "");
           if (nextStatus === "paid") {
-            triggerPaidCelebration(pendingAmountSnap, pendingNumberSnap);
+            triggerPaidCelebration(pendingAmountSnap, pendingNumberSnap, pendingId, pendingHasQris);
+            if (!pendingHasQris) {
+              void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
+              void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
+              void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+            }
+          } else {
+            void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
+            void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
+            void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
           }
-          void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
-          void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
-          void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
         },
       )
       .subscribe();
     return () => {
       void supabase.removeChannel(ch);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingId, pendingAmountSnap, pendingNumberSnap, queryClient]);
+  }, [pendingId, pendingAmountSnap, pendingNumberSnap, pendingHasQris, queryClient, triggerPaidCelebration]);
+
+  // Background polling + cek saat kembali dari e-wallet (memperbaiki top-up DigitalPedia yang tanpa webhook!)
+  const runSilentTopupCheck = useCallback(() => {
+    if (
+      silentTopupPollBusyRef.current ||
+      !pendingId ||
+      !pendingHasQris ||
+      qrisPaidPhase !== "idle" ||
+      Boolean(paidCelebration)
+    ) {
+      return;
+    }
+    silentTopupPollBusyRef.current = true;
+    void apiRequest<{ status: string; cooldownSecondsLeft: number }>(
+      `/v1/payments/topup/${pendingId}/check`,
+      { method: "POST" },
+    )
+      .then((res) => {
+        if (res.data.status === "paid") {
+          triggerPaidCelebration(pendingAmountSnap, pendingNumberSnap, pendingId, true);
+        } else if (res.data.status === "expired") {
+          void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
+        }
+      })
+      .catch(() => {
+        // Silent background check
+      })
+      .finally(() => {
+        silentTopupPollBusyRef.current = false;
+      });
+  }, [
+    pendingId,
+    pendingHasQris,
+    qrisPaidPhase,
+    paidCelebration,
+    pendingAmountSnap,
+    pendingNumberSnap,
+    triggerPaidCelebration,
+    queryClient,
+  ]);
+
+  useForegroundResumeCheck(
+    Boolean(pendingId && pendingHasQris && qrisPaidPhase === "idle" && !paidCelebration),
+    runSilentTopupCheck,
+  );
+
+  useEffect(() => {
+    if (!pendingId || !pendingHasQris || qrisPaidPhase !== "idle" || paidCelebration) {
+      return;
+    }
+    const intervalMs = pendingProvider === "sennpayy" ? 12_000 : 32_000;
+    const t = setInterval(runSilentTopupCheck, intervalMs);
+    return () => clearInterval(t);
+  }, [pendingId, pendingHasQris, pendingProvider, qrisPaidPhase, paidCelebration, runSilentTopupCheck]);
 
   const parsedAmount = useMemo(() => {
     const digits = amountInput.replace(/[^0-9]/g, "");
@@ -356,11 +461,13 @@ export function TopupBottomSheetBody({
         setCheckCooldown(res.cooldownSecondsLeft);
       }
       if (res.status === "paid") {
-        completeActionPill(pillId, "Pembayaran terverifikasi");
-        triggerPaidCelebration(target.amount, target.topupNumber);
-        void queryClient.invalidateQueries({ queryKey: ["pending-topup"] });
-        void queryClient.invalidateQueries({ queryKey: ["buyer-wallet"] });
-        void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+        completeActionPill(pillId, "Pembayaran terverifikasi", { silent: true });
+        triggerPaidCelebration(
+          target.amount,
+          target.topupNumber,
+          target.id,
+          Boolean(target.qris && (target.qris.qrImageUrl || target.qris.payUrl)),
+        );
       } else if (res.status === "expired") {
         failActionPill(pillId, "Tagihan QRIS kedaluwarsa");
         void pendingQ.refetch();
@@ -453,7 +560,8 @@ export function TopupBottomSheetBody({
 
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      quality: 0.85,
+      quality: 0.78,
+      exif: false,
       allowsMultipleSelection: false,
     });
     if (res.canceled || !res.assets[0]) return;
@@ -704,9 +812,21 @@ export function TopupBottomSheetBody({
 
             {pending.qris && (qrImageUrl || pending.qris.payUrl) ? (
               <View style={styles.qrBlock}>
-                {qrImageUrl ? (
+                {qrImageUrl || qrisPaidPhase !== "idle" ? (
                   <View style={styles.qrFrame}>
-                    <Image source={{ uri: qrImageUrl }} style={styles.qrImage} contentFit="contain" />
+                    {qrImageUrl ? (
+                      <Image
+                        source={{ uri: qrImageUrl }}
+                        style={[styles.qrImage, qrisPaidPhase !== "idle" && { opacity: 0 }]}
+                        contentFit="contain"
+                        cachePolicy="memory"
+                      />
+                    ) : null}
+                    <QrisFrameStatusOverlay
+                      phase={qrisPaidPhase}
+                      confirmedTitle="Top-up Diterima"
+                      confirmedSubtitle="Saldo berhasil masuk"
+                    />
                   </View>
                 ) : null}
 
@@ -921,7 +1041,7 @@ export function TopupBottomSheetBody({
                       ]}
                     >
                       {pickedProof ? (
-                        <Image source={{ uri: pickedProof.uri }} style={styles.proofPreview} contentFit="cover" />
+                        <Image source={{ uri: pickedProof.uri }} style={styles.proofPreview} contentFit="cover" cachePolicy="memory" />
                       ) : (
                         <ImagePlus size={20} color={colors.mutedForeground} />
                       )}
@@ -1653,6 +1773,8 @@ const styles = StyleSheet.create({
     borderColor: "rgba(0,0,0,0.08)",
     alignItems: "center",
     justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
   },
   qrImage: {
     width: "100%",

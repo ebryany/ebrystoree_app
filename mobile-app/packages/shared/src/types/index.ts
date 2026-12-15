@@ -125,6 +125,8 @@ export interface OrderSummaryDTO {
   paymentStatus: string | null;
   totalAmount: number;
   title: string;
+  storeName?: string | null;
+  isPpob?: boolean;
   createdAt: string;
 }
 
@@ -669,4 +671,37 @@ export interface CreatePpobOrderResponseDTO {
   resellerApplied: boolean;
   ppobState?: BuyerPpobJobDTO["state"] | null;
   providerSn?: string | null;
+}
+
+export interface PpobHistoryOrderItemDTO {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: string;
+  total: number;
+  paidAt: string | null;
+  createdAt: string;
+  displayName: string;
+  brand: string;
+  category: string;
+  customerNo: string;
+  customerLabel: string | null;
+  jobState: BuyerPpobJobDTO["state"] | null;
+  providerSn: string | null;
+  providerMessage: string | null;
+  refId: string | null;
+}
+
+export interface PpobHistoryTopupItemDTO {
+  id: string;
+  direction: string;
+  amount: number;
+  sourceType: string;
+  reference: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface PpobHistoryResponseDTO {
+  orders: PpobHistoryOrderItemDTO[];
+  topups: PpobHistoryTopupItemDTO[];
 }

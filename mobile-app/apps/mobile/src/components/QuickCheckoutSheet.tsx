@@ -13,10 +13,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { create } from "zustand";
 import {
-  ArrowRight,
   Briefcase,
   Check,
-  Lock,
   MessageSquareText,
   Minus,
   Package,
@@ -24,7 +22,6 @@ import {
   QrCode,
   ShieldCheck,
   ShoppingCart,
-  Store,
   Wallet,
   X,
 } from "lucide-react-native";
@@ -452,16 +449,18 @@ function QuickCheckoutBody({
       const code = (err as { code?: string } | null)?.code;
       const msg = toSafeUiErrorMessage(err);
       if (code === "USER_ORDER_PENDING" || msg.includes("pesanan belum dibayar")) {
-        appAlert("Pesanan Sebelumnya Masih Aktif", msg, [
-          { text: "Tutup", style: "cancel" },
-          {
-            text: "Lihat Pesanan",
-            onPress: () => {
-              onClose();
-              router.push("/(buyer)/orders");
+        onClose();
+        setTimeout(() => {
+          appAlert("Pesanan Sebelumnya Masih Aktif", msg, [
+            { text: "Tutup", style: "cancel" },
+            {
+              text: "Lihat Pesanan",
+              onPress: () => {
+                router.push("/(buyer)/orders");
+              },
             },
-          },
-        ]);
+          ]);
+        }, 220);
       }
     },
   });
@@ -498,9 +497,10 @@ function QuickCheckoutBody({
     (isProduct ? productQ.data?.storeName : serviceQ.data?.storeName) ??
     target.storeName ??
     "Ebrystore";
-  const surfaceBg = isDark ? "#181A20" : "#F6F7F9";
-  const recessedBg = isDark ? "#13151A" : "#F8F9FB";
-  const iconOrbBg = isDark ? "rgba(255,255,255,0.08)" : "#ECEEF2";
+  const surfaceBg = isDark ? "#171A21" : "#F5F7FA";
+  const recessedBg = isDark ? "#13161C" : "#F8F9FB";
+  const accentTeal = isDark ? "#2DD4BF" : "#0E7C71";
+  const accentTealSoft = isDark ? "rgba(45, 212, 191, 0.14)" : "rgba(14, 124, 113, 0.09)";
 
   const payAmountDisplay = creditCoversAll ? estimatedTotal : estimatedRemaining;
   const ctaPrimaryLabel = isOwnProduct
@@ -515,22 +515,19 @@ function QuickCheckoutBody({
           ? "Masuk & Bayar"
           : creditCoversAll
             ? "Bayar Sekarang"
-            : "Lanjut QRIS";
+            : "Lanjut ke QRIS";
 
   return (
     <View style={styles.bodyWrap}>
-      {/* Bespoke Editorial Checkout Header */}
+      {/* Header Bersih Editorial (tanpa kapsul gembok dekoratif) */}
       <View style={[styles.customHeader, { borderBottomColor: colors.border }]}>
         <View style={styles.headerLeft}>
           <Text style={[styles.headerTitle, { color: colors.foreground }]}>
             {isProduct ? "Checkout" : "Pesan Jasa"}
           </Text>
-          <View style={[styles.secureChip, { backgroundColor: surfaceBg }]}>
-            <Lock size={10.5} color={colors.mutedForeground} strokeWidth={2.4} />
-            <Text style={[styles.secureChipText, { color: colors.mutedForeground }]}>
-              {isProduct ? "Instan" : "Escrow"}
-            </Text>
-          </View>
+          <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]} numberOfLines={1}>
+            {storeName} · {!isProduct ? "Dilindungi Rekber" : isSupplier ? "Proses otomatis" : "Akses instan"}
+          </Text>
         </View>
 
         <Pressable
@@ -547,7 +544,7 @@ function QuickCheckoutBody({
             pressed && styles.pressed,
           ]}
         >
-          <X size={17} color={colors.foreground} strokeWidth={2.3} />
+          <X size={17} color={colors.foreground} strokeWidth={2.2} />
         </Pressable>
       </View>
 
@@ -557,12 +554,17 @@ function QuickCheckoutBody({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Unboxed Hero Produk + Inline Compact Stepper */}
-        <View style={styles.heroRow}>
+        {/* 1. Kartu Ringkas Produk / Jasa */}
+        <View
+          style={[
+            styles.heroCard,
+            { backgroundColor: recessedBg, borderColor: colors.border },
+          ]}
+        >
           <View
             style={[
               styles.thumbBox,
-              { backgroundColor: surfaceBg, borderColor: colors.border },
+              { backgroundColor: colors.terasCanvas, borderColor: colors.border },
             ]}
           >
             {thumbUrl ? (
@@ -580,17 +582,6 @@ function QuickCheckoutBody({
           </View>
 
           <View style={styles.heroMeta}>
-            <View style={styles.storeLockup}>
-              <Store size={11.5} color={colors.mutedForeground} />
-              <Text style={[styles.storeText, { color: colors.mutedForeground }]} numberOfLines={1}>
-                {storeName}
-              </Text>
-              <Text style={[styles.storeDot, { color: colors.mutedForeground }]}>·</Text>
-              <Text style={[styles.storeSub, { color: colors.mutedForeground }]} numberOfLines={1}>
-                {!isProduct ? "Rekber aktif" : isSupplier ? "Otomatis" : "Akses instan"}
-              </Text>
-            </View>
-
             <Text style={[styles.itemName, { color: colors.foreground }]} numberOfLines={2}>
               {target.name}
             </Text>
@@ -613,17 +604,17 @@ function QuickCheckoutBody({
                 ) : null}
               </View>
 
-              {/* Inline Pill Stepper untuk Produk */}
               {isProduct ? (
                 <View
                   style={[
                     styles.stepperPill,
-                    { backgroundColor: surfaceBg, borderColor: colors.border },
+                    { backgroundColor: colors.terasCanvas, borderColor: colors.border },
                   ]}
                 >
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Kurangi jumlah"
+                    hitSlop={8}
                     disabled={quantity <= 1}
                     onPress={() => {
                       hapticTick();
@@ -631,7 +622,7 @@ function QuickCheckoutBody({
                     }}
                     style={[styles.stepHit, { opacity: quantity <= 1 ? 0.35 : 1 }]}
                   >
-                    <Minus size={13} color={colors.foreground} strokeWidth={2.4} />
+                    <Minus size={13.5} color={colors.foreground} strokeWidth={2.4} />
                   </Pressable>
                   <Text style={[styles.qtyValue, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
                     {quantity}
@@ -639,6 +630,7 @@ function QuickCheckoutBody({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Tambah jumlah"
+                    hitSlop={8}
                     disabled={quantity >= maxQty}
                     onPress={() => {
                       hapticTick();
@@ -652,7 +644,7 @@ function QuickCheckoutBody({
                     }}
                     style={[styles.stepHit, { opacity: quantity >= maxQty ? 0.35 : 1 }]}
                   >
-                    <Plus size={13} color={colors.foreground} strokeWidth={2.4} />
+                    <Plus size={13.5} color={colors.foreground} strokeWidth={2.4} />
                   </Pressable>
                 </View>
               ) : null}
@@ -660,10 +652,10 @@ function QuickCheckoutBody({
           </View>
         </View>
 
-        {/* 2. Pilihan Variasi Monokrom */}
+        {/* 2. Pilihan Variasi */}
         {isProduct && variants.length > 0 ? (
           <View style={styles.sectionBlock}>
-            <Text style={[styles.kicker, { color: colors.mutedForeground }]}>VARIASI</Text>
+            <Text style={[styles.sectionHeading, { color: colors.foreground }]}>Pilih variasi</Text>
             <View style={styles.variantGrid}>
               {variants.map((v) => {
                 const active = v.id === activeVariant?.id;
@@ -681,7 +673,7 @@ function QuickCheckoutBody({
                     style={({ pressed }) => [
                       styles.variantChip,
                       {
-                        backgroundColor: active ? colors.primary : surfaceBg,
+                        backgroundColor: active ? colors.primary : recessedBg,
                         borderColor: active ? colors.primary : colors.border,
                       },
                       pressed && styles.pressed,
@@ -708,7 +700,7 @@ function QuickCheckoutBody({
                           fontFamily: FONTS.bodyMedium,
                           fontSize: 11.5,
                           color: active ? colors.primaryForeground : colors.mutedForeground,
-                          opacity: active ? 0.82 : 1,
+                          opacity: active ? 0.84 : 1,
                         },
                       ]}
                     >
@@ -721,11 +713,13 @@ function QuickCheckoutBody({
           </View>
         ) : null}
 
-        {/* 3. Pemilih Metode Pembayaran (Apple Pay / Stripe Radio Group) */}
+        {/* 3. Pemilih Metode Pembayaran 2-Kolom Modern (Kartu Pilihan Sejajar) */}
         {userId ? (
           <View style={styles.sectionBlock}>
-            <View style={styles.kickerRow}>
-              <Text style={[styles.kicker, { color: colors.mutedForeground }]}>PEMBAYARAN</Text>
+            <View style={styles.sectionHeadRow}>
+              <Text style={[styles.sectionHeading, { color: colors.foreground }]}>
+                Metode bayar
+              </Text>
               {balance < estimatedTotal ? (
                 <Pressable
                   accessibilityRole="button"
@@ -733,23 +727,22 @@ function QuickCheckoutBody({
                   onPress={() => {
                     hapticTick();
                     onClose();
-                    openTopupSheet();
+                    setTimeout(() => openTopupSheet(), 200);
                   }}
-                  hitSlop={6}
-                  style={({ pressed }) => [styles.topupTextBtn, pressed && styles.pressed]}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.topupPillBtn,
+                    { backgroundColor: accentTealSoft },
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  <Text style={[styles.topupTextLbl, { color: colors.foreground }]}>+ Isi Saldo</Text>
+                  <Text style={[styles.topupPillText, { color: accentTeal }]}>+ Isi Saldo</Text>
                 </Pressable>
               ) : null}
             </View>
 
-            <View
-              style={[
-                styles.methodGroup,
-                { backgroundColor: recessedBg, borderColor: colors.border },
-              ]}
-            >
-              {/* Opsi 1: Saldo Ebrystore (Penuh / Parsial) */}
+            <View style={styles.methodGrid}>
+              {/* Kartu 1: Saldo Ebrystore */}
               <Pressable
                 accessibilityRole="radio"
                 accessibilityState={{ selected: creditWillApply, disabled: !canUseCreditHere }}
@@ -766,60 +759,64 @@ function QuickCheckoutBody({
                   setUseCredit(true);
                 }}
                 style={({ pressed }) => [
-                  styles.methodRow,
-                  !canUseCreditHere && { opacity: 0.56 },
-                  pressed && canUseCreditHere && { opacity: 0.8 },
+                  styles.methodCard,
+                  {
+                    backgroundColor: creditWillApply
+                      ? isDark
+                        ? "rgba(45, 212, 191, 0.10)"
+                        : "rgba(14, 124, 113, 0.06)"
+                      : recessedBg,
+                    borderColor: creditWillApply ? accentTeal : colors.border,
+                    borderWidth: creditWillApply ? 1.5 : StyleSheet.hairlineWidth,
+                    opacity: !canUseCreditHere ? 0.56 : pressed ? 0.84 : 1,
+                  },
                 ]}
               >
-                <View
-                  style={[
-                    styles.methodIconCircle,
-                    {
-                      backgroundColor: creditWillApply ? colors.primary : iconOrbBg,
-                    },
-                  ]}
-                >
-                  <Wallet
-                    size={16.5}
-                    color={creditWillApply ? colors.primaryForeground : colors.foreground}
-                    strokeWidth={2.1}
-                  />
-                </View>
-
-                <View style={styles.methodCopy}>
-                  <Text style={[styles.methodTitle, { color: colors.foreground }]}>
-                    Saldo Ebrystore
-                  </Text>
-                  <Text
-                    style={[styles.methodSub, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
-                    numberOfLines={1}
+                <View style={styles.methodCardTop}>
+                  <View
+                    style={[
+                      styles.methodIconBox,
+                      {
+                        backgroundColor: creditWillApply ? accentTeal : colors.terasCanvas,
+                        borderColor: creditWillApply ? accentTeal : colors.border,
+                      },
+                    ]}
                   >
-                    Tersedia {formatIDR(balance)}
-                    {canUseCreditHere
-                      ? balance >= estimatedTotal
-                        ? " · Lunas otomatis"
-                        : ` · Potong ${formatIDR(maxUsableCredit)} + QRIS`
-                      : balance <= 0
-                        ? " · Isi saldo untuk bayar instan"
-                        : ` · Sisa QRIS min. ${formatIDR(minQrisRemainder)}`}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.radioOuter,
-                    { borderColor: creditWillApply ? colors.foreground : colors.borderStrong },
-                  ]}
-                >
+                    <Wallet
+                      size={15.5}
+                      color={creditWillApply ? "#FFFFFF" : colors.foreground}
+                      strokeWidth={2.1}
+                    />
+                  </View>
                   {creditWillApply ? (
-                    <View style={[styles.radioInner, { backgroundColor: colors.foreground }]} />
+                    <View style={[styles.selectedCheck, { backgroundColor: accentTeal }]}>
+                      <Check size={11} color="#FFFFFF" strokeWidth={3} />
+                    </View>
                   ) : null}
                 </View>
+
+                <Text style={[styles.methodCardTitle, { color: colors.foreground }]} numberOfLines={1}>
+                  Saldo Ebrystore
+                </Text>
+                <Text
+                  style={[styles.methodCardBal, TYPOGRAPHY.tabular, { color: accentTeal }]}
+                  numberOfLines={1}
+                >
+                  {formatIDR(balance)}
+                </Text>
+                <Text
+                  style={[styles.methodCardSub, { color: colors.mutedForeground }]}
+                  numberOfLines={1}
+                >
+                  {canUseCreditHere
+                    ? balance >= estimatedTotal
+                      ? "Lunas otomatis"
+                      : `Potong + QRIS`
+                    : "Saldo belum cukup"}
+                </Text>
               </Pressable>
 
-              <View style={[styles.methodHairline, { backgroundColor: colors.border }]} />
-
-              {/* Opsi 2: QRIS & Transfer */}
+              {/* Kartu 2: QRIS & Transfer */}
               <Pressable
                 accessibilityRole="radio"
                 accessibilityState={{ selected: !creditWillApply }}
@@ -827,42 +824,58 @@ function QuickCheckoutBody({
                   hapticTick();
                   setUseCredit(false);
                 }}
-                style={({ pressed }) => [styles.methodRow, pressed && { opacity: 0.8 }]}
+                style={({ pressed }) => [
+                  styles.methodCard,
+                  {
+                    backgroundColor: !creditWillApply
+                      ? isDark
+                        ? "rgba(255,255,255,0.06)"
+                        : "#FFFFFF"
+                      : recessedBg,
+                    borderColor: !creditWillApply ? colors.foreground : colors.border,
+                    borderWidth: !creditWillApply ? 1.5 : StyleSheet.hairlineWidth,
+                    opacity: pressed ? 0.84 : 1,
+                  },
+                ]}
               >
-                <View
-                  style={[
-                    styles.methodIconCircle,
-                    {
-                      backgroundColor: !creditWillApply ? colors.primary : iconOrbBg,
-                    },
-                  ]}
-                >
-                  <QrCode
-                    size={16.5}
-                    color={!creditWillApply ? colors.primaryForeground : colors.foreground}
-                    strokeWidth={2.1}
-                  />
-                </View>
-
-                <View style={styles.methodCopy}>
-                  <Text style={[styles.methodTitle, { color: colors.foreground }]}>
-                    QRIS &amp; Transfer
-                  </Text>
-                  <Text style={[styles.methodSub, { color: colors.mutedForeground }]} numberOfLines={1}>
-                    Semua e-wallet &amp; mobile banking · Verifikasi otomatis
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.radioOuter,
-                    { borderColor: !creditWillApply ? colors.foreground : colors.borderStrong },
-                  ]}
-                >
+                <View style={styles.methodCardTop}>
+                  <View
+                    style={[
+                      styles.methodIconBox,
+                      {
+                        backgroundColor: !creditWillApply ? colors.primary : colors.terasCanvas,
+                        borderColor: !creditWillApply ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <QrCode
+                      size={15.5}
+                      color={!creditWillApply ? colors.primaryForeground : colors.foreground}
+                      strokeWidth={2.1}
+                    />
+                  </View>
                   {!creditWillApply ? (
-                    <View style={[styles.radioInner, { backgroundColor: colors.foreground }]} />
+                    <View style={[styles.selectedCheck, { backgroundColor: colors.primary }]}>
+                      <Check size={11} color={colors.primaryForeground} strokeWidth={3} />
+                    </View>
                   ) : null}
                 </View>
+
+                <Text style={[styles.methodCardTitle, { color: colors.foreground }]} numberOfLines={1}>
+                  QRIS &amp; Transfer
+                </Text>
+                <Text
+                  style={[styles.methodCardBal, { color: colors.foreground }]}
+                  numberOfLines={1}
+                >
+                  Verifikasi otomatis
+                </Text>
+                <Text
+                  style={[styles.methodCardSub, { color: colors.mutedForeground }]}
+                  numberOfLines={1}
+                >
+                  Semua e-wallet &amp; bank
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -872,8 +885,8 @@ function QuickCheckoutBody({
         {isProduct ? (
           noteOpen || buyerNote.length > 0 ? (
             <View style={styles.sectionBlock}>
-              <Text style={[styles.kicker, { color: colors.mutedForeground }]}>
-                CATATAN PENJUAL (OPSIONAL)
+              <Text style={[styles.sectionHeading, { color: colors.foreground }]}>
+                Catatan untuk penjual
               </Text>
               <TextInput
                 value={buyerNote}
@@ -901,7 +914,7 @@ function QuickCheckoutBody({
               }}
               style={({ pressed }) => [
                 styles.noteTrigger,
-                { borderColor: colors.border },
+                { backgroundColor: recessedBg, borderColor: colors.border },
                 pressed && styles.pressed,
               ]}
             >
@@ -916,10 +929,10 @@ function QuickCheckoutBody({
             <View
               style={[
                 styles.escrowStrip,
-                { backgroundColor: recessedBg, borderColor: colors.border },
+                { backgroundColor: accentTealSoft, borderColor: isDark ? "rgba(45,212,191,0.22)" : "rgba(14,124,113,0.18)" },
               ]}
             >
-              <ShieldCheck size={15.5} color={colors.foreground} />
+              <ShieldCheck size={16} color={accentTeal} />
               <Text style={[styles.escrowText, { color: colors.foreground }]}>
                 Estimasi {serviceQ.data?.durationDays ?? target.durationDays ?? 3} hari ·{" "}
                 {serviceQ.data?.revisionLimit ?? target.revisionLimit ?? 1}x revisi · Dana ditahan
@@ -927,8 +940,8 @@ function QuickCheckoutBody({
               </Text>
             </View>
 
-            <Text style={[styles.kicker, { color: colors.mutedForeground, marginTop: 4 }]}>
-              BRIEF PENGERJAAN
+            <Text style={[styles.sectionHeading, { color: colors.foreground, marginTop: 4 }]}>
+              Brief pengerjaan
             </Text>
             <TextInput
               value={requirements}
@@ -975,13 +988,8 @@ function QuickCheckoutBody({
           </View>
         )}
 
-        {/* 5. Ringkasan Struk Bersih */}
-        <View
-          style={[
-            styles.receiptBox,
-            { backgroundColor: recessedBg, borderColor: colors.border },
-          ]}
-        >
+        {/* 5. Rincian Harga Minimalis (terbuka & bersih tanpa kotak bertumpuk) */}
+        <View style={[styles.summaryList, { borderTopColor: colors.border }]}>
           <View style={styles.sumRow}>
             <Text style={[styles.sumKey, { color: colors.mutedForeground }]}>
               {isProduct ? `Subtotal (${quantity} unit)` : "Harga jasa"}
@@ -993,8 +1001,8 @@ function QuickCheckoutBody({
 
           {creditWillApply && estimatedCreditUsed > 0 ? (
             <View style={styles.sumRow}>
-              <Text style={[styles.sumKey, { color: colors.successText }]}>Potongan Saldo</Text>
-              <Text style={[styles.sumVal, TYPOGRAPHY.tabular, { color: colors.successText }]}>
+              <Text style={[styles.sumKey, { color: accentTeal }]}>Potongan Saldo Ebrystore</Text>
+              <Text style={[styles.sumVal, TYPOGRAPHY.tabular, { color: accentTeal }]}>
                 -{formatIDR(estimatedCreditUsed)}
               </Text>
             </View>
@@ -1004,94 +1012,77 @@ function QuickCheckoutBody({
             <Text style={[styles.sumKey, { color: colors.mutedForeground }]}>Biaya layanan</Text>
             <Text style={[styles.sumKey, { color: colors.mutedForeground }]}>Dihitung server</Text>
           </View>
-
-          <View style={[styles.dashedDivider, { borderTopColor: colors.borderStrong }]} />
-
-          <View style={styles.sumRow}>
-            <Text style={[styles.sumTotalKey, { color: colors.foreground }]}>
-              {creditCoversAll ? "Total via Saldo" : "Total bayar"}
-            </Text>
-            <Text style={[styles.sumTotalVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-              {formatIDR(payAmountDisplay)}
-            </Text>
-          </View>
         </View>
       </ScrollView>
 
-      {/* Sticky Frosted Glass Checkout Dock */}
+      {/* Sticky Frosted Checkout Bar: Total Bayar selalu terlihat sejajar tombol utama */}
       <View style={[styles.footer, footerGlass, { borderTopColor: colors.border }]}>
-        <View style={styles.actionRow}>
-          {isProduct ? (
+        <View style={styles.footerBarRow}>
+          <View style={styles.footerTotalCol}>
+            <Text style={[styles.footerTotalLabel, { color: colors.mutedForeground }]}>
+              {creditCoversAll ? "Total via Saldo" : "Total bayar"}
+            </Text>
+            <Text
+              style={[styles.footerTotalVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}
+              numberOfLines={1}
+            >
+              {formatIDR(payAmountDisplay)}
+            </Text>
+          </View>
+
+          <View style={styles.footerCtaGroup}>
+            {isProduct ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tambah ke keranjang"
+                disabled={cannotCheckout}
+                onPress={handleAddToCart}
+                style={({ pressed }) => [
+                  styles.cartBtn,
+                  {
+                    backgroundColor: surfaceBg,
+                    borderColor: colors.border,
+                    opacity: cannotCheckout ? 0.42 : pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <ShoppingCart size={18} color={colors.foreground} strokeWidth={2.1} />
+              </Pressable>
+            ) : null}
+
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Tambah ke keranjang"
-              disabled={cannotCheckout}
-              onPress={handleAddToCart}
+              accessibilityState={{
+                disabled: cannotCheckout || checkoutMut.isPending,
+                busy: checkoutMut.isPending,
+              }}
+              disabled={cannotCheckout || checkoutMut.isPending}
+              onPress={() => {
+                unlockWebAudio();
+                hapticLight();
+                checkoutMut.mutate();
+              }}
               style={({ pressed }) => [
-                styles.cartBtn,
+                styles.primaryBtn,
                 {
-                  backgroundColor: surfaceBg,
-                  borderColor: colors.border,
-                  opacity: cannotCheckout ? 0.42 : pressed ? 0.78 : 1,
+                  backgroundColor: colors.primary,
+                  opacity: cannotCheckout || checkoutMut.isPending ? 0.45 : pressed ? 0.88 : 1,
+                  transform: [{ scale: pressed && !cannotCheckout ? 0.985 : 1 }],
                 },
               ]}
             >
-              <ShoppingCart size={18.5} color={colors.foreground} strokeWidth={2.1} />
-            </Pressable>
-          ) : null}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{
-              disabled: cannotCheckout || checkoutMut.isPending,
-              busy: checkoutMut.isPending,
-            }}
-            disabled={cannotCheckout || checkoutMut.isPending}
-            onPress={() => {
-              unlockWebAudio();
-              hapticLight();
-              checkoutMut.mutate();
-            }}
-            style={({ pressed }) => [
-              styles.primaryBtn,
-              {
-                backgroundColor: colors.primary,
-                opacity: cannotCheckout || checkoutMut.isPending ? 0.45 : pressed ? 0.9 : 1,
-                transform: [{ scale: pressed && !cannotCheckout ? 0.985 : 1 }],
-              },
-            ]}
-          >
-            {checkoutMut.isPending ? (
-              <ActivityIndicator size="small" color={colors.primaryForeground} />
-            ) : (
-              <>
-                <Text style={[styles.primaryBtnLabel, { color: colors.primaryForeground }]}>
+              {checkoutMut.isPending ? (
+                <ActivityIndicator size="small" color={colors.primaryForeground} />
+              ) : (
+                <Text
+                  style={[styles.primaryBtnLabel, { color: colors.primaryForeground }]}
+                  numberOfLines={1}
+                >
                   {ctaPrimaryLabel}
                 </Text>
-                {!cannotCheckout ? (
-                  <View style={styles.primaryBtnRight}>
-                    <Text
-                      style={[
-                        styles.primaryBtnPrice,
-                        TYPOGRAPHY.tabular,
-                        { color: colors.primaryForeground },
-                      ]}
-                    >
-                      {formatIDR(payAmountDisplay)}
-                    </Text>
-                    <ArrowRight size={17} color={colors.primaryForeground} strokeWidth={2.4} />
-                  </View>
-                ) : null}
-              </>
-            )}
-          </Pressable>
-        </View>
-
-        <View style={styles.footerTrustRow}>
-          <ShieldCheck size={12} color={colors.mutedForeground} />
-          <Text style={[styles.footerTrustText, { color: colors.mutedForeground }]}>
-            Harga &amp; stok diverifikasi server · Struk resmi otomatis
-          </Text>
+              )}
+            </Pressable>
+          </View>
         </View>
       </View>
     </View>
@@ -1106,31 +1097,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
     paddingHorizontal: SPACING.block,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   headerTitle: {
     fontFamily: FONTS.displayBold,
-    fontSize: 19,
+    fontSize: 18.5,
     letterSpacing: -0.35,
   },
-  secureChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: RADIUS.full,
-  },
-  secureChipText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11,
+  headerSubtitle: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
   },
   closeCircle: {
     width: 34,
@@ -1141,53 +1125,40 @@ const styles = StyleSheet.create({
   },
   sheetContent: {
     paddingHorizontal: SPACING.block,
-    paddingTop: 16,
-    paddingBottom: 18,
+    paddingTop: 14,
+    paddingBottom: 16,
     gap: 16,
   },
-  heroRow: {
+  heroCard: {
     flexDirection: "row",
-    gap: 13,
-    alignItems: "flex-start",
+    gap: 12,
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   thumbBox: {
-    width: 74,
-    height: 74,
-    borderRadius: 18,
+    width: 68,
+    height: 68,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+    flexShrink: 0,
   },
   thumbImg: { width: "100%", height: "100%" },
   heroMeta: {
     flex: 1,
     minWidth: 0,
-    gap: 4,
-  },
-  storeLockup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  storeText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 11.5,
-    flexShrink: 1,
-  },
-  storeDot: { fontSize: 11.5 },
-  storeSub: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
+    gap: 6,
   },
   itemName: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 15.5,
-    lineHeight: 20,
-    letterSpacing: -0.2,
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14.5,
+    lineHeight: 19,
   },
   heroBottomRow: {
-    marginTop: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1201,22 +1172,22 @@ const styles = StyleSheet.create({
   },
   priceMain: {
     fontFamily: FONTS.displayBold,
-    fontSize: 18,
+    fontSize: 17,
     letterSpacing: -0.3,
   },
   priceOrig: {
     fontFamily: FONTS.body,
-    fontSize: 12,
+    fontSize: 11.5,
     textDecorationLine: "line-through",
   },
   stepperPill: {
-    height: 34,
+    height: 32,
     borderRadius: RADIUS.full,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 3,
-    gap: 4,
+    gap: 2,
   },
   stepHit: {
     width: 28,
@@ -1227,30 +1198,30 @@ const styles = StyleSheet.create({
   },
   qtyValue: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 13.5,
+    fontSize: 13,
     minWidth: 20,
     textAlign: "center",
   },
   sectionBlock: {
-    gap: 8,
+    gap: 9,
   },
-  kickerRow: {
+  sectionHeadRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  kicker: {
+  sectionHeading: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 11,
-    letterSpacing: 0.7,
+    fontSize: 13.5,
   },
-  topupTextBtn: {
-    paddingVertical: 2,
-    paddingHorizontal: 4,
+  topupPillBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
   },
-  topupTextLbl: {
+  topupPillText: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 12,
+    fontSize: 11.5,
   },
   variantGrid: {
     flexDirection: "row",
@@ -1259,11 +1230,11 @@ const styles = StyleSheet.create({
   },
   variantChip: {
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    borderRadius: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     minWidth: 102,
-    minHeight: 46,
+    minHeight: 44,
     justifyContent: "center",
     gap: 2,
   },
@@ -1273,61 +1244,55 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 6,
   },
-  methodGroup: {
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
+  methodGrid: {
+    flexDirection: "row",
+    gap: 10,
   },
-  methodRow: {
+  methodCard: {
+    flex: 1,
+    borderRadius: 15,
+    padding: 12,
+    gap: 3,
+  },
+  methodCardTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
+    justifyContent: "space-between",
+    marginBottom: 6,
   },
-  methodHairline: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 61,
-  },
-  methodIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  methodIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
-  methodCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 1.5,
-  },
-  methodTitle: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13.5,
-  },
-  methodSub: {
-    fontFamily: FONTS.body,
-    fontSize: 11.5,
-  },
-  radioOuter: {
+  selectedCheck: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    borderWidth: 1.8,
     alignItems: "center",
     justifyContent: "center",
   },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  methodCardTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13,
+  },
+  methodCardBal: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 13.5,
+    letterSpacing: -0.2,
+  },
+  methodCardSub: {
+    fontFamily: FONTS.body,
+    fontSize: 11,
   },
   noteTrigger: {
     minHeight: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    paddingHorizontal: 13,
+    borderRadius: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -1339,7 +1304,7 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 44,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 14,
+    borderRadius: 13,
     paddingHorizontal: 13,
     fontFamily: FONTS.body,
     fontSize: 14,
@@ -1347,9 +1312,9 @@ const styles = StyleSheet.create({
   escrowStrip: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 8,
+    gap: 9,
     padding: 12,
-    borderRadius: 14,
+    borderRadius: 13,
     borderWidth: StyleSheet.hairlineWidth,
   },
   escrowText: {
@@ -1361,7 +1326,7 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 88,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 14,
+    borderRadius: 13,
     paddingHorizontal: 13,
     paddingVertical: 10,
     fontFamily: FONTS.body,
@@ -1390,11 +1355,10 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
   },
-  receiptBox: {
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    gap: 7,
+  summaryList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    gap: 6,
   },
   sumRow: {
     flexDirection: "row",
@@ -1410,71 +1374,55 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodySemi,
     fontSize: 13,
   },
-  dashedDivider: {
-    borderTopWidth: 1,
-    borderStyle: "dashed",
-    marginVertical: 3,
-  },
-  sumTotalKey: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 14.5,
-  },
-  sumTotalVal: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 19,
-    letterSpacing: -0.3,
-  },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: SPACING.block,
     paddingTop: 12,
-    paddingBottom: 6,
-    gap: 8,
+    paddingBottom: 10,
   },
-  actionRow: {
+  footerBarRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  footerTotalCol: {
+    flexShrink: 1,
+    minWidth: 100,
+    gap: 1,
+  },
+  footerTotalLabel: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 11,
+  },
+  footerTotalVal: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 18.5,
+    letterSpacing: -0.35,
+  },
+  footerCtaGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   cartBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1,
+    width: 46,
+    height: 46,
+    borderRadius: 13,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
   primaryBtn: {
-    flex: 1,
-    height: 52,
-    borderRadius: RADIUS.full,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    minWidth: 148,
+    height: 46,
+    borderRadius: 13,
     paddingHorizontal: 20,
-    gap: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
   primaryBtnLabel: {
     fontFamily: FONTS.displayBold,
-    fontSize: 15,
-  },
-  primaryBtnRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-  primaryBtnPrice: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 15,
-  },
-  footerTrustRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-  },
-  footerTrustText: {
-    fontFamily: FONTS.body,
-    fontSize: 11,
+    fontSize: 14.5,
   },
 });

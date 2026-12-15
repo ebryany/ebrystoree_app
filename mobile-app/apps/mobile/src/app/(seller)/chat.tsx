@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -40,6 +40,16 @@ export default function SellerChatInboxScreen() {
         .includes(q);
     });
   }, [listQ.data, term, filter]);
+
+  const renderChatItem = useCallback(
+    ({ item }: { item: ChatThreadSummaryDTO }) => (
+      <ChatListItem
+        item={item}
+        onPress={() => router.push(`/chat/${item.id}?mode=seller`)}
+      />
+    ),
+    [],
+  );
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.card }]}>
@@ -128,12 +138,7 @@ export default function SellerChatInboxScreen() {
             tintColor={colors.primary}
           />
         }
-        renderItem={({ item }) => (
-          <ChatListItem
-            item={item}
-            onPress={() => router.push(`/chat/${item.id}?mode=seller`)}
-          />
-        )}
+        renderItem={renderChatItem}
         ListEmptyComponent={
           <View style={{ paddingHorizontal: SPACING.block, paddingTop: 4 }}>
             {listQ.isPending ? (
@@ -143,7 +148,7 @@ export default function SellerChatInboxScreen() {
             ) : (
               <EmptyState
                 title="Belum ada chat pelanggan"
-                description="Pertanyaan pembeli tentang produk atau jasa Anda akan tampil di sini."
+                description="Pertanyaan pembeli tentang produk atau jasa kamu akan tampil di sini."
               />
             )}
           </View>

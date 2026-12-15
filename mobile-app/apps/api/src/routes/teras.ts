@@ -882,12 +882,34 @@ export function terasRoutes() {
         : Promise.resolve({ data: [] }),
     ]);
 
-    const [threads, replies, reels, bookmarks] = await Promise.all([
-      hydratePosts(reader, sb, (threadsRes.data ?? []) as any[], viewerId),
-      hydratePosts(reader, sb, (repliesRes.data ?? []) as any[], viewerId),
-      hydratePosts(reader, sb, (reelsRes.data ?? []) as any[], viewerId),
-      hydratePosts(reader, sb, (bmPostsRes.data ?? []) as any[], viewerId),
-    ]);
+    // Gabungkan & deduplikasi seluruh baris post (threads, replies, reels, bookmarks)
+    // menjadi 1 batch `hydratePosts` (pangkas ~75% query Supabase pada profil Teras).
+    const rawThreads = (threadsRes.data ?? []) as any[];
+    const rawReplies = (repliesRes.data ?? []) as any[];
+    const rawReels = (reelsRes.data ?? []) as any[];
+    const rawBmPosts = (bmPostsRes.data ?? []) as any[];
+    const uniqueRawById = new Map<string, any>();
+    for (const row of [...rawThreads, ...rawReplies, ...rawReels, ...rawBmPosts]) {
+      const rid = String(row?.id ?? "");
+      if (rid && !uniqueRawById.has(rid)) uniqueRawById.set(rid, row);
+    }
+    const hydratedBatch =
+      uniqueRawById.size > 0
+        ? await hydratePosts(reader, sb, Array.from(uniqueRawById.values()), viewerId)
+        : [];
+    const hydratedById = new Map<string, TerasPostDTO>();
+    for (const post of hydratedBatch) {
+      hydratedById.set(post.id, post);
+    }
+    const projectHydrated = (rows: any[]): TerasPostDTO[] =>
+      rows
+        .map((r) => hydratedById.get(String(r?.id ?? "")))
+        .filter((p): p is TerasPostDTO => Boolean(p));
+
+    const threads = projectHydrated(rawThreads);
+    const replies = projectHydrated(rawReplies);
+    const reels = projectHydrated(rawReels);
+    const bookmarks = projectHydrated(rawBmPosts);
 
     const products: ProductCardDTO[] = ((storeProductsRes.data ?? []) as any[]).map((row) => {
       const st = unwrapRel<{ name?: string; slug?: string }>(row.stores);

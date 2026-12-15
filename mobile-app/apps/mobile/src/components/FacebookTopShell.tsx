@@ -39,9 +39,6 @@ import {
 } from "lucide-react-native";
 import { formatIDR } from "@ebrystore/shared";
 
-import { supabase } from "../services/supabase";
-import { revokeDevicePushToken } from "../services/push";
-import { clearQueryDiskCache } from "../services/queryCache";
 import { hapticTick } from "../services/haptics";
 import { useTheme } from "../theme/ThemeProvider";
 import { iosGlassStyle } from "../theme/glass";
@@ -51,7 +48,7 @@ import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 import { SocialMenuIcon, TerasMark, TerasReelsIcon } from "./BrandMarks";
 import { SideDrawer } from "./SideDrawer";
 import { openTopupSheet } from "./TopupBottomSheet";
-import { appAlert } from "./FeedbackHost";
+import { openLogoutSheet } from "./LogoutConfirmSheet";
 
 export type FacebookTabKey =
   | "feed"
@@ -151,21 +148,10 @@ export function FacebookTopShell({
   }
 
   function handleLogout() {
-    appAlert("Keluar dari akun?", "Sesi login Anda pada perangkat ini akan dibersihkan.", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Keluar",
-        style: "destructive",
-        onPress: async () => {
-          setDrawerOpen(false);
-          await revokeDevicePushToken();
-          await clearQueryDiskCache();
-          await supabase.auth.signOut();
-          clearSession();
-          router.replace("/(auth)/welcome" as never);
-        },
-      },
-    ]);
+    setDrawerOpen(false);
+    setTimeout(() => {
+      openLogoutSheet({ redirectTo: "/(auth)/login" });
+    }, 200);
   }
 
   return (

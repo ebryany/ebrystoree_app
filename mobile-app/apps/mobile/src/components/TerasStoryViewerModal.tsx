@@ -798,6 +798,7 @@ export function TerasStoryViewerModal({
                     source={{ uri: attachedItem.thumbnailUrl }}
                     style={StyleSheet.absoluteFill}
                     contentFit="cover"
+                    cachePolicy="memory-disk"
                   />
                 ) : (
                   <ShoppingBag size={18} color="#4CD4C0" />
@@ -1004,8 +1005,26 @@ export function TerasStoryViewerModal({
 
         {/* Owner Viewers & Replies Sheet */}
         {viewersOpen && isOwner ? (
-          <View style={[styles.viewersSheet, { paddingBottom: Math.max(insets.bottom + 12, 20) }]}>
-            <View style={styles.viewersHeader}>
+          <View style={[StyleSheet.absoluteFill, { justifyContent: "flex-end", zIndex: 30 }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tutup panel penonton"
+              onPress={() => setViewersOpen(false)}
+              style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.45)" }]}
+            />
+            <View style={[styles.viewersSheet, { paddingBottom: Math.max(insets.bottom + 12, 20) }]}>
+              <View
+                style={{
+                  alignSelf: "center",
+                  width: 38,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: "rgba(255,255,255,0.28)",
+                  marginTop: 8,
+                  marginBottom: 2,
+                }}
+              />
+              <View style={styles.viewersHeader}>
               <View>
                 <Text style={styles.viewersTitle}>Penonton & Balasan</Text>
                 <Text style={[styles.viewersSub, TYPOGRAPHY.tabular]}>
@@ -1070,6 +1089,7 @@ export function TerasStoryViewerModal({
                                 source={{ uri: v.viewer.avatarUrl }}
                                 style={StyleSheet.absoluteFill}
                                 contentFit="cover"
+                                cachePolicy="memory-disk"
                               />
                             ) : (
                               <Text style={styles.authorInit}>
@@ -1093,6 +1113,7 @@ export function TerasStoryViewerModal({
                 </>
               )}
             </ScrollView>
+            </View>
           </View>
         ) : null}
       </KeyboardAvoidingView>

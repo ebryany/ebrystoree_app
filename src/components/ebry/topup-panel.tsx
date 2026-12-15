@@ -24,6 +24,11 @@ import {
   listTopupMethods,
 } from "@/lib/topup-manual.functions";
 import { ManualTopupInstructions, type ManualTopup } from "@/components/ebry/topup-manual";
+import {
+  QrisFrameStatusOverlay,
+  useQrisAutoDetect,
+  useQrisPaidSequence,
+} from "@/components/ebry/qris-payment-transition";
 import type { TopUpReceiptData } from "@/components/ebry/order-receipt-ticket";
 import type { CustomPaymentMethod } from "@/lib/payment-methods";
 
@@ -94,6 +99,36 @@ export function TopupPanel({
   const [qrImage, setQrImage] = useState<string | null>(null);
   const [qrImageFailed, setQrImageFailed] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const pendingReceiptRef = useRef<TopUpReceiptData | undefined>(undefined);
+
+  const {
+    phase: paidPhase,
+    trigger: triggerPaidSequence,
+    reset: resetPaidSequence,
+  } = useQrisPaidSequence({
+    onComplete: async () => {
+      const receiptSnapshot = pendingReceiptRef.current;
+      pendingReceiptRef.current = undefined;
+      toast.success("Isi saldo berhasil. Saldo kamu sudah bertambah.");
+      setQris(null);
+      setTopupId(null);
+      setTopupNumber(null);
+      resetPaidSequence();
+      await onPaid(receiptSnapshot);
+    },
+  });
+
+  const handleTriggerTopupPaid = useCallback(() => {
+    if (!pendingReceiptRef.current && topupNumber && qris) {
+      pendingReceiptRef.current = {
+        topupNumber,
+        amount: Number(qris.amount ?? 0),
+        provider: qris.provider ?? "sumopod",
+        paidAt: new Date().toISOString(),
+      };
+    }
+    triggerPaidSequence();
+  }, [qris, topupNumber, triggerPaidSequence]);
 
   const fetchMethods = useServerFn(listTopupMethods);
   const fetchPending = useServerFn(getPendingManualTopup);
@@ -164,7 +199,7 @@ export function TopupPanel({
 
   const verify = useCallback(
     async (manualCheck: boolean) => {
-      if (!topupId) return;
+      if (!topupId || paidPhase !== "idle") return;
       setChecking(true);
       const result = await check({ data: { topupId } }).catch(() => null);
       setChecking(false);
@@ -177,20 +212,7 @@ export function TopupPanel({
         return;
       }
       if (result.status === "paid") {
-        const receiptSnapshot: TopUpReceiptData | undefined =
-          topupNumber && qris
-            ? {
-                topupNumber,
-                amount: Number(qris.amount ?? 0),
-                provider: qris.provider ?? "sumopod",
-                paidAt: new Date().toISOString(),
-              }
-            : undefined;
-        toast.success("Isi saldo berhasil. Saldo kamu sudah bertambah.");
-        setQris(null);
-        setTopupId(null);
-        setTopupNumber(null);
-        await onPaid(receiptSnapshot);
+        handleTriggerTopupPaid();
       } else if (manualCheck) {
         const cd = (result as { cooldownSecondsLeft?: number }).cooldownSecondsLeft;
         toast.info(
@@ -200,16 +222,24 @@ export function TopupPanel({
         );
       }
     },
-    [check, onPaid, qris, topupId, topupNumber],
+    [check, handleTriggerTopupPaid, paidPhase, topupId],
   );
 
+  useQrisAutoDetect({
+    table: "credit_topups",
+    recordId: topupId,
+    enabled: Boolean(qris && topupId) && paidPhase === "idle",
+    onCheckNow: () => void verify(false),
+    onDetectedPaid: handleTriggerTopupPaid,
+  });
+
   useEffect(() => {
-    if (!qris || !topupId) return;
+    if (!qris || !topupId || paidPhase !== "idle") return;
     const intervalMs =
       qris.provider === "digitalpedia" ? 31_000 : qris.provider === "sennpayy" ? 12_000 : 8_000;
     const id = setInterval(() => void verify(false), intervalMs);
     return () => clearInterval(id);
-  }, [qris, topupId, verify]);
+  }, [paidPhase, qris, topupId, verify]);
 
   async function start(amount: number) {
     if (creating || methodStatus !== "ready") return;
@@ -239,6 +269,8 @@ export function TopupPanel({
       }
       setTopupId(result.topupId);
       setTopupNumber(result.topupNumber);
+      pendingReceiptRef.current = undefined;
+      resetPaidSequence();
       setQris(result.qris);
       if (!result.qris) setFailed(result.error);
     } catch {
@@ -553,17 +585,29 @@ export function TopupPanel({
     <div className="space-y-4">
       <div className="overflow-hidden rounded-[22px] border border-border/80 bg-surface/40">
         <div className="flex flex-col items-center gap-4 p-5">
-          {!expired && displayTopupQr ? (
-            <div className="mx-auto flex w-full max-w-[248px] items-center justify-center rounded-2xl border border-border/80 bg-white p-3">
-              <img
-                src={displayTopupQr}
-                alt="Kode QRIS isi saldo"
-                className="block aspect-square h-auto w-full object-contain"
-                width={248}
-                height={248}
-                onError={() => {
-                  if (!qrImage) setQrImageFailed(true);
-                }}
+          {(!expired || paidPhase !== "idle") && (displayTopupQr || paidPhase !== "idle") ? (
+            <div className="relative overflow-hidden mx-auto flex w-full max-w-[248px] items-center justify-center rounded-2xl border border-border/80 bg-white p-3">
+              {displayTopupQr ? (
+                <img
+                  src={displayTopupQr}
+                  alt="Kode QRIS isi saldo"
+                  className={cn(
+                    "block aspect-square h-auto w-full object-contain transition-[opacity,transform] duration-200",
+                    paidPhase !== "idle" && "ebry-qris-img-exit",
+                  )}
+                  width={248}
+                  height={248}
+                  onError={() => {
+                    if (!qrImage) setQrImageFailed(true);
+                  }}
+                />
+              ) : (
+                <div className="block aspect-square h-auto w-full" aria-hidden="true" />
+              )}
+              <QrisFrameStatusOverlay
+                phase={paidPhase}
+                confirmedTitle="Top-up Diterima"
+                confirmedSubtitle="Menambahkan saldo Ebrystore..."
               />
             </div>
           ) : !expired && ((!qris.qrString && !qris.qrImageUrl) || qrImageFailed) ? (

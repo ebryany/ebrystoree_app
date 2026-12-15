@@ -40,7 +40,7 @@ export function fail(
 
 export async function parseJsonBody<T>(
   c: Context,
-  schema: { safeParse: (input: unknown) => { success: true; data: T } | { success: false; error: { issues: Array<{ message: string; path: (string | number)[] }> } } },
+  schema: { safeParse: (input: unknown) => { success: true; data: T } | { success: false; error: { issues: ReadonlyArray<{ message: string; path: readonly PropertyKey[] }> } } },
 ): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
   let raw: unknown;
   try {

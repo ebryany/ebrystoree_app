@@ -45,7 +45,7 @@ import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { SocialMenuIcon, TerasWordmark } from "./BrandMarks";
 import { TerasUtilityStrip } from "./TerasUtilityStrip";
 import { openTopupSheet } from "./TopupBottomSheet";
-import { appAlert } from "./FeedbackHost";
+import { openLogoutSheet } from "./LogoutConfirmSheet";
 import { SideDrawer } from "./SideDrawer";
 import { hapticTick } from "../services/haptics";
 
@@ -130,21 +130,10 @@ export function TerasHeaderAndDrawer({
   }
 
   function handleLogout() {
-    appAlert("Keluar akun?", "Sesi login Anda pada perangkat ini akan dibersihkan.", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Keluar",
-        style: "destructive",
-        onPress: async () => {
-          setDrawerOpen(false);
-          await revokeDevicePushToken();
-          await clearQueryDiskCache();
-          await supabase.auth.signOut();
-          clearSession();
-          router.replace("/home" as never);
-        },
-      },
-    ]);
+    setDrawerOpen(false);
+    setTimeout(() => {
+      openLogoutSheet({ redirectTo: "/(auth)/login" });
+    }, 200);
   }
 
   return (

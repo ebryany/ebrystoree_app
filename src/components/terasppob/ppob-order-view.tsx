@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 
 import { formatRupiah } from "@/lib/format";
+import {
+  QrisFrameStatusOverlay,
+  useQrisAutoDetect,
+  useQrisPaidSequence,
+} from "@/components/ebry/qris-payment-transition";
 import { cancelMyOrder, getMyOrder } from "@/lib/orders.functions";
 import {
   checkDigitalpediaPayment,
@@ -158,10 +163,30 @@ export function PpobOrderView({
   const [qrisError, setQrisError] = useState<string | null>(null);
   const [checkingPay, setCheckingPay] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [holdingQrisAnim, setHoldingQrisAnim] = useState(false);
 
   const startedPaymentIdRef = useRef<string | null>(null);
 
-  const isAwaitingPayment = order?.status === "awaiting_payment";
+  const rawAwaitingPayment = order?.status === "awaiting_payment";
+  const isAwaitingPayment = Boolean(rawAwaitingPayment || holdingQrisAnim);
+
+  const {
+    phase: paidPhase,
+    trigger: triggerPaidSequence,
+    reset: resetPaidSequence,
+  } = useQrisPaidSequence({
+    onStart: () => setHoldingQrisAnim(true),
+    onComplete: async () => {
+      setHoldingQrisAnim(false);
+      resetPaidSequence();
+      toast.success("Pembayaran diterima. Memproses pengisian ke operator...");
+      await Promise.all([
+        orderQ.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["my-credit"] }),
+        queryClient.invalidateQueries({ queryKey: ["terasppob-history"] }),
+      ]);
+    },
+  });
   const isFulfilling =
     !isAwaitingPayment &&
     order &&
@@ -234,7 +259,7 @@ export function PpobOrderView({
 
   const verifyPayment = useCallback(
     async (manualCheck: boolean) => {
-      if (!pendingPayment?.id || !activeProvider || !isAwaitingPayment) return;
+      if (!pendingPayment?.id || !activeProvider || !rawAwaitingPayment || paidPhase !== "idle") return;
       setCheckingPay(true);
       try {
         const fn =
@@ -253,12 +278,7 @@ export function PpobOrderView({
           return;
         }
         if (res.status === "paid") {
-          toast.success("Pembayaran diterima. Memproses pengisian ke operator...");
-          await Promise.all([
-            orderQ.refetch(),
-            queryClient.invalidateQueries({ queryKey: ["my-credit"] }),
-            queryClient.invalidateQueries({ queryKey: ["terasppob-history"] }),
-          ]);
+          triggerPaidSequence();
         } else if (manualCheck) {
           toast.info(
             res.cooldownSecondsLeft && res.message
@@ -273,23 +293,34 @@ export function PpobOrderView({
     [
       pendingPayment?.id,
       activeProvider,
-      isAwaitingPayment,
+      rawAwaitingPayment,
+      paidPhase,
       checkDigitalpedia,
       checkSennpayy,
       checkShopee,
       checkSumopod,
-      orderQ,
-      queryClient,
+      triggerPaidSequence,
     ],
   );
 
+  // Deteksi otomatis via Realtime (`payments`) + cek segera saat kembali dari e-wallet
+  useQrisAutoDetect({
+    table: "payments",
+    recordId: pendingPayment?.id,
+    enabled: Boolean(rawAwaitingPayment && qris && pendingPayment?.id && paidPhase === "idle"),
+    onCheckNow: () => void verifyPayment(false),
+    onDetectedPaid: () => triggerPaidSequence(),
+  });
+
   // Auto-poll QRIS status
   useEffect(() => {
-    if (!isAwaitingPayment || !qris || !pendingPayment?.id || !activeProvider) return;
+    if (!rawAwaitingPayment || !qris || !pendingPayment?.id || !activeProvider || paidPhase !== "idle") {
+      return;
+    }
     const ms = activeProvider === "digitalpedia" ? 31_000 : activeProvider === "sennpayy" ? 12_000 : 8_000;
     const id = window.setInterval(() => void verifyPayment(false), ms);
     return () => window.clearInterval(id);
-  }, [isAwaitingPayment, qris, pendingPayment?.id, activeProvider, verifyPayment]);
+  }, [rawAwaitingPayment, qris, pendingPayment?.id, activeProvider, paidPhase, verifyPayment]);
 
   // Auto-poll Digiflazz fulfillment status tiap 4 detik saat sedang diproses
   useEffect(() => {
@@ -450,16 +481,29 @@ export function PpobOrderView({
                         </button>
                       ) : null}
                     </div>
-                  ) : qrDisplaySrc ? (
+                  ) : qrDisplaySrc || paidPhase !== "idle" ? (
                     <div className="flex flex-col items-center rounded-2xl bg-white p-4 text-[#111827] shadow-inner">
-                      <img
-                        src={qrDisplaySrc}
-                        alt={`QRIS pembayaran ${order.order_number}`}
-                        onError={() => setRemoteQrFailed(true)}
-                        className="size-[220px] object-contain sm:size-[248px]"
-                      />
+                      <div className="relative flex size-[220px] items-center justify-center overflow-hidden rounded-xl bg-white sm:size-[248px]">
+                        {qrDisplaySrc ? (
+                          <img
+                            src={qrDisplaySrc}
+                            alt={`QRIS pembayaran ${order.order_number}`}
+                            onError={() => setRemoteQrFailed(true)}
+                            className={cn(
+                              "size-[220px] object-contain transition-[opacity,transform] duration-200 sm:size-[248px]",
+                              paidPhase !== "idle" && "ebry-qris-img-exit",
+                            )}
+                          />
+                        ) : null}
+                        <QrisFrameStatusOverlay
+                          phase={paidPhase}
+                          confirmedSubtitle="Memproses pengisian operator..."
+                        />
+                      </div>
                       <p className="mt-2 text-center text-[11px] font-semibold text-[#374151]">
-                        Pindai via GoPay, DANA, OVO, ShopeePay, atau m-Banking
+                        {paidPhase === "idle"
+                          ? "Pindai via GoPay, DANA, OVO, ShopeePay, atau m-Banking"
+                          : "Pembayaran terdeteksi otomatis"}
                       </p>
                     </div>
                   ) : null}

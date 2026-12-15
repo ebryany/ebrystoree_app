@@ -1,6 +1,5 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -32,6 +31,7 @@ import { StatusPill } from "../../components/StatusPill";
 import { Button } from "../../components/Button";
 import { EmptyState, ErrorState, OrderCardSkeleton } from "../../components/States";
 import { showToast } from "../../components/FeedbackHost";
+import { SocialBottomSheet } from "../../components/SocialBottomSheet";
 
 const ORDER_FILTERS = [
   { key: "all", label: "Semua" },
@@ -169,6 +169,53 @@ export default function SellerOrdersScreen() {
         ? JSON.stringify(selectedOrder.requirements)
         : "";
 
+  const renderSellerOrderItem = useCallback(
+    ({ item }: { item: any }) => (
+      <Pressable onPress={() => setSelectedOrder(item)}>
+        <SurfaceCard style={{ gap: 8 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <StatusPill value={String(item.status ?? "pending")} kind="order" />
+            <Text style={{ fontFamily: FONTS.mono, fontSize: 11.5, color: colors.mutedForeground }}>
+              {String(item.order_number ?? "")}
+            </Text>
+          </View>
+          <Text
+            style={{ fontFamily: FONTS.bodySemi, fontSize: 14.5, color: colors.foreground }}
+            numberOfLines={2}
+          >
+            {String(item.product_name ?? item.service_name ?? item.title ?? "Pesanan Toko")}
+          </Text>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <Text
+              style={[
+                { fontFamily: FONTS.displayBold, fontSize: 15, color: colors.price },
+                TYPOGRAPHY.tabular,
+              ]}
+            >
+              {formatIDR(Number(item.total_amount ?? item.seller_amount ?? item.total ?? 0))}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {item.due_at ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Clock size={12} color={colors.mutedForeground} />
+                  <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: colors.mutedForeground }}>
+                    Tenggat {new Date(item.due_at).toLocaleDateString("id-ID")}
+                  </Text>
+                </View>
+              ) : item.created_at ? (
+                <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: colors.mutedForeground }}>
+                  {new Date(item.created_at).toLocaleDateString("id-ID")}
+                </Text>
+              ) : null}
+              <ChevronRight size={15} color={colors.primary} />
+            </View>
+          </View>
+        </SurfaceCard>
+      </Pressable>
+    ),
+    [colors.foreground, colors.mutedForeground, colors.price, colors.primary],
+  );
+
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.background }]}>
       <SiteHeader variant="seller" />
@@ -258,49 +305,7 @@ export default function SellerOrdersScreen() {
             tintColor={colors.primary}
           />
         }
-        renderItem={({ item }) => (
-          <Pressable onPress={() => setSelectedOrder(item)}>
-            <SurfaceCard style={{ gap: 8 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <StatusPill value={String(item.status ?? "pending")} kind="order" />
-                <Text style={{ fontFamily: FONTS.mono, fontSize: 11.5, color: colors.mutedForeground }}>
-                  {String(item.order_number ?? "")}
-                </Text>
-              </View>
-              <Text
-                style={{ fontFamily: FONTS.bodySemi, fontSize: 14.5, color: colors.foreground }}
-                numberOfLines={2}
-              >
-                {String(item.product_name ?? item.service_name ?? item.title ?? "Pesanan Toko")}
-              </Text>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text
-                  style={[
-                    { fontFamily: FONTS.displayBold, fontSize: 15, color: colors.price },
-                    TYPOGRAPHY.tabular,
-                  ]}
-                >
-                  {formatIDR(Number(item.total_amount ?? item.seller_amount ?? item.total ?? 0))}
-                </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  {item.due_at ? (
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                      <Clock size={12} color={colors.mutedForeground} />
-                      <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: colors.mutedForeground }}>
-                        Tenggat {new Date(item.due_at).toLocaleDateString("id-ID")}
-                      </Text>
-                    </View>
-                  ) : item.created_at ? (
-                    <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: colors.mutedForeground }}>
-                      {new Date(item.created_at).toLocaleDateString("id-ID")}
-                    </Text>
-                  ) : null}
-                  <ChevronRight size={15} color={colors.primary} />
-                </View>
-              </View>
-            </SurfaceCard>
-          </Pressable>
-        )}
+        renderItem={renderSellerOrderItem}
         ListEmptyComponent={
           ordersQ.isPending ? (
             <OrderCardSkeleton count={4} />
@@ -315,27 +320,17 @@ export default function SellerOrdersScreen() {
         }
       />
 
-      {/* Sheet Detail & Aksi Pesanan Seller */}
-      <Modal visible={Boolean(selectedOrder)} transparent animationType="slide" onRequestClose={closeModal}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={styles.modalBackdrop} onPress={closeModal} />
-          {selectedOrder ? (
-            <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={[styles.modalHead, { borderBottomColor: colors.border }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: colors.foreground }}>
-                    {tab === "services" ? "Kelola Pesanan Jasa" : "Detail Pesanan Produk"}
-                  </Text>
-                  <Text style={{ fontFamily: FONTS.mono, fontSize: 12, color: colors.mutedForeground }}>
-                    {String(selectedOrder.order_number ?? "")}
-                  </Text>
-                </View>
-                <Pressable onPress={closeModal} style={styles.closeBtn}>
-                  <X size={20} color={colors.foreground} />
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+      {/* Sheet Detail & Aksi Pesanan Seller (SocialBottomSheet keyboardAware) */}
+      <SocialBottomSheet
+        visible={Boolean(selectedOrder)}
+        onClose={closeModal}
+        title={tab === "services" ? "Kelola Pesanan Jasa" : "Detail Pesanan Produk"}
+        subtitle={selectedOrder ? String(selectedOrder.order_number ?? "") : undefined}
+        keyboardAware
+        maxHeightRatio={0.86}
+      >
+        {selectedOrder ? (
+          <View style={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 20, gap: 12 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                   <StatusPill value={selectedWorkState} kind="order" />
                   <Text
@@ -506,11 +501,9 @@ export default function SellerOrdersScreen() {
                     router.push("/(seller)/chat");
                   }}
                 />
-              </ScrollView>
-            </View>
-          ) : null}
-        </View>
-      </Modal>
+          </View>
+        ) : null}
+      </SocialBottomSheet>
     </SafeAreaView>
   );
 }

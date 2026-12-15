@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -13,7 +13,6 @@ import {
   UserRound,
 } from "lucide-react-native";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
-import { iosGlassStyle } from "../theme/glass";
 import { hapticTick } from "../services/haptics";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSessionStore } from "../store/sessionStore";
@@ -27,9 +26,10 @@ import {
 export type PublicNavKey = "home" | "products" | "services" | "cart" | "teras" | "none";
 
 /**
- * Floating iOS Glassmorphism Bottom Navbar khusus halaman Toko Publik (`/store/[slug]`) & Katalog (`/catalog`),
- * bergaya Shopee / ShopeePay modern dengan tombol tengah menonjol monokrom Obsidian/Putih:
- * `Beranda | Produk | [T Teras / Masuk] | Jasa | Troli`.
+ * Full-Width Clean Frosted Bottom Navbar ala GoPay / iOS modern (selaras 1:1 dengan `PpobBottomNav`):
+ * - Menempel penuh dari tepi kiri ke kanan bawah layar (tanpa kapsul mengambang & tanpa lingkaran menonjol)
+ * - 5 tab sejajar presisi: `Beranda | Produk | Teras (atau Masuk) | Jasa | Troli`
+ * - Garis indikator aktif tipis Ink-Teal (`#0E7C71` / `#2DD4BF`) di tepi atas tab aktif.
  */
 export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) {
   const { colors, isDark } = useTheme();
@@ -40,8 +40,39 @@ export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) 
     () => cartItems.reduce((sum, it) => sum + it.quantity, 0),
     [cartItems],
   );
-  const dockGlass = useMemo(() => iosGlassStyle(isDark, "dock"), [isDark]);
-  const bottomOffset = Math.max(insets.bottom, 10);
+
+  const accent = isDark ? "#2DD4BF" : "#0E7C71";
+  const inactiveColor = isDark ? "#94A3B8" : "#64748B";
+  const bottomPad = Math.max(insets.bottom, 6);
+
+  const barGlassStyle = useMemo<ViewStyle>(() => {
+    const isWeb = Platform.OS === "web";
+    return {
+      backgroundColor: isDark
+        ? isWeb
+          ? "rgba(16, 20, 27, 0.88)"
+          : "#11141B"
+        : isWeb
+          ? "rgba(255, 255, 255, 0.92)"
+          : "rgba(255, 255, 255, 0.98)",
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: isDark ? "rgba(255, 255, 255, 0.10)" : "rgba(15, 23, 42, 0.08)",
+      shadowColor: "#0F172A",
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: isDark ? 0.24 : 0.04,
+      shadowRadius: 12,
+      elevation: 8,
+      ...(isWeb
+        ? ({
+            backdropFilter: "blur(24px) saturate(180%)",
+            WebkitBackdropFilter: "blur(24px) saturate(180%)",
+            boxShadow: isDark
+              ? "0 -4px 20px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.06)"
+              : "0 -4px 18px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
+          } as unknown as ViewStyle)
+        : {}),
+    };
+  }, [isDark]);
 
   function go(key: PublicNavKey, href: string) {
     if (active === key) return;
@@ -50,65 +81,59 @@ export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) 
   }
 
   return (
-    <View pointerEvents="box-none" style={[styles.dockOuter, { bottom: bottomOffset }]}>
-      <View style={[styles.dockBar, dockGlass]}>
+    <View style={[styles.barOuter, barGlassStyle, { paddingBottom: bottomPad }]}>
+      <View style={styles.barRow}>
         <PublicDockSlot
           label="Beranda"
           active={active === "home"}
-          icon={(c, a) => <Store size={20} color={c} strokeWidth={a ? 2.35 : 1.85} />}
+          accent={accent}
+          inactiveColor={inactiveColor}
+          icon={(c, a) => <Store size={20} color={c} strokeWidth={a ? 2.25 : 1.8} />}
           onPress={() => go("home", "/(buyer)/teras?tab=marketplace")}
         />
 
         <PublicDockSlot
           label="Produk"
           active={active === "products"}
-          icon={(c, a) => <Package size={20} color={c} strokeWidth={a ? 2.35 : 1.85} />}
+          accent={accent}
+          inactiveColor={inactiveColor}
+          icon={(c, a) => <Package size={20} color={c} strokeWidth={a ? 2.25 : 1.8} />}
           onPress={() => go("products", "/catalog?tab=products")}
         />
 
-        {/* Tombol Tengah Menonjol ala ShopeePay -> Kembali cepat ke Teras / Masuk */}
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityLabel={userId ? "Buka Teras Sosial" : "Masuk akun"}
-          accessibilityState={{ selected: active === "teras" }}
-          onPress={() => go("teras", userId ? "/(buyer)/teras" : "/(auth)/login")}
-          style={({ pressed }) => [
-            styles.centerSlot,
-            pressed && { transform: [{ scale: 0.94 }] },
-          ]}
-        >
-          <View
-            style={[
-              styles.centerOrb,
-              {
-                backgroundColor: colors.primary,
-                borderColor: isDark ? "rgba(255,255,255,0.22)" : "#FFFFFF",
-              },
-            ]}
-          >
-            {userId ? (
-              <TerasMark size={21} color={colors.primaryForeground} />
+        <PublicDockSlot
+          label={userId ? "Teras" : "Masuk"}
+          active={active === "teras"}
+          accent={accent}
+          inactiveColor={inactiveColor}
+          icon={(c, a) =>
+            userId ? (
+              <TerasMark size={19.5} color={c} />
             ) : (
-              <UserRound size={20} color={colors.primaryForeground} strokeWidth={2.2} />
-            )}
-          </View>
-          <Text style={[styles.centerLabel, { color: colors.foreground }]} numberOfLines={1}>
-            {userId ? "Teras" : "Masuk"}
-          </Text>
-        </Pressable>
+              <UserRound size={20} color={c} strokeWidth={a ? 2.25 : 1.85} />
+            )
+          }
+          onPress={() => go("teras", userId ? "/(buyer)/teras" : "/(auth)/login")}
+        />
 
         <PublicDockSlot
           label="Jasa"
           active={active === "services"}
-          icon={(c, a) => <Briefcase size={20} color={c} strokeWidth={a ? 2.35 : 1.85} />}
+          accent={accent}
+          inactiveColor={inactiveColor}
+          icon={(c, a) => <Briefcase size={20} color={c} strokeWidth={a ? 2.25 : 1.8} />}
           onPress={() => go("services", "/catalog?tab=services")}
         />
 
         <PublicDockSlot
           label="Troli"
           active={active === "cart"}
+          accent={accent}
+          inactiveColor={inactiveColor}
           badge={cartCount}
-          icon={(c, a) => <ShoppingBag size={20} color={c} strokeWidth={a ? 2.35 : 1.85} />}
+          badgeBg={colors.primary}
+          badgeFg={colors.primaryForeground}
+          icon={(c, a) => <ShoppingBag size={20} color={c} strokeWidth={a ? 2.25 : 1.8} />}
           onPress={() => go("cart", "/cart")}
         />
       </View>
@@ -119,18 +144,25 @@ export function PublicBottomNav({ active = "none" }: { active?: PublicNavKey }) 
 function PublicDockSlot({
   label,
   active,
+  accent,
+  inactiveColor,
   badge = 0,
+  badgeBg = "#111418",
+  badgeFg = "#FFFFFF",
   icon,
   onPress,
 }: {
   label: string;
   active: boolean;
+  accent: string;
+  inactiveColor: string;
   badge?: number;
+  badgeBg?: string;
+  badgeFg?: string;
   icon: (color: string, active: boolean) => React.ReactNode;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
-  const fg = active ? colors.foreground : colors.mutedForeground;
+  const fg = active ? accent : inactiveColor;
   return (
     <Pressable
       accessibilityRole="tab"
@@ -139,17 +171,12 @@ function PublicDockSlot({
       onPress={onPress}
       style={({ pressed }) => [styles.dockSlot, pressed && styles.pressedSlot]}
     >
+      {active ? <View style={[styles.activeBar, { backgroundColor: accent }]} /> : null}
       <View style={styles.dockIconWrap}>
         {icon(fg, active)}
         {badge > 0 ? (
-          <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-            <Text
-              style={[
-                styles.badgeText,
-                TYPOGRAPHY.tabular,
-                { color: colors.primaryForeground },
-              ]}
-            >
+          <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+            <Text style={[styles.badgeText, TYPOGRAPHY.tabular, { color: badgeFg }]}>
               {badge > 9 ? "9+" : badge}
             </Text>
           </View>
@@ -167,7 +194,6 @@ function PublicDockSlot({
       >
         {label}
       </Text>
-      {active ? <View style={[styles.activeDot, { backgroundColor: colors.foreground }]} /> : null}
     </Pressable>
   );
 }
@@ -314,117 +340,91 @@ export function ThreadsMobileDockStandalone({
 }
 
 const styles = StyleSheet.create({
-  dockOuter: {
+  barOuter: {
     position: "absolute",
-    left: 12,
-    right: 12,
-    zIndex: 30,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 40,
   },
-  dockBar: {
-    height: 62,
-    borderRadius: 24,
+  barRow: {
+    height: 58,
     flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 6,
+    alignItems: "stretch",
+    paddingHorizontal: 4,
   },
   dockSlot: {
     flex: 1,
-    height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 4,
+    paddingTop: 4,
     position: "relative",
   },
+  activeBar: {
+    position: "absolute",
+    top: 0,
+    width: 24,
+    height: 2.5,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+  },
   dockIconWrap: {
-    width: 28,
+    width: 24,
     height: 24,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
   },
-  centerSlot: {
-    width: 68,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    paddingBottom: 6,
-    gap: 2,
-  },
-  centerOrb: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    marginTop: -22,
-    borderWidth: 3,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.24,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  centerLabel: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 10,
+  pressedSlot: {
+    opacity: 0.62,
   },
   label: {
     fontSize: 10.5,
-    paddingHorizontal: 2,
-    textAlign: "center",
-  },
-  activeDot: {
-    position: "absolute",
-    bottom: 4,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    letterSpacing: -0.1,
   },
   badge: {
     position: "absolute",
-    top: -4,
-    right: -7,
+    top: -5,
+    right: -10,
     minWidth: 16,
     height: 16,
-    borderRadius: RADIUS.full,
+    borderRadius: 8,
+    paddingHorizontal: 4,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 3.5,
   },
   badgeText: {
     fontFamily: FONTS.bodyBold,
     fontSize: 9.5,
   },
-  pressedSlot: {
-    transform: [{ scale: 0.94 }],
-    opacity: 0.78,
-  },
   terasDock: {
-    minHeight: 58,
-    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 6,
+    paddingHorizontal: 4,
   },
   terasSlot: {
     flex: 1,
-    height: 46,
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 46,
   },
   composePill: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.full,
+    width: 46,
+    height: 36,
+    borderRadius: RADIUS.card,
     alignItems: "center",
     justifyContent: "center",
   },
   orderDot: {
     position: "absolute",
-    top: -2,
+    top: -1,
     right: -3,
-    width: 9,
-    height: 9,
-    borderRadius: RADIUS.full,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     borderWidth: 1.5,
   },
 });

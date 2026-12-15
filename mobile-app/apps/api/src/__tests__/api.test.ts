@@ -2312,4 +2312,417 @@ describe("@ebrystore/api security & business logic contracts", () => {
       }),
     );
   });
+
+  it("separates Marketplace orders from TerasPPOB orders via /v1/orders?scope and serves /v1/ppob/history safely", async () => {
+    const ppobOrderId = "550e8400-e29b-41d4-a716-446655440920";
+    const marketOrderId = "550e8400-e29b-41d4-a716-446655440921";
+    const rpcCalls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        fromMap: {
+          orders: {
+            data: [
+              {
+                id: ppobOrderId,
+                order_number: "EBRY-PPOB-100",
+                order_type: "digital_product",
+                status: "completed",
+                total: 10800,
+                paid_at: "2026-12-15T10:00:00Z",
+                created_at: "2026-12-15T10:00:00Z",
+                order_items: [
+                  {
+                    name_snapshot: "Telkomsel 10.000",
+                    store_name_snapshot: "TerasPPOB",
+                    metadata: { source: "digiflazz_ppob", brand: "TELKOMSEL" },
+                  },
+                ],
+              },
+              {
+                id: marketOrderId,
+                order_number: "EBRY-MKT-200",
+                order_type: "digital_product",
+                status: "paid",
+                total: 45000,
+                paid_at: "2026-12-15T09:00:00Z",
+                created_at: "2026-12-15T09:00:00Z",
+                order_items: [
+                  {
+                    name_snapshot: "Template SaaS Premium",
+                    store_name_snapshot: "Nata Store",
+                    metadata: {},
+                  },
+                ],
+              },
+            ],
+          },
+          order_items: {
+            data: [
+              {
+                order_id: ppobOrderId,
+                name_snapshot: "Telkomsel 10.000",
+                sku_snapshot: "tsel10",
+                total: 10800,
+                metadata: {
+                  display_name: "Telkomsel 10.000",
+                  brand: "TELKOMSEL",
+                  category: "Pulsa",
+                  customer_no: "081234567890",
+                },
+                created_at: "2026-12-15T10:00:00Z",
+                orders: {
+                  id: ppobOrderId,
+                  user_id: "user-1",
+                  order_number: "EBRY-PPOB-100",
+                  status: "completed",
+                  total: 10800,
+                  paid_at: "2026-12-15T10:00:00Z",
+                  created_at: "2026-12-15T10:00:00Z",
+                },
+              },
+            ],
+          },
+          credit_ledger: {
+            data: [
+              {
+                id: "led-1",
+                direction: "credit",
+                amount: 50000,
+                source_type: "topup_qris",
+                reference: "TOPUP-001",
+                note: "Isi Saldo QRIS",
+                created_at: "2026-12-15T08:00:00Z",
+              },
+              {
+                id: "led-debit-should-filter",
+                direction: "debit",
+                amount: 10800,
+                source_type: "order_payment",
+                reference: "EBRY-PPOB-100",
+                note: "Debit PPOB",
+                created_at: "2026-12-15T10:00:00Z",
+              },
+            ],
+          },
+        },
+        rpcMap: {
+          digiflazz_get_buyer_order_jobs_batch: {
+            data: [
+              {
+                order_id: ppobOrderId,
+                job: {
+                  ref_id: "DFZ-HIST-001",
+                  display_name: "Telkomsel 10.000",
+                  brand: "TELKOMSEL",
+                  category: "Pulsa",
+                  customer_no: "081234567890",
+                  customer_label: null,
+                  state: "succeeded",
+                  provider_sn: "SN-HIST-778899",
+                  provider_message: "Sukses",
+                  provider_cost_idr: 10100,
+                  margin_idr: 700,
+                },
+              },
+            ],
+          },
+        },
+        rpcSpy: (name, args) => rpcCalls.push({ name, args }),
+      }),
+    });
+
+    // 1. Default GET /v1/orders excludes TerasPPOB orders (scope=marketplace)
+    const mktRes = await app.request("/v1/orders", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(mktRes.status).toBe(200);
+    const mktJson = await mktRes.json();
+    expect(mktJson.meta.scope).toBe("marketplace");
+    expect(mktJson.data).toHaveLength(1);
+    expect(mktJson.data[0].id).toBe(marketOrderId);
+    expect(mktJson.data[0].storeName).toBe("Nata Store");
+    expect(mktJson.data[0].isPpob).toBe(false);
+
+    // 2. GET /v1/orders?scope=ppob returns only TerasPPOB orders
+    const ppobScopeRes = await app.request("/v1/orders?scope=ppob", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(ppobScopeRes.status).toBe(200);
+    const ppobScopeJson = await ppobScopeRes.json();
+    expect(ppobScopeJson.meta.scope).toBe("ppob");
+    expect(ppobScopeJson.data).toHaveLength(1);
+    expect(ppobScopeJson.data[0].id).toBe(ppobOrderId);
+    expect(ppobScopeJson.data[0].isPpob).toBe(true);
+
+    // 3. Fail-closed 401 on anonymous GET /v1/ppob/history
+    const anonHist = await app.request("/v1/ppob/history");
+    expect(anonHist.status).toBe(401);
+
+    // 4. Authenticated GET /v1/ppob/history returns hydrated PPOB orders + credit topups only, no cost/margin leak
+    const histRes = await app.request("/v1/ppob/history?limit=15", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(histRes.status).toBe(200);
+    expect(histRes.headers.get("cache-control")).toBe("private, no-store");
+    const histJson = await histRes.json();
+    expect(histJson.data.orders).toHaveLength(1);
+    expect(histJson.data.orders[0]).toEqual(
+      expect.objectContaining({
+        orderId: ppobOrderId,
+        orderNumber: "EBRY-PPOB-100",
+        displayName: "Telkomsel 10.000",
+        brand: "TELKOMSEL",
+        customerNo: "081234567890",
+        jobState: "succeeded",
+        providerSn: "SN-HIST-778899",
+      }),
+    );
+    expect(histJson.data.orders[0].provider_cost_idr).toBeUndefined();
+    expect(histJson.data.orders[0].margin_idr).toBeUndefined();
+    expect(histJson.data.topups).toHaveLength(1);
+    expect(histJson.data.topups[0].id).toBe("led-1");
+    expect(histJson.data.topups[0].direction).toBe("credit");
+    expect(
+      rpcCalls.some(
+        (c) =>
+          c.name === "digiflazz_get_buyer_order_jobs_batch" &&
+          c.args?._user_id === "user-1",
+      ),
+    ).toBe(true);
+  });
+
+  it("enforces auth/validation on chat location geocoding routes and accepts valid location chat attachments", async () => {
+    const inquiryId = "550e8400-e29b-41d4-a716-446655440099";
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        user: { id: "user-1", email: "buyer@ebry.id" },
+        fromMap: {
+          product_inquiries: {
+            data: { id: inquiryId, user_id: "user-1", store_id: "store-1", status: "open" },
+          },
+          product_inquiry_messages: {
+            data: {
+              id: "550e8400-e29b-41d4-a716-446655440100",
+              inquiry_id: inquiryId,
+              sender_id: "user-1",
+              sender_role: "customer",
+              body: "",
+              attachment: {
+                kind: "location",
+                lat: -6.175392,
+                lng: 106.827153,
+                label: "Monas",
+                address: "Gambir, Jakarta Pusat",
+              },
+              reply_to_id: null,
+              reactions: {},
+              is_system: false,
+              edited_at: null,
+              deleted_at: null,
+              created_at: "2026-12-15T16:00:00Z",
+            },
+          },
+        },
+      }),
+    });
+
+    // 1. Anonymous callers are blocked (401)
+    expect((await app.request("/v1/chats/location/search?q=monas")).status).toBe(401);
+    expect((await app.request("/v1/chats/location/reverse?lat=-6.17&lng=106.82")).status).toBe(401);
+
+    // 2. Invalid query / out-of-range coordinates fail closed (400)
+    const shortQ = await app.request("/v1/chats/location/search?q=a", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(shortQ.status).toBe(400);
+
+    const badCoords = await app.request("/v1/chats/location/reverse?lat=120&lng=106.8", {
+      headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+    });
+    expect(badCoords.status).toBe(400);
+
+    // 3. Valid Nominatim search & reverse return normalized payloads
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              lat: "-6.175392",
+              lon: "106.827153",
+              name: "Monumen Nasional",
+              display_name: "Monumen Nasional, Gambir, Jakarta Pusat",
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "Monumen Nasional",
+            display_name: "Monumen Nasional, Gambir, Jakarta Pusat",
+            address: { road: "Jalan Medan Merdeka", city: "Jakarta Pusat" },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    try {
+      const searchRes = await app.request("/v1/chats/location/search?q=monas", {
+        headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+      });
+      expect(searchRes.status).toBe(200);
+      const searchJson = await searchRes.json();
+      expect(searchJson.data.results[0]).toEqual({
+        lat: -6.175392,
+        lng: 106.827153,
+        label: "Monumen Nasional",
+        address: "Monumen Nasional, Gambir, Jakarta Pusat",
+      });
+
+      const revRes = await app.request("/v1/chats/location/reverse?lat=-6.175392&lng=106.827153", {
+        headers: { Authorization: "Bearer valid-jwt-token-0123456789" },
+      });
+      expect(revRes.status).toBe(200);
+      const revJson = await revRes.json();
+      expect(revJson.data.label).toBe("Monumen Nasional");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+
+    // 4. Sending location message accepts valid coords (201) and rejects invalid lat (400)
+    const badLocMsg = await app.request(`/v1/chats/${inquiryId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        body: "",
+        attachment: { kind: "location", lat: 120, lng: 106.827153 },
+      }),
+    });
+    expect(badLocMsg.status).toBe(400);
+
+    const okLocMsg = await app.request(`/v1/chats/${inquiryId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        body: "",
+        attachment: {
+          kind: "location",
+          lat: -6.175392,
+          lng: 106.827153,
+          label: "Monas",
+          address: "Gambir, Jakarta Pusat",
+        },
+      }),
+    });
+    expect(okLocMsg.status).toBe(201);
+    const okLocJson = await okLocMsg.json();
+    expect(okLocJson.data.attachment.kind).toBe("location");
+  });
+
+  it("enforces auth/validation on service-offers routes and supports Deal-First brief + DP 50% acceptance", async () => {
+    const offerId = "550e8400-e29b-41d4-a716-446655440201";
+    const orderId = "550e8400-e29b-41d4-a716-446655440202";
+    const stageId = "550e8400-e29b-41d4-a716-446655440203";
+    const paymentId = "550e8400-e29b-41d4-a716-446655440204";
+
+    const app = createApp({
+      supabaseFactory: makeFactory({
+        user: { id: "user-1", email: "buyer@ebry.id" },
+        rpcMap: {
+          create_service_brief: {
+            data: { id: offerId, offer_number: "OFF-20261216-00001", status: "brief_submitted" },
+          },
+          respond_service_offer: {
+            data: {
+              accepted: true,
+              order_id: orderId,
+              order_number: "EBRY-JASA-20261216-ABC123",
+              stage_id: stageId,
+              payment_id: paymentId,
+              payable_amount: 150000,
+            },
+          },
+        },
+      }),
+    });
+
+    // 1. Fail-closed 401 when unauthenticated
+    expect(
+      (
+        await app.request("/v1/service-offers/brief", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providerType: "platform",
+            title: "Proposal Skripsi",
+            categorySlug: "proposal",
+            briefDescription: "Butuh bantuan pembuatan proposal sistem informasi 20 halaman.",
+          }),
+        })
+      ).status,
+    ).toBe(401);
+
+    // 2. Reject too-short brief (400)
+    const badBrief = await app.request("/v1/service-offers/brief", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        providerType: "platform",
+        title: "Hi",
+        categorySlug: "proposal",
+        briefDescription: "pendek",
+      }),
+    });
+    expect(badBrief.status).toBe(400);
+
+    // 3. Submit valid Bantuan Tugas brief (201, Rp0 upfront)
+    const okBrief = await app.request("/v1/service-offers/brief", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        providerType: "platform",
+        title: "Pembuatan Website & Aplikasi Android",
+        categorySlug: "website",
+        briefDescription: "Website company profile + integrasi API Android sesuai spesifikasi.",
+      }),
+    });
+    expect(okBrief.status).toBe(201);
+    const briefJson = await okBrief.json();
+    expect(briefJson.data.offerNumber).toBe("OFF-20261216-00001");
+
+    // 4. Buyer accepts deal -> receives orderId, stageId, paymentId, and DP 50% payableAmount
+    const acceptRes = await app.request(`/v1/service-offers/${offerId}/respond`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-jwt-token-0123456789",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ accept: true }),
+    });
+    expect(acceptRes.status).toBe(200);
+    const acceptJson = await acceptRes.json();
+    expect(acceptJson.data).toEqual(
+      expect.objectContaining({
+        accepted: true,
+        orderId,
+        stageId,
+        paymentId,
+        payableAmount: 150000,
+      }),
+    );
+  });
 });

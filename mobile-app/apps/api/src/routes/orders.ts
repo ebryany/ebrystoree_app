@@ -59,12 +59,18 @@ export function orderRoutes() {
     const sb = c.get("sb");
     const userId = c.get("userId");
     const filter = (c.req.query("filter") ?? "all") as BuyerOrderFilterKey;
+    const rawScope = (c.req.query("scope") ?? "marketplace").toLowerCase();
+    const scope: "marketplace" | "ppob" | "all" =
+      rawScope === "ppob" ? "ppob" : rawScope === "all" ? "all" : "marketplace";
     const cursor = c.req.query("cursor");
     const limit = Math.min(40, Math.max(1, Number(c.req.query("limit") ?? 20) || 20));
+    const fetchLimit = scope === "all" ? limit + 1 : Math.min(100, limit * 3 + 1);
 
     let query = sb
       .from("orders")
-      .select("id, order_number, order_type, status, total, paid_at, created_at, order_items(name_snapshot)")
+      .select(
+        "id, order_number, order_type, status, total, paid_at, created_at, order_items(name_snapshot, store_name_snapshot, metadata)",
+      )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
@@ -73,26 +79,53 @@ export function orderRoutes() {
     }
     if (cursor) query = query.lt("created_at", cursor);
 
-    const { data, error } = await query.limit(limit + 1);
+    const { data, error } = await query.limit(fetchLimit);
     if (error) return fail(c, "ORDERS_LOAD_FAILED", error, 500);
 
-    const rows = (data ?? []) as any[];
-    const hasMore = rows.length > limit;
-    const slice = hasMore ? rows.slice(0, limit) : rows;
+    const isPpobOrderRow = (row: any): boolean => {
+      const items = Array.isArray(row?.order_items) ? row.order_items : [];
+      return items.some((it: any) => {
+        if (String(it?.store_name_snapshot ?? "").trim().toLowerCase() === "terasppob") {
+          return true;
+        }
+        const meta = it?.metadata && typeof it.metadata === "object" ? it.metadata : null;
+        return meta && String(meta.source ?? "").toLowerCase().includes("ppob");
+      });
+    };
+
+    const allRows = (data ?? []) as any[];
+    const scopedRows =
+      scope === "all"
+        ? allRows
+        : scope === "ppob"
+          ? allRows.filter(isPpobOrderRow)
+          : allRows.filter((r) => !isPpobOrderRow(r));
+
+    const hasMore = scopedRows.length > limit;
+    const slice = hasMore ? scopedRows.slice(0, limit) : scopedRows;
     const nextCursor = hasMore ? String(slice[slice.length - 1]?.created_at ?? "") : null;
 
-    const items: OrderSummaryDTO[] = slice.map((r) => ({
-      id: String(r.id),
-      orderNumber: String(r.order_number ?? ""),
-      orderType: String(r.order_type ?? "digital_product"),
-      status: String(r.status),
-      paymentStatus: r.paid_at ? "paid" : null,
-      totalAmount: Number(r.total ?? 0),
-      title: String(r.order_items?.[0]?.name_snapshot ?? "Pesanan Ebrystore"),
-      createdAt: String(r.created_at),
-    }));
+    const items: OrderSummaryDTO[] = slice.map((r) => {
+      const firstItem = Array.isArray(r.order_items) ? r.order_items[0] : null;
+      const storeName =
+        typeof firstItem?.store_name_snapshot === "string" && firstItem.store_name_snapshot.trim()
+          ? firstItem.store_name_snapshot.trim()
+          : null;
+      return {
+        id: String(r.id),
+        orderNumber: String(r.order_number ?? ""),
+        orderType: String(r.order_type ?? "digital_product"),
+        status: String(r.status),
+        paymentStatus: r.paid_at ? "paid" : null,
+        totalAmount: Number(r.total ?? 0),
+        title: String(firstItem?.name_snapshot ?? "Pesanan Ebrystore"),
+        storeName,
+        isPpob: isPpobOrderRow(r),
+        createdAt: String(r.created_at),
+      };
+    });
 
-    return ok(c, items, { nextCursor });
+    return ok(c, items, { nextCursor, scope });
   });
 
   app.get("/entitlements", async (c) => {

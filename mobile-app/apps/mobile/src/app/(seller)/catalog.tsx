@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
-  Modal,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -36,6 +35,7 @@ import { StatusPill } from "../../components/StatusPill";
 import { Button } from "../../components/Button";
 import { EmptyState, ErrorState, OrderCardSkeleton } from "../../components/States";
 import { confirmDialog, showToast } from "../../components/FeedbackHost";
+import { SocialBottomSheet } from "../../components/SocialBottomSheet";
 
 /**
  * Katalog Toko Seller (`src/routes/_authenticated/seller.produk.index.tsx` + `seller.jasa.tsx` di Web):
@@ -173,6 +173,282 @@ export default function SellerCatalogScreen() {
     return list.filter((it: any) => String(it.name ?? "").toLowerCase().includes(q));
   }, [tab, prodsQ.data, servicesQ.data, search]);
 
+  const renderCatalogItem = useCallback(
+    ({ item }: { item: any }) => {
+      if (tab === "services") {
+        const svcStatus = String(item.status ?? "draft");
+        const svcVersion = Number(item.version ?? 1);
+        return (
+          <SurfaceCard style={{ gap: 10 }}>
+            <View style={styles.itemRow}>
+              <View
+                style={[
+                  styles.thumbBox,
+                  { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
+                ]}
+              >
+                {item.thumbnailUrl ? (
+                  <Image
+                    source={{ uri: item.thumbnailUrl }}
+                    style={{ width: "100%", height: "100%" }}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                  />
+                ) : (
+                  <Briefcase size={20} color={colors.primary} />
+                )}
+              </View>
+
+              <View style={{ flex: 1, gap: 4 }}>
+                <StatusPill value={svcStatus} kind="raw" />
+                <Text
+                  style={{ fontFamily: FONTS.bodySemi, fontSize: 14.5, color: colors.foreground }}
+                  numberOfLines={2}
+                >
+                  {String(item.name)}
+                </Text>
+                <Text
+                  style={[
+                    { fontFamily: FONTS.displayBold, fontSize: 15, color: colors.price },
+                    TYPOGRAPHY.tabular,
+                  ]}
+                >
+                  {formatIDR(Number(item.price ?? 0))}
+                </Text>
+                {item.moderationNote ? (
+                  <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: colors.destructive }}>
+                    Catatan moderasi: {String(item.moderationNote)}
+                  </Text>
+                ) : null}
+              </View>
+
+              {svcStatus === "approved" ? (
+                <Pressable
+                  accessibilityLabel="Lihat halaman jasa"
+                  onPress={() => router.push(`/service/${item.id}`)}
+                  style={styles.previewBtn}
+                >
+                  <ExternalLink size={16} color={colors.primary} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            <View style={styles.cardActionRow}>
+              <Pressable
+                onPress={() => router.push(`/modals/seller-service-form?id=${item.id}`)}
+                style={[
+                  styles.cardActionBtn,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <Pencil size={14} color={colors.foreground} />
+                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
+                  Edit Jasa
+                </Text>
+              </Pressable>
+
+              {svcStatus === "draft" || svcStatus === "rejected" ? (
+                <Pressable
+                  onPress={() =>
+                    serviceTransitionMut.mutate({
+                      id: String(item.id),
+                      expectedVersion: svcVersion,
+                      action: "submit",
+                    })
+                  }
+                  style={[
+                    styles.cardActionBtn,
+                    { backgroundColor: colors.surfaceSelected, borderColor: colors.primary },
+                  ]}
+                >
+                  <Send size={13} color={colors.primary} />
+                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary }}>
+                    Ajukan
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              {svcStatus !== "archived" ? (
+                <Pressable
+                  onPress={() =>
+                    confirmDialog({
+                      title: "Arsipkan jasa ini?",
+                      message: `${item.name} akan ditarik dari katalog publik.`,
+                      confirmLabel: "Arsipkan",
+                      destructive: true,
+                      onConfirm: () =>
+                        serviceTransitionMut.mutate({
+                          id: String(item.id),
+                          expectedVersion: svcVersion,
+                          action: "archive",
+                        }),
+                    })
+                  }
+                  style={[
+                    styles.iconActionBtn,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Trash2 size={14} color={colors.destructive} />
+                </Pressable>
+              ) : null}
+            </View>
+          </SurfaceCard>
+        );
+      }
+
+      const isReseller = item.reseller_catalog_id != null;
+      const canRestockCode = item.delivery_mode === "code" && !isReseller;
+      const prodStatus = String(item.status ?? "draft");
+      return (
+        <SurfaceCard style={{ gap: 10 }}>
+          <View style={styles.itemRow}>
+            <View
+              style={[
+                styles.thumbBox,
+                { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
+              ]}
+            >
+              {item.thumbnail_url ? (
+                <Image
+                  source={{ uri: item.thumbnail_url }}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                />
+              ) : (
+                <Package size={20} color={colors.primary} />
+              )}
+            </View>
+
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <StatusPill value={prodStatus} kind="raw" />
+                {isReseller ? (
+                  <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 10.5, color: colors.primary }}>
+                    RESELLER OTOMATIS
+                  </Text>
+                ) : (
+                  <Text
+                    style={[
+                      { fontFamily: FONTS.body, fontSize: 12, color: colors.mutedForeground },
+                      TYPOGRAPHY.tabular,
+                    ]}
+                  >
+                    Stok: {item.stock_count ?? "File bersama"}
+                  </Text>
+                )}
+              </View>
+
+              <Text
+                style={{ fontFamily: FONTS.bodySemi, fontSize: 14.5, color: colors.foreground }}
+                numberOfLines={2}
+              >
+                {String(item.name)}
+              </Text>
+
+              <Text
+                style={[
+                  { fontFamily: FONTS.displayBold, fontSize: 15, color: colors.price },
+                  TYPOGRAPHY.tabular,
+                ]}
+              >
+                {formatIDR(Number(item.discount_price ?? item.price ?? 0))}
+              </Text>
+            </View>
+
+            {prodStatus === "published" && item.slug ? (
+              <Pressable
+                accessibilityLabel="Lihat halaman produk"
+                onPress={() => router.push(`/product/${item.slug}`)}
+                style={styles.previewBtn}
+              >
+                <ExternalLink size={16} color={colors.primary} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.cardActionRow}>
+            <Pressable
+              onPress={() => router.push(`/modals/seller-product-form?id=${item.id}`)}
+              style={[
+                styles.cardActionBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Pencil size={14} color={colors.foreground} />
+              <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
+                Edit
+              </Text>
+            </Pressable>
+
+            {canRestockCode ? (
+              <Pressable
+                onPress={() => setRestockProduct({ id: String(item.id), name: String(item.name) })}
+                style={[
+                  styles.cardActionBtn,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <KeyRound size={14} color={colors.primary} />
+                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
+                  + Stok
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {prodStatus === "draft" ? (
+              <Pressable
+                onPress={() => submitProductMut.mutate(String(item.id))}
+                style={[
+                  styles.cardActionBtn,
+                  { backgroundColor: colors.surfaceSelected, borderColor: colors.primary },
+                ]}
+              >
+                <Send size={13} color={colors.primary} />
+                <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary }}>
+                  Ajukan
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={() =>
+                confirmDialog({
+                  title: "Arsipkan produk ini?",
+                  message: `${item.name} akan ditarik dari katalog publik.`,
+                  confirmLabel: "Arsipkan",
+                  destructive: true,
+                  onConfirm: () => archiveProductMut.mutate(String(item.id)),
+                })
+              }
+              style={[
+                styles.iconActionBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Trash2 size={14} color={colors.destructive} />
+            </Pressable>
+          </View>
+        </SurfaceCard>
+      );
+    },
+    [
+      tab,
+      colors.surfaceSelected,
+      colors.border,
+      colors.primary,
+      colors.foreground,
+      colors.price,
+      colors.destructive,
+      colors.surface,
+      colors.mutedForeground,
+      serviceTransitionMut,
+      submitProductMut,
+      archiveProductMut,
+    ],
+  );
+
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.background }]}>
       <SiteHeader variant="seller" />
@@ -284,263 +560,7 @@ export default function SellerCatalogScreen() {
             tintColor={colors.primary}
           />
         }
-        renderItem={({ item }: { item: any }) => {
-          if (tab === "services") {
-            const svcStatus = String(item.status ?? "draft");
-            const svcVersion = Number(item.version ?? 1);
-            return (
-              <SurfaceCard style={{ gap: 10 }}>
-                <View style={styles.itemRow}>
-                  <View
-                    style={[
-                      styles.thumbBox,
-                      { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
-                    ]}
-                  >
-                    {item.thumbnailUrl ? (
-                      <Image
-                        source={{ uri: item.thumbnailUrl }}
-                        style={{ width: "100%", height: "100%" }}
-                        contentFit="cover"
-                      />
-                    ) : (
-                      <Briefcase size={20} color={colors.primary} />
-                    )}
-                  </View>
-
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <StatusPill value={svcStatus} kind="raw" />
-                    <Text
-                      style={{ fontFamily: FONTS.bodySemi, fontSize: 14.5, color: colors.foreground }}
-                      numberOfLines={2}
-                    >
-                      {String(item.name)}
-                    </Text>
-                    <Text
-                      style={[
-                        { fontFamily: FONTS.displayBold, fontSize: 15, color: colors.price },
-                        TYPOGRAPHY.tabular,
-                      ]}
-                    >
-                      {formatIDR(Number(item.price ?? 0))}
-                    </Text>
-                    {item.moderationNote ? (
-                      <Text style={{ fontFamily: FONTS.body, fontSize: 11.5, color: colors.destructive }}>
-                        Catatan moderasi: {String(item.moderationNote)}
-                      </Text>
-                    ) : null}
-                  </View>
-
-                  {svcStatus === "approved" ? (
-                    <Pressable
-                      accessibilityLabel="Lihat halaman jasa"
-                      onPress={() => router.push(`/service/${item.id}`)}
-                      style={styles.previewBtn}
-                    >
-                      <ExternalLink size={16} color={colors.primary} />
-                    </Pressable>
-                  ) : null}
-                </View>
-
-                <View style={styles.cardActionRow}>
-                  <Pressable
-                    onPress={() => router.push(`/modals/seller-service-form?id=${item.id}`)}
-                    style={[
-                      styles.cardActionBtn,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
-                    <Pencil size={14} color={colors.foreground} />
-                    <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
-                      Edit Jasa
-                    </Text>
-                  </Pressable>
-
-                  {svcStatus === "draft" || svcStatus === "rejected" ? (
-                    <Pressable
-                      onPress={() =>
-                        serviceTransitionMut.mutate({
-                          id: String(item.id),
-                          expectedVersion: svcVersion,
-                          action: "submit",
-                        })
-                      }
-                      style={[
-                        styles.cardActionBtn,
-                        { backgroundColor: colors.surfaceSelected, borderColor: colors.primary },
-                      ]}
-                    >
-                      <Send size={13} color={colors.primary} />
-                      <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary }}>
-                        Ajukan
-                      </Text>
-                    </Pressable>
-                  ) : null}
-
-                  {svcStatus !== "archived" ? (
-                    <Pressable
-                      onPress={() =>
-                        confirmDialog({
-                          title: "Arsipkan jasa ini?",
-                          message: `${item.name} akan ditarik dari katalog publik.`,
-                          confirmLabel: "Arsipkan",
-                          destructive: true,
-                          onConfirm: () =>
-                            serviceTransitionMut.mutate({
-                              id: String(item.id),
-                              expectedVersion: svcVersion,
-                              action: "archive",
-                            }),
-                        })
-                      }
-                      style={[
-                        styles.iconActionBtn,
-                        { backgroundColor: colors.surface, borderColor: colors.border },
-                      ]}
-                    >
-                      <Trash2 size={14} color={colors.destructive} />
-                    </Pressable>
-                  ) : null}
-                </View>
-              </SurfaceCard>
-            );
-          }
-
-          const isReseller = item.reseller_catalog_id != null;
-          const canRestockCode = item.delivery_mode === "code" && !isReseller;
-          const prodStatus = String(item.status ?? "draft");
-          return (
-            <SurfaceCard style={{ gap: 10 }}>
-              <View style={styles.itemRow}>
-                <View
-                  style={[
-                    styles.thumbBox,
-                    { backgroundColor: colors.surfaceSelected, borderColor: colors.border },
-                  ]}
-                >
-                  {item.thumbnail_url ? (
-                    <Image
-                      source={{ uri: item.thumbnail_url }}
-                      style={{ width: "100%", height: "100%" }}
-                      contentFit="cover"
-                    />
-                  ) : (
-                    <Package size={20} color={colors.primary} />
-                  )}
-                </View>
-
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <StatusPill value={prodStatus} kind="raw" />
-                    {isReseller ? (
-                      <Text style={{ fontFamily: FONTS.bodyBold, fontSize: 10.5, color: colors.primary }}>
-                        RESELLER OTOMATIS
-                      </Text>
-                    ) : (
-                      <Text
-                        style={[
-                          { fontFamily: FONTS.body, fontSize: 12, color: colors.mutedForeground },
-                          TYPOGRAPHY.tabular,
-                        ]}
-                      >
-                        Stok: {item.stock_count ?? "File bersama"}
-                      </Text>
-                    )}
-                  </View>
-
-                  <Text
-                    style={{ fontFamily: FONTS.bodySemi, fontSize: 14.5, color: colors.foreground }}
-                    numberOfLines={2}
-                  >
-                    {String(item.name)}
-                  </Text>
-
-                  <Text
-                    style={[
-                      { fontFamily: FONTS.displayBold, fontSize: 15, color: colors.price },
-                      TYPOGRAPHY.tabular,
-                    ]}
-                  >
-                    {formatIDR(Number(item.discount_price ?? item.price ?? 0))}
-                  </Text>
-                </View>
-
-                {prodStatus === "published" && item.slug ? (
-                  <Pressable
-                    accessibilityLabel="Lihat halaman produk"
-                    onPress={() => router.push(`/product/${item.slug}`)}
-                    style={styles.previewBtn}
-                  >
-                    <ExternalLink size={16} color={colors.primary} />
-                  </Pressable>
-                ) : null}
-              </View>
-
-              <View style={styles.cardActionRow}>
-                <Pressable
-                  onPress={() => router.push(`/modals/seller-product-form?id=${item.id}`)}
-                  style={[
-                    styles.cardActionBtn,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Pencil size={14} color={colors.foreground} />
-                  <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
-                    Edit
-                  </Text>
-                </Pressable>
-
-                {canRestockCode ? (
-                  <Pressable
-                    onPress={() => setRestockProduct({ id: String(item.id), name: String(item.name) })}
-                    style={[
-                      styles.cardActionBtn,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
-                    <KeyRound size={14} color={colors.primary} />
-                    <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.foreground }}>
-                      + Stok
-                    </Text>
-                  </Pressable>
-                ) : null}
-
-                {prodStatus === "draft" ? (
-                  <Pressable
-                    onPress={() => submitProductMut.mutate(String(item.id))}
-                    style={[
-                      styles.cardActionBtn,
-                      { backgroundColor: colors.surfaceSelected, borderColor: colors.primary },
-                    ]}
-                  >
-                    <Send size={13} color={colors.primary} />
-                    <Text style={{ fontFamily: FONTS.bodySemi, fontSize: 12.5, color: colors.primary }}>
-                      Ajukan
-                    </Text>
-                  </Pressable>
-                ) : null}
-
-                <Pressable
-                  onPress={() =>
-                    confirmDialog({
-                      title: "Arsipkan produk ini?",
-                      message: `${item.name} akan ditarik dari katalog publik.`,
-                      confirmLabel: "Arsipkan",
-                      destructive: true,
-                      onConfirm: () => archiveProductMut.mutate(String(item.id)),
-                    })
-                  }
-                  style={[
-                    styles.iconActionBtn,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Trash2 size={14} color={colors.destructive} />
-                </Pressable>
-              </View>
-            </SurfaceCard>
-          );
-        }}
+        renderItem={renderCatalogItem}
         ListEmptyComponent={
           (tab === "products" ? prodsQ.isPending : servicesQ.isPending) ? (
             <OrderCardSkeleton count={4} />
@@ -568,44 +588,47 @@ export default function SellerCatalogScreen() {
         }
       />
 
-      <Modal visible={Boolean(restockProduct)} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: colors.foreground }}>
-              Tambah Kode Stok
-            </Text>
-            <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: colors.mutedForeground }}>
-              {restockProduct?.name} (masukkan 1 kode lisensi/akun per baris)
-            </Text>
-            <TextInput
-              multiline
-              numberOfLines={5}
-              value={codesText}
-              onChangeText={setCodesText}
-              placeholder={"KODE-LISENSI-001\nKODE-LISENSI-002"}
-              placeholderTextColor={colors.mutedForeground}
-              style={[
-                styles.textarea,
-                { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground },
-              ]}
+      <SocialBottomSheet
+        visible={Boolean(restockProduct)}
+        onClose={() => setRestockProduct(null)}
+        title="Tambah Kode Stok"
+        subtitle={
+          restockProduct
+            ? `${restockProduct.name} · masukkan 1 kode lisensi/akun per baris`
+            : undefined
+        }
+        keyboardAware
+        maxHeightRatio={0.78}
+      >
+        <View style={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 18, gap: 14 }}>
+          <TextInput
+            multiline
+            numberOfLines={5}
+            value={codesText}
+            onChangeText={setCodesText}
+            placeholder={"KODE-LISENSI-001\nKODE-LISENSI-002"}
+            placeholderTextColor={colors.mutedForeground}
+            style={[
+              styles.textarea,
+              { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground },
+            ]}
+          />
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Button
+              label="Batal"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => setRestockProduct(null)}
             />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button
-                label="Batal"
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => setRestockProduct(null)}
-              />
-              <Button
-                label="Simpan Stok"
-                style={{ flex: 1 }}
-                loading={restockMut.isPending}
-                onPress={() => restockMut.mutate()}
-              />
-            </View>
+            <Button
+              label="Simpan Stok"
+              style={{ flex: 1 }}
+              loading={restockMut.isPending}
+              onPress={() => restockMut.mutate()}
+            />
           </View>
         </View>
-      </Modal>
+      </SocialBottomSheet>
     </SafeAreaView>
   );
 }

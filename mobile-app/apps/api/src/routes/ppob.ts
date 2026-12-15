@@ -8,6 +8,9 @@ import {
   type CreatePpobOrderResponseDTO,
   type PpobCatalogItemDTO,
   type PpobCatalogResponseDTO,
+  type PpobHistoryOrderItemDTO,
+  type PpobHistoryResponseDTO,
+  type PpobHistoryTopupItemDTO,
   type PpobResellerContextDTO,
 } from "@ebrystore/shared";
 import { optionalAuth, rateLimit, requireAuth, type ApiAppEnv } from "../middleware/auth.js";
@@ -181,6 +184,156 @@ export function ppobRoutes() {
     c.header("Cache-Control", "private, max-age=15");
     c.header("CDN-Cache-Control", "private, no-store");
     return ok(c, toCatalogDto(parsed.data));
+  });
+
+  /**
+   * Riwayat khusus TerasPPOB (Pulsa, Data, PLN, E-Wallet, Game + riwayat Isi Saldo & Auto-Refund).
+   * Terpisah 100% dari riwayat pesanan Marketplace (`/v1/orders?scope=marketplace`).
+   * Dibatasi ketat pada `userId` pemanggil dan tidak pernah membocorkan harga modal/margin.
+   */
+  app.get("/history", requireAuth(), async (c) => {
+    const userId = c.get("userId");
+    const sb = c.get("sb");
+    const admin = c.get("supabaseFactory").admin();
+    const limit = Math.min(30, Math.max(1, Number(c.req.query("limit") ?? 25) || 25));
+
+    const [{ data: itemRows, error: itemErr }, { data: ledgerRows, error: ledgerErr }] =
+      await Promise.all([
+        sb
+          .from("order_items")
+          .select(
+            "order_id, name_snapshot, sku_snapshot, total, metadata, created_at, orders!inner(id, user_id, order_number, status, total, paid_at, created_at)",
+          )
+          .eq("store_name_snapshot", "TerasPPOB")
+          .eq("orders.user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(limit),
+        sb
+          .from("credit_ledger")
+          .select("id, direction, amount, source_type, reference, note, created_at")
+          .eq("user_id", userId)
+          .eq("direction", "credit")
+          .order("created_at", { ascending: false })
+          .limit(limit),
+      ]);
+
+    if (itemErr && ledgerErr) {
+      return fail(c, "PPOB_HISTORY_LOAD_FAILED", "Riwayat TerasPPOB gagal dimuat.", 500);
+    }
+
+    const rawOrders = Array.isArray(itemRows) ? itemRows : [];
+    const orderIds = Array.from(
+      new Set(
+        rawOrders
+          .map((row: any) => {
+            const ord = Array.isArray(row.orders) ? row.orders[0] : row.orders;
+            return String(ord?.id ?? row.order_id ?? "");
+          })
+          .filter(Boolean),
+      ),
+    );
+
+    let batchJobsMap: Map<string, any> | null = null;
+    if (admin && orderIds.length > 0) {
+      try {
+        const batchRes = await admin.rpc("digiflazz_get_buyer_order_jobs_batch", {
+          _order_ids: orderIds,
+          _user_id: userId,
+        });
+        if (!batchRes?.error && Array.isArray(batchRes?.data)) {
+          batchJobsMap = new Map<string, any>();
+          for (const entry of batchRes.data as Array<{ order_id?: string; job?: any }>) {
+            if (
+              entry?.order_id &&
+              entry.job &&
+              typeof entry.job === "object" &&
+              typeof entry.job.ref_id === "string"
+            ) {
+              batchJobsMap.set(String(entry.order_id), entry.job);
+            }
+          }
+        }
+      } catch {
+        batchJobsMap = null;
+      }
+    }
+
+    const hydratedOrders: PpobHistoryOrderItemDTO[] = await Promise.all(
+      rawOrders.map(async (row: any) => {
+        const ord = Array.isArray(row.orders) ? row.orders[0] : row.orders;
+        const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+        const orderId = String(ord?.id ?? row.order_id);
+
+        let job: any = batchJobsMap ? (batchJobsMap.get(orderId) ?? null) : null;
+        if (!batchJobsMap && admin) {
+          try {
+            const single = await loadBuyerPpobJob(admin, orderId, userId);
+            if (single) {
+              job = {
+                display_name: single.displayName,
+                brand: single.brand,
+                category: single.category,
+                customer_no: single.customerNo,
+                customer_label: single.customerLabel,
+                state: single.state,
+                provider_sn: single.providerSn,
+                provider_message: single.providerMessage,
+                ref_id: single.refId,
+              };
+            }
+          } catch {
+            job = null;
+          }
+        }
+
+        return {
+          orderId,
+          orderNumber: String(ord?.order_number ?? ""),
+          orderStatus: String(ord?.status ?? "pending"),
+          total: Number(ord?.total ?? row.total ?? 0),
+          paidAt: typeof ord?.paid_at === "string" ? ord.paid_at : null,
+          createdAt: String(ord?.created_at ?? row.created_at ?? ""),
+          displayName: String(
+            job?.display_name ||
+              meta.display_name ||
+              row.name_snapshot ||
+              row.sku_snapshot ||
+              "Produk PPOB",
+          ),
+          brand: String(job?.brand || meta.brand || ""),
+          category: String(job?.category || meta.category || ""),
+          customerNo: String(job?.customer_no || meta.customer_no || ""),
+          customerLabel:
+            typeof job?.customer_label === "string"
+              ? job.customer_label
+              : typeof meta.customer_label === "string"
+                ? meta.customer_label
+                : null,
+          jobState: (job?.state ?? null) as PpobHistoryOrderItemDTO["jobState"],
+          providerSn:
+            typeof job?.provider_sn === "string" && job.provider_sn.trim()
+              ? job.provider_sn.trim()
+              : null,
+          providerMessage: typeof job?.provider_message === "string" ? job.provider_message : null,
+          refId: typeof job?.ref_id === "string" ? job.ref_id : null,
+        };
+      }),
+    );
+
+    const topups: PpobHistoryTopupItemDTO[] = (Array.isArray(ledgerRows) ? ledgerRows : [])
+      .filter((entry: any) => entry.direction === "credit")
+      .map((entry: any) => ({
+        id: String(entry.id),
+        direction: String(entry.direction),
+        amount: Number(entry.amount ?? 0),
+        sourceType: String(entry.source_type ?? ""),
+        reference: typeof entry.reference === "string" ? entry.reference : null,
+        note: typeof entry.note === "string" ? entry.note : null,
+        createdAt: String(entry.created_at ?? ""),
+      }));
+
+    c.header("Cache-Control", "private, no-store");
+    return ok(c, { orders: hydratedOrders, topups } satisfies PpobHistoryResponseDTO);
   });
 
   /** Cek nama & daya pelanggan PLN Prabayar sebelum checkout. */

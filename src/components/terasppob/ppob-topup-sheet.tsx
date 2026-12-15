@@ -35,6 +35,11 @@ import {
   submitTopupProof,
 } from "@/lib/topup-manual.functions";
 import { cn, safeExternalHref } from "@/lib/utils";
+import {
+  QrisFrameStatusOverlay,
+  useQrisAutoDetect,
+  useQrisPaidSequence,
+} from "@/components/ebry/qris-payment-transition";
 import { EbryAppBadge, OperatorBadge, QrisBrandBadge } from "./ppob-icons";
 import { PpobCopyButton, PpobSlidingRupiah } from "./ppob-motion";
 
@@ -266,9 +271,41 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
     };
   }, [qris?.qrString]);
 
+  const pendingReceiptRef = useRef<TopupReceipt | null>(null);
+
+  const {
+    phase: paidPhase,
+    trigger: triggerPaidSequence,
+    reset: resetPaidSequence,
+  } = useQrisPaidSequence({
+    onComplete: async () => {
+      const paidSnapshot = pendingReceiptRef.current;
+      pendingReceiptRef.current = null;
+      if (paidSnapshot) setReceipt(paidSnapshot);
+      setQris(null);
+      setTopupId(null);
+      setTopupNumber(null);
+      resetPaidSequence();
+      toast.success("Isi saldo berhasil. Saldo kamu sudah bertambah.");
+      await onPaidRef.current();
+    },
+  });
+
+  const handleTriggerQrisTopupPaid = useCallback(() => {
+    if (!pendingReceiptRef.current) {
+      pendingReceiptRef.current = {
+        topupNumber: topupNumber ?? "TOPUP",
+        amount: Number(qris?.amount ?? 0),
+        providerLabel: providerDisplayName(qris?.provider),
+        paidAt: new Date().toISOString(),
+      };
+    }
+    triggerPaidSequence();
+  }, [qris, topupNumber, triggerPaidSequence]);
+
   const verifyQris = useCallback(
     async (manualCheck: boolean) => {
-      if (!topupId) return;
+      if (!topupId || paidPhase !== "idle") return;
       setChecking(true);
       const res = await checkQris({ data: { topupId } }).catch(() => null);
       setChecking(false);
@@ -281,18 +318,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
         return;
       }
       if (res.status === "paid") {
-        const paidSnapshot: TopupReceipt = {
-          topupNumber: topupNumber ?? "TOPUP",
-          amount: Number(qris?.amount ?? 0),
-          providerLabel: providerDisplayName(qris?.provider),
-          paidAt: new Date().toISOString(),
-        };
-        setReceipt(paidSnapshot);
-        setQris(null);
-        setTopupId(null);
-        setTopupNumber(null);
-        toast.success("Isi saldo berhasil. Saldo kamu sudah bertambah.");
-        await onPaidRef.current();
+        handleTriggerQrisTopupPaid();
       } else if (manualCheck) {
         const cd = (res as { cooldownSecondsLeft?: number }).cooldownSecondsLeft;
         toast.info(
@@ -302,16 +328,24 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
         );
       }
     },
-    [checkQris, qris, topupId, topupNumber],
+    [checkQris, handleTriggerQrisTopupPaid, paidPhase, topupId],
   );
 
+  useQrisAutoDetect({
+    table: "credit_topups",
+    recordId: topupId,
+    enabled: Boolean(open && qris && topupId && paidPhase === "idle"),
+    onCheckNow: () => void verifyQris(false),
+    onDetectedPaid: handleTriggerQrisTopupPaid,
+  });
+
   useEffect(() => {
-    if (!open || !qris || !topupId) return;
+    if (!open || !qris || !topupId || paidPhase !== "idle") return;
     const intervalMs =
       qris.provider === "digitalpedia" ? 31_000 : qris.provider === "sennpayy" ? 12_000 : 8_000;
     const id = window.setInterval(() => void verifyQris(false), intervalMs);
     return () => window.clearInterval(id);
-  }, [open, qris, topupId, verifyQris]);
+  }, [open, paidPhase, qris, topupId, verifyQris]);
 
   const pollManualStatus = useCallback(async () => {
     if (!manual?.proofSubmitted) return;
@@ -424,6 +458,8 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
       }
       setTopupId(res.topupId);
       setTopupNumber(res.topupNumber);
+      pendingReceiptRef.current = null;
+      resetPaidSequence();
       setQris(res.qris);
       if (!res.qris) setFailed(res.error ?? "Kode QRIS gagal dibuat. Coba lagi.");
     } catch {
@@ -637,21 +673,33 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                       QRIS NASIONAL
                     </span>
                   </div>
-                  {qrDisplaySrc ? (
-                    <img
-                      src={qrDisplaySrc}
-                      alt={`Kode QRIS isi saldo ${formatRupiah(qris.total || qris.amount)}`}
-                      onError={() => setRemoteQrFailed(true)}
-                      className="size-[220px] object-contain sm:size-[240px]"
+                  <div className="relative flex size-[220px] items-center justify-center overflow-hidden rounded-xl bg-white sm:size-[240px]">
+                    {qrDisplaySrc ? (
+                      <img
+                        src={qrDisplaySrc}
+                        alt={`Kode QRIS isi saldo ${formatRupiah(qris.total || qris.amount)}`}
+                        onError={() => setRemoteQrFailed(true)}
+                        className={cn(
+                          "size-[220px] object-contain transition-[opacity,transform] duration-200 sm:size-[240px]",
+                          paidPhase !== "idle" && "ebry-qris-img-exit",
+                        )}
+                      />
+                    ) : paidPhase === "idle" ? (
+                      <div className="grid size-[220px] place-items-center text-center text-xs text-[#4B5563]">
+                        <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+                        <span className="mt-2">Menyiapkan kode QRIS...</span>
+                      </div>
+                    ) : null}
+                    <QrisFrameStatusOverlay
+                      phase={paidPhase}
+                      confirmedTitle="Top-up Diterima"
+                      confirmedSubtitle="Saldo masuk ke akun kamu..."
                     />
-                  ) : (
-                    <div className="grid size-[220px] place-items-center text-center text-xs text-[#4B5563]">
-                      <Loader2 className="size-6 animate-spin" aria-hidden="true" />
-                      <span className="mt-2">Menyiapkan kode QRIS...</span>
-                    </div>
-                  )}
+                  </div>
                   <p className="mt-2 text-[11px] font-semibold text-[#374151]">
-                    Pindai dengan GoPay, DANA, OVO, ShopeePay, atau m-Banking
+                    {paidPhase === "idle"
+                      ? "Pindai dengan GoPay, DANA, OVO, ShopeePay, atau m-Banking"
+                      : "Pembayaran terdeteksi otomatis"}
                   </p>
                 </div>
 

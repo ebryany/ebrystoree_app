@@ -72,6 +72,11 @@ import {
   type OrderReceiptData,
 } from "../../components/EbryOrderReceiptTicket";
 import {
+  QrisFrameStatusOverlay,
+  useForegroundResumeCheck,
+  useMobileQrisPaidSequence,
+} from "../../components/QrisFrameOverlay";
+import {
   appAlert,
   completeActionPill,
   failActionPill,
@@ -236,7 +241,28 @@ export default function OrderDetailScreen() {
     manual: false,
   };
 
-  const canPay = order?.status === "awaiting_payment";
+  const rawCanPay = order?.status === "awaiting_payment";
+  const wasShowingQrisRef = useRef(false);
+
+  const {
+    phase: qrisPaidPhase,
+    trigger: triggerQrisPaidAnim,
+    reset: resetQrisPaidAnim,
+  } = useMobileQrisPaidSequence({
+    onComplete: () => {
+      resetQrisPaidAnim();
+      wasShowingQrisRef.current = false;
+      celebratedRef.current = true;
+      void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
+      void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
+      void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["ppob-history"] });
+      void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
+      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+    },
+  });
+
+  const canPay = Boolean(rawCanPay || qrisPaidPhase !== "idle");
   const isPaidOrLater = Boolean(
     order?.status &&
       [
@@ -451,6 +477,7 @@ export default function OrderDetailScreen() {
         void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
         void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
         void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+        void queryClient.invalidateQueries({ queryKey: ["ppob-history"] });
         void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
         void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       }, 350);
@@ -496,55 +523,96 @@ export default function OrderDetailScreen() {
       (!qrisInvoice.expiredAt || Date.parse(qrisInvoice.expiredAt) > nowMs + 10_000),
   );
 
-  // Auto-poll status QRIS di background (SennPayy 16 dtk / DigitalPedia 32 dtk) agar pembayaran lunas langsung terdeteksi tanpa perlu tap manual
-  const silentPollBusyRef = useRef(false);
+  // Catat bila QRIS sedang aktif tampil agar saat Realtime webhook masuk lebih dulu,
+  // layar menahan unmount sementara untuk memutar animasi loading -> centang hijau di tengah QRIS.
   useEffect(() => {
-    if (!canPay || amountDue <= 0 || !hasLiveQr || selectedChannel !== "qris" || !qrisInvoice?.paymentId) {
+    if (rawCanPay && selectedChannel === "qris" && hasLiveQr) {
+      wasShowingQrisRef.current = true;
       return;
     }
-    const intervalMs = qrisInvoice.provider === "sennpayy" ? 16_000 : 32_000;
-    const timer = setInterval(() => {
-      if (silentPollBusyRef.current) return;
-      silentPollBusyRef.current = true;
-      void apiRequest<{ status: string; cooldownSecondsLeft: number }>(
-        `/v1/payments/${qrisInvoice.paymentId}/check`,
-        { method: "POST" },
-      )
-        .then((res) => {
-          if (res.data.status === "paid") {
-            hapticSuccess();
-            triggerSuccessMascot(
-              qrisInvoice.provider === "sennpayy"
-                ? "QRIS Otomatis (SennPayy)"
-                : "QRIS Otomatis (DigitalPedia)",
-            );
-            void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
-            void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
-            void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
-            void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
-            void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
-          } else if (res.data.status === "expired") {
-            void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
-          }
-        })
-        .catch(() => {
-          // Silent background poll: jangan mengganggu user saat jaringan melambat
-        })
-        .finally(() => {
-          silentPollBusyRef.current = false;
-        });
-    }, intervalMs);
+    if (
+      wasShowingQrisRef.current &&
+      !rawCanPay &&
+      isPaidOrLater &&
+      qrisPaidPhase === "idle"
+    ) {
+      wasShowingQrisRef.current = false;
+      triggerQrisPaidAnim();
+    }
+  }, [rawCanPay, selectedChannel, hasLiveQr, isPaidOrLater, qrisPaidPhase, triggerQrisPaidAnim]);
+
+  // Auto-poll status QRIS di background (SennPayy 12 dtk / DigitalPedia 32 dtk) + cek segera saat kembali dari e-wallet
+  const silentPollBusyRef = useRef(false);
+  const runSilentQrisCheck = useCallback(() => {
+    if (
+      silentPollBusyRef.current ||
+      !rawCanPay ||
+      amountDue <= 0 ||
+      !hasLiveQr ||
+      selectedChannel !== "qris" ||
+      !qrisInvoice?.paymentId ||
+      qrisPaidPhase !== "idle"
+    ) {
+      return;
+    }
+    silentPollBusyRef.current = true;
+    void apiRequest<{ status: string; cooldownSecondsLeft: number }>(
+      `/v1/payments/${qrisInvoice.paymentId}/check`,
+      { method: "POST" },
+    )
+      .then((res) => {
+        if (res.data.status === "paid") {
+          triggerQrisPaidAnim();
+        } else if (res.data.status === "expired") {
+          void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
+        }
+      })
+      .catch(() => {
+        // Silent background poll: jangan mengganggu user saat jaringan melambat
+      })
+      .finally(() => {
+        silentPollBusyRef.current = false;
+      });
+  }, [
+    rawCanPay,
+    amountDue,
+    hasLiveQr,
+    selectedChannel,
+    qrisInvoice?.paymentId,
+    qrisPaidPhase,
+    triggerQrisPaidAnim,
+    queryClient,
+    id,
+  ]);
+
+  useForegroundResumeCheck(
+    Boolean(rawCanPay && amountDue > 0 && hasLiveQr && selectedChannel === "qris" && qrisPaidPhase === "idle"),
+    runSilentQrisCheck,
+  );
+
+  useEffect(() => {
+    if (
+      !rawCanPay ||
+      amountDue <= 0 ||
+      !hasLiveQr ||
+      selectedChannel !== "qris" ||
+      !qrisInvoice?.paymentId ||
+      qrisPaidPhase !== "idle"
+    ) {
+      return;
+    }
+    const intervalMs = qrisInvoice.provider === "sennpayy" ? 12_000 : 32_000;
+    const timer = setInterval(runSilentQrisCheck, intervalMs);
     return () => clearInterval(timer);
   }, [
-    canPay,
+    rawCanPay,
     amountDue,
     hasLiveQr,
     selectedChannel,
     qrisInvoice?.paymentId,
     qrisInvoice?.provider,
-    id,
-    queryClient,
-    triggerSuccessMascot,
+    qrisPaidPhase,
+    runSilentQrisCheck,
   ]);
 
   const startQrisMut = useMutation({
@@ -657,6 +725,7 @@ export default function OrderDetailScreen() {
       void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
       void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["ppob-history"] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
@@ -706,18 +775,8 @@ export default function OrderDetailScreen() {
         setCheckCooldown(data.cooldownSecondsLeft);
       }
       if (data.status === "paid") {
-        hapticSuccess();
-        completeActionPill(pillId, "Pembayaran terkonfirmasi lunas");
-        triggerSuccessMascot(
-          qrisInvoice?.provider === "sennpayy"
-            ? "QRIS Otomatis (SennPayy)"
-            : "QRIS Otomatis (DigitalPedia)",
-        );
-        void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
-        void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
-        void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
-        void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
-        void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+        completeActionPill(pillId, "Pembayaran terkonfirmasi lunas", { silent: true });
+        triggerQrisPaidAnim();
       } else if (data.status === "expired") {
         failActionPill(pillId, "Kode QRIS kedaluwarsa, buat kode baru");
         void queryClient.invalidateQueries({ queryKey: ["order-payment", id] });
@@ -920,6 +979,7 @@ export default function OrderDetailScreen() {
       completeActionPill(res.pillId, "Pesanan dibatalkan");
       void queryClient.invalidateQueries({ queryKey: ["order-detail", id] });
       void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["ppob-history"] });
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
   });
@@ -1198,8 +1258,17 @@ export default function OrderDetailScreen() {
           accessibilityLabel="Kembali"
           onPress={() => {
             hapticTick();
-            if (router.canGoBack()) router.back();
-            else router.replace("/(buyer)/orders" as never);
+            if (router.canGoBack()) {
+              router.back();
+              return;
+            }
+            const isPpobOrder =
+              Boolean(ppobJob) ||
+              orderItems.some(
+                (it: any) =>
+                  String(it?.store_name_snapshot ?? "").trim().toLowerCase() === "terasppob",
+              );
+            router.replace((isPpobOrder ? "/terasppob?view=history" : "/(buyer)/orders") as never);
           }}
           style={styles.backBtn}
         >
@@ -1284,6 +1353,7 @@ export default function OrderDetailScreen() {
                       source={{ uri: firstItem.thumbnailUrl }}
                       style={styles.itemThumbImg}
                       contentFit="cover"
+                      cachePolicy="memory-disk"
                     />
                   ) : isServiceOrder ? (
                     <Briefcase size={16} color={colors.mutedForeground} />
@@ -1587,12 +1657,24 @@ export default function OrderDetailScreen() {
                         </Text>
                       ) : null}
 
-                      {activeQrImage ? (
+                      {activeQrImage || qrisPaidPhase !== "idle" ? (
                         <View style={styles.qrWhiteBox}>
-                          <Image
-                            source={{ uri: activeQrImage }}
-                            style={styles.qrImage}
-                            contentFit="contain"
+                          {activeQrImage ? (
+                            <Image
+                              source={{ uri: activeQrImage }}
+                              style={[
+                                styles.qrImage,
+                                qrisPaidPhase !== "idle" && { opacity: 0 },
+                              ]}
+                              contentFit="contain"
+                              cachePolicy="memory"
+                            />
+                          ) : (
+                            <View style={styles.qrImage} />
+                          )}
+                          <QrisFrameStatusOverlay
+                            phase={qrisPaidPhase}
+                            confirmedSubtitle="Membuka struk pesanan..."
                           />
                         </View>
                       ) : null}
@@ -1839,6 +1921,7 @@ export default function OrderDetailScreen() {
                         source={{ uri: pickedProof.uri }}
                         style={styles.proofThumb}
                         contentFit="cover"
+                        cachePolicy="memory"
                       />
                     ) : (
                       <ImagePlus size={20} color={colors.mutedForeground} />
@@ -2644,6 +2727,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     padding: 12,
     borderRadius: 16,
+    position: "relative",
+    overflow: "hidden",
   },
   qrImage: { width: 218, height: 218 },
   qrisAmountBox: {

@@ -32,6 +32,7 @@ import {
   Share2,
   Smartphone,
   Store,
+  Trash2,
   Wallet,
 } from "lucide-react-native";
 import {
@@ -49,7 +50,7 @@ import { hapticLight, hapticTick } from "../services/haptics";
 import { useSessionStore } from "../store/sessionStore";
 import { useTheme } from "../theme/ThemeProvider";
 import { iosGlassStyle } from "../theme/glass";
-import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
+import { FONTS, TYPOGRAPHY } from "../theme/tokens";
 import { TerasPostCard } from "./TerasPostCard";
 import { TerasStoryRingSvg } from "./TerasStoryRingSvg";
 import { TerasStoryViewerModal } from "./TerasStoryViewerModal";
@@ -57,12 +58,12 @@ import { ProductCard } from "./ProductCard";
 import { ServiceCard } from "./ServiceCard";
 import { EmptyState, ErrorState, ThreadFeedSkeleton } from "./States";
 import {
-  appAlert,
   completeActionPill,
   failActionPill,
   showToast,
   startActionPill,
 } from "./FeedbackHost";
+import { SocialActionSheet } from "./SocialBottomSheet";
 import { pickImageAsBase64 } from "../utils/pickImageBase64";
 
 type ProfileTabKey = "threads" | "gallery" | "etalase" | "saved";
@@ -114,13 +115,19 @@ export function TerasProfileScreenView({
 
   const [tab, setTab] = useState<ProfileTabKey>(initialTab);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [coverSheetOpen, setCoverSheetOpen] = useState(false);
   const [seenStoryIds, setSeenStoryIds] = useState<Set<string>>(() => new Set());
   const [openingChat, setOpeningChat] = useState(false);
   const [containerW, setContainerW] = useState(Math.min(SCREEN_W, 430));
   const [optimisticBannerUrl, setOptimisticBannerUrl] = useState<string | null | undefined>(
     undefined,
   );
-  const coverGradId = useId();
+  const [optimisticFollow, setOptimisticFollow] = useState<{
+    userId: string;
+    following: boolean;
+    followersCount: number;
+  } | null>(null);
+  const coverGradId = `profCov_${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const galleryTileSize = useMemo(
     () => Math.max(88, Math.floor((containerW - 32 - GALLERY_GAP * 2) / 3)),
@@ -174,11 +181,39 @@ export function TerasProfileScreenView({
   const followMut = useMutation({
     mutationFn: (targetId: string) =>
       apiRequest<{ following: boolean }>(`/v1/teras/users/${targetId}/follow`, { method: "POST" }),
-    onSuccess: () => {
+    onMutate: (targetId) => {
+      const baseFollowing =
+        optimisticFollow && optimisticFollow.userId === targetId
+          ? optimisticFollow.following
+          : Boolean(prof?.followedByMe);
+      const baseFollowers =
+        optimisticFollow && optimisticFollow.userId === targetId
+          ? optimisticFollow.followersCount
+          : Number(prof?.followersCount ?? 0);
+      const nextFollowing = !baseFollowing;
+      const prevSnapshot = optimisticFollow;
+      setOptimisticFollow({
+        userId: targetId,
+        following: nextFollowing,
+        followersCount: Math.max(0, baseFollowers + (nextFollowing ? 1 : -1)),
+      });
+      return { prevSnapshot, targetId };
+    },
+    onSuccess: (res, targetId) => {
+      const confirmed = Boolean(res.data?.following);
+      setOptimisticFollow((curr) =>
+        curr && curr.userId === targetId
+          ? { ...curr, following: confirmed }
+          : curr,
+      );
       onRefetchAll();
       void queryClient.invalidateQueries({ queryKey: ["teras-feed"] });
+      void queryClient.invalidateQueries({ queryKey: ["teras-creators-tab"] });
     },
-    onError: (err) => showToast({ title: toSafeUiErrorMessage(err), kind: "error" }),
+    onError: (err, _targetId, ctx) => {
+      setOptimisticFollow(ctx?.prevSnapshot ?? null);
+      showToast({ title: toSafeUiErrorMessage(err), kind: "error" });
+    },
   });
 
   const bannerMut = useMutation({
@@ -247,12 +282,8 @@ export function TerasProfileScreenView({
       bannerMut.mutate();
       return;
     }
-    appAlert("Gambar Sampul Profil", "Pilih tindakan untuk latar belakang profil Teras Anda.", [
-      { text: "Pilih gambar baru", onPress: () => bannerMut.mutate() },
-      { text: "Hapus sampul", style: "destructive", onPress: () => removeBannerMut.mutate() },
-      { text: "Batal", style: "cancel" },
-    ]);
-  }, [isMe, bannerMut, removeBannerMut, effectiveBannerUrl]);
+    setCoverSheetOpen(true);
+  }, [isMe, bannerMut, removeBannerMut.isPending, effectiveBannerUrl]);
 
   const handleOpenThread = useCallback((postId: string) => {
     router.push(`/thread/${postId}`);
@@ -382,10 +413,11 @@ export function TerasProfileScreenView({
   const balance = bootstrap?.wallet.creditBalance ?? 0;
   const pendingOrders = bootstrap?.badges.pendingBuyerOrders ?? 0;
   const entitlementsCount = bootstrap?.summary?.entitlements ?? 0;
-  const bandBg = isDark ? "#000000" : "#F2F3F7";
-  const secondaryBtnBg = isDark ? "#23262E" : "#ECEEF2";
+  const bandBg = isDark ? "#0D0F14" : "#F3F4F6";
+  const secondaryBtnBg = isDark ? "#1C1F26" : "#F3F4F6";
+  const utilitySurfaceBg = isDark ? "#14171E" : "#F8F9FB";
+  const accentTeal = isDark ? "#2DD4BF" : "#0E7C71";
   const coverGlassBtn = useMemo(() => iosGlassStyle(true, "floatingDark"), []);
-  const tileGlass = useMemo(() => iosGlassStyle(isDark, "card"), [isDark]);
 
   const headerElement = useMemo(() => {
     if (!prof) return null;
@@ -398,8 +430,10 @@ export function TerasProfileScreenView({
           style={[
             styles.coverWrap,
             {
-              height: 146 + topSafePad,
-              backgroundColor: isDark ? "#1B1E26" : "#E9EDF2",
+              height: 132 + topSafePad,
+              backgroundColor: isDark ? "#181B22" : "#EAEEF3",
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: colors.border,
             },
           ]}
         >
@@ -415,8 +449,8 @@ export function TerasProfileScreenView({
               <Svg width="100%" height="100%" viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice">
                 <Defs>
                   <LinearGradient id={coverGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <Stop offset="0%" stopColor={isDark ? "#1C1F27" : "#ECEFF4"} />
-                    <Stop offset="100%" stopColor={isDark ? "#14161D" : "#E1E6EE"} />
+                    <Stop offset="0%" stopColor={isDark ? "#1B1E26" : "#EFF2F6"} />
+                    <Stop offset="100%" stopColor={isDark ? "#12151C" : "#E3E8EF"} />
                   </LinearGradient>
                 </Defs>
                 <Rect x="0" y="0" width="400" height="180" fill={`url(#${coverGradId})`} />
@@ -424,8 +458,8 @@ export function TerasProfileScreenView({
             </View>
           )}
 
-          {/* Top Floating iOS Glass Actions over Cover */}
-          <View style={[styles.coverTopRow, { paddingTop: Math.max(topSafePad + 8, 12) }]}>
+          {/* Top Floating Actions over Cover */}
+          <View style={[styles.coverTopRow, { paddingTop: Math.max(topSafePad + 8, 10) }]}>
             {showBack && !embedded ? (
               <Pressable
                 accessibilityRole="button"
@@ -437,10 +471,10 @@ export function TerasProfileScreenView({
                   pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
                 ]}
               >
-                <ArrowLeft size={19} color="#FFFFFF" />
+                <ArrowLeft size={18} color="#FFFFFF" />
               </Pressable>
             ) : (
-              <View style={{ width: 38 }} />
+              <View style={{ width: 34 }} />
             )}
 
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -454,7 +488,7 @@ export function TerasProfileScreenView({
                   pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
                 ]}
               >
-                <Share2 size={16.5} color="#FFFFFF" />
+                <Share2 size={15.5} color="#FFFFFF" />
               </Pressable>
               {isMe ? (
                 <Pressable
@@ -470,7 +504,7 @@ export function TerasProfileScreenView({
                     pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
                   ]}
                 >
-                  <Settings size={16.5} color="#FFFFFF" />
+                  <Settings size={15.5} color="#FFFFFF" />
                 </Pressable>
               ) : null}
             </View>
@@ -491,7 +525,7 @@ export function TerasProfileScreenView({
               {bannerMut.isPending || removeBannerMut.isPending ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Camera size={13.5} color="#FFFFFF" strokeWidth={2.2} />
+                <Camera size={12.5} color="#FFFFFF" strokeWidth={2.2} />
               )}
               <Text style={styles.coverEditPillText}>
                 {bannerMut.isPending
@@ -504,7 +538,7 @@ export function TerasProfileScreenView({
           ) : null}
         </View>
 
-        {/* Identitas Profil Modern Monokrom + Avatar Interaktif + 2 CTA Hitam Obsidian */}
+        {/* Identitas Profil Rapi: Avatar + Statistik sejajar + Nama/Bio + 2 CTA seimbang */}
         <View style={styles.fbIdentityBlock}>
           <View style={styles.avatarRowHeader}>
             <Pressable
@@ -530,8 +564,8 @@ export function TerasProfileScreenView({
                   segments={storyGroup.totalCount}
                   unseenCount={isMe ? storyGroup.totalCount : storyGroup.unseenCount}
                   promo={storyGroup.hasPromoHighlight}
-                  size={98}
-                  strokeWidth={3}
+                  size={88}
+                  strokeWidth={2.8}
                 >
                   <View style={[styles.avatarInner, { backgroundColor: colors.terasComposeBg }]}>
                     {prof.avatarUrl ? (
@@ -553,11 +587,11 @@ export function TerasProfileScreenView({
                   style={[
                     styles.avatarInner,
                     {
-                      width: 90,
-                      height: 90,
-                      borderRadius: 45,
+                      width: 82,
+                      height: 82,
+                      borderRadius: 41,
                       backgroundColor: colors.terasComposeBg,
-                      borderWidth: 1.5,
+                      borderWidth: 1,
                       borderColor: colors.border,
                     },
                   ]}
@@ -593,16 +627,18 @@ export function TerasProfileScreenView({
                     },
                   ]}
                 >
-                  <Camera size={12.5} color={colors.primaryForeground} strokeWidth={2.3} />
+                  <Camera size={11.5} color={colors.primaryForeground} strokeWidth={2.3} />
                 </Pressable>
               ) : null}
             </Pressable>
 
-            {/* Ringkasan Statistik Profil di Kanan Avatar (Pengikut · Mengikuti · Kiriman) */}
+            {/* Statistik Profil Sejajar Rapi di Kanan Avatar */}
             <View style={styles.profileStatPills}>
               <View style={styles.profileStatBox}>
                 <Text style={[styles.profileStatNum, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
-                  {prof.followersCount}
+                  {optimisticFollow && optimisticFollow.userId === prof.userId
+                    ? optimisticFollow.followersCount
+                    : prof.followersCount}
                 </Text>
                 <Text style={[styles.profileStatLbl, { color: colors.mutedForeground }]}>Pengikut</Text>
               </View>
@@ -627,7 +663,7 @@ export function TerasProfileScreenView({
             <Text style={[styles.displayName, { color: colors.foreground }]} numberOfLines={1}>
               {displayName}
             </Text>
-            {prof.isVerified ? <BadgeCheck size={18} color={colors.foreground} /> : null}
+            {prof.isVerified ? <BadgeCheck size={17} color={accentTeal} /> : null}
           </View>
 
           <Text style={[styles.handleText, { color: colors.mutedForeground }]}>
@@ -643,15 +679,15 @@ export function TerasProfileScreenView({
                 hapticTick();
                 router.push("/settings?edit=profil" as never);
               }}
-              style={{ marginTop: 6 }}
+              style={{ marginTop: 6, alignSelf: "flex-start" }}
             >
               <Text style={[styles.addBioPrompt, { color: colors.mutedForeground }]}>
-                + Tambahkan bio singkat profil Teras Anda
+                + Tambahkan bio singkat profil Teras kamu
               </Text>
             </Pressable>
           ) : null}
 
-          {/* Baris Aksi Utama Monokrom Obsidian: `+ Tambahkan ke cerita` & `Edit profil` */}
+          {/* Baris Aksi Utama Seimbang */}
           {isMe ? (
             <View style={styles.fbCtaRow}>
               <Pressable
@@ -670,7 +706,7 @@ export function TerasProfileScreenView({
                   },
                 ]}
               >
-                <Plus size={16} color={colors.primaryForeground} strokeWidth={2.7} />
+                <Plus size={15.5} color={colors.primaryForeground} strokeWidth={2.5} />
                 <Text style={[styles.fbBtnText, { color: colors.primaryForeground }]} numberOfLines={1}>
                   Tambahkan ke cerita
                 </Text>
@@ -687,12 +723,13 @@ export function TerasProfileScreenView({
                   styles.fbSecondaryBtn,
                   {
                     backgroundColor: secondaryBtnBg,
+                    borderColor: colors.border,
                     opacity: pressed ? 0.8 : 1,
                     transform: [{ scale: pressed ? 0.985 : 1 }],
                   },
                 ]}
               >
-                <Pencil size={14} color={colors.foreground} />
+                <Pencil size={13.5} color={colors.foreground} />
                 <Text style={[styles.fbBtnText, { color: colors.foreground }]} numberOfLines={1}>
                   Edit profil
                 </Text>
@@ -710,21 +747,43 @@ export function TerasProfileScreenView({
                   }
                   followMut.mutate(prof.userId);
                 }}
-                style={({ pressed }) => [
-                  styles.fbPrimaryBtn,
-                  {
-                    backgroundColor: prof.followedByMe ? secondaryBtnBg : colors.primary,
-                    opacity: pressed ? 0.82 : 1,
-                  },
-                ]}
+                style={({ pressed }) => {
+                  const isFollowed =
+                    optimisticFollow && optimisticFollow.userId === prof.userId
+                      ? optimisticFollow.following
+                      : Boolean(prof.followedByMe);
+                  return [
+                    styles.fbPrimaryBtn,
+                    {
+                      backgroundColor: isFollowed ? secondaryBtnBg : colors.primary,
+                      borderWidth: isFollowed ? StyleSheet.hairlineWidth : 0,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                  ];
+                }}
               >
                 <Text
                   style={[
                     styles.fbBtnText,
-                    { color: prof.followedByMe ? colors.foreground : colors.primaryForeground },
+                    {
+                      color: (
+                        optimisticFollow && optimisticFollow.userId === prof.userId
+                          ? optimisticFollow.following
+                          : Boolean(prof.followedByMe)
+                      )
+                        ? colors.foreground
+                        : colors.primaryForeground,
+                    },
                   ]}
                 >
-                  {prof.followedByMe ? "Mengikuti" : "Ikuti"}
+                  {(
+                    optimisticFollow && optimisticFollow.userId === prof.userId
+                      ? optimisticFollow.following
+                      : Boolean(prof.followedByMe)
+                  )
+                    ? "Mengikuti"
+                    : "Ikuti"}
                 </Text>
               </Pressable>
 
@@ -734,10 +793,14 @@ export function TerasProfileScreenView({
                   onPress={() => void handleStartStoreChat()}
                   style={({ pressed }) => [
                     styles.fbSecondaryBtn,
-                    { backgroundColor: secondaryBtnBg, opacity: pressed ? 0.8 : 1 },
+                    {
+                      backgroundColor: secondaryBtnBg,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.8 : 1,
+                    },
                   ]}
                 >
-                  <MessageCircle size={15} color={colors.foreground} />
+                  <MessageCircle size={14.5} color={colors.foreground} />
                   <Text style={[styles.fbBtnText, { color: colors.foreground }]}>
                     {openingChat ? "Membuka..." : "Chat"}
                   </Text>
@@ -749,18 +812,22 @@ export function TerasProfileScreenView({
                   onPress={() => router.push(`/store/${prof.storeSlug}`)}
                   style={({ pressed }) => [
                     styles.fbIconSquareBtn,
-                    { backgroundColor: secondaryBtnBg, opacity: pressed ? 0.8 : 1 },
+                    {
+                      backgroundColor: secondaryBtnBg,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.8 : 1,
+                    },
                   ]}
                   accessibilityLabel="Lihat toko"
                 >
-                  <Store size={17} color={colors.foreground} />
+                  <Store size={16.5} color={colors.foreground} />
                 </Pressable>
               ) : null}
             </View>
           )}
         </View>
 
-        {/* Commerce Hub Monokrom Modern: Pesanan Saya (4 Squircle Ikon) + Strip Dompet / TerasPPOB / Buka Toko */}
+        {/* Commerce Hub Rapi: Pesanan Saya (4 Ikon Rata) + 1 Bar Terpadu Dompet / TerasPPOB / Buka Toko */}
         {isMe ? (
           <>
             <View style={[styles.sectionBand, { backgroundColor: bandBg }]} />
@@ -786,77 +853,118 @@ export function TerasProfileScreenView({
 
               <View style={styles.shopeeOrderGrid}>
                 <ShopeeStatusTile
-                  icon={<CreditCard size={19} color={colors.foreground} strokeWidth={1.9} />}
+                  icon={<CreditCard size={18} color={colors.foreground} strokeWidth={1.85} />}
                   label="Belum Bayar"
                   badge={pendingOrders}
                   onPress={() => router.push("/(buyer)/orders?status=pending" as never)}
                 />
                 <ShopeeStatusTile
-                  icon={<Clock3 size={19} color={colors.foreground} strokeWidth={1.9} />}
+                  icon={<Clock3 size={18} color={colors.foreground} strokeWidth={1.85} />}
                   label="Diproses"
                   onPress={() => router.push("/(buyer)/orders?status=processing" as never)}
                 />
                 <ShopeeStatusTile
-                  icon={<Download size={19} color={colors.foreground} strokeWidth={1.9} />}
+                  icon={<Download size={18} color={colors.foreground} strokeWidth={1.85} />}
                   label="Produk Siap"
                   badge={entitlementsCount}
                   onPress={() => router.push("/(buyer)/orders?tab=entitlements" as never)}
                 />
                 <ShopeeStatusTile
-                  icon={<CheckCircle2 size={19} color={colors.foreground} strokeWidth={1.9} />}
+                  icon={<CheckCircle2 size={18} color={colors.foreground} strokeWidth={1.85} />}
                   label="Selesai"
                   onPress={() => router.push("/(buyer)/orders?status=completed" as never)}
                 />
               </View>
 
-              {/* Baris Dompet & Layanan Cepat Monokrom iOS Glass */}
-              <View style={[styles.walletStrip, { borderTopColor: colors.border }]}>
-                <Pressable
-                  onPress={() => {
-                    hapticTick();
-                    router.push("/wallet" as never);
-                  }}
-                  style={({ pressed }) => [
-                    styles.walletTile,
-                    tileGlass,
-                    pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
-                  ]}
-                >
-                  <View style={[styles.walletOrbIcon, { backgroundColor: colors.surface }]}>
-                    <Wallet size={15.5} color={colors.foreground} strokeWidth={2} />
-                  </View>
-                  <Text
-                    style={[styles.walletTileVal, TYPOGRAPHY.tabular, { color: colors.foreground }]}
-                    numberOfLines={1}
+              {/* Akses Cepat Sejajar: Baris 2-Kolom (Dompet & TerasPPOB) + Baris Penuh Buka Toko / Toko Saya */}
+              <View style={styles.quickServicesStack}>
+                <View style={styles.quickServicesRow}>
+                  <Pressable
+                    onPress={() => {
+                      hapticTick();
+                      router.push("/wallet" as never);
+                    }}
+                    style={({ pressed }) => [
+                      styles.quickHalfCard,
+                      {
+                        backgroundColor: utilitySurfaceBg,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
                   >
-                    {formatIDR(balance)}
-                  </Text>
-                  <Text style={[styles.walletTileLbl, { color: colors.mutedForeground }]}>
-                    Dompet
-                  </Text>
-                </Pressable>
+                    <View
+                      style={[
+                        styles.quickCardIcon,
+                        {
+                          backgroundColor: colors.terasCanvas,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Wallet size={16} color={colors.foreground} strokeWidth={2} />
+                    </View>
+                    <View style={styles.quickCardBody}>
+                      <Text
+                        style={[
+                          styles.quickCardTitle,
+                          TYPOGRAPHY.tabular,
+                          { color: colors.foreground },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {formatIDR(balance)}
+                      </Text>
+                      <Text
+                        style={[styles.quickCardSub, { color: colors.mutedForeground }]}
+                        numberOfLines={1}
+                      >
+                        Saldo Ebrystore
+                      </Text>
+                    </View>
+                  </Pressable>
 
-                <Pressable
-                  onPress={() => {
-                    hapticTick();
-                    router.push("/terasppob" as never);
-                  }}
-                  style={({ pressed }) => [
-                    styles.walletTile,
-                    tileGlass,
-                    pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
-                  ]}
-                >
-                  <View style={[styles.walletOrbIcon, { backgroundColor: colors.surface }]}>
-                    <Smartphone size={15.5} color={colors.foreground} strokeWidth={2} />
-                  </View>
-                  <Text style={[styles.walletTileVal, { color: colors.foreground }]} numberOfLines={1}>
-                    TerasPPOB
-                  </Text>
-                  <Text style={[styles.walletTileLbl, { color: colors.mutedForeground }]}>
-                    Pulsa &amp; PLN
-                  </Text>
-                </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      hapticTick();
+                      router.push("/terasppob" as never);
+                    }}
+                    style={({ pressed }) => [
+                      styles.quickHalfCard,
+                      {
+                        backgroundColor: utilitySurfaceBg,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.quickCardIcon,
+                        {
+                          backgroundColor: colors.terasCanvas,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Smartphone size={16} color={colors.foreground} strokeWidth={2} />
+                    </View>
+                    <View style={styles.quickCardBody}>
+                      <Text
+                        style={[styles.quickCardTitle, { color: colors.foreground }]}
+                        numberOfLines={1}
+                      >
+                        TerasPPOB
+                      </Text>
+                      <Text
+                        style={[styles.quickCardSub, { color: colors.mutedForeground }]}
+                        numberOfLines={1}
+                      >
+                        Pulsa, Data &amp; PLN
+                      </Text>
+                    </View>
+                  </Pressable>
+                </View>
 
                 <Pressable
                   onPress={() => {
@@ -864,41 +972,51 @@ export function TerasProfileScreenView({
                     router.push((hasActiveStore ? "/(seller)" : "/onboarding-store") as never);
                   }}
                   style={({ pressed }) => [
-                    styles.walletTile,
+                    styles.sellerFullStrip,
                     {
-                      backgroundColor: colors.primary,
-                      borderColor: colors.primary,
-                      borderWidth: 1,
+                      backgroundColor: utilitySurfaceBg,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.78 : 1,
                     },
-                    pressed && { opacity: 0.86, transform: [{ scale: 0.97 }] },
                   ]}
                 >
                   <View
                     style={[
-                      styles.walletOrbIcon,
+                      styles.quickCardIcon,
                       {
                         backgroundColor: isDark
-                          ? "rgba(17, 20, 24, 0.14)"
-                          : "rgba(255, 255, 255, 0.16)",
+                          ? "rgba(45, 212, 191, 0.14)"
+                          : "rgba(14, 124, 113, 0.10)",
+                        borderColor: isDark
+                          ? "rgba(45, 212, 191, 0.24)"
+                          : "rgba(14, 124, 113, 0.20)",
                       },
                     ]}
                   >
-                    <Store size={15.5} color={colors.primaryForeground} strokeWidth={2} />
+                    <Store size={16} color={accentTeal} strokeWidth={2.1} />
                   </View>
-                  <Text
-                    style={[styles.walletTileVal, { color: colors.primaryForeground }]}
-                    numberOfLines={1}
-                  >
-                    {hasActiveStore ? "Toko Saya" : "Buka Toko"}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.walletTileLbl,
-                      { color: colors.primaryForeground, opacity: 0.78 },
-                    ]}
-                  >
-                    {hasActiveStore ? "Mode Seller" : "Gratis"}
-                  </Text>
+                  <View style={styles.quickCardBody}>
+                    <Text
+                      style={[styles.quickCardTitle, { color: colors.foreground }]}
+                      numberOfLines={1}
+                    >
+                      {hasActiveStore ? "Dashboard Toko Saya" : "Buka Toko di Ebrystore"}
+                    </Text>
+                    <Text
+                      style={[styles.quickCardSub, { color: colors.mutedForeground }]}
+                      numberOfLines={1}
+                    >
+                      {hasActiveStore
+                        ? "Kelola produk, jasa & saldo toko"
+                        : "Jual produk digital & jasa gratis"}
+                    </Text>
+                  </View>
+                  <View style={styles.sellerStripRight}>
+                    <Text style={[styles.sellerStripAction, { color: accentTeal }]}>
+                      {hasActiveStore ? "Kelola" : "Mulai"}
+                    </Text>
+                    <ChevronRight size={14} color={accentTeal} />
+                  </View>
                 </Pressable>
               </View>
             </View>
@@ -907,8 +1025,8 @@ export function TerasProfileScreenView({
 
         <View style={[styles.sectionBand, { backgroundColor: bandBg }]} />
 
-        {/* Tab Profil Monokrom Obsidian (`Kiriman | Galeri | Etalase | Disimpan`) */}
-        <View style={[styles.pillTabRow, { borderBottomColor: colors.border }]}>
+        {/* Tab Profil Garis Bawah Rapi (`Kiriman | Galeri | Etalase | Disimpan`) */}
+        <View style={[styles.underlineTabRow, { borderBottomColor: colors.border }]}>
           {tabsList.map((t) => {
             const active = tab === t.id;
             return (
@@ -920,20 +1038,25 @@ export function TerasProfileScreenView({
                   hapticTick();
                   setTab(t.id);
                 }}
-                style={[
-                  styles.pillTab,
-                  active && { backgroundColor: colors.primary },
-                ]}
+                style={styles.underlineTab}
               >
                 <Text
                   style={[
-                    styles.pillTabText,
-                    { color: active ? colors.primaryForeground : colors.mutedForeground },
+                    styles.underlineTabText,
+                    {
+                      color: active ? colors.foreground : colors.mutedForeground,
+                      fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
+                    },
                   ]}
                   numberOfLines={1}
                 >
                   {t.label}
                 </Text>
+                {active ? (
+                  <View
+                    style={[styles.underlineIndicator, { backgroundColor: colors.foreground }]}
+                  />
+                ) : null}
               </Pressable>
             );
           })}
@@ -941,6 +1064,7 @@ export function TerasProfileScreenView({
       </View>
     );
   }, [
+    accentTeal,
     balance,
     bandBg,
     bannerMut.isPending,
@@ -957,6 +1081,7 @@ export function TerasProfileScreenView({
     isDark,
     isMe,
     openingChat,
+    optimisticFollow,
     pendingOrders,
     prof,
     profileData?.threads,
@@ -966,8 +1091,8 @@ export function TerasProfileScreenView({
     storyGroup,
     tab,
     tabsList,
-    tileGlass,
     userId,
+    utilitySurfaceBg,
   ]);
 
   const renderItem = useCallback(
@@ -1119,7 +1244,7 @@ export function TerasProfileScreenView({
               }
               description={
                 isMe && tab === "threads"
-                  ? "Bagikan kiriman atau Story pertama Anda di Teras Sosial."
+                  ? "Bagikan kiriman atau Story pertama kamu di Teras Sosial."
                   : "Konten yang diterbitkan akan muncul otomatis di tab ini."
               }
               actionLabel={isMe && tab === "threads" ? "Buat Kiriman" : undefined}
@@ -1153,6 +1278,36 @@ export function TerasProfileScreenView({
           }}
         />
       ) : null}
+
+      <SocialActionSheet
+        visible={coverSheetOpen}
+        onClose={() => setCoverSheetOpen(false)}
+        headerTitle="Gambar Sampul Profil"
+        headerSubtitle="Pilih tindakan untuk sampul profil Teras kamu"
+        groups={[
+          [
+            {
+              id: "pick-cover",
+              label: "Pilih gambar baru",
+              icon: <Camera size={18} color={colors.foreground} />,
+              onPress: () => {
+                setCoverSheetOpen(false);
+                bannerMut.mutate();
+              },
+            },
+            {
+              id: "remove-cover",
+              label: "Hapus sampul",
+              destructive: true,
+              icon: <Trash2 size={18} color={colors.destructiveText} />,
+              onPress: () => {
+                setCoverSheetOpen(false);
+                removeBannerMut.mutate();
+              },
+            },
+          ],
+        ]}
+      />
     </View>
   );
 }
@@ -1225,28 +1380,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   coverCircleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "rgba(0,0,0,0.34)",
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(17,20,24,0.44)",
     alignItems: "center",
     justifyContent: "center",
   },
   coverEditPill: {
     position: "absolute",
     right: 14,
-    bottom: 12,
+    bottom: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 11,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(10,12,16,0.58)",
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(17,20,24,0.56)",
   },
   coverEditPillText: {
     fontFamily: FONTS.bodySemi,
-    fontSize: 11.5,
+    fontSize: 11,
     color: "#FFFFFF",
   },
   fbIdentityBlock: {
@@ -1257,25 +1412,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    gap: 12,
+    gap: 14,
   },
   fbAvatarOuter: {
-    marginTop: -46,
-    width: 102,
-    height: 102,
-    borderRadius: 51,
+    marginTop: -44,
+    width: 90,
+    height: 90,
+    borderRadius: 45,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
   },
+  avatarInner: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarInit: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 26,
+  },
   avatarCamBadge: {
     position: "absolute",
-    right: 3,
-    bottom: 3,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2.5,
+    right: 0,
+    bottom: 0,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1283,16 +1450,16 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-evenly",
-    paddingBottom: 8,
+    justifyContent: "space-around",
+    paddingBottom: 6,
   },
   profileStatBox: {
     alignItems: "center",
-    gap: 1,
+    gap: 2,
   },
   profileStatNum: {
     fontFamily: FONTS.displayBold,
-    fontSize: 16.5,
+    fontSize: 16,
   },
   profileStatLbl: {
     fontFamily: FONTS.body,
@@ -1300,11 +1467,11 @@ const styles = StyleSheet.create({
   },
   profileStatSep: {
     width: StyleSheet.hairlineWidth,
-    height: 22,
+    height: 20,
   },
   addBioPrompt: {
     fontFamily: FONTS.bodyMedium,
-    fontSize: 13,
+    fontSize: 12.5,
   },
   fbNameRow: {
     flexDirection: "row",
@@ -1312,19 +1479,15 @@ const styles = StyleSheet.create({
     gap: 5,
     marginTop: 10,
   },
-  fbStatsLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 6,
+  displayName: {
+    fontFamily: FONTS.displayBold,
+    fontSize: 19.5,
+    letterSpacing: -0.35,
   },
-  fbStatNum: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13.5,
-  },
-  fbStatLbl: {
-    fontFamily: FONTS.body,
-    fontSize: 13.5,
+  handleText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12.5,
+    marginTop: 2,
   },
   fbBioText: {
     fontFamily: FONTS.body,
@@ -1339,9 +1502,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   fbPrimaryBtn: {
-    flex: 1.25,
-    height: 42,
-    borderRadius: 12,
+    flex: 1.2,
+    height: 40,
+    borderRadius: 11,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1350,8 +1513,9 @@ const styles = StyleSheet.create({
   },
   fbSecondaryBtn: {
     flex: 1,
-    height: 42,
-    borderRadius: 12,
+    height: 40,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1359,9 +1523,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   fbIconSquareBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1385,7 +1550,7 @@ const styles = StyleSheet.create({
   },
   shopeeHubTitle: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 15,
+    fontSize: 14.5,
   },
   shopeeHubLink: {
     fontFamily: FONTS.bodyMedium,
@@ -1400,13 +1565,13 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     gap: 6,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   statusIconWrap: {
     position: "relative",
-    width: 44,
-    height: 44,
-    borderRadius: 15,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
@@ -1427,161 +1592,92 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   statusLabel: {
-    fontFamily: FONTS.bodySemi,
+    fontFamily: FONTS.bodyMedium,
     fontSize: 11.5,
     textAlign: "center",
   },
-  walletStrip: {
-    flexDirection: "row",
-    gap: 9,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  walletTile: {
-    flex: 1,
-    borderRadius: 16,
-    paddingVertical: 11,
-    paddingHorizontal: 8,
-    alignItems: "center",
-    gap: 4,
-  },
-  walletOrbIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 2,
-  },
-  walletTileVal: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 12.5,
-  },
-  walletTileLbl: {
-    fontFamily: FONTS.body,
-    fontSize: 10.5,
-  },
-  identityBlock: {
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingBottom: 14,
-  },
-  avatarOuter: {
-    marginTop: -46,
-    width: 98,
-    height: 98,
-    borderRadius: 49,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarInner: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarInit: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 28,
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginTop: 8,
-  },
-  displayName: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 20,
-    letterSpacing: -0.35,
-  },
-  handleText: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 13,
+  quickServicesStack: {
+    gap: 8,
     marginTop: 2,
   },
-  bioText: {
-    fontFamily: FONTS.body,
-    fontSize: 13.5,
-    lineHeight: 20,
-    textAlign: "center",
-    marginTop: 8,
-    maxWidth: 320,
-  },
-  metricsRow: {
-    width: "100%",
+  quickServicesRow: {
     flexDirection: "row",
-    alignItems: "center",
-    marginTop: 16,
-    paddingHorizontal: 6,
-  },
-  metricCol: {
-    flex: 1,
-    alignItems: "flex-start",
-  },
-  metricValue: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 17,
-  },
-  metricLabel: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    marginTop: 1,
-  },
-  primaryPillBtn: {
-    minWidth: 118,
-    height: 40,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryPillText: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 13.5,
-  },
-  utilityRow: {
-    width: "100%",
-    flexDirection: "row",
-    flexWrap: "wrap",
     gap: 8,
-    marginTop: 14,
   },
-  utilityPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  utilityText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
-  },
-  pillTabRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 6,
-  },
-  pillTab: {
+  quickHalfCard: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 11,
+    borderRadius: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sellerFullStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 11,
+    borderRadius: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  quickCardIcon: {
+    width: 34,
     height: 34,
-    borderRadius: RADIUS.full,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
+  },
+  quickCardBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  quickCardTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13,
+  },
+  quickCardSub: {
+    fontFamily: FONTS.body,
+    fontSize: 11,
+  },
+  sellerStripRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  sellerStripAction: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12,
+  },
+  underlineTabRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 6,
   },
-  pillTabText: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12.5,
+  underlineTab: {
+    flex: 1,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  underlineTabText: {
+    fontSize: 13,
+  },
+  underlineIndicator: {
+    position: "absolute",
+    bottom: 0,
+    left: 16,
+    right: 16,
+    height: 2.5,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
   },
   galleryRow: {
     flexDirection: "row",

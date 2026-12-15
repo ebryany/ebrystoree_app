@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,6 +45,10 @@ import {
 import { switchPaymentToManual } from "@/lib/payments.functions";
 import { getOrderFulfillment, reviewJobResult } from "@/lib/fulfillment.functions";
 import { getServiceOrderDetail } from "@/lib/marketplace-service.functions";
+import {
+  approveServicePreviewAndUnlockFinal,
+  getOrderPaymentStages,
+} from "@/lib/service-offers.functions";
 import { formatRupiah } from "@/lib/format";
 import { PAYMENT_STATUS_LABEL } from "@/lib/transaction-labels";
 import { cn } from "@/lib/utils";
@@ -110,6 +114,8 @@ function DetailPesanan() {
   const [useQris, setUseQris] = useState(false);
   const [qrisChoice, setQrisChoice] = useState<QrisProvider | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [holdingQrisAnim, setHoldingQrisAnim] = useState(false);
+  const wasShowingQrisRef = useRef(false);
 
   // Query yang sama dengan MarketplaceServiceOrderDetail; React Query berbagi
   // cache sehingga timeline dan panel tidak melakukan fetch ganda.
@@ -120,6 +126,18 @@ function DetailPesanan() {
     enabled: data?.order?.order_type === "marketplace_service",
     refetchInterval: 15_000,
   });
+
+  const fetchPaymentStages = useServerFn(getOrderPaymentStages);
+  const unlockFinalStage = useServerFn(approveServicePreviewAndUnlockFinal);
+  const [unlockingFinal, setUnlockingFinal] = useState(false);
+  const { data: stageData } = useQuery({
+    queryKey: ["order-payment-stages", id],
+    queryFn: () => fetchPaymentStages({ data: { orderId: id } }),
+    enabled:
+      data?.order?.order_type === "marketplace_service" || data?.order?.order_type === "service",
+    staleTime: 15_000,
+  });
+  const paymentStages = stageData?.stages ?? [];
 
   useRealtimeRefresh({
     channel: `order-${id}`,
@@ -145,6 +163,42 @@ function DetailPesanan() {
     ],
   });
 
+  // Tahan unmount kartu QRIS sesaat bila webhook Realtime menyelesaikan pembayaran terlebih dahulu
+  // agar animasi QRIS hilang -> loading -> centang hijau di tengah kotak selalu sempat tampil penuh.
+  const liveOrderStatus = data?.order?.status;
+  const livePayment = data?.payments?.[0];
+  const liveRawCanPay = Boolean(
+    liveOrderStatus === "awaiting_payment" &&
+      livePayment &&
+      ["waiting_payment", "pending", "rejected"].includes(livePayment.status),
+  );
+  const liveHasQrisMethod = Boolean(
+    data?.qrisAvailable ||
+      data?.shopeepayAvailable ||
+      data?.sennpayyAvailable ||
+      data?.digitalpediaAvailable,
+  );
+  const liveManualReady = Boolean(
+    data && data.manualAvailable !== false && data.manualAccount?.active,
+  );
+  const liveShowQris = liveHasQrisMethod && (useQris || !liveManualReady);
+
+  useEffect(() => {
+    if (liveRawCanPay && liveShowQris) {
+      wasShowingQrisRef.current = true;
+      return;
+    }
+    if (
+      wasShowingQrisRef.current &&
+      !liveRawCanPay &&
+      liveOrderStatus &&
+      !["cancelled", "expired", "draft", "awaiting_payment"].includes(liveOrderStatus)
+    ) {
+      wasShowingQrisRef.current = false;
+      setHoldingQrisAnim(true);
+    }
+  }, [liveOrderStatus, liveRawCanPay, liveShowQris]);
+
   if (isPending) return <AdminLoading label="Memuat pesanan…" />;
   if (error) return <AdminError />;
   if (!data.order) return <AdminError message="Pesanan tidak ditemukan." />;
@@ -153,10 +207,11 @@ function DetailPesanan() {
   const ppobJob = data.ppobJob ?? null;
   const isPpobOrder = Boolean(ppobJob);
   const payment = data.payments[0];
-  const canPay =
+  const rawCanPay =
     order.status === "awaiting_payment" &&
     payment &&
     ["waiting_payment", "pending", "rejected"].includes(payment.status);
+  const canPay = Boolean(rawCanPay || (holdingQrisAnim && payment));
 
   // Metode pembayaran mengikuti saklar admin (satu sumber kebenaran di server).
   const manualEnabled = data.manualAvailable !== false && data.manualAccount.active;
@@ -524,6 +579,81 @@ function DetailPesanan() {
         </div>
       </header>
 
+      {/* Strip Progres Pembayaran Bertahap (DP 50% + Pelunasan 50%) bila pesanan berasal dari Penawaran Jasa */}
+      {paymentStages.length > 1 ? (
+        <section
+          aria-label="Tahapan pembayaran jasa"
+          className="rounded-2xl border border-border/80 bg-card p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-display text-sm font-semibold text-foreground">
+              Skema Pembayaran Bertahap (Escrow)
+            </p>
+            {paymentStages.some((s) => s.stage_code === "dp" && s.status === "paid") &&
+            paymentStages.some((s) => s.stage_code === "final" && s.status === "locked") ? (
+              <Button
+                type="button"
+                disabled={unlockingFinal}
+                onClick={async () => {
+                  setUnlockingFinal(true);
+                  try {
+                    const res = await unlockFinalStage({ data: { orderId: order.id } });
+                    if (!res.ok) {
+                      toast.error(res.error);
+                      return;
+                    }
+                    toast.success("Pratinjau disetujui. Tagihan pelunasan kini siap dibayar.");
+                    await Promise.all([
+                      queryClient.invalidateQueries({ queryKey: ["order-payment-stages", id] }),
+                      queryClient.invalidateQueries({ queryKey: ["my-order", id] }),
+                      queryClient.invalidateQueries({ queryKey: ["service-order", id] }),
+                    ]);
+                  } finally {
+                    setUnlockingFinal(false);
+                  }
+                }}
+                className="min-h-10 text-xs"
+              >
+                {unlockingFinal ? "Membuka pelunasan..." : "Setujui Pratinjau & Buka Pelunasan"}
+              </Button>
+            ) : null}
+          </div>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {paymentStages.map((st) => {
+              const stLabel =
+                st.status === "paid"
+                  ? "Lunas"
+                  : st.status === "payable"
+                    ? "Siap dibayar"
+                    : st.status === "locked"
+                      ? "Menunggu pratinjau"
+                      : st.status;
+              return (
+                <div
+                  key={st.id}
+                  className={cn(
+                    "rounded-xl border px-3.5 py-2.5",
+                    st.status === "paid"
+                      ? "border-[#16A34A]/35 bg-[#16A34A]/8"
+                      : st.status === "payable"
+                        ? "border-primary/45 bg-primary/5"
+                        : "border-border/80 bg-surface/50",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground">{st.title}</span>
+                    <span className="font-medium text-muted-foreground">{stLabel}</span>
+                  </div>
+                  <p className="mt-1 font-display text-sm font-bold tabular-nums text-foreground">
+                    {formatRupiah(st.amount)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {canPay ? (
         <>
           {/* Mode Checkout Aktif (Opsi A):
@@ -753,7 +883,11 @@ function DetailPesanan() {
                   paymentId={payment.id}
                   provider={qrisProvider}
                   orderNumber={order.order_number}
+                  externalPaid={Boolean(!rawCanPay && holdingQrisAnim)}
+                  onPaidTransitionStart={() => setHoldingQrisAnim(true)}
                   onPaid={async () => {
+                    setHoldingQrisAnim(false);
+                    wasShowingQrisRef.current = false;
                     await refresh();
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}

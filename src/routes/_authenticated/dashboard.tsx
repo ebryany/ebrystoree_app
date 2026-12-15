@@ -24,6 +24,7 @@ const tabs = [
   { to: "/dashboard/profil", label: "Profil" },
   { to: "/dashboard/chat", label: "Chat Toko" },
   { to: "/dashboard/pesanan", label: "Pesanan" },
+  { to: "/dashboard/jasa-penawaran", label: "Penawaran Jasa" },
   { to: "/dashboard/produk-saya", label: "Produk Saya" },
   { to: "/dashboard/disukai", label: "Disukai" },
   { to: "/dashboard/po", label: "PO Custom" },

@@ -730,7 +730,7 @@ export const getServiceDeliveryFileUrl = createServerFn({ method: "POST" })
     const ctx = context as Ctx;
     const { data: delivery } = await ctx.supabase
       .from("marketplace_service_deliveries")
-      .select("id, order_id, kind, storage_path, original_name")
+      .select("id, order_id, kind, storage_path, original_name, is_preview")
       .eq("id", data.deliveryId)
       .maybeSingle();
     if (!delivery || delivery.kind !== "file" || !delivery.storage_path)
@@ -771,6 +771,22 @@ export const getServiceDeliveryFileUrl = createServerFn({ method: "POST" })
           ok: false as const,
           error: "Akses berkas hasil tidak tersedia karena pesanan dibatalkan atau di-refund.",
         };
+      }
+      // Penguncian berkas final (is_preview = false) jika masih ada termin pelunasan 50% yang belum lunas.
+      const isPreviewFile = Boolean((delivery as { is_preview?: boolean }).is_preview);
+      if (!isPreviewFile) {
+        const { data: unpaidStages } = await (supabaseAdmin as any)
+          .from("order_payment_stages")
+          .select("id, status")
+          .eq("order_id", delivery.order_id)
+          .neq("status", "paid")
+          .limit(1);
+        if (Array.isArray(unpaidStages) && unpaidStages.length > 0) {
+          return {
+            ok: false as const,
+            error: "Lunasi sisa pembayaran (pelunasan) terlebih dahulu untuk mengunduh berkas final.",
+          };
+        }
       }
     }
     const { data: signed, error } = await supabaseAdmin.storage

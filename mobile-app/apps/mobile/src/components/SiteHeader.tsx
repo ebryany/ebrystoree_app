@@ -38,7 +38,7 @@ import { useCartStore } from "../store/cartStore";
 import { FONTS, RADIUS, SPACING, TYPOGRAPHY } from "../theme/tokens";
 import { Button } from "./Button";
 import { EbryWordmark, TerasMark } from "./BrandMarks";
-import { appAlert } from "./FeedbackHost";
+import { openLogoutSheet } from "./LogoutConfirmSheet";
 import { SideDrawer } from "./SideDrawer";
 
 /**
@@ -79,21 +79,10 @@ export function SiteHeader({
   }
 
   function handleLogout() {
-    appAlert("Keluar akun?", "Sesi login Anda pada perangkat ini akan dibersihkan.", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Keluar",
-        style: "destructive",
-        onPress: async () => {
-          setDrawerOpen(false);
-          await revokeDevicePushToken();
-          await clearQueryDiskCache();
-          await supabase.auth.signOut();
-          clearSession();
-          router.replace("/home" as never);
-        },
-      },
-    ]);
+    setDrawerOpen(false);
+    setTimeout(() => {
+      openLogoutSheet({ redirectTo: "/(auth)/login" });
+    }, 200);
   }
 
   return (
@@ -284,6 +273,7 @@ export function SiteHeader({
                             source={{ uri: bootstrap.store.logoUrl }}
                             style={styles.fillImg}
                             contentFit="cover"
+                            cachePolicy="memory-disk"
                           />
                         ) : (
                           <Text style={[styles.avatarInitial, { color: colors.primary }]}>
@@ -389,6 +379,7 @@ export function SiteHeader({
                               source={{ uri: bootstrap.user.avatarUrl }}
                               style={styles.fillImg}
                               contentFit="cover"
+                              cachePolicy="memory-disk"
                             />
                           ) : (
                             <Text style={[styles.avatarInitial, { color: colors.primary }]}>

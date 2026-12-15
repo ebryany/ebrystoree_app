@@ -4,7 +4,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, ShieldCheck } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
-import { FONTS, RADIUS, SPACING } from "../theme/tokens";
+import { FONTS, SPACING } from "../theme/tokens";
+import { hapticTick } from "../services/haptics";
+import { TerasTopNavbar } from "../components/FacebookTopShell";
 import { PublicBottomNav } from "../components/PublicBottomNav";
 import { Button } from "../components/Button";
 
@@ -24,11 +26,11 @@ const SECTIONS: Record<
     items: [
       {
         q: "Bagaimana cara menerima produk digital setelah membayar?",
-        a: "Begitu pembayaran QRIS atau Saldo Ebrystore terverifikasi, file unduhan atau kode lisensi langsung terbuka otomatis di menu Pesanan > Produk dibeli tanpa menunggu konfirmasi manual.",
+        a: "Begitu pembayaran QRIS atau Saldo Ebrystore terverifikasi, file unduhan atau kode lisensi langsung terbuka otomatis di menu Pesanan > Produk Siap tanpa menunggu konfirmasi manual.",
       },
       {
         q: "Bagaimana perlindungan escrow bekerja untuk jasa seller?",
-        a: "Dana pembayaran jasa ditahan aman oleh sistem rekber Ebrystore selama seller mengerjakan pesanan. Dana baru dilepas ke saldo toko setelah Anda menerima hasil pengerjaan atau masa tinjau berakhir.",
+        a: "Dana pembayaran jasa ditahan aman oleh sistem rekber Ebrystore selama seller mengerjakan pesanan. Dana baru dilepas ke saldo toko setelah kamu menerima hasil pengerjaan atau masa tinjau berakhir.",
       },
       {
         q: "Bagaimana cara mengisi Saldo Ebrystore?",
@@ -36,7 +38,7 @@ const SECTIONS: Record<
       },
       {
         q: "Bisakah saya berdiskusi dengan seller sebelum memesan?",
-        a: "Bisa. Buka halaman produk, jasa, atau profil toko lalu tekan tombol Chat Toko untuk berdiskusi dan mengirim lampiran secara real-time.",
+        a: "Bisa. Buka halaman produk, jasa, atau profil toko lalu tekan tombol Chat Toko untuk berdiskusi dan mengirim lampiran atau lokasi secara real-time.",
       },
     ],
   },
@@ -60,7 +62,7 @@ const SECTIONS: Record<
     items: [
       {
         q: "Kewajiban pembeli & seller",
-        a: "Seluruh transaksi wajib diselesaikan melalui sistem pembayaran resmi Ebrystore (QRIS & Saldo Ebrystore) agar dilindungi catatan digital receipt dan rekber escrow.",
+        a: "Seluruh transaksi wajib diselesaikan melalui sistem pembayaran resmi Ebrystore (QRIS & Saldo Ebrystore) agar dilindungi catatan struk digital dan rekber escrow.",
       },
       {
         q: "Keaslian & hak lisensi produk",
@@ -74,7 +76,7 @@ const SECTIONS: Record<
     items: [
       {
         q: "Kapan refund dapat diajukan?",
-        a: "Refund dapat diajukan apabila produk digital rusak/tidak sesuai deskripsi, seller melewati batas waktu pengerjaan jasa, atau hasil pengiriman jasa tidak sesuai kesepakatan ruang lingkup.",
+        a: "Refund dapat diajukan apabila produk digital rusak atau tidak sesuai deskripsi, seller melewati batas waktu pengerjaan jasa, atau hasil pengiriman jasa tidak sesuai kesepakatan ruang lingkup.",
       },
       {
         q: "Proses peninjauan sengketa",
@@ -85,7 +87,7 @@ const SECTIONS: Record<
 };
 
 export default function HelpScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const params = useLocalSearchParams<{ section?: string }>();
   const initial: HelpSection =
     params.section === "privacy" || params.section === "terms" || params.section === "refund"
@@ -94,113 +96,138 @@ export default function HelpScreen() {
   const [section, setSection] = useState<HelpSection>(initial);
 
   const current = SECTIONS[section];
+  const accentTeal = isDark ? "#2DD4BF" : "#0E7C71";
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: colors.terasCanvas }]}>
+      {/* Navbar Global Teras Sosial */}
+      <TerasTopNavbar />
+
+      {/* Sub-header ringkas Pusat Bantuan */}
       <View
         style={[
-          styles.topBar,
+          styles.subBar,
           { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
         ]}
       >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(buyer)/teras"))}
+          onPress={() => {
+            hapticTick();
+            if (router.canGoBack()) router.back();
+            else router.replace("/(buyer)/teras");
+          }}
           style={styles.topBtn}
         >
-          <ArrowLeft size={21} color={colors.foreground} />
+          <ArrowLeft size={19} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.topTitle, { color: colors.foreground }]}>Pusat Bantuan</Text>
         <View style={styles.topBtn} />
       </View>
 
-      <ScrollView style={{ flex: 1, backgroundColor: colors.terasCanvas }}>
-        <View style={styles.container}>
+      {/* Tab Seksi Bergaris Bawah Rapi */}
+      <View style={[styles.tabRow, { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border }]}>
+        {(
+          [
+            { id: "guide", label: "Panduan" },
+            { id: "privacy", label: "Privasi" },
+            { id: "terms", label: "Syarat" },
+            { id: "refund", label: "Refund" },
+          ] as const
+        ).map((t) => {
+          const active = section === t.id;
+          return (
+            <Pressable
+              key={t.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                hapticTick();
+                setSection(t.id);
+              }}
+              style={styles.tabItem}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  {
+                    color: active ? colors.foreground : colors.mutedForeground,
+                    fontFamily: active ? FONTS.bodyBold : FONTS.bodyMedium,
+                  },
+                ]}
+              >
+                {t.label}
+              </Text>
+              {active ? (
+                <View style={[styles.tabIndicator, { backgroundColor: colors.foreground }]} />
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.terasCanvas }}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.headingBlock}>
           <Text style={[styles.pageTitle, { color: colors.foreground }]}>{current.title}</Text>
           <Text style={[styles.lead, { color: colors.mutedForeground }]}>{current.lead}</Text>
+        </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabs}
-          >
-            {(
-              [
-                { id: "guide", label: "Panduan" },
-                { id: "privacy", label: "Privasi" },
-                { id: "terms", label: "Syarat" },
-                { id: "refund", label: "Refund" },
-              ] as const
-            ).map((t) => {
-              const active = section === t.id;
-              return (
-                <Pressable
-                  key={t.id}
-                  onPress={() => setSection(t.id)}
-                  style={[
-                    styles.tabChip,
-                    {
-                      backgroundColor: active ? colors.primary : colors.card,
-                      borderColor: active ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONTS.bodySemi,
-                      fontSize: 12.5,
-                      color: active ? colors.primaryForeground : colors.foreground,
-                    }}
-                  >
-                    {t.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <View style={[styles.qaList, { borderTopColor: colors.border }]}>
-            {current.items.map((it) => (
-              <View
-                key={it.q}
-                style={[styles.qaItem, { borderBottomColor: colors.border }]}
-              >
-                <Text style={[styles.qText, { color: colors.foreground }]}>{it.q}</Text>
-                <Text style={[styles.aText, { color: colors.mutedForeground }]}>{it.a}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View
-            style={[
-              styles.ctaBox,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <ShieldCheck size={18} color={colors.primary} />
-              <Text style={{ fontFamily: FONTS.displayBold, fontSize: 15.5, color: colors.foreground }}>
-                Butuh kebutuhan khusus di luar katalog?
-              </Text>
+        <View style={[styles.qaList, { borderTopColor: colors.border }]}>
+          {current.items.map((it) => (
+            <View
+              key={it.q}
+              style={[styles.qaItem, { borderBottomColor: colors.border }]}
+            >
+              <Text style={[styles.qText, { color: colors.foreground }]}>{it.q}</Text>
+              <Text style={[styles.aText, { color: colors.mutedForeground }]}>{it.a}</Text>
             </View>
-            <Text style={{ fontFamily: FONTS.body, fontSize: 13, lineHeight: 19, color: colors.mutedForeground }}>
-              Kirim rincian proyek Anda melalui formulir PO Custom atau diskusikan langsung lewat chat
-              toko.
+          ))}
+        </View>
+
+        <View
+          style={[
+            styles.ctaBox,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.ctaHeaderRow}>
+            <View
+              style={[
+                styles.ctaIconWrap,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(45, 212, 191, 0.14)"
+                    : "rgba(14, 124, 113, 0.10)",
+                },
+              ]}
+            >
+              <ShieldCheck size={17} color={accentTeal} />
+            </View>
+            <Text style={[styles.ctaTitle, { color: colors.foreground }]}>
+              Butuh kebutuhan khusus di luar katalog?
             </Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button
-                label="Ajukan PO Custom"
-                onPress={() => router.push("/po")}
-                style={{ minHeight: 38, paddingHorizontal: 14 }}
-              />
-              <Button
-                label="Buka Katalog"
-                variant="outline"
-                onPress={() => router.push("/catalog" as never)}
-                style={{ minHeight: 38, paddingHorizontal: 14 }}
-              />
-            </View>
+          </View>
+          <Text style={[styles.ctaDesc, { color: colors.mutedForeground }]}>
+            Kirim rincian proyek kamu lewat formulir PO Custom atau diskusikan langsung melalui
+            chat toko.
+          </Text>
+          <View style={styles.ctaActions}>
+            <Button
+              label="Ajukan PO Custom"
+              onPress={() => router.push("/po")}
+              style={{ flex: 1, minHeight: 40, paddingHorizontal: 14 }}
+            />
+            <Button
+              label="Buka Katalog"
+              variant="outline"
+              onPress={() => router.push("/catalog" as never)}
+              style={{ flex: 1, minHeight: 40, paddingHorizontal: 14 }}
+            />
           </View>
         </View>
       </ScrollView>
@@ -212,16 +239,16 @@ export default function HelpScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  topBar: {
-    height: 52,
+  subBar: {
+    height: 46,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   topBtn: {
-    width: SPACING.tapMin,
-    height: SPACING.tapMin,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -229,60 +256,104 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: "center",
     fontFamily: FONTS.displayBold,
-    fontSize: 16.5,
+    fontSize: 16,
+    letterSpacing: -0.2,
+  },
+  tabRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 8,
+  },
+  tabItem: {
+    flex: 1,
+    height: 42,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  tabText: {
+    fontSize: 13,
+  },
+  tabIndicator: {
+    position: "absolute",
+    bottom: 0,
+    left: 14,
+    right: 14,
+    height: 2.5,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
   },
   container: {
     paddingHorizontal: SPACING.block,
     paddingTop: 18,
-    paddingBottom: 28,
-    gap: 14,
+    paddingBottom: 108,
+    gap: 16,
+  },
+  headingBlock: {
+    gap: 6,
   },
   pageTitle: {
     fontFamily: FONTS.displayBold,
-    fontSize: 24,
-    letterSpacing: -0.5,
+    fontSize: 21,
+    letterSpacing: -0.35,
   },
   lead: {
     fontFamily: FONTS.body,
     fontSize: 13.5,
     lineHeight: 20,
   },
-  tabs: {
-    gap: 8,
-    paddingVertical: 4,
-  },
-  tabChip: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   qaList: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: 4,
   },
   qaItem: {
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 15,
     gap: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   qText: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 15.5,
-    lineHeight: 21,
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14.5,
+    lineHeight: 20,
   },
   aText: {
     fontFamily: FONTS.body,
     fontSize: 13.5,
-    lineHeight: 20.5,
+    lineHeight: 20,
   },
   ctaBox: {
-    borderRadius: RADIUS.panel,
-    borderWidth: 1,
-    padding: 16,
+    marginTop: 4,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 15,
     gap: 10,
-    marginTop: 6,
+  },
+  ctaHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  ctaIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ctaTitle: {
+    flex: 1,
+    fontFamily: FONTS.displayBold,
+    fontSize: 14.5,
+    lineHeight: 19,
+  },
+  ctaDesc: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  ctaActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 2,
   },
 });

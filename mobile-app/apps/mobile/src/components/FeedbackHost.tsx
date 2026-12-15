@@ -762,6 +762,7 @@ function AppDialog({
   reduceMotionRef: ReduceMotionRef;
 }) {
   const { colors, isDark } = useTheme();
+  const dialogGlass = useMemo(() => iosGlassStyle(isDark, "dock"), [isDark]);
   const [shown, setShown] = useState<DialogItem | null>(dialog);
   const backdrop = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.95)).current;
@@ -823,12 +824,16 @@ function AppDialog({
   if (!shown) return null;
 
   const stacked = shown.buttons.length > 2;
-  const hasDestructive = shown.buttons.some((b) => b.style === "destructive");
-  const dialogBg = isDark ? "#191B20" : "#FFFFFF";
-  const dialogBorder = isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)";
-  const cancelBg = isDark ? "#252830" : "#F2F4F7";
-  const primaryBg = isDark ? "#F5F5F7" : "#0A0B0D";
-  const primaryFg = isDark ? "#0A0A0A" : "#FFFFFF";
+  const cancelBg = isDark ? "rgba(255,255,255,0.08)" : "#F2F4F7";
+  const primaryBg = isDark ? "#F5F5F7" : "#111418";
+  const primaryFg = isDark ? "#0A0B0E" : "#FFFFFF";
+  const dangerBg = isDark ? "rgba(248, 113, 113, 0.16)" : "#FEF2F2";
+  const dangerBorder = isDark ? "rgba(248, 113, 113, 0.30)" : "#FECACA";
+  const dangerFg = isDark ? "#FCA5A5" : "#DC2626";
+  const listSurfaceBg = isDark ? "rgba(255,255,255,0.05)" : "#F7F8FA";
+
+  const nonCancelButtons = shown.buttons.filter((b) => b.style !== "cancel");
+  const cancelButtons = shown.buttons.filter((b) => b.style === "cancel");
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
@@ -845,89 +850,146 @@ function AppDialog({
           accessibilityViewIsModal
           style={[
             styles.dialogCard,
+            dialogGlass,
             {
-              backgroundColor: dialogBg,
-              borderColor: dialogBorder,
               opacity: backdrop,
               transform: [{ scale }],
             },
           ]}
         >
-          {hasDestructive ? (
-            <View
-              style={[
-                styles.dialogIconHalo,
-                {
-                  backgroundColor: isDark
-                    ? "rgba(248, 113, 113, 0.14)"
-                    : "rgba(220, 38, 38, 0.09)",
-                },
-              ]}
+          <View style={styles.dialogCopyWrap}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.dialogTitle, { color: colors.foreground }]}
             >
-              <AlertCircle
-                size={21}
-                color={isDark ? "#F87171" : "#DC2626"}
-                strokeWidth={2.1}
-              />
-            </View>
-          ) : null}
-
-          <Text
-            accessibilityRole="header"
-            style={[styles.dialogTitle, { color: colors.foreground }]}
-          >
-            {shown.title}
-          </Text>
-          {shown.message ? (
-            <Text style={[styles.dialogMessage, { color: colors.mutedForeground }]}>
-              {shown.message}
+              {shown.title}
             </Text>
-          ) : null}
-
-          <View style={stacked ? styles.dialogActionsStacked : styles.dialogActions}>
-            {shown.buttons.map((btn, idx) => {
-              const isCancel = btn.style === "cancel";
-              const isDestructive = btn.style === "destructive";
-              const label = btn.text ?? "OK";
-              return (
-                <Pressable
-                  key={`${label}-${idx}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  onPress={() => {
-                    hapticTick();
-                    onClose();
-                    btn.onPress?.();
-                  }}
-                  style={({ pressed }) => [
-                    styles.dialogBtn,
-                    stacked ? styles.dialogBtnStacked : styles.dialogBtnRow,
-                    isCancel
-                      ? { backgroundColor: cancelBg }
-                      : isDestructive
-                        ? { backgroundColor: "#DC2626" }
-                        : { backgroundColor: primaryBg },
-                    pressed && styles.dialogBtnPressed,
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONTS.bodySemi,
-                      fontSize: 14,
-                      textAlign: "center",
-                      color: isCancel
-                        ? colors.foreground
-                        : isDestructive
-                          ? "#FFFFFF"
-                          : primaryFg,
-                    }}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {shown.message ? (
+              <Text style={[styles.dialogMessage, { color: colors.mutedForeground }]}>
+                {shown.message}
+              </Text>
+            ) : null}
           </View>
+
+          {stacked ? (
+            /* Mode Action List rapi ala iOS / Threads saat opsi > 2 (bukan deretan pil hitam raksasa) */
+            <View style={styles.dialogListWrap}>
+              <View
+                style={[
+                  styles.dialogListGroup,
+                  { backgroundColor: listSurfaceBg, borderColor: colors.border },
+                ]}
+              >
+                {nonCancelButtons.map((btn, idx) => {
+                  const isDestructive = btn.style === "destructive";
+                  const label = btn.text ?? "OK";
+                  return (
+                    <Pressable
+                      key={`${label}-${idx}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={label}
+                      onPress={() => {
+                        hapticTick();
+                        onClose();
+                        btn.onPress?.();
+                      }}
+                      style={({ pressed }) => [
+                        styles.dialogListItem,
+                        idx > 0 && {
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: colors.border,
+                        },
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dialogListItemText,
+                          { color: isDestructive ? dangerFg : colors.foreground },
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {cancelButtons.map((btn, idx) => {
+                const label = btn.text ?? "Batal";
+                return (
+                  <Pressable
+                    key={`cancel-${label}-${idx}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    onPress={() => {
+                      hapticTick();
+                      onClose();
+                      btn.onPress?.();
+                    }}
+                    style={({ pressed }) => [
+                      styles.dialogCancelBar,
+                      { backgroundColor: cancelBg },
+                      pressed && styles.dialogBtnPressed,
+                    ]}
+                  >
+                    <Text style={[styles.dialogCancelBarText, { color: colors.foreground }]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.dialogActions}>
+              {shown.buttons.map((btn, idx) => {
+                const isCancel = btn.style === "cancel";
+                const isDestructive = btn.style === "destructive";
+                const label = btn.text ?? "OK";
+                return (
+                  <Pressable
+                    key={`${label}-${idx}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    onPress={() => {
+                      hapticTick();
+                      onClose();
+                      btn.onPress?.();
+                    }}
+                    style={({ pressed }) => [
+                      styles.dialogBtn,
+                      styles.dialogBtnRow,
+                      isCancel
+                        ? { backgroundColor: cancelBg }
+                        : isDestructive
+                          ? {
+                              backgroundColor: dangerBg,
+                              borderWidth: 1,
+                              borderColor: dangerBorder,
+                            }
+                          : { backgroundColor: primaryBg },
+                      pressed && styles.dialogBtnPressed,
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: isDestructive || !isCancel ? FONTS.bodyBold : FONTS.bodySemi,
+                        fontSize: 13.5,
+                        textAlign: "center",
+                        color: isCancel
+                          ? colors.foreground
+                          : isDestructive
+                            ? dangerFg
+                            : primaryFg,
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </Animated.View>
       </View>
     </Modal>
@@ -1151,41 +1213,23 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   dialogBackdrop: {
-    backgroundColor: "rgba(8, 10, 14, 0.52)",
+    backgroundColor: "rgba(8, 10, 14, 0.44)",
   },
   dialogCard: {
     width: "100%",
-    maxWidth: 344,
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 24,
-    gap: 10,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000000",
-        shadowOpacity: 0.22,
-        shadowRadius: 24,
-        shadowOffset: { width: 0, height: 10 },
-      },
-      android: { elevation: 12 },
-      web: {
-        boxShadow: "0px 18px 48px rgba(0, 0, 0, 0.28)",
-      } as any,
-      default: {},
-    }),
-  },
-  dialogIconHalo: {
-    width: 44,
-    height: 44,
+    maxWidth: 336,
     borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
+    padding: 20,
+    gap: 16,
+  },
+  dialogCopyWrap: {
+    gap: 6,
+    paddingHorizontal: 2,
   },
   dialogTitle: {
     fontFamily: FONTS.displayBold,
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 17.5,
+    lineHeight: 23,
     letterSpacing: -0.3,
   },
   dialogMessage: {
@@ -1195,29 +1239,49 @@ const styles = StyleSheet.create({
   },
   dialogActions: {
     flexDirection: "row",
-    gap: 10,
-    marginTop: 12,
+    gap: 9,
   },
-  dialogActionsStacked: {
-    flexDirection: "column",
+  dialogListWrap: {
     gap: 8,
-    marginTop: 12,
+  },
+  dialogListGroup: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  dialogListItem: {
+    minHeight: 46,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    justifyContent: "center",
+  },
+  dialogListItemText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 14,
+    textAlign: "center",
+  },
+  dialogCancelBar: {
+    height: 44,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dialogCancelBarText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13.5,
   },
   dialogBtn: {
-    height: 48,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 16,
+    height: 44,
+    borderRadius: 13,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   dialogBtnRow: {
     flex: 1,
   },
-  dialogBtnStacked: {
-    alignSelf: "stretch",
-  },
   dialogBtnPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.8,
+    transform: [{ scale: 0.985 }],
   },
 });

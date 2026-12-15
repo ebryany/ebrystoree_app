@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,9 +16,12 @@ import {
   ArrowUpDown,
   BadgeCheck,
   Briefcase,
+  ChevronRight,
   Package,
   ReceiptText,
+  RotateCcw,
   Search,
+  ShieldCheck,
   ShoppingCart,
   Star,
   Store,
@@ -38,7 +42,7 @@ import { useSessionStore } from "../store/sessionStore";
 import { useCartStore } from "../store/cartStore";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
-import { useWebHorizontalDrag } from "./SwipePager";
+import { useNestedHorizontalScrollProps, useWebHorizontalDrag } from "./SwipePager";
 import { ServiceCard } from "./ServiceCard";
 import { EmptyState, ErrorState, ProductGridSkeleton } from "./States";
 
@@ -62,10 +66,11 @@ const MARKET_MODES: Array<{ id: MarketMode; label: string }> = [
 ];
 
 /**
- * Tab 3 (`Marketplace`) monokrom Obsidian/Putih ala Etalase Ebrystore Official + Shopee:
- * - Seluruh pil aktif, harga, badge Official, dan CTA memakai hitam solid (`#111418`) di atas putih (`#FFFFFF`).
- * - Dilengkapi Floating iOS Glass Bottom Nav khusus Marketplace ala Shopee / ShopeePay
- *   (`Beranda | Jasa | [PPOB] | Pesanan | Dompet`).
+ * Tab Marketplace di dalam Teras Sosial:
+ * - Palet monokrom bersih Obsidian (`#111418`) di atas putih (`#FFFFFF`) dengan aksen Ink-Teal tipis.
+ * - Tanpa bottom navbar tambahan (sesuai Baseline 3).
+ * - Seluruh rail horizontal dilindungi `useNestedHorizontalScrollProps` + `useWebHorizontalDrag`
+ *   agar geser antar-tab Teras tetap mulus di Android APK maupun Web.
  */
 export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
   isActive,
@@ -85,6 +90,9 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
   const catScrollRef = useRef<ScrollView>(null);
   const storeRailRef = useRef<ScrollView>(null);
 
+  const modeNestedProps = useNestedHorizontalScrollProps();
+  const catNestedProps = useNestedHorizontalScrollProps();
+  const storeNestedProps = useNestedHorizontalScrollProps();
   useWebHorizontalDrag(modeScrollRef, { stopOuterPager: true });
   useWebHorizontalDrag(catScrollRef, { stopOuterPager: true });
   useWebHorizontalDrag(storeRailRef, { stopOuterPager: true });
@@ -194,6 +202,14 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
     );
   }, []);
 
+  const resetFilters = useCallback(() => {
+    hapticTick();
+    setMode("explore");
+    setActiveCat(null);
+    setOfficialOnly(false);
+    setSort("newest");
+  }, []);
+
   const sortLabel =
     sort === "newest"
       ? "Terbaru"
@@ -203,9 +219,29 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
           ? "Termurah"
           : "Termahal";
 
-  const canvasBg = isDark ? "#0A0A0A" : "#F3F4F6";
-  const circleBg = isDark ? "rgba(255,255,255,0.08)" : "#F2F4F7";
-  const pillIdleBg = isDark ? "rgba(255,255,255,0.08)" : "#EEF0F4";
+  const hasActiveFilter = activeCat !== null || officialOnly || sort !== "newest";
+  const canvasBg = isDark ? "#0A0B0E" : "#F4F5F7";
+  const searchBg = isDark ? "#171A21" : "#F3F4F6";
+  const pillIdleBg = isDark ? "rgba(255,255,255,0.08)" : "#F1F3F6";
+  const accentTeal = isDark ? "#2DD4BF" : "#0E7C71";
+  const subtleCardShadow = useMemo(
+    () =>
+      Platform.select({
+        web: isDark
+          ? ({ boxShadow: "0 1px 2px rgba(0, 0, 0, 0.25)" } as any)
+          : ({ boxShadow: "0 2px 8px rgba(17, 20, 24, 0.045)" } as any),
+        default: isDark
+          ? {}
+          : {
+              shadowColor: "#111418",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.045,
+              shadowRadius: 6,
+              elevation: 1,
+            },
+      }),
+    [isDark],
+  );
 
   const renderItem = useCallback(
     ({ item, index }: { item: any; index: number }) => {
@@ -220,10 +256,11 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
               }}
               style={({ pressed }) => [
                 styles.storeListCard,
+                subtleCardShadow,
                 {
                   backgroundColor: colors.card,
                   borderColor: colors.border,
-                  opacity: pressed ? 0.85 : 1,
+                  opacity: pressed ? 0.86 : 1,
                 },
               ]}
             >
@@ -252,7 +289,7 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                   >
                     {s.name}
                   </Text>
-                  <BadgeCheck size={14} color={colors.foreground} />
+                  <BadgeCheck size={14} color={accentTeal} />
                 </View>
                 <Text
                   style={[styles.storeCardDesc, { color: colors.mutedForeground }]}
@@ -267,8 +304,15 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                   {s.productCount} produk aktif
                 </Text>
               </View>
-              <View style={[styles.visitBtn, { borderColor: colors.foreground }]}>
-                <Text style={[styles.visitBtnText, { color: colors.foreground }]}>Kunjungi</Text>
+              <View
+                style={[
+                  styles.visitBtn,
+                  { backgroundColor: colors.primary },
+                ]}
+              >
+                <Text style={[styles.visitBtnText, { color: colors.primaryForeground }]}>
+                  Kunjungi
+                </Text>
               </View>
             </Pressable>
           </View>
@@ -276,7 +320,7 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
       }
 
       const cellPad =
-        index % 2 === 0 ? { paddingLeft: 10, paddingRight: 4 } : { paddingLeft: 4, paddingRight: 10 };
+        index % 2 === 0 ? { paddingLeft: 12, paddingRight: 5 } : { paddingLeft: 5, paddingRight: 12 };
 
       if (mode === "services") {
         const svc = item as ServiceCardDTO;
@@ -292,6 +336,8 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
         <View style={[styles.gridCell, cellPad]}>
           <ShopeeProductTile
             item={prod}
+            accentTeal={accentTeal}
+            cardShadow={subtleCardShadow}
             onPress={() => {
               hapticTick();
               router.push(`/product/${prod.slug}`);
@@ -300,12 +346,13 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
         </View>
       );
     },
-    [colors, mode],
+    [accentTeal, colors, mode, subtleCardShadow],
   );
 
   const popularStores = homeQ.data?.popularStores ?? [];
   const categories = homeQ.data?.categories ?? [];
   const showProductFilters = mode === "explore" || mode === "products" || mode === "discount";
+  const showDiscoveryRail = mode === "explore" && !activeCat && !officialOnly;
 
   return (
     <View style={[styles.root, { backgroundColor: canvasBg }]}>
@@ -313,7 +360,8 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
         key={mode === "stores" ? "stores-1col" : "market-2col"}
         data={listData}
         numColumns={mode === "stores" ? 1 : 2}
-        estimatedItemSize={mode === "stores" ? 84 : 268}
+        estimatedItemSize={mode === "stores" ? 86 : 276}
+        nestedScrollEnabled
         keyExtractor={(it: any) => String(it.id)}
         renderItem={renderItem}
         contentContainerStyle={{ paddingBottom: 32 }}
@@ -330,92 +378,107 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
           />
         }
         ListHeaderComponent={
-          <View style={{ marginBottom: 8 }}>
-            {/* Header Marketplace Monokrom Bersih */}
-            <View style={[styles.topBlock, { backgroundColor: colors.terasCanvas }]}>
-              <View style={styles.headRow}>
-                <Text style={[styles.pageTitle, { color: colors.foreground }]}>Marketplace</Text>
-
-                <View style={styles.headActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Pesanan Saya"
-                    onPress={() => {
-                      hapticTick();
-                      router.push("/(buyer)/orders" as never);
-                    }}
-                    style={({ pressed }) => [
-                      styles.iconCircle,
-                      { backgroundColor: circleBg, opacity: pressed ? 0.72 : 1 },
-                    ]}
+          <View style={{ marginBottom: 6 }}>
+            {/* Header Marketplace Bersih: Search Bar Tactile + Aksi Pesanan & Keranjang */}
+            <View
+              style={[
+                styles.topBlock,
+                {
+                  backgroundColor: colors.terasCanvas,
+                  borderBottomColor: colors.border,
+                },
+              ]}
+            >
+              <View style={styles.searchRow}>
+                <Pressable
+                  accessibilityRole="search"
+                  accessibilityLabel="Cari produk digital, jasa, atau toko"
+                  onPress={() => {
+                    hapticTick();
+                    router.push("/modals/omni-search" as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.searchBar,
+                    {
+                      backgroundColor: searchBg,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <Search size={16} color={colors.mutedForeground} strokeWidth={2.1} />
+                  <Text
+                    style={[styles.searchPlaceholder, { color: colors.mutedForeground }]}
+                    numberOfLines={1}
                   >
-                    <ReceiptText size={18} color={colors.foreground} />
-                    {pendingOrders > 0 ? (
-                      <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                        <Text
-                          style={[
-                            styles.badgeText,
-                            TYPOGRAPHY.tabular,
-                            { color: colors.primaryForeground },
-                          ]}
-                        >
-                          {pendingOrders > 9 ? "9+" : pendingOrders}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
+                    Cari produk digital, jasa, atau toko...
+                  </Text>
+                </Pressable>
 
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Keranjang Belanja"
-                    onPress={() => {
-                      hapticTick();
-                      router.push("/cart" as never);
-                    }}
-                    style={({ pressed }) => [
-                      styles.iconCircle,
-                      { backgroundColor: circleBg, opacity: pressed ? 0.72 : 1 },
-                    ]}
-                  >
-                    <ShoppingCart size={18} color={colors.foreground} />
-                    {cartCount > 0 ? (
-                      <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                        <Text
-                          style={[
-                            styles.badgeText,
-                            TYPOGRAPHY.tabular,
-                            { color: colors.primaryForeground },
-                          ]}
-                        >
-                          {cartCount > 9 ? "9+" : cartCount}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pesanan Saya"
+                  onPress={() => {
+                    hapticTick();
+                    router.push("/(buyer)/orders" as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.iconCircle,
+                    { backgroundColor: searchBg, opacity: pressed ? 0.72 : 1 },
+                  ]}
+                >
+                  <ReceiptText size={17.5} color={colors.foreground} />
+                  {pendingOrders > 0 ? (
+                    <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          TYPOGRAPHY.tabular,
+                          { color: colors.primaryForeground },
+                        ]}
+                      >
+                        {pendingOrders > 9 ? "9+" : pendingOrders}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
 
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Cari produk dan jasa"
-                    onPress={() => {
-                      hapticTick();
-                      router.push("/modals/omni-search" as never);
-                    }}
-                    style={({ pressed }) => [
-                      styles.iconCircle,
-                      { backgroundColor: circleBg, opacity: pressed ? 0.72 : 1 },
-                    ]}
-                  >
-                    <Search size={18} color={colors.foreground} />
-                  </Pressable>
-                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Keranjang Belanja"
+                  onPress={() => {
+                    hapticTick();
+                    router.push("/cart" as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.iconCircle,
+                    { backgroundColor: searchBg, opacity: pressed ? 0.72 : 1 },
+                  ]}
+                >
+                  <ShoppingCart size={17.5} color={colors.foreground} />
+                  {cartCount > 0 ? (
+                    <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          TYPOGRAPHY.tabular,
+                          { color: colors.primaryForeground },
+                        ]}
+                      >
+                        {cartCount > 9 ? "9+" : cartCount}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
               </View>
 
-              {/* Pil Cepat Monokrom Hitam di atas Putih (selaras Store Ebrystore Official) */}
+              {/* Pil Segmen Utama Monokrom Obsidian di atas Putih */}
               <ScrollView
                 ref={modeScrollRef}
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.pillRow}
+                {...modeNestedProps}
               >
                 {MARKET_MODES.map((m) => {
                   const active = mode === m.id;
@@ -448,51 +511,125 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                     </Pressable>
                   );
                 })}
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Buka TerasPPOB"
-                  onPress={() => {
-                    hapticTick();
-                    router.push("/terasppob" as never);
-                  }}
-                  style={({ pressed }) => [
-                    styles.modePill,
-                    {
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.borderStrong,
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                  ]}
-                >
-                  <Zap size={13} color={colors.foreground} strokeWidth={2.3} />
-                  <Text style={[styles.modePillText, { color: colors.foreground }]}>
-                    TerasPPOB
-                  </Text>
-                </Pressable>
               </ScrollView>
 
-              {/* Filter Kategori + Urutan Monokrom */}
+              {/* Strip Akses Cepat 2-Kolom Sejajar (TerasPPOB & Jasa Ber-Escrow) */}
+              {showDiscoveryRail ? (
+                <View style={styles.quickAccessRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Buka TerasPPOB"
+                    onPress={() => {
+                      hapticTick();
+                      router.push("/terasppob" as never);
+                    }}
+                    style={({ pressed }) => [
+                      styles.quickAccessCard,
+                      {
+                        backgroundColor: searchBg,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.quickAccessIcon,
+                        {
+                          backgroundColor: isDark
+                            ? "rgba(45, 212, 191, 0.14)"
+                            : "rgba(14, 124, 113, 0.10)",
+                        },
+                      ]}
+                    >
+                      <Zap size={14.5} color={accentTeal} strokeWidth={2.2} />
+                    </View>
+                    <View style={styles.quickAccessTextCol}>
+                      <Text
+                        style={[styles.quickAccessTitle, { color: colors.foreground }]}
+                        numberOfLines={1}
+                      >
+                        TerasPPOB
+                      </Text>
+                      <Text
+                        style={[styles.quickAccessSub, { color: colors.mutedForeground }]}
+                        numberOfLines={1}
+                      >
+                        Pulsa, Data &amp; PLN
+                      </Text>
+                    </View>
+                    <ChevronRight size={14} color={colors.mutedForeground} />
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Jelajahi Jasa Seller Ber-Escrow"
+                    onPress={() => {
+                      hapticTick();
+                      setMode("services");
+                      setActiveCat(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.quickAccessCard,
+                      {
+                        backgroundColor: searchBg,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.quickAccessIcon,
+                        {
+                          backgroundColor: colors.terasCanvas,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <ShieldCheck size={14.5} color={colors.foreground} strokeWidth={2.1} />
+                    </View>
+                    <View style={styles.quickAccessTextCol}>
+                      <Text
+                        style={[styles.quickAccessTitle, { color: colors.foreground }]}
+                        numberOfLines={1}
+                      >
+                        Jasa Ber-Escrow
+                      </Text>
+                      <Text
+                        style={[styles.quickAccessSub, { color: colors.mutedForeground }]}
+                        numberOfLines={1}
+                      >
+                        Dana ditahan aman
+                      </Text>
+                    </View>
+                    <ChevronRight size={14} color={colors.mutedForeground} />
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {/* Baris Filter Sekunder (Urutan, Official, Kategori) — Tipis & Terpisah Hierarkinya */}
               {showProductFilters && categories.length > 0 ? (
                 <ScrollView
                   ref={catScrollRef}
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.catRow}
+                  {...catNestedProps}
                 >
                   <Pressable
                     onPress={cycleSort}
                     style={[
                       styles.filterChip,
                       {
-                        backgroundColor: sort !== "newest" ? colors.primary : colors.surface,
+                        backgroundColor: sort !== "newest" ? colors.primary : colors.terasCanvas,
                         borderColor: sort !== "newest" ? colors.primary : colors.border,
                       },
                     ]}
                   >
                     <ArrowUpDown
-                      size={12}
+                      size={11.5}
                       color={sort !== "newest" ? colors.primaryForeground : colors.mutedForeground}
                     />
                     <Text
@@ -513,14 +650,14 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                     style={[
                       styles.filterChip,
                       {
-                        backgroundColor: officialOnly ? colors.primary : colors.surface,
+                        backgroundColor: officialOnly ? colors.primary : colors.terasCanvas,
                         borderColor: officialOnly ? colors.primary : colors.border,
                       },
                     ]}
                   >
                     <BadgeCheck
-                      size={12.5}
-                      color={officialOnly ? colors.primaryForeground : colors.mutedForeground}
+                      size={12}
+                      color={officialOnly ? colors.primaryForeground : accentTeal}
                     />
                     <Text
                       style={[
@@ -544,7 +681,7 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                         style={[
                           styles.filterChip,
                           {
-                            backgroundColor: active ? colors.primary : colors.surface,
+                            backgroundColor: active ? colors.primary : colors.terasCanvas,
                             borderColor: active ? colors.primary : colors.border,
                           },
                         ]}
@@ -564,17 +701,25 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
               ) : null}
             </View>
 
-            {/* Rail Horizontal Toko Pilihan */}
-            {mode === "explore" && popularStores.length > 0 && !activeCat && !officialOnly ? (
-              <View style={[styles.storesRailBlock, { backgroundColor: colors.terasCanvas }]}>
+            {/* Rail Toko Pilihan Kompak Horizontal (Ringkas agar Grid Produk Muncul di Layar Pertama) */}
+            {showDiscoveryRail && popularStores.length > 0 ? (
+              <View style={styles.storesSection}>
                 <View style={styles.sectionHead}>
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
                     Toko Pilihan
                   </Text>
-                  <Pressable onPress={() => setMode("stores")} hitSlop={8}>
-                    <Text style={[styles.seeAllText, { color: colors.foreground }]}>
-                      Lihat semua
+                  <Pressable
+                    onPress={() => {
+                      hapticTick();
+                      setMode("stores");
+                    }}
+                    hitSlop={8}
+                    style={styles.seeAllBtn}
+                  >
+                    <Text style={[styles.seeAllText, { color: colors.mutedForeground }]}>
+                      Semua
                     </Text>
+                    <ChevronRight size={13.5} color={colors.mutedForeground} />
                   </Pressable>
                 </View>
 
@@ -583,6 +728,7 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.storesRail}
+                  {...storeNestedProps}
                 >
                   {popularStores.slice(0, 8).map((s) => (
                     <Pressable
@@ -592,18 +738,19 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                         router.push(`/store/${s.slug}` as never);
                       }}
                       style={({ pressed }) => [
-                        styles.storeMiniCard,
+                        styles.storeSpotlightCard,
+                        subtleCardShadow,
                         {
-                          backgroundColor: colors.surface,
+                          backgroundColor: colors.card,
                           borderColor: colors.border,
-                          opacity: pressed ? 0.8 : 1,
+                          opacity: pressed ? 0.82 : 1,
                         },
                       ]}
                     >
                       <View
                         style={[
-                          styles.storeMiniAvatar,
-                          { backgroundColor: colors.card, borderColor: colors.border },
+                          styles.storeSpotAvatar,
+                          { backgroundColor: colors.surface, borderColor: colors.border },
                         ]}
                       >
                         {s.logoUrl ? (
@@ -617,46 +764,75 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                           <Store size={16} color={colors.foreground} />
                         )}
                       </View>
-                      <Text
-                        style={[styles.storeMiniName, { color: colors.foreground }]}
-                        numberOfLines={1}
-                      >
-                        {s.name}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.storeMiniCount,
-                          TYPOGRAPHY.tabular,
-                          { color: colors.mutedForeground },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {s.productCount} produk
-                      </Text>
+                      <View style={styles.storeSpotBody}>
+                        <View style={styles.storeSpotTitleRow}>
+                          <Text
+                            style={[styles.storeSpotName, { color: colors.foreground }]}
+                            numberOfLines={1}
+                          >
+                            {s.name}
+                          </Text>
+                          <BadgeCheck size={12.5} color={accentTeal} />
+                        </View>
+                        <Text
+                          style={[
+                            styles.storeSpotCount,
+                            TYPOGRAPHY.tabular,
+                            { color: colors.mutedForeground },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {s.productCount} produk
+                        </Text>
+                      </View>
                     </Pressable>
                   ))}
                 </ScrollView>
               </View>
             ) : null}
 
-            {/* Judul Grid Produk */}
+            {/* Header Grid Produk / Jasa + Indikator Reset Filter */}
             <View style={styles.gridHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                {mode === "stores"
-                  ? "Semua Toko Aktif"
-                  : mode === "services"
-                    ? "Jasa Seller Ber-Escrow"
-                    : mode === "discount"
-                      ? "Promo & Diskon Hari Ini"
-                      : activeCat
-                        ? `Kategori ${categories.find((c) => c.slug === activeCat)?.name ?? activeCat}`
-                        : "Pilihan Hari Ini"}
-              </Text>
-              <Text
-                style={[styles.countLabel, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}
-              >
-                {listData.length} item
-              </Text>
+              <View style={styles.gridTitleRow}>
+                <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+                  {mode === "stores"
+                    ? "Semua Toko Aktif"
+                    : mode === "services"
+                      ? "Jasa Seller Ber-Escrow"
+                      : mode === "discount"
+                        ? "Promo & Diskon Hari Ini"
+                        : activeCat
+                          ? `Kategori ${categories.find((c) => c.slug === activeCat)?.name ?? activeCat}`
+                          : "Pilihan Hari Ini"}
+                </Text>
+                <View
+                  style={[
+                    styles.countPill,
+                    { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E9ECF0" },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.countPillText,
+                      TYPOGRAPHY.tabular,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
+                    {listData.length}
+                  </Text>
+                </View>
+              </View>
+
+              {hasActiveFilter ? (
+                <Pressable
+                  onPress={resetFilters}
+                  hitSlop={8}
+                  style={styles.resetFilterBtn}
+                >
+                  <RotateCcw size={11.5} color={accentTeal} />
+                  <Text style={[styles.resetFilterText, { color: accentTeal }]}>Reset</Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         }
@@ -691,12 +867,7 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
                 title="Belum ada item yang cocok"
                 description="Coba reset filter kategori atau pilih segmen lainnya."
                 actionLabel="Reset filter"
-                onAction={() => {
-                  setMode("explore");
-                  setActiveCat(null);
-                  setOfficialOnly(false);
-                  setSort("newest");
-                }}
+                onAction={resetFilters}
               />
             </View>
           )
@@ -707,16 +878,20 @@ export const MarketplaceTabPane = React.memo(function MarketplaceTabPane({
 });
 
 /**
- * Kartu Produk 2-Kolom khas Shopee berpalet Monokrom Hitam-Putih (selaras Store Ebrystore Official).
+ * Kartu Produk 2-Kolom Editorial Commerce (Monokrom Obsidian di atas Putih + Badge Inset Rapi).
  */
 const ShopeeProductTile = React.memo(function ShopeeProductTile({
   item,
+  accentTeal,
+  cardShadow,
   onPress,
 }: {
   item: ProductCardDTO;
+  accentTeal: string;
+  cardShadow: any;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const pricing = priceDetails(item.price, item.discountPrice);
   const official = Boolean(item.isOfficial);
   const sellerName = official ? item.storeName || "Ebrystore Official" : item.storeName;
@@ -733,10 +908,11 @@ const ShopeeProductTile = React.memo(function ShopeeProductTile({
       accessibilityLabel={`${item.name}, ${formatIDR(pricing.effectivePrice)}`}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.shopeeCard,
+        styles.productCard,
+        cardShadow,
         {
           backgroundColor: colors.card,
-          borderColor: colors.border,
+          borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(17,20,24,0.06)",
           transform: [{ scale: pressed ? 0.985 : 1 }],
         },
       ]}
@@ -745,7 +921,7 @@ const ShopeeProductTile = React.memo(function ShopeeProductTile({
         {item.thumbnailUrl ? (
           <Image
             source={{ uri: item.thumbnailUrl }}
-            style={[styles.fillImg, isSoldOut && { opacity: 0.5 }]}
+            style={[styles.fillImg, isSoldOut && { opacity: 0.45 }]}
             contentFit="cover"
             cachePolicy="memory-disk"
             recyclingKey={`mp-${item.id}`}
@@ -753,26 +929,23 @@ const ShopeeProductTile = React.memo(function ShopeeProductTile({
           />
         ) : (
           <View style={styles.thumbFallback}>
-            <Package size={26} color={colors.mutedForeground} strokeWidth={1.7} />
+            <Package size={26} color={colors.mutedForeground} strokeWidth={1.6} />
           </View>
         )}
 
         {official ? (
-          <View style={[styles.badgeLeft, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.badgeMiniText, { color: colors.primaryForeground }]}>
-              Official
-            </Text>
+          <View style={[styles.badgeInsetLeft, { backgroundColor: "rgba(17,20,24,0.88)" }]}>
+            <BadgeCheck size={10.5} color="#2DD4BF" />
+            <Text style={styles.badgeInsetLightText}>Official</Text>
           </View>
         ) : item.soldCount >= 10 ? (
-          <View style={[styles.badgeLeft, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.badgeMiniText, { color: colors.primaryForeground }]}>
-              Terlaris
-            </Text>
+          <View style={[styles.badgeInsetLeft, { backgroundColor: "rgba(17,20,24,0.82)" }]}>
+            <Text style={styles.badgeInsetLightText}>Terlaris</Text>
           </View>
         ) : null}
 
         {pricing.hasDiscount ? (
-          <View style={[styles.badgeRight, { backgroundColor: colors.destructiveSoft }]}>
+          <View style={[styles.badgeInsetRight, { backgroundColor: colors.destructiveSoft }]}>
             <Text
               style={[
                 styles.badgeMiniText,
@@ -786,8 +959,8 @@ const ShopeeProductTile = React.memo(function ShopeeProductTile({
         ) : null}
 
         {isSoldOut ? (
-          <View style={[styles.soldOutTag, { backgroundColor: "rgba(17,20,24,0.82)" }]}>
-            <Text style={styles.soldOutText}>Habis</Text>
+          <View style={[styles.soldOutTag, { backgroundColor: "rgba(17,20,24,0.84)" }]}>
+            <Text style={styles.soldOutText}>Stok habis</Text>
           </View>
         ) : null}
       </View>
@@ -797,7 +970,7 @@ const ShopeeProductTile = React.memo(function ShopeeProductTile({
           {item.name}
         </Text>
 
-        <View style={styles.priceRow}>
+        <View style={styles.priceBlock}>
           <Text
             style={[styles.prodPrice, TYPOGRAPHY.tabular, { color: colors.foreground }]}
             numberOfLines={1}
@@ -818,23 +991,26 @@ const ShopeeProductTile = React.memo(function ShopeeProductTile({
           {item.ratingAvg > 0 ? (
             <View style={styles.ratingBox}>
               <Star size={11} color="#F59E0B" fill="#F59E0B" />
-              <Text style={[styles.statText, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
+              <Text style={[styles.statTextBold, TYPOGRAPHY.tabular, { color: colors.foreground }]}>
                 {item.ratingAvg.toFixed(1)}
               </Text>
             </View>
+          ) : null}
+          {item.ratingAvg > 0 ? (
+            <Text style={[styles.statDot, { color: colors.mutedForeground }]}>·</Text>
           ) : null}
           {item.soldCount > 0 ? (
             <Text style={[styles.statText, TYPOGRAPHY.tabular, { color: colors.mutedForeground }]}>
               {item.soldCount} terjual
             </Text>
           ) : (
-            <Text style={[styles.statText, { color: colors.mutedForeground }]}>Digital instan</Text>
+            <Text style={[styles.statText, { color: colors.mutedForeground }]}>Instan</Text>
           )}
         </View>
 
         {sellerName ? (
-          <View style={styles.sellerLine}>
-            {official ? <BadgeCheck size={12} color={colors.foreground} /> : null}
+          <View style={[styles.sellerFooter, { borderTopColor: colors.border }]}>
+            {official ? <BadgeCheck size={11.5} color={accentTeal} /> : null}
             <Text style={[styles.sellerText, { color: colors.mutedForeground }]} numberOfLines={1}>
               {sellerName}
             </Text>
@@ -851,38 +1027,44 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   topBlock: {
-    paddingBottom: 10,
+    paddingTop: 10,
+    paddingBottom: 11,
+    gap: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headRow: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  pageTitle: {
-    fontFamily: FONTS.displayBold,
-    fontSize: 22,
-    letterSpacing: -0.4,
-  },
-  headActions: {
+  searchRow: {
+    paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
+  searchBar: {
+    flex: 1,
+    height: 38,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  searchPlaceholder: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 13,
+  },
   iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
   },
   badge: {
     position: "absolute",
-    top: -2,
-    right: -3,
+    top: -1,
+    right: -2,
     minWidth: 17,
     height: 17,
     borderRadius: 9,
@@ -895,31 +1077,65 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   pillRow: {
-    paddingHorizontal: 14,
-    paddingBottom: 8,
-    gap: 8,
+    paddingHorizontal: 12,
+    gap: 7,
   },
   modePill: {
-    height: 35,
+    height: 34,
     borderRadius: RADIUS.full,
-    paddingHorizontal: 15,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
   },
   modePillText: {
     fontFamily: FONTS.bodySemi,
-    fontSize: 13,
+    fontSize: 12.5,
+  },
+  quickAccessRow: {
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    gap: 8,
+  },
+  quickAccessCard: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  quickAccessIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  quickAccessTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickAccessTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12.5,
+  },
+  quickAccessSub: {
+    fontFamily: FONTS.body,
+    fontSize: 10.5,
+    marginTop: 1,
   },
   catRow: {
-    paddingHorizontal: 14,
-    paddingTop: 2,
-    gap: 7,
+    paddingHorizontal: 12,
+    gap: 6,
   },
   filterChip: {
-    height: 30,
+    height: 29,
     borderRadius: RADIUS.full,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 11,
     flexDirection: "row",
     alignItems: "center",
@@ -927,78 +1143,116 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontFamily: FONTS.bodyMedium,
-    fontSize: 12,
+    fontSize: 11.5,
   },
-  storesRailBlock: {
-    marginTop: 6,
-    paddingVertical: 12,
+  storesSection: {
+    paddingTop: 12,
+    paddingBottom: 2,
   },
   sectionHead: {
-    paddingHorizontal: 14,
-    paddingBottom: 10,
+    paddingHorizontal: 12,
+    paddingBottom: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   sectionTitle: {
-    fontFamily: FONTS.bodyBold,
+    fontFamily: FONTS.displayBold,
     fontSize: 15.5,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
+  },
+  seeAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 1,
   },
   seeAllText: {
-    fontFamily: FONTS.bodySemi,
+    fontFamily: FONTS.bodyMedium,
     fontSize: 12.5,
   },
   storesRail: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     gap: 8,
+    paddingBottom: 4,
   },
-  storeMiniCard: {
-    width: 110,
-    borderRadius: 12,
+  storeSpotlightCard: {
+    width: 176,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 9,
   },
-  storeMiniAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  storeSpotAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
-  storeMiniName: {
-    fontFamily: FONTS.bodySemi,
-    fontSize: 12,
-    textAlign: "center",
+  storeSpotBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
-  storeMiniCount: {
+  storeSpotTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  storeSpotName: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12.5,
+    flexShrink: 1,
+  },
+  storeSpotCount: {
     fontFamily: FONTS.body,
-    fontSize: 10.5,
+    fontSize: 11,
   },
   gridHeader: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingTop: 12,
-    paddingBottom: 2,
+    paddingBottom: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  countLabel: {
-    fontFamily: FONTS.body,
+  gridTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  countPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+  },
+  countPillText: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11,
+  },
+  resetFilterBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  resetFilterText: {
+    fontFamily: FONTS.bodySemi,
     fontSize: 12,
   },
   gridCell: {
     flex: 1,
-    paddingBottom: 8,
+    paddingBottom: 10,
   },
-  shopeeCard: {
+  productCard: {
     flex: 1,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    borderWidth: 1,
     overflow: "hidden",
   },
   thumbBox: {
@@ -1016,22 +1270,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeLeft: {
+  badgeInsetLeft: {
     position: "absolute",
-    top: 7,
-    left: 0,
+    top: 8,
+    left: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3.5,
     paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderTopRightRadius: 6,
-    borderBottomRightRadius: 6,
+    paddingVertical: 3.5,
+    borderRadius: 8,
   },
-  badgeRight: {
+  badgeInsetLightText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 10,
+    color: "#FFFFFF",
+  },
+  badgeInsetRight: {
     position: "absolute",
-    top: 7,
-    right: 7,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 5,
+    top: 8,
+    right: 8,
+    paddingHorizontal: 6.5,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
   badgeMiniText: {
     fontFamily: FONTS.bodyBold,
@@ -1039,11 +1300,11 @@ const styles = StyleSheet.create({
   },
   soldOutTag: {
     position: "absolute",
-    bottom: 6,
-    right: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 5,
+    bottom: 8,
+    right: 8,
+    paddingHorizontal: 7.5,
+    paddingVertical: 3,
+    borderRadius: 7,
   },
   soldOutText: {
     fontFamily: FONTS.bodyBold,
@@ -1051,25 +1312,26 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   cardBody: {
-    padding: 9.5,
-    gap: 4,
+    padding: 10.5,
+    gap: 5,
     flex: 1,
   },
   prodTitle: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12.5,
-    lineHeight: 17,
-    minHeight: 34,
+    fontFamily: FONTS.bodySemi,
+    fontSize: 13,
+    lineHeight: 17.5,
+    minHeight: 35,
   },
-  priceRow: {
+  priceBlock: {
     flexDirection: "row",
     alignItems: "baseline",
     flexWrap: "wrap",
     gap: 5,
   },
   prodPrice: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 14.5,
+    fontFamily: FONTS.displayBold,
+    fontSize: 15,
+    letterSpacing: -0.2,
   },
   prodOrig: {
     fontFamily: FONTS.body,
@@ -1079,35 +1341,43 @@ const styles = StyleSheet.create({
   statsLine: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
   },
   ratingBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 2.5,
   },
+  statTextBold: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 11,
+  },
+  statDot: {
+    fontSize: 11,
+  },
   statText: {
     fontFamily: FONTS.body,
     fontSize: 11,
   },
-  sellerLine: {
+  sellerFooter: {
     marginTop: "auto",
-    paddingTop: 4,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
   },
   sellerText: {
     flex: 1,
-    fontFamily: FONTS.body,
+    fontFamily: FONTS.bodyMedium,
     fontSize: 11,
   },
   storeRowWrap: {
     paddingHorizontal: 12,
-    paddingBottom: 8,
+    paddingBottom: 9,
   },
   storeListCard: {
-    borderRadius: 12,
+    borderRadius: 15,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     flexDirection: "row",
@@ -1115,9 +1385,9 @@ const styles = StyleSheet.create({
     gap: 11,
   },
   storeLogoBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
     alignItems: "center",
@@ -1125,7 +1395,7 @@ const styles = StyleSheet.create({
   },
   storeCardName: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 14.5,
+    fontSize: 14,
     flexShrink: 1,
   },
   storeCardDesc: {
@@ -1139,8 +1409,7 @@ const styles = StyleSheet.create({
   visitBtn: {
     paddingHorizontal: 12,
     height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
-import { ArrowLeft, Briefcase, Download, Package, ShoppingCart } from "lucide-react-native";
+import { ArrowLeft, Briefcase, ChevronRight, Download, Package, ShoppingCart, Zap } from "lucide-react-native";
 import type { BuyerOrderFilterKey, EntitlementDTO, OrderSummaryDTO } from "@ebrystore/shared";
 
 import { apiRequest } from "../../services/api";
@@ -20,6 +20,8 @@ import { SignInGate } from "../../components/SignInGate";
 import { TerasTopNavbar } from "../../components/FacebookTopShell";
 import { PublicBottomNav } from "../../components/PublicBottomNav";
 import { flashCheckPill } from "../../components/FeedbackHost";
+
+const ListItemGap10 = () => <View style={{ height: 10 }} />;
 
 const FILTERS: Array<{ key: BuyerOrderFilterKey; label: string }> = [
   { key: "all", label: "Semua" },
@@ -73,8 +75,18 @@ export default function BuyerOrdersScreen() {
   }, [status]);
 
   const ordersQ = useQuery({
-    queryKey: ["buyer-orders", filter, userId],
-    queryFn: async () => (await apiRequest<OrderSummaryDTO[]>(`/v1/orders?filter=${filter}`)).data,
+    queryKey: ["buyer-orders", "marketplace", filter, userId],
+    queryFn: async () => {
+      const list = (
+        await apiRequest<OrderSummaryDTO[]>(`/v1/orders?filter=${filter}&scope=marketplace`)
+      ).data;
+      // Guard defensif klien: pisahkan penuh transaksi TerasPPOB ke layar Riwayat TerasPPOB
+      return list.filter(
+        (item) =>
+          !item.isPpob &&
+          String(item.storeName ?? "").trim().toLowerCase() !== "terasppob",
+      );
+    },
     enabled: Boolean(userId) && section === "orders",
   });
 
@@ -91,6 +103,67 @@ export default function BuyerOrdersScreen() {
   });
 
   const canvasBg = isDark ? "#0A0A0A" : "#F0F2F5";
+
+  const renderOrderItem = useCallback(
+    ({ item }: { item: OrderSummaryDTO }) => (
+      <OrderCard
+        order={item}
+        onPress={() =>
+          router.push(
+            item.orderType === "marketplace_service" && item.status !== "awaiting_payment"
+              ? `/service-order/${item.id}`
+              : `/order/${item.id}`,
+          )
+        }
+      />
+    ),
+    [],
+  );
+
+  const renderServiceOrderItem = useCallback(
+    ({ item }: { item: any }) => (
+      <OrderCard
+        order={{
+          id: String(item.id),
+          orderNumber: String(item.order_number ?? ""),
+          orderType: "marketplace_service",
+          status: String(item.status ?? "paid"),
+          paymentStatus: "paid",
+          totalAmount: Number(item.total_amount ?? 0),
+          title: String(item.service_name ?? "Pesanan Jasa"),
+          createdAt: String(item.created_at),
+        }}
+        onPress={() => router.push(`/service-order/${item.id}`)}
+      />
+    ),
+    [],
+  );
+
+  const renderLibraryItem = useCallback(
+    ({ item }: { item: EntitlementDTO }) => (
+      <Pressable onPress={() => router.push(`/order/${item.orderId}`)}>
+        <SurfaceCard style={styles.libRow}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text
+              style={{ color: colors.foreground, fontFamily: FONTS.bodySemi, fontSize: 14.5 }}
+              numberOfLines={2}
+            >
+              {item.productName}
+            </Text>
+            <Text style={{ color: colors.mutedForeground, fontFamily: FONTS.body, fontSize: 12 }}>
+              {item.deliveryMode === "code"
+                ? "Akses kode stok / lisensi"
+                : `Unduhan: ${item.downloadCount}${item.downloadLimit ? `/${item.downloadLimit}` : ""}`}
+            </Text>
+          </View>
+          <View style={[styles.dlPill, { backgroundColor: colors.surface }]}>
+            <Download size={16} color={colors.foreground} />
+          </View>
+        </SurfaceCard>
+      </Pressable>
+    ),
+    [colors.foreground, colors.mutedForeground, colors.surface],
+  );
 
   function handleBack() {
     if (router.canGoBack()) router.back();
@@ -185,6 +258,48 @@ export default function BuyerOrdersScreen() {
         })}
       </View>
 
+      {/* Pintasan terpisah menuju Riwayat TerasPPOB agar transaksi Pulsa/Data/PLN tidak bercampur */}
+      <View
+        style={[
+          styles.ppobSwitchWrap,
+          { backgroundColor: colors.terasCanvas, borderBottomColor: colors.border },
+        ]}
+      >
+        <Pressable
+          onPress={() => {
+            hapticTick();
+            router.push("/terasppob?view=history" as never);
+          }}
+          accessibilityLabel="Buka riwayat transaksi TerasPPOB"
+          style={({ pressed }) => [
+            styles.ppobSwitchBanner,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <View style={styles.ppobSwitchLeft}>
+            <View style={[styles.ppobSwitchIcon, { backgroundColor: colors.primary }]}>
+              <Zap size={13} color={colors.primaryForeground} strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.ppobSwitchTitle, { color: colors.foreground }]} numberOfLines={1}>
+                Riwayat TerasPPOB terpisah di sini
+              </Text>
+              <Text
+                style={[styles.ppobSwitchSub, { color: colors.mutedForeground }]}
+                numberOfLines={1}
+              >
+                Pulsa, Paket Data, Token PLN, SN &amp; Isi Saldo
+              </Text>
+            </View>
+          </View>
+          <ChevronRight size={16} color={colors.mutedForeground} />
+        </Pressable>
+      </View>
+
       {section === "orders" ? (
         <>
           {/* Shopee Underline Status Tabs (`#2`) */}
@@ -236,7 +351,7 @@ export default function BuyerOrdersScreen() {
               estimatedItemSize={120}
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.listContent}
-              ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+              ItemSeparatorComponent={ListItemGap10}
               refreshControl={
                 <RefreshControl
                   refreshing={ordersQ.isRefetching}
@@ -247,18 +362,7 @@ export default function BuyerOrdersScreen() {
                   colors={[colors.foreground]}
                 />
               }
-              renderItem={({ item }) => (
-                <OrderCard
-                  order={item}
-                  onPress={() =>
-                    router.push(
-                      item.orderType === "marketplace_service" && item.status !== "awaiting_payment"
-                        ? `/service-order/${item.id}`
-                        : `/order/${item.id}`,
-                    )
-                  }
-                />
-              )}
+              renderItem={renderOrderItem}
               ListEmptyComponent={
                 ordersQ.isPending ? (
                   <OrderCardSkeleton count={4} />
@@ -267,8 +371,8 @@ export default function BuyerOrdersScreen() {
                 ) : (
                   <EmptyState
                     icon={<Package size={20} color={colors.mutedForeground} strokeWidth={1.8} />}
-                    title="Belum ada pesanan"
-                    description="Produk digital dan jasa yang Anda pesan akan tampil di sini."
+                    title="Belum ada pesanan Marketplace"
+                    description="Produk digital dan jasa seller yang kamu pesan akan tampil di sini. Transaksi Pulsa & PLN ada di Riwayat TerasPPOB."
                     actionLabel="Buka Marketplace"
                     onAction={() => router.replace("/(buyer)/teras?tab=marketplace" as never)}
                   />
@@ -284,7 +388,7 @@ export default function BuyerOrdersScreen() {
             estimatedItemSize={110}
             keyExtractor={(item: any) => item.id}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+            ItemSeparatorComponent={ListItemGap10}
             refreshControl={
               <RefreshControl
                 refreshing={svcOrdersQ.isRefetching}
@@ -295,21 +399,7 @@ export default function BuyerOrdersScreen() {
                 colors={[colors.foreground]}
               />
             }
-            renderItem={({ item }) => (
-              <OrderCard
-                order={{
-                  id: String(item.id),
-                  orderNumber: String(item.order_number ?? ""),
-                  orderType: "marketplace_service",
-                  status: String(item.status ?? "paid"),
-                  paymentStatus: "paid",
-                  totalAmount: Number(item.total_amount ?? 0),
-                  title: String(item.service_name ?? "Pesanan Jasa"),
-                  createdAt: String(item.created_at),
-                }}
-                onPress={() => router.push(`/service-order/${item.id}`)}
-              />
-            )}
+            renderItem={renderServiceOrderItem}
             ListEmptyComponent={
               svcOrdersQ.isPending ? (
                 <OrderCardSkeleton count={3} />
@@ -334,7 +424,7 @@ export default function BuyerOrdersScreen() {
             estimatedItemSize={96}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+            ItemSeparatorComponent={ListItemGap10}
             refreshControl={
               <RefreshControl
                 refreshing={libQ.isRefetching}
@@ -345,28 +435,7 @@ export default function BuyerOrdersScreen() {
                 colors={[colors.foreground]}
               />
             }
-            renderItem={({ item }) => (
-              <Pressable onPress={() => router.push(`/order/${item.orderId}`)}>
-                <SurfaceCard style={styles.libRow}>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text
-                      style={{ color: colors.foreground, fontFamily: FONTS.bodySemi, fontSize: 14.5 }}
-                      numberOfLines={2}
-                    >
-                      {item.productName}
-                    </Text>
-                    <Text style={{ color: colors.mutedForeground, fontFamily: FONTS.body, fontSize: 12 }}>
-                      {item.deliveryMode === "code"
-                        ? "Akses kode stok / lisensi"
-                        : `Unduhan: ${item.downloadCount}${item.downloadLimit ? `/${item.downloadLimit}` : ""}`}
-                    </Text>
-                  </View>
-                  <View style={[styles.dlPill, { backgroundColor: colors.surface }]}>
-                    <Download size={16} color={colors.foreground} />
-                  </View>
-                </SurfaceCard>
-              </Pressable>
-            )}
+            renderItem={renderLibraryItem}
             ListEmptyComponent={
               libQ.isPending ? (
                 <ListRowSkeleton rows={4} />
@@ -430,6 +499,43 @@ const styles = StyleSheet.create({
   segPillText: {
     fontFamily: FONTS.bodySemi,
     fontSize: 12.5,
+  },
+  ppobSwitchWrap: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  ppobSwitchBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  ppobSwitchLeft: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  ppobSwitchIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ppobSwitchTitle: {
+    fontFamily: FONTS.bodySemi,
+    fontSize: 12.5,
+  },
+  ppobSwitchSub: {
+    fontFamily: FONTS.body,
+    fontSize: 11,
+    marginTop: 1,
   },
   statusTabsWrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,

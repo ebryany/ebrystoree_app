@@ -31,6 +31,7 @@ import { sellerRoutes } from "./routes/seller.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { paymentRoutes } from "./routes/payments.js";
 import { ppobRoutes } from "./routes/ppob.js";
+import { serviceOfferRoutes } from "./routes/service-offers.js";
 
 const LATEST_APP_VERSION = "1.5.0";
 const MIN_APP_VERSION = "1.0.0";
@@ -167,7 +168,8 @@ export function createApp(deps: {
     .route("/v1/seller", sellerRoutes())
     .route("/v1/notifications", notificationRoutes())
     .route("/v1/payments", paymentRoutes())
-    .route("/v1/ppob", ppobRoutes());
+    .route("/v1/ppob", ppobRoutes())
+    .route("/v1/service-offers", serviceOfferRoutes());
 
   app.notFound((c) => fail(c, "NOT_FOUND", "Endpoint tidak ditemukan.", 404));
   app.onError((err, c) => {

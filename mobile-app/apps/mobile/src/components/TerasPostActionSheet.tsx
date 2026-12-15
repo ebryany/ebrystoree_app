@@ -515,13 +515,15 @@ export function TerasPostMenuSheet({
           icon: <Trash2 size={20} color={colors.destructiveText} />,
           onPress: () => {
             onClose();
-            confirmDialog({
-              title: "Hapus utas ini?",
-              message: "Utas akan hilang dari Teras dan tidak bisa dikembalikan.",
-              confirmLabel: "Hapus",
-              destructive: true,
-              onConfirm: () => onDelete(post.id),
-            });
+            setTimeout(() => {
+              confirmDialog({
+                title: "Hapus utas ini?",
+                message: "Utas akan hilang dari Teras dan tidak bisa dikembalikan.",
+                confirmLabel: "Hapus",
+                destructive: true,
+                onConfirm: () => onDelete(post.id),
+              });
+            }, 220);
           },
         });
       }
