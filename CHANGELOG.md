@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Pemetaan Pesan Error Checkout Website (`SELF_PURCHASE_DENIED`, `INSUFFICIENT_BALANCE`, `IDEMPOTENCY_CONFLICT`, `STALE_QUOTE`)
+
+- **Pemetaan RPC & Uji Regresi ([transaction.server.ts](src/lib/transaction.server.ts), [backend-security-hardening.test.ts](src/lib/__tests__/backend-security-hardening.test.ts))**:
+  - Menambahkan pemetaan kode error RPC `SELF_PURCHASE_DENIED` (`"Anda tidak dapat membeli produk atau jasa dari toko sendiri. Gunakan akun pembeli lain."`), `INSUFFICIENT_BALANCE`, `IDEMPOTENCY_CONFLICT`, dan `STALE_QUOTE` pada `RPC_ERROR_MESSAGE` agar penolakan aturan keamanan rekber/escrow menampilkan pesan informatif alih-alih fallback generik `"Terjadi kesalahan pada server. Coba lagi."` (aturan blokir self-purchase database tetap dipertahankan penuh).
+  - Menambahkan assertion regresi di `backend-security-hardening.test.ts`.
+- **Verifikasi & Status Rilis**:
+  - Website: `npx tsc --noEmit` (`0` error), `npx vitest run src/lib/__tests__/backend-security-hardening.test.ts -t "maps new transaction RPC error tokens"` (`2/2` lulus), `src/lib/__tests__/e2e-marketplace-rekber-notif-admin.test.ts` (`14/14` lulus), dan build Nitro `node-server` sukses.
+  - **Status rilis**: Disetujui pemilik untuk commit/push khusus website ke GitHub `main` serta deploy ke VPS produksi `43.156.83.235` (`ebrystore-20261215-01`).
+
 ### Optimasi Performa Lintas-Stack (Audit 35 Poin: Wave 1–5 Lengkap + Self-Host Font + AI SSE Streaming + 21 Index & Batch RPC Live)
 
 - **Wave 1 — P0 Quick Wins Web, Mobile & API ([ebry-webgl-surface.tsx](src/components/home/ebry-webgl-surface.tsx), [server-cache.server.ts](src/lib/server-cache.server.ts), [sumopod.server.ts](src/lib/sumopod.server.ts), [fcm-client.ts](src/services/firebase-push/fcm-client.ts), [telegram.server.ts](src/lib/telegram.server.ts), [service-media.$.tsx](src/routes/api/public/service-media.$.tsx), [social-reel.$.tsx](src/routes/api/public/social-reel.$.tsx), [social-story.$.tsx](src/routes/api/public/social-story.$.tsx), [use-debounced-value.ts](src/hooks/use-debounced-value.ts), [threads-feed.tsx](src/components/threads/threads-feed.tsx), [threads-profile-view.tsx](src/components/threads/threads-profile-view.tsx), [threads-online.tsx](src/components/threads/threads-online.tsx), [orders.index.tsx](src/routes/_authenticated/admin/orders.index.tsx), [produk.tsx](src/routes/_authenticated/admin/produk.tsx), [tasks.index.tsx](src/routes/_authenticated/admin/tasks.index.tsx), [app.ts](mobile-app/apps/api/src/app.ts), [teras.ts](mobile-app/apps/api/src/routes/teras.ts), [stories.ts](mobile-app/apps/api/src/routes/stories.ts), [seller.ts](mobile-app/apps/api/src/routes/seller.ts), [StoryComposerPanel.tsx](mobile-app/apps/mobile/src/components/StoryComposerPanel.tsx), [ChatComponents.tsx](mobile-app/apps/mobile/src/components/ChatComponents.tsx), [PpobProductView.tsx](mobile-app/apps/mobile/src/components/terasppob/PpobProductView.tsx), [package.json](package.json), [apps/mobile/package.json](mobile-app/apps/mobile/package.json))**:

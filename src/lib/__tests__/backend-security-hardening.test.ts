@@ -36,6 +36,10 @@ afterEach(() => {
 describe("Backend Security Hardening — Error Sanitization & MCP Authz Helpers", () => {
   it("maps new transaction RPC error tokens and hides unmapped database details", () => {
     expect(rpcErrorMessage("SELF_APPROVAL_FORBIDDEN")).toContain("sendiri");
+    expect(rpcErrorMessage("SELF_PURCHASE_DENIED")).toContain("toko sendiri");
+    expect(rpcErrorMessage("INSUFFICIENT_BALANCE")).toContain("Saldo");
+    expect(rpcErrorMessage("IDEMPOTENCY_CONFLICT")).toContain("Kunci pesanan");
+    expect(rpcErrorMessage("STALE_QUOTE")).toContain("Harga");
     expect(rpcErrorMessage("FEATURE_DISABLED")).toContain("dinonaktifkan");
     expect(rpcErrorMessage("INVALID_REFUND_AMOUNT")).toContain("Nominal refund");
     expect(rpcErrorMessage("PROOF_ALREADY_SUBMITTED")).toContain("sudah dikirim");

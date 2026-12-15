@@ -8,6 +8,8 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
   UNAUTHENTICATED: "Sesi Anda berakhir. Silakan masuk kembali.",
   FORBIDDEN: "Anda tidak memiliki izin untuk tindakan ini.",
   SELF_APPROVAL_FORBIDDEN: "Anda tidak dapat memproses atau menyetujui transaksi milik sendiri.",
+  SELF_PURCHASE_DENIED:
+    "Anda tidak dapat membeli produk atau jasa dari toko sendiri. Gunakan akun pembeli lain.",
   DUAL_CONTROL_REQUIRED:
     "Aksi ini harus diselesaikan oleh staf berbeda (dual-control) atau Super Admin.",
   FEATURE_DISABLED: "Fitur ini sedang dinonaktifkan sementara oleh admin.",
@@ -15,6 +17,11 @@ const RPC_ERROR_MESSAGE: Record<string, string> = {
   INVALID_STATE: "Status saat ini tidak mengizinkan tindakan tersebut.",
   INVALID_DECISION: "Keputusan verifikasi tidak dikenal.",
   INVALID_IDEMPOTENCY_KEY: "Permintaan checkout tidak valid.",
+  IDEMPOTENCY_CONFLICT:
+    "Kunci pesanan sudah digunakan untuk transaksi lain. Muat ulang halaman lalu coba lagi.",
+  INSUFFICIENT_BALANCE: "Saldo Anda tidak mencukupi untuk transaksi ini.",
+  STALE_QUOTE:
+    "Harga atau detail pesanan berubah. Muat ulang lalu periksa kembali sebelum memesan.",
   PRODUCT_UNAVAILABLE: "Produk tidak tersedia atau sudah tidak diterbitkan.",
   OUT_OF_STOCK: "Stok produk ini sudah habis. Silakan pilih produk lain atau hubungi kami.",
   SUPPLIER_UNAVAILABLE: "Produk ini belum bisa dipesan. Coba lagi nanti.",
