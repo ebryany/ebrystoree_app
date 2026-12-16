@@ -179,10 +179,12 @@ export const getTrencesTerminalState = createServerFn({ method: "GET" })
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { fetchMemecoinPulseBoard } = await import("./owner-finance-web3.server");
+      const { fetchTrencesMarketTicker, fetchLiveJupiterPricesUsd } = await import("./trences-apis.server");
 
-      const [rpcRes, pulse] = await Promise.all([
+      const [rpcRes, pulse, ticker] = await Promise.all([
         (supabaseAdmin as any).rpc("trences_get_state", { _actor_id: ctx.userId }),
         fetchMemecoinPulseBoard(data.chain),
+        fetchTrencesMarketTicker(),
       ]);
 
       const migrationPending = Boolean(rpcRes.error && isMissingRpcError(rpcRes.error));
@@ -309,6 +311,12 @@ export const getTrencesTerminalState = createServerFn({ method: "GET" })
         .filter((t) => t.mode === "real" && t.status === "closed")
         .reduce((s, t) => s + t.realized_pnl_idr, 0);
 
+      const openSolanaMints = trades
+        .filter((t) => t.status === "open" && t.chain === "solana")
+        .map((t) => t.token_address);
+      const livePricesUsd =
+        openSolanaMints.length > 0 ? await fetchLiveJupiterPricesUsd(openSolanaMints) : {};
+
       return {
         ok: true as const,
         migrationPending,
@@ -318,6 +326,8 @@ export const getTrencesTerminalState = createServerFn({ method: "GET" })
           aalLevel: vault.aalLevel,
         },
         chain: data.chain,
+        ticker,
+        livePricesUsd,
         pulse,
         profiles,
         activeProfile,
@@ -447,10 +457,12 @@ export const runTrencesAutoSniperScan = createServerFn({ method: "POST" })
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { fetchMemecoinPulseBoard, inspectMemecoinOnChain } = await import("./owner-finance-web3.server");
+      const { fetchTrencesMarketTicker } = await import("./trences-apis.server");
 
-      const [stateRes, pulse] = await Promise.all([
+      const [stateRes, pulse, ticker] = await Promise.all([
         (supabaseAdmin as any).rpc("trences_get_state", { _actor_id: ctx.userId }),
         fetchMemecoinPulseBoard(data.chain),
+        fetchTrencesMarketTicker(),
       ]);
 
       const migrationPending = Boolean(stateRes.error && isMissingRpcError(stateRes.error));
@@ -506,7 +518,8 @@ export const runTrencesAutoSniperScan = createServerFn({ method: "POST" })
         .sort((a, b) => b.volume5mUsd + b.liquidityUsd * 0.1 - (a.volume5mUsd + a.liquidityUsd * 0.1))
         .slice(0, data.maxCandidates);
 
-      const SOL_IDR_EST = 2_750_000;
+      const liveSolUsd = ticker.solUsd > 0 ? ticker.solUsd : 60;
+      const liveSolIdr = Math.round(liveSolUsd * 16_300);
       const results: Array<{
         token: PulseTokenRow;
         evaluation: SniperEvaluationResult;
@@ -526,10 +539,11 @@ export const runTrencesAutoSniperScan = createServerFn({ method: "POST" })
           openTokenAddresses,
           realSwapLocked: degenRisk.realSwapLocked,
           riskLockReason: degenRisk.lockReason,
+          solPriceUsd: liveSolUsd,
         });
 
         let openedTradeId: string | null = null;
-        const sizeIdr = Math.max(25_000, Math.round(activeProfile.buy_amount_sol * SOL_IDR_EST));
+        const sizeIdr = Math.max(25_000, Math.round(activeProfile.buy_amount_sol * liveSolIdr));
 
         // If approved for Paper Auto-Sniper and migration is live, open real Paper Position in owner_finance_private.crypto_trades
         if (
@@ -797,16 +811,27 @@ export const flattenTrencesPaperPositions = createServerFn({ method: "POST" })
         (t: any) => t.mode === "paper" && t.status === "open",
       );
 
+      const openSolMints = openPaper
+        .filter((p) => p.chain === "solana")
+        .map((p) => p.token_address);
+      const { fetchLiveJupiterPricesUsd } = await import("./trences-apis.server");
+      const markPrices = openSolMints.length > 0 ? await fetchLiveJupiterPricesUsd(openSolMints) : {};
+
       let closed = 0;
       for (const pos of openPaper) {
+        const entryPx = Math.max(Number(pos.entry_price_usd ?? 0), 1e-12);
+        const livePx = markPrices[pos.token_address];
+        const exitPx = livePx && livePx > 0 ? livePx : entryPx;
+        const pnlPct = ((exitPx - entryPx) / entryPx) * 100;
+        const realizedPnlIdr = Math.round((Number(pos.size_idr ?? 0) * pnlPct) / 100);
         const res = await (supabaseAdmin as any).rpc("owner_finance_mutate", {
           _actor_id: ctx.userId,
           _entity: "crypto_trade",
           _action: "close",
           _payload: {
             id: pos.id,
-            exitPriceUsd: Math.max(pos.entry_price_usd, 1e-12),
-            realizedPnlIdr: 0,
+            exitPriceUsd: exitPx,
+            realizedPnlIdr,
             status: "closed_manual",
             mistakeTag: "panic_flatten_sn069",
           },
@@ -817,5 +842,205 @@ export const flattenTrencesPaperPositions = createServerFn({ method: "POST" })
       return { ok: true as const, closedCount: closed };
     } catch (err) {
       return { ok: false as const, error: safeTrencesError(err, "Gagal menutup seluruh posisi paper.") };
+    }
+  });
+
+/* ========================= LIVE AXIOM 8-MODULE API ENDPOINTS ========================= */
+
+export const getTrencesDiscoverFeedFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        chain: CHAIN_ENUM.default("solana"),
+        mode: z.enum(["trending", "new_pools", "boosted", "search"]).default("trending"),
+        query: z.string().trim().max(80).optional(),
+      })
+      .strict()
+      .default({ chain: "solana", mode: "trending" })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    try {
+      const { assertOwnerFinanceAccess } = await import("./owner-finance-auth.server");
+      await assertOwnerFinanceAccess(ctx, {
+        endpoint: "serverFn:trences:discover",
+        capability: "trences.read",
+        routeTemplate: "/as/trences/*",
+      });
+      const { fetchTrencesDiscoverFeed } = await import("./trences-apis.server");
+      const feed = await fetchTrencesDiscoverFeed(data.chain, data.mode, data.query);
+      return { ok: true as const, ...feed };
+    } catch (err) {
+      return { ok: false as const, error: safeTrencesError(err, "Gagal memuat feed Discover.") };
+    }
+  });
+
+export const getTrencesTokenDeepTerminalFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        chain: CHAIN_ENUM,
+        tokenAddress: z.string().trim().min(20).max(120),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    try {
+      const { assertOwnerFinanceAccess } = await import("./owner-finance-auth.server");
+      await assertOwnerFinanceAccess(ctx, {
+        endpoint: "serverFn:trences:tokenDeep",
+        capability: "trences.read",
+        routeTemplate: "/as/trences/*",
+      });
+      const { isValidTokenAddress, inspectMemecoinOnChain } = await import("./owner-finance-web3.server");
+      if (!isValidTokenAddress(data.chain, data.tokenAddress)) {
+        return { ok: false as const, error: "Format Contract Address tidak valid untuk jaringan ini." };
+      }
+      const report = await inspectMemecoinOnChain(data.chain, data.tokenAddress);
+      if (!report) {
+        return { ok: false as const, error: "Data pasangan DEX tidak ditemukan untuk kontrak ini." };
+      }
+      const { fetchTokenDeepForensics } = await import("./trences-apis.server");
+      const forensics = await fetchTokenDeepForensics(
+        data.chain,
+        report.token.tokenAddress,
+        report.token.pairAddress || null,
+      );
+      return { ok: true as const, report, forensics };
+    } catch (err) {
+      return { ok: false as const, error: safeTrencesError(err, "Gagal memuat terminal forensik token.") };
+    }
+  });
+
+export const getTrencesPerpetualsFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = context as Ctx;
+    try {
+      const { assertOwnerFinanceAccess } = await import("./owner-finance-auth.server");
+      await assertOwnerFinanceAccess(ctx, {
+        endpoint: "serverFn:trences:perpetuals",
+        capability: "trences.read",
+        routeTemplate: "/as/trences/*",
+      });
+      const { fetchHyperliquidPerpetuals } = await import("./trences-apis.server");
+      const res = await fetchHyperliquidPerpetuals();
+      return { ok: true as const, ...res };
+    } catch (err) {
+      return { ok: false as const, error: safeTrencesError(err, "Gagal memuat pasar Hyperliquid Perpetuals.") };
+    }
+  });
+
+export const getTrencesPerpOrderbookFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        coin: z.string().trim().min(1).max(16).regex(/^[A-Za-z0-9-]+$/),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    try {
+      const { assertOwnerFinanceAccess } = await import("./owner-finance-auth.server");
+      await assertOwnerFinanceAccess(ctx, {
+        endpoint: "serverFn:trences:perpBook",
+        capability: "trences.read",
+        routeTemplate: "/as/trences/*",
+      });
+      const { fetchHyperliquidCoinDetail } = await import("./trences-apis.server");
+      const detail = await fetchHyperliquidCoinDetail(data.coin);
+      return { ok: true as const, detail };
+    } catch (err) {
+      return { ok: false as const, error: safeTrencesError(err, "Gagal memuat orderbook L2 Hyperliquid.") };
+    }
+  });
+
+export const getTrencesYieldPoolsFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        chainFilter: z.enum(["Solana", "Base", "BSC", "Ethereum", "All"]).default("Solana"),
+      })
+      .strict()
+      .default({ chainFilter: "Solana" })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    try {
+      const { assertOwnerFinanceAccess } = await import("./owner-finance-auth.server");
+      await assertOwnerFinanceAccess(ctx, {
+        endpoint: "serverFn:trences:yield",
+        capability: "trences.read",
+        routeTemplate: "/as/trences/*",
+      });
+      const { fetchDefiLlamaYieldPools } = await import("./trences-apis.server");
+      const res = await fetchDefiLlamaYieldPools(data.chainFilter);
+      return { ok: true as const, ...res };
+    } catch (err) {
+      return { ok: false as const, error: safeTrencesError(err, "Gagal memuat pool staking DeFiLlama.") };
+    }
+  });
+
+export const getTrencesVisionFeedFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = context as Ctx;
+    try {
+      const { assertOwnerFinanceAccess } = await import("./owner-finance-auth.server");
+      await assertOwnerFinanceAccess(ctx, {
+        endpoint: "serverFn:trences:vision",
+        capability: "trences.read",
+        routeTemplate: "/as/trences/*",
+      });
+      const { fetchRugCheckVisionFeeds } = await import("./trences-apis.server");
+      const res = await fetchRugCheckVisionFeeds();
+      return { ok: true as const, ...res };
+    } catch (err) {
+      return { ok: false as const, error: safeTrencesError(err, "Gagal memuat feed RugCheck Vision.") };
+    }
+  });
+
+export const getTrencesWalletActivityFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        chain: CHAIN_ENUM,
+        walletAddress: z.string().trim().min(20).max(120),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    try {
+      const { assertOwnerFinanceAccess } = await import("./owner-finance-auth.server");
+      await assertOwnerFinanceAccess(ctx, {
+        endpoint: "serverFn:trences:walletActivity",
+        capability: "trences.trackers.read",
+        routeTemplate: "/as/trences/*",
+      });
+      const { isValidTokenAddress, fetchWatchOnlyNativeBalance } = await import("./owner-finance-web3.server");
+      if (!isValidTokenAddress(data.chain, data.walletAddress)) {
+        return { ok: false as const, error: "Format alamat dompet tidak valid." };
+      }
+      const { fetchSolanaWalletSignatures } = await import("./trences-apis.server");
+      const [balance, signatures] = await Promise.all([
+        fetchWatchOnlyNativeBalance(data.chain, data.walletAddress).catch(() => null),
+        data.chain === "solana" ? fetchSolanaWalletSignatures(data.walletAddress, 15) : Promise.resolve([]),
+      ]);
+      return { ok: true as const, balance, signatures };
+    } catch (err) {
+      return { ok: false as const, error: safeTrencesError(err, "Gagal membaca aktivitas on-chain dompet.") };
     }
   });

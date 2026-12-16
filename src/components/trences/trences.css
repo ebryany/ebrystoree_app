@@ -1,27 +1,31 @@
 /* ============================================================================
- * TRENCES — Axiom.trade-Style Dark Obsidian Memecoin Terminal & Anti-Rug Sniper
- * Isolated strictly under `.trn-root` for `trences-system.ebrystore.my.id`
+ * TRENCES v2: Dense Matte Obsidian Trading Terminal (Axiom.trade Architecture)
+ * Scoped strictly under `.trn-root` for `trences-system.ebrystore.my.id`
+ * Palette discipline: Neutral obsidian surfaces + 1 active accent (#4f8cff)
+ * Semantic colors reserved strictly for market direction and risk status.
  * ============================================================================ */
 
 .trn-root {
-  --trn-bg: #06080c;
-  --trn-panel: #0d1118;
-  --trn-elevated: #121822;
-  --trn-row-hover: #171f2c;
-  --trn-border: rgba(255, 255, 255, 0.08);
-  --trn-border-strong: rgba(255, 255, 255, 0.16);
-  --trn-ink: #f1f5f9;
-  --trn-ink-muted: #94a3b8;
-  --trn-ink-dim: #64748b;
-  --trn-green: #22c55e;
-  --trn-green-bg: color-mix(in oklab, #22c55e 14%, transparent);
-  --trn-red: #ef4444;
-  --trn-red-bg: color-mix(in oklab, #ef4444 15%, transparent);
-  --trn-amber: #f59e0b;
-  --trn-amber-bg: color-mix(in oklab, #f59e0b 15%, transparent);
-  --trn-cyan: #38bdf8;
-  --trn-cyan-bg: color-mix(in oklab, #38bdf8 14%, transparent);
-  --trn-blue: #3b82f6;
+  --trn-bg: #090b10;
+  --trn-panel: #0e1118;
+  --trn-elevated: #121722;
+  --trn-row-hover: #171d2b;
+  --trn-border: #1c2230;
+  --trn-border-strong: #293245;
+  --trn-ink: #e8edf5;
+  --trn-ink-muted: #9aa5b8;
+  --trn-ink-dim: #667286;
+  --trn-accent: #4f8cff;
+  --trn-accent-soft: color-mix(in oklab, #4f8cff 14%, transparent);
+  --trn-up: #00d395;
+  --trn-up-soft: color-mix(in oklab, #00d395 12%, transparent);
+  --trn-down: #f6465d;
+  --trn-down-soft: color-mix(in oklab, #f6465d 13%, transparent);
+  --trn-warn: #eab308;
+  --trn-warn-soft: color-mix(in oklab, #eab308 13%, transparent);
+  --trn-scroll-thumb: #64748b;
+  --trn-scroll-track: #0e1118;
+
   background-color: var(--trn-bg);
   color: var(--trn-ink);
   min-height: 100dvh;
@@ -34,89 +38,221 @@
 }
 
 .trn-topbar {
-  background: color-mix(in oklab, var(--trn-panel) 94%, transparent);
+  background-color: #0b0e14;
   border-bottom: 1px solid var(--trn-border);
-  backdrop-filter: blur(12px);
+}
+
+.trn-statusbar {
+  background-color: #0b0e14;
+  border-top: 1px solid var(--trn-border);
 }
 
 .trn-panel {
-  background: var(--trn-panel);
+  background-color: var(--trn-panel);
   border: 1px solid var(--trn-border);
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .trn-column {
-  background: var(--trn-panel);
+  background-color: var(--trn-panel);
   border: 1px solid var(--trn-border);
-  border-radius: 10px;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   min-height: 540px;
 }
 
+.trn-row {
+  border-bottom: 1px solid var(--trn-border);
+  transition: background-color 110ms ease;
+}
+
+.trn-row:hover {
+  background-color: var(--trn-row-hover);
+}
+
 .trn-card {
-  background: var(--trn-elevated);
+  background-color: var(--trn-elevated);
   border: 1px solid var(--trn-border);
-  border-radius: 8px;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  border-radius: 5px;
+  transition: border-color 110ms ease, background-color 110ms ease;
 }
 
 .trn-card:hover {
-  background: var(--trn-row-hover);
-  border-color: color-mix(in oklab, var(--trn-cyan) 42%, transparent);
+  background-color: var(--trn-row-hover);
+  border-color: var(--trn-border-strong);
 }
 
-.trn-pill-green {
-  background: var(--trn-green-bg);
-  color: var(--trn-green);
-  border: 1px solid color-mix(in oklab, var(--trn-green) 32%, transparent);
+/* Single-row nav & ARIA tablist bottom-border indicator (survives forced-colors mode) */
+.trn-nav-link,
+.trn-tab-btn {
+  position: relative;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--trn-ink-muted);
+  transition: color 110ms ease, background-color 110ms ease;
 }
 
-.trn-pill-red {
-  background: var(--trn-red-bg);
-  color: var(--trn-red);
-  border: 1px solid color-mix(in oklab, var(--trn-red) 35%, transparent);
+.trn-nav-link:hover,
+.trn-tab-btn:hover {
+  color: var(--trn-ink);
 }
 
-.trn-pill-amber {
-  background: var(--trn-amber-bg);
-  color: var(--trn-amber);
-  border: 1px solid color-mix(in oklab, var(--trn-amber) 32%, transparent);
+.trn-nav-link[data-active="true"],
+.trn-tab-btn[aria-selected="true"] {
+  color: var(--trn-ink);
 }
 
-.trn-pill-cyan {
-  background: var(--trn-cyan-bg);
-  color: var(--trn-cyan);
-  border: 1px solid color-mix(in oklab, var(--trn-cyan) 32%, transparent);
+.trn-nav-link[data-active="true"]::after,
+.trn-tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  border-block-end: 2px solid var(--trn-accent);
 }
 
-.trn-quick-btn {
-  background: color-mix(in oklab, var(--trn-blue) 18%, var(--trn-panel));
-  color: #93c5fd;
-  border: 1px solid color-mix(in oklab, var(--trn-blue) 45%, transparent);
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+.trn-nav-link:focus-visible,
+.trn-tab-btn:focus-visible,
+.trn-scroll:focus-visible {
+  outline: 2px solid var(--trn-accent);
+  outline-offset: -2px;
 }
 
-.trn-quick-btn:hover {
-  background: color-mix(in oklab, var(--trn-blue) 32%, var(--trn-panel));
-  border-color: var(--trn-cyan);
-  color: #ffffff;
+/* Compact flat status tags (zero glow, restrained surface) */
+.trn-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  border: 1px solid var(--trn-border);
+  background-color: var(--trn-elevated);
+  color: var(--trn-ink-muted);
 }
 
-.trn-scroll-table {
+.trn-tag-up {
+  background-color: var(--trn-up-soft);
+  border-color: color-mix(in oklab, var(--trn-up) 28%, transparent);
+  color: var(--trn-up);
+}
+
+.trn-tag-down {
+  background-color: var(--trn-down-soft);
+  border-color: color-mix(in oklab, var(--trn-down) 30%, transparent);
+  color: var(--trn-down);
+}
+
+.trn-tag-warn {
+  background-color: var(--trn-warn-soft);
+  border-color: color-mix(in oklab, var(--trn-warn) 30%, transparent);
+  color: var(--trn-warn);
+}
+
+.trn-tag-accent {
+  background-color: var(--trn-accent-soft);
+  border-color: color-mix(in oklab, var(--trn-accent) 32%, transparent);
+  color: #8ab4ff;
+}
+
+.trn-btn-primary {
+  background-color: var(--trn-accent);
+  color: #060911;
+  font-weight: 700;
+  border-radius: 5px;
+  transition: filter 110ms ease;
+}
+
+.trn-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.trn-btn-buy {
+  background-color: var(--trn-up-soft);
+  color: var(--trn-up);
+  border: 1px solid color-mix(in oklab, var(--trn-up) 35%, transparent);
+  border-radius: 4px;
+  font-weight: 700;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.trn-btn-buy:hover:not(:disabled) {
+  background-color: var(--trn-up);
+  color: #06110c;
+}
+
+.trn-btn-subtle {
+  background-color: var(--trn-elevated);
+  color: var(--trn-ink);
+  border: 1px solid var(--trn-border);
+  border-radius: 5px;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+
+.trn-btn-subtle:hover:not(:disabled) {
+  background-color: var(--trn-row-hover);
+  border-color: var(--trn-border-strong);
+}
+
+.trn-input {
+  background-color: #090c12;
+  color: var(--trn-ink);
+  border: 1px solid var(--trn-border-strong);
+  border-radius: 5px;
+}
+
+.trn-input:focus {
+  outline: none;
+  border-color: var(--trn-accent);
+}
+
+/* Standard thin high-contrast scrollbars (>=3:1 thumb-to-track contrast) */
+.trn-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--trn-scroll-thumb) var(--trn-scroll-track);
+}
+
+.trn-scroll-x {
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+  scrollbar-color: var(--trn-scroll-thumb) var(--trn-scroll-track);
 }
 
-.trn-scroll-table:focus-visible {
-  outline: 2px solid var(--trn-cyan);
-  outline-offset: 2px;
+@supports not (scrollbar-color: auto) {
+  .trn-scroll,
+  .trn-scroll-x {
+    scrollbar-width: auto;
+  }
+
+  .trn-scroll::-webkit-scrollbar,
+  .trn-scroll-x::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .trn-scroll::-webkit-scrollbar-track,
+  .trn-scroll-x::-webkit-scrollbar-track {
+    background: var(--trn-scroll-track);
+  }
+
+  .trn-scroll::-webkit-scrollbar-thumb,
+  .trn-scroll-x::-webkit-scrollbar-thumb {
+    background: var(--trn-scroll-thumb);
+    border-radius: 3px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .trn-card,
-  .trn-quick-btn {
+  .trn-row,
+  .trn-nav-link,
+  .trn-tab-btn,
+  .trn-btn-primary,
+  .trn-btn-buy,
+  .trn-btn-subtle {
     transition: none !important;
   }
 }
@@ -125,7 +261,13 @@
   .trn-panel,
   .trn-column,
   .trn-card,
-  .trn-quick-btn {
+  .trn-btn-buy,
+  .trn-btn-subtle {
     border: 1px solid CanvasText;
+  }
+
+  .trn-nav-link[data-active="true"]::after,
+  .trn-tab-btn[aria-selected="true"]::after {
+    border-block-end-color: Highlight;
   }
 }

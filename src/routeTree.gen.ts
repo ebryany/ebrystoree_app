@@ -117,9 +117,13 @@ import { Route as AsScaleSimulatorRouteImport } from './routes/as/scale/simulato
 import { Route as AsScaleTarifRouteImport } from './routes/as/scale/tarif'
 import { Route as AsSeeSecurityservRouteRouteImport } from './routes/as/see/securityserv/route'
 import { Route as AsTrencesIndexRouteImport } from './routes/as/trences/index'
+import { Route as AsTrencesDiscoverRouteImport } from './routes/as/trences/discover'
+import { Route as AsTrencesPerpetualsRouteImport } from './routes/as/trences/perpetuals'
 import { Route as AsTrencesPortfolioRouteImport } from './routes/as/trences/portfolio'
 import { Route as AsTrencesSniperRouteImport } from './routes/as/trences/sniper'
 import { Route as AsTrencesTrackersRouteImport } from './routes/as/trences/trackers'
+import { Route as AsTrencesVisionRouteImport } from './routes/as/trences/vision'
+import { Route as AsTrencesYieldRouteImport } from './routes/as/trences/yield'
 import { Route as SeeDashboardIndexRouteImport } from './routes/see/_dashboard/index'
 import { Route as SeeDashboardKampanyeRouteImport } from './routes/see/_dashboard/kampanye'
 import { Route as SeeDashboardKontenRouteImport } from './routes/see/_dashboard/konten'
@@ -816,6 +820,16 @@ const AsTrencesIndexRoute = AsTrencesIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AsTrencesRouteRoute,
 } as any)
+const AsTrencesDiscoverRoute = AsTrencesDiscoverRouteImport.update({
+  id: '/discover',
+  path: '/discover',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesPerpetualsRoute = AsTrencesPerpetualsRouteImport.update({
+  id: '/perpetuals',
+  path: '/perpetuals',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
 const AsTrencesPortfolioRoute = AsTrencesPortfolioRouteImport.update({
   id: '/portfolio',
   path: '/portfolio',
@@ -829,6 +843,16 @@ const AsTrencesSniperRoute = AsTrencesSniperRouteImport.update({
 const AsTrencesTrackersRoute = AsTrencesTrackersRouteImport.update({
   id: '/trackers',
   path: '/trackers',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesVisionRoute = AsTrencesVisionRouteImport.update({
+  id: '/vision',
+  path: '/vision',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesYieldRoute = AsTrencesYieldRouteImport.update({
+  id: '/yield',
+  path: '/yield',
   getParentRoute: () => AsTrencesRouteRoute,
 } as any)
 const SeeDashboardIndexRoute = SeeDashboardIndexRouteImport.update({
@@ -1626,9 +1650,13 @@ export interface FileRoutesByFullPath {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/discover': typeof AsTrencesDiscoverRoute
+  '/as/trences/perpetuals': typeof AsTrencesPerpetualsRoute
   '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
   '/as/trences/sniper': typeof AsTrencesSniperRoute
   '/as/trences/trackers': typeof AsTrencesTrackersRoute
+  '/as/trences/vision': typeof AsTrencesVisionRoute
+  '/as/trences/yield': typeof AsTrencesYieldRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1846,9 +1874,13 @@ export interface FileRoutesByTo {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/discover': typeof AsTrencesDiscoverRoute
+  '/as/trences/perpetuals': typeof AsTrencesPerpetualsRoute
   '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
   '/as/trences/sniper': typeof AsTrencesSniperRoute
   '/as/trences/trackers': typeof AsTrencesTrackersRoute
+  '/as/trences/vision': typeof AsTrencesVisionRoute
+  '/as/trences/yield': typeof AsTrencesYieldRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -2082,9 +2114,13 @@ export interface FileRoutesById {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/discover': typeof AsTrencesDiscoverRoute
+  '/as/trences/perpetuals': typeof AsTrencesPerpetualsRoute
   '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
   '/as/trences/sniper': typeof AsTrencesSniperRoute
   '/as/trences/trackers': typeof AsTrencesTrackersRoute
+  '/as/trences/vision': typeof AsTrencesVisionRoute
+  '/as/trences/yield': typeof AsTrencesYieldRoute
   '/see/_dashboard/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/_dashboard/konten': typeof SeeDashboardKontenRoute
   '/see/_dashboard/marketing': typeof SeeDashboardMarketingRoute
@@ -2318,9 +2354,13 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/discover'
+    | '/as/trences/perpetuals'
     | '/as/trences/portfolio'
     | '/as/trences/sniper'
     | '/as/trences/trackers'
+    | '/as/trences/vision'
+    | '/as/trences/yield'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2538,9 +2578,13 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/discover'
+    | '/as/trences/perpetuals'
     | '/as/trences/portfolio'
     | '/as/trences/sniper'
     | '/as/trences/trackers'
+    | '/as/trences/vision'
+    | '/as/trences/yield'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2773,9 +2817,13 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/discover'
+    | '/as/trences/perpetuals'
     | '/as/trences/portfolio'
     | '/as/trences/sniper'
     | '/as/trences/trackers'
+    | '/as/trences/vision'
+    | '/as/trences/yield'
     | '/see/_dashboard/kampanye'
     | '/see/_dashboard/konten'
     | '/see/_dashboard/marketing'
@@ -3734,6 +3782,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AsTrencesIndexRouteImport
       parentRoute: typeof AsTrencesRouteRoute
     }
+    '/as/trences/discover': {
+      id: '/as/trences/discover'
+      path: '/discover'
+      fullPath: '/as/trences/discover'
+      preLoaderRoute: typeof AsTrencesDiscoverRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/perpetuals': {
+      id: '/as/trences/perpetuals'
+      path: '/perpetuals'
+      fullPath: '/as/trences/perpetuals'
+      preLoaderRoute: typeof AsTrencesPerpetualsRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
     '/as/trences/portfolio': {
       id: '/as/trences/portfolio'
       path: '/portfolio'
@@ -3753,6 +3815,20 @@ declare module '@tanstack/react-router' {
       path: '/trackers'
       fullPath: '/as/trences/trackers'
       preLoaderRoute: typeof AsTrencesTrackersRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/vision': {
+      id: '/as/trences/vision'
+      path: '/vision'
+      fullPath: '/as/trences/vision'
+      preLoaderRoute: typeof AsTrencesVisionRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/yield': {
+      id: '/as/trences/yield'
+      path: '/yield'
+      fullPath: '/as/trences/yield'
+      preLoaderRoute: typeof AsTrencesYieldRouteImport
       parentRoute: typeof AsTrencesRouteRoute
     }
     '/see/_dashboard/': {
@@ -4981,16 +5057,24 @@ const AsScaleRouteRouteWithChildren = AsScaleRouteRoute._addFileChildren(
 )
 
 interface AsTrencesRouteRouteChildren {
+  AsTrencesDiscoverRoute: typeof AsTrencesDiscoverRoute
+  AsTrencesPerpetualsRoute: typeof AsTrencesPerpetualsRoute
   AsTrencesPortfolioRoute: typeof AsTrencesPortfolioRoute
   AsTrencesSniperRoute: typeof AsTrencesSniperRoute
   AsTrencesTrackersRoute: typeof AsTrencesTrackersRoute
+  AsTrencesVisionRoute: typeof AsTrencesVisionRoute
+  AsTrencesYieldRoute: typeof AsTrencesYieldRoute
   AsTrencesIndexRoute: typeof AsTrencesIndexRoute
 }
 
 const AsTrencesRouteRouteChildren: AsTrencesRouteRouteChildren = {
+  AsTrencesDiscoverRoute: AsTrencesDiscoverRoute,
+  AsTrencesPerpetualsRoute: AsTrencesPerpetualsRoute,
   AsTrencesPortfolioRoute: AsTrencesPortfolioRoute,
   AsTrencesSniperRoute: AsTrencesSniperRoute,
   AsTrencesTrackersRoute: AsTrencesTrackersRoute,
+  AsTrencesVisionRoute: AsTrencesVisionRoute,
+  AsTrencesYieldRoute: AsTrencesYieldRoute,
   AsTrencesIndexRoute: AsTrencesIndexRoute,
 }
 

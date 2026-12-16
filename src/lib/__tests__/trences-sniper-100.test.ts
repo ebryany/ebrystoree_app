@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { evaluateMemecoinAntiRug, type MemecoinSecurityTelemetry } from "../owner-finance-math";
-import type { PulseTokenRow } from "../owner-finance-web3.server";
+import { assertAllowedWeb3Url, type PulseTokenRow } from "../owner-finance-web3.server";
 import {
   SNIPER_100_CATALOG,
   SNIPER_100_MODULES,
@@ -194,5 +194,60 @@ describe("TRENCES 100-Feature Defensive Anti-Rug Pull Auto-Sniper & Split Portal
     expect(sql.toLowerCase()).not.toContain("private_key");
     expect(sql.toLowerCase()).not.toContain("seed_phrase");
     expect(sql.toLowerCase()).not.toContain("mnemonic");
+  });
+
+  it("permits verified zero-key live Web3 APIs over HTTPS and blocks SSRF / HTTP / untrusted hosts", () => {
+    expect(assertAllowedWeb3Url("https://api.hyperliquid.xyz/info").hostname).toBe("api.hyperliquid.xyz");
+    expect(assertAllowedWeb3Url("https://bundles.jito.wtf/api/v1/bundles/tip_floor").hostname).toBe("bundles.jito.wtf");
+    expect(assertAllowedWeb3Url("https://yields.llama.fi/pools").hostname).toBe("yields.llama.fi");
+    expect(assertAllowedWeb3Url("https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112").hostname).toBe("lite-api.jup.ag");
+
+    expect(() => assertAllowedWeb3Url("http://api.hyperliquid.xyz/info")).toThrow();
+    expect(() => assertAllowedWeb3Url("https://169.254.169.254/latest/meta-data/")).toThrow();
+    expect(() => assertAllowedWeb3Url("https://localhost:3000/api")).toThrow();
+    expect(() => assertAllowedWeb3Url("https://evil.example.com/steal")).toThrow();
+  });
+
+  it("ships all 8 Axiom workspaces with live APIs, zero hardcoded SOL price, and zero AI-slop artifacts", () => {
+    const trencesFiles = [
+      "src/routes/as/trences/route.tsx",
+      "src/routes/as/trences/discover.tsx",
+      "src/routes/as/trences/index.tsx",
+      "src/routes/as/trences/sniper.tsx",
+      "src/routes/as/trences/trackers.tsx",
+      "src/routes/as/trences/perpetuals.tsx",
+      "src/routes/as/trences/yield.tsx",
+      "src/routes/as/trences/vision.tsx",
+      "src/routes/as/trences/portfolio.tsx",
+      "src/components/trences/trences-context.tsx",
+      "src/components/trences/token-terminal-drawer.tsx",
+      "src/components/trences/trences.css",
+    ];
+
+    for (const relPath of trencesFiles) {
+      const src = readFileSync(resolve(process.cwd(), relPath), "utf8");
+      expect(src, `${relPath} must not contain hardcoded SOL_IDR_EST`).not.toContain("SOL_IDR_EST");
+      expect(src, `${relPath} must not contain em-dash AI slop`).not.toContain("\u2014");
+      expect(src, `${relPath} must not contain Sparkles icon`).not.toContain("Sparkles");
+      expect(src, `${relPath} must not contain decorative bolt emoji`).not.toContain("\u26a1");
+      expect(src, `${relPath} must not contain decorative rocket emoji`).not.toContain("\ud83d\ude80");
+      expect(src, `${relPath} must not contain decorative flame emoji`).not.toContain("\ud83d\udd25");
+    }
+
+    const serverFns = readFileSync(resolve(process.cwd(), "src/lib/trences.functions.ts"), "utf8");
+    const requiredFns = [
+      "getTrencesTerminalState",
+      "getTrencesDiscoverFeedFn",
+      "getTrencesTokenDeepTerminalFn",
+      "getTrencesPerpetualsFn",
+      "getTrencesPerpOrderbookFn",
+      "getTrencesYieldPoolsFn",
+      "getTrencesVisionFeedFn",
+      "getTrencesWalletActivityFn",
+    ];
+    for (const fnName of requiredFns) {
+      expect(serverFns).toContain(`export const ${fnName} = createServerFn`);
+    }
+    expect(serverFns).not.toContain("SOL_IDR_EST");
   });
 });

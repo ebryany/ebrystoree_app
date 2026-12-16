@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
 import type { PulseTokenRow, SupportedWeb3Chain } from "@/lib/owner-finance-web3.server";
+import type { TrencesMarketTicker } from "@/lib/trences-apis.server";
 import type {
   TrencesPocketMini,
   TrencesSniperExecutionRow,
@@ -18,6 +19,8 @@ export type TrencesLoadedData = {
     aalLevel: string;
   };
   chain: SupportedWeb3Chain;
+  ticker: TrencesMarketTicker;
+  livePricesUsd: Record<string, number>;
   pulse: {
     chain: SupportedWeb3Chain;
     newPairs: PulseTokenRow[];
@@ -85,13 +88,19 @@ export function fmtCompactUsd(n: number): string {
 
 export function fmtPriceUsd(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return "$0.00";
+  if (n >= 1000) return `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   if (n >= 1) return `$${n.toFixed(4)}`;
-  if (n >= 0.001) return `$${n.toFixed(6)}`;
+  if (n >= 0.0001) return `$${n.toFixed(6)}`;
   return `$${n.toExponential(3)}`;
 }
 
+export function fmtPct(n: number, digits = 1): string {
+  if (!Number.isFinite(n)) return "0.0%";
+  return `${n >= 0 ? "+" : ""}${n.toFixed(digits)}%`;
+}
+
 export function fmtAgeShort(ageMinutes: number | null): string {
-  if (ageMinutes === null || !Number.isFinite(ageMinutes)) return "baru";
+  if (ageMinutes === null || !Number.isFinite(ageMinutes)) return "new";
   if (ageMinutes < 1) return "<1m";
   if (ageMinutes < 60) return `${ageMinutes}m`;
   if (ageMinutes < 1440) return `${Math.floor(ageMinutes / 60)}h`;
@@ -104,4 +113,14 @@ export function fmtIdrCompact(amount: number): string {
   if (abs >= 1_000_000_000) return `${sign}Rp${(abs / 1_000_000_000).toFixed(2)}M`;
   if (abs >= 1_000_000) return `${sign}Rp${(abs / 1_000_000).toFixed(2)}jt`;
   return `${sign}Rp${abs.toLocaleString("id-ID")}`;
+}
+
+export function estimateSolSizeIdr(solAmount: number, liveSolUsd: number, usdToIdr = 16_300): number {
+  const effectiveSolUsd = Number.isFinite(liveSolUsd) && liveSolUsd > 0 ? liveSolUsd : 60;
+  return Math.max(25_000, Math.round(solAmount * effectiveSolUsd * usdToIdr));
+}
+
+export function shortAddr(addr: string, head = 5, tail = 4): string {
+  if (!addr || addr.length <= head + tail + 2) return addr;
+  return `${addr.slice(0, head)}...${addr.slice(-tail)}`;
 }

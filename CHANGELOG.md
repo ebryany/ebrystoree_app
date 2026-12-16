@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### Trenches Terminal v2: 8 Workspace Lengkap Ala Axiom.trade, 8 Sumber Live API Tanpa Hardcode & Redesain Anti-Slop (`/as/trences/*`)
+
+- **8 Workspace Live Multi-Provider API ([trences-apis.server.ts](src/lib/trences-apis.server.ts), [owner-finance-web3.server.ts](src/lib/owner-finance-web3.server.ts), [trences.functions.ts](src/lib/trences.functions.ts))**:
+  - Memperluas allowlist SSRF HTTPS ketat (`api.hyperliquid.xyz`, `bundles.jito.wtf`, `yields.llama.fi`) dengan `redirect: "error"`, 3-state circuit breaker, dan SWR cache L1 (`getOrLoad(..., { sharedL2: false })`).
+  - Menghubungkan 8 sumber publik real-time tanpa private key: **Hyperliquid Info API** (235 pasar perpetual, L2 Orderbook Bids/Asks, candlestick 15m, mid prices), **Jito MEV Tip Floor** (`P50/P75/P95`), **Jupiter Price v3** (kurs SOL live + mark-to-market posisi portfolio), **GeckoTerminal v2** (trending/new pools, OHLCV, live swap tape), **DexScreener** (`orders/v1` DEX Paid, boosts, cross-chain search), **RugCheck v1** (`topHolders`, `risks`, `stats/verified`, `stats/new_tokens`), **DeFiLlama Yields**, dan **Solana Mainnet RPC** (`getRecentPrioritizationFees`, `slot`, `getSignaturesForAddress`).
+  - Menghapus seluruh konstanta `SOL_IDR_EST` hardcoded dan mengekspor 7 server function baru ber-`requireSupabaseAuth` + `assertOwnerFinanceAccess(..., { routeTemplate: "/as/trences/*" })` + Zod `.strict()`.
+- **Antarmuka Matte Obsidian Brokerage Bebas AI Slop ([trences.css](src/components/trences/trences.css), [trences-context.tsx](src/components/trences/trences-context.tsx), [token-terminal-drawer.tsx](src/components/trences/token-terminal-drawer.tsx), [trences/route.tsx](src/routes/as/trences/route.tsx), [trences/discover.tsx](src/routes/as/trences/discover.tsx), [trences/index.tsx](src/routes/as/trences/index.tsx), [trences/sniper.tsx](src/routes/as/trences/sniper.tsx), [trences/trackers.tsx](src/routes/as/trences/trackers.tsx), [trences/perpetuals.tsx](src/routes/as/trences/perpetuals.tsx), [trences/yield.tsx](src/routes/as/trences/yield.tsx), [trences/vision.tsx](src/routes/as/trences/vision.tsx), [trences/portfolio.tsx](src/routes/as/trences/portfolio.tsx))**:
+  - Memperluas navigasi tunggal menjadi 8 menu Axiom (`Discover`, `Pulse`, `Sniper 100`, `Trackers`, `Perpetuals`, `Yield`, `Vision`, `Portfolio`) + Bottom Live Telemetry Bar (`SOL/BTC/ETH`, `Jito Tip P50/P95`, `Solana Priority`, `Slot #`, status Risk-Cap).
+  - Meningkatkan Token Terminal Drawer menjadi 4 tab WAI-ARIA (`Chart & Tape`, `Holders`, `100-Rule`, `Trade & 9Router AI`) dengan keyboard arrow navigation, Live Swap Tape, Top-15 Holders, DEX Paid badge, dan Escape-to-close.
+  - Mengubah grid 100 kartu Sniper menjadi tabel datar padat + tombol 1-klik Live Jito Tip Floor, menambahkan panel Live RPC Signatures di Trackers, serta Live Mark-to-Market Unrealized PnL & Close-at-Mark di Portfolio.
+  - Menerapkan disiplin Anti-Slop (0 em-dash, 0 emoji dekoratif, 0 `Sparkles`, 1 aksen aktif `#4f8cff` + semantik `#00d395`/`#f6465d`) serta `modern-web-guidance` (`tabs` & `customize-scrollbar-color-and-thickness`).
+- **Verifikasi & Status Rilis ([trences-sniper-100.test.ts](src/lib/__tests__/trences-sniper-100.test.ts))**:
+  - `tsc --noEmit` (`0` error), build produksi Nitro `node-server` (`0` error, 6.529 modul, `routeTree.gen.ts` ter-update), dan 10/10 suite Vitest (`83/83` tes lulus termasuk guard SSRF allowlist & anti-slop).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` dan deploy rilis `ebrystore-20261216-04` ke VPS produksi `43.156.83.235`.
+
 ### Hotfix P0 Checkout Saldo & Pelunasan QRIS (`settle_gateway_payment`, `respond_service_offer`, `approve_service_preview_and_unlock_final`)
 
 - **Perbaikan Kolom SQL `order_status_histories`, `invoices`, & `payments` ([20261216170000_fix_order_status_histories_and_dp_columns.sql](supabase/migrations/20261216170000_fix_order_status_histories_and_dp_columns.sql), [service-offer-dp-escrow.test.ts](src/lib/__tests__/service-offer-dp-escrow.test.ts))**:
