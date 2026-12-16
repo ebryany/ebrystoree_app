@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, RefreshCw, Search } from "lucide-react";
 
-import { fmtCompactUsd } from "@/components/trences/trences-context";
+import { fmtCompactUsd, fmtPriceUsd, shortAddr, useTrences } from "@/components/trences/trences-context";
 import type { DefiYieldPoolRow } from "@/lib/trences-apis.server";
-import { getTrencesYieldPoolsFn } from "@/lib/trences.functions";
+import { getTrencesStakingAndPegFn, getTrencesYieldPoolsFn } from "@/lib/trences.functions";
 
 export const Route = createFileRoute("/as/trences/yield")({
   component: TrencesYieldPage,
@@ -15,7 +15,9 @@ export const Route = createFileRoute("/as/trences/yield")({
 type YieldChain = "Solana" | "Base" | "BSC" | "Ethereum" | "All";
 
 function TrencesYieldPage() {
+  const { openTokenInspector } = useTrences();
   const fetchYieldFn = useServerFn(getTrencesYieldPoolsFn);
+  const fetchStakePegFn = useServerFn(getTrencesStakingAndPegFn);
 
   const [chainFilter, setChainFilter] = useState<YieldChain>("Solana");
   const [stableOnly, setStableOnly] = useState(false);
@@ -29,6 +31,12 @@ function TrencesYieldPage() {
     queryKey: ["trences-yield", chainFilter],
     queryFn: () => fetchYieldFn({ data: { chainFilter } }),
     staleTime: 120_000,
+  });
+
+  const { data: pegRes } = useQuery({
+    queryKey: ["trences-stake-peg"],
+    queryFn: () => fetchStakePegFn(),
+    staleTime: 60_000,
   });
 
   const pools = useMemo(() => {
@@ -48,17 +56,85 @@ function TrencesYieldPage() {
   const annualYieldUsd = activePool ? (depositUsd * activePool.apy) / 100 : 0;
   const monthlyYieldUsd = annualYieldUsd / 12;
   const dailyYieldUsd = annualYieldUsd / 365;
+  const overview = pegRes && pegRes.ok ? pegRes.overview : null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {/* Live Solana LST Peg, Stablecoin De-Peg Monitor & Validator Health Strip */}
+      {overview && (
+        <section className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <div className="trn-panel p-3.5 space-y-2 lg:col-span-5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="trn-display font-bold text-[var(--trn-ink)]">Solana LST &amp; JLP Peg Monitor</span>
+              <span className="trn-mono text-[10px] text-[var(--trn-ink-dim)]">Jupiter Price v3</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {overview.lstTokens.map((l) => (
+                <button
+                  key={l.symbol}
+                  type="button"
+                  onClick={() => openTokenInspector("solana", l.mint)}
+                  className="trn-card p-2 text-left"
+                >
+                  <div className="trn-mono text-[11px] font-bold text-[var(--trn-ink)]">{l.symbol}</div>
+                  <div className="trn-mono text-xs font-bold text-[var(--trn-up)]">{fmtPriceUsd(l.priceUsd)}</div>
+                  <div className="trn-mono text-[10px] text-[var(--trn-ink-dim)]">{l.ratioToSol}x SOL</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="trn-panel p-3.5 space-y-2 lg:col-span-4">
+            <div className="flex items-center justify-between text-xs">
+              <span className="trn-display font-bold text-[var(--trn-ink)]">Stablecoin De-Peg Guard</span>
+              <span className="trn-mono text-[10px] text-[var(--trn-ink-dim)]">Batas 0.5%</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {overview.stablecoins.map((s) => (
+                <div key={s.symbol} className="trn-card p-2 text-xs">
+                  <div className="trn-mono font-bold text-[var(--trn-ink)]">{s.symbol}</div>
+                  <div className="trn-mono text-[11px] text-[var(--trn-ink-muted)]">${s.priceUsd.toFixed(4)}</div>
+                  <span className={`trn-tag trn-mono mt-1 ${s.depegAlert ? "trn-tag-down" : "trn-tag-up"}`}>
+                    {s.depegAlert ? `DEPEG ${s.deviationPct}%` : "PEGGED"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="trn-panel p-3.5 space-y-2 lg:col-span-3">
+            <div className="trn-display text-xs font-bold text-[var(--trn-ink)]">Solana Validators Live</div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="trn-card p-2">
+                <div className="text-[10px] text-[var(--trn-ink-dim)]">Aktif</div>
+                <div className="trn-mono text-sm font-extrabold text-[var(--trn-up)]">
+                  {overview.activeValidatorsCount.toLocaleString("en-US")}
+                </div>
+              </div>
+              <div className="trn-card p-2">
+                <div className="text-[10px] text-[var(--trn-ink-dim)]">Delinquent</div>
+                <div className="trn-mono text-sm font-extrabold text-[var(--trn-warn)]">
+                  {overview.delinquentValidatorsCount}
+                </div>
+              </div>
+            </div>
+            {overview.topValidators[0] && (
+              <div className="trn-mono text-[10px] text-[var(--trn-ink-dim)]">
+                Top &lt;=5% fee: {shortAddr(overview.topValidators[0].votePubkey)} ({overview.topValidators[0].commission}%)
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Header + Filter Controls */}
-      <section className="trn-panel p-3 space-y-2.5">
+      <section className="trn-panel p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h1 className="trn-display text-sm font-bold text-[var(--trn-ink)]">
               DeFi Staking &amp; Yield Pools
             </h1>
-            <span className="trn-tag trn-mono">DEFILLAMA LIVE (TVL &gt;= $500K)</span>
+            <span className="trn-tag trn-tag-accent trn-mono">DEFILLAMA LIVE (TVL &gt;= $500K)</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -67,9 +143,9 @@ function TrencesYieldPage() {
                 key={c}
                 type="button"
                 onClick={() => setChainFilter(c)}
-                className={`rounded px-2.5 py-1 text-xs font-semibold ${
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${
                   chainFilter === c
-                    ? "bg-[var(--trn-accent-soft)] text-[#8ab4ff] border border-[var(--trn-accent)]/35"
+                    ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "trn-btn-subtle text-[var(--trn-ink-muted)]"
                 }`}
               >
@@ -80,7 +156,7 @@ function TrencesYieldPage() {
               type="button"
               onClick={() => void refetch()}
               aria-label="Segarkan data Yield DeFiLlama"
-              className="trn-btn-subtle grid h-7 w-7 place-items-center text-[var(--trn-ink-muted)]"
+              className="trn-btn-subtle grid h-8 w-8 place-items-center text-[var(--trn-ink-muted)]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-[var(--trn-accent)]" : ""}`} />
             </button>
@@ -90,7 +166,7 @@ function TrencesYieldPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--trn-border)] pt-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--trn-ink-dim)]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--trn-ink-dim)]" />
               <input
                 type="search"
                 value={search}
@@ -102,22 +178,12 @@ function TrencesYieldPage() {
             </div>
 
             <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--trn-ink-muted)]">
-              <input
-                type="checkbox"
-                checked={stableOnly}
-                onChange={(e) => setStableOnly(e.target.checked)}
-                className="accent-[#4f8cff]"
-              />
+              <input type="checkbox" checked={stableOnly} onChange={(e) => setStableOnly(e.target.checked)} />
               Stablecoin Only
             </label>
 
             <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--trn-ink-muted)]">
-              <input
-                type="checkbox"
-                checked={noIlOnly}
-                onChange={(e) => setNoIlOnly(e.target.checked)}
-                className="accent-[#4f8cff]"
-              />
+              <input type="checkbox" checked={noIlOnly} onChange={(e) => setNoIlOnly(e.target.checked)} />
               Zero Impermanent Loss
             </label>
           </div>
@@ -127,14 +193,14 @@ function TrencesYieldPage() {
             <button
               type="button"
               onClick={() => setSortBy("tvlUsd")}
-              className={`rounded px-2 py-1 font-semibold ${sortBy === "tvlUsd" ? "bg-[var(--trn-accent-soft)] text-[#8ab4ff]" : "trn-btn-subtle"}`}
+              className={`rounded-full px-2.5 py-1 font-semibold ${sortBy === "tvlUsd" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle"}`}
             >
               TVL Tertinggi
             </button>
             <button
               type="button"
               onClick={() => setSortBy("apy")}
-              className={`rounded px-2 py-1 font-semibold ${sortBy === "apy" ? "bg-[var(--trn-accent-soft)] text-[#8ab4ff]" : "trn-btn-subtle"}`}
+              className={`rounded-full px-2.5 py-1 font-semibold ${sortBy === "apy" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle"}`}
             >
               APY Tertinggi
             </button>
@@ -143,16 +209,11 @@ function TrencesYieldPage() {
       </section>
 
       {/* Main Split: Yield Table + Return Estimator */}
-      <section className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div className="trn-panel overflow-hidden xl:col-span-9">
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Tabel pool yield DeFiLlama"
-            className="trn-scroll-x"
-          >
+          <div tabIndex={0} role="region" aria-label="Tabel pool yield DeFiLlama" className="trn-scroll-x">
             <table className="w-full min-w-[760px] text-left text-xs">
-              <thead className="bg-[#0b0e14] border-b border-[var(--trn-border)] text-[10px] uppercase tracking-wider text-[var(--trn-ink-dim)]">
+              <thead className="trn-surface-bar border-b border-[var(--trn-border)] text-[10px] uppercase tracking-wider text-[var(--trn-ink-dim)]">
                 <tr>
                   <th className="px-3 py-2">Protokol / Pool</th>
                   <th className="px-3 py-2">Chain</th>
@@ -190,7 +251,7 @@ function TrencesYieldPage() {
                       >
                         <td className="px-3 py-2">
                           <div className="font-bold text-[var(--trn-ink)]">{p.symbol}</div>
-                          <div className="text-[10px] text-[var(--trn-ink-dim)]">{p.project}</div>
+                          <div className="font-sans text-[10px] text-[var(--trn-ink-dim)]">{p.project}</div>
                         </td>
                         <td className="px-3 py-2 text-[var(--trn-ink-muted)]">{p.chain}</td>
                         <td className="px-3 py-2 text-right text-[var(--trn-ink)]">{fmtCompactUsd(p.tvlUsd)}</td>
@@ -198,7 +259,7 @@ function TrencesYieldPage() {
                         <td className="px-3 py-2 text-right text-[var(--trn-ink-muted)]">{p.apyBase.toFixed(2)}%</td>
                         <td className="px-3 py-2 text-right text-[var(--trn-ink-dim)]">{p.apyReward.toFixed(2)}%</td>
                         <td className="px-3 py-2 text-right uppercase">
-                          <span className={p.ilRisk.toLowerCase() === "no" ? "text-[var(--trn-up)]" : "text-[var(--trn-warn)]"}>
+                          <span className={p.ilRisk.toLowerCase() === "no" ? "font-bold text-[var(--trn-up)]" : "text-[var(--trn-warn)]"}>
                             {p.ilRisk}
                           </span>
                         </td>
@@ -211,20 +272,19 @@ function TrencesYieldPage() {
           </div>
         </div>
 
-        {/* Yield Simulator */}
-        <aside className="trn-panel p-3.5 space-y-3 xl:col-span-3 h-fit">
+        <aside className="trn-panel p-4 space-y-3 xl:col-span-3 h-fit">
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
               Yield Simulator
             </h2>
-            <p className="mt-0.5 text-[11px] text-[var(--trn-ink-dim)]">
-              Klik baris pool untuk mensimulasikan imbal hasil staking atau parkir profit trading.
+            <p className="mt-0.5 text-[11px] text-[var(--trn-ink-muted)]">
+              Klik baris pool untuk mensimulasikan imbal hasil parkir profit trading.
             </p>
           </div>
 
           {activePool ? (
             <>
-              <div className="trn-card p-2.5 text-xs">
+              <div className="trn-card p-3 text-xs">
                 <div className="trn-mono font-bold text-[var(--trn-ink)]">{activePool.symbol}</div>
                 <div className="text-[11px] text-[var(--trn-ink-dim)]">
                   {activePool.project} ({activePool.chain})

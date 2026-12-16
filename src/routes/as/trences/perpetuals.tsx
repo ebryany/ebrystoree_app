@@ -1,11 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Loader2, RefreshCw, Search } from "lucide-react";
+import { toast } from "sonner";
 
+import { useTrencesEvmWallet } from "@/components/trences/evm-wallet-provider";
+import { TrencesOhlcvChart } from "@/components/trences/ohlcv-chart";
 import { fmtCompactUsd, fmtPct, fmtPriceUsd } from "@/components/trences/trences-context";
-import { getTrencesPerpOrderbookFn, getTrencesPerpetualsFn } from "@/lib/trences.functions";
+import {
+  getTrencesHyperliquidProFn,
+  getTrencesPerpOrderbookFn,
+  getTrencesPerpetualsFn,
+  runTrencesAiCopilotBriefFn,
+} from "@/lib/trences.functions";
 import { safeExternalHref } from "@/lib/utils";
 
 export const Route = createFileRoute("/as/trences/perpetuals")({
@@ -13,8 +21,11 @@ export const Route = createFileRoute("/as/trences/perpetuals")({
 });
 
 function TrencesPerpetualsPage() {
+  const evmWallet = useTrencesEvmWallet();
   const getPerpsFn = useServerFn(getTrencesPerpetualsFn);
   const getBookFn = useServerFn(getTrencesPerpOrderbookFn);
+  const getHlProFn = useServerFn(getTrencesHyperliquidProFn);
+  const aiBriefFn = useServerFn(runTrencesAiCopilotBriefFn);
 
   const [selectedCoin, setSelectedCoin] = useState("SOL");
   const [search, setSearch] = useState("");
@@ -23,6 +34,18 @@ function TrencesPerpetualsPage() {
   const [leverage, setLeverage] = useState(5);
   const [tpPct, setTpPct] = useState(25);
   const [slPct, setSlPct] = useState(10);
+  const [wsEnabled, setWsEnabled] = useState(true);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [wsBook, setWsBook] = useState<{
+    bids: Array<{ px: number; sz: number; n: number }>;
+    asks: Array<{ px: number; sz: number; n: number }>;
+  } | null>(null);
+  const [watchHlAddr, setWatchHlAddr] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+
+  const activeHlAddr =
+    /^0x[a-fA-F0-9]{40}$/.test(watchHlAddr.trim()) ? watchHlAddr.trim() : evmWallet.evmAddress ?? undefined;
 
   const {
     data: perpsRes,
@@ -44,11 +67,71 @@ function TrencesPerpetualsPage() {
     queryKey: ["trences-hl-book", selectedCoin],
     queryFn: () => getBookFn({ data: { coin: selectedCoin } }),
     staleTime: 8_000,
-    refetchInterval: 12_000,
+    refetchInterval: wsEnabled && wsConnected ? false : 12_000,
   });
 
-  const markets = perpsRes && perpsRes.ok ? perpsRes.markets : [];
+  const { data: proRes, refetch: refetchPro } = useQuery({
+    queryKey: ["trences-hl-pro", activeHlAddr ?? "none"],
+    queryFn: () =>
+      getHlProFn({
+        data: activeHlAddr ? { evmAddress: activeHlAddr } : {},
+      }),
+    staleTime: 25_000,
+  });
 
+  // Live Hyperliquid Browser WebSocket for sub-second L2 Orderbook (W3-205)
+  useEffect(() => {
+    setWsBook(null);
+    setWsConnected(false);
+    if (!wsEnabled || typeof WebSocket === "undefined") return;
+
+    let alive = true;
+    const ws = new WebSocket("wss://api.hyperliquid.xyz/ws");
+    ws.onopen = () => {
+      if (!alive) return;
+      setWsConnected(true);
+      ws.send(JSON.stringify({ method: "subscribe", subscription: { type: "l2Book", coin: selectedCoin } }));
+    };
+    ws.onmessage = (ev) => {
+      if (!alive) return;
+      try {
+        const msg = JSON.parse(String(ev.data));
+        if (msg?.channel === "l2Book" && msg?.data?.coin === selectedCoin && Array.isArray(msg?.data?.levels)) {
+          const [b, a] = msg.data.levels;
+          setWsBook({
+            bids: (Array.isArray(b) ? b : []).slice(0, 12).map((l: any) => ({
+              px: Number(l.px) || 0,
+              sz: Number(l.sz) || 0,
+              n: Number(l.n) || 0,
+            })),
+            asks: (Array.isArray(a) ? a : []).slice(0, 12).map((l: any) => ({
+              px: Number(l.px) || 0,
+              sz: Number(l.sz) || 0,
+              n: Number(l.n) || 0,
+            })),
+          });
+        }
+      } catch {
+        // ignore malformed frames
+      }
+    };
+    ws.onerror = () => {
+      if (alive) setWsConnected(false);
+    };
+    ws.onclose = () => {
+      if (alive) setWsConnected(false);
+    };
+    return () => {
+      alive = false;
+      try {
+        ws.close();
+      } catch {
+        // ignore close errors
+      }
+    };
+  }, [selectedCoin, wsEnabled]);
+
+  const markets = perpsRes && perpsRes.ok ? perpsRes.markets : [];
   const filteredMarkets = useMemo(() => {
     const q = search.trim().toUpperCase();
     if (!q) return markets.slice(0, 60);
@@ -61,6 +144,11 @@ function TrencesPerpetualsPage() {
   );
 
   const book = bookRes && bookRes.ok ? bookRes.detail : null;
+  const activeBids = wsBook?.bids ?? book?.bids ?? [];
+  const activeAsks = wsBook?.asks ?? book?.asks ?? [];
+  const extras = proRes && proRes.ok ? proRes.extras : null;
+  const hlAccount = proRes && proRes.ok ? proRes.account : null;
+
   const maxLev = activeMarket?.maxLeverage ?? 20;
   const effectiveLev = Math.min(maxLev, Math.max(1, leverage));
   const notionalUsd = collateralUsd * effectiveLev;
@@ -77,30 +165,48 @@ function TrencesPerpetualsPage() {
   const estTpUsd = (notionalUsd * tpPct) / 100;
   const estSlUsd = (notionalUsd * slPct) / 100;
 
+  const handleRunFundingBrief = async () => {
+    setAiBusy(true);
+    try {
+      const res = await aiBriefFn({ data: { mode: "perp_funding_brief" } });
+      if (res.ok) setAiSummary(res.summary);
+      else toast.error(res.error);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const hlUrl = safeExternalHref(`https://app.hyperliquid.xyz/trade/${encodeURIComponent(activeMarket?.coin ?? "SOL")}`);
 
   return (
-    <div className="space-y-3">
-      {/* Selected Market Header Strip */}
-      <section className="trn-panel px-3 py-2.5">
+    <div className="space-y-4">
+      {/* Selected Market Header */}
+      <section className="trn-panel px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">
             <div>
-              <span className="trn-mono text-sm font-extrabold text-[var(--trn-ink)]">
+              <span className="trn-display trn-mono text-sm font-extrabold text-[var(--trn-ink)]">
                 {activeMarket ? `${activeMarket.coin}-PERP` : "PERP"}
               </span>
-              <span className="trn-tag trn-mono ml-2">HYPERLIQUID LIVE ({markets.length})</span>
+              <span className="trn-tag trn-tag-accent trn-mono ml-2">HYPERLIQUID ({markets.length})</span>
+              <button
+                type="button"
+                onClick={() => setWsEnabled((w) => !w)}
+                className={`trn-tag trn-mono ml-1.5 cursor-pointer ${wsEnabled && wsConnected ? "trn-tag-up" : ""}`}
+              >
+                {wsEnabled && wsConnected ? "WS LIVE" : wsEnabled ? "WS CONNECTING" : "REST MODE"}
+              </button>
             </div>
 
             {activeMarket && (
               <div className="trn-mono flex flex-wrap items-center gap-4 text-xs">
                 <div>
-                  <div className="text-[10px] text-[var(--trn-ink-dim)]">Mark Price</div>
+                  <div className="text-[10px] text-[var(--trn-ink-dim)]">Mark</div>
                   <div className="font-bold text-[var(--trn-ink)]">{fmtPriceUsd(activeMarket.markPx)}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-[var(--trn-ink-dim)]">24h Change</div>
-                  <div className={activeMarket.change24hPct >= 0 ? "text-[var(--trn-up)]" : "text-[var(--trn-down)]"}>
+                  <div className="text-[10px] text-[var(--trn-ink-dim)]">24h</div>
+                  <div className={activeMarket.change24hPct >= 0 ? "font-bold text-[var(--trn-up)]" : "font-bold text-[var(--trn-down)]"}>
                     {fmtPct(activeMarket.change24hPct, 2)}
                   </div>
                 </div>
@@ -115,12 +221,8 @@ function TrencesPerpetualsPage() {
                   <div className="text-[var(--trn-ink)]">{fmtCompactUsd(activeMarket.openInterestUsd)}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-[var(--trn-ink-dim)]">24h Volume</div>
+                  <div className="text-[10px] text-[var(--trn-ink-dim)]">24h Vol</div>
                   <div className="text-[var(--trn-ink)]">{fmtCompactUsd(activeMarket.volume24hUsd)}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-[var(--trn-ink-dim)]">Max Lev</div>
-                  <div className="text-[var(--trn-ink)]">{activeMarket.maxLeverage}x</div>
                 </div>
               </div>
             )}
@@ -132,9 +234,9 @@ function TrencesPerpetualsPage() {
                 href={hlUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="trn-btn-subtle inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold"
+                className="trn-btn-primary inline-flex h-8 items-center gap-1.5 px-3 text-xs"
               >
-                Eksekusi di Hyperliquid <ExternalLink className="h-3 w-3" />
+                Buka Hyperliquid <ExternalLink className="h-3 w-3" />
               </a>
             )}
             <button
@@ -142,6 +244,7 @@ function TrencesPerpetualsPage() {
               onClick={() => {
                 void refetchPerps();
                 void refetchBook();
+                void refetchPro();
               }}
               aria-label="Segarkan data Hyperliquid"
               className="trn-btn-subtle grid h-8 w-8 place-items-center text-[var(--trn-ink-muted)]"
@@ -152,13 +255,13 @@ function TrencesPerpetualsPage() {
         </div>
       </section>
 
-      {/* 3-Column Pro Perpetuals Desk */}
-      <section className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        {/* Left: Live Market List */}
-        <div className="trn-panel flex flex-col xl:col-span-3 max-h-[620px]">
+      {/* Main 3-Column Perpetuals Desk */}
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* Market List */}
+        <div className="trn-panel flex flex-col overflow-hidden xl:col-span-3 max-h-[620px]">
           <div className="border-b border-[var(--trn-border)] p-2.5">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--trn-ink-dim)]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--trn-ink-dim)]" />
               <input
                 type="search"
                 value={search}
@@ -178,9 +281,9 @@ function TrencesPerpetualsPage() {
               </div>
             ) : (
               <table className="w-full text-left text-[11px]">
-                <thead className="sticky top-0 bg-[#0b0e14] border-b border-[var(--trn-border)] text-[10px] uppercase text-[var(--trn-ink-dim)]">
+                <thead className="trn-surface-bar sticky top-0 border-b border-[var(--trn-border)] text-[10px] uppercase text-[var(--trn-ink-dim)]">
                   <tr>
-                    <th className="px-2.5 py-1.5">Pair</th>
+                    <th className="px-3 py-1.5">Pair</th>
                     <th className="px-2.5 py-1.5 text-right">Mark</th>
                     <th className="px-2.5 py-1.5 text-right">24h %</th>
                   </tr>
@@ -196,15 +299,15 @@ function TrencesPerpetualsPage() {
                           selected ? "bg-[var(--trn-accent-soft)]" : "hover:bg-[var(--trn-row-hover)]"
                         }`}
                       >
-                        <td className="px-2.5 py-1.5">
+                        <td className="px-3 py-2">
                           <div className="font-bold text-[var(--trn-ink)]">{m.coin}</div>
                           <div className="text-[10px] text-[var(--trn-ink-dim)]">
                             {m.maxLeverage}x | {fmtCompactUsd(m.volume24hUsd)}
                           </div>
                         </td>
-                        <td className="px-2.5 py-1.5 text-right text-[var(--trn-ink)]">{fmtPriceUsd(m.markPx)}</td>
+                        <td className="px-2.5 py-2 text-right text-[var(--trn-ink)]">{fmtPriceUsd(m.markPx)}</td>
                         <td
-                          className={`px-2.5 py-1.5 text-right font-semibold ${
+                          className={`px-2.5 py-2 text-right font-bold ${
                             m.change24hPct >= 0 ? "text-[var(--trn-up)]" : "text-[var(--trn-down)]"
                           }`}
                         >
@@ -219,52 +322,53 @@ function TrencesPerpetualsPage() {
           </div>
         </div>
 
-        {/* Center: 15m Candles + Live L2 Orderbook */}
-        <div className="space-y-3 xl:col-span-6">
-          <div className="trn-panel p-3">
+        {/* Center: TradingView 15m Chart + Live L2 Orderbook */}
+        <div className="space-y-4 xl:col-span-6">
+          <div className="trn-panel p-3.5">
             <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="font-semibold text-[var(--trn-ink)]">
-                {activeMarket?.coin ?? selectedCoin}-PERP 15m Candlestick (Hyperliquid Live)
+              <span className="trn-display font-bold text-[var(--trn-ink)]">
+                {activeMarket?.coin ?? selectedCoin}-PERP 15m Chart (TradingView)
               </span>
               <span className="trn-mono text-[10px] text-[var(--trn-ink-dim)]">
                 {book?.candles.length ?? 0} bars
               </span>
             </div>
             {bookLoading ? (
-              <div className="flex h-48 items-center justify-center text-xs text-[var(--trn-ink-dim)]">
+              <div className="flex h-52 items-center justify-center text-xs text-[var(--trn-ink-dim)]">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin text-[var(--trn-accent)]" />
                 Memuat candlestick &amp; orderbook L2...
               </div>
             ) : (
-              <PerpCandlesSvg candles={book?.candles ?? []} />
+              <TrencesOhlcvChart
+                candles={book?.candles ?? []}
+                height={220}
+                emptyLabel="Data candlestick 15m Hyperliquid belum tersedia untuk kontrak ini."
+              />
             )}
           </div>
 
-          <div className="trn-panel p-3">
+          <div className="trn-panel p-3.5">
             <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="font-semibold text-[var(--trn-ink)]">Live L2 Orderbook Depth</span>
+              <span className="trn-display font-bold text-[var(--trn-ink)]">Live L2 Orderbook Depth</span>
               <span className="trn-mono text-[10px] text-[var(--trn-ink-dim)]">
-                Bids / Asks Real-Time (api.hyperliquid.xyz)
+                {wsEnabled && wsConnected ? "WebSocket Real-Time" : "REST Snapshot"}
               </span>
             </div>
-
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* Bids */}
-              <OrderbookSideTable title="Bids (Buy Depth)" side="bid" levels={book?.bids ?? []} />
-              {/* Asks */}
-              <OrderbookSideTable title="Asks (Sell Depth)" side="ask" levels={book?.asks ?? []} />
+              <OrderbookSideTable title="Bids (Buy)" side="bid" levels={activeBids} />
+              <OrderbookSideTable title="Asks (Sell)" side="ask" levels={activeAsks} />
             </div>
           </div>
         </div>
 
-        {/* Right: Non-Custodial Position & Liquidation Simulator */}
-        <div className="trn-panel p-3.5 space-y-3 xl:col-span-3">
+        {/* Right: Risk & Liquidation Desk */}
+        <div className="trn-panel p-4 space-y-3 xl:col-span-3 h-fit">
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
               Risk &amp; Liquidation Desk
             </h2>
-            <p className="mt-0.5 text-[11px] text-[var(--trn-ink-dim)]">
-              Kalkulator posisi non-custodial berbasis mark price dan funding Hyperliquid live.
+            <p className="mt-0.5 text-[11px] text-[var(--trn-ink-muted)]">
+              Kalkulator posisi non-custodial berbasis mark price &amp; funding live.
             </p>
           </div>
 
@@ -272,10 +376,8 @@ function TrencesPerpetualsPage() {
             <button
               type="button"
               onClick={() => setSide("long")}
-              className={`h-8 rounded text-xs font-bold ${
-                side === "long"
-                  ? "bg-[var(--trn-up)] text-[#06110c]"
-                  : "trn-btn-subtle text-[var(--trn-ink-muted)]"
+              className={`h-8 rounded-full text-xs font-bold ${
+                side === "long" ? "bg-[var(--trn-up)] text-white" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
               }`}
             >
               LONG
@@ -283,10 +385,8 @@ function TrencesPerpetualsPage() {
             <button
               type="button"
               onClick={() => setSide("short")}
-              className={`h-8 rounded text-xs font-bold ${
-                side === "short"
-                  ? "bg-[var(--trn-down)] text-white"
-                  : "trn-btn-subtle text-[var(--trn-ink-muted)]"
+              className={`h-8 rounded-full text-xs font-bold ${
+                side === "short" ? "bg-[var(--trn-down)] text-white" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
               }`}
             >
               SHORT
@@ -295,7 +395,7 @@ function TrencesPerpetualsPage() {
 
           <div className="space-y-2.5 text-xs">
             <label className="block space-y-1">
-              <span className="text-[11px] text-[var(--trn-ink-muted)]">Margin Collateral (USD)</span>
+              <span className="text-[11px] text-[var(--trn-ink-muted)]">Collateral Margin (USD)</span>
               <input
                 type="number"
                 min={10}
@@ -319,13 +419,13 @@ function TrencesPerpetualsPage() {
                 max={maxLev}
                 value={effectiveLev}
                 onChange={(e) => setLeverage(Number(e.target.value))}
-                className="w-full accent-[#4f8cff]"
+                className="w-full"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
-                <span className="text-[11px] text-[var(--trn-up)]">Target Move TP (%)</span>
+                <span className="text-[11px] text-[var(--trn-up)]">TP Move (%)</span>
                 <input
                   type="number"
                   min={1}
@@ -336,7 +436,7 @@ function TrencesPerpetualsPage() {
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] text-[var(--trn-down)]">Stop Move SL (%)</span>
+                <span className="text-[11px] text-[var(--trn-down)]">SL Move (%)</span>
                 <input
                   type="number"
                   min={0.5}
@@ -363,7 +463,7 @@ function TrencesPerpetualsPage() {
               <span className="trn-mono font-bold text-[var(--trn-warn)]">{fmtPriceUsd(liqPrice)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--trn-ink-dim)]">Est. Funding / 1h</span>
+              <span className="text-[var(--trn-ink-dim)]">Funding / 1h</span>
               <span className="trn-mono text-[var(--trn-ink-muted)]">${hourlyFundingUsd.toFixed(3)}</span>
             </div>
             <div className="border-t border-[var(--trn-border)] pt-1.5 flex justify-between">
@@ -375,6 +475,156 @@ function TrencesPerpetualsPage() {
               <span className="trn-mono font-bold text-[var(--trn-down)]">-${estSlUsd.toFixed(2)}</span>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Funding Rate Arbitrage Scanner + HLP Vault + Watch-Only Clearinghouse + AI Macro Brief */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="trn-panel p-4 space-y-3 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+                Funding Rate Arbitrage Scanner &amp; HLP Vault Live
+              </h2>
+              <p className="text-[11px] text-[var(--trn-ink-muted)]">
+                Kontrak dengan funding rate tahunan tertinggi &amp; terendah dari 235 pasar Hyperliquid.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={aiBusy}
+              onClick={() => void handleRunFundingBrief()}
+              className="trn-btn-subtle inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold"
+            >
+              {aiBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              9Router AI Funding Brief
+            </button>
+          </div>
+
+          {aiSummary && (
+            <div className="trn-card p-3 text-xs whitespace-pre-wrap leading-relaxed text-[var(--trn-ink)]">
+              {aiSummary}
+            </div>
+          )}
+
+          {extras?.hlpVault && (
+            <div className="trn-card flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+              <span className="font-bold text-[var(--trn-ink)]">{extras.hlpVault.name}</span>
+              <div className="trn-mono flex flex-wrap gap-3 text-[11px]">
+                {extras.hlpVault.aprPct !== null && (
+                  <span className="font-bold text-[var(--trn-up)]">APR {extras.hlpVault.aprPct}%</span>
+                )}
+                {extras.hlpVault.tvlUsd && (
+                  <span className="text-[var(--trn-ink-muted)]">TVL {fmtCompactUsd(extras.hlpVault.tvlUsd)}</span>
+                )}
+                <span className="text-[var(--trn-ink-dim)]">{extras.hlpVault.followersCount} depositors</span>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+            <div className="rounded-xl border border-[var(--trn-border)] overflow-hidden">
+              <div className="trn-surface-bar border-b border-[var(--trn-border)] px-3 py-1.5 text-[10px] font-bold uppercase text-[var(--trn-up)]">
+                Top Positive Funding (Long Pays Short)
+              </div>
+              <div className="trn-mono divide-y divide-[var(--trn-border)]">
+                {(extras?.topPositiveFunding ?? []).slice(0, 6).map((f) => (
+                  <button
+                    key={f.coin}
+                    type="button"
+                    onClick={() => setSelectedCoin(f.coin)}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-[11px] hover:bg-[var(--trn-row-hover)]"
+                  >
+                    <span className="font-bold text-[var(--trn-ink)]">{f.coin}</span>
+                    <span className="text-[var(--trn-up)]">+{f.fundingAnnualizedPct.toFixed(1)}% APR</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[var(--trn-border)] overflow-hidden">
+              <div className="trn-surface-bar border-b border-[var(--trn-border)] px-3 py-1.5 text-[10px] font-bold uppercase text-[var(--trn-down)]">
+                Top Negative Funding (Short Pays Long)
+              </div>
+              <div className="trn-mono divide-y divide-[var(--trn-border)]">
+                {(extras?.topNegativeFunding ?? []).slice(0, 6).map((f) => (
+                  <button
+                    key={f.coin}
+                    type="button"
+                    onClick={() => setSelectedCoin(f.coin)}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-[11px] hover:bg-[var(--trn-row-hover)]"
+                  >
+                    <span className="font-bold text-[var(--trn-ink)]">{f.coin}</span>
+                    <span className="text-[var(--trn-down)]">{f.fundingAnnualizedPct.toFixed(1)}% APR</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Watch-Only Hyperliquid Clearinghouse Account Reader */}
+        <div className="trn-panel p-4 space-y-3 lg:col-span-5">
+          <div>
+            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+              Hyperliquid Account Clearinghouse (Watch-Only)
+            </h2>
+            <p className="text-[11px] text-[var(--trn-ink-muted)]">
+              Membaca ekuitas USDC &amp; posisi perp terbuka dari alamat 0x Hyperliquid secara real-time.
+            </p>
+          </div>
+          <input
+            type="text"
+            value={watchHlAddr}
+            onChange={(e) => setWatchHlAddr(e.target.value)}
+            placeholder={evmWallet.evmAddress ? `Auto: ${evmWallet.evmAddress}` : "Tempel alamat 0x akun Hyperliquid..."}
+            className="trn-input trn-mono h-8 w-full px-2.5 text-xs"
+          />
+
+          {!activeHlAddr ? (
+            <p className="text-xs text-[var(--trn-ink-dim)]">
+              Hubungkan MetaMask/Rabby di tab Bridge &amp; EVM atau masukkan alamat 0x untuk melihat clearinghouseState live.
+            </p>
+          ) : !hlAccount ? (
+            <p className="text-xs text-[var(--trn-ink-dim)]">Akun Hyperliquid belum aktif atau tidak memiliki margin tercatat.</p>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="trn-card p-2">
+                  <div className="text-[10px] text-[var(--trn-ink-dim)]">Equity</div>
+                  <div className="trn-mono font-bold text-[var(--trn-ink)]">{fmtCompactUsd(hlAccount.accountValueUsd)}</div>
+                </div>
+                <div className="trn-card p-2">
+                  <div className="text-[10px] text-[var(--trn-ink-dim)]">Margin Used</div>
+                  <div className="trn-mono font-bold text-[var(--trn-warn)]">{fmtCompactUsd(hlAccount.totalMarginUsedUsd)}</div>
+                </div>
+                <div className="trn-card p-2">
+                  <div className="text-[10px] text-[var(--trn-ink-dim)]">Withdrawable</div>
+                  <div className="trn-mono font-bold text-[var(--trn-up)]">{fmtCompactUsd(hlAccount.withdrawableUsd)}</div>
+                </div>
+              </div>
+
+              {hlAccount.positions.length === 0 ? (
+                <div className="trn-card p-3 text-xs text-[var(--trn-ink-dim)]">Tidak ada posisi perpetual terbuka pada alamat ini.</div>
+              ) : (
+                <div className="divide-y divide-[var(--trn-border)] rounded-xl border border-[var(--trn-border)] text-xs">
+                  {hlAccount.positions.map((pos) => (
+                    <div key={pos.coin} className="trn-mono flex items-center justify-between px-3 py-2">
+                      <div>
+                        <span className="font-bold text-[var(--trn-ink)]">{pos.coin}</span>{" "}
+                        <span className={pos.size > 0 ? "text-[var(--trn-up)]" : "text-[var(--trn-down)]"}>
+                          {pos.size > 0 ? "LONG" : "SHORT"} {Math.abs(pos.size)} ({pos.leverage}x)
+                        </span>
+                      </div>
+                      <span className={pos.unrealizedPnlUsd >= 0 ? "font-bold text-[var(--trn-up)]" : "font-bold text-[var(--trn-down)]"}>
+                        {pos.unrealizedPnlUsd >= 0 ? "+" : ""}${pos.unrealizedPnlUsd.toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </section>
     </div>
@@ -392,26 +642,26 @@ function OrderbookSideTable({
 }) {
   const maxSz = Math.max(...levels.map((l) => l.sz), 1);
   return (
-    <div className="overflow-hidden rounded border border-[var(--trn-border)]">
-      <div className="bg-[#0b0e14] border-b border-[var(--trn-border)] px-2.5 py-1.5 text-[10px] font-semibold uppercase text-[var(--trn-ink-dim)]">
+    <div className="overflow-hidden rounded-xl border border-[var(--trn-border)]">
+      <div className="trn-surface-bar border-b border-[var(--trn-border)] px-3 py-1.5 text-[10px] font-bold uppercase text-[var(--trn-ink-dim)]">
         {title}
       </div>
       <div className="trn-mono divide-y divide-[var(--trn-border)] text-[11px]">
         {levels.length === 0 ? (
-          <div className="px-2.5 py-6 text-center text-[var(--trn-ink-dim)]">Tidak ada level orderbook.</div>
+          <div className="px-3 py-6 text-center text-[var(--trn-ink-dim)]">Tidak ada level orderbook.</div>
         ) : (
           levels.slice(0, 10).map((lvl, idx) => {
             const pct = Math.min(100, Math.max(4, (lvl.sz / maxSz) * 100));
             return (
-              <div key={`${side}-${idx}`} className="relative flex items-center justify-between px-2.5 py-1">
+              <div key={`${side}-${idx}`} className="relative flex items-center justify-between px-3 py-1">
                 <div
                   className="pointer-events-none absolute inset-y-0 right-0 opacity-15"
                   style={{
                     width: `${pct}%`,
-                    backgroundColor: side === "bid" ? "#00d395" : "#f6465d",
+                    backgroundColor: side === "bid" ? "var(--trn-up)" : "var(--trn-down)",
                   }}
                 />
-                <span className={side === "bid" ? "text-[var(--trn-up)]" : "text-[var(--trn-down)]"}>
+                <span className={side === "bid" ? "font-semibold text-[var(--trn-up)]" : "font-semibold text-[var(--trn-down)]"}>
                   {fmtPriceUsd(lvl.px)}
                 </span>
                 <span className="text-[var(--trn-ink)]">{lvl.sz.toFixed(3)}</span>
@@ -421,48 +671,5 @@ function OrderbookSideTable({
         )}
       </div>
     </div>
-  );
-}
-
-function PerpCandlesSvg({
-  candles,
-}: {
-  candles: Array<{ ts: number; open: number; high: number; low: number; close: number }>;
-}) {
-  if (candles.length < 2) {
-    return (
-      <div className="flex h-48 items-center justify-center text-xs text-[var(--trn-ink-dim)]">
-        Data candlestick belum tersedia untuk kontrak ini.
-      </div>
-    );
-  }
-  const minP = Math.min(...candles.map((c) => c.low));
-  const maxP = Math.max(...candles.map((c) => c.high));
-  const span = Math.max(maxP - minP, maxP * 0.0001 || 1e-6);
-  const w = 680;
-  const h = 190;
-  const stepX = w / candles.length;
-  const yOf = (p: number) => h - 12 - ((p - minP) / span) * (h - 24);
-
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Grafik candlestick 15 menit Hyperliquid" className="h-48 w-full">
-      <line x1={0} y1={h * 0.25} x2={w} y2={h * 0.25} stroke="#1c2230" strokeDasharray="3 3" />
-      <line x1={0} y1={h * 0.5} x2={w} y2={h * 0.5} stroke="#1c2230" strokeDasharray="3 3" />
-      <line x1={0} y1={h * 0.75} x2={w} y2={h * 0.75} stroke="#1c2230" strokeDasharray="3 3" />
-      {candles.map((c, i) => {
-        const up = c.close >= c.open;
-        const color = up ? "#00d395" : "#f6465d";
-        const cx = i * stepX + stepX * 0.5;
-        const bodyTop = Math.min(yOf(c.open), yOf(c.close));
-        const bodyH = Math.max(2, Math.abs(yOf(c.close) - yOf(c.open)));
-        const bodyW = Math.max(3, stepX * 0.58);
-        return (
-          <g key={`${c.ts}-${i}`}>
-            <line x1={cx} y1={yOf(c.high)} x2={cx} y2={yOf(c.low)} stroke={color} strokeWidth={1.2} />
-            <rect x={cx - bodyW / 2} y={bodyTop} width={bodyW} height={bodyH} fill={color} rx={1} />
-          </g>
-        );
-      })}
-    </svg>
   );
 }

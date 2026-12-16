@@ -55,12 +55,20 @@ export type TrencesLoadedData = {
   };
 };
 
+export type TerasWeb3ThemePreference = "light" | "dark" | "system";
+
 export type TrencesContextValue = {
   data: TrencesLoadedData;
   chain: SupportedWeb3Chain;
   setChain: (chain: SupportedWeb3Chain) => void;
   quickBuySol: number;
   setQuickBuySol: (sol: number) => void;
+  stealthMode: boolean;
+  toggleStealthMode: () => void;
+  themePreference: TerasWeb3ThemePreference;
+  resolvedTheme: "light" | "dark";
+  setThemePreference: (pref: TerasWeb3ThemePreference) => void;
+  toggleTheme: () => void;
   inspectTarget: { chain: SupportedWeb3Chain; tokenAddress: string } | null;
   openTokenInspector: (chain: SupportedWeb3Chain, tokenAddress: string) => void;
   closeTokenInspector: () => void;
@@ -123,4 +131,8 @@ export function estimateSolSizeIdr(solAmount: number, liveSolUsd: number, usdToI
 export function shortAddr(addr: string, head = 5, tail = 4): string {
   if (!addr || addr.length <= head + tail + 2) return addr;
   return `${addr.slice(0, head)}...${addr.slice(-tail)}`;
+}
+
+export function maskValue(value: string, stealthMode: boolean): string {
+  return stealthMode ? "••••••" : value;
 }

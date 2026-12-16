@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Search } from "lucide-react";
+import { Copy, Loader2, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { fmtCompactUsd, shortAddr, useTrences } from "@/components/trences/trences-context";
@@ -12,7 +13,11 @@ import {
   type SniperModuleId,
   type SniperProfileConfig,
 } from "@/lib/trences-sniper-100";
-import { runTrencesAutoSniperScan, saveTrencesSniperProfile } from "@/lib/trences.functions";
+import {
+  getTrencesJitoEngineFn,
+  runTrencesAutoSniperScan,
+  saveTrencesSniperProfile,
+} from "@/lib/trences.functions";
 
 export const Route = createFileRoute("/as/trences/sniper")({
   component: TrencesSniper100Page,
@@ -22,6 +27,18 @@ function TrencesSniper100Page() {
   const { data, chain, openTokenInspector, refresh } = useTrences();
   const saveFn = useServerFn(saveTrencesSniperProfile);
   const scanFn = useServerFn(runTrencesAutoSniperScan);
+  const jitoFn = useServerFn(getTrencesJitoEngineFn);
+
+  const {
+    data: jitoRes,
+    isFetching: jitoFetching,
+    refetch: refetchJito,
+  } = useQuery({
+    queryKey: ["trences-jito-engine"],
+    queryFn: () => jitoFn(),
+    staleTime: 45_000,
+    refetchInterval: 60_000,
+  });
 
   const [draft, setDraft] = useState<SniperProfileConfig>(() => ({
     ...data.activeProfile,
@@ -182,7 +199,7 @@ function TrencesSniper100Page() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm font-bold text-[var(--trn-ink)]">
+              <h1 className="trn-display text-sm font-bold text-[var(--trn-ink)]">
                 Auto-Sniper 100-Rule Anti-Rug Engine (SN001-SN100)
               </h1>
               <span className="trn-tag trn-tag-up trn-mono">{enabledCount}/100 AKTIF</span>
@@ -231,9 +248,9 @@ function TrencesSniper100Page() {
                 key={key}
                 type="button"
                 onClick={() => applyPreset(key)}
-                className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
                   draft.preset_key === key
-                    ? "bg-[var(--trn-accent-soft)] text-[#8ab4ff] border border-[var(--trn-accent)]/35"
+                    ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "trn-btn-subtle text-[var(--trn-ink-muted)]"
                 }`}
               >
@@ -407,7 +424,7 @@ function TrencesSniper100Page() {
                 type="checkbox"
                 checked={draft.anti_mev_enabled}
                 onChange={(e) => setDraft((p) => ({ ...p, anti_mev_enabled: e.target.checked }))}
-                className="accent-[#4f8cff]"
+                className="accent-[var(--trn-accent)]"
               />
               Jito Anti-MEV
             </label>
@@ -416,7 +433,7 @@ function TrencesSniper100Page() {
                 type="checkbox"
                 checked={draft.dev_dump_exit_enabled}
                 onChange={(e) => setDraft((p) => ({ ...p, dev_dump_exit_enabled: e.target.checked }))}
-                className="accent-[#00d395]"
+                className="accent-[var(--trn-up)]"
               />
               Dev-Dump Exit
             </label>
@@ -424,15 +441,69 @@ function TrencesSniper100Page() {
         </div>
       </section>
 
+      {/* Live Jito Block Engine Regional RTT & Tip Accounts (W3-084 / W3-087) */}
+      <section className="trn-panel p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="trn-display text-xs font-bold text-[var(--trn-ink)]">
+              Jito Block Engine Regional RTT &amp; Tip Accounts
+            </h2>
+            <span className="trn-tag trn-mono">MAINNET MEV SHIELD LIVE</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refetchJito()}
+            className="trn-btn-subtle inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold"
+          >
+            <RefreshCw className={`h-3 w-3 ${jitoFetching ? "animate-spin text-[var(--trn-accent)]" : ""}`} />
+            Ukur Ulang RTT
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 text-xs">
+          {(jitoRes && jitoRes.ok ? jitoRes.status.regions : []).map((reg, idx) => (
+            <div key={reg.host} className="trn-card px-2.5 py-2">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-[var(--trn-ink)]">{reg.name}</span>
+                <span className={`trn-tag trn-mono ${reg.ok ? (idx === 0 ? "trn-tag-up" : "trn-tag-accent") : "trn-tag-down"}`}>
+                  {reg.ok && reg.latencyMs !== null ? `${reg.latencyMs} ms` : "OFFLINE"}
+                </span>
+              </div>
+              <div className="trn-mono mt-1 truncate text-[10px] text-[var(--trn-ink-dim)]">{reg.host}</div>
+            </div>
+          ))}
+        </div>
+
+        {jitoRes && jitoRes.ok && jitoRes.status.tipAccounts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--trn-border)] pt-2 text-[10px]">
+            <span className="text-[var(--trn-ink-dim)] font-semibold">Tip Accounts ({jitoRes.status.tipAccounts.length}):</span>
+            {jitoRes.status.tipAccounts.slice(0, 4).map((acc) => (
+              <button
+                key={acc}
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(acc);
+                  toast.success("Alamat Jito Tip Account disalin.");
+                }}
+                className="trn-btn-subtle trn-mono inline-flex items-center gap-1 px-2 py-0.5 text-[10px]"
+              >
+                {shortAddr(acc, 5, 4)}
+                <Copy className="h-2.5 w-2.5" />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Dense Flat Table for All 100 Sniper Rules (Replaces Card Bloat) */}
       <section className="trn-panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--trn-border)] bg-[#0b0e14] px-3 py-2.5">
+        <div className="trn-surface-bar flex flex-wrap items-center justify-between gap-2 border-b border-[var(--trn-border)] px-3 py-2.5">
           <div className="trn-scroll-x flex items-center gap-1">
             <button
               type="button"
               onClick={() => setSelectedModule("ALL")}
-              className={`trn-mono rounded px-2 py-1 text-[11px] font-bold ${
-                selectedModule === "ALL" ? "bg-[var(--trn-accent-soft)] text-[#8ab4ff]" : "text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
+              className={`trn-mono rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                selectedModule === "ALL" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
               }`}
             >
               ALL (100)
@@ -442,9 +513,9 @@ function TrencesSniper100Page() {
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedModule(m.id)}
-                className={`trn-mono shrink-0 rounded px-2 py-1 text-[11px] font-semibold ${
+                className={`trn-mono shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                   selectedModule === m.id
-                    ? "bg-[var(--trn-accent-soft)] text-[#8ab4ff]"
+                    ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "text-[var(--trn-ink-dim)] hover:text-[var(--trn-ink)]"
                 }`}
               >
@@ -468,7 +539,7 @@ function TrencesSniper100Page() {
 
         <div tabIndex={0} role="region" aria-label="Tabel konfigurasi 100 fitur Auto-Sniper" className="trn-scroll-x max-h-[520px] overflow-y-auto">
           <table className="w-full min-w-[780px] text-left text-xs">
-            <thead className="sticky top-0 bg-[#0b0e14] border-b border-[var(--trn-border)] text-[10px] uppercase text-[var(--trn-ink-dim)]">
+            <thead className="trn-surface-bar sticky top-0 border-b border-[var(--trn-border)] text-[10px] uppercase text-[var(--trn-ink-dim)]">
               <tr>
                 <th className="px-3 py-2 w-20">ID</th>
                 <th className="px-3 py-2">Aturan &amp; Deskripsi</th>
@@ -538,11 +609,11 @@ function TrencesSniper100Page() {
                         aria-label={`Toggle ${rule.id}`}
                         onClick={() => toggleRule(rule.id)}
                         className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${
-                          enabled ? "bg-[var(--trn-up)]" : "bg-[#293245]"
+                          enabled ? "bg-[var(--trn-up)]" : "bg-[var(--trn-border-strong)]"
                         }`}
                       >
                         <span
-                          className={`h-4 w-4 rounded-full bg-[#090b10] transition-transform ${
+                          className={`h-4 w-4 rounded-full bg-[var(--trn-panel)] transition-transform ${
                             enabled ? "translate-x-4" : "translate-x-0"
                           }`}
                         />
@@ -558,8 +629,8 @@ function TrencesSniper100Page() {
 
       {/* Immutable Execution Log (SN100) */}
       <section className="trn-panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[var(--trn-border)] bg-[#0b0e14] px-3 py-2">
-          <h2 className="text-xs font-bold text-[var(--trn-ink)]">
+        <div className="trn-surface-bar flex items-center justify-between border-b border-[var(--trn-border)] px-3 py-2">
+          <h2 className="trn-display text-xs font-bold text-[var(--trn-ink)]">
             Log Keputusan Auto-Sniper 100-Rule (SN100 Immutable Audit)
           </h2>
           <span className="trn-mono text-[11px] text-[var(--trn-ink-dim)]">
@@ -569,7 +640,7 @@ function TrencesSniper100Page() {
 
         <div tabIndex={0} role="region" aria-label="Tabel log eksekusi Auto-Sniper" className="trn-scroll-x">
           <table className="w-full min-w-[780px] text-left text-xs">
-            <thead className="bg-[#0b0e14] border-b border-[var(--trn-border)] text-[10px] uppercase text-[var(--trn-ink-dim)]">
+            <thead className="trn-surface-bar border-b border-[var(--trn-border)] text-[10px] uppercase text-[var(--trn-ink-dim)]">
               <tr>
                 <th className="px-3 py-2">Token</th>
                 <th className="px-3 py-2">Keputusan</th>

@@ -28,11 +28,21 @@ export const ALLOWED_WEB3_HOSTS = new Set([
   "quote-api.jup.ag",
   "api.hyperliquid.xyz",
   "bundles.jito.wtf",
+  "mainnet.block-engine.jito.wtf",
+  "tokyo.mainnet.block-engine.jito.wtf",
+  "amsterdam.mainnet.block-engine.jito.wtf",
+  "ny.mainnet.block-engine.jito.wtf",
   "yields.llama.fi",
+  "pumpportal.fun",
+  "dln.debridge.finance",
+  "api.openchain.xyz",
   "api.mainnet-beta.solana.com",
+  "solana-rpc.publicnode.com",
   "mainnet.helius-rpc.com",
   "mainnet.base.org",
   "bsc-dataseed.binance.org",
+  "bsc-rpc.publicnode.com",
+  "ethereum-rpc.publicnode.com",
 ]);
 
 const SOLANA_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,48}$/;

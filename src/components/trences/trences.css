@@ -1,65 +1,114 @@
 /* ============================================================================
- * TRENCES v2: Dense Matte Obsidian Trading Terminal (Axiom.trade Architecture)
+ * TERAS WEB3 (TRENCES) - Teras Social Media Monochrome Design System
  * Scoped strictly under `.trn-root` for `trences-system.ebrystore.my.id`
- * Palette discipline: Neutral obsidian surfaces + 1 active accent (#4f8cff)
- * Semantic colors reserved strictly for market direction and risk status.
+ * Matches Ebrystore Teras Social Media 1:1:
+ * - Light (default): #FFFFFF cards on #F6F8FB canvas, #111418 solid obsidian pills,
+ *   editorial Ink-Teal (#0E7C71) single brand/positive accent, #DC2626 negative.
+ * - Dark: #121214 cards on #0A0A0A canvas, #F5F5F7 solid white pills, #2DD4BF accent.
  * ============================================================================ */
 
 .trn-root {
-  --trn-bg: #090b10;
-  --trn-panel: #0e1118;
-  --trn-elevated: #121722;
-  --trn-row-hover: #171d2b;
-  --trn-border: #1c2230;
-  --trn-border-strong: #293245;
-  --trn-ink: #e8edf5;
-  --trn-ink-muted: #9aa5b8;
-  --trn-ink-dim: #667286;
-  --trn-accent: #4f8cff;
-  --trn-accent-soft: color-mix(in oklab, #4f8cff 14%, transparent);
-  --trn-up: #00d395;
-  --trn-up-soft: color-mix(in oklab, #00d395 12%, transparent);
-  --trn-down: #f6465d;
-  --trn-down-soft: color-mix(in oklab, #f6465d 13%, transparent);
-  --trn-warn: #eab308;
-  --trn-warn-soft: color-mix(in oklab, #eab308 13%, transparent);
+  color-scheme: light;
+  --trn-bg: #f6f8fb;
+  --trn-topbar: #ffffff;
+  --trn-panel: #ffffff;
+  --trn-surface: #f2f5f9;
+  --trn-elevated: #f8fafc;
+  --trn-row-hover: #f3f6fa;
+  --trn-border: #eaeef3;
+  --trn-border-strong: #d6dde6;
+  --trn-ink: #111418;
+  --trn-ink-muted: #525d6d;
+  --trn-ink-dim: #6b7280;
+  --trn-pill-bg: #111418;
+  --trn-pill-fg: #ffffff;
+  --trn-accent: #0e7c71;
+  --trn-accent-soft: #e8f6f4;
+  --trn-accent-ink: #0b6158;
+  --trn-up: #0e7c71;
+  --trn-up-soft: #e8f6f4;
+  --trn-down: #dc2626;
+  --trn-down-soft: #fdecec;
+  --trn-warn: #b45309;
+  --trn-warn-soft: #fef3c7;
   --trn-scroll-thumb: #64748b;
-  --trn-scroll-track: #0e1118;
+  --trn-scroll-track: #f2f5f9;
+  --trn-shadow-card: 0 1px 2px rgba(17, 20, 24, 0.04);
 
   background-color: var(--trn-bg);
   color: var(--trn-ink);
   min-height: 100dvh;
-  font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, -apple-system, sans-serif);
+  font-family: var(--font-sans, "Manrope Variable", "Manrope", system-ui, -apple-system, sans-serif);
+  accent-color: var(--trn-accent);
+}
+
+.trn-root[data-trn-theme="dark"] {
+  color-scheme: dark;
+  --trn-bg: #0a0a0a;
+  --trn-topbar: #101114;
+  --trn-panel: #121317;
+  --trn-surface: #181a20;
+  --trn-elevated: #17191f;
+  --trn-row-hover: #1e2129;
+  --trn-border: #232731;
+  --trn-border-strong: #323846;
+  --trn-ink: #f3f5f7;
+  --trn-ink-muted: #a1a9b8;
+  --trn-ink-dim: #798396;
+  --trn-pill-bg: #f5f5f7;
+  --trn-pill-fg: #0a0a0a;
+  --trn-accent: #2dd4bf;
+  --trn-accent-soft: rgba(45, 212, 191, 0.14);
+  --trn-accent-ink: #5eead4;
+  --trn-up: #10b981;
+  --trn-up-soft: rgba(16, 185, 129, 0.14);
+  --trn-down: #f87171;
+  --trn-down-soft: rgba(248, 113, 113, 0.14);
+  --trn-warn: #fbbf24;
+  --trn-warn-soft: rgba(251, 191, 36, 0.14);
+  --trn-scroll-thumb: #64748b;
+  --trn-scroll-track: #121317;
+  --trn-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.trn-display {
+  font-family: var(--font-display, "Sora Variable", "Sora", system-ui, sans-serif);
 }
 
 .trn-mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono, "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace);
   font-variant-numeric: tabular-nums;
 }
 
 .trn-topbar {
-  background-color: #0b0e14;
+  background-color: var(--trn-topbar);
   border-bottom: 1px solid var(--trn-border);
 }
 
 .trn-statusbar {
-  background-color: #0b0e14;
+  background-color: var(--trn-topbar);
   border-top: 1px solid var(--trn-border);
 }
 
 .trn-panel {
   background-color: var(--trn-panel);
   border: 1px solid var(--trn-border);
-  border-radius: 6px;
+  border-radius: 14px;
+  box-shadow: var(--trn-shadow-card);
 }
 
 .trn-column {
   background-color: var(--trn-panel);
   border: 1px solid var(--trn-border);
-  border-radius: 6px;
+  border-radius: 14px;
+  box-shadow: var(--trn-shadow-card);
   display: flex;
   flex-direction: column;
   min-height: 540px;
+}
+
+.trn-surface-bar {
+  background-color: var(--trn-surface);
 }
 
 .trn-row {
@@ -74,7 +123,7 @@
 .trn-card {
   background-color: var(--trn-elevated);
   border: 1px solid var(--trn-border);
-  border-radius: 5px;
+  border-radius: 10px;
   transition: border-color 110ms ease, background-color 110ms ease;
 }
 
@@ -83,54 +132,68 @@
   border-color: var(--trn-border-strong);
 }
 
-/* Single-row nav & ARIA tablist bottom-border indicator (survives forced-colors mode) */
-.trn-nav-link,
+/* Teras Social Media Obsidian Pill Navigation */
+.trn-nav-link {
+  position: relative;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  color: var(--trn-ink-muted);
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.trn-nav-link:hover {
+  color: var(--trn-ink);
+  background-color: var(--trn-surface);
+}
+
+.trn-nav-link[data-active="true"] {
+  background-color: var(--trn-pill-bg);
+  color: var(--trn-pill-fg);
+}
+
+/* WAI-ARIA in-page tablist with bottom border-block-end indicator (survives forced-colors) */
 .trn-tab-btn {
   position: relative;
   white-space: nowrap;
   flex-shrink: 0;
   color: var(--trn-ink-muted);
-  transition: color 110ms ease, background-color 110ms ease;
+  transition: color 110ms ease;
 }
 
-.trn-nav-link:hover,
-.trn-tab-btn:hover {
-  color: var(--trn-ink);
-}
-
-.trn-nav-link[data-active="true"],
+.trn-tab-btn:hover,
 .trn-tab-btn[aria-selected="true"] {
   color: var(--trn-ink);
 }
 
-.trn-nav-link[data-active="true"]::after,
 .trn-tab-btn[aria-selected="true"]::after {
   content: "";
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
-  border-block-end: 2px solid var(--trn-accent);
+  border-block-end: 2px solid var(--trn-ink);
 }
 
 .trn-nav-link:focus-visible,
 .trn-tab-btn:focus-visible,
-.trn-scroll:focus-visible {
+.trn-scroll:focus-visible,
+.trn-scroll-x:focus-visible {
   outline: 2px solid var(--trn-accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
-/* Compact flat status tags (zero glow, restrained surface) */
+/* Restrained Teras Status Tags */
 .trn-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 4px;
-  padding: 1px 6px;
+  border-radius: 9999px;
+  padding: 2px 8px;
   font-size: 10px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-weight: 700;
+  line-height: 1.45;
   border: 1px solid var(--trn-border);
-  background-color: var(--trn-elevated);
+  background-color: var(--trn-surface);
   color: var(--trn-ink-muted);
 }
 
@@ -142,7 +205,7 @@
 
 .trn-tag-down {
   background-color: var(--trn-down-soft);
-  border-color: color-mix(in oklab, var(--trn-down) 30%, transparent);
+  border-color: color-mix(in oklab, var(--trn-down) 28%, transparent);
   color: var(--trn-down);
 }
 
@@ -154,41 +217,41 @@
 
 .trn-tag-accent {
   background-color: var(--trn-accent-soft);
-  border-color: color-mix(in oklab, var(--trn-accent) 32%, transparent);
-  color: #8ab4ff;
+  border-color: color-mix(in oklab, var(--trn-accent) 28%, transparent);
+  color: var(--trn-accent-ink);
 }
 
+/* Teras Primary Solid Obsidian CTA Pill */
 .trn-btn-primary {
-  background-color: var(--trn-accent);
-  color: #060911;
+  background-color: var(--trn-pill-bg);
+  color: var(--trn-pill-fg);
   font-weight: 700;
-  border-radius: 5px;
-  transition: filter 110ms ease;
+  border-radius: 9999px;
+  transition: opacity 110ms ease;
 }
 
 .trn-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  opacity: 0.88;
 }
 
 .trn-btn-buy {
-  background-color: var(--trn-up-soft);
-  color: var(--trn-up);
-  border: 1px solid color-mix(in oklab, var(--trn-up) 35%, transparent);
-  border-radius: 4px;
+  background-color: var(--trn-up);
+  color: #ffffff;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   font-weight: 700;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: opacity 110ms ease;
 }
 
 .trn-btn-buy:hover:not(:disabled) {
-  background-color: var(--trn-up);
-  color: #06110c;
+  opacity: 0.9;
 }
 
 .trn-btn-subtle {
-  background-color: var(--trn-elevated);
+  background-color: var(--trn-surface);
   color: var(--trn-ink);
   border: 1px solid var(--trn-border);
-  border-radius: 5px;
+  border-radius: 9999px;
   transition: background-color 110ms ease, border-color 110ms ease;
 }
 
@@ -198,18 +261,18 @@
 }
 
 .trn-input {
-  background-color: #090c12;
+  background-color: var(--trn-panel);
   color: var(--trn-ink);
   border: 1px solid var(--trn-border-strong);
-  border-radius: 5px;
+  border-radius: 10px;
 }
 
 .trn-input:focus {
   outline: none;
-  border-color: var(--trn-accent);
+  border-color: var(--trn-ink);
 }
 
-/* Standard thin high-contrast scrollbars (>=3:1 thumb-to-track contrast) */
+/* Standard thin high-contrast scrollbars (never animate scrollbar-color) */
 .trn-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--trn-scroll-thumb) var(--trn-scroll-track);
@@ -241,7 +304,7 @@
   .trn-scroll::-webkit-scrollbar-thumb,
   .trn-scroll-x::-webkit-scrollbar-thumb {
     background: var(--trn-scroll-thumb);
-    border-radius: 3px;
+    border-radius: 9999px;
   }
 }
 
@@ -261,12 +324,12 @@
   .trn-panel,
   .trn-column,
   .trn-card,
+  .trn-nav-link[data-active="true"],
   .trn-btn-buy,
   .trn-btn-subtle {
     border: 1px solid CanvasText;
   }
 
-  .trn-nav-link[data-active="true"]::after,
   .trn-tab-btn[aria-selected="true"]::after {
     border-block-end-color: Highlight;
   }

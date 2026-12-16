@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Loader2, RefreshCw, Search } from "lucide-react";
+import { Copy, Download, Loader2, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -119,13 +119,45 @@ function TrencesDiscoverPage() {
     }
   };
 
+  const handleExportCsv = () => {
+    if (rows.length === 0) {
+      toast.info("Belum ada data pool untuk diekspor.");
+      return;
+    }
+    const header = "symbol,chain,dex,token_address,price_usd,mcap_usd,liquidity_usd,vol_1h_usd,vol_24h_usd,change_1h_pct,buys_1h,sells_1h";
+    const lines = rows.map((r) =>
+      [
+        JSON.stringify(r.symbol),
+        r.chain,
+        r.dexId,
+        r.tokenAddress,
+        r.priceUsd,
+        r.marketCapUsd,
+        r.liquidityUsd,
+        r.volume1hUsd,
+        r.volume24hUsd,
+        r.change1hPct,
+        r.buys1h,
+        r.sells1h,
+      ].join(","),
+    );
+    const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `teras-web3-discover-${chain}-${mode}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`${rows.length} pool diekspor ke CSV.`);
+  };
+
   return (
     <div className="space-y-3">
       {/* Control Strip */}
       <section className="trn-panel p-3">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h1 className="mr-2 text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h1 className="trn-display mr-2 text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
               Discover Screener
             </h1>
             {(
@@ -139,9 +171,9 @@ function TrencesDiscoverPage() {
                 key={k}
                 type="button"
                 onClick={() => setMode(k)}
-                className={`rounded px-2.5 py-1 text-xs font-semibold ${
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${
                   mode === k
-                    ? "bg-[var(--trn-accent-soft)] text-[#8ab4ff] border border-[var(--trn-accent)]/35"
+                    ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "trn-btn-subtle text-[var(--trn-ink-muted)]"
                 }`}
               >
@@ -173,6 +205,15 @@ function TrencesDiscoverPage() {
 
             <button
               type="button"
+              onClick={handleExportCsv}
+              className="trn-btn-subtle inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold"
+            >
+              <Download className="h-3.5 w-3.5" />
+              CSV
+            </button>
+
+            <button
+              type="button"
               onClick={() => void refetch()}
               aria-label="Segarkan tabel Discover"
               className="trn-btn-subtle grid h-8 w-8 place-items-center text-[var(--trn-ink-muted)]"
@@ -192,7 +233,7 @@ function TrencesDiscoverPage() {
           className="trn-scroll-x"
         >
           <table className="w-full min-w-[1040px] text-left text-xs">
-            <thead className="bg-[#0b0e14] border-b border-[var(--trn-border)] text-[10px] uppercase tracking-wider text-[var(--trn-ink-dim)]">
+            <thead className="trn-surface-bar border-b border-[var(--trn-border)] text-[10px] uppercase tracking-wider text-[var(--trn-ink-dim)]">
               <tr>
                 <th className="px-3 py-2">Pair / Token</th>
                 <th className="px-3 py-2 text-right">Price</th>

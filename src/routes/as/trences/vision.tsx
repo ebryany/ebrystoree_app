@@ -80,7 +80,7 @@ function TrencesVisionPage() {
       <section className="trn-panel p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h1 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
               Vision On-Chain Intel
             </h1>
             <span className="trn-tag trn-mono">RUGCHECK v1 LIVE FEED (SOLANA)</span>
@@ -157,9 +157,9 @@ function VisionColumn({
 }) {
   return (
     <div className="trn-panel overflow-hidden flex flex-col max-h-[640px]">
-      <div className="flex items-center justify-between border-b border-[var(--trn-border)] bg-[#0b0e14] px-3 py-2.5">
+      <div className="trn-surface-bar flex items-center justify-between border-b border-[var(--trn-border)] px-3 py-2.5">
         <div>
-          <h2 className="text-xs font-bold text-[var(--trn-ink)]">{title}</h2>
+          <h2 className="trn-display text-xs font-bold text-[var(--trn-ink)]">{title}</h2>
           <p className="text-[10px] text-[var(--trn-ink-dim)]">{subtitle}</p>
         </div>
         <span className="trn-mono text-[11px] text-[var(--trn-ink-muted)]">{tokens.length}</span>

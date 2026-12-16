@@ -1674,7 +1674,7 @@ export function evaluateTokenAgainst100SniperRules(input: {
         record(
           spec,
           telemetry.devHoldingPct === 0 ? "pass" : "armed",
-          telemetry.devHoldingPct === 0 ? "Dev Sold All (0% pegangan dev — bonus +4)." : `Dev masih pegang ${telemetry.devHoldingPct.toFixed(1)}%.`,
+          telemetry.devHoldingPct === 0 ? "Dev Sold All (0% pegangan dev, bonus +4)." : `Dev masih pegang ${telemetry.devHoldingPct.toFixed(1)}%.`,
           telemetry.devHoldingPct === 0 ? 4 : 0,
         );
         break;
@@ -2044,14 +2044,14 @@ export function evaluateTokenAgainst100SniperRules(input: {
   } else if (profile.execution_mode === "guided_non_custodial") {
     if (input.realSwapLocked) {
       decision = "LOCKED_RISK_CAP";
-      summary = input.riskLockReason || "Risk-Cap Finance OS aktif — swap non-custodial ditahan.";
+      summary = input.riskLockReason || "Risk-Cap Finance OS aktif; swap non-custodial ditahan.";
     } else {
       decision = "QUEUED_NON_CUSTODIAL";
-      summary = `LULUS 100-RULE ANTI-RUG (Skor ${sniperScore}/100) — masuk antrean Non-Custodial Jupiter siap tanda tangan wallet.`;
+      summary = `LULUS 100-RULE ANTI-RUG (Skor ${sniperScore}/100): masuk antrean Non-Custodial Jupiter siap tanda tangan wallet.`;
     }
   } else {
     decision = "SNIPED_PAPER";
-    summary = `LULUS 100-RULE ANTI-RUG (Skor ${sniperScore}/100) — otomatis membuka posisi Shadow Paper ${profile.buy_amount_sol} SOL.`;
+    summary = `LULUS 100-RULE ANTI-RUG (Skor ${sniperScore}/100): otomatis membuka posisi Shadow Paper ${profile.buy_amount_sol} SOL.`;
   }
 
   const entry = Math.max(0, token.priceUsd);

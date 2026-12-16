@@ -344,9 +344,9 @@ function PulseColumn({
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
     >
-      <div className="flex items-center justify-between border-b border-[var(--trn-border)] bg-[#0b0e14] px-3 py-2">
+      <div className="trn-surface-bar flex items-center justify-between border-b border-[var(--trn-border)] px-3 py-2">
         <div>
-          <h2 className="text-xs font-bold text-[var(--trn-ink)]">{title}</h2>
+          <h2 className="trn-display text-xs font-bold text-[var(--trn-ink)]">{title}</h2>
           <p className="text-[10px] text-[var(--trn-ink-dim)]">{subtitle}</p>
         </div>
         <div className="trn-mono flex items-center gap-2 text-[10px]">

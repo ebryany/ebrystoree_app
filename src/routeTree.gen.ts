@@ -117,6 +117,8 @@ import { Route as AsScaleSimulatorRouteImport } from './routes/as/scale/simulato
 import { Route as AsScaleTarifRouteImport } from './routes/as/scale/tarif'
 import { Route as AsSeeSecurityservRouteRouteImport } from './routes/as/see/securityserv/route'
 import { Route as AsTrencesIndexRouteImport } from './routes/as/trences/index'
+import { Route as AsTrencesArchitectureRouteImport } from './routes/as/trences/architecture'
+import { Route as AsTrencesBridgeRouteImport } from './routes/as/trences/bridge'
 import { Route as AsTrencesDiscoverRouteImport } from './routes/as/trences/discover'
 import { Route as AsTrencesPerpetualsRouteImport } from './routes/as/trences/perpetuals'
 import { Route as AsTrencesPortfolioRouteImport } from './routes/as/trences/portfolio'
@@ -818,6 +820,16 @@ const AsSeeSecurityservRouteRoute = AsSeeSecurityservRouteRouteImport.update({
 const AsTrencesIndexRoute = AsTrencesIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesArchitectureRoute = AsTrencesArchitectureRouteImport.update({
+  id: '/architecture',
+  path: '/architecture',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesBridgeRoute = AsTrencesBridgeRouteImport.update({
+  id: '/bridge',
+  path: '/bridge',
   getParentRoute: () => AsTrencesRouteRoute,
 } as any)
 const AsTrencesDiscoverRoute = AsTrencesDiscoverRouteImport.update({
@@ -1650,6 +1662,8 @@ export interface FileRoutesByFullPath {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/architecture': typeof AsTrencesArchitectureRoute
+  '/as/trences/bridge': typeof AsTrencesBridgeRoute
   '/as/trences/discover': typeof AsTrencesDiscoverRoute
   '/as/trences/perpetuals': typeof AsTrencesPerpetualsRoute
   '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
@@ -1874,6 +1888,8 @@ export interface FileRoutesByTo {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/architecture': typeof AsTrencesArchitectureRoute
+  '/as/trences/bridge': typeof AsTrencesBridgeRoute
   '/as/trences/discover': typeof AsTrencesDiscoverRoute
   '/as/trences/perpetuals': typeof AsTrencesPerpetualsRoute
   '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
@@ -2114,6 +2130,8 @@ export interface FileRoutesById {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/architecture': typeof AsTrencesArchitectureRoute
+  '/as/trences/bridge': typeof AsTrencesBridgeRoute
   '/as/trences/discover': typeof AsTrencesDiscoverRoute
   '/as/trences/perpetuals': typeof AsTrencesPerpetualsRoute
   '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
@@ -2354,6 +2372,8 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/architecture'
+    | '/as/trences/bridge'
     | '/as/trences/discover'
     | '/as/trences/perpetuals'
     | '/as/trences/portfolio'
@@ -2578,6 +2598,8 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/architecture'
+    | '/as/trences/bridge'
     | '/as/trences/discover'
     | '/as/trences/perpetuals'
     | '/as/trences/portfolio'
@@ -2817,6 +2839,8 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/architecture'
+    | '/as/trences/bridge'
     | '/as/trences/discover'
     | '/as/trences/perpetuals'
     | '/as/trences/portfolio'
@@ -3780,6 +3804,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/as/trences/'
       preLoaderRoute: typeof AsTrencesIndexRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/architecture': {
+      id: '/as/trences/architecture'
+      path: '/architecture'
+      fullPath: '/as/trences/architecture'
+      preLoaderRoute: typeof AsTrencesArchitectureRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/bridge': {
+      id: '/as/trences/bridge'
+      path: '/bridge'
+      fullPath: '/as/trences/bridge'
+      preLoaderRoute: typeof AsTrencesBridgeRouteImport
       parentRoute: typeof AsTrencesRouteRoute
     }
     '/as/trences/discover': {
@@ -5057,6 +5095,8 @@ const AsScaleRouteRouteWithChildren = AsScaleRouteRoute._addFileChildren(
 )
 
 interface AsTrencesRouteRouteChildren {
+  AsTrencesArchitectureRoute: typeof AsTrencesArchitectureRoute
+  AsTrencesBridgeRoute: typeof AsTrencesBridgeRoute
   AsTrencesDiscoverRoute: typeof AsTrencesDiscoverRoute
   AsTrencesPerpetualsRoute: typeof AsTrencesPerpetualsRoute
   AsTrencesPortfolioRoute: typeof AsTrencesPortfolioRoute
@@ -5068,6 +5108,8 @@ interface AsTrencesRouteRouteChildren {
 }
 
 const AsTrencesRouteRouteChildren: AsTrencesRouteRouteChildren = {
+  AsTrencesArchitectureRoute: AsTrencesArchitectureRoute,
+  AsTrencesBridgeRoute: AsTrencesBridgeRoute,
   AsTrencesDiscoverRoute: AsTrencesDiscoverRoute,
   AsTrencesPerpetualsRoute: AsTrencesPerpetualsRoute,
   AsTrencesPortfolioRoute: AsTrencesPortfolioRoute,
