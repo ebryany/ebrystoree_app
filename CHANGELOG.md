@@ -2,6 +2,14 @@
 
 ## Belum dirilis
 
+### Hotfix P0 Checkout Saldo & Pelunasan QRIS (`settle_gateway_payment`, `respond_service_offer`, `approve_service_preview_and_unlock_final`)
+
+- **Perbaikan Kolom SQL `order_status_histories`, `invoices`, & `payments` ([20261216170000_fix_order_status_histories_and_dp_columns.sql](supabase/migrations/20261216170000_fix_order_status_histories_and_dp_columns.sql), [service-offer-dp-escrow.test.ts](src/lib/__tests__/service-offer-dp-escrow.test.ts))**:
+  - Memperbaiki akar masalah gagalnya checkout menggunakan Saldo Ebrystore (`apply_credit_to_order` → `settle_gateway_payment`) dan webhook pelunasan QRIS yang sebelumnya memunculkan error PostgreSQL `42703: column "from_status" of relation "order_status_histories" does not exist` di log produksi.
+  - Menyelaraskan keempat query `INSERT INTO public.order_status_histories` pada `settle_gateway_payment`, `respond_service_offer`, dan `approve_service_preview_and_unlock_final` ke skema kanonis `(order_id, previous_status, new_status, actor_id, actor_type, public_note)`.
+  - Sekaligus memperbaiki kolom `INSERT INTO public.invoices` (`subtotal, discount, admin_fee, total, status = 'issued'`) dan menyertakan kolom wajib `NOT NULL` (`user_id`, `idempotency_key`) pada `INSERT INTO public.payments` di `respond_service_offer` & `approve_service_preview_and_unlock_final`.
+  - **Verifikasi & Status Rilis**: Diterapkan ke Supabase produksi `wcxaheqnnsbhifpgiedk` (`0` fungsi `order_status_histories` tersisa dengan `from_status`, hak eksekusi `service_role`-only pada `settle_gateway_payment` terjaga), tes regresi Vitest lulus (`19/19`), dan di-push ke GitHub `main`.
+
 ### Pemisahan 2 Subdomain Terisolasi (`as-finance-system` & `trences-system`) + Axiom-Style Trenches Terminal + 100-Rule Anti-Rug Auto-Sniper
 
 - **Isolasi Subdomain & Login Berlapis ([portal-domains.ts](src/lib/portal-domains.ts), [admin-auth.functions.ts](src/lib/admin-auth.functions.ts), [admin-mfa-ticket.server.ts](src/lib/admin-mfa-ticket.server.ts), [as.feb.auth.admin.tsx](src/routes/as.feb.auth.admin.tsx), [maintenance-gate.tsx](src/components/maintenance-gate.tsx), [owner-finance-auth.server.ts](src/lib/owner-finance-auth.server.ts), [admin-nav.ts](src/lib/admin-nav.ts), [admin/route.tsx](src/routes/_authenticated/admin/route.tsx), [admin-command-palette.tsx](src/components/admin/admin-command-palette.tsx))**:

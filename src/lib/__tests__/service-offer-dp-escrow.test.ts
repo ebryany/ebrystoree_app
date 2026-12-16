@@ -48,4 +48,26 @@ describe("Service Offer & DP 50% / Pelunasan 50% Escrow SQL Contract", () => {
     expect(sql).toContain("SELF_APPROVAL_FORBIDDEN");
     expect(sql).not.toContain("v_pause_interval");
   });
+
+  it("hotfix 20261216170000 uses canonical order_status_histories, invoices, and payments NOT NULL columns", () => {
+    const hotfixSql = readFileSync(
+      "supabase/migrations/20261216170000_fix_order_status_histories_and_dp_columns.sql",
+      "utf8",
+    );
+    const executableSql = hotfixSql
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("--"))
+      .join("\n");
+    expect(executableSql).not.toContain("from_status");
+    expect(executableSql).not.toContain("to_status");
+    expect(executableSql).not.toContain("changed_by");
+    expect(executableSql).toContain("previous_status, new_status, actor_id, actor_type, public_note");
+    expect(executableSql).toContain("order_id, invoice_number, subtotal, discount, admin_fee, total, status");
+    expect(executableSql).toContain("'issued'");
+    expect(executableSql).toContain("order_id, user_id, payment_number, method, provider, status");
+    expect(executableSql).toContain("expected_amount, expired_at, idempotency_key, stage_id");
+    expect(executableSql).toContain(
+      "REVOKE ALL ON FUNCTION public.settle_gateway_payment(uuid, text, text, bigint, text) FROM PUBLIC, anon, authenticated;",
+    );
+  });
 });
