@@ -1,0 +1,131 @@
+/* ============================================================================
+ * TRENCES — Axiom.trade-Style Dark Obsidian Memecoin Terminal & Anti-Rug Sniper
+ * Isolated strictly under `.trn-root` for `trences-system.ebrystore.my.id`
+ * ============================================================================ */
+
+.trn-root {
+  --trn-bg: #06080c;
+  --trn-panel: #0d1118;
+  --trn-elevated: #121822;
+  --trn-row-hover: #171f2c;
+  --trn-border: rgba(255, 255, 255, 0.08);
+  --trn-border-strong: rgba(255, 255, 255, 0.16);
+  --trn-ink: #f1f5f9;
+  --trn-ink-muted: #94a3b8;
+  --trn-ink-dim: #64748b;
+  --trn-green: #22c55e;
+  --trn-green-bg: color-mix(in oklab, #22c55e 14%, transparent);
+  --trn-red: #ef4444;
+  --trn-red-bg: color-mix(in oklab, #ef4444 15%, transparent);
+  --trn-amber: #f59e0b;
+  --trn-amber-bg: color-mix(in oklab, #f59e0b 15%, transparent);
+  --trn-cyan: #38bdf8;
+  --trn-cyan-bg: color-mix(in oklab, #38bdf8 14%, transparent);
+  --trn-blue: #3b82f6;
+  background-color: var(--trn-bg);
+  color: var(--trn-ink);
+  min-height: 100dvh;
+  font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, -apple-system, sans-serif);
+}
+
+.trn-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.trn-topbar {
+  background: color-mix(in oklab, var(--trn-panel) 94%, transparent);
+  border-bottom: 1px solid var(--trn-border);
+  backdrop-filter: blur(12px);
+}
+
+.trn-panel {
+  background: var(--trn-panel);
+  border: 1px solid var(--trn-border);
+  border-radius: 10px;
+}
+
+.trn-column {
+  background: var(--trn-panel);
+  border: 1px solid var(--trn-border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 540px;
+}
+
+.trn-card {
+  background: var(--trn-elevated);
+  border: 1px solid var(--trn-border);
+  border-radius: 8px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.trn-card:hover {
+  background: var(--trn-row-hover);
+  border-color: color-mix(in oklab, var(--trn-cyan) 42%, transparent);
+}
+
+.trn-pill-green {
+  background: var(--trn-green-bg);
+  color: var(--trn-green);
+  border: 1px solid color-mix(in oklab, var(--trn-green) 32%, transparent);
+}
+
+.trn-pill-red {
+  background: var(--trn-red-bg);
+  color: var(--trn-red);
+  border: 1px solid color-mix(in oklab, var(--trn-red) 35%, transparent);
+}
+
+.trn-pill-amber {
+  background: var(--trn-amber-bg);
+  color: var(--trn-amber);
+  border: 1px solid color-mix(in oklab, var(--trn-amber) 32%, transparent);
+}
+
+.trn-pill-cyan {
+  background: var(--trn-cyan-bg);
+  color: var(--trn-cyan);
+  border: 1px solid color-mix(in oklab, var(--trn-cyan) 32%, transparent);
+}
+
+.trn-quick-btn {
+  background: color-mix(in oklab, var(--trn-blue) 18%, var(--trn-panel));
+  color: #93c5fd;
+  border: 1px solid color-mix(in oklab, var(--trn-blue) 45%, transparent);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.trn-quick-btn:hover {
+  background: color-mix(in oklab, var(--trn-blue) 32%, var(--trn-panel));
+  border-color: var(--trn-cyan);
+  color: #ffffff;
+}
+
+.trn-scroll-table {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+
+.trn-scroll-table:focus-visible {
+  outline: 2px solid var(--trn-cyan);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trn-card,
+  .trn-quick-btn {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .trn-panel,
+  .trn-column,
+  .trn-card,
+  .trn-quick-btn {
+    border: 1px solid CanvasText;
+  }
+}

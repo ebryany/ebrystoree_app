@@ -31,6 +31,12 @@ describe("Isolasi 3 Subdomain Portal Internal (dash-sysadmin, studio-sys, syssec
     expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/see/securityserv/rules")).toBe(
       "https://syssecurity-system.ebrystore.my.id/as/see/securityserv/rules",
     );
+    expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/finance-os")).toBe(
+      "https://as-finance-system.ebrystore.my.id/as/finance-os",
+    );
+    expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/trences/sniper")).toBe(
+      "https://trences-system.ebrystore.my.id/as/trences/sniper",
+    );
   });
 
   it("membiarkan halaman login, API, serverFn, dan toko publik di app.ebrystore.my.id berjalan normal", () => {
@@ -69,6 +75,30 @@ describe("Isolasi 3 Subdomain Portal Internal (dash-sysadmin, studio-sys, syssec
     expect(computePortalHostRedirect("syssecurity-system.ebrystore.my.id", "/see/studio")).toBe(
       "https://studio-sys.ebrystore.my.id/see/studio",
     );
+
+    // Subdomain Finance OS & Trenches terpisah total satu sama lain dan dari dash-sysadmin
+    expect(computePortalHostRedirect("as-finance-system.ebrystore.my.id", "/")).toBe(
+      "https://as-finance-system.ebrystore.my.id/as/finance-os",
+    );
+    expect(
+      computePortalHostRedirect("as-finance-system.ebrystore.my.id", "/as/finance-os/dompet"),
+    ).toBeNull();
+    expect(
+      computePortalHostRedirect("as-finance-system.ebrystore.my.id", "/as/trences"),
+    ).toBe("https://trences-system.ebrystore.my.id/as/trences");
+    expect(
+      computePortalHostRedirect("dash-sysadmin.ebrystore.my.id", "/as/finance-os"),
+    ).toBe("https://as-finance-system.ebrystore.my.id/as/finance-os");
+
+    expect(computePortalHostRedirect("trences-system.ebrystore.my.id", "/")).toBe(
+      "https://trences-system.ebrystore.my.id/as/trences",
+    );
+    expect(
+      computePortalHostRedirect("trences-system.ebrystore.my.id", "/as/trences/sniper"),
+    ).toBeNull();
+    expect(
+      computePortalHostRedirect("trences-system.ebrystore.my.id", "/as/finance-os"),
+    ).toBe("https://as-finance-system.ebrystore.my.id/as/finance-os");
   });
 
   it("tidak menyentuh localhost dev maupun apex ebrystore.my.id", () => {
@@ -78,6 +108,8 @@ describe("Isolasi 3 Subdomain Portal Internal (dash-sysadmin, studio-sys, syssec
     expect(isIsolatedPortalHost("dash-sysadmin.ebrystore.my.id")).toBe(true);
     expect(isIsolatedPortalHost("studio-sys.ebrystore.my.id")).toBe(true);
     expect(isIsolatedPortalHost("syssecurity-system.ebrystore.my.id")).toBe(true);
+    expect(isIsolatedPortalHost("as-finance-system.ebrystore.my.id")).toBe(true);
+    expect(isIsolatedPortalHost("trences-system.ebrystore.my.id")).toBe(true);
     expect(isIsolatedPortalHost("app.ebrystore.my.id")).toBe(false);
   });
 
@@ -92,9 +124,18 @@ describe("Isolasi 3 Subdomain Portal Internal (dash-sysadmin, studio-sys, syssec
     expect(isScopeAllowedForTargetPortal("see", "studio")).toBe(true);
     expect(isScopeAllowedForTargetPortal("see", "admin")).toBe(false);
     expect(isScopeAllowedForTargetPortal("see", "security")).toBe(false);
+    expect(isScopeAllowedForTargetPortal("see", "finance")).toBe(false);
+    expect(isScopeAllowedForTargetPortal("see", "trences")).toBe(false);
     expect(isScopeAllowedForTargetPortal("admin", "admin")).toBe(true);
     expect(isScopeAllowedForTargetPortal("admin", "studio")).toBe(true);
     expect(isScopeAllowedForTargetPortal("admin", "security")).toBe(true);
+    expect(isScopeAllowedForTargetPortal("admin", "finance")).toBe(true);
+    expect(isScopeAllowedForTargetPortal("admin", "trences")).toBe(true);
+    expect(safeTargetPathForPortal("finance", "/as/trences")).toBe("/as/finance-os");
+    expect(safeTargetPathForPortal("trences", "/as/finance-os")).toBe("/as/trences");
+    expect(safeTargetPathForPortal("trences", "/as/trences/sniper?preset=safe")).toBe(
+      "/as/trences/sniper?preset=safe",
+    );
   });
 
   it("mengenkripsi dan mendekripsi payload handoff AES-256-GCM secara autentik (fail-closed saat diubah)", () => {

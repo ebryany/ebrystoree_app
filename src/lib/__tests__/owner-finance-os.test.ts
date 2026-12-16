@@ -14,7 +14,12 @@ import {
   type EbrystoreTruthRaw,
 } from "../owner-finance-math";
 import { assertAllowedWeb3Url, isValidTokenAddress } from "../owner-finance-web3.server";
-import { computePortalHostRedirect, isAdminPortalPath } from "../portal-domains";
+import {
+  computePortalHostRedirect,
+  isAdminPortalPath,
+  isFinancePortalPath,
+  isTrencesPortalPath,
+} from "../portal-domains";
 import { adminNav, canAccessAdminNavItem } from "../admin-nav";
 
 describe("Owner Finance OS — Deterministic Math, Anti-Rug & Security Invariants", () => {
@@ -198,18 +203,35 @@ describe("Owner Finance OS — Deterministic Math, Anti-Rug & Security Invariant
     expect(isValidTokenAddress("base", "0x4200000000000000000000000000000000000006")).toBe(true);
   });
 
-  it("isolates /as/finance-os strictly to dash-sysadmin portal & super_admin nav only", () => {
-    expect(isAdminPortalPath("/as/finance-os")).toBe(true);
-    expect(isAdminPortalPath("/as/finance-os/pulse")).toBe(true);
+  it("isolates /as/finance-os strictly to as-finance-system & /as/trences to trences-system (super_admin nav only)", () => {
+    expect(isFinancePortalPath("/as/finance-os")).toBe(true);
+    expect(isFinancePortalPath("/as/finance-os/dompet")).toBe(true);
+    expect(isAdminPortalPath("/as/finance-os")).toBe(false);
+    expect(isTrencesPortalPath("/as/trences")).toBe(true);
+    expect(isTrencesPortalPath("/as/trences/sniper")).toBe(true);
     expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/finance-os")).toBe(
-      "https://dash-sysadmin.ebrystore.my.id/as/finance-os",
+      "https://as-finance-system.ebrystore.my.id/as/finance-os",
+    );
+    expect(computePortalHostRedirect("dash-sysadmin.ebrystore.my.id", "/as/finance-os")).toBe(
+      "https://as-finance-system.ebrystore.my.id/as/finance-os",
+    );
+    expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/trences")).toBe(
+      "https://trences-system.ebrystore.my.id/as/trences",
     );
 
-    const navItem = adminNav.flatMap((g) => g.items).find((i) => i.to === "/as/finance-os");
-    expect(navItem).toBeDefined();
-    expect(navItem?.superAdminOnly).toBe(true);
-    expect(canAccessAdminNavItem(navItem!, { isSuperAdmin: false, permissions: ["reports.view", "admin.dashboard.view"] })).toBe(false);
-    expect(canAccessAdminNavItem(navItem!, { isSuperAdmin: true, permissions: [] })).toBe(true);
+    const financeNav = adminNav.flatMap((g) => g.items).find((i) => i.to === "/as/finance-os");
+    expect(financeNav).toBeDefined();
+    expect(financeNav?.superAdminOnly).toBe(true);
+    expect(financeNav?.targetPortal).toBe("finance");
+    expect(canAccessAdminNavItem(financeNav!, { isSuperAdmin: false, permissions: ["reports.view", "admin.dashboard.view"] })).toBe(false);
+    expect(canAccessAdminNavItem(financeNav!, { isSuperAdmin: true, permissions: [] })).toBe(true);
+
+    const trencesNav = adminNav.flatMap((g) => g.items).find((i) => i.to === "/as/trences");
+    expect(trencesNav).toBeDefined();
+    expect(trencesNav?.superAdminOnly).toBe(true);
+    expect(trencesNav?.targetPortal).toBe("trences");
+    expect(canAccessAdminNavItem(trencesNav!, { isSuperAdmin: false, permissions: ["reports.view", "admin.dashboard.view"] })).toBe(false);
+    expect(canAccessAdminNavItem(trencesNav!, { isSuperAdmin: true, permissions: [] })).toBe(true);
   });
 
   it("enforces SQL isolation, RLS FORCE, zero anon grants, and zero private keys in migration", () => {

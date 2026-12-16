@@ -11,10 +11,11 @@ import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdes
 import { Theme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import {
-  Activity,
   ArrowLeft,
   Bot,
   Briefcase,
+  Crosshair,
+  ExternalLink,
   Eye,
   EyeOff,
   Landmark,
@@ -41,6 +42,7 @@ import {
 import { QuickAddTransactionDialog } from "@/components/finance-os/quick-add-dialog";
 import { AdminLoading } from "@/components/admin/admin-ui";
 import { SecurityErrorView } from "@/components/security-error-page";
+import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { SECURITY_DETERRENT_404_DESCRIPTION } from "@/lib/error-page";
 import { getMyAccess } from "@/lib/admin.functions";
 import { getOwnerFinanceOverview } from "@/lib/owner-finance.functions";
@@ -50,10 +52,10 @@ import { useSession } from "@/hooks/use-session";
 export const Route = createFileRoute("/as/finance-os")({
   head: () => ({
     meta: [
-      { title: "Owner Finance OS | Ebrystore Vault" },
+      { title: "Owner Finance OS | as-finance-system.ebrystore.my.id" },
       {
         name: "description",
-        content: "Brankas Keuangan Pribadi, Laba Bersih Bisnis EBRYSTORE, 9Router AI CFO, dan Pump.fun Pulse Terminal khusus Super Administrator.",
+        content: "Brankas Keuangan Pribadi, Laba Bersih Bisnis EBRYSTORE, & 9Router AI Personal CFO terisolasi dengan keamanan berlapis khusus Super Administrator.",
       },
       { name: "robots", content: "noindex, nofollow, noarchive" },
     ],
@@ -73,6 +75,7 @@ function OwnerFinanceOsLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const queryClient = useQueryClient();
+  const { switchPortal, switchingTo } = usePortalSwitch();
 
   const getAccessFn = useServerFn(getMyAccess);
   const getOverviewFn = useServerFn(getOwnerFinanceOverview);
@@ -229,16 +232,18 @@ function OwnerFinanceOsLayout() {
           <div className="mt-5 flex gap-2">
             <Link
               to="/as/feb/auth/admin"
+              search={{ portal: "finance" }}
               className="inline-flex items-center justify-center rounded-lg bg-[#111418] px-4 py-2 text-sm font-medium text-white"
             >
               Verifikasi Ulang MFA
             </Link>
-            <Link
-              to="/admin"
+            <button
+              type="button"
+              onClick={() => void switchPortal("admin", "/admin")}
               className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
             >
               Kembali ke Admin
-            </Link>
+            </button>
           </div>
         </div>
       </div>
@@ -277,20 +282,34 @@ function OwnerFinanceOsLayout() {
         </div>
       }
       footer={
-        <div className="space-y-1.5 border-t border-[var(--fos-border)] px-3 py-2.5 text-xs">
-          <div className="flex items-center justify-between">
+        <div className="space-y-2 border-t border-[var(--fos-border)] px-3 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-1">
             <span className="inline-flex items-center gap-1 font-medium text-[var(--fos-ink)]">
               <ShieldCheck className="h-3.5 w-3.5 text-[var(--fos-positive)]" />
-              {loadedData.vault.mfaVerifiedAal2 ? "Vault AAL2 Aktif" : "Owner Session"}
+              {loadedData.vault.mfaVerifiedAal2 ? "Login Berlapis AAL2" : "Owner HMAC Vault"}
             </span>
-            <Badge label="0 Private Key" variant="neutral" />
+            <Badge label="Terisolasi" variant="neutral" />
           </div>
-          <Link
-            to="/admin"
+          <button
+            type="button"
+            disabled={switchingTo === "trences"}
+            onClick={() => void switchPortal("trences", "/as/trences")}
+            className="flex w-full items-center justify-between rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface-muted)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--fos-ink)] hover:opacity-90"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Crosshair className="h-3.5 w-3.5" />
+              Trenches Sniper
+            </span>
+            <ExternalLink className="h-3 w-3 opacity-60" />
+          </button>
+          <button
+            type="button"
+            disabled={switchingTo === "admin"}
+            onClick={() => void switchPortal("admin", "/admin")}
             className="inline-flex items-center gap-1 text-[var(--fos-ink-muted)] hover:text-[var(--fos-ink)]"
           >
             <ArrowLeft className="h-3 w-3" /> Kembali ke Dashboard Admin
-          </Link>
+          </button>
         </div>
       }
     >
@@ -367,25 +386,6 @@ function OwnerFinanceOsLayout() {
           onClick={(e) => {
             e.preventDefault();
             go("/as/finance-os/investasi");
-          }}
-        />
-      </SideNavSection>
-
-      <SideNavSection title="Koin Micin (Pump.fun)">
-        <SideNavItem
-          label="Pulse Terminal & Anti-Rug"
-          href="/as/finance-os/pulse"
-          isSelected={pathname.startsWith("/as/finance-os/pulse")}
-          endContent={
-            loadedData.degenRisk.realSwapLocked ? (
-              <Badge label="Paper Only" variant="error" />
-            ) : (
-              <Activity className="h-3.5 w-3.5 opacity-70" />
-            )
-          }
-          onClick={(e) => {
-            e.preventDefault();
-            go("/as/finance-os/pulse");
           }}
         />
       </SideNavSection>

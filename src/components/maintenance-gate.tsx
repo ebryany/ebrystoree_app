@@ -14,6 +14,8 @@ const ALWAYS_ALLOWED = [
   "/as/scale",
   "/as/see/securityserv",
   "/as/ai",
+  "/as/finance-os",
+  "/as/trences",
   "/see/masuk",
   "/operator",
 ];

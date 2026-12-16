@@ -35,6 +35,7 @@ import { Route as AsAiRouteRouteImport } from './routes/as/ai/route'
 import { Route as AsFinanceOsRouteRouteImport } from './routes/as/finance-os/route'
 import { Route as AsPortalHandoffRouteImport } from './routes/as.portal-handoff'
 import { Route as AsScaleRouteRouteImport } from './routes/as/scale/route'
+import { Route as AsTrencesRouteRouteImport } from './routes/as/trences/route'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as JasaIdRouteImport } from './routes/jasa.$id'
 import { Route as LayananIndexRouteImport } from './routes/layanan.index'
@@ -115,6 +116,10 @@ import { Route as AsScaleSellerOpsRouteImport } from './routes/as/scale/seller-o
 import { Route as AsScaleSimulatorRouteImport } from './routes/as/scale/simulator'
 import { Route as AsScaleTarifRouteImport } from './routes/as/scale/tarif'
 import { Route as AsSeeSecurityservRouteRouteImport } from './routes/as/see/securityserv/route'
+import { Route as AsTrencesIndexRouteImport } from './routes/as/trences/index'
+import { Route as AsTrencesPortfolioRouteImport } from './routes/as/trences/portfolio'
+import { Route as AsTrencesSniperRouteImport } from './routes/as/trences/sniper'
+import { Route as AsTrencesTrackersRouteImport } from './routes/as/trences/trackers'
 import { Route as SeeDashboardIndexRouteImport } from './routes/see/_dashboard/index'
 import { Route as SeeDashboardKampanyeRouteImport } from './routes/see/_dashboard/kampanye'
 import { Route as SeeDashboardKontenRouteImport } from './routes/see/_dashboard/konten'
@@ -368,6 +373,11 @@ const AsPortalHandoffRoute = AsPortalHandoffRouteImport.update({
 const AsScaleRouteRoute = AsScaleRouteRouteImport.update({
   id: '/as/scale',
   path: '/as/scale',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AsTrencesRouteRoute = AsTrencesRouteRouteImport.update({
+  id: '/as/trences',
+  path: '/as/trences',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -800,6 +810,26 @@ const AsSeeSecurityservRouteRoute = AsSeeSecurityservRouteRouteImport.update({
   id: '/as/see/securityserv',
   path: '/as/see/securityserv',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AsTrencesIndexRoute = AsTrencesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesPortfolioRoute = AsTrencesPortfolioRouteImport.update({
+  id: '/portfolio',
+  path: '/portfolio',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesSniperRoute = AsTrencesSniperRouteImport.update({
+  id: '/sniper',
+  path: '/sniper',
+  getParentRoute: () => AsTrencesRouteRoute,
+} as any)
+const AsTrencesTrackersRoute = AsTrencesTrackersRouteImport.update({
+  id: '/trackers',
+  path: '/trackers',
+  getParentRoute: () => AsTrencesRouteRoute,
 } as any)
 const SeeDashboardIndexRoute = SeeDashboardIndexRouteImport.update({
   id: '/',
@@ -1510,6 +1540,7 @@ export interface FileRoutesByFullPath {
   '/as/ai': typeof AsAiRouteRouteWithChildren
   '/as/finance-os': typeof AsFinanceOsRouteRouteWithChildren
   '/as/scale': typeof AsScaleRouteRouteWithChildren
+  '/as/trences': typeof AsTrencesRouteRouteWithChildren
   '/see': typeof SeeDashboardRouteRouteWithChildren
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -1595,6 +1626,9 @@ export interface FileRoutesByFullPath {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
+  '/as/trences/sniper': typeof AsTrencesSniperRoute
+  '/as/trences/trackers': typeof AsTrencesTrackersRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1606,6 +1640,7 @@ export interface FileRoutesByFullPath {
   '/as/ai/': typeof AsAiIndexRoute
   '/as/finance-os/': typeof AsFinanceOsIndexRoute
   '/as/scale/': typeof AsScaleIndexRoute
+  '/as/trences/': typeof AsTrencesIndexRoute
   '/see/': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -1811,6 +1846,9 @@ export interface FileRoutesByTo {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
+  '/as/trences/sniper': typeof AsTrencesSniperRoute
+  '/as/trences/trackers': typeof AsTrencesTrackersRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1822,6 +1860,7 @@ export interface FileRoutesByTo {
   '/as/ai': typeof AsAiIndexRoute
   '/as/finance-os': typeof AsFinanceOsIndexRoute
   '/as/scale': typeof AsScaleIndexRoute
+  '/as/trences': typeof AsTrencesIndexRoute
   '/see': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -1957,6 +1996,7 @@ export interface FileRoutesById {
   '/as/ai': typeof AsAiRouteRouteWithChildren
   '/as/finance-os': typeof AsFinanceOsRouteRouteWithChildren
   '/as/scale': typeof AsScaleRouteRouteWithChildren
+  '/as/trences': typeof AsTrencesRouteRouteWithChildren
   '/see/_dashboard': typeof SeeDashboardRouteRouteWithChildren
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -2042,6 +2082,9 @@ export interface FileRoutesById {
   '/as/scale/seller-ops': typeof AsScaleSellerOpsRoute
   '/as/scale/simulator': typeof AsScaleSimulatorRoute
   '/as/scale/tarif': typeof AsScaleTarifRoute
+  '/as/trences/portfolio': typeof AsTrencesPortfolioRoute
+  '/as/trences/sniper': typeof AsTrencesSniperRoute
+  '/as/trences/trackers': typeof AsTrencesTrackersRoute
   '/see/_dashboard/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/_dashboard/konten': typeof SeeDashboardKontenRoute
   '/see/_dashboard/marketing': typeof SeeDashboardMarketingRoute
@@ -2053,6 +2096,7 @@ export interface FileRoutesById {
   '/as/ai/': typeof AsAiIndexRoute
   '/as/finance-os/': typeof AsFinanceOsIndexRoute
   '/as/scale/': typeof AsScaleIndexRoute
+  '/as/trences/': typeof AsTrencesIndexRoute
   '/see/_dashboard/': typeof SeeDashboardIndexRoute
   '/_authenticated/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/_authenticated/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -2188,6 +2232,7 @@ export interface FileRouteTypes {
     | '/as/ai'
     | '/as/finance-os'
     | '/as/scale'
+    | '/as/trences'
     | '/see'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -2273,6 +2318,9 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/portfolio'
+    | '/as/trences/sniper'
+    | '/as/trences/trackers'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2284,6 +2332,7 @@ export interface FileRouteTypes {
     | '/as/ai/'
     | '/as/finance-os/'
     | '/as/scale/'
+    | '/as/trences/'
     | '/see/'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -2489,6 +2538,9 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/portfolio'
+    | '/as/trences/sniper'
+    | '/as/trences/trackers'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2500,6 +2552,7 @@ export interface FileRouteTypes {
     | '/as/ai'
     | '/as/finance-os'
     | '/as/scale'
+    | '/as/trences'
     | '/see'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -2634,6 +2687,7 @@ export interface FileRouteTypes {
     | '/as/ai'
     | '/as/finance-os'
     | '/as/scale'
+    | '/as/trences'
     | '/see/_dashboard'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -2719,6 +2773,9 @@ export interface FileRouteTypes {
     | '/as/scale/seller-ops'
     | '/as/scale/simulator'
     | '/as/scale/tarif'
+    | '/as/trences/portfolio'
+    | '/as/trences/sniper'
+    | '/as/trences/trackers'
     | '/see/_dashboard/kampanye'
     | '/see/_dashboard/konten'
     | '/see/_dashboard/marketing'
@@ -2730,6 +2787,7 @@ export interface FileRouteTypes {
     | '/as/ai/'
     | '/as/finance-os/'
     | '/as/scale/'
+    | '/as/trences/'
     | '/see/_dashboard/'
     | '/_authenticated/admin/chat/$id'
     | '/_authenticated/admin/orders/$id'
@@ -2864,6 +2922,7 @@ export interface RootRouteChildren {
   AsAiRouteRoute: typeof AsAiRouteRouteWithChildren
   AsFinanceOsRouteRoute: typeof AsFinanceOsRouteRouteWithChildren
   AsScaleRouteRoute: typeof AsScaleRouteRouteWithChildren
+  AsTrencesRouteRoute: typeof AsTrencesRouteRouteWithChildren
   SeeDashboardRouteRoute: typeof SeeDashboardRouteRouteWithChildren
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -3099,6 +3158,13 @@ declare module '@tanstack/react-router' {
       path: '/as/scale'
       fullPath: '/as/scale'
       preLoaderRoute: typeof AsScaleRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/as/trences': {
+      id: '/as/trences'
+      path: '/as/trences'
+      fullPath: '/as/trences'
+      preLoaderRoute: typeof AsTrencesRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -3660,6 +3726,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/as/see/securityserv'
       preLoaderRoute: typeof AsSeeSecurityservRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/as/trences/': {
+      id: '/as/trences/'
+      path: '/'
+      fullPath: '/as/trences/'
+      preLoaderRoute: typeof AsTrencesIndexRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/portfolio': {
+      id: '/as/trences/portfolio'
+      path: '/portfolio'
+      fullPath: '/as/trences/portfolio'
+      preLoaderRoute: typeof AsTrencesPortfolioRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/sniper': {
+      id: '/as/trences/sniper'
+      path: '/sniper'
+      fullPath: '/as/trences/sniper'
+      preLoaderRoute: typeof AsTrencesSniperRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
+    }
+    '/as/trences/trackers': {
+      id: '/as/trences/trackers'
+      path: '/trackers'
+      fullPath: '/as/trences/trackers'
+      preLoaderRoute: typeof AsTrencesTrackersRouteImport
+      parentRoute: typeof AsTrencesRouteRoute
     }
     '/see/_dashboard/': {
       id: '/see/_dashboard/'
@@ -4886,6 +4980,24 @@ const AsScaleRouteRouteWithChildren = AsScaleRouteRoute._addFileChildren(
   AsScaleRouteRouteChildren,
 )
 
+interface AsTrencesRouteRouteChildren {
+  AsTrencesPortfolioRoute: typeof AsTrencesPortfolioRoute
+  AsTrencesSniperRoute: typeof AsTrencesSniperRoute
+  AsTrencesTrackersRoute: typeof AsTrencesTrackersRoute
+  AsTrencesIndexRoute: typeof AsTrencesIndexRoute
+}
+
+const AsTrencesRouteRouteChildren: AsTrencesRouteRouteChildren = {
+  AsTrencesPortfolioRoute: AsTrencesPortfolioRoute,
+  AsTrencesSniperRoute: AsTrencesSniperRoute,
+  AsTrencesTrackersRoute: AsTrencesTrackersRoute,
+  AsTrencesIndexRoute: AsTrencesIndexRoute,
+}
+
+const AsTrencesRouteRouteWithChildren = AsTrencesRouteRoute._addFileChildren(
+  AsTrencesRouteRouteChildren,
+)
+
 interface SeeDashboardRouteRouteChildren {
   SeeDashboardKampanyeRoute: typeof SeeDashboardKampanyeRoute
   SeeDashboardKontenRoute: typeof SeeDashboardKontenRoute
@@ -5031,6 +5143,7 @@ const rootRouteChildren: RootRouteChildren = {
   AsAiRouteRoute: AsAiRouteRouteWithChildren,
   AsFinanceOsRouteRoute: AsFinanceOsRouteRouteWithChildren,
   AsScaleRouteRoute: AsScaleRouteRouteWithChildren,
+  AsTrencesRouteRoute: AsTrencesRouteRouteWithChildren,
   SeeDashboardRouteRoute: SeeDashboardRouteRouteWithChildren,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:

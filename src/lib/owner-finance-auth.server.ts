@@ -21,14 +21,15 @@ export type OwnerVaultAccess = {
 
 export async function assertOwnerFinanceAccess(
   context: AuthzContext,
-  meta?: { endpoint?: string; capability?: string; requireStrictAal2?: boolean },
+  meta?: { endpoint?: string; capability?: string; routeTemplate?: string; requireStrictAal2?: boolean },
 ): Promise<OwnerVaultAccess> {
   const endpoint = meta?.endpoint ?? "serverFn:owner-finance";
   const capability = meta?.capability ?? "owner_finance.access";
+  const routeTemplate = meta?.routeTemplate ?? "/as/finance-os/*";
 
   const access = await assertSuperAdmin(context, {
     endpoint,
-    routeTemplate: "/as/finance-os/*",
+    routeTemplate,
     capability,
   });
 
@@ -60,7 +61,7 @@ export async function assertOwnerFinanceAccess(
       actorUserId: context.userId,
       actorRole: access.roles.join(",") || "super_admin",
       endpoint,
-      routeTemplate: "/as/finance-os/*",
+      routeTemplate,
       actionName: capability,
       statusCode: 403,
       reasonCode: "MFA_AAL2_REQUIRED",

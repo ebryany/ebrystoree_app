@@ -40,7 +40,9 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/as/feb/auth/admin")({
-  validateSearch: (s: Record<string, unknown>): { portal?: "admin" | "security" | "scale" | "ai" } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { portal?: "admin" | "security" | "scale" | "ai" | "finance" | "trences" } => ({
     portal:
       s["portal"] === "security"
         ? "security"
@@ -48,7 +50,11 @@ export const Route = createFileRoute("/as/feb/auth/admin")({
           ? "scale"
           : s["portal"] === "ai"
             ? "ai"
-            : undefined,
+            : s["portal"] === "finance"
+              ? "finance"
+              : s["portal"] === "trences"
+                ? "trences"
+                : undefined,
   }),
   head: () => ({
     meta: [
@@ -83,14 +89,18 @@ function AdminPortalLoginPage() {
 
   const hostKind =
     typeof window !== "undefined" ? portalKindFromHost(window.location.hostname) : null;
-  const resolvedTargetPortal: "admin" | "security" | "scale" | "ai" =
-    search.portal === "ai" || hostKind === "ai"
-      ? "ai"
-      : search.portal === "scale" || hostKind === "scale"
-        ? "scale"
-        : search.portal === "security" || hostKind === "security"
-          ? "security"
-          : "admin";
+  const resolvedTargetPortal: "admin" | "security" | "scale" | "ai" | "finance" | "trences" =
+    search.portal === "trences" || hostKind === "trences"
+      ? "trences"
+      : search.portal === "finance" || hostKind === "finance"
+        ? "finance"
+        : search.portal === "ai" || hostKind === "ai"
+          ? "ai"
+          : search.portal === "scale" || hostKind === "scale"
+            ? "scale"
+            : search.portal === "security" || hostKind === "security"
+              ? "security"
+              : "admin";
 
   const { data: config } = useQuery({
     queryKey: ["admin-portal-config"],
@@ -129,9 +139,13 @@ function AdminPortalLoginPage() {
     void fetchAccess({})
       .then(async (access) => {
         if (!alive) return;
+        const isOwnerOnlyPortal =
+          resolvedTargetPortal === "finance" || resolvedTargetPortal === "trences";
         const allowed =
           Boolean(access?.adminPortalVerified) &&
-          (access.isSuperAdmin || access.permissions.includes("admin.dashboard.view"));
+          (isOwnerOnlyPortal
+            ? access.isSuperAdmin
+            : access.isSuperAdmin || access.permissions.includes("admin.dashboard.view"));
         if (!allowed) return;
         const currentHost =
           typeof window !== "undefined" ? normalizeHostname(window.location.hostname) : "";
@@ -241,7 +255,14 @@ function AdminPortalLoginPage() {
     accessToken: string,
     refreshToken: string,
     handoffUrl?: string | null,
-    targetPortal: "admin" | "studio" | "security" | "scale" | "ai" = resolvedTargetPortal,
+    targetPortal:
+      | "admin"
+      | "studio"
+      | "security"
+      | "scale"
+      | "ai"
+      | "finance"
+      | "trences" = resolvedTargetPortal,
   ) {
     if (handoffUrl && isTrustedPortalHandoffUrl(handoffUrl)) {
       toast.success("Autentikasi admin berhasil. Mengarahkan ke subdomain portal...");
@@ -387,12 +408,22 @@ function AdminPortalLoginPage() {
                 id="admin-portal-heading"
                 className="font-display text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-[1.75rem]"
               >
-                {mfa ? "Verifikasi dua langkah" : "Portal Administrasi"}
+                {mfa
+                  ? "Verifikasi dua langkah (AAL2)"
+                  : resolvedTargetPortal === "finance"
+                    ? "Brankas Owner Finance OS"
+                    : resolvedTargetPortal === "trences"
+                      ? "Trenches Sniper Terminal"
+                      : "Portal Administrasi"}
               </h1>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                 {mfa
-                  ? "Masukkan 6 digit kode dari aplikasi autentikator Anda untuk mengaktifkan sesi admin."
-                  : "Masuk dengan akun operator atau administrator berwenang untuk mengakses panel operasional."}
+                  ? "Masukkan 6 digit kode dari aplikasi autentikator Anda untuk mengaktifkan sesi terverifikasi AAL2."
+                  : resolvedTargetPortal === "finance"
+                    ? "Akses terisolasi as-finance-system.ebrystore.my.id dengan keamanan berlapis (Super Admin, Turnstile, Passcode, HMAC, & TOTP AAL2)."
+                    : resolvedTargetPortal === "trences"
+                      ? "Akses terisolasi trences-system.ebrystore.my.id khusus Super Administrator untuk Pulse Terminal & 100-Rule Anti-Rug Auto-Sniper."
+                      : "Masuk dengan akun operator atau administrator berwenang untuk mengakses panel operasional."}
               </p>
             </motion.div>
           </AnimatePresence>

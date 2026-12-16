@@ -86,7 +86,7 @@ async function evaluatePortalMfaChallenge(params: {
   accessToken: string;
   refreshToken: string;
   portalScope: "admin" | "see";
-  targetPortal: "admin" | "studio" | "security" | "scale" | "ai";
+  targetPortal: "admin" | "studio" | "security" | "scale" | "ai" | "finance" | "trences";
   endpoint: string;
   actorEmail: string;
 }): Promise<
@@ -199,7 +199,7 @@ async function evaluatePortalMfaChallenge(params: {
 async function maybeMintCrossHostHandoff(params: {
   userId: string;
   portalScope: "admin" | "see";
-  targetPortal: "admin" | "studio" | "security" | "scale" | "ai";
+  targetPortal: "admin" | "studio" | "security" | "scale" | "ai" | "finance" | "trences";
   targetPath?: string;
   accessToken: string;
   refreshToken: string;
@@ -316,7 +316,7 @@ const adminLoginSchema = z.object({
   /** Honeypot anti-bot: wajib kosong untuk pengguna manusia. */
   website: z.string().max(200).optional(),
   turnstileToken: z.string().max(2048).optional(),
-  targetPortal: z.enum(["admin", "security", "scale", "ai"]).optional(),
+  targetPortal: z.enum(["admin", "security", "scale", "ai", "finance", "trences"]).optional(),
 });
 
 export const adminPortalSignIn = createServerFn({ method: "POST" })
@@ -432,14 +432,36 @@ export const adminPortalSignIn = createServerFn({ method: "POST" })
     const { host } = await getRequestHostAndUa();
     const { portalKindFromHost } = await import("./portal-domains");
     const hostKind = portalKindFromHost(host);
-    const resolvedTarget: "admin" | "security" | "scale" | "ai" =
-      data.targetPortal === "ai" || hostKind === "ai"
-        ? "ai"
-        : data.targetPortal === "scale" || hostKind === "scale"
-          ? "scale"
-          : data.targetPortal === "security" || hostKind === "security"
-            ? "security"
-            : "admin";
+    const resolvedTarget: "admin" | "security" | "scale" | "ai" | "finance" | "trences" =
+      data.targetPortal === "trences" || hostKind === "trences"
+        ? "trences"
+        : data.targetPortal === "finance" || hostKind === "finance"
+          ? "finance"
+          : data.targetPortal === "ai" || hostKind === "ai"
+            ? "ai"
+            : data.targetPortal === "scale" || hostKind === "scale"
+              ? "scale"
+              : data.targetPortal === "security" || hostKind === "security"
+                ? "security"
+                : "admin";
+
+    // Strict owner-only enforcement for Finance OS (`as-finance-system`) & Trenches (`trences-system`)
+    if ((resolvedTarget === "finance" || resolvedTarget === "trences") && !access.isSuperAdmin) {
+      await logPortalSecurityEvent({
+        eventType: "owner_portal_unauthorized_role",
+        severity: "CRITICAL",
+        category: "security_violation",
+        endpoint: portal.ADMIN_PORTAL_LOGIN_PATH,
+        reasonCode: "NON_SUPER_ADMIN_OWNER_PORTAL",
+        actorUserId: userId,
+        actorRole: access.roles.join(",") || "admin",
+        actorEmail: data.email,
+        statusCode: 403,
+        metadata: { targetPortal: resolvedTarget },
+      });
+      await randomDelay();
+      return { ok: false as const, error: GENERIC_ADMIN_LOGIN_ERROR };
+    }
 
     // Periksa apakah akun admin mengaktifkan Supabase MFA (TOTP 2FA) — wajib fail-closed!
     const mfaOutcome = await evaluatePortalMfaChallenge({
@@ -501,7 +523,7 @@ const adminMfaSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9]{6}$/, "Kode verifikasi harus 6 digit angka."),
-  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai"]).optional(),
+  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai", "finance", "trences"]).optional(),
 });
 
 export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
@@ -604,20 +626,31 @@ export const adminPortalVerifyMfa = createServerFn({ method: "POST" })
 
     const { portalKindFromHost } = await import("./portal-domains");
     const hostKind = portalKindFromHost(host);
-    const resolvedTarget: "admin" | "studio" | "security" | "scale" | "ai" =
+    const resolvedTarget: "admin" | "studio" | "security" | "scale" | "ai" | "finance" | "trences" =
       ticket.portalScope === "see"
         ? "studio"
-        : data.targetPortal === "ai" || ticket.targetPortal === "ai" || hostKind === "ai"
-          ? "ai"
-          : data.targetPortal === "scale" ||
-              ticket.targetPortal === "scale" ||
-              hostKind === "scale"
-            ? "scale"
-            : data.targetPortal === "security" ||
-                ticket.targetPortal === "security" ||
-                hostKind === "security"
-              ? "security"
-              : "admin";
+        : data.targetPortal === "trences" ||
+            ticket.targetPortal === "trences" ||
+            hostKind === "trences"
+          ? "trences"
+          : data.targetPortal === "finance" ||
+              ticket.targetPortal === "finance" ||
+              hostKind === "finance"
+            ? "finance"
+            : data.targetPortal === "ai" || ticket.targetPortal === "ai" || hostKind === "ai"
+              ? "ai"
+              : data.targetPortal === "scale" ||
+                  ticket.targetPortal === "scale" ||
+                  hostKind === "scale"
+                ? "scale"
+                : data.targetPortal === "security" ||
+                    ticket.targetPortal === "security" ||
+                    hostKind === "security"
+                  ? "security"
+                  : "admin";
+    if ((resolvedTarget === "finance" || resolvedTarget === "trences") && !access.isSuperAdmin) {
+      return { ok: false as const, error: GENERIC_ADMIN_LOGIN_ERROR };
+    }
     const handoffUrl = await maybeMintCrossHostHandoff({
       userId,
       portalScope: ticket.portalScope,
@@ -1124,7 +1157,7 @@ export const changeMyPassword = createServerFn({ method: "POST" })
 /* --------------------- Cross-Portal Zero-Leak Handoff --------------------- */
 
 const crossPortalHandoffSchema = z.object({
-  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai"]),
+  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai", "finance", "trences"]),
   targetPath: z.string().max(240).optional(),
   refreshToken: z.string().min(5).max(4096),
 });
@@ -1195,6 +1228,18 @@ export const createCrossPortalHandoff = createServerFn({ method: "POST" })
         return {
           ok: false as const,
           error: "Sesi ini tidak memiliki izin membuka Portal AI System.",
+        };
+      }
+    }
+
+    if (data.targetPortal === "finance" || data.targetPortal === "trences") {
+      if (!portalState.adminVerified || !access.isSuperAdmin) {
+        return {
+          ok: false as const,
+          error:
+            data.targetPortal === "finance"
+              ? "Akses Owner Finance OS khusus Super Administrator dengan sesi admin terverifikasi."
+              : "Akses Trenches Sniper Terminal khusus Super Administrator dengan sesi admin terverifikasi.",
         };
       }
     }

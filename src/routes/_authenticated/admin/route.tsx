@@ -93,6 +93,7 @@ function NavList({
   collapsed = false,
   onNavigate,
   onSelectBadge,
+  onSwitchPortal,
 }: {
   permissions: string[];
   isSuperAdmin: boolean;
@@ -100,6 +101,10 @@ function NavList({
   collapsed?: boolean;
   onNavigate?: () => void;
   onSelectBadge?: (badgeKey: AdminBadgeKey) => void;
+  onSwitchPortal?: (
+    portal: "admin" | "studio" | "security" | "scale" | "ai" | "finance" | "trences",
+    path?: string,
+  ) => void;
 }) {
   const [search, setSearch] = useState("");
   const navigationId = useId();
@@ -204,7 +209,29 @@ function NavList({
                 {group.items.map((item) => {
                   const isActive = item.to === activeItem?.to;
                   const badgeCount = item.badgeKey && badges ? badges[item.badgeKey] : 0;
-                  const linkNode = (
+                  const linkNode = item.targetPortal && onSwitchPortal ? (
+                    <button
+                      type="button"
+                      aria-label={collapsed ? item.label : undefined}
+                      onClick={() => {
+                        onNavigate?.();
+                        onSwitchPortal(item.targetPortal!, item.to);
+                      }}
+                      className={cn(
+                        "relative flex min-h-10 w-full items-center rounded-lg text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                        collapsed ? "justify-center px-0" : "gap-2.5 px-2.5 py-2",
+                        "font-medium text-foreground/85 hover:bg-muted/80 hover:text-foreground",
+                      )}
+                    >
+                      <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      {!collapsed ? (
+                        <>
+                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                          <ExternalLink className="size-3 shrink-0 opacity-60" aria-hidden="true" />
+                        </>
+                      ) : null}
+                    </button>
+                  ) : (
                     <Link
                       to={item.to}
                       activeOptions={{ exact: true }}
@@ -493,6 +520,7 @@ function AdminLayout() {
                         badges={badges}
                         onNavigate={() => setOpen(false)}
                         onSelectBadge={markBadgeSeen}
+                        onSwitchPortal={(portal, path) => void switchPortal(portal, path)}
                       />
                     </div>
                   </SheetContent>
@@ -683,6 +711,26 @@ function AdminLayout() {
                         Security SOC (syssecurity-system)
                       </DropdownMenuItem>
                     ) : null}
+                    {data.isSuperAdmin ? (
+                      <>
+                        <DropdownMenuItem
+                          className="min-h-10"
+                          disabled={switchingTo === "finance"}
+                          onSelect={() => void switchPortal("finance", "/as/finance-os")}
+                        >
+                          <ExternalLink className="size-4" aria-hidden="true" />
+                          Owner Finance OS (as-finance-system)
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="min-h-10"
+                          disabled={switchingTo === "trences"}
+                          onSelect={() => void switchPortal("trences", "/as/trences")}
+                        >
+                          <ExternalLink className="size-4" aria-hidden="true" />
+                          Trenches Sniper (trences-system)
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild className="min-h-10">
                       <a href={getPublicWebsiteHref("/dashboard")}>Akun saya</a>
@@ -719,6 +767,7 @@ function AdminLayout() {
                 badges={badges}
                 collapsed={collapsed}
                 onSelectBadge={markBadgeSeen}
+                onSwitchPortal={(portal, path) => void switchPortal(portal, path)}
               />
             </div>
             <div className="shrink-0 border-t border-border/70 p-2">

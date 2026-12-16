@@ -25,6 +25,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 
 import { useOwnerFinance } from "@/components/finance-os/finance-os-context";
+import { usePortalSwitch } from "@/components/security/portal-switcher";
 
 export const Route = createFileRoute("/as/finance-os/")({
   component: OwnerFinanceOverviewPage,
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/as/finance-os/")({
 
 function OwnerFinanceOverviewPage() {
   const { data, perspective, openQuickAdd, fmtIdr } = useOwnerFinance();
+  const { switchPortal } = usePortalSwitch();
   const { health, businessSummary, businessTruth, kpis, degenRisk, pockets, transactions } = data;
 
   const personalTotal =
@@ -326,12 +328,13 @@ function OwnerFinanceOverviewPage() {
               <span>Target: {fmtIdr(health.emergencyTargetIdr)}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <Link
-                to="/as/finance-os/pulse"
+              <button
+                type="button"
+                onClick={() => void switchPortal("trences", "/as/trences")}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--fos-border-strong)] px-3 py-2 text-xs font-semibold hover:bg-[var(--fos-surface-muted)]"
               >
-                <TrendingUp className="h-3.5 w-3.5" /> Buka Pump.fun Pulse
-              </Link>
+                <TrendingUp className="h-3.5 w-3.5" /> Buka Trenches Sniper ↗
+              </button>
               <Link
                 to="/as/finance-os/cfo"
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--fos-border-strong)] px-3 py-2 text-xs font-semibold hover:bg-[var(--fos-surface-muted)]"

@@ -9,6 +9,7 @@ import {
   Briefcase,
   ClipboardList,
   CreditCard,
+  Crosshair,
   FileClock,
   Globe,
   Hammer,
@@ -36,6 +37,7 @@ import {
 } from "lucide-react";
 
 import type { AdminBadges } from "@/lib/admin.functions";
+import type { InternalPortalKind } from "@/lib/portal-domains";
 
 export type AdminBadgeKey = keyof AdminBadges;
 
@@ -53,6 +55,8 @@ export type AdminNavItem = {
   available: boolean;
   /** true = hanya tampil dan hanya boleh dibuka oleh role super_admin */
   superAdminOnly?: boolean;
+  /** Bila diarahkan ke subdomain portal terisolasi, gunakan handoff lintas subdomain */
+  targetPortal?: InternalPortalKind;
   /** Kunci badge notifikasi/antrean real-time pada sidebar admin */
   badgeKey?: AdminBadgeKey;
   /** Kata kunci tambahan untuk pencarian Command Palette */
@@ -115,6 +119,7 @@ export const adminNav: AdminNavGroup[] = [
         permission: "super_admin.required",
         available: true,
         superAdminOnly: true,
+        targetPortal: "finance",
         keywords: [
           "keuangan",
           "wealth",
@@ -122,9 +127,28 @@ export const adminNav: AdminNavGroup[] = [
           "tabungan",
           "investasi",
           "profit first",
+          "cfo",
+          "brankas",
+        ],
+      },
+      {
+        to: "/as/trences",
+        label: "Trenches Sniper Terminal",
+        icon: Crosshair,
+        permission: "super_admin.required",
+        available: true,
+        superAdminOnly: true,
+        targetPortal: "trences",
+        keywords: [
+          "trences",
+          "trenches",
+          "memecoin",
           "pumpfun",
           "solana",
-          "cfo",
+          "axiom",
+          "sniper",
+          "anti-rug",
+          "pulse",
         ],
       },
     ],

@@ -1,5 +1,5 @@
 /**
- * Pemetaan subdomain terisolasi untuk 5 portal internal Ebrystore.
+ * Pemetaan subdomain terisolasi untuk portal internal Ebrystore.
  *
  * - `app.ebrystore.my.id`                -> Toko publik, pembeli, seller, Teras, checkout, webhooks
  * - `dash-sysadmin.ebrystore.my.id`      -> Dashboard Admin (`/admin/*`) & Social Admin (`/see/as/socialadmin/*`)
@@ -7,11 +7,21 @@
  * - `syssecurity-system.ebrystore.my.id` -> Dashboard Security SOC (`/as/see/securityserv/*`)
  * - `scaleproduk.ebrystore.my.id`        -> Portal Scale Produk, Tarif & Laba Rugi (`/as/scale/*`)
  * - `aisystem.ebrystore.my.id`           -> Portal Control Plane AI Lintas Platform (`/as/ai/*`)
+ * - `as-finance-system.ebrystore.my.id`  -> Brankas Owner Finance OS (`/as/finance-os/*`, super_admin + MFA berlapis)
+ * - `trences-system.ebrystore.my.id`     -> Trenches Memecoin & 100-Rule Anti-Rug Sniper Terminal (`/as/trences/*`, super_admin + MFA)
  *
  * Domain root `ebrystore.my.id` tidak disentuh oleh router subdomain ini.
  */
 
-export type PortalKind = "app" | "admin" | "studio" | "security" | "scale" | "ai";
+export type PortalKind =
+  | "app"
+  | "admin"
+  | "studio"
+  | "security"
+  | "scale"
+  | "ai"
+  | "finance"
+  | "trences";
 export type InternalPortalKind = Exclude<PortalKind, "app">;
 
 export const PORTAL_HOSTS: Record<PortalKind, string> = {
@@ -21,6 +31,8 @@ export const PORTAL_HOSTS: Record<PortalKind, string> = {
   security: "syssecurity-system.ebrystore.my.id",
   scale: "scaleproduk.ebrystore.my.id",
   ai: "aisystem.ebrystore.my.id",
+  finance: "as-finance-system.ebrystore.my.id",
+  trences: "trences-system.ebrystore.my.id",
 };
 
 export function normalizeHostname(raw: string | null | undefined): string {
@@ -36,6 +48,8 @@ export function portalKindFromHost(rawHost: string | null | undefined): PortalKi
   if (host === PORTAL_HOSTS.security) return "security";
   if (host === PORTAL_HOSTS.scale) return "scale";
   if (host === PORTAL_HOSTS.ai) return "ai";
+  if (host === PORTAL_HOSTS.finance) return "finance";
+  if (host === PORTAL_HOSTS.trences) return "trences";
   return null;
 }
 
@@ -54,6 +68,8 @@ export function defaultPathForPortal(portal: PortalKind): string {
   if (portal === "security") return "/as/see/securityserv";
   if (portal === "scale") return "/as/scale";
   if (portal === "ai") return "/as/ai";
+  if (portal === "finance") return "/as/finance-os";
+  if (portal === "trences") return "/as/trences";
   return "/";
 }
 
@@ -83,10 +99,18 @@ export function isAdminPortalPath(pathname: string): boolean {
     lower === "/admin" ||
     lower.startsWith("/admin/") ||
     lower === "/see/as/socialadmin" ||
-    lower.startsWith("/see/as/socialadmin/") ||
-    lower === "/as/finance-os" ||
-    lower.startsWith("/as/finance-os/")
+    lower.startsWith("/see/as/socialadmin/")
   );
+}
+
+export function isFinancePortalPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return lower === "/as/finance-os" || lower.startsWith("/as/finance-os/");
+}
+
+export function isTrencesPortalPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return lower === "/as/trences" || lower.startsWith("/as/trences/");
 }
 
 export function isSecurityPortalPath(pathname: string): boolean {
@@ -109,6 +133,18 @@ export function isStudioPortalPath(pathname: string): boolean {
   if (lower === "/see/masuk" || lower.startsWith("/see/masuk/")) return false;
   if (lower === "/see/as/socialadmin" || lower.startsWith("/see/as/socialadmin/")) return false;
   return lower === "/see" || lower.startsWith("/see/");
+}
+
+/** Tentukan portal pemilik kanonis untuk suatu pathname. */
+export function portalKindForPath(pathname: string): PortalKind {
+  if (isFinancePortalPath(pathname)) return "finance";
+  if (isTrencesPortalPath(pathname)) return "trences";
+  if (isAdminPortalPath(pathname)) return "admin";
+  if (isSecurityPortalPath(pathname)) return "security";
+  if (isScalePortalPath(pathname)) return "scale";
+  if (isAiPortalPath(pathname)) return "ai";
+  if (isStudioPortalPath(pathname)) return "studio";
+  return "app";
 }
 
 /** Validasi & sanitasi path tujuan untuk portal internal tertentu (anti open-redirect & dot-segment traversal). */
@@ -137,6 +173,8 @@ export function safeTargetPathForPortal(
     if (portal === "security" && isSecurityPortalPath(pathOnly)) return full;
     if (portal === "scale" && isScalePortalPath(pathOnly)) return full;
     if (portal === "ai" && isAiPortalPath(pathOnly)) return full;
+    if (portal === "finance" && isFinancePortalPath(pathOnly)) return full;
+    if (portal === "trences" && isTrencesPortalPath(pathOnly)) return full;
     return fallback;
   } catch {
     return fallback;
@@ -161,6 +199,8 @@ export function isTrustedPortalHandoffUrl(rawUrl: string | null | undefined): bo
       `https://${PORTAL_HOSTS.security}`,
       `https://${PORTAL_HOSTS.scale}`,
       `https://${PORTAL_HOSTS.ai}`,
+      `https://${PORTAL_HOSTS.finance}`,
+      `https://${PORTAL_HOSTS.trences}`,
     ];
     const GlobalOrigin = (globalThis as unknown as {
       Origin?: { from: (v: unknown) => { isSameOrigin: (other: unknown) => boolean } };
@@ -207,65 +247,16 @@ export function computePortalHostRedirect(
   const lower = pathname.toLowerCase();
   if (isBypassPath(lower)) return null;
 
-  const suffix = `${pathname}${search}`;
-
-  if (currentKind === "app") {
-    if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
-    if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
-    if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
-    if (isAiPortalPath(pathname)) return `https://${PORTAL_HOSTS.ai}${suffix}`;
-    if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
-    return null;
-  }
-
   // Root `/` pada masing-masing subdomain internal langsung diarahkan ke beranda portalnya
-  if (pathname === "/" || pathname === "") {
+  if (currentKind !== "app" && (pathname === "/" || pathname === "")) {
     return `https://${PORTAL_HOSTS[currentKind]}${defaultPathForPortal(currentKind)}${search}`;
   }
 
-  if (currentKind === "admin") {
-    if (isAdminPortalPath(pathname)) return null;
-    if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
-    if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
-    if (isAiPortalPath(pathname)) return `https://${PORTAL_HOSTS.ai}${suffix}`;
-    if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
-    return `https://${PORTAL_HOSTS.app}${suffix}`;
-  }
+  const expectedKind = portalKindForPath(pathname);
+  if (expectedKind === currentKind) return null;
 
-  if (currentKind === "studio") {
-    if (isStudioPortalPath(pathname)) return null;
-    if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
-    if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
-    if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
-    if (isAiPortalPath(pathname)) return `https://${PORTAL_HOSTS.ai}${suffix}`;
-    return `https://${PORTAL_HOSTS.app}${suffix}`;
-  }
-
-  if (currentKind === "scale") {
-    if (isScalePortalPath(pathname)) return null;
-    if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
-    if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
-    if (isAiPortalPath(pathname)) return `https://${PORTAL_HOSTS.ai}${suffix}`;
-    if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
-    return `https://${PORTAL_HOSTS.app}${suffix}`;
-  }
-
-  if (currentKind === "ai") {
-    if (isAiPortalPath(pathname)) return null;
-    if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
-    if (isSecurityPortalPath(pathname)) return `https://${PORTAL_HOSTS.security}${suffix}`;
-    if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
-    if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
-    return `https://${PORTAL_HOSTS.app}${suffix}`;
-  }
-
-  // currentKind === "security"
-  if (isSecurityPortalPath(pathname)) return null;
-  if (isAdminPortalPath(pathname)) return `https://${PORTAL_HOSTS.admin}${suffix}`;
-  if (isScalePortalPath(pathname)) return `https://${PORTAL_HOSTS.scale}${suffix}`;
-  if (isAiPortalPath(pathname)) return `https://${PORTAL_HOSTS.ai}${suffix}`;
-  if (isStudioPortalPath(pathname)) return `https://${PORTAL_HOSTS.studio}${suffix}`;
-  return `https://${PORTAL_HOSTS.app}${suffix}`;
+  const suffix = `${pathname}${search}`;
+  return `https://${PORTAL_HOSTS[expectedKind]}${suffix}`;
 }
 
 /** URL untuk kembali ke website publik (`app.ebrystore.my.id`) dari subdomain portal internal. */

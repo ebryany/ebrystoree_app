@@ -25,6 +25,7 @@ import {
   type AdminNavGroup,
 } from "@/lib/admin-nav";
 import type { AdminBadges } from "@/lib/admin.functions";
+import { usePortalSwitch } from "@/components/security/portal-switcher";
 import { getPublicWebsiteHref } from "@/lib/portal-domains";
 
 export function AdminCommandPalette({
@@ -49,6 +50,7 @@ export function AdminCommandPalette({
   onSelectBadge?: (badgeKey: AdminBadgeKey) => void;
 }) {
   const navigate = useNavigate();
+  const { switchPortal } = usePortalSwitch();
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -169,7 +171,14 @@ export function AdminCommandPalette({
                   <CommandItem
                     key={`urgent-${item.to}`}
                     value={`antrean ${item.label}`}
-                    onSelect={() => item.to && goTo(item.to, item.badgeKey)}
+                    onSelect={() => {
+                    if (item.targetPortal && item.to) {
+                      onOpenChange(false);
+                      void switchPortal(item.targetPortal, item.to);
+                      return;
+                    }
+                    if (item.to) goTo(item.to, item.badgeKey);
+                  }}
                     className="min-h-10"
                   >
                     <item.icon className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -194,7 +203,14 @@ export function AdminCommandPalette({
                 <CommandItem
                   key={item.to}
                   value={`${group.label} ${item.label} ${keywords}`}
-                  onSelect={() => item.to && goTo(item.to, item.badgeKey)}
+                  onSelect={() => {
+                    if (item.targetPortal && item.to) {
+                      onOpenChange(false);
+                      void switchPortal(item.targetPortal, item.to);
+                      return;
+                    }
+                    if (item.to) goTo(item.to, item.badgeKey);
+                  }}
                   className="min-h-10"
                 >
                   <item.icon className="size-4 text-muted-foreground" aria-hidden="true" />
