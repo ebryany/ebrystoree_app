@@ -83,7 +83,9 @@ export function isAdminPortalPath(pathname: string): boolean {
     lower === "/admin" ||
     lower.startsWith("/admin/") ||
     lower === "/see/as/socialadmin" ||
-    lower.startsWith("/see/as/socialadmin/")
+    lower.startsWith("/see/as/socialadmin/") ||
+    lower === "/as/finance-os" ||
+    lower.startsWith("/as/finance-os/")
   );
 }
 

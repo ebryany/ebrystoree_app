@@ -1,0 +1,245 @@
+/*
+ * Isolated styling for EBRYSTORE Owner Finance OS (`/as/finance-os/*`).
+ *
+ * Design discipline (Astryx v0.7.12 + antislop-ui + Modern Web Guidance):
+ * - Imports Astryx prebuilt stylesheets; theme-neutral scopes itself via
+ *   `@scope ([data-astryx-theme="neutral"])` so existing EBRYSTORE pages are untouched.
+ * - SideNav, main porcelain canvas, tables, ledgers, and Pulse 3-column scanner are 100% SOLID.
+ * - Restrained iOS Glassmorphism is strictly capped to 3 focal surfaces:
+ *   1. `.fos-glass-hero` (Executive Net Worth card)
+ *   2. `.fos-glass-topbar` (Sticky top utility bar)
+ *   3. `.fos-glass-pill` (Floating command/status pill & drawer header)
+ * - Uses `color-mix(in oklab, ...)` (never `in oklch` with neutrals) and includes
+ *   `@media (forced-colors: active)` and `@media (prefers-reduced-motion: reduce)` fallbacks.
+ */
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+
+.fos-root {
+  --fos-canvas: #f5f7fa;
+  --fos-surface: #ffffff;
+  --fos-surface-muted: #f0f3f7;
+  --fos-sidebar: #fbfcfd;
+  --fos-ink: #111418;
+  --fos-ink-muted: #525d6d;
+  --fos-border: rgba(17, 20, 24, 0.09);
+  --fos-border-strong: rgba(17, 20, 24, 0.16);
+  --fos-accent: #111418;
+  --fos-positive: #15803d;
+  --fos-positive-bg: color-mix(in oklab, #15803d 10%, white);
+  --fos-negative: #b91c1c;
+  --fos-negative-bg: color-mix(in oklab, #b91c1c 10%, white);
+  --fos-warning: #b45309;
+  --fos-warning-bg: color-mix(in oklab, #b45309 11%, white);
+  --fos-info: #0369a1;
+  --fos-info-bg: color-mix(in oklab, #0369a1 10%, white);
+
+  min-height: 100dvh;
+  background-color: var(--fos-canvas);
+  color: var(--fos-ink);
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+
+.fos-root[data-fos-mode="dark"] {
+  --fos-canvas: #0f1216;
+  --fos-surface: #161b22;
+  --fos-surface-muted: #1d242e;
+  --fos-sidebar: #13171d;
+  --fos-ink: #f3f5f8;
+  --fos-ink-muted: #98a2b3;
+  --fos-border: rgba(243, 245, 248, 0.1);
+  --fos-border-strong: rgba(243, 245, 248, 0.18);
+  --fos-accent: #f3f5f8;
+  --fos-positive: #4ade80;
+  --fos-positive-bg: color-mix(in oklab, #22c55e 16%, #161b22);
+  --fos-negative: #f87171;
+  --fos-negative-bg: color-mix(in oklab, #ef4444 16%, #161b22);
+  --fos-warning: #fbbf24;
+  --fos-warning-bg: color-mix(in oklab, #f59e0b 16%, #161b22);
+  --fos-info: #38bdf8;
+  --fos-info-bg: color-mix(in oklab, #0ea5e9 16%, #161b22);
+  color-scheme: dark;
+}
+
+/* Solid matte sidebar — NEVER blurred glass */
+.fos-solid-sidebar {
+  background-color: var(--fos-sidebar) !important;
+  border-inline-end: 1px solid var(--fos-border);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Solid matte data surfaces (tables, ledgers, radar columns, cards) */
+.fos-solid-card {
+  background-color: var(--fos-surface);
+  border: 1px solid var(--fos-border);
+  border-radius: 14px;
+}
+
+/* Glass Surface #1: Executive Net Worth Hero Card (subtle translucent iOS light glass) */
+.fos-glass-hero {
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--fos-surface) 92%, #eef4f9) 0%,
+    color-mix(in oklab, var(--fos-surface) 88%, #f8f5ec) 100%
+  );
+  border: 1px solid var(--fos-border-strong);
+  border-radius: 18px;
+  box-shadow: 0 8px 28px -14px rgba(17, 20, 24, 0.12);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .fos-glass-hero {
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--fos-surface) 78%, transparent) 0%,
+      color-mix(in oklab, var(--fos-surface) 68%, #f4f7fb) 100%
+    );
+    backdrop-filter: saturate(170%) blur(14px);
+    -webkit-backdrop-filter: saturate(170%) blur(14px);
+  }
+}
+
+.fos-root[data-fos-mode="dark"] .fos-glass-hero {
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--fos-surface) 92%, #1d2633) 0%,
+    color-mix(in oklab, var(--fos-surface) 90%, #1c1f26) 100%
+  );
+  box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.5);
+}
+
+/* Glass Surface #2: Sticky Top Utility Bar */
+.fos-glass-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: color-mix(in oklab, var(--fos-surface) 94%, transparent);
+  border-bottom: 1px solid var(--fos-border);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .fos-glass-topbar {
+    background-color: color-mix(in oklab, var(--fos-surface) 80%, transparent);
+    backdrop-filter: saturate(180%) blur(14px);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+  }
+}
+
+/* Glass Surface #3: Floating Command Pill / Drawer Header */
+.fos-glass-pill {
+  background-color: color-mix(in oklab, var(--fos-surface) 92%, transparent);
+  border: 1px solid var(--fos-border-strong);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .fos-glass-pill {
+    background-color: color-mix(in oklab, var(--fos-surface) 78%, transparent);
+    backdrop-filter: saturate(170%) blur(12px);
+    -webkit-backdrop-filter: saturate(170%) blur(12px);
+  }
+}
+
+/* Financial typography: aligned digits */
+.fos-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.fos-mono {
+  font-family: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible Responsive Table Wrapper (Modern Web Guidance: responsive-table) */
+.fos-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 12px;
+  border: 1px solid var(--fos-border);
+  background-color: var(--fos-surface);
+}
+
+.fos-table-wrap:focus-visible {
+  outline: 2px solid var(--fos-info);
+  outline-offset: 2px;
+}
+
+.fos-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.fos-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--fos-surface-muted);
+  color: var(--fos-ink-muted);
+  font-weight: 600;
+  text-align: start;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--fos-border);
+  white-space: nowrap;
+}
+
+.fos-table tbody td,
+.fos-table tbody th {
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid var(--fos-border);
+  vertical-align: middle;
+}
+
+.fos-table tbody tr:last-child td,
+.fos-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.fos-table tbody tr:hover {
+  background-color: color-mix(in oklab, var(--fos-surface-muted) 65%, transparent);
+}
+
+/* High-contrast Forced Colors Mode fallback (Modern Web Guidance: color) */
+@media (forced-colors: active) {
+  .fos-glass-hero,
+  .fos-glass-topbar,
+  .fos-glass-pill,
+  .fos-solid-card,
+  .fos-solid-sidebar,
+  .fos-table-wrap {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fos-root *,
+  .fos-root *::before,
+  .fos-root *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .fos-no-print {
+    display: none !important;
+  }
+  .fos-root {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .fos-solid-card,
+  .fos-glass-hero {
+    box-shadow: none !important;
+    border: 1px solid #d0d7de !important;
+    break-inside: avoid;
+  }
+}

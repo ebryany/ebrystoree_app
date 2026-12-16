@@ -32,6 +32,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ArtikelIndexRouteImport } from './routes/artikel.index'
 import { Route as ArtikelSlugRouteImport } from './routes/artikel.$slug'
 import { Route as AsAiRouteRouteImport } from './routes/as/ai/route'
+import { Route as AsFinanceOsRouteRouteImport } from './routes/as/finance-os/route'
 import { Route as AsPortalHandoffRouteImport } from './routes/as.portal-handoff'
 import { Route as AsScaleRouteRouteImport } from './routes/as/scale/route'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -94,6 +95,13 @@ import { Route as AsAiChatRouteImport } from './routes/as/ai/chat'
 import { Route as AsAiGuardrailsRouteImport } from './routes/as/ai/guardrails'
 import { Route as AsAiKnowledgeRouteImport } from './routes/as/ai/knowledge'
 import { Route as AsAiMobileRouteImport } from './routes/as/ai/mobile'
+import { Route as AsFinanceOsIndexRouteImport } from './routes/as/finance-os/index'
+import { Route as AsFinanceOsBisnisRouteImport } from './routes/as/finance-os/bisnis'
+import { Route as AsFinanceOsCfoRouteImport } from './routes/as/finance-os/cfo'
+import { Route as AsFinanceOsDompetRouteImport } from './routes/as/finance-os/dompet'
+import { Route as AsFinanceOsInvestasiRouteImport } from './routes/as/finance-os/investasi'
+import { Route as AsFinanceOsPulseRouteImport } from './routes/as/finance-os/pulse'
+import { Route as AsFinanceOsTransaksiRouteImport } from './routes/as/finance-os/transaksi'
 import { Route as AsScaleIndexRouteImport } from './routes/as/scale/index'
 import { Route as AsScaleAiAdvisorRouteImport } from './routes/as/scale/ai-advisor'
 import { Route as AsScaleAnalitikRouteImport } from './routes/as/scale/analitik'
@@ -345,6 +353,11 @@ const ArtikelSlugRoute = ArtikelSlugRouteImport.update({
 const AsAiRouteRoute = AsAiRouteRouteImport.update({
   id: '/as/ai',
   path: '/as/ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AsFinanceOsRouteRoute = AsFinanceOsRouteRouteImport.update({
+  id: '/as/finance-os',
+  path: '/as/finance-os',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AsPortalHandoffRoute = AsPortalHandoffRouteImport.update({
@@ -687,6 +700,41 @@ const AsAiMobileRoute = AsAiMobileRouteImport.update({
   id: '/mobile',
   path: '/mobile',
   getParentRoute: () => AsAiRouteRoute,
+} as any)
+const AsFinanceOsIndexRoute = AsFinanceOsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AsFinanceOsRouteRoute,
+} as any)
+const AsFinanceOsBisnisRoute = AsFinanceOsBisnisRouteImport.update({
+  id: '/bisnis',
+  path: '/bisnis',
+  getParentRoute: () => AsFinanceOsRouteRoute,
+} as any)
+const AsFinanceOsCfoRoute = AsFinanceOsCfoRouteImport.update({
+  id: '/cfo',
+  path: '/cfo',
+  getParentRoute: () => AsFinanceOsRouteRoute,
+} as any)
+const AsFinanceOsDompetRoute = AsFinanceOsDompetRouteImport.update({
+  id: '/dompet',
+  path: '/dompet',
+  getParentRoute: () => AsFinanceOsRouteRoute,
+} as any)
+const AsFinanceOsInvestasiRoute = AsFinanceOsInvestasiRouteImport.update({
+  id: '/investasi',
+  path: '/investasi',
+  getParentRoute: () => AsFinanceOsRouteRoute,
+} as any)
+const AsFinanceOsPulseRoute = AsFinanceOsPulseRouteImport.update({
+  id: '/pulse',
+  path: '/pulse',
+  getParentRoute: () => AsFinanceOsRouteRoute,
+} as any)
+const AsFinanceOsTransaksiRoute = AsFinanceOsTransaksiRouteImport.update({
+  id: '/transaksi',
+  path: '/transaksi',
+  getParentRoute: () => AsFinanceOsRouteRoute,
 } as any)
 const AsScaleIndexRoute = AsScaleIndexRouteImport.update({
   id: '/',
@@ -1460,6 +1508,7 @@ export interface FileRoutesByFullPath {
   '/terasppob': typeof TerasppobRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/as/ai': typeof AsAiRouteRouteWithChildren
+  '/as/finance-os': typeof AsFinanceOsRouteRouteWithChildren
   '/as/scale': typeof AsScaleRouteRouteWithChildren
   '/see': typeof SeeDashboardRouteRouteWithChildren
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -1529,6 +1578,12 @@ export interface FileRoutesByFullPath {
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
+  '/as/finance-os/bisnis': typeof AsFinanceOsBisnisRoute
+  '/as/finance-os/cfo': typeof AsFinanceOsCfoRoute
+  '/as/finance-os/dompet': typeof AsFinanceOsDompetRoute
+  '/as/finance-os/investasi': typeof AsFinanceOsInvestasiRoute
+  '/as/finance-os/pulse': typeof AsFinanceOsPulseRoute
+  '/as/finance-os/transaksi': typeof AsFinanceOsTransaksiRoute
   '/as/scale/ai-advisor': typeof AsScaleAiAdvisorRoute
   '/as/scale/analitik': typeof AsScaleAnalitikRoute
   '/as/scale/escrow': typeof AsScaleEscrowRoute
@@ -1549,6 +1604,7 @@ export interface FileRoutesByFullPath {
   '/operator/': typeof AuthenticatedOperatorIndexRoute
   '/seller/': typeof AuthenticatedSellerIndexRoute
   '/as/ai/': typeof AsAiIndexRoute
+  '/as/finance-os/': typeof AsFinanceOsIndexRoute
   '/as/scale/': typeof AsScaleIndexRoute
   '/see/': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
@@ -1738,6 +1794,12 @@ export interface FileRoutesByTo {
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
+  '/as/finance-os/bisnis': typeof AsFinanceOsBisnisRoute
+  '/as/finance-os/cfo': typeof AsFinanceOsCfoRoute
+  '/as/finance-os/dompet': typeof AsFinanceOsDompetRoute
+  '/as/finance-os/investasi': typeof AsFinanceOsInvestasiRoute
+  '/as/finance-os/pulse': typeof AsFinanceOsPulseRoute
+  '/as/finance-os/transaksi': typeof AsFinanceOsTransaksiRoute
   '/as/scale/ai-advisor': typeof AsScaleAiAdvisorRoute
   '/as/scale/analitik': typeof AsScaleAnalitikRoute
   '/as/scale/escrow': typeof AsScaleEscrowRoute
@@ -1758,6 +1820,7 @@ export interface FileRoutesByTo {
   '/operator': typeof AuthenticatedOperatorIndexRoute
   '/seller': typeof AuthenticatedSellerIndexRoute
   '/as/ai': typeof AsAiIndexRoute
+  '/as/finance-os': typeof AsFinanceOsIndexRoute
   '/as/scale': typeof AsScaleIndexRoute
   '/see': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
@@ -1892,6 +1955,7 @@ export interface FileRoutesById {
   '/terasppob': typeof TerasppobRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/as/ai': typeof AsAiRouteRouteWithChildren
+  '/as/finance-os': typeof AsFinanceOsRouteRouteWithChildren
   '/as/scale': typeof AsScaleRouteRouteWithChildren
   '/see/_dashboard': typeof SeeDashboardRouteRouteWithChildren
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -1961,6 +2025,12 @@ export interface FileRoutesById {
   '/as/ai/guardrails': typeof AsAiGuardrailsRoute
   '/as/ai/knowledge': typeof AsAiKnowledgeRoute
   '/as/ai/mobile': typeof AsAiMobileRoute
+  '/as/finance-os/bisnis': typeof AsFinanceOsBisnisRoute
+  '/as/finance-os/cfo': typeof AsFinanceOsCfoRoute
+  '/as/finance-os/dompet': typeof AsFinanceOsDompetRoute
+  '/as/finance-os/investasi': typeof AsFinanceOsInvestasiRoute
+  '/as/finance-os/pulse': typeof AsFinanceOsPulseRoute
+  '/as/finance-os/transaksi': typeof AsFinanceOsTransaksiRoute
   '/as/scale/ai-advisor': typeof AsScaleAiAdvisorRoute
   '/as/scale/analitik': typeof AsScaleAnalitikRoute
   '/as/scale/escrow': typeof AsScaleEscrowRoute
@@ -1981,6 +2051,7 @@ export interface FileRoutesById {
   '/_authenticated/operator/': typeof AuthenticatedOperatorIndexRoute
   '/_authenticated/seller/': typeof AuthenticatedSellerIndexRoute
   '/as/ai/': typeof AsAiIndexRoute
+  '/as/finance-os/': typeof AsFinanceOsIndexRoute
   '/as/scale/': typeof AsScaleIndexRoute
   '/see/_dashboard/': typeof SeeDashboardIndexRoute
   '/_authenticated/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
@@ -2115,6 +2186,7 @@ export interface FileRouteTypes {
     | '/terasppob'
     | '/admin'
     | '/as/ai'
+    | '/as/finance-os'
     | '/as/scale'
     | '/see'
     | '/.mcp/list-tools'
@@ -2184,6 +2256,12 @@ export interface FileRouteTypes {
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
+    | '/as/finance-os/bisnis'
+    | '/as/finance-os/cfo'
+    | '/as/finance-os/dompet'
+    | '/as/finance-os/investasi'
+    | '/as/finance-os/pulse'
+    | '/as/finance-os/transaksi'
     | '/as/scale/ai-advisor'
     | '/as/scale/analitik'
     | '/as/scale/escrow'
@@ -2204,6 +2282,7 @@ export interface FileRouteTypes {
     | '/operator/'
     | '/seller/'
     | '/as/ai/'
+    | '/as/finance-os/'
     | '/as/scale/'
     | '/see/'
     | '/admin/chat/$id'
@@ -2393,6 +2472,12 @@ export interface FileRouteTypes {
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
+    | '/as/finance-os/bisnis'
+    | '/as/finance-os/cfo'
+    | '/as/finance-os/dompet'
+    | '/as/finance-os/investasi'
+    | '/as/finance-os/pulse'
+    | '/as/finance-os/transaksi'
     | '/as/scale/ai-advisor'
     | '/as/scale/analitik'
     | '/as/scale/escrow'
@@ -2413,6 +2498,7 @@ export interface FileRouteTypes {
     | '/operator'
     | '/seller'
     | '/as/ai'
+    | '/as/finance-os'
     | '/as/scale'
     | '/see'
     | '/admin/chat/$id'
@@ -2546,6 +2632,7 @@ export interface FileRouteTypes {
     | '/terasppob'
     | '/_authenticated/admin'
     | '/as/ai'
+    | '/as/finance-os'
     | '/as/scale'
     | '/see/_dashboard'
     | '/.mcp/list-tools'
@@ -2615,6 +2702,12 @@ export interface FileRouteTypes {
     | '/as/ai/guardrails'
     | '/as/ai/knowledge'
     | '/as/ai/mobile'
+    | '/as/finance-os/bisnis'
+    | '/as/finance-os/cfo'
+    | '/as/finance-os/dompet'
+    | '/as/finance-os/investasi'
+    | '/as/finance-os/pulse'
+    | '/as/finance-os/transaksi'
     | '/as/scale/ai-advisor'
     | '/as/scale/analitik'
     | '/as/scale/escrow'
@@ -2635,6 +2728,7 @@ export interface FileRouteTypes {
     | '/_authenticated/operator/'
     | '/_authenticated/seller/'
     | '/as/ai/'
+    | '/as/finance-os/'
     | '/as/scale/'
     | '/see/_dashboard/'
     | '/_authenticated/admin/chat/$id'
@@ -2768,6 +2862,7 @@ export interface RootRouteChildren {
   SyaratKetentuanRoute: typeof SyaratKetentuanRoute
   TerasppobRoute: typeof TerasppobRoute
   AsAiRouteRoute: typeof AsAiRouteRouteWithChildren
+  AsFinanceOsRouteRoute: typeof AsFinanceOsRouteRouteWithChildren
   AsScaleRouteRoute: typeof AsScaleRouteRouteWithChildren
   SeeDashboardRouteRoute: typeof SeeDashboardRouteRouteWithChildren
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
@@ -2983,6 +3078,13 @@ declare module '@tanstack/react-router' {
       path: '/as/ai'
       fullPath: '/as/ai'
       preLoaderRoute: typeof AsAiRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/as/finance-os': {
+      id: '/as/finance-os'
+      path: '/as/finance-os'
+      fullPath: '/as/finance-os'
+      preLoaderRoute: typeof AsFinanceOsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/as/portal-handoff': {
@@ -3418,6 +3520,55 @@ declare module '@tanstack/react-router' {
       fullPath: '/as/ai/mobile'
       preLoaderRoute: typeof AsAiMobileRouteImport
       parentRoute: typeof AsAiRouteRoute
+    }
+    '/as/finance-os/': {
+      id: '/as/finance-os/'
+      path: '/'
+      fullPath: '/as/finance-os/'
+      preLoaderRoute: typeof AsFinanceOsIndexRouteImport
+      parentRoute: typeof AsFinanceOsRouteRoute
+    }
+    '/as/finance-os/bisnis': {
+      id: '/as/finance-os/bisnis'
+      path: '/bisnis'
+      fullPath: '/as/finance-os/bisnis'
+      preLoaderRoute: typeof AsFinanceOsBisnisRouteImport
+      parentRoute: typeof AsFinanceOsRouteRoute
+    }
+    '/as/finance-os/cfo': {
+      id: '/as/finance-os/cfo'
+      path: '/cfo'
+      fullPath: '/as/finance-os/cfo'
+      preLoaderRoute: typeof AsFinanceOsCfoRouteImport
+      parentRoute: typeof AsFinanceOsRouteRoute
+    }
+    '/as/finance-os/dompet': {
+      id: '/as/finance-os/dompet'
+      path: '/dompet'
+      fullPath: '/as/finance-os/dompet'
+      preLoaderRoute: typeof AsFinanceOsDompetRouteImport
+      parentRoute: typeof AsFinanceOsRouteRoute
+    }
+    '/as/finance-os/investasi': {
+      id: '/as/finance-os/investasi'
+      path: '/investasi'
+      fullPath: '/as/finance-os/investasi'
+      preLoaderRoute: typeof AsFinanceOsInvestasiRouteImport
+      parentRoute: typeof AsFinanceOsRouteRoute
+    }
+    '/as/finance-os/pulse': {
+      id: '/as/finance-os/pulse'
+      path: '/pulse'
+      fullPath: '/as/finance-os/pulse'
+      preLoaderRoute: typeof AsFinanceOsPulseRouteImport
+      parentRoute: typeof AsFinanceOsRouteRoute
+    }
+    '/as/finance-os/transaksi': {
+      id: '/as/finance-os/transaksi'
+      path: '/transaksi'
+      fullPath: '/as/finance-os/transaksi'
+      preLoaderRoute: typeof AsFinanceOsTransaksiRouteImport
+      parentRoute: typeof AsFinanceOsRouteRoute
     }
     '/as/scale/': {
       id: '/as/scale/'
@@ -4678,6 +4829,29 @@ const AsAiRouteRouteWithChildren = AsAiRouteRoute._addFileChildren(
   AsAiRouteRouteChildren,
 )
 
+interface AsFinanceOsRouteRouteChildren {
+  AsFinanceOsBisnisRoute: typeof AsFinanceOsBisnisRoute
+  AsFinanceOsCfoRoute: typeof AsFinanceOsCfoRoute
+  AsFinanceOsDompetRoute: typeof AsFinanceOsDompetRoute
+  AsFinanceOsInvestasiRoute: typeof AsFinanceOsInvestasiRoute
+  AsFinanceOsPulseRoute: typeof AsFinanceOsPulseRoute
+  AsFinanceOsTransaksiRoute: typeof AsFinanceOsTransaksiRoute
+  AsFinanceOsIndexRoute: typeof AsFinanceOsIndexRoute
+}
+
+const AsFinanceOsRouteRouteChildren: AsFinanceOsRouteRouteChildren = {
+  AsFinanceOsBisnisRoute: AsFinanceOsBisnisRoute,
+  AsFinanceOsCfoRoute: AsFinanceOsCfoRoute,
+  AsFinanceOsDompetRoute: AsFinanceOsDompetRoute,
+  AsFinanceOsInvestasiRoute: AsFinanceOsInvestasiRoute,
+  AsFinanceOsPulseRoute: AsFinanceOsPulseRoute,
+  AsFinanceOsTransaksiRoute: AsFinanceOsTransaksiRoute,
+  AsFinanceOsIndexRoute: AsFinanceOsIndexRoute,
+}
+
+const AsFinanceOsRouteRouteWithChildren =
+  AsFinanceOsRouteRoute._addFileChildren(AsFinanceOsRouteRouteChildren)
+
 interface AsScaleRouteRouteChildren {
   AsScaleAiAdvisorRoute: typeof AsScaleAiAdvisorRoute
   AsScaleAnalitikRoute: typeof AsScaleAnalitikRoute
@@ -4855,6 +5029,7 @@ const rootRouteChildren: RootRouteChildren = {
   SyaratKetentuanRoute: SyaratKetentuanRoute,
   TerasppobRoute: TerasppobRoute,
   AsAiRouteRoute: AsAiRouteRouteWithChildren,
+  AsFinanceOsRouteRoute: AsFinanceOsRouteRouteWithChildren,
   AsScaleRouteRoute: AsScaleRouteRouteWithChildren,
   SeeDashboardRouteRoute: SeeDashboardRouteRouteWithChildren,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
