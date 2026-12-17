@@ -106,14 +106,14 @@ function TrencesYieldPage() {
             <div className="trn-display text-xs font-bold text-[var(--trn-ink)]">Solana Validators Live</div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="trn-card p-2">
-                <div className="text-[10px] text-[var(--trn-ink-dim)]">Aktif</div>
-                <div className="trn-mono text-sm font-extrabold text-[var(--trn-up)]">
+                <div className="text-[11px] text-[var(--trn-ink-dim)]">Aktif</div>
+                <div className="trn-mono text-sm font-semibold text-[var(--trn-up)]">
                   {overview.activeValidatorsCount.toLocaleString("en-US")}
                 </div>
               </div>
               <div className="trn-card p-2">
-                <div className="text-[10px] text-[var(--trn-ink-dim)]">Delinquent</div>
-                <div className="trn-mono text-sm font-extrabold text-[var(--trn-warn)]">
+                <div className="text-[11px] text-[var(--trn-ink-dim)]">Delinquent</div>
+                <div className="trn-mono text-sm font-semibold text-[var(--trn-warn)]">
                   {overview.delinquentValidatorsCount}
                 </div>
               </div>
@@ -143,7 +143,7 @@ function TrencesYieldPage() {
                 key={c}
                 type="button"
                 onClick={() => setChainFilter(c)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                   chainFilter === c
                     ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "trn-btn-subtle text-[var(--trn-ink-muted)]"
@@ -193,14 +193,14 @@ function TrencesYieldPage() {
             <button
               type="button"
               onClick={() => setSortBy("tvlUsd")}
-              className={`rounded-full px-2.5 py-1 font-semibold ${sortBy === "tvlUsd" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle"}`}
+              className={`rounded-lg px-2.5 py-1 font-medium ${sortBy === "tvlUsd" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle"}`}
             >
               TVL Tertinggi
             </button>
             <button
               type="button"
               onClick={() => setSortBy("apy")}
-              className={`rounded-full px-2.5 py-1 font-semibold ${sortBy === "apy" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle"}`}
+              className={`rounded-lg px-2.5 py-1 font-medium ${sortBy === "apy" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle"}`}
             >
               APY Tertinggi
             </button>
@@ -213,7 +213,7 @@ function TrencesYieldPage() {
         <div className="trn-panel overflow-hidden xl:col-span-9">
           <div tabIndex={0} role="region" aria-label="Tabel pool yield DeFiLlama" className="trn-scroll-x">
             <table className="w-full min-w-[760px] text-left text-xs">
-              <thead className="trn-surface-bar border-b border-[var(--trn-border)] text-[10px] uppercase tracking-wider text-[var(--trn-ink-dim)]">
+              <thead className="trn-surface-bar border-b border-[var(--trn-border)] text-[11px] font-medium text-[var(--trn-ink-dim)]">
                 <tr>
                   <th className="px-3 py-2">Protokol / Pool</th>
                   <th className="px-3 py-2">Chain</th>
@@ -274,7 +274,7 @@ function TrencesYieldPage() {
 
         <aside className="trn-panel p-4 space-y-3 xl:col-span-3 h-fit">
           <div>
-            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
               Yield Simulator
             </h2>
             <p className="mt-0.5 text-[11px] text-[var(--trn-ink-muted)]">
@@ -289,7 +289,7 @@ function TrencesYieldPage() {
                 <div className="text-[11px] text-[var(--trn-ink-dim)]">
                   {activePool.project} ({activePool.chain})
                 </div>
-                <div className="trn-mono mt-1.5 text-sm font-extrabold text-[var(--trn-up)]">
+                <div className="trn-mono mt-1.5 text-sm font-semibold text-[var(--trn-up)]">
                   {activePool.apy.toFixed(2)}% APY
                 </div>
               </div>

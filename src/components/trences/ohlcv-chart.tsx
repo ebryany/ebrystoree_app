@@ -31,12 +31,12 @@ export function TrencesOhlcvChart({
     let chartInstance: { remove: () => void; applyOptions: (o: Record<string, unknown>) => void } | null = null;
 
     const isDark = resolvedTheme === "dark";
-    const bgColor = isDark ? "#121317" : "#ffffff";
-    const textColor = isDark ? "#a1a9b8" : "#525d6d";
-    const gridColor = isDark ? "#1e2129" : "#f1f4f8";
-    const borderColor = isDark ? "#232731" : "#eaeef3";
-    const upColor = isDark ? "#10b981" : "#0e7c71";
-    const downColor = isDark ? "#f87171" : "#dc2626";
+    const bgColor = isDark ? "#19191b" : "#ffffff";
+    const textColor = isDark ? "#a1a1a6" : "#525d6d";
+    const gridColor = isDark ? "#232325" : "#f1f4f8";
+    const borderColor = isDark ? "#2d2d31" : "#eaeef3";
+    const upColor = isDark ? "#4cc38a" : "#0e7c71";
+    const downColor = isDark ? "#f06064" : "#dc2626";
     const crossColor = isDark ? "#2dd4bf" : "#111418";
 
     void import("lightweight-charts").then(({ CandlestickSeries, ColorType, createChart }) => {

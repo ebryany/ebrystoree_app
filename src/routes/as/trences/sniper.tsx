@@ -248,7 +248,7 @@ function TrencesSniper100Page() {
                 key={key}
                 type="button"
                 onClick={() => applyPreset(key)}
-                className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-medium ${
                   draft.preset_key === key
                     ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "trn-btn-subtle text-[var(--trn-ink-muted)]"
@@ -502,18 +502,18 @@ function TrencesSniper100Page() {
             <button
               type="button"
               onClick={() => setSelectedModule("ALL")}
-              className={`trn-mono rounded-full px-2.5 py-1 text-[11px] font-bold ${
+              className={`trn-mono rounded-lg px-2.5 py-1 text-[11px] font-medium ${
                 selectedModule === "ALL" ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
               }`}
             >
-              ALL (100)
+              Semua (100)
             </button>
             {SNIPER_100_MODULES.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedModule(m.id)}
-                className={`trn-mono shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                className={`trn-mono shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium ${
                   selectedModule === m.id
                     ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "text-[var(--trn-ink-dim)] hover:text-[var(--trn-ink)]"

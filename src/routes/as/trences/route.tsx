@@ -385,41 +385,39 @@ function TrencesTerminalLayoutInner() {
               <div className="flex items-center gap-3">
                 <Link
                   to="/as/trences"
-                  className="inline-flex select-none items-center gap-1.5 text-[var(--trn-ink)]"
+                  className="inline-flex select-none items-center gap-2 text-[var(--trn-ink)]"
                 >
                   <TerasMark className="size-[22px] shrink-0" />
-                  <span className="trn-display text-[18px] font-bold leading-none tracking-[-0.035em]">
+                  <span className="trn-display text-[17px] font-semibold leading-none tracking-[-0.025em]">
                     Teras
                   </span>
-                  <span className="trn-tag trn-tag-accent trn-mono ml-0.5">WEB3</span>
+                  <span className="trn-tag trn-tag-accent trn-mono">Web3</span>
                 </Link>
 
                 <button
                   type="button"
                   onClick={() => setCmdOpen(true)}
-                  className="trn-btn-subtle hidden h-8 items-center gap-2 px-3 text-xs text-[var(--trn-ink-muted)] md:inline-flex"
+                  className="trn-btn-subtle hidden h-9 items-center gap-2 px-3 text-xs text-[var(--trn-ink-muted)] md:inline-flex"
                 >
-                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Cari CA atau workspace...</span>
-                  <kbd className="trn-mono rounded border border-[var(--trn-border-strong)] bg-[var(--trn-panel)] px-1.5 py-0.5 text-[10px] text-[var(--trn-ink-dim)]">
-                    Ctrl+K
-                  </kbd>
+                  <Search className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  <span>Cari CA atau menu</span>
+                  <kbd className="trn-kbd">Ctrl K</kbd>
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {/* Chain Switcher Pill */}
+              <div className="flex items-center gap-2">
+                {/* Chain Switcher (nested 8px -> 6px radius) */}
                 <div
                   role="group"
                   aria-label="Pilih jaringan blockchain"
-                  className="hidden items-center rounded-full border border-[var(--trn-border)] bg-[var(--trn-surface)] p-0.5 lg:flex"
+                  className="hidden items-center gap-0.5 rounded-lg border border-[var(--trn-border)] bg-[var(--trn-surface)] p-0.5 lg:flex"
                 >
                   {CHAIN_OPTIONS.map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => setChain(c.id)}
-                      className={`trn-mono rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      className={`trn-mono rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         chain === c.id
                           ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                           : "text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
@@ -430,21 +428,21 @@ function TrencesTerminalLayoutInner() {
                   ))}
                 </div>
 
-                {/* Quick Buy SOL Presets */}
+                {/* Quick Buy SOL Presets (WCAG AA pill-bg contrast in both Light & Dark) */}
                 <div
                   role="group"
                   aria-label="Preset Quick Buy SOL"
-                  className="hidden items-center gap-0.5 rounded-full border border-[var(--trn-border)] bg-[var(--trn-surface)] px-1.5 py-0.5 2xl:flex"
+                  className="hidden items-center gap-0.5 rounded-lg border border-[var(--trn-border)] bg-[var(--trn-surface)] px-1.5 py-0.5 2xl:flex"
                 >
-                  <span className="trn-mono px-1.5 text-[10px] font-semibold text-[var(--trn-ink-dim)]">BUY</span>
+                  <span className="trn-mono px-1.5 text-[10px] font-medium text-[var(--trn-ink-dim)]">SOL</span>
                   {QUICK_SOL_PRESETS.map((sol) => (
                     <button
                       key={sol}
                       type="button"
                       onClick={() => setQuickBuySol(sol)}
-                      className={`trn-mono rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      className={`trn-mono rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
                         quickBuySol === sol
-                          ? "bg-[var(--trn-accent)] text-white"
+                          ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                           : "text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
                       }`}
                     >
@@ -453,17 +451,17 @@ function TrencesTerminalLayoutInner() {
                   ))}
                 </div>
 
-                {/* Real Non-Custodial Wallet Connect Obsidian Pill */}
+                {/* Real Non-Custodial Wallet Connect */}
                 <button
                   type="button"
                   onClick={() => wallet.setWalletModalOpen(true)}
-                  className={`trn-mono inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold ${
+                  className={`trn-mono inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-medium ${
                     wallet.walletAddress
                       ? "border border-[var(--trn-up)]/35 bg-[var(--trn-up-soft)] text-[var(--trn-up)]"
                       : "trn-btn-primary"
                   }`}
                 >
-                  <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Wallet className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   {wallet.walletAddress ? (
                     <>
                       <span>{maskValue(shortAddr(wallet.walletAddress, 4, 4), stealthMode)}</span>
@@ -484,9 +482,13 @@ function TrencesTerminalLayoutInner() {
                   onClick={toggleTheme}
                   title={resolvedTheme === "dark" ? "Beralih ke Teras Light" : "Beralih ke Teras Dark"}
                   aria-label={resolvedTheme === "dark" ? "Beralih ke mode terang" : "Beralih ke mode gelap"}
-                  className="trn-btn-subtle grid h-8 w-8 place-items-center text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
+                  className="trn-btn-subtle grid h-9 w-9 place-items-center text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
                 >
-                  {resolvedTheme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                  {resolvedTheme === "dark" ? (
+                    <Sun className="h-4 w-4" strokeWidth={1.5} />
+                  ) : (
+                    <Moon className="h-4 w-4" strokeWidth={1.5} />
+                  )}
                 </button>
 
                 <button
@@ -494,30 +496,35 @@ function TrencesTerminalLayoutInner() {
                   onClick={toggleStealthMode}
                   title="Mode Privasi Stealth (Ctrl+Shift+H)"
                   aria-label={stealthMode ? "Matikan mode privasi" : "Aktifkan mode privasi"}
-                  className={`trn-btn-subtle grid h-8 w-8 place-items-center ${
+                  className={`trn-btn-subtle grid h-9 w-9 place-items-center ${
                     stealthMode ? "text-[var(--trn-accent)]" : "text-[var(--trn-ink-muted)]"
                   }`}
                 >
-                  {stealthMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {stealthMode ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.5} />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.5} />
+                  )}
                 </button>
 
                 <button
                   type="button"
                   disabled={switchingTo === "finance"}
                   onClick={() => void switchPortal("finance", "/as/finance-os")}
-                  className="trn-btn-subtle hidden h-8 items-center px-3 text-[11px] font-semibold xl:inline-flex"
+                  className="trn-btn-subtle hidden h-9 items-center px-3 text-xs font-medium xl:inline-flex"
                 >
-                  {switchingTo === "finance" ? "..." : "Finance OS"}
+                  {switchingTo === "finance" ? "Memuat" : "Finance OS"}
                 </button>
 
                 <button
                   type="button"
                   onClick={() => void refresh()}
                   aria-label="Segarkan data pasar"
-                  className="trn-btn-subtle grid h-8 w-8 place-items-center text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
+                  className="trn-btn-subtle grid h-9 w-9 place-items-center text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
                 >
                   <RefreshCw
-                    className={`h-3.5 w-3.5 ${stateFetching ? "animate-spin text-[var(--trn-accent)]" : ""}`}
+                    strokeWidth={1.5}
+                    className={`h-4 w-4 ${stateFetching ? "animate-spin text-[var(--trn-accent)]" : ""}`}
                   />
                 </button>
 
@@ -529,9 +536,9 @@ function TrencesTerminalLayoutInner() {
                     evmWallet.disconnectEvmWallet();
                   }}
                   aria-label="Kunci layar terminal"
-                  className="trn-btn-subtle grid h-8 w-8 place-items-center text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
+                  className="trn-btn-subtle grid h-9 w-9 place-items-center text-[var(--trn-ink-muted)] hover:text-[var(--trn-ink)]"
                 >
-                  <Lock className="h-3.5 w-3.5" />
+                  <Lock className="h-4 w-4" strokeWidth={1.5} />
                 </button>
               </div>
             </div>
@@ -641,28 +648,28 @@ function TrencesTerminalLayoutInner() {
             }}
           >
             <div className="trn-panel w-full max-w-lg overflow-hidden">
-              <form onSubmit={handleCmdSubmit} className="flex items-center gap-2 border-b border-[var(--trn-border)] px-3 py-2.5">
-                <Search className="h-4 w-4 text-[var(--trn-ink-dim)]" />
+              <form onSubmit={handleCmdSubmit} className="flex items-center gap-2 border-b border-[var(--trn-border)] px-4 py-3">
+                <Search className="h-4 w-4 text-[var(--trn-ink-dim)]" strokeWidth={1.5} />
                 <input
                   type="text"
                   autoFocus
                   value={cmdQuery}
                   onChange={(e) => setCmdQuery(e.target.value)}
-                  placeholder="Tempel CA Solana/EVM untuk Audit 100-Rule, atau ketik nama menu..."
-                  className="trn-mono flex-1 bg-transparent text-xs text-[var(--trn-ink)] focus:outline-none"
+                  placeholder="Tempel alamat kontrak Solana/EVM atau nama workspace"
+                  className="trn-mono flex-1 rounded-md bg-transparent px-1.5 py-1 text-xs text-[var(--trn-ink)] focus-visible:outline-2 focus-visible:outline-[var(--trn-accent)]"
                 />
                 <button
                   type="button"
                   onClick={() => setCmdOpen(false)}
                   aria-label="Tutup pencarian cepat"
-                  className="trn-btn-subtle grid h-7 w-7 place-items-center"
+                  className="trn-btn-subtle grid h-8 w-8 place-items-center"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" strokeWidth={1.5} />
                 </button>
               </form>
-              <div className="p-2.5 space-y-1">
-                <div className="px-2 py-1 text-[10px] font-bold uppercase text-[var(--trn-ink-dim)]">
-                  10 Workspace Teras Web3
+              <div className="p-3 space-y-2">
+                <div className="px-2 text-xs font-medium text-[var(--trn-ink-dim)]">
+                  Workspace Teras Web3
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {NAV_ITEMS.filter(

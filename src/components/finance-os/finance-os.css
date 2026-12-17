@@ -1,68 +1,101 @@
 /*
  * Isolated styling for EBRYSTORE Owner Finance OS (`/as/finance-os/*`).
  *
- * Design discipline (Astryx v0.7.12 + antislop-ui + Modern Web Guidance):
+ * Combined design discipline: Astryx v0.7.12 + Unslop (Damir Sokolovsky,
+ * CC BY 4.0) + Antislop Hard Gate & Purpose-Gate + Modern Web Guidance.
  * - Imports Astryx prebuilt stylesheets; theme-neutral scopes itself via
  *   `@scope ([data-astryx-theme="neutral"])` so existing EBRYSTORE pages are untouched.
- * - SideNav, main porcelain canvas, tables, ledgers, and Pulse 3-column scanner are 100% SOLID.
- * - Restrained iOS Glassmorphism is strictly capped to 3 focal surfaces:
- *   1. `.fos-glass-hero` (Executive Net Worth card)
- *   2. `.fos-glass-topbar` (Sticky top utility bar)
- *   3. `.fos-glass-pill` (Floating command/status pill & drawer header)
- * - Uses `color-mix(in oklab, ...)` (never `in oklch` with neutrals) and includes
- *   `@media (forced-colors: active)` and `@media (prefers-reduced-motion: reduce)` fallbacks.
+ * - Glassmorphism strictly capped to 1 surface (`.fos-glass-topbar`) per R-10.
+ *   SideNav, Executive Net Worth Hero, data cards, tables, and dialogs stay SOLID.
+ * - Light: porcelain neutral ramp (#F5F7FA / #FFFFFF) with 8% hairlines & Ink-Teal accent (#0E7C71).
+ * - Dark: Unslop Graphite neutral ramp (#0F0F10 sidebar / #141415 canvas / #19191B card / #232325 raised)
+ *   with 8% hairlines, #4CC38A positive, #E5484D negative, and theme-aware Recharts tokens.
  */
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
 
 .fos-root {
+  --fos-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --fos-canvas: #f5f7fa;
   --fos-surface: #ffffff;
-  --fos-surface-muted: #f0f3f7;
+  --fos-surface-muted: #eef2f6;
   --fos-sidebar: #fbfcfd;
   --fos-ink: #111418;
   --fos-ink-muted: #525d6d;
-  --fos-border: rgba(17, 20, 24, 0.09);
+  --fos-border: rgba(17, 20, 24, 0.08);
   --fos-border-strong: rgba(17, 20, 24, 0.16);
   --fos-accent: #111418;
-  --fos-positive: #15803d;
-  --fos-positive-bg: color-mix(in oklab, #15803d 10%, white);
-  --fos-negative: #b91c1c;
-  --fos-negative-bg: color-mix(in oklab, #b91c1c 10%, white);
+  --fos-brand: #0e7c71;
+  --fos-brand-soft: color-mix(in oklab, #0e7c71 10%, white);
+  --fos-positive: #0e7c71;
+  --fos-positive-bg: color-mix(in oklab, #0e7c71 10%, white);
+  --fos-negative: #c42329;
+  --fos-negative-bg: color-mix(in oklab, #c42329 10%, white);
   --fos-warning: #b45309;
   --fos-warning-bg: color-mix(in oklab, #b45309 11%, white);
-  --fos-info: #0369a1;
-  --fos-info-bg: color-mix(in oklab, #0369a1 10%, white);
+  --fos-info: #0b6158;
+  --fos-info-bg: color-mix(in oklab, #0e7c71 10%, white);
+  --fos-chart-muted: #cbd5e1;
+  --fos-chart-accent: #0e7c71;
+  --fos-chart-grid: rgba(17, 20, 24, 0.08);
+  --fos-shadow-card: 0 1px 2px rgba(17, 20, 24, 0.05);
+  --fos-inset-top: none;
 
   min-height: 100dvh;
   background-color: var(--fos-canvas);
   color: var(--fos-ink);
   font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  accent-color: var(--fos-brand);
   color-scheme: light;
 }
 
 .fos-root[data-fos-mode="dark"] {
-  --fos-canvas: #0f1216;
-  --fos-surface: #161b22;
-  --fos-surface-muted: #1d242e;
-  --fos-sidebar: #13171d;
-  --fos-ink: #f3f5f8;
-  --fos-ink-muted: #98a2b3;
-  --fos-border: rgba(243, 245, 248, 0.1);
-  --fos-border-strong: rgba(243, 245, 248, 0.18);
-  --fos-accent: #f3f5f8;
-  --fos-positive: #4ade80;
-  --fos-positive-bg: color-mix(in oklab, #22c55e 16%, #161b22);
-  --fos-negative: #f87171;
-  --fos-negative-bg: color-mix(in oklab, #ef4444 16%, #161b22);
-  --fos-warning: #fbbf24;
-  --fos-warning-bg: color-mix(in oklab, #f59e0b 16%, #161b22);
-  --fos-info: #38bdf8;
-  --fos-info-bg: color-mix(in oklab, #0ea5e9 16%, #161b22);
+  --fos-canvas: #141415;
+  --fos-surface: #19191b;
+  --fos-surface-muted: #232325;
+  --fos-sidebar: #0f0f10;
+  --fos-ink: #ededed;
+  --fos-ink-muted: #a1a1a6;
+  --fos-border: rgba(237, 237, 237, 0.08);
+  --fos-border-strong: rgba(237, 237, 237, 0.16);
+  --fos-accent: #ededed;
+  --fos-brand: #2dd4bf;
+  --fos-brand-soft: color-mix(in oklab, #2dd4bf 14%, #19191b);
+  --fos-positive: #4cc38a;
+  --fos-positive-bg: color-mix(in oklab, #4cc38a 14%, #19191b);
+  --fos-negative: #f06064;
+  --fos-negative-bg: color-mix(in oklab, #f06064 14%, #19191b);
+  --fos-warning: #f5b942;
+  --fos-warning-bg: color-mix(in oklab, #f5b942 14%, #19191b);
+  --fos-info: #5eead4;
+  --fos-info-bg: color-mix(in oklab, #2dd4bf 14%, #19191b);
+  --fos-chart-muted: #323236;
+  --fos-chart-accent: #4cc38a;
+  --fos-chart-grid: rgba(237, 237, 237, 0.08);
+  --fos-shadow-card: none;
+  --fos-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   color-scheme: dark;
 }
 
-/* Solid matte sidebar — NEVER blurred glass */
+.fos-display {
+  font-family: "Sora Variable", "Sora", ui-sans-serif, system-ui, sans-serif;
+}
+
+.fos-kbd {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--fos-border-strong);
+  background-color: var(--fos-surface);
+  padding: 1px 6px;
+  font-family: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--fos-ink-muted);
+}
+
+/* Solid matte sidebar, never blurred glass */
 .fos-solid-sidebar {
   background-color: var(--fos-sidebar) !important;
   border-inline-end: 1px solid var(--fos-border);
@@ -70,47 +103,27 @@
   -webkit-backdrop-filter: none !important;
 }
 
-/* Solid matte data surfaces (tables, ledgers, radar columns, cards) */
+/* Solid matte data surfaces (nested radius: 16px card -> 10px inner items -> 8px controls) */
 .fos-solid-card {
   background-color: var(--fos-surface);
   border: 1px solid var(--fos-border);
-  border-radius: 14px;
+  border-radius: 16px;
+  box-shadow: var(--fos-shadow-card);
 }
 
-/* Glass Surface #1: Executive Net Worth Hero Card (subtle translucent iOS light glass) */
+/* Executive Net Worth Hero Card: tactile solid neutral tone shift (no heavy glass blur or glow) */
 .fos-glass-hero {
   background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--fos-surface) 92%, #eef4f9) 0%,
-    color-mix(in oklab, var(--fos-surface) 88%, #f8f5ec) 100%
+    180deg,
+    var(--fos-surface) 0%,
+    color-mix(in oklab, var(--fos-surface) 92%, var(--fos-surface-muted)) 100%
   );
   border: 1px solid var(--fos-border-strong);
-  border-radius: 18px;
-  box-shadow: 0 8px 28px -14px rgba(17, 20, 24, 0.12);
+  border-radius: 16px;
+  box-shadow: var(--fos-shadow-card), var(--fos-inset-top);
 }
 
-@supports (backdrop-filter: blur(1px)) {
-  .fos-glass-hero {
-    background: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--fos-surface) 78%, transparent) 0%,
-      color-mix(in oklab, var(--fos-surface) 68%, #f4f7fb) 100%
-    );
-    backdrop-filter: saturate(170%) blur(14px);
-    -webkit-backdrop-filter: saturate(170%) blur(14px);
-  }
-}
-
-.fos-root[data-fos-mode="dark"] .fos-glass-hero {
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--fos-surface) 92%, #1d2633) 0%,
-    color-mix(in oklab, var(--fos-surface) 90%, #1c1f26) 100%
-  );
-  box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.5);
-}
-
-/* Glass Surface #2: Sticky Top Utility Bar */
+/* Single Glass Focal Surface (R-10 dose cap = 1): Sticky Top Utility Bar */
 .fos-glass-topbar {
   position: sticky;
   top: 0;
@@ -121,24 +134,16 @@
 
 @supports (backdrop-filter: blur(1px)) {
   .fos-glass-topbar {
-    background-color: color-mix(in oklab, var(--fos-surface) 80%, transparent);
-    backdrop-filter: saturate(180%) blur(14px);
-    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    background-color: color-mix(in oklab, var(--fos-surface) 84%, transparent);
+    backdrop-filter: saturate(150%) blur(12px);
+    -webkit-backdrop-filter: saturate(150%) blur(12px);
   }
 }
 
-/* Glass Surface #3: Floating Command Pill / Drawer Header */
+/* Solid raised dialog header / status surface */
 .fos-glass-pill {
-  background-color: color-mix(in oklab, var(--fos-surface) 92%, transparent);
-  border: 1px solid var(--fos-border-strong);
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  .fos-glass-pill {
-    background-color: color-mix(in oklab, var(--fos-surface) 78%, transparent);
-    backdrop-filter: saturate(170%) blur(12px);
-    -webkit-backdrop-filter: saturate(170%) blur(12px);
-  }
+  background-color: var(--fos-surface-muted);
+  border-bottom: 1px solid var(--fos-border);
 }
 
 /* Financial typography: aligned digits */
@@ -157,13 +162,18 @@
   overflow: auto;
   max-inline-size: 100%;
   container-type: inline-size;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--fos-border);
   background-color: var(--fos-surface);
 }
 
-.fos-table-wrap:focus-visible {
-  outline: 2px solid var(--fos-info);
+.fos-table-wrap:focus-visible,
+.fos-root button:focus-visible,
+.fos-root a:focus-visible,
+.fos-root input:focus-visible,
+.fos-root select:focus-visible,
+.fos-root textarea:focus-visible {
+  outline: 2px solid var(--fos-brand);
   outline-offset: 2px;
 }
 
@@ -180,18 +190,23 @@
   z-index: 2;
   background-color: var(--fos-surface-muted);
   color: var(--fos-ink-muted);
-  font-weight: 600;
+  font-weight: 500;
+  font-size: 0.75rem;
   text-align: start;
-  padding: 0.65rem 0.85rem;
+  padding: 0.625rem 0.75rem;
   border-bottom: 1px solid var(--fos-border);
   white-space: nowrap;
 }
 
 .fos-table tbody td,
 .fos-table tbody th {
-  padding: 0.7rem 0.85rem;
+  padding: 0.75rem;
   border-bottom: 1px solid var(--fos-border);
   vertical-align: middle;
+}
+
+.fos-table tbody tr {
+  transition: background-color 140ms var(--fos-ease);
 }
 
 .fos-table tbody tr:last-child td,

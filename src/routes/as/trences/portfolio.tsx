@@ -237,8 +237,8 @@ function TrencesPortfolioPage() {
         <div className="trn-surface-bar flex flex-wrap items-center justify-between gap-2 border-b border-[var(--trn-border)] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <Wallet className="h-4 w-4 text-[var(--trn-accent)]" />
-            <h1 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
-              Real On-Chain Solana Wallet Holdings (SPL &amp; Token-2022)
+            <h1 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
+              Saldo Dompet Solana On-Chain (SPL &amp; Token-2022)
             </h1>
             {wallet.holdings && <span className="trn-tag trn-mono">RPC: {wallet.holdings.rpcSource}</span>}
           </div>
@@ -432,7 +432,7 @@ function TrencesPortfolioPage() {
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <form onSubmit={handleProfitSkim} className="trn-panel p-4 space-y-3 lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
               Profit-Skimming ke Finance OS (SN097)
             </h2>
             <button
@@ -482,7 +482,7 @@ function TrencesPortfolioPage() {
 
         <div className="trn-panel p-4 space-y-2.5 lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
               9Router AI Trade Coach, Pajak &amp; Panic Flatten
             </h2>
             <div className="flex flex-wrap items-center gap-1.5">

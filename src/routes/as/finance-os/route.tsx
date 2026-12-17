@@ -64,6 +64,7 @@ export const Route = createFileRoute("/as/finance-os")({
 });
 
 const IDLE_LOCK_MS = 15 * 60 * 1000; // 15 minutes idle auto-lock
+const FOS_THEME_STORAGE_KEY = "ebry-owner-finance-theme";
 
 function currentYearMonth(): string {
   const d = new Date();
@@ -84,11 +85,54 @@ function OwnerFinanceOsLayout() {
   const [periodMonth, setPeriodMonth] = useState(currentYearMonth);
   const [privacyMasked, setPrivacyMasked] = useState(false);
   const [perspective, setPerspective] = useState<FinancePerspective>("combined");
-  const [darkMode, setDarkMode] = useState(false);
+  const [themePref, setThemePref] = useState<"light" | "dark" | "system">("light");
+  const [systemDark, setSystemDark] = useState(false);
   const [vaultLocked, setVaultLocked] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddTab, setQuickAddTab] = useState<"ai" | "manual">("ai");
   const reportedRef = useRef(false);
+
+  // Sync light/dark preference with localStorage, cross-tab storage event, and matchMedia change
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(FOS_THEME_STORAGE_KEY);
+      if (saved === "light" || saved === "dark" || saved === "system") {
+        setThemePref(saved);
+      }
+    } catch {
+      // ignore storage access issues
+    }
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    setSystemDark(mq.matches);
+    const onMq = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", onMq);
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== FOS_THEME_STORAGE_KEY) return;
+      if (e.newValue === "light" || e.newValue === "dark" || e.newValue === "system") {
+        setThemePref(e.newValue);
+      } else {
+        setThemePref("light");
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      mq.removeEventListener("change", onMq);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  const darkMode = themePref === "system" ? systemDark : themePref === "dark";
+
+  const setDarkMode = useCallback((next: boolean) => {
+    const val: "light" | "dark" = next ? "dark" : "light";
+    setThemePref(val);
+    try {
+      window.localStorage.setItem(FOS_THEME_STORAGE_KEY, val);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const { data: access, isLoading: accessLoading } = useQuery({
     queryKey: ["admin-access", user?.id],
@@ -294,13 +338,13 @@ function OwnerFinanceOsLayout() {
             type="button"
             disabled={switchingTo === "trences"}
             onClick={() => void switchPortal("trences", "/as/trences")}
-            className="flex w-full items-center justify-between rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface-muted)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--fos-ink)] hover:opacity-90"
+            className="flex w-full items-center justify-between rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface-muted)] px-3 py-2 text-xs font-medium text-[var(--fos-ink)] transition-opacity hover:opacity-90"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Crosshair className="h-3.5 w-3.5" />
-              Trenches Sniper
+            <span className="inline-flex items-center gap-2">
+              <Crosshair className="h-4 w-4 text-[var(--fos-ink-muted)]" strokeWidth={1.5} />
+              Teras Web3
             </span>
-            <ExternalLink className="h-3 w-3 opacity-60" />
+            <ExternalLink className="h-3.5 w-3.5 text-[var(--fos-ink-muted)]" strokeWidth={1.5} />
           </button>
           <button
             type="button"
@@ -393,10 +437,10 @@ function OwnerFinanceOsLayout() {
   );
 
   const topBarElement = (
-    <header className="fos-glass-topbar fos-no-print flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 lg:px-6">
+    <header className="fos-glass-topbar fos-no-print flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-6">
       <div className="flex items-center gap-3">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--fos-ink-muted)]">
-          <LayoutDashboard className="h-3.5 w-3.5" />
+        <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--fos-ink-muted)]">
+          <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />
           Periode
         </span>
         <input
@@ -406,7 +450,7 @@ function OwnerFinanceOsLayout() {
           onChange={(e) => {
             if (/^\d{4}-\d{2}$/.test(e.target.value)) setPeriodMonth(e.target.value);
           }}
-          className="fos-num rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-2.5 py-1 text-xs font-medium"
+          className="fos-num rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3 py-1.5 text-xs font-medium"
         />
         <div className="hidden md:block">
           <SegmentedControl
@@ -423,11 +467,14 @@ function OwnerFinanceOsLayout() {
       </div>
 
       <div className="flex items-center gap-2">
+        <span className="hidden items-center gap-1.5 text-xs text-[var(--fos-ink-muted)] xl:inline-flex">
+          <kbd className="fos-kbd">Ctrl K</kbd>
+        </span>
         <Button
           label={privacyMasked ? "Tampilkan Nominal" : "Mode Stealth"}
           variant="secondary"
           size="sm"
-          icon={privacyMasked ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+          icon={privacyMasked ? <Eye className="h-4 w-4" strokeWidth={1.5} /> : <EyeOff className="h-4 w-4" strokeWidth={1.5} />}
           onClick={() => setPrivacyMasked((p) => !p)}
         />
 
@@ -436,8 +483,8 @@ function OwnerFinanceOsLayout() {
           variant="secondary"
           size="sm"
           isIconOnly
-          icon={darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          onClick={() => setDarkMode((d) => !d)}
+          icon={darkMode ? <Sun className="h-4 w-4" strokeWidth={1.5} /> : <Moon className="h-4 w-4" strokeWidth={1.5} />}
+          onClick={() => setDarkMode(!darkMode)}
         />
 
         <Button
@@ -445,7 +492,7 @@ function OwnerFinanceOsLayout() {
           variant="secondary"
           size="sm"
           isIconOnly
-          icon={<Lock className="h-3.5 w-3.5" />}
+          icon={<Lock className="h-4 w-4" strokeWidth={1.5} />}
           onClick={() => setVaultLocked(true)}
         />
       </div>
@@ -489,7 +536,7 @@ function OwnerFinanceOsLayout() {
               role="dialog"
               aria-modal="true"
               aria-label="Brankas Terkunci"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6 backdrop-blur-md"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-6"
             >
               <div className="fos-solid-card w-full max-w-sm space-y-4 p-6 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--fos-surface-muted)]">

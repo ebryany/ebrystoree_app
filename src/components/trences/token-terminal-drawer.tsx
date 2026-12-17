@@ -194,7 +194,7 @@ export function TokenTerminalDrawer() {
         );
         if (st === "confirmed" || st === "finalized") {
           window.clearInterval(timer);
-          toast.success("Transaksi Solana Mainnet TERKONFIRMASI!");
+          toast.success("Transaksi Solana Mainnet terkonfirmasi");
           void wallet.refreshHoldings();
           void refresh();
         } else if (st === "failed") {
@@ -488,8 +488,8 @@ export function TokenTerminalDrawer() {
         <div className="flex items-center justify-between gap-3 border-b border-[var(--trn-border)] px-4 py-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="trn-mono text-sm font-extrabold text-[var(--trn-ink)]">
-                {report ? `$${report.token.symbol}` : "Memindai Token..."}
+              <span className="trn-mono text-sm font-semibold text-[var(--trn-ink)]">
+                {report ? `$${report.token.symbol}` : "Memindai token"}
               </span>
               {report && (
                 <span className="trn-tag trn-mono uppercase">
@@ -976,24 +976,24 @@ export function TokenTerminalDrawer() {
                         <button
                           type="button"
                           onClick={() => setExecMode("real")}
-                          className={`rounded px-3 py-1 text-xs font-bold ${
+                          className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                             execMode === "real"
                               ? "bg-[var(--trn-up-soft)] text-[var(--trn-up)] border border-[var(--trn-up)]/40"
                               : "trn-btn-subtle text-[var(--trn-ink-muted)]"
                           }`}
                         >
-                          REAL MAINNET (NON-CUSTODIAL)
+                          Real Mainnet (Non-Custodial)
                         </button>
                         <button
                           type="button"
                           onClick={() => setExecMode("paper")}
-                          className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                             execMode === "paper"
                               ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                               : "trn-btn-subtle text-[var(--trn-ink-muted)]"
                           }`}
                         >
-                          PAPER LAB
+                          Paper Lab
                         </button>
                       </div>
 
@@ -1058,7 +1058,7 @@ export function TokenTerminalDrawer() {
                               key={amt}
                               type="button"
                               onClick={() => setQuickBuySol(amt)}
-                              className={`trn-mono rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                              className={`trn-mono rounded-lg px-2.5 py-1 text-[11px] font-medium ${
                                 quickBuySol === amt ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle"
                               }`}
                             >

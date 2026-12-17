@@ -112,7 +112,7 @@ function OwnerFinanceWalletsAndPocketsPage() {
         if (alive && res.ok && res.status === "paid") {
           setQrisPaid(true);
           qrisSeq.trigger();
-          toast.success("Setoran tabungan QRIS terdeteksi lunas!");
+          toast.success("Setoran tabungan QRIS terdeteksi lunas.");
         }
       } catch {
         /* ignore transient poll error */
@@ -279,7 +279,7 @@ function OwnerFinanceWalletsAndPocketsPage() {
         toast.success(`QRIS Tabungan ${res.qris.depositNumber} dibuat.`);
       } else {
         setActiveQris(null);
-        toast.success("Setoran tabungan berhasil tercatat & dibagi otomatis ke kantong!");
+        toast.success("Setoran tabungan berhasil tercatat dan dibagi otomatis ke kantong.");
         await refresh();
       }
       setDepNote("");
@@ -313,7 +313,7 @@ function OwnerFinanceWalletsAndPocketsPage() {
           <div>
             <h2 className="text-sm font-semibold">Setor Tabungan Terhitung Otomatis (3 Jalur)</h2>
             <p className="text-xs text-[var(--fos-ink-muted)]">
-              Masuk ke schema privat owner_finance_private — tidak pernah tercampur order atau saldo marketplace.
+              Masuk ke schema privat owner_finance_private dan tidak pernah tercampur order atau saldo marketplace.
             </p>
           </div>
           <Badge label="Auto-Split Aktif" variant="info" />
@@ -361,7 +361,7 @@ function OwnerFinanceWalletsAndPocketsPage() {
               onChange={(e) => setDepAccountId(e.target.value)}
               className="w-full rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3 py-2 text-sm"
             >
-              <option value="">— Tanpa Rekening —</option>
+              <option value="">Tanpa rekening</option>
               {activeAccounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.safe_alias}
@@ -427,7 +427,7 @@ function OwnerFinanceWalletsAndPocketsPage() {
               <QrisFrameStatusOverlay
                 phase={qrisSeq.phase}
                 confirmedTitle="Tabungan Diterima"
-                confirmedSubtitle="Saldo kantong diperbarui!"
+                confirmedSubtitle="Saldo kantong diperbarui"
               />
             </div>
             <div className="space-y-2 text-xs">
@@ -446,7 +446,7 @@ function OwnerFinanceWalletsAndPocketsPage() {
                   rel="noopener noreferrer"
                   className="inline-block font-semibold text-[var(--fos-info)] underline"
                 >
-                  Buka Halaman Invoice {activeQris.provider} →
+                  Buka Halaman Invoice {activeQris.provider}
                 </a>
               )}
             </div>
@@ -622,7 +622,7 @@ function OwnerFinanceWalletsAndPocketsPage() {
                   type="text"
                   value={accWalletAddr}
                   onChange={(e) => setAccWalletAddr(e.target.value)}
-                  placeholder="Alamat PUBLIK saja (JANGAN masukkan private key/seed!)"
+                  placeholder="Alamat publik saja (jangan masukkan private key atau seed)"
                   className="fos-mono rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3 py-2 text-xs sm:col-span-2"
                 />
               </div>

@@ -157,7 +157,7 @@ function TrencesDiscoverPage() {
       <section className="trn-panel p-3">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h1 className="trn-display mr-2 text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h1 className="trn-display mr-2 text-sm font-semibold text-[var(--trn-ink)]">
               Discover Screener
             </h1>
             {(
@@ -171,7 +171,7 @@ function TrencesDiscoverPage() {
                 key={k}
                 type="button"
                 onClick={() => setMode(k)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                   mode === k
                     ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "trn-btn-subtle text-[var(--trn-ink-muted)]"
@@ -233,7 +233,7 @@ function TrencesDiscoverPage() {
           className="trn-scroll-x"
         >
           <table className="w-full min-w-[1040px] text-left text-xs">
-            <thead className="trn-surface-bar border-b border-[var(--trn-border)] text-[10px] uppercase tracking-wider text-[var(--trn-ink-dim)]">
+            <thead className="trn-surface-bar border-b border-[var(--trn-border)] text-[11px] font-medium text-[var(--trn-ink-dim)]">
               <tr>
                 <th className="px-3 py-2">Pair / Token</th>
                 <th className="px-3 py-2 text-right">Price</th>

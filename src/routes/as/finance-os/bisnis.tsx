@@ -83,7 +83,7 @@ function OwnerFinanceBusinessPage() {
       return;
     }
     if (drawMode === "owner_draw" && numeric > bs.safeToDrawIdr && bs.safeToDrawIdr > 0) {
-      toast.warning("Nominal melebihi batas Safe-to-Draw! Pastikan uang escrow & modal PPOB tidak tersentuh.");
+      toast.warning("Nominal melebihi batas Safe-to-Draw. Pastikan uang escrow dan modal PPOB tidak tersentuh.");
     }
     setBusy(true);
     try {
@@ -138,7 +138,7 @@ function OwnerFinanceBusinessPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Bisnis EBRYSTORE — True Net Profit & Profit First</h1>
+          <h1 className="fos-display text-xl font-semibold tracking-tight">Bisnis EBRYSTORE: True Net Profit &amp; Profit First</h1>
           <p className="text-xs text-[var(--fos-ink-muted)]">
             Sinkronisasi langsung dari database produksi (Fee Ledger + Profit Nyata PPOB + Lhie + Bantuan Tugas − MDR − OPEX − Escrow).
           </p>
@@ -323,7 +323,7 @@ function OwnerFinanceBusinessPage() {
                     onChange={(e) => setTargetAccId(e.target.value)}
                     className="w-full rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3 py-2 text-sm"
                   >
-                    <option value="">— Tanpa Akun Spesifik —</option>
+                    <option value="">Tanpa akun spesifik</option>
                     {accounts
                       .filter((a) => !a.is_archived)
                       .map((a) => (
@@ -350,8 +350,8 @@ function OwnerFinanceBusinessPage() {
               <Button
                 label={
                   drawMode === "owner_draw"
-                    ? "Eksekusi Profit Sweep → Pribadi"
-                    : "Catat Suntik Modal Pribadi → Bisnis"
+                    ? "Eksekusi Profit Sweep ke Pribadi"
+                    : "Catat Suntik Modal ke Bisnis"
                 }
                 variant="primary"
                 type="submit"

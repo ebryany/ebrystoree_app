@@ -228,11 +228,11 @@ export function QuickAddTransactionDialog({
                 value={naturalText}
                 onChange={(e) => setNaturalText(e.target.value)}
                 placeholder="Contoh: kopi siang 28rb gopay, bayar listrik 250rb bca, lalu sisihkan 500rb ke dana darurat"
-                className="w-full rounded-xl border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--fos-info)]"
+                className="w-full rounded-xl border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3.5 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-[var(--fos-brand)]"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-[var(--fos-ink-muted)]">
-                  9Router hanya membuat draft tervalidasi Zod — saldo tidak berubah sebelum Anda klik Simpan.
+                  9Router hanya membuat draft tervalidasi Zod; saldo tidak berubah sebelum Anda klik Simpan.
                 </span>
                 <Button
                   label="Parse 9Router"
@@ -350,7 +350,7 @@ export function QuickAddTransactionDialog({
                     onChange={(e) => setAccountId(e.target.value)}
                     className="w-full rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3 py-2 text-sm"
                   >
-                    <option value="">— Tanpa Akun —</option>
+                    <option value="">Tanpa akun</option>
                     {activeAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.safe_alias} ({fmtIdr(a.balance_idr, { compact: true })})
@@ -405,7 +405,7 @@ export function QuickAddTransactionDialog({
                     onChange={(e) => setPocketId(e.target.value)}
                     className="w-full rounded-lg border border-[var(--fos-border-strong)] bg-[var(--fos-surface)] px-3 py-2 text-sm"
                   >
-                    <option value="">— Tidak masuk kantong —</option>
+                    <option value="">Tidak masuk kantong</option>
                     {activePockets.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}

@@ -123,28 +123,28 @@ function TrencesWeb3Architecture400Page() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
           <div className="trn-card p-3">
-            <div className="text-[10px] uppercase text-[var(--trn-ink-dim)]">Total Arsitektur</div>
-            <div className="trn-mono mt-1 text-lg font-extrabold text-[var(--trn-ink)]">
-              {WEB3_400_COUNTS.total} Fitur
+            <div className="text-[11px] text-[var(--trn-ink-dim)]">Total arsitektur</div>
+            <div className="trn-mono mt-1 text-xl font-semibold text-[var(--trn-ink)]">
+              {WEB3_400_COUNTS.total} fitur
             </div>
           </div>
           <div className="trn-card p-3">
-            <div className="text-[10px] uppercase text-[var(--trn-ink-dim)]">Live Active (Zero-Key)</div>
-            <div className="trn-mono mt-1 text-lg font-extrabold text-[var(--trn-up)]">
+            <div className="text-[11px] text-[var(--trn-ink-dim)]">Live aktif (tanpa kunci)</div>
+            <div className="trn-mono mt-1 text-xl font-semibold text-[var(--trn-up)]">
               {WEB3_400_COUNTS.liveActive}
             </div>
           </div>
           <div className="trn-card p-3">
-            <div className="text-[10px] uppercase text-[var(--trn-ink-dim)]">Wallet-Sign Ready</div>
-            <div className="trn-mono mt-1 text-lg font-extrabold text-[var(--trn-accent)]">
+            <div className="text-[11px] text-[var(--trn-ink-dim)]">Siap tanda tangan dompet</div>
+            <div className="trn-mono mt-1 text-xl font-semibold text-[var(--trn-accent)]">
               {WEB3_400_COUNTS.walletSignReady}
             </div>
           </div>
           <div className="trn-card p-3">
-            <div className="text-[10px] uppercase text-[var(--trn-ink-dim)]">Opsional API Key Berbayar</div>
-            <div className="trn-mono mt-1 text-lg font-extrabold text-[var(--trn-warn)]">
+            <div className="text-[11px] text-[var(--trn-ink-dim)]">Opsional kunci API berbayar</div>
+            <div className="trn-mono mt-1 text-xl font-semibold text-[var(--trn-warn)]">
               {WEB3_400_COUNTS.envKeyOptional}
             </div>
           </div>
@@ -227,7 +227,7 @@ function TrencesWeb3Architecture400Page() {
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  className={`rounded-lg px-3 py-1.5 text-[11px] font-medium ${
                     statusFilter === st
                       ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                       : "trn-btn-subtle text-[var(--trn-ink-muted)]"
@@ -244,7 +244,7 @@ function TrencesWeb3Architecture400Page() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari W3-001..W3-400, protokol, fitur..."
+                placeholder="Cari W3-001..W3-400 atau protokol"
                 className="trn-input h-8 w-full pl-8 pr-2.5 text-xs"
               />
             </div>
@@ -254,20 +254,20 @@ function TrencesWeb3Architecture400Page() {
             <button
               type="button"
               onClick={() => setDomainFilter(0)}
-              className={`trn-mono shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                domainFilter === 0 ? "bg-[var(--trn-accent)] text-white" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
+              className={`trn-mono shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium ${
+                domainFilter === 0 ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
               }`}
             >
-              16 DOMAIN
+              16 Domain
             </button>
             {WEB3_400_DOMAINS.map((d) => (
               <button
                 key={d.code}
                 type="button"
                 onClick={() => setDomainFilter(d.domainNo)}
-                className={`trn-mono shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                className={`trn-mono shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium ${
                   domainFilter === d.domainNo
-                    ? "bg-[var(--trn-accent)] text-white"
+                    ? "bg-[var(--trn-pill-bg)] text-[var(--trn-pill-fg)]"
                     : "trn-btn-subtle text-[var(--trn-ink-muted)]"
                 }`}
               >

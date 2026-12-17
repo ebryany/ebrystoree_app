@@ -268,6 +268,42 @@ describe("TRENCES Web3 Fase 1: Non-Custodial Real Mainnet Core Security & Crypto
       expect(src, `${rel} must not contain lightning emoji`).not.toContain("\u26a1");
       expect(src, `${rel} must not contain rocket emoji`).not.toContain("\ud83d\ude80");
       expect(src, `${rel} must not contain fire emoji`).not.toContain("\ud83d\udd25");
+      // Unslop + Antislop typography & motion purity
+      expect(src, `${rel} must not use font-extrabold`).not.toContain("font-extrabold");
+      expect(src, `${rel} must not use font-black`).not.toContain("font-black");
+      expect(src, `${rel} must not use uppercase tracking-*`).not.toMatch(/uppercase\s+tracking-/);
+      expect(src, `${rel} must not use transition-all`).not.toContain("transition-all");
+      expect(src, `${rel} must not use animate-pulse`).not.toContain("animate-pulse");
     }
+
+    const financeOsUiFiles = [
+      "src/components/finance-os/finance-os.css",
+      "src/components/finance-os/quick-add-dialog.tsx",
+      "src/routes/as/finance-os/route.tsx",
+      "src/routes/as/finance-os/index.tsx",
+      "src/routes/as/finance-os/bisnis.tsx",
+      "src/routes/as/finance-os/dompet.tsx",
+      "src/routes/as/finance-os/transaksi.tsx",
+      "src/routes/as/finance-os/investasi.tsx",
+      "src/routes/as/finance-os/cfo.tsx",
+    ];
+    for (const rel of financeOsUiFiles) {
+      const src = readFileSync(resolve(process.cwd(), rel), "utf8");
+      expect(src, `${rel} must not contain em-dash (R-02)`).not.toContain("\u2014");
+      expect(src, `${rel} must not contain decorative arrows (R-08)`).not.toMatch(/[\u2192\u2197]/);
+      expect(src, `${rel} must not use uppercase tracking-* (Unslop Type)`).not.toMatch(/uppercase\s+tracking-/);
+      expect(src, `${rel} must not use font-extrabold`).not.toContain("font-extrabold");
+      expect(src, `${rel} must not use transition-all`).not.toContain("transition-all");
+      expect(src, `${rel} must not use animate-pulse`).not.toContain("animate-pulse");
+    }
+    // Finance OS R-10 Glassmorphism dose cap: strictly 1 blurred surface (fos-glass-topbar)
+    const fosCss = readFileSync(resolve(process.cwd(), "src/components/finance-os/finance-os.css"), "utf8");
+    expect((fosCss.match(/backdrop-filter:\s*saturate/g) ?? []).length).toBeLessThanOrEqual(2);
+    expect(fosCss).toContain("cubic-bezier(0.22, 1, 0.36, 1)");
+    // Trences Unslop single easing + Graphite dark mode + WCAG AA dark buy contrast
+    const trnCss = readFileSync(resolve(process.cwd(), "src/components/trences/trences.css"), "utf8");
+    expect(trnCss).toContain("cubic-bezier(0.22, 1, 0.36, 1)");
+    expect(trnCss).toContain("--trn-buy-fg: #09140e");
+    expect(trnCss).toContain("#19191b");
   });
 });

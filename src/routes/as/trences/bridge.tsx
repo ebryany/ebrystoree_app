@@ -205,8 +205,8 @@ function TrencesBridgeAndEvmPage() {
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <form onSubmit={handleFetchBridgeQuote} className="trn-panel p-4 space-y-3 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
-              Cross-Chain Live Quote (deBridge DLN API)
+            <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
+              Quote lintas-chain live (deBridge DLN)
             </h2>
             {debridgeAppUrl && (
               <a
@@ -315,8 +315,8 @@ function TrencesBridgeAndEvmPage() {
         {/* OpenChain 4-Byte Calldata Security Decoder */}
         <form onSubmit={handleDecodeCalldata} className="trn-panel p-4 space-y-3 lg:col-span-5">
           <div>
-            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
-              OpenChain 4-Byte EVM Calldata Decoder
+            <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
+              Dekoder calldata EVM 4-byte (OpenChain)
             </h2>
             <p className="mt-0.5 text-[11px] text-[var(--trn-ink-muted)]">
               Periksa arti hex calldata EVM (mis. 0x095ea7b3 = approve) sebelum menyetujui transaksi di MetaMask/Rabby.

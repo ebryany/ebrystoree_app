@@ -147,7 +147,7 @@ function OwnerFinanceCfoAndVaultPage() {
             <Bot className="h-5 w-5" /> 9Router AI Personal CFO & Kontrol Brankas
           </h1>
           <p className="text-xs text-[var(--fos-ink-muted)]">
-            Air-Gap Finansial Read-Only + Bidirectional DLP Scrubber — seluruh angka dihitung deterministik di server sebelum dibaca 9Router.
+            Air-Gap Finansial Read-Only + Bidirectional DLP Scrubber: seluruh angka dihitung deterministik di server sebelum dibaca 9Router.
           </p>
         </div>
         <Button

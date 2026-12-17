@@ -15,6 +15,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -57,11 +58,20 @@ function OwnerFinanceOverviewPage() {
         : health.netWorthIdr;
 
   const cashflowChartData = [
-    { name: "Pemasukan", amount: kpis.monthlyIncomeIdr },
-    { name: "Pengeluaran", amount: kpis.monthlyExpenseIdr },
-    { name: "Net Profit EBRY", amount: Math.max(0, businessSummary.trueNetProfitMtdIdr) },
-    { name: "Dana Darurat", amount: kpis.emergencyFundCurrentIdr },
+    { name: "Pemasukan", amount: kpis.monthlyIncomeIdr, accent: false },
+    { name: "Pengeluaran", amount: kpis.monthlyExpenseIdr, accent: false },
+    { name: "Net Profit EBRY", amount: Math.max(0, businessSummary.trueNetProfitMtdIdr), accent: true },
+    { name: "Dana Darurat", amount: kpis.emergencyFundCurrentIdr, accent: false },
   ];
+
+  // Unslop Moment: real Triple-Wall proportional split (no invented numbers)
+  const wallPersonal = Math.max(0, personalTotal);
+  const wallBusiness = Math.max(0, businessSummary.safeToDrawIdr);
+  const wallEscrow = Math.max(0, businessSummary.totalThirdPartyLiabilitiesIdr);
+  const wallTotal = wallPersonal + wallBusiness + wallEscrow;
+  const personalSharePct = wallTotal > 0 ? Math.round((wallPersonal / wallTotal) * 100) : 0;
+  const businessSharePct = wallTotal > 0 ? Math.round((wallBusiness / wallTotal) * 100) : 0;
+  const escrowSharePct = wallTotal > 0 ? Math.max(0, 100 - personalSharePct - businessSharePct) : 0;
 
   const unreconciledCount = data.accounts.filter((a) => {
     if (a.is_archived) return false;
@@ -71,14 +81,14 @@ function OwnerFinanceOverviewPage() {
 
   return (
     <div className="space-y-6">
-      {/* Glass Focal Surface #1: Executive Net Worth Hero */}
-      <section className="fos-glass-hero p-5 lg:p-7">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--fos-ink-muted)]">
-              {headlineLabel} • Periode {data.periodMonth}
+      {/* Executive Net Worth Vault Hero with live Triple-Wall Proportion Bar */}
+      <section className="fos-glass-hero p-5 lg:p-6 space-y-5">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[var(--fos-ink-muted)]">
+              {headlineLabel} ({data.periodMonth})
             </p>
-            <h1 className="fos-num text-3xl font-bold tracking-tight lg:text-4xl">
+            <h1 className="fos-display fos-num text-3xl font-semibold tracking-tight lg:text-4xl">
               {fmtIdr(headlineAmount)}
             </h1>
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
@@ -99,15 +109,49 @@ function OwnerFinanceOverviewPage() {
             <Button
               label="Catat via 9Router AI"
               variant="primary"
-              icon={<Bot className="h-4 w-4" />}
+              icon={<Bot className="h-4 w-4" strokeWidth={1.5} />}
               onClick={() => openQuickAdd("ai")}
             />
             <Button
               label="Input Manual"
               variant="secondary"
-              icon={<Plus className="h-4 w-4" />}
+              icon={<Plus className="h-4 w-4" strokeWidth={1.5} />}
               onClick={() => openQuickAdd("manual")}
             />
+          </div>
+        </div>
+
+        {/* Rendered in-code Triple-Wall proportion bar (100% real balances) */}
+        <div className="space-y-2 border-t border-[var(--fos-border)] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--fos-ink-muted)]">
+            <span className="font-medium text-[var(--fos-ink)]">Komposisi Brankas Triple-Wall</span>
+            <div className="fos-num flex flex-wrap items-center gap-4">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-[var(--fos-ink)]" aria-hidden="true" />
+                Pribadi {personalSharePct}%
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-[var(--fos-brand)]" aria-hidden="true" />
+                Kas Bisnis {businessSharePct}%
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm bg-[var(--fos-negative)]" aria-hidden="true" />
+                Escrow Titipan {escrowSharePct}%
+              </span>
+            </div>
+          </div>
+          <div
+            role="img"
+            aria-label={`Komposisi brankas: Pribadi ${personalSharePct}%, Kas Bisnis ${businessSharePct}%, Escrow Titipan ${escrowSharePct}%`}
+            className="flex h-2 w-full overflow-hidden rounded-md bg-[var(--fos-surface-muted)]"
+          >
+            {wallTotal > 0 && (
+              <>
+                <div style={{ width: `${personalSharePct}%` }} className="h-full bg-[var(--fos-ink)]" />
+                <div style={{ width: `${businessSharePct}%` }} className="h-full bg-[var(--fos-brand)]" />
+                <div style={{ width: `${escrowSharePct}%` }} className="h-full bg-[var(--fos-negative)]" />
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -177,7 +221,7 @@ function OwnerFinanceOverviewPage() {
               </div>
               <div className="col-span-2">
                 <Link to="/as/finance-os/bisnis" className="font-medium text-[var(--fos-info)] hover:underline">
-                  Buka Rincian Laba & Profit First →
+                  Buka Rincian Laba &amp; Profit First
                 </Link>
               </div>
             </div>
@@ -229,21 +273,45 @@ function OwnerFinanceOverviewPage() {
               </p>
             </div>
             <Link to="/as/finance-os/transaksi" className="text-xs font-medium text-[var(--fos-info)] hover:underline">
-              Kelola Budget →
+              Kelola Budget
             </Link>
           </div>
 
-          <div className="h-60 w-full">
+          <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={cashflowChartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.18)" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--fos-chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 12, fill: "var(--fos-ink-muted)" }}
+                />
                 <YAxis
-                  tick={{ fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: "var(--fos-ink-muted)" }}
                   tickFormatter={(v) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}jt` : `${Math.round(v / 1000)}rb`)}
                 />
-                <Tooltip formatter={(val: number) => fmtIdr(val)} />
-                <Bar dataKey="amount" fill="#111418" radius={[8, 8, 0, 0]} maxBarSize={56} />
+                <Tooltip
+                  formatter={(val: number) => fmtIdr(val)}
+                  cursor={{ fill: "var(--fos-surface-muted)", opacity: 0.45 }}
+                  contentStyle={{
+                    backgroundColor: "var(--fos-surface)",
+                    borderColor: "var(--fos-border-strong)",
+                    borderRadius: 10,
+                    color: "var(--fos-ink)",
+                    fontSize: 12,
+                  }}
+                />
+                <Bar dataKey="amount" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                  {cashflowChartData.map((entry) => (
+                    <Cell
+                      key={entry.name}
+                      fill={entry.accent ? "var(--fos-chart-accent)" : "var(--fos-chart-muted)"}
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -331,15 +399,15 @@ function OwnerFinanceOverviewPage() {
               <button
                 type="button"
                 onClick={() => void switchPortal("trences", "/as/trences")}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--fos-border-strong)] px-3 py-2 text-xs font-semibold hover:bg-[var(--fos-surface-muted)]"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--fos-border-strong)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--fos-surface-muted)]"
               >
-                <TrendingUp className="h-3.5 w-3.5" /> Buka Trenches Sniper ↗
+                <TrendingUp className="h-4 w-4 text-[var(--fos-ink-muted)]" strokeWidth={1.5} /> Buka Teras Web3
               </button>
               <Link
                 to="/as/finance-os/cfo"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--fos-border-strong)] px-3 py-2 text-xs font-semibold hover:bg-[var(--fos-surface-muted)]"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--fos-border-strong)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--fos-surface-muted)]"
               >
-                <Bot className="h-3.5 w-3.5" /> Tanya 9Router CFO
+                <Bot className="h-4 w-4 text-[var(--fos-ink-muted)]" strokeWidth={1.5} /> Tanya 9Router CFO
               </Link>
             </div>
           </div>
@@ -352,7 +420,7 @@ function OwnerFinanceOverviewPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Kantong Tabungan Aktif</h2>
             <Link to="/as/finance-os/dompet" className="text-xs font-medium text-[var(--fos-info)] hover:underline">
-              Kelola & Setor →
+              Kelola &amp; Setor
             </Link>
           </div>
           {pockets.filter((p) => !p.is_archived).length === 0 ? (
@@ -396,7 +464,7 @@ function OwnerFinanceOverviewPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Mutasi Terbaru</h2>
             <Link to="/as/finance-os/transaksi" className="text-xs font-medium text-[var(--fos-info)] hover:underline">
-              Lihat Semua →
+              Lihat Semua
             </Link>
           </div>
           {transactions.length === 0 ? (

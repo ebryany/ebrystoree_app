@@ -410,8 +410,8 @@ export function TrencesWalletProvider({ children }: { children: ReactNode }) {
             <div className="flex items-center justify-between border-b border-[var(--trn-border)] pb-2.5">
               <div className="flex items-center gap-2">
                 <Wallet className="h-4 w-4 text-[var(--trn-accent)]" />
-                <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
-                  Connect Solana Wallet (Non-Custodial)
+                <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
+                  Hubungkan Dompet Solana Non-Custodial
                 </h2>
               </div>
               <button

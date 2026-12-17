@@ -185,7 +185,7 @@ function TrencesPerpetualsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">
             <div>
-              <span className="trn-display trn-mono text-sm font-extrabold text-[var(--trn-ink)]">
+              <span className="trn-display trn-mono text-sm font-semibold text-[var(--trn-ink)]">
                 {activeMarket ? `${activeMarket.coin}-PERP` : "PERP"}
               </span>
               <span className="trn-tag trn-tag-accent trn-mono ml-2">HYPERLIQUID ({markets.length})</span>
@@ -364,11 +364,11 @@ function TrencesPerpetualsPage() {
         {/* Right: Risk & Liquidation Desk */}
         <div className="trn-panel p-4 space-y-3 xl:col-span-3 h-fit">
           <div>
-            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
+            <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
               Risk &amp; Liquidation Desk
             </h2>
             <p className="mt-0.5 text-[11px] text-[var(--trn-ink-muted)]">
-              Kalkulator posisi non-custodial berbasis mark price &amp; funding live.
+              Kalkulator posisi non-custodial berbasis mark price dan funding live
             </p>
           </div>
 
@@ -376,20 +376,20 @@ function TrencesPerpetualsPage() {
             <button
               type="button"
               onClick={() => setSide("long")}
-              className={`h-8 rounded-full text-xs font-bold ${
-                side === "long" ? "bg-[var(--trn-up)] text-white" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
+              className={`h-8 rounded-lg text-xs font-semibold ${
+                side === "long" ? "bg-[var(--trn-buy-bg)] text-[var(--trn-buy-fg)]" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
               }`}
             >
-              LONG
+              Long
             </button>
             <button
               type="button"
               onClick={() => setSide("short")}
-              className={`h-8 rounded-full text-xs font-bold ${
-                side === "short" ? "bg-[var(--trn-down)] text-white" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
+              className={`h-8 rounded-lg text-xs font-semibold ${
+                side === "short" ? "bg-[var(--trn-sell-bg)] text-[var(--trn-sell-fg)]" : "trn-btn-subtle text-[var(--trn-ink-muted)]"
               }`}
             >
-              SHORT
+              Short
             </button>
           </div>
 
@@ -483,8 +483,8 @@ function TrencesPerpetualsPage() {
         <div className="trn-panel p-4 space-y-3 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
-                Funding Rate Arbitrage Scanner &amp; HLP Vault Live
+              <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
+                Pemindai Arbitrase Funding &amp; HLP Vault
               </h2>
               <p className="text-[11px] text-[var(--trn-ink-muted)]">
                 Kontrak dengan funding rate tahunan tertinggi &amp; terendah dari 235 pasar Hyperliquid.
@@ -566,8 +566,8 @@ function TrencesPerpetualsPage() {
         {/* Watch-Only Hyperliquid Clearinghouse Account Reader */}
         <div className="trn-panel p-4 space-y-3 lg:col-span-5">
           <div>
-            <h2 className="trn-display text-xs font-bold uppercase tracking-wider text-[var(--trn-ink)]">
-              Hyperliquid Account Clearinghouse (Watch-Only)
+            <h2 className="trn-display text-sm font-semibold text-[var(--trn-ink)]">
+              Hyperliquid Clearinghouse (Watch-Only)
             </h2>
             <p className="text-[11px] text-[var(--trn-ink-muted)]">
               Membaca ekuitas USDC &amp; posisi perp terbuka dari alamat 0x Hyperliquid secara real-time.

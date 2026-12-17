@@ -494,7 +494,7 @@ function OwnerFinanceInvestmentsTaxPage() {
 
           <div className="space-y-2 rounded-xl bg-[var(--fos-surface-muted)] p-4 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-semibold">Kalkulator Zakat Maal (2,5% — Nishab 85g Emas)</span>
+              <span className="font-semibold">Kalkulator Zakat Maal (2,5%, Nishab 85g Emas)</span>
               <Badge
                 label={taxZakat.reachesNishab ? "Mencapai Nishab" : "Di Bawah Nishab"}
                 variant={taxZakat.reachesNishab ? "info" : "neutral"}
