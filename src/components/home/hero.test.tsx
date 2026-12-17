@@ -45,6 +45,10 @@ describe("HomeHero (Dark Precision)", () => {
     expect(html).toContain("Mulai gratis");
     expect(html).toContain('href="#etalase-langsung"');
     expect(html).toContain('href="#download-app"');
+    expect(html).toContain('href="#bukti-testimoni"');
+    expect(html).toContain(
+      "Setiap toko ditinjau sebelum tayang, setiap transaksi dilindungi escrow Ebrystore.",
+    );
     expect(html).toContain('href="/terasppob"');
     expect(html).toContain("Unduh APK");
     expect(html).toContain("QRIS, Saldo &amp; escrow aktif");

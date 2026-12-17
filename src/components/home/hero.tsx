@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, ShieldCheck, Star } from "lucide-react";
 
 import { HeroAppWindow } from "@/components/home/hero-app-window";
 import { HomeButton } from "@/components/home/home-astryx";
@@ -281,18 +281,20 @@ export function HomeHero({
     <section aria-labelledby="hero-heading" className="relative overflow-hidden">
       <div className="hp-frame pt-14 sm:pt-20 lg:pt-24">
         <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-          <Link
-            to="/terasppob"
-            className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--home-border-strong)] px-3.5 text-xs font-medium text-[var(--home-ink-muted)] transition-colors hover:text-[var(--home-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          <a
+            href="#bukti-testimoni"
+            className="block w-full max-w-[36ch] py-1.5 text-center text-xs font-medium leading-relaxed text-[var(--home-ink-muted)] underline-offset-4 transition-colors hover:text-[var(--home-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto sm:max-w-none sm:text-[13px]"
           >
-            <span className="size-1.5 rounded-full bg-[var(--home-accent)]" aria-hidden="true" />
-            <span>TerasPPOB 24 jam: pulsa, data, token PLN</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
+            <ShieldCheck
+              className="mr-1.5 inline-block size-3.5 align-[-2px] text-[var(--home-accent-text)]"
+              aria-hidden="true"
+            />
+            Setiap toko ditinjau sebelum tayang, setiap transaksi dilindungi escrow Ebrystore.
+          </a>
 
           <h1
             id="hero-heading"
-            className="hp-display mt-7 max-w-[16ch] text-[clamp(2.6rem,1.3rem+4.8vw,4.9rem)]"
+            className="hp-display mt-6 max-w-[16ch] text-[clamp(2.6rem,1.3rem+4.8vw,4.9rem)]"
           >
             Jualan digital, konten, dan chat pembeli. Satu tempat.
           </h1>
@@ -359,6 +361,13 @@ export function HomeHero({
                 </a>
               </>
             ) : null}
+            <span aria-hidden="true">·</span>
+            <Link
+              to="/terasppob"
+              className="rounded underline-offset-4 hover:text-[var(--home-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              TerasPPOB 24 jam
+            </Link>
             <span aria-hidden="true">·</span>
             <a
               href="#download-app"

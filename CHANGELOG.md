@@ -2,6 +2,12 @@
 
 ## Belum dirilis
 
+### Penyempurnaan Baris Kepercayaan Hero Beranda (`/`) Bebas Pil AI-Slop (`ebrystore-20261217-07`)
+
+- **Baris Trust Editorial Datar di Atas `<h1>` ([hero.tsx](src/components/home/hero.tsx), [hero.test.tsx](src/components/home/hero.test.tsx))**:
+  - Menghapus pil kapsul + titik warna + panah kanan di atas judul Hero Beranda dan menggantinya dengan baris teks editorial datar ber-ikon `ShieldCheck` inline (*"Setiap toko ditinjau sebelum tayang, setiap transaksi dilindungi escrow Ebrystore."*) yang menaut ke `#bukti-testimoni`, serta memindahkan tautan `TerasPPOB 24 jam` ke baris meta di bawah tombol CTA.
+  - **Verifikasi & Status Rilis**: `hero.test.tsx` (`10/10` lulus), `tsc --noEmit` (`0` error), Nitro production build (`NITRO_PRESET=node-server`, `exit code 0`), dan Playwright QA Desktop Light/Dark + Mobile `390px` (`ERRORS: NONE`, `overflowX: false`). Push ke GitHub `main` dan deploy rilis `ebrystore-20261217-07` ke VPS produksi `43.156.83.235`.
+
 ### Full Redesain Katalog `/produk` & `/layanan` (+ Modal Brief Native `<dialog>`) ke Konsep A: Dark Precision (`ebrystore-20261217-06`)
 
 - **Katalog Produk Digital (`/produk`) ([produk.index.tsx](src/routes/produk.index.tsx), [catalog-filters.tsx](src/components/catalog-filters.tsx), [home-astryx.css](src/components/home/home-astryx.css), [home-product-card.tsx](src/components/home/home-product-card.tsx))**:
