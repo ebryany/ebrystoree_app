@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { BriefcaseBusiness } from "lucide-react";
 
 import { OnlineDot, PresenceLabel } from "@/components/ebry/online-status";
 import { formatCategoryLabel } from "@/components/home/category-rail";
@@ -9,17 +8,36 @@ import { formatRupiah } from "@/lib/format";
 import { serviceMediaUrl, type PublicMarketplaceService } from "@/lib/marketplace-service";
 import { isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
 
+function serviceMonogram(name: string): string {
+  const words = name
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return (words[0]?.slice(0, 2) || "JS").toUpperCase();
+}
+
 /**
- * Kartu jasa seller bergaya galeri Astryx:
- * - Foto cover 16:10 bersih tanpa kotak tempel tebal.
- * - Kategori dan metadata durasi/revisi/escrow ditampilkan sebagai teks pendukung tenang
- *   (bukan deretan chip/pil bertumpuk), harga dalam tinta bersih, serta tombol Astryx di bawah.
+ * Kartu jasa seller bergaya galeri Dark Precision:
+ * - Foto cover 16:10 bersih tanpa kotak tempel tebal; tanpa foto memakai monogram tipografi tenang.
+ * - Kategori dan metadata durasi/revisi/escrow tampil sebagai teks pendukung tenang,
+ *   harga dalam tinta bersih, serta tombol sekunder Astryx agar fokus utama tetap tunggal.
  */
-export function ServiceTile({ item }: { item: PublicMarketplaceService }) {
+export function ServiceTile({
+  item,
+  priority = false,
+}: {
+  item: PublicMarketplaceService;
+  priority?: boolean;
+}) {
   const cover = item.media?.find((entry) => entry.kind === "image");
   const logo = isRenderableImageUrl(item.store.logo_url) ? item.store.logo_url : null;
   const presence = item.store.presence ?? null;
   const categoryLabel = formatCategoryLabel(item.category.name);
+  const monogram = serviceMonogram(item.name);
 
   return (
     <article className="home-gallery-card group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl">
@@ -30,17 +48,21 @@ export function ServiceTile({ item }: { item: PublicMarketplaceService }) {
             alt=""
             width={480}
             height={300}
-            loading="lazy"
+            fetchPriority={priority ? "high" : undefined}
+            loading={priority ? "eager" : "lazy"}
             decoding="async"
             className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         ) : (
-          <span className="grid size-full place-items-center text-[var(--home-accent-text)]">
-            <span className="flex flex-col items-center gap-1.5">
-              <BriefcaseBusiness className="size-7" aria-hidden="true" />
-              <span className="text-[11px] font-medium text-[var(--home-ink-muted)]">
-                Jasa seller
-              </span>
+          <span className="flex size-full flex-col items-center justify-center gap-2 px-4 text-center">
+            <span
+              aria-hidden="true"
+              className="grid size-12 place-items-center rounded-2xl border border-[var(--home-border)] bg-[var(--home-surface)] font-display text-base font-bold tracking-[-0.03em] text-[var(--home-accent-text)]"
+            >
+              {monogram}
+            </span>
+            <span className="max-w-full truncate text-[11px] font-medium text-[var(--home-ink-muted)]">
+              {categoryLabel || "Jasa seller"}
             </span>
           </span>
         )}
@@ -56,7 +78,7 @@ export function ServiceTile({ item }: { item: PublicMarketplaceService }) {
             to="/jasa/$id"
             params={{ id: item.id }}
             title={item.name}
-            className="rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-sm after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {item.name}
           </Link>
@@ -75,7 +97,7 @@ export function ServiceTile({ item }: { item: PublicMarketplaceService }) {
         <Link
           to="/toko/$slug"
           params={{ slug: item.store.slug }}
-          className="relative z-10 mt-auto flex min-h-11 min-w-0 items-center gap-2.5 border-t border-[var(--home-border)] pt-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative z-10 mt-auto flex min-h-11 min-w-0 items-center gap-2.5 border-t border-[var(--home-border)] pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <span className="relative shrink-0">
             {logo ? (
@@ -113,11 +135,11 @@ export function ServiceTile({ item }: { item: PublicMarketplaceService }) {
           serviceName={item.name}
           storeName={item.store.name}
           iconOnly
-          className="size-10 shrink-0 rounded-full border-[var(--home-border-strong)] bg-transparent px-0 text-[var(--home-ink)] shadow-none hover:bg-[var(--home-control-secondary)]"
+          className="size-11 shrink-0 rounded-full border-[var(--home-border-strong)] bg-transparent px-0 text-[var(--home-ink)] shadow-none hover:bg-[var(--home-control-secondary)]"
         />
         <div className="min-w-0 flex-1">
           <HomeButton
-            variant="primary"
+            variant="secondary"
             size="md"
             width="100%"
             href={`/checkout/jasa/${item.id}`}

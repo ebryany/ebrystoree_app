@@ -3696,3 +3696,40 @@ input[type="range"].ebry-rating::-moz-range-thumb {
     stroke-dashoffset: 0;
   }
 }
+
+/* Native modal dialog containment (modern-web-guidance: dialog / light-dismiss-a-dialog) */
+.hp-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(36rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  border-radius: 16px;
+  border: 1px solid var(--home-border-strong, var(--color-border));
+  background-color: var(--home-surface, var(--color-card));
+  color: var(--home-ink, var(--color-foreground));
+  box-shadow: 0 28px 80px -24px rgba(10, 10, 11, 0.42);
+  overflow: hidden;
+}
+
+.hp-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.hp-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.hp-dialog::backdrop {
+  background-color: rgba(8, 9, 10, 0.62);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (forced-colors: active) {
+  .hp-dialog {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}

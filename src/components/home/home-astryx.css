@@ -307,9 +307,101 @@
   transition: transform 180ms var(--home-ease);
 }
 
+/* Branded native <select> for Dark Precision catalog controls (progressive base-select) */
+.ebry-home-astryx .hp-select {
+  background-color: var(--home-surface);
+  color: var(--home-ink);
+  border: 1px solid var(--home-border-strong);
+  border-radius: 9999px;
+  min-height: 44px;
+  min-width: 11.5rem;
+  padding-inline: 0.95rem;
+  padding-block: 0.5rem;
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--home-ease),
+    background-color 150ms var(--home-ease);
+}
+
+.ebry-home-astryx .hp-select:hover {
+  background-color: var(--home-control-secondary);
+}
+
+.ebry-home-astryx .hp-select:focus-visible {
+  outline: 2px solid var(--home-ink);
+  outline-offset: 2px;
+}
+
+.dark .ebry-home-astryx .hp-select:focus-visible,
+.ebry-home-astryx[data-home-mode="dark"] .hp-select:focus-visible {
+  outline-color: var(--home-accent);
+}
+
+@supports (appearance: base-select) {
+  .ebry-home-astryx .hp-select,
+  .ebry-home-astryx .hp-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .ebry-home-astryx .hp-select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .ebry-home-astryx .hp-select::picker(select) {
+    margin-block-start: 6px;
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--home-border-strong);
+    background-color: var(--home-surface);
+    color: var(--home-ink);
+    box-shadow: 0 18px 44px -16px rgba(10, 10, 11, 0.25);
+  }
+
+  .dark .ebry-home-astryx .hp-select::picker(select),
+  .ebry-home-astryx[data-home-mode="dark"] .hp-select::picker(select) {
+    box-shadow: 0 22px 52px -16px rgba(0, 0, 0, 0.72);
+  }
+
+  .ebry-home-astryx .hp-select::picker-icon {
+    color: var(--home-ink-muted);
+    transition: transform 160ms var(--home-ease);
+  }
+
+  .ebry-home-astryx .hp-select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+
+  .ebry-home-astryx .hp-select option {
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    color: var(--home-ink);
+    background-color: transparent;
+    cursor: pointer;
+  }
+
+  .ebry-home-astryx .hp-select option:hover,
+  .ebry-home-astryx .hp-select option:focus-visible {
+    background-color: var(--home-control-secondary);
+  }
+
+  .ebry-home-astryx .hp-select option:checked {
+    font-weight: 650;
+  }
+
+  .ebry-home-astryx .hp-select option::checkmark {
+    color: var(--home-accent-text);
+  }
+}
+
 @media (forced-colors: active) {
   .ebry-home-astryx .home-gallery-media,
   .ebry-home-astryx .hp-window,
+  .ebry-home-astryx .hp-select,
   .ebry-home-astryx .astryx-card,
   .ebry-home-astryx .astryx-button {
     border: 1px solid CanvasText;
@@ -323,7 +415,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ebry-home-astryx .home-gallery-card,
-  .ebry-home-astryx .home-faq-chevron {
+  .ebry-home-astryx .home-faq-chevron,
+  .ebry-home-astryx .hp-select,
+  .ebry-home-astryx .hp-select::picker-icon {
     transition: none;
   }
 }

@@ -25,7 +25,15 @@ function productMonogram(name: string): string {
  * - Tipografi lega, harga tinta bersih (`tabular-nums`), lencana diskon tunggal saat diskon,
  *   serta baris toko tenang di bawah.
  */
-export function HomeProductCard({ item, rank }: { item: ProductTileItem; rank?: number }) {
+export function HomeProductCard({
+  item,
+  rank,
+  priority = false,
+}: {
+  item: ProductTileItem;
+  rank?: number;
+  priority?: boolean;
+}) {
   const {
     price,
     basePrice,
@@ -57,7 +65,8 @@ export function HomeProductCard({ item, rank }: { item: ProductTileItem; rank?: 
               alt=""
               width={480}
               height={480}
-              loading="lazy"
+              fetchPriority={priority ? "high" : undefined}
+              loading={priority ? "eager" : "lazy"}
               decoding="async"
               className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />

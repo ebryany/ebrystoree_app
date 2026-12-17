@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Full Redesain Katalog `/produk` & `/layanan` (+ Modal Brief Native `<dialog>`) ke Konsep A: Dark Precision (`ebrystore-20261217-06`)
+
+- **Katalog Produk Digital (`/produk`) ([produk.index.tsx](src/routes/produk.index.tsx), [catalog-filters.tsx](src/components/catalog-filters.tsx), [home-astryx.css](src/components/home/home-astryx.css), [home-product-card.tsx](src/components/home/home-product-card.tsx))**:
+  - Menyelaraskan penuh `/produk` (termasuk `pendingComponent`) ke identitas **Dark Precision** (`PageShell tone="precision"`, `HomeAstryxProvider`, frame hairline 3-band `.hp-frame`/`.hp-band`, tombol pil Astryx `HomeButton`, serta galeri `HomeProductCard` dengan `priority` `fetchPriority="high"` untuk 4 produk teratas).
+  - Menambahkan `tone="precision"` pada `CatalogFilters` dengan landmark `<search>`, atribut `enterKeyHint="search"` / `autoCorrect="off"` / `text-base sm:text-sm` (`16px` mobile), chip kategori pil monokrom, serta `.hp-select` memakai progressive `@supports (appearance: base-select)` + fallback native OS yang stabil.
+- **Katalog Jasa Seller & Bantuan Tugas (`/layanan`) + Modal Brief Native `<dialog>` ([layanan.index.tsx](src/routes/layanan.index.tsx), [service-brief-sheet.tsx](src/components/ebry/service-brief-sheet.tsx), [service-tile.tsx](src/components/home/service-tile.tsx), [styles.css](src/styles.css))**:
+  - Merombak total `/layanan` ke sistem **Dark Precision** 4-band (`PageShell tone="precision"` + `HomeAstryxProvider`), menghapus dinding 5 kotak putih + eyebrow `uppercase tracking-wider` pada Bantuan Tugas dan menggantinya dengan **daftar asimetris 12 kolom bernomor (`01`–`05`)** + strip 3 langkah Escrow bernomor (`01`–`03`) di bawah header.
+  - Meningkatkan `ServiceBriefSheet` ke native `<dialog closedby="any" class="hp-dialog">` dengan fallback pointer-outside untuk Safari, scroll containment `overscroll-behavior: contain` pada `:modal` & `::backdrop`, dan footer tombol tersemat (`Batal` + `Kirim Brief Gratis`) agar tidak terpotong di layar pendek.
+  - Memoles `ServiceTile` (monogram tipografi tenang tanpa ikon generik, `priority` pada 3 cover pertama, tombol chat `size-11`, dan CTA kartu `variant="secondary"` agar fokus CTA primer tetap tunggal).
+- **Verifikasi & Status Rilis ([produk-index.test.tsx](src/components/home/produk-index.test.tsx), [layanan-index.test.tsx](src/components/home/layanan-index.test.tsx))**:
+  - `tsc --noEmit` (`0` error), 14/14 suite Vitest (`100/100` tes lulus), WCAG AA `contrast-check.py` (14/14 pasangan `/produk` `6,13:1`–`19,79:1` + 12/12 pasangan `/layanan` & modal `5,89:1`–`19,11:1`), Nitro production build (`NITRO_PRESET=node-server`, `exit code 0`), serta Playwright QA Desktop Light/Dark, modal brief buka-tutup `Esc`, dan Mobile (`390/390`, `overflowX: false`, `inputFontSize: 16px`).
+  - **Status rilis**: Disetujui pemilik untuk commit/push ke GitHub `main` dan deploy rilis `ebrystore-20261217-06` ke VPS produksi `43.156.83.235`.
+
 ### Full Redesain Beranda (`/`) Konsep A: Dark Precision dengan Astryx (`ebrystore-20261217-05`)
 
 - **Identitas Visual Dark Precision Light/Dark + Integrasi Astryx ([home-astryx.css](src/components/home/home-astryx.css), [home-astryx.tsx](src/components/home/home-astryx.tsx), [styles.css](src/styles.css), [page-shell.tsx](src/components/page-shell.tsx), [site-footer.tsx](src/components/site-footer.tsx), [index.tsx](src/routes/index.tsx))**:
