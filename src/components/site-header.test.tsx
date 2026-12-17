@@ -32,9 +32,13 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ cancelQueries: vi.fn(), clear: vi.fn() }),
 }));
 
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => vi.fn(),
-}));
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-start")>();
+  return {
+    ...actual,
+    useServerFn: () => vi.fn(),
+  };
+});
 
 vi.mock("@/hooks/use-session", () => ({
   useSession: () => ({ user: state.user, session: null, loading: false }),

@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Home, LayoutGrid, ReceiptText, Store, Wallet } from "lucide-react";
 
+import {
+  MetaGridIcon,
+  MetaHomeIcon,
+  MetaReceiptIcon,
+  MetaStoreIcon,
+  MetaWalletIcon,
+} from "@/components/icons/meta-icons";
 import { cn } from "@/lib/utils";
 
 interface PpobBottomNavProps {
@@ -13,10 +19,10 @@ interface PpobBottomNavProps {
 }
 
 /**
- * Full-Width Clean Glass Bottom Navbar ala GoPay / iOS modern untuk TerasPPOB (< lg):
+ * Full-Width Clean Bar Dark Precision SaaS x Meta Icons untuk TerasPPOB (< lg):
  * - Menempel penuh di tepi bawah layar tanpa tombol tengah menonjol
  * - 5 tab sejajar presisi (Beranda | Fitur | Top up | Riwayat | Toko)
- * - Indikator aktif non-warna berupa garis tipis monokrom hitam (#111418) di tepi atas + bobot tebal.
+ * - Ikon dual-state Outline <-> Solid Fill + indikator aktif non-warna di tepi atas.
  */
 export function PpobBottomNav({
   active,
@@ -29,13 +35,13 @@ export function PpobBottomNav({
   const itemCls =
     "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-1 px-1 pt-1.5 pb-1 text-[10.5px] leading-tight transition-colors active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ppob-select)]";
 
-  const activeCls = "font-bold text-[#111418]";
+  const activeCls = "font-bold text-[var(--ppob-select)]";
   const idleCls = "font-medium text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]";
 
   const topIndicator = (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-1/2 h-[2.5px] w-6 -translate-x-1/2 rounded-b-[2px] bg-[#111418]"
+      className="pointer-events-none absolute top-0 left-1/2 h-[2.5px] w-6 -translate-x-1/2 rounded-b-[2px] bg-[var(--ppob-select)]"
     />
   );
 
@@ -53,11 +59,7 @@ export function PpobBottomNav({
             className={cn(itemCls, active === "hub" ? activeCls : idleCls)}
           >
             {active === "hub" ? topIndicator : null}
-            <Home
-              className="size-[21px]"
-              strokeWidth={active === "hub" ? 2.25 : 1.8}
-              aria-hidden="true"
-            />
+            <MetaHomeIcon active={active === "hub"} className="size-[21px]" aria-hidden="true" />
             <span className="truncate leading-none">Beranda</span>
           </button>
         </li>
@@ -70,11 +72,7 @@ export function PpobBottomNav({
             className={cn(itemCls, active === "all" ? activeCls : idleCls)}
           >
             {active === "all" ? topIndicator : null}
-            <LayoutGrid
-              className="size-[21px]"
-              strokeWidth={active === "all" ? 2.25 : 1.8}
-              aria-hidden="true"
-            />
+            <MetaGridIcon active={active === "all"} className="size-[21px]" aria-hidden="true" />
             <span className="truncate leading-none">Fitur</span>
           </button>
         </li>
@@ -87,7 +85,7 @@ export function PpobBottomNav({
               aria-label="Isi Saldo Ebrystore"
               className={cn(itemCls, idleCls)}
             >
-              <Wallet className="size-[21px]" strokeWidth={1.85} aria-hidden="true" />
+              <MetaWalletIcon className="size-[21px]" aria-hidden="true" />
               <span className="truncate leading-none">Top up</span>
             </button>
           ) : (
@@ -97,7 +95,7 @@ export function PpobBottomNav({
               aria-label="Masuk dan Isi Saldo"
               className={cn(itemCls, idleCls)}
             >
-              <Wallet className="size-[21px]" strokeWidth={1.85} aria-hidden="true" />
+              <MetaWalletIcon className="size-[21px]" aria-hidden="true" />
               <span className="truncate leading-none">Top up</span>
             </Link>
           )}
@@ -111,18 +109,14 @@ export function PpobBottomNav({
             className={cn(itemCls, active === "history" ? activeCls : idleCls)}
           >
             {active === "history" ? topIndicator : null}
-            <ReceiptText
-              className="size-[21px]"
-              strokeWidth={active === "history" ? 2.25 : 1.8}
-              aria-hidden="true"
-            />
+            <MetaReceiptIcon active={active === "history"} className="size-[21px]" aria-hidden="true" />
             <span className="truncate leading-none">Riwayat</span>
           </button>
         </li>
 
         <li className="min-w-0">
           <Link to="/" className={cn(itemCls, idleCls)}>
-            <Store className="size-[21px]" strokeWidth={1.8} aria-hidden="true" />
+            <MetaStoreIcon className="size-[21px]" aria-hidden="true" />
             <span className="truncate leading-none">Toko</span>
           </Link>
         </li>

@@ -96,14 +96,14 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="teras-shell-bg flex min-h-dvh w-full max-w-full flex-col overflow-x-clip">
+    <div className="home-precision teras-shell-bg flex min-h-dvh w-full max-w-full flex-col overflow-x-clip">
       <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
       {/* Bilah navigasi ringkas untuk tablet (md..lg) */}
-      <div className="ios-glass-bar sticky top-[56px] z-30 hidden border-b border-border/80 md:block lg:hidden">
+      <div className="sticky top-[56px] z-30 hidden border-b border-border bg-background/95 backdrop-blur-md md:block lg:hidden">
         <nav
           aria-label="Menu akun"
-          className="mx-auto flex h-12 w-full max-w-7xl items-center gap-1 overflow-x-auto overscroll-x-contain px-4 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mx-auto flex h-12 w-full max-w-7xl items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => (
             <Link
@@ -117,7 +117,7 @@ function DashboardLayout() {
                 className:
                   "bg-transparent text-muted-foreground hover:bg-surface hover:text-foreground",
               }}
-              className="ios-press inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ios-press inline-flex min-h-8 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {tab.label}
             </Link>

@@ -114,8 +114,8 @@ export function PpobHelpSheet({
         </header>
 
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
-          <div className="flex items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-3.5 py-3 shadow-xs">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#111418] text-white">
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-panel)] px-3.5 py-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]">
               <ShieldCheck className="size-4.5" aria-hidden="true" />
             </span>
             <p className="text-xs leading-relaxed text-[var(--ppob-text)]">
@@ -148,7 +148,7 @@ export function PpobHelpSheet({
           <Link
             to="/bantuan"
             onClick={() => dialogRef.current?.close()}
-            className="ppob-cta-btn flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-bold text-white transition-transform active:scale-[0.98]"
+            className="ppob-cta-btn flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-bold text-[var(--ppob-go-ink)] transition-transform active:scale-[0.98]"
           >
             <span>Buka Pusat Bantuan Ebrystore</span>
             <ExternalLink className="size-3.5" aria-hidden="true" />

@@ -742,17 +742,17 @@ dialog.ebry-mobile-drawer {
   inset: 0 0 0 auto;
   margin: 0;
   padding: 0;
-  width: min(100dvw, 24rem);
+  width: min(86dvw, 22rem);
   max-width: none;
   height: 100svh;
   max-height: none;
   border: 0;
-  border-left: 1px solid var(--color-border);
-  background-color: var(--color-background);
-  color: var(--color-foreground);
+  border-left: 1px solid rgba(10, 10, 11, 0.1);
+  background-color: #fbfbfa;
+  color: #0a0a0b;
   box-shadow:
-    0 1px 2px oklch(0.22 0.03 205 / 8%),
-    0 16px 40px -16px oklch(0.22 0.03 205 / 26%);
+    0 1px 2px rgba(10, 10, 11, 0.06),
+    0 24px 64px -20px rgba(10, 10, 11, 0.28);
   overflow: hidden;
   contain: layout style;
   opacity: 0;
@@ -762,16 +762,26 @@ dialog.ebry-mobile-drawer {
   transition-behavior: allow-discrete;
 }
 
+.dark dialog.ebry-mobile-drawer {
+  border-left-color: rgba(255, 255, 255, 0.1);
+  background-color: #08090a;
+  color: #ededef;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 28px 72px -16px rgba(0, 0, 0, 0.85);
+}
+
 dialog.ebry-mobile-drawer[data-side="left"] {
   inset: 0 auto 0 0;
-  width: min(82dvw, 20.5rem);
+  width: min(84dvw, 20.5rem);
   border-left: 0;
-  border-right: 1px solid color-mix(in oklch, var(--color-border) 55%, transparent);
-  background-color: #ffffff;
+  border-right: 1px solid rgba(10, 10, 11, 0.1);
+  background-color: #fbfbfa;
 }
 
 .dark dialog.ebry-mobile-drawer[data-side="left"] {
-  background-color: #0a0a0a;
+  border-right-color: rgba(255, 255, 255, 0.1);
+  background-color: #08090a;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -827,7 +837,7 @@ dialog.ebry-mobile-drawer[open]:where(:not([data-closing])) {
 }
 
 dialog.ebry-mobile-drawer[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgb(0 0 0 / 0.48);
+  background-color: rgb(8 9 10 / 0.56);
 }
 
 @starting-style {
@@ -841,6 +851,13 @@ dialog.ebry-mobile-drawer[open]:where(:not([data-closing]))::backdrop {
   dialog.ebry-mobile-drawer,
   dialog.ebry-mobile-drawer::backdrop {
     transition-duration: 0.08s;
+  }
+}
+
+@media (forced-colors: active) {
+  dialog.ebry-mobile-drawer {
+    border: 1px solid CanvasText;
+    box-shadow: none;
   }
 }
 
@@ -1532,13 +1549,11 @@ dialog.teras-sheet-dialog[open]::backdrop {
 }
 
 /*
- * TerasPPOB (/terasppob): kanvas terang Light iOS 18 Liquid Glassmorphism monokrom
- * (Obsidian Ink #111418 + Porcelain #F5F7FA/#FFFFFF + Warm Editorial Gold #F3C04B).
- * Token dibatasi pada `.ppob-app` agar tidak mengubah halaman Marketplace lain.
+ * TerasPPOB (/terasppob): Dark Precision SaaS system (Konsep A, Light & Dark)
+ * Selaras 1:1 dengan Home (/), /produk, /layanan, dan Teras (/dashboard):
+ * Porcelain #FBFBFA / Near-black #08090A + 1px architectural hairlines + Electric Lime #C6F432.
  */
 html:has(.ppob-app) {
-  color-scheme: light;
-  background-color: #f5f7fa;
   scroll-padding-top: 4.5rem;
   scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
 }
@@ -1551,57 +1566,88 @@ html:has(.ppob-app) {
 }
 
 .ppob-app {
-  --ppob-bg: #f5f7fa;
+  --ppob-bg: #fbfbfa;
   --ppob-panel: #ffffff;
-  --ppob-card: #f8fafc;
-  --ppob-card-foot: #f1f5f9;
-  --ppob-field: #f4f6f9;
-  --ppob-line: #e6ebf2;
-  --ppob-line-strong: #cbd5e1;
-  --ppob-text: #0f172a;
-  --ppob-muted: #64748b;
-  --ppob-hover: rgba(15, 23, 42, 0.05);
-  --ppob-hover-strong: rgba(15, 23, 42, 0.085);
-  --ppob-go: #111418;
-  --ppob-go-hover: #222731;
-  --ppob-go-grad: linear-gradient(180deg, #1d222b 0%, #111418 100%);
-  --ppob-go-text: #111418;
-  --ppob-select: #111418;
-  --ppob-green-tint: #eef2f6;
-  --ppob-ribbon-green: #111418;
-  --ppob-hemat: #111418;
-  --ppob-deal: #111418;
-  --ppob-deal-bg: linear-gradient(180deg, #fffaf0 0%, #f8fafc 100%);
-  --ppob-info-strip: #f1f5f9;
-  --ppob-info-strip-fg: #334155;
-  --ppob-banner-grad: linear-gradient(105deg, #f1f5f9 0%, #f8fafc 100%);
-  --ppob-fab-grad: linear-gradient(180deg, #1d222b 0%, #111418 100%);
+  --ppob-card: #ffffff;
+  --ppob-card-foot: #f4f4f2;
+  --ppob-field: #f4f4f2;
+  --ppob-line: rgba(10, 10, 11, 0.08);
+  --ppob-line-strong: rgba(10, 10, 11, 0.16);
+  --ppob-text: #0a0a0b;
+  --ppob-muted: #5b5e66;
+  --ppob-hover: rgba(10, 10, 11, 0.04);
+  --ppob-hover-strong: rgba(10, 10, 11, 0.085);
+  --ppob-go: #c6f432;
+  --ppob-go-hover: #b8e622;
+  --ppob-go-grad: #c6f432;
+  --ppob-go-ink: #08090a;
+  --ppob-go-text: #3b6300;
+  --ppob-select: #0a0a0b;
+  --ppob-select-ink: #fbfbfa;
+  --ppob-green-tint: #edf8c8;
+  --ppob-ribbon-green: #0a0a0b;
+  --ppob-ribbon-ink: #c6f432;
+  --ppob-hemat: #0a0a0b;
+  --ppob-deal: #3b6300;
+  --ppob-deal-bg: #edf8c8;
+  --ppob-info-strip: #f4f4f2;
+  --ppob-info-strip-fg: #0a0a0b;
+  --ppob-banner-grad: #f4f4f2;
+  --ppob-fab-grad: #c6f432;
   --ppob-danger: #dc2626;
   --ppob-danger-soft: #fef2f2;
-  --ppob-shadow-panel:
-    0 4px 16px -6px rgba(15, 23, 42, 0.055),
-    0 1px 3px rgba(15, 23, 42, 0.035);
-  --ppob-shadow-card:
-    0 3px 10px -4px rgba(15, 23, 42, 0.05),
-    0 1px 2px rgba(15, 23, 42, 0.03);
-  --ppob-shadow-card-hover:
-    0 10px 24px -10px rgba(15, 23, 42, 0.13),
-    0 2px 6px rgba(15, 23, 42, 0.05);
-  --ppob-shadow-tile:
-    0 2px 6px -2px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --ppob-shadow-cta:
-    0 10px 22px -8px rgba(17, 20, 24, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --ppob-shadow-fab:
-    0 8px 18px -6px rgba(17, 20, 24, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --ppob-shadow-shell:
-    0 24px 58px -16px rgba(15, 23, 42, 0.18),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08);
-  color-scheme: light;
+  --ppob-warn: #a16207;
+  --ppob-shadow-panel: none;
+  --ppob-shadow-card: none;
+  --ppob-shadow-card-hover: 0 10px 24px -14px rgba(10, 10, 11, 0.14);
+  --ppob-shadow-tile: none;
+  --ppob-shadow-cta: 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  --ppob-shadow-fab: 0 6px 16px -6px rgba(10, 10, 11, 0.22);
+  --ppob-shadow-shell: 0 28px 80px -24px rgba(10, 10, 11, 0.34);
   background-color: var(--ppob-bg);
   color: var(--ppob-text);
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+}
+
+.dark .ppob-app {
+  --ppob-bg: #08090a;
+  --ppob-panel: #0e0f11;
+  --ppob-card: #111214;
+  --ppob-card-foot: #16171a;
+  --ppob-field: #111214;
+  --ppob-line: rgba(255, 255, 255, 0.08);
+  --ppob-line-strong: rgba(255, 255, 255, 0.15);
+  --ppob-text: #ededef;
+  --ppob-muted: #8a8f98;
+  --ppob-hover: rgba(255, 255, 255, 0.05);
+  --ppob-hover-strong: rgba(255, 255, 255, 0.1);
+  --ppob-go: #c6f432;
+  --ppob-go-hover: #d4f95c;
+  --ppob-go-grad: #c6f432;
+  --ppob-go-ink: #08090a;
+  --ppob-go-text: #c6f432;
+  --ppob-select: #c6f432;
+  --ppob-select-ink: #08090a;
+  --ppob-green-tint: rgba(198, 244, 50, 0.12);
+  --ppob-ribbon-green: #c6f432;
+  --ppob-ribbon-ink: #08090a;
+  --ppob-hemat: #c6f432;
+  --ppob-deal: #c6f432;
+  --ppob-deal-bg: rgba(198, 244, 50, 0.11);
+  --ppob-info-strip: #141518;
+  --ppob-info-strip-fg: #ededef;
+  --ppob-banner-grad: #111214;
+  --ppob-fab-grad: #c6f432;
+  --ppob-danger: #f87171;
+  --ppob-danger-soft: rgba(248, 113, 113, 0.12);
+  --ppob-warn: #fbbf24;
+  --ppob-shadow-panel: none;
+  --ppob-shadow-card: none;
+  --ppob-shadow-card-hover: 0 12px 32px -16px rgba(0, 0, 0, 0.65);
+  --ppob-shadow-tile: none;
+  --ppob-shadow-cta: none;
+  --ppob-shadow-fab: 0 8px 20px -8px rgba(0, 0, 0, 0.65);
+  --ppob-shadow-shell: 0 32px 90px -24px rgba(0, 0, 0, 0.85);
 }
 
 .ppob-app :is(h1, h2, h3) {
@@ -1612,12 +1658,18 @@ html:has(.ppob-app) {
   text-wrap: pretty;
 }
 
-/* Porcelain light paper canvas with subtle neutral top sheen */
+/* Single calm top radial wash matching Home Dark Precision */
 .ppob-canvas-pattern {
-  background-image: radial-gradient(ellipse 85% 360px at 50% -90px,
-      rgba(15, 23, 42, 0.035) 0%,
+  background-image: radial-gradient(ellipse 70% 260px at 50% -80px,
+      rgba(198, 244, 50, 0.08) 0%,
       transparent 72%);
   background-repeat: no-repeat;
+}
+
+.dark .ppob-canvas-pattern {
+  background-image: radial-gradient(ellipse 70% 260px at 50% -80px,
+      rgba(198, 244, 50, 0.055) 0%,
+      transparent 72%);
 }
 
 .ppob-surface-panel {
@@ -1644,53 +1696,33 @@ html:has(.ppob-app) {
 }
 
 .ppob-surface-tile {
-  background-color: #f4f6f9;
-  border: 1px solid #e6ebf2;
+  background-color: var(--ppob-field);
+  border: 1px solid var(--ppob-line);
   box-shadow: var(--ppob-shadow-tile);
 }
 
-.ppob-tile-pulsa {
-  background-color: #f0f9ff;
-  border-color: #dbeafe;
-}
-
-.ppob-tile-data {
-  background-color: #eef2ff;
-  border-color: #e0e7ff;
-}
-
-.ppob-tile-pln {
-  background-color: #fffbeb;
-  border-color: #fef3c7;
-}
-
-.ppob-tile-ewallet {
-  background-color: #f0f9ff;
-  border-color: #e0f2fe;
-}
-
-.ppob-tile-games {
-  background-color: #f5f3ff;
-  border-color: #ede9fe;
-}
-
-.ppob-tile-lainnya {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
-}
-
+.ppob-tile-pulsa,
+.ppob-tile-data,
+.ppob-tile-pln,
+.ppob-tile-ewallet,
+.ppob-tile-games,
+.ppob-tile-lainnya,
 .ppob-tile-neutral {
-  background-color: #f4f6f9;
-  border-color: #e6ebf2;
+  background-color: var(--ppob-field);
+  border-color: var(--ppob-line);
 }
 
 .ppob-cta-btn {
-  background: var(--ppob-go-grad);
+  background: var(--ppob-go);
+  color: var(--ppob-go-ink);
   box-shadow: var(--ppob-shadow-cta);
+  transition:
+    background-color 150ms ease,
+    transform 150ms var(--ease-ebry);
 }
 
 .ppob-cta-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #272d38 0%, #171b22 100%);
+  background: var(--ppob-go-hover);
 }
 
 .ppob-copy-tip {
@@ -1703,105 +1735,80 @@ html:has(.ppob-app) {
   opacity: 1;
 }
 
-/* Floating Light iOS 18 Liquid Glassmorphism Wallet Stage (Porcelain Pearl + Champagne Gold, ZERO green/black wall) */
+/* Dark Precision SaaS Wallet Command Card (1px architectural hairline + single subtle lime wash) */
 .ppob-hero {
-  background-color: #f4f6fa;
-  background-image:
-    radial-gradient(64% 88% at 12% 10%, rgba(148, 163, 184, 0.24) 0%, rgba(203, 213, 225, 0.14) 48%, transparent 74%),
-    radial-gradient(54% 82% at 88% 48%, rgba(243, 192, 75, 0.44) 0%, rgba(253, 230, 138, 0.22) 48%, transparent 72%),
-    radial-gradient(56% 78% at 22% 96%, rgba(186, 206, 230, 0.26) 0%, rgba(226, 232, 240, 0.14) 48%, transparent 72%),
-    linear-gradient(135deg, #f3f5f9 0%, #fafbfd 52%, #fff7e6 100%);
-  border: 1px solid rgba(15, 23, 42, 0.09);
-  box-shadow:
-    0 14px 34px -14px rgba(15, 23, 42, 0.12),
-    0 3px 10px -4px rgba(15, 23, 42, 0.05);
+  background-color: var(--ppob-panel);
+  background-image: radial-gradient(58% 85% at 88% 36%, rgba(198, 244, 50, 0.22) 0%, transparent 72%);
+  border: 1px solid var(--ppob-line-strong);
+}
+
+.dark .ppob-hero {
+  background-color: var(--ppob-panel);
+  background-image: radial-gradient(58% 85% at 88% 36%, rgba(198, 244, 50, 0.11) 0%, transparent 72%);
+  border-color: var(--ppob-line-strong);
 }
 
 .ppob-glass-sheet {
-  background-color: rgba(255, 255, 255, 0.74);
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
-    0 10px 26px rgba(15, 23, 42, 0.07);
+  background-color: transparent;
 }
 
 .ppob-glass-pill {
-  background-color: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 2px 8px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  background-color: var(--ppob-field);
+  border: 1px solid var(--ppob-line);
 }
 
 .ppob-glass-secondary-btn {
-  background-color: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  box-shadow:
-    0 2px 10px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background-color: var(--ppob-field);
+  border: 1px solid var(--ppob-line-strong);
+  color: var(--ppob-text);
 }
 
 .ppob-glass-secondary-btn:hover {
-  background-color: rgba(255, 255, 255, 0.98);
-  border-color: rgba(15, 23, 42, 0.24);
+  background-color: var(--ppob-hover-strong);
+  border-color: var(--ppob-line-strong);
 }
 
 .ppob-glass-footer {
-  background-color: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.94);
+  background-color: var(--ppob-field);
+  border: 1px solid var(--ppob-line);
 }
 
 .ppob-glass-footer:hover {
-  background-color: rgba(255, 255, 255, 0.9);
+  background-color: var(--ppob-hover-strong);
 }
 
 .ppob-glass-topbar {
-  background-color: rgba(255, 255, 255, 0.92);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.05);
+  background-color: rgba(251, 251, 250, 0.92);
+  border-bottom: 1px solid var(--ppob-line);
+}
+
+.dark .ppob-glass-topbar {
+  background-color: rgba(8, 9, 10, 0.92);
 }
 
 .ppob-glass-bottomnav {
   background-color: rgba(255, 255, 255, 0.94);
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow:
-    0 -4px 18px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  border-top: 1px solid var(--ppob-line);
+}
+
+.dark .ppob-glass-bottomnav {
+  background-color: rgba(14, 15, 17, 0.94);
+  border-top: 1px solid var(--ppob-line);
 }
 
 .ppob-app dialog.teras-sheet-dialog[open]::backdrop {
-  background-color: rgb(15 23 42 / 0.42);
+  background-color: rgb(8 9 10 / 0.56);
 }
 
 @supports (backdrop-filter: blur(1px)) {
-  .ppob-glass-sheet {
-    background-color: rgba(255, 255, 255, 0.6);
-    -webkit-backdrop-filter: blur(26px) saturate(180%);
-    backdrop-filter: blur(26px) saturate(180%);
-  }
-
-  .ppob-glass-pill {
-    background-color: rgba(255, 255, 255, 0.72);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
-    backdrop-filter: blur(14px) saturate(160%);
-  }
-
-  .ppob-glass-secondary-btn {
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-    backdrop-filter: blur(16px) saturate(160%);
-  }
-
   .ppob-glass-topbar {
-    background-color: rgba(255, 255, 255, 0.86);
-    -webkit-backdrop-filter: blur(20px) saturate(170%);
-    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
   }
 
   .ppob-glass-bottomnav {
-    background-color: rgba(255, 255, 255, 0.9);
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
-    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
   }
 
   .ppob-app dialog.teras-sheet-dialog[open]::backdrop {
@@ -1822,9 +1829,8 @@ html:has(.ppob-app) {
   font-weight: 700;
   line-height: 1.05rem;
   letter-spacing: 0.02em;
-  color: #ffffff;
-  border: 1.5px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(17, 20, 24, 0.22);
+  color: var(--ppob-ribbon-ink);
+  border: 1.5px solid var(--ppob-panel);
 }
 
 .ppob-icon-ribbon {
@@ -1844,9 +1850,8 @@ html:has(.ppob-app) {
   letter-spacing: 0.04em;
   line-height: 0.85rem;
   text-transform: uppercase;
-  color: #ffffff;
-  border: 1.5px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(17, 20, 24, 0.22);
+  color: var(--ppob-ribbon-ink);
+  border: 1.5px solid var(--ppob-panel);
   white-space: nowrap;
 }
 
@@ -1855,10 +1860,9 @@ html:has(.ppob-app) {
   inline-size: 3rem;
   block-size: 3rem;
   border-radius: 9999px;
-  background: conic-gradient(#111418 0 36%,
-      #64748b 36% 64%,
-      #f3c04b 64% 84%,
-      #e2e8f0 84% 100%);
+  background: conic-gradient(var(--ppob-select) 0 36%,
+      #c6f432 36% 72%,
+      var(--ppob-line-strong) 72% 100%);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   animation: ppob-spin 780ms linear infinite;
@@ -1980,24 +1984,23 @@ html:has(.ppob-app) {
   }
 }
 
-/* Modern floating capsule mobile bottom dock (SaaS Studio frosted chrome) */
+/* Modern floating capsule mobile bottom dock (Dark Precision SaaS × Meta Social) */
 .teras-mobile-dock {
-  background-color: color-mix(in oklch, var(--color-card) 93%, transparent);
-  border-color: color-mix(in oklch, var(--color-border) 82%, transparent);
+  background-color: rgba(255, 255, 255, 0.94);
+  border-color: rgba(10, 10, 11, 0.1);
   box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 82%),
-    0 2px 6px oklch(0.2 0.03 205 / 6%),
-    0 18px 38px -14px oklch(0.2 0.03 205 / 26%);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
+    0 1px 0 0 rgba(255, 255, 255, 0.9) inset,
+    0 12px 32px -12px rgba(10, 10, 11, 0.18);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .dark .teras-mobile-dock {
-  background-color: color-mix(in oklch, var(--color-card) 89%, transparent);
-  border-color: oklch(1 0 0 / 13%);
+  background-color: rgba(14, 15, 17, 0.92);
+  border-color: rgba(255, 255, 255, 0.1);
   box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 10%),
-    0 18px 40px -12px oklch(0 0 0 / 68%);
+    0 1px 0 0 rgba(255, 255, 255, 0.06) inset,
+    0 16px 36px -12px rgba(0, 0, 0, 0.72);
 }
 
 @supports not (backdrop-filter: blur(1px)) {
@@ -3333,17 +3336,138 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 
 /* ==========================================================================
-   Teras Social Media Low-Elevation SaaS Architectural System (DESIGN.md)
-   - Crisp cool-neutral ground (`#F7F8FA` light / obsidian dark), pure white `bg-card` surfaces
-   - Zero dot-grid wallpaper and zero floating box-shadow soup on feed cards
+   Global Dark Precision SaaS Skin (Konsep A: #FBFBFA / #08090A + #C6F432)
+   Shared cleanly across Home, /produk, /layanan, Teras (/dashboard, /u, /t),
+   and TerasPPOB so headers, cards, hairlines, and Manrope typography stay unified.
+   ========================================================================== */
+
+.home-precision {
+  --background: #fbfbfa;
+  --foreground: #0a0a0b;
+  --card: #ffffff;
+  --card-foreground: #0a0a0b;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0b;
+  --primary: #0a0a0b;
+  --primary-foreground: #fbfbfa;
+  --secondary: #efefec;
+  --secondary-foreground: #0a0a0b;
+  --muted: #f4f4f2;
+  --muted-foreground: #5b5e66;
+  --accent: #0a0a0b;
+  --accent-foreground: #fbfbfa;
+  --surface: #f4f4f2;
+  --surface-foreground: #0a0a0b;
+  --surface-raised: #ffffff;
+  --surface-selected: #efefec;
+  --selected: #efefec;
+  --border: #e6e6e3;
+  --input: #e6e6e3;
+  --ring: #0a0a0b;
+  --price: #0a0a0b;
+  --color-background: #fbfbfa;
+  --color-foreground: #0a0a0b;
+  --color-card: #ffffff;
+  --color-card-foreground: #0a0a0b;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0a0a0b;
+  --color-primary: #0a0a0b;
+  --color-primary-foreground: #fbfbfa;
+  --color-secondary: #efefec;
+  --color-secondary-foreground: #0a0a0b;
+  --color-muted: #f4f4f2;
+  --color-muted-foreground: #5b5e66;
+  --color-accent: #0a0a0b;
+  --color-accent-foreground: #fbfbfa;
+  --color-surface: #f4f4f2;
+  --color-surface-foreground: #0a0a0b;
+  --color-surface-raised: #ffffff;
+  --color-surface-selected: #efefec;
+  --color-selected: #efefec;
+  --color-border: #e6e6e3;
+  --color-input: #e6e6e3;
+  --color-ring: #0a0a0b;
+  --precision-lime: #c6f432;
+  --precision-lime-hover: #b8e622;
+  --precision-lime-ink: #0a0a0b;
+  --precision-lime-text: #3b6300;
+  --precision-lime-soft: #edf8c8;
+
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+}
+
+.dark .home-precision {
+  --background: #08090a;
+  --foreground: #ededef;
+  --card: #0e0f11;
+  --card-foreground: #ededef;
+  --popover: #111214;
+  --popover-foreground: #ededef;
+  --primary: #c6f432;
+  --primary-foreground: #08090a;
+  --secondary: #18191c;
+  --secondary-foreground: #ededef;
+  --muted: #111214;
+  --muted-foreground: #8a8f98;
+  --accent: #c6f432;
+  --accent-foreground: #08090a;
+  --surface: #111214;
+  --surface-foreground: #ededef;
+  --surface-raised: #141518;
+  --surface-selected: #18191c;
+  --selected: #18191c;
+  --border: #1f2125;
+  --input: #1f2125;
+  --ring: #c6f432;
+  --price: #ededef;
+  --color-background: #08090a;
+  --color-foreground: #ededef;
+  --color-card: #0e0f11;
+  --color-card-foreground: #ededef;
+  --color-popover: #111214;
+  --color-popover-foreground: #ededef;
+  --color-primary: #c6f432;
+  --color-primary-foreground: #08090a;
+  --color-secondary: #18191c;
+  --color-secondary-foreground: #ededef;
+  --color-muted: #111214;
+  --color-muted-foreground: #8a8f98;
+  --color-accent: #c6f432;
+  --color-accent-foreground: #08090a;
+  --color-surface: #111214;
+  --color-surface-foreground: #ededef;
+  --color-surface-raised: #141518;
+  --color-surface-selected: #18191c;
+  --color-selected: #18191c;
+  --color-border: #1f2125;
+  --color-input: #1f2125;
+  --color-ring: #c6f432;
+  --precision-lime: #c6f432;
+  --precision-lime-hover: #d4f95c;
+  --precision-lime-ink: #08090a;
+  --precision-lime-text: #c6f432;
+  --precision-lime-soft: rgba(198, 244, 50, 0.12);
+}
+
+.home-precision .font-display {
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* ==========================================================================
+   Teras Social Media Dark Precision SaaS Architectural System
+   - Crisp porcelain ground (#FBFBFA) / near-black obsidian (#08090A)
+   - Flat 1px architectural hairlines, zero dot-grid wallpaper, zero shadow soup
    ========================================================================== */
 
 .teras-shell-bg {
-  background-color: oklch(0.976 0.003 240);
+  background-color: #fbfbfa;
 }
 
 .dark .teras-shell-bg {
-  background-color: var(--color-background);
+  background-color: #08090a;
 }
 
 .teras-center-stage {

@@ -57,7 +57,7 @@ const chipBase =
 const chipIdle =
   "border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-text)] hover:border-[var(--ppob-line-strong)]";
 const chipActive =
-  "border-[#111418] bg-[#111418] font-semibold text-white";
+  "border-[var(--ppob-select)] bg-[var(--ppob-select)] font-semibold text-[var(--ppob-select-ink)]";
 
 interface PpobProductScreenProps {
   spec: PpobGroupSpec;
@@ -317,7 +317,7 @@ export function PpobProductScreen({
                 onClick={contactsSupported && isPhoneGroup ? onPickContact : onPaste}
                 className="group flex shrink-0 flex-col items-center gap-1.5 focus-visible:outline-none"
               >
-                <span className="grid size-11 place-items-center rounded-2xl bg-[var(--ppob-go)] text-white shadow-[var(--ppob-shadow-cta)] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ppob-select)]">
+                <span className="grid size-11 place-items-center rounded-2xl bg-[var(--ppob-go)] text-[var(--ppob-go-ink)] shadow-[var(--ppob-shadow-cta)] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ppob-select)]">
                   {contactsSupported && isPhoneGroup ? (
                     <BookUser className="size-5" aria-hidden="true" />
                   ) : (
@@ -410,7 +410,7 @@ export function PpobProductScreen({
             /* Strip info hijau halus di dalam kartu input (persis GoPay Screenshot 4) */
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[var(--ppob-green-tint)] px-3 py-2 text-xs text-[var(--ppob-go-text)]">
               <span className="flex min-w-0 items-center gap-2">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--ppob-go)] text-white">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]">
                   <Info className="size-3" aria-hidden="true" />
                 </span>
                 <span className="truncate font-medium">

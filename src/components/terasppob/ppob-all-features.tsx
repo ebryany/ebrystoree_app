@@ -231,7 +231,7 @@ export function PpobAllFeatures({
             className={cn(
               "min-h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
               tab === pill.key
-                ? "bg-[#111418] text-white shadow-[0_2px_8px_rgba(17,20,24,0.20)]"
+                ? "bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]"
                 : "border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
             )}
           >

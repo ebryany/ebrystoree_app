@@ -4,19 +4,24 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "motion/react";
 import {
-  BadgeCheck,
-  Compass,
-  Film,
-  Heart,
-  MessageSquarePlus,
-  Plus,
-  Repeat,
-  Settings,
-  Store,
-  Users,
-  Wallet,
-} from "lucide-react";
-
+  MetaBellIcon,
+  MetaChatIcon,
+  MetaCompassIcon,
+  MetaComposeIcon,
+  MetaGridIcon,
+  MetaHeartIcon,
+  MetaHomeIcon,
+  MetaPlusIcon,
+  MetaReelsIcon,
+  MetaRepostIcon,
+  MetaSealCheckIcon,
+  MetaSettingsIcon,
+  MetaShopIcon,
+  MetaStoreIcon,
+  MetaUserIcon,
+  MetaUsersIcon,
+  MetaWalletIcon,
+} from "@/components/icons/meta-icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,140 +39,31 @@ import { SocialMenuIcon } from "./teras-brand";
 import { AuthorAvatar } from "./thread-card";
 
 function DockHomeIcon({ active }: { active: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-[21px] shrink-0"
-      fill={active ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth={active ? 1.55 : 1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3.75 10.6 12 3.75l8.25 6.85v8.65a1.5 1.5 0 0 1-1.5 1.5h-4.5v-5.5a2.25 2.25 0 0 0-4.5 0v5.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-8.65Z" />
-    </svg>
-  );
+  return <MetaHomeIcon active={active} className="size-[21px] shrink-0" aria-hidden="true" />;
 }
 
 function SocialBellIcon({ active }: { active: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-[21px] shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={active ? 1.55 : 1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path
-        fill={active ? "currentColor" : "none"}
-        d="M12 3.25c-3.73 0-6.5 2.77-6.5 6.5v3.15c0 .87-.32 1.71-.9 2.36l-.83.93a1 1 0 0 0 .75 1.66h14.96a1 1 0 0 0 .75-1.66l-.83-.93a3.55 3.55 0 0 1-.9-2.36V9.75c0-3.73-2.77-6.5-6.5-6.5Z"
-      />
-      {active ? (
-        <path fill="currentColor" stroke="none" d="M9.35 19a2.65 2.65 0 0 0 5.3 0Z" />
-      ) : (
-        <path d="M9.5 18.25a2.5 2.5 0 0 0 5 0" />
-      )}
-    </svg>
-  );
+  return <MetaBellIcon active={active} className="size-[21px] shrink-0" aria-hidden="true" />;
 }
 
 function DockChatIcon({ active }: { active: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-[21px] shrink-0"
-      fill={active ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth={active ? 1.55 : 1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 3.75c4.83 0 8.75 3.55 8.75 7.93 0 4.38-3.92 7.92-8.75 7.92a9.4 9.4 0 0 1-3.44-.64l-3.96 1.29 1.15-3.45A7.46 7.46 0 0 1 3.25 11.68c0-4.38 3.92-7.93 8.75-7.93Z" />
-    </svg>
-  );
+  return <MetaChatIcon active={active} className="size-[21px] shrink-0" aria-hidden="true" />;
 }
 
 function SocialBagIcon({ active }: { active: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-[21px] shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5" strokeWidth={active ? 2.1 : 1.9} />
-      <path
-        fill={active ? "currentColor" : "none"}
-        strokeWidth={active ? 1.55 : 1.9}
-        d="M5.6 8.5h12.8a1.6 1.6 0 0 1 1.59 1.44l.72 7.2A3 3 0 0 1 17.73 20.5H6.27a3 3 0 0 1-2.98-3.36l.72-7.2A1.6 1.6 0 0 1 5.6 8.5Z"
-      />
-    </svg>
-  );
+  return <MetaShopIcon active={active} className="size-[21px] shrink-0" aria-hidden="true" />;
 }
 
 function SocialLibraryIcon({ active }: { active: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-[20px] shrink-0"
-      fill={active ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth={active ? 1.3 : 1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3.6" y="3.6" width="7.2" height="7.2" rx="2.3" />
-      <rect x="13.2" y="3.6" width="7.2" height="7.2" rx="2.3" />
-      <rect x="3.6" y="13.2" width="7.2" height="7.2" rx="2.3" />
-      <rect x="13.2" y="13.2" width="7.2" height="7.2" rx="2.3" />
-    </svg>
-  );
+  return <MetaGridIcon active={active} className="size-[20px] shrink-0" aria-hidden="true" />;
 }
 
 function SocialQuillIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-[17px] shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.05}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" />
-      <path d="M16 8 2 22" />
-      <path d="M17.5 15H9" />
-    </svg>
-  );
+  return <MetaComposeIcon weight="bold" className="size-[17px] shrink-0" aria-hidden="true" />;
 }
 
 function DockProfileIcon({ active }: { active: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-[21px]"
-      fill={active ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth={active ? 1.6 : 1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="8.25" r="3.75" />
-      <path d="M5.25 19.75c.6-3.35 3.32-5.5 6.75-5.5s6.15 2.15 6.75 5.5" />
-    </svg>
-  );
+  return <MetaUserIcon active={active} className="size-[21px] shrink-0" aria-hidden="true" />;
 }
 
 function RailProfileAvatar({
@@ -497,7 +393,7 @@ export function ThreadsDesktopRail({
             aria-label={storeActive ? "Dashboard Toko" : "Buka Toko"}
             className="ios-press flex min-h-10 items-center justify-center gap-3 rounded-xl px-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-card/75 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:justify-start xl:px-3"
           >
-            <Store className="size-[19px] shrink-0 text-primary" strokeWidth={1.9} aria-hidden="true" />
+            <MetaStoreIcon className="size-[20px] shrink-0 text-primary" aria-hidden="true" />
             <span className="hidden truncate xl:inline">
               {storeActive ? "Dashboard Toko" : "Buka Toko"}
             </span>
@@ -528,17 +424,17 @@ export function ThreadsDesktopRail({
               </DropdownMenuLabel>
               <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                 <Link to="/dashboard/disukai">
-                  <Heart className="size-4" /> Disukai &amp; Diikuti
+                  <MetaHeartIcon className="size-4" aria-hidden="true" /> Disukai &amp; Diikuti
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                 <Link to="/dashboard/po">
-                  <MessageSquarePlus className="size-4" /> PO Custom
+                  <MetaComposeIcon className="size-4" aria-hidden="true" /> PO Custom
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                 <Link to="/dashboard/pengaturan">
-                  <Settings className="size-4" /> Pengaturan Akun
+                  <MetaSettingsIcon className="size-4" aria-hidden="true" /> Pengaturan Akun
                 </Link>
               </DropdownMenuItem>
               {storeActive ? (
@@ -546,13 +442,13 @@ export function ThreadsDesktopRail({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                     <Link to="/seller/keuangan">
-                      <Wallet className="size-4" /> Keuangan Toko
+                      <MetaWalletIcon className="size-4" aria-hidden="true" /> Keuangan Toko
                     </Link>
                   </DropdownMenuItem>
                   {storeResellerEnabled ? (
                     <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/seller/produk/reseller">
-                        <Repeat className="size-4" /> Tambah Produk Otomatis
+                        <MetaRepostIcon className="size-4" aria-hidden="true" /> Tambah Produk Otomatis
                       </Link>
                     </DropdownMenuItem>
                   ) : null}
@@ -562,14 +458,14 @@ export function ThreadsDesktopRail({
           </DropdownMenu>
         </nav>
 
-        {/* Satu CTA utama di rail kiri (aksen ink-teal tunggal, bukan dua blok warna bertumpuk) */}
+        {/* Satu CTA utama Dark Precision Electric Lime (#C6F432) di rail kiri */}
         <div className="mt-3.5">
           <button
             type="button"
             onClick={handleComposeClick}
             title="Tulis Kiriman atau Reels Baru"
             aria-label="Tulis Kiriman atau Reels Baru"
-            className="ios-press inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-[13.5px] font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:px-4"
+            className="ios-press inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-[#C6F432] px-3 text-[13.5px] font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:px-4"
           >
             <SocialQuillIcon />
             <span className="hidden xl:inline">Tulis Kiriman</span>
@@ -604,7 +500,7 @@ export function ThreadsDesktopRail({
                   size="xs"
                 />
               ) : me?.verifiedStore ? (
-                <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <MetaSealCheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
               ) : null}
             </div>
             <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
@@ -644,7 +540,7 @@ export function ThreadsDesktopRail({
       >
         <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
           <h2 className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
-            <Users className="size-3.5" aria-hidden="true" />
+            <MetaUsersIcon className="size-3.5" aria-hidden="true" />
             <span>Diikuti</span>
           </h2>
           {followedContacts.length > 0 ? (
@@ -684,7 +580,7 @@ export function ThreadsDesktopRail({
                           size="xs"
                         />
                       ) : contact.verifiedStore ? (
-                        <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                        <MetaSealCheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                       ) : null}
                     </div>
                     <p className="truncate text-[11px] text-muted-foreground">@{contact.handle}</p>
@@ -796,7 +692,7 @@ export function ThreadsMobileDock({
           aria-label="Cari di Teras dan katalog"
           className={slotClass(false)}
         >
-          <Compass className="size-[21px]" strokeWidth={1.9} aria-hidden="true" />
+          <MetaCompassIcon className="size-[21px]" aria-hidden="true" />
           <span>Jelajah</span>
         </button>
 
@@ -807,7 +703,7 @@ export function ThreadsMobileDock({
             aria-label="Buat kiriman atau Reels baru"
             className="ios-press grid h-10 w-12 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <Plus className="size-[22px]" strokeWidth={2.35} aria-hidden="true" />
+            <MetaPlusIcon className="size-[22px]" aria-hidden="true" />
           </button>
         </div>
 
@@ -863,4 +759,4 @@ export function ThreadsMobileDock({
   );
 }
 
-export { Film as ThreadsReelsIcon };
+export { MetaReelsIcon as ThreadsReelsIcon };

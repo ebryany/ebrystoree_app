@@ -413,7 +413,7 @@ export function PpobOrderView({
           <Link
             to="/auth"
             search={{ next: `/terasppob?pesanan=${orderId}` } as never}
-            className="ppob-cta-btn mt-4 inline-flex min-h-11 items-center rounded-full px-6 text-sm font-bold text-white"
+            className="ppob-cta-btn mt-4 inline-flex min-h-11 items-center rounded-full px-6 text-sm font-bold text-[var(--ppob-go-ink)]"
           >
             Masuk
           </Link>
@@ -433,7 +433,7 @@ export function PpobOrderView({
           <button
             type="button"
             onClick={onBackHub}
-            className="ppob-cta-btn mt-4 inline-flex min-h-10 items-center rounded-full px-5 text-xs font-bold text-white"
+            className="ppob-cta-btn mt-4 inline-flex min-h-10 items-center rounded-full px-5 text-xs font-bold text-[var(--ppob-go-ink)]"
           >
             Ke Beranda TerasPPOB
           </button>
@@ -513,7 +513,7 @@ export function PpobOrderView({
                       type="button"
                       disabled={checkingPay}
                       onClick={() => void verifyPayment(true)}
-                      className="ppob-cta-btn inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold text-white disabled:opacity-55"
+                      className="ppob-cta-btn inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold text-[var(--ppob-go-ink)] disabled:opacity-55"
                     >
                       <RefreshCw className={cn("size-3.5", checkingPay && "animate-spin")} aria-hidden="true" />
                       {checkingPay ? "Mengecek..." : "Saya sudah bayar"}
@@ -539,7 +539,7 @@ export function PpobOrderView({
                   <Link
                     to="/dashboard/pesanan/$id"
                     params={{ id: order.id }}
-                    className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#111418] px-4 text-xs font-bold text-white transition-colors hover:bg-[#222731]"
+                    className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--ppob-select)] px-4 text-xs font-bold text-[var(--ppob-select-ink)] transition-opacity hover:opacity-90"
                   >
                     Lanjut ke Transfer Manual
                     <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -589,7 +589,7 @@ export function PpobOrderView({
               <div className="p-5 text-center">
                 {isSucceeded ? (
                   <>
-                    <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#111418] text-white ring-4 ring-[#111418]/12">
+                    <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#C6F432] text-[#08090A] ring-4 ring-[#C6F432]/20">
                       <CheckCircle2 className="size-7" aria-hidden="true" />
                     </span>
                     <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[var(--ppob-go-text)]">
@@ -636,7 +636,7 @@ export function PpobOrderView({
 
                 {/* KOTAK SPOTLIGHT SN / TOKEN PLN 20 DIGIT */}
                 {ppobJob?.provider_sn ? (
-                  <div className="mt-5 rounded-2xl border border-[#111418]/20 bg-[var(--ppob-green-tint)] p-4 text-left">
+                  <div className="mt-5 rounded-2xl border border-[var(--ppob-select)]/30 bg-[var(--ppob-green-tint)] p-4 text-left">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ppob-go-text)]">
                         {isPln ? "Token Listrik PLN (20 Digit)" : "Serial Number (SN) Resmi"}
@@ -710,7 +710,7 @@ export function PpobOrderView({
               <button
                 type="button"
                 onClick={() => onRepeatOrder(group, ppobJob.customer_no)}
-                className="ppob-cta-btn flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white transition-transform active:scale-[0.98]"
+                className="ppob-cta-btn flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-[var(--ppob-go-ink)] transition-transform active:scale-[0.98]"
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
                 Beli lagi
@@ -719,7 +719,7 @@ export function PpobOrderView({
               <button
                 type="button"
                 onClick={onBackHub}
-                className="ppob-cta-btn flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white"
+                className="ppob-cta-btn flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-[var(--ppob-go-ink)]"
               >
                 Ke Beranda TerasPPOB
               </button>

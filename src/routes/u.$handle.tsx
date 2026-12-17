@@ -2,18 +2,19 @@ import { useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  BadgeCheck,
-  BriefcaseBusiness,
-  Check,
-  Copy,
-  Package,
-  Store,
-  UserPlus,
-} from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
+
+import {
+  MetaArrowLeftIcon,
+  MetaArrowUpRightIcon,
+  MetaBriefcaseIcon,
+  MetaCheckIcon,
+  MetaCopyIcon,
+  MetaPackageIcon,
+  MetaSealCheckIcon,
+  MetaStoreIcon,
+} from "@/components/icons/meta-icons";
 
 import { MiniChatDock } from "@/components/chat/mini-chat-dock";
 import { notificationDomain } from "@/components/ebry/notification-meta";
@@ -129,18 +130,18 @@ function CreatorContextRail({
         <div className="p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Store className="size-3.5 text-primary" aria-hidden="true" />
+              <MetaStoreIcon active className="size-3.5 text-primary" aria-hidden="true" />
               <span>{creator.verifiedStore ? "Toko Terverifikasi" : "Profil Kreator"}</span>
             </p>
             <button
               type="button"
               onClick={handleCopyProfileLink}
-              className="ios-press inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ios-press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {copiedLink ? (
-                <Check className="size-3 text-primary" aria-hidden="true" />
+                <MetaCheckIcon className="size-3 text-primary" aria-hidden="true" />
               ) : (
-                <Copy className="size-3" aria-hidden="true" />
+                <MetaCopyIcon className="size-3" aria-hidden="true" />
               )}
               <span>{copiedLink ? "Disalin" : "Salin bio"}</span>
             </button>
@@ -152,7 +153,7 @@ function CreatorContextRail({
                 <h2 className="truncate font-display text-[16px] font-bold tracking-[-0.02em] text-foreground">
                   {creator.verifiedStore.name}
                 </h2>
-                <BadgeCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <MetaSealCheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Katalog produk digital dan jasa resmi milik @{creator.handle}.
@@ -161,10 +162,10 @@ function CreatorContextRail({
               <Link
                 to="/toko/$slug"
                 params={{ slug: creator.verifiedStore.slug }}
-                className="ios-press mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="ios-press mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span>Kunjungi Etalase Toko</span>
-                <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                <MetaArrowUpRightIcon className="size-3.5" aria-hidden="true" />
               </Link>
             </div>
           ) : (
@@ -234,9 +235,9 @@ function CreatorContextRail({
                         className="size-full object-cover"
                       />
                     ) : isProduct ? (
-                      <Package className="size-4" aria-hidden="true" />
+                      <MetaPackageIcon className="size-4" aria-hidden="true" />
                     ) : (
-                      <BriefcaseBusiness className="size-4" aria-hidden="true" />
+                      <MetaBriefcaseIcon className="size-4" aria-hidden="true" />
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -319,7 +320,7 @@ function CreatorContextRail({
                           size="xs"
                         />
                       ) : other.verifiedStore ? (
-                        <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                        <MetaSealCheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                       ) : null}
                     </span>
                     <span className="block truncate text-[11px] text-muted-foreground">
@@ -358,14 +359,14 @@ function CreatorContextRail({
           <div className="mt-3.5 flex flex-col gap-2">
             <Link
               to="/auth"
-              className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+              className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C]"
             >
               <UserPlus className="size-3.5" aria-hidden="true" />
               <span>Masuk atau Daftar</span>
             </Link>
             <Link
               to="/produk"
-              className="ios-press inline-flex min-h-9 items-center justify-center rounded-xl border border-border/80 bg-surface/65 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface"
+              className="ios-press inline-flex min-h-9 items-center justify-center rounded-full border border-border bg-surface/65 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface"
             >
               Jelajahi Katalog
             </Link>
@@ -485,9 +486,9 @@ function PublicCreatorProfilePage() {
         <Link
           to={isLoggedIn ? "/dashboard" : "/"}
           aria-label={isLoggedIn ? "Kembali ke Teras" : "Jelajahi Ebrystore"}
-          className="ios-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/80 bg-surface/65 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="ios-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/65 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <MetaArrowLeftIcon className="size-3.5" aria-hidden="true" />
           <span>{isLoggedIn ? "Kembali ke Teras" : "Jelajahi Ebrystore"}</span>
         </Link>
         {creator ? (
@@ -501,9 +502,9 @@ function PublicCreatorProfilePage() {
         <Link
           to="/toko/$slug"
           params={{ slug: creator.verifiedStore.slug }}
-          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:hidden"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring xl:hidden"
         >
-          <Store className="size-3.5" aria-hidden="true" />
+          <MetaStoreIcon className="size-3.5" aria-hidden="true" />
           <span>Toko</span>
         </Link>
       ) : null}
@@ -559,7 +560,7 @@ function PublicCreatorProfilePage() {
 
   if (isLoggedIn) {
     return (
-      <div className="teras-shell-bg flex min-h-dvh w-full max-w-full flex-col overflow-x-clip">
+      <div className="home-precision teras-shell-bg flex min-h-dvh w-full max-w-full flex-col overflow-x-clip">
         <SiteHeader dashboardShell onOpenOmniSearch={openOmniSearch} />
 
         <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-1 items-start pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-8 lg:gap-6 lg:px-8 lg:pt-5 2xl:max-w-[88rem]">
@@ -597,7 +598,7 @@ function PublicCreatorProfilePage() {
   }
 
   return (
-    <div className="teras-shell-bg flex min-h-dvh w-full max-w-full flex-col overflow-x-clip">
+    <div className="home-precision teras-shell-bg flex min-h-dvh w-full max-w-full flex-col overflow-x-clip">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-[1060px] flex-1 px-0 py-0 md:px-6 md:py-6">

@@ -10,9 +10,19 @@ import {
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Hash, Loader2, Plus, RefreshCw, Search, ShoppingBag, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
+
+import {
+  MetaArrowUpIcon,
+  MetaCloseIcon,
+  MetaHashIcon,
+  MetaPlusIcon,
+  MetaRefreshIcon,
+  MetaSearchIcon,
+  MetaShopIcon,
+} from "@/components/icons/meta-icons";
 
 import {
   Dialog,
@@ -865,7 +875,7 @@ export function ThreadsFeedView() {
             className="flex items-center justify-center overflow-hidden transition-[height] duration-150 motion-reduce:transition-none md:hidden"
           >
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-[11.5px] font-semibold text-foreground shadow-xs">
-              <RefreshCw
+              <MetaRefreshIcon
                 className={cn(
                   "size-3.5 text-muted-foreground transition-transform",
                   pullRefreshing && "animate-spin text-foreground",
@@ -964,7 +974,7 @@ export function ThreadsFeedView() {
                       : "text-muted-foreground hover:bg-surface hover:text-foreground",
                   )}
                 >
-                  <Search className="size-4" aria-hidden="true" />
+                  <MetaSearchIcon active={searchOpen} className="size-4" aria-hidden="true" />
                 </button>
 
                 <button
@@ -980,7 +990,7 @@ export function ThreadsFeedView() {
                   title="Segarkan linimasa"
                   className="ios-press hidden size-9 shrink-0 place-items-center rounded-control text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:grid"
                 >
-                  <RefreshCw
+                  <MetaRefreshIcon
                     className={cn("size-4", feedQ.isFetching && "animate-spin")}
                     aria-hidden="true"
                   />
@@ -991,7 +1001,7 @@ export function ThreadsFeedView() {
             {searchOpen ? (
               <div className="border-b border-border/80 bg-card px-3 py-2.5 sm:px-5">
                 <div className="relative">
-                  <Search
+                  <MetaSearchIcon
                     className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
                   />
@@ -1002,16 +1012,16 @@ export function ThreadsFeedView() {
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Filter kiriman, kreator, atau #topik..."
                     aria-label="Kata kunci pencarian utas"
-                    className="h-9 w-full rounded-control border border-border bg-surface/65 pl-9 pr-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/30"
+                    className="h-9 w-full rounded-full border border-border bg-surface/75 pl-9 pr-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/30"
                   />
                   {searchTerm ? (
                     <button
                       type="button"
                       onClick={() => setSearchTerm("")}
                       aria-label="Bersihkan pencarian"
-                      className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-control text-muted-foreground hover:bg-surface hover:text-foreground"
+                      className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-surface hover:text-foreground"
                     >
-                      <X className="size-3.5" aria-hidden="true" />
+                      <MetaCloseIcon className="size-3.5" aria-hidden="true" />
                     </button>
                   ) : null}
                 </div>
@@ -1029,9 +1039,9 @@ export function ThreadsFeedView() {
                   void feedQ.refetch();
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="ios-press pointer-events-auto mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-[var(--elev-2)] hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="ios-press pointer-events-auto mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] shadow-[var(--elev-2)] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <ArrowUp className="size-3.5" aria-hidden="true" />
+                <MetaArrowUpIcon className="size-3.5" aria-hidden="true" />
                 <span>{liveNewCount} utas baru</span>
               </button>
             </div>
@@ -1079,7 +1089,7 @@ export function ThreadsFeedView() {
                 <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
                   {activeTag ? (
                     <>
-                      <Hash className="size-3.5 text-primary" aria-hidden="true" />
+                      <MetaHashIcon active className="size-3.5 text-primary" aria-hidden="true" />
                       <span>Topik #{activeTag}</span>
                     </>
                   ) : (
@@ -1092,9 +1102,9 @@ export function ThreadsFeedView() {
                     setActiveTag(null);
                     setAuthorFilter(null);
                   }}
-                  className="ios-press inline-flex min-h-8 items-center gap-1 rounded-control border border-border bg-card px-2.5 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="ios-press inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <X className="size-3" aria-hidden="true" />
+                  <MetaCloseIcon className="size-3" aria-hidden="true" />
                   <span>Reset</span>
                 </button>
               </div>
@@ -1127,7 +1137,7 @@ export function ThreadsFeedView() {
                           : "border-border/80 bg-surface/65 text-foreground/85 hover:bg-surface",
                       )}
                     >
-                      <Hash className="size-3 opacity-75" aria-hidden="true" />
+                      <MetaHashIcon active={isSelected} className="size-3 opacity-75" aria-hidden="true" />
                       <span>{item.tag}</span>
                       <span className="text-[10.5px] tabular-nums opacity-70">{item.count}</span>
                     </button>
@@ -1168,7 +1178,7 @@ export function ThreadsFeedView() {
                   }}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  <MetaRefreshIcon className="size-3.5" aria-hidden="true" />
                   <span>Muat ulang</span>
                 </button>
               </div>
@@ -1183,9 +1193,9 @@ export function ThreadsFeedView() {
                 <button
                   type="button"
                   onClick={() => void feedQ.refetch()}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  <MetaRefreshIcon className="size-3.5" aria-hidden="true" />
                   <span>Coba lagi</span>
                 </button>
               </div>
@@ -1227,7 +1237,7 @@ export function ThreadsFeedView() {
               <div className="space-y-3 px-6 py-14 text-center">
                 <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
                   {tab === "commerce" ? (
-                    <ShoppingBag className="size-5" aria-hidden="true" />
+                    <MetaShopIcon active className="size-5" aria-hidden="true" />
                   ) : (
                     <TerasMark className="size-5" />
                   )}
@@ -1264,9 +1274,9 @@ export function ThreadsFeedView() {
                   <button
                     type="button"
                     onClick={() => openNewComposer("thread", tab === "commerce")}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#C6F432] px-5 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    <Plus className="size-4" aria-hidden="true" />
+                    <MetaPlusIcon className="size-4" aria-hidden="true" />
                     <span>{tab === "commerce" ? "Bagikan produk" : "Tulis kiriman"}</span>
                   </button>
                 )}
@@ -1398,7 +1408,7 @@ export function ThreadsFeedView() {
                 aria-label="Tutup panel diskusi Reels"
                 className="ios-press grid size-8 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" aria-hidden="true" />
+                <MetaCloseIcon className="size-4" aria-hidden="true" />
               </button>
             </div>
           </DialogHeader>

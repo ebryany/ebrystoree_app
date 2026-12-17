@@ -485,7 +485,7 @@ export function PpobStorefront({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] w-full min-w-0 overflow-x-clip lg:mx-auto lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1220px] lg:px-6 lg:pb-10 lg:pt-6">
+    <div className="min-h-[calc(100dvh-3.5rem)] w-full min-w-0 overflow-x-clip lg:mx-auto lg:min-h-[calc(100dvh-4rem)] lg:max-w-[76rem] lg:border-x lg:border-[var(--ppob-line)] lg:px-10 lg:pb-12 lg:pt-8">
       {activeOrderId ? (
           <>
             <PpobSpringStage stageKey={`order:${activeOrderId}`} direction="forward">

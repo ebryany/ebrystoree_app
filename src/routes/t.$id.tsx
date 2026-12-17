@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Share2, Store } from "lucide-react";
-
+import {
+  MetaArrowLeftIcon,
+  MetaShareIcon,
+  MetaStoreIcon,
+} from "@/components/icons/meta-icons";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TerasMark } from "@/components/threads/teras-brand";
@@ -50,7 +53,7 @@ export const Route = createFileRoute("/t/$id")({
   component: PublicThreadPage,
 });
 
-const NOOP = () => {};
+const NOOP = () => { };
 
 function PublicThreadPage() {
   const data = Route.useLoaderData();
@@ -74,16 +77,16 @@ function PublicThreadPage() {
   };
 
   return (
-    <div className="teras-shell-bg flex min-h-dvh flex-col">
+    <div className="home-precision teras-shell-bg flex min-h-dvh flex-col">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-[720px] flex-1 px-0 py-0 md:px-4 md:py-6">
         <div className="flex items-center justify-between gap-2 px-4 py-3 md:px-0 md:pb-3 md:pt-0">
           <Link
             to={data.isAuthenticated ? "/dashboard" : "/"}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            <MetaArrowLeftIcon className="size-3.5" aria-hidden="true" />
             <span>{data.isAuthenticated ? "Kembali ke Teras" : "Jelajahi Ebrystore"}</span>
           </Link>
 
@@ -91,9 +94,9 @@ function PublicThreadPage() {
             <button
               type="button"
               onClick={() => setSharePost(post)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <Share2 className="size-3.5" aria-hidden="true" />
+              <MetaShareIcon className="size-3.5" aria-hidden="true" />
               <span>Kartu Share PNG</span>
             </button>
           ) : null}
@@ -205,14 +208,14 @@ function PublicThreadPage() {
               <div className="mt-3.5 flex flex-wrap gap-2">
                 <Link
                   to={data.isAuthenticated ? "/seller" : "/auth"}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#C6F432] px-4.5 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C]"
                 >
-                  <Store className="size-3.5" aria-hidden="true" />
+                  <MetaStoreIcon active className="size-3.5" aria-hidden="true" />
                   <span>Mulai Jualan Gratis</span>
                 </Link>
                 <Link
                   to="/produk"
-                  className="inline-flex min-h-10 items-center rounded-control border border-border/80 bg-surface/65 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface"
+                  className="inline-flex min-h-10 items-center rounded-full border border-border bg-surface/65 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface"
                 >
                   Jelajahi Katalog
                 </Link>

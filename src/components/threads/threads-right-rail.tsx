@@ -3,23 +3,22 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowUpRight,
-  BadgeCheck,
-  Check,
-  ChevronRight,
-  Copy,
-  Hash,
-  MessageSquare,
-  Package,
-  Plus,
-  ReceiptText,
-  Search,
-  SquarePen,
-  Store,
-  Wallet,
-  X,
-} from "lucide-react";
-
+  MetaArrowUpRightIcon,
+  MetaChatIcon,
+  MetaCheckIcon,
+  MetaChevronRightIcon,
+  MetaCloseIcon,
+  MetaComposeIcon,
+  MetaCopyIcon,
+  MetaHashIcon,
+  MetaPackageIcon,
+  MetaPlusIcon,
+  MetaReceiptIcon,
+  MetaSealCheckIcon,
+  MetaSearchIcon,
+  MetaStoreIcon,
+  MetaWalletIcon,
+} from "@/components/icons/meta-icons";
 import { openMiniChat } from "@/components/chat/mini-chat-dock";
 import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
 import { useSession } from "@/hooks/use-session";
@@ -180,7 +179,7 @@ export function ThreadsRightRail({
         <div className="p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Wallet className="size-3.5 text-primary" aria-hidden="true" />
+              <MetaWalletIcon active className="size-3.5 text-primary" aria-hidden="true" />
               <span>Saldo Ebrystore</span>
             </p>
             {me ? (
@@ -189,12 +188,12 @@ export function ThreadsRightRail({
                 onClick={handleCopyBio}
                 title={`Salin tautan /u/${me.handle}`}
                 aria-label={`Salin tautan profil /u/${me.handle}`}
-                className="ios-press inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="ios-press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {copiedBio ? (
-                  <Check className="size-3 text-primary" aria-hidden="true" />
+                  <MetaCheckIcon className="size-3 text-primary" aria-hidden="true" />
                 ) : (
-                  <Copy className="size-3" aria-hidden="true" />
+                  <MetaCopyIcon className="size-3" aria-hidden="true" />
                 )}
                 <span>{copiedBio ? "Disalin" : "Salin bio"}</span>
               </button>
@@ -208,9 +207,9 @@ export function ThreadsRightRail({
             <button
               type="button"
               onClick={() => setShowTopup(true)}
-              className="ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#C6F432] px-3.5 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] dark:hover:bg-[#D4F95C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <Plus className="size-3.5" aria-hidden="true" />
+              <MetaPlusIcon className="size-3.5" aria-hidden="true" />
               <span>Top up</span>
             </button>
           </div>
@@ -232,7 +231,7 @@ export function ThreadsRightRail({
             className="flex items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-surface/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
           >
             <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-              <ReceiptText className="size-3.5 shrink-0" aria-hidden="true" />
+              <MetaReceiptIcon className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{awaiting > 0 ? "Belum bayar" : "Pesanan"}</span>
             </span>
             <span
@@ -250,7 +249,7 @@ export function ThreadsRightRail({
             className="flex items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-surface/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
           >
             <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-              <Package className="size-3.5 shrink-0" aria-hidden="true" />
+              <MetaPackageIcon className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">Produk</span>
             </span>
             <span className="font-display text-sm font-bold tabular-nums text-foreground">
@@ -266,13 +265,13 @@ export function ThreadsRightRail({
               className="inline-flex items-center gap-1 font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span>TerasPPOB 24 Jam</span>
-              <ArrowUpRight className="size-3" aria-hidden="true" />
+              <MetaArrowUpRightIcon className="size-3" aria-hidden="true" />
             </Link>
             <Link
               to="/seller"
               className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <Store className="size-3" aria-hidden="true" />
+              <MetaStoreIcon className="size-3" aria-hidden="true" />
               <span>{me.verifiedStore ? "Kelola toko" : "Buka toko"}</span>
             </Link>
           </div>
@@ -307,7 +306,7 @@ export function ThreadsRightRail({
                   : "text-muted-foreground hover:bg-surface hover:text-foreground",
               )}
             >
-              <Search className="size-3.5" aria-hidden="true" />
+              <MetaSearchIcon active={msgSearchOpen} className="size-3.5" aria-hidden="true" />
             </button>
             <Link
               to="/dashboard/chat"
@@ -315,7 +314,7 @@ export function ThreadsRightRail({
               title="Buka Chat Toko"
               className="ios-press grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <SquarePen className="size-3.5" aria-hidden="true" />
+              <MetaComposeIcon className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>
@@ -339,7 +338,7 @@ export function ThreadsRightRail({
                   aria-label="Hapus pencarian pesan"
                   className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground"
                 >
-                  <X className="size-3" aria-hidden="true" />
+                  <MetaCloseIcon className="size-3" aria-hidden="true" />
                 </button>
               ) : null}
             </div>
@@ -441,7 +440,7 @@ export function ThreadsRightRail({
           </ul>
         ) : (
           <div className="px-4 py-5 text-center">
-            <MessageSquare
+            <MetaChatIcon
               className="mx-auto size-4 text-muted-foreground/70"
               aria-hidden="true"
             />
@@ -461,7 +460,7 @@ export function ThreadsRightRail({
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span>Lihat semua pesan</span>
-            <ChevronRight className="size-3.5" aria-hidden="true" />
+            <MetaChevronRightIcon className="size-3.5" aria-hidden="true" />
           </Link>
         </div>
       </section>
@@ -516,7 +515,7 @@ export function ThreadsRightRail({
                         />
                         {isStore &&
                           (!creator.verificationTier || creator.verificationTier === "none") ? (
-                          <BadgeCheck
+                          <MetaSealCheckIcon
                             className="size-3.5 shrink-0 text-primary"
                             aria-label="Toko terverifikasi"
                           />
@@ -524,7 +523,7 @@ export function ThreadsRightRail({
                       </Link>
                       <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted-foreground">
                         {isStore ? (
-                          <Store className="size-3 shrink-0 text-muted-foreground/80" aria-hidden="true" />
+                          <MetaStoreIcon className="size-3 shrink-0 text-muted-foreground/80" aria-hidden="true" />
                         ) : null}
                         <span className="truncate">{subtitle}</span>
                       </p>
@@ -584,7 +583,7 @@ export function ThreadsRightRail({
                         : "border-border/75 bg-surface/65 font-medium text-foreground/90 hover:bg-surface",
                     )}
                   >
-                    <Hash className="size-3 opacity-75" aria-hidden="true" />
+                    <MetaHashIcon active={active} className="size-3 opacity-75" aria-hidden="true" />
                     <span>{item.tag}</span>
                     <span className="text-[10.5px] tabular-nums opacity-70">{item.count}</span>
                   </button>

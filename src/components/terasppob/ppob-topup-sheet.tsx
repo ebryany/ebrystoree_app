@@ -612,10 +612,10 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
             /* FASE 3: Struk Top Up Berhasil */
             <div className="space-y-4">
               <div className="ppob-surface-panel rounded-[22px] p-5 text-center">
-                <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#111418] text-white ring-4 ring-[#111418]/10">
+                <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#C6F432] text-[#08090A] ring-4 ring-[#C6F432]/20">
                   <CheckCircle2 className="size-7" aria-hidden="true" />
                 </span>
-                <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[#111418]">
+                <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[var(--ppob-go-text)]">
                   Saldo Berhasil Bertambah
                 </p>
                 <p className="mt-1 font-display text-3xl font-bold tabular-nums text-[var(--ppob-text)]">
@@ -735,7 +735,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                     type="button"
                     disabled={checking}
                     onClick={() => void verifyQris(true)}
-                    className="ppob-cta-btn inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-55"
+                    className="ppob-cta-btn inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold text-[var(--ppob-go-ink)] transition-transform active:scale-[0.98] disabled:opacity-55"
                   >
                     <RefreshCw className={cn("size-3.5", checking && "animate-spin")} aria-hidden="true" />
                     {checking ? "Mengecek..." : "Cek status"}
@@ -896,7 +896,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                       type="button"
                       disabled={uploadingProof}
                       onClick={() => void handleUploadManualProof()}
-                      className="ppob-cta-btn flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white disabled:opacity-55"
+                      className="ppob-cta-btn flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-[var(--ppob-go-ink)] disabled:opacity-55"
                     >
                       {uploadingProof ? (
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -923,7 +923,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#111418] px-2.5 py-1 text-[10.5px] font-bold text-white">
+                <span className="shrink-0 rounded-full bg-[var(--ppob-ribbon-green)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ppob-ribbon-ink)]">
                   Admin Rp0
                 </span>
               </div>
@@ -995,15 +995,15 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                         aria-pressed={selected}
                         onClick={() => setAmountInput(preset.label)}
                         className={cn(
-                          "ppob-surface-card relative flex flex-col items-start rounded-2xl px-3.5 py-2.5 text-left active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111418]",
+                          "ppob-surface-card relative flex flex-col items-start rounded-2xl px-3.5 py-2.5 text-left active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
                           selected &&
-                            "!border-[#111418] bg-[var(--ppob-green-tint)] ring-1 ring-[#111418]",
+                            "!border-[var(--ppob-select)] bg-[var(--ppob-green-tint)] ring-1 ring-[var(--ppob-select)]",
                         )}
                       >
                         {selected ? (
                           <span
                             aria-hidden="true"
-                            className="absolute right-2.5 top-2.5 grid size-4 place-items-center rounded-full bg-[#111418] text-white"
+                            className="absolute right-2.5 top-2.5 grid size-4 place-items-center rounded-full bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]"
                           >
                             <Check className="size-2.5" strokeWidth={3} />
                           </span>
@@ -1011,7 +1011,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                         <span className="text-[10.5px] font-medium text-[var(--ppob-muted)]">
                           {preset.tag}
                         </span>
-                        <span className="mt-0.5 font-display text-[15px] font-bold tabular-nums text-[#111418]">
+                        <span className="mt-0.5 font-display text-[15px] font-bold tabular-nums text-[var(--ppob-text)]">
                           Rp{preset.label}
                         </span>
                       </button>
@@ -1064,7 +1064,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                           className={cn(
                             "flex min-h-14 w-full min-w-0 max-w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl border px-3 py-2.5 transition-colors",
                             checked
-                              ? "border-[#111418] bg-[var(--ppob-green-tint)]"
+                              ? "border-[var(--ppob-select)] bg-[var(--ppob-green-tint)]"
                               : "border-[var(--ppob-line)] bg-[var(--ppob-field)] hover:border-[var(--ppob-line-strong)]",
                           )}
                         >
@@ -1074,7 +1074,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                             value={opt.id}
                             checked={checked}
                             onChange={() => setMethodId(opt.id)}
-                            className="size-4 shrink-0 accent-[#111418]"
+                            className="size-4 shrink-0 accent-[var(--ppob-select)]"
                           />
                           {opt.kind === "qris" ? (
                             <QrisBrandBadge size={38} />
@@ -1093,7 +1093,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                             className={cn(
                               "shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold",
                               opt.kind === "qris"
-                                ? "bg-[#111418] text-white"
+                                ? "bg-[var(--ppob-ribbon-green)] text-[var(--ppob-ribbon-ink)]"
                                 : "border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)]",
                             )}
                           >
@@ -1125,7 +1125,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
-              className="ppob-cta-btn flex min-h-[52px] w-full items-center justify-center rounded-full px-6 text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+              className="ppob-cta-btn flex min-h-[52px] w-full items-center justify-center rounded-full px-6 text-[15px] font-bold text-[var(--ppob-go-ink)] transition-transform active:scale-[0.98]"
             >
               Selesai &amp; lanjut transaksi
             </button>
@@ -1133,13 +1133,13 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
         ) : !qris && !manual ? (
           <div className="shrink-0">
             <div
-              className="-mb-4 flex items-center gap-2.5 rounded-t-[24px] border-t border-[var(--ppob-line)] px-4 pb-6 pt-3 text-[#0F172A]"
+              className="-mb-4 flex items-center gap-2.5 rounded-t-[24px] border-t border-[var(--ppob-line)] px-4 pb-6 pt-3 text-[var(--ppob-text)]"
               style={{ background: "var(--ppob-banner-grad)" }}
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#111418] text-white shadow-xs">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]">
                 <ShieldCheck className="size-4" aria-hidden="true" />
               </span>
-              <p className="min-w-0 truncate text-xs font-semibold text-[#0F172A]">
+              <p className="min-w-0 truncate text-xs font-semibold text-[var(--ppob-text)]">
                 Saldo langsung aktif untuk TerasPPOB &amp; seluruh Ebrystore
               </p>
             </div>
@@ -1148,7 +1148,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
                 type="button"
                 disabled={!amountValid || creating || methodStatus !== "ready" || methodOptions.length === 0}
                 onClick={() => void startTopup()}
-                className="ppob-cta-btn flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-white transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-not-allowed disabled:opacity-50"
+                className="ppob-cta-btn flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full px-6 text-[var(--ppob-go-ink)] transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="text-[15.5px] font-bold">
                   {creating ? "Menyiapkan..." : "Isi Saldo"}

@@ -1,29 +1,31 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Briefcase,
-  ClipboardList,
-  Download,
-  Heart,
-  HelpCircle,
-  LogOut,
-  Moon,
-  Package,
-  ReceiptText,
-  Settings,
-  ShoppingBag,
-  Store,
-  Sun,
-  UserRound,
-  X,
-} from "lucide-react";
 
+import {
+  MetaBriefcaseIcon,
+  MetaClipboardIcon,
+  MetaCloseIcon,
+  MetaDownloadIcon,
+  MetaHeartIcon,
+  MetaHelpIcon,
+  MetaMobileIcon,
+  MetaMoonIcon,
+  MetaPackageIcon,
+  MetaReceiptIcon,
+  MetaSettingsIcon,
+  MetaShopIcon,
+  MetaSignOutIcon,
+  MetaStoreIcon,
+  MetaSunIcon,
+  MetaUserIcon,
+} from "@/components/icons/meta-icons";
 import { useCart } from "@/lib/cart-store";
 import { getCustomerSummary } from "@/lib/orders.functions";
 import { getMyStore } from "@/lib/seller.functions";
 import { getSocialBootstrap } from "@/lib/social-threads.functions";
+import { cn } from "@/lib/utils";
 import { SocialVerificationBadge } from "./social-verification-badge";
 import { TerasUtilityStrip } from "./teras-utility-strip";
 import { AuthorAvatar } from "./thread-card";
@@ -39,7 +41,7 @@ type TerasSocialDrawerContentProps = {
 };
 
 /**
- * Laci menu samping kiri bergaya aplikasi sosial (X / Bluesky / Meta Threads)
+ * Laci menu samping kiri bergaya SaaS Dark Precision × Meta Sosial
  * khusus untuk rute Teras di layar mobile (`< md`).
  */
 export function TerasSocialDrawerContent({
@@ -51,6 +53,7 @@ export function TerasSocialDrawerContent({
   close,
   signOut,
 }: TerasSocialDrawerContentProps) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const fetchBootstrap = useServerFn(getSocialBootstrap);
   const fetchSummary = useServerFn(getCustomerSummary);
   const fetchStore = useServerFn(getMyStore);
@@ -97,21 +100,26 @@ export function TerasSocialDrawerContent({
     }
   }
 
-  const primaryRowClass =
-    "ios-press flex min-h-11 items-center gap-3.5 rounded-xl px-3 text-[14.5px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const rowCls = (active: boolean) =>
+    cn(
+      "ios-press flex min-h-11 items-center gap-3.5 rounded-xl px-3 text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+      active
+        ? "bg-black/[0.05] text-[#0A0A0B] dark:bg-white/[0.07] dark:text-[#C6F432]"
+        : "text-[#0A0A0B] hover:bg-black/[0.03] dark:text-[#EDEDEF] dark:hover:bg-white/[0.04]",
+    );
 
   const secondaryRowClass =
-    "ios-press flex min-h-10 items-center gap-3.5 rounded-xl px-3 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "ios-press flex min-h-10 items-center gap-3.5 rounded-xl px-3 text-[13px] font-medium text-[#5B5E66] transition-colors hover:bg-black/[0.03] hover:text-[#0A0A0B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-[#8A8F98] dark:hover:bg-white/[0.04] dark:hover:text-[#EDEDEF]";
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-card text-foreground">
-      {/* Header profil sosial bersih tanpa kotak border */}
-      <div className="px-4 pb-3 pt-4">
+    <div className="flex h-full min-h-0 flex-col bg-[#FBFBFA] text-[#0A0A0B] dark:bg-[#08090A] dark:text-[#EDEDEF]">
+      {/* Header profil sosial presisi */}
+      <div className="px-4 pb-3.5 pt-4">
         <div className="flex items-start justify-between gap-2">
           <Link
             to="/dashboard/profil"
             onClick={close}
-            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             aria-label={`Buka profil ${resolvedName}`}
           >
             <AuthorAvatar
@@ -126,21 +134,21 @@ export function TerasSocialDrawerContent({
             onClick={close}
             aria-label="Tutup menu"
             autoFocus
-            className="ios-press -mr-1 -mt-1 grid size-9 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:bg-surface-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press grid size-10 place-items-center rounded-full border border-black/[0.12] text-[#5B5E66] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.12] dark:text-[#8A8F98] dark:hover:bg-white/[0.06] dark:hover:text-[#EDEDEF]"
           >
-            <X className="size-4" strokeWidth={2} aria-hidden="true" />
+            <MetaCloseIcon className="size-4" weight="bold" aria-hidden="true" />
           </button>
         </div>
 
         <Link
           to="/dashboard/profil"
           onClick={close}
-          className="mt-2.5 block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-3 block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <div className="flex items-center gap-1.5">
             <h2
               id={titleId}
-              className="truncate font-display text-[17px] font-bold leading-snug tracking-tight text-foreground"
+              className="truncate font-display text-[17px] font-bold leading-snug tracking-[-0.025em] text-[#0A0A0B] dark:text-[#EDEDEF]"
             >
               {resolvedName}
             </h2>
@@ -152,16 +160,22 @@ export function TerasSocialDrawerContent({
               />
             ) : null}
           </div>
-          <p className="truncate text-[13.5px] text-muted-foreground">{resolvedHandle}</p>
+          <p className="truncate font-mono text-xs text-[#5B5E66] dark:text-[#8A8F98]">
+            {resolvedHandle}
+          </p>
 
           {me ? (
-            <div className="mt-2.5 flex items-center gap-3.5 text-[13px] text-muted-foreground">
+            <div className="mt-2.5 flex items-center gap-4 text-[12.5px] text-[#5B5E66] dark:text-[#8A8F98]">
               <span className="tabular-nums">
-                <strong className="font-semibold text-foreground">{me.followingCount}</strong>{" "}
+                <strong className="font-semibold text-[#0A0A0B] dark:text-[#EDEDEF]">
+                  {me.followingCount}
+                </strong>{" "}
                 Mengikuti
               </span>
               <span className="tabular-nums">
-                <strong className="font-semibold text-foreground">{me.followersCount}</strong>{" "}
+                <strong className="font-semibold text-[#0A0A0B] dark:text-[#EDEDEF]">
+                  {me.followersCount}
+                </strong>{" "}
                 Pengikut
               </span>
             </div>
@@ -170,26 +184,34 @@ export function TerasSocialDrawerContent({
       </div>
 
       {/* Ringkasan saldo ringkas + Top up 1-tap (native dialog tetap aktif) */}
-      <div className="border-y border-border/75 py-1.5">
+      <div className="border-y border-black/[0.08] py-1.5 dark:border-white/[0.08]">
         <TerasUtilityStrip />
       </div>
 
-      {/* Daftar navigasi vertikal lapang ala X / Bluesky */}
-      <div className="flex-1 overflow-y-auto overscroll-contain px-2 py-2">
+      {/* Daftar navigasi vertikal Meta-style dual-state icons */}
+      <div className="flex-1 overflow-y-auto overscroll-contain px-2 py-2.5">
         <nav aria-label="Menu utama Teras" className="space-y-0.5">
-          <Link to="/dashboard/profil" onClick={close} className={primaryRowClass}>
-            <UserRound
-              className="size-5 shrink-0 text-foreground/85"
-              strokeWidth={1.85}
+          <Link
+            to="/dashboard/profil"
+            onClick={close}
+            className={rowCls(pathname.startsWith("/dashboard/profil"))}
+          >
+            <MetaUserIcon
+              active={pathname.startsWith("/dashboard/profil")}
+              className="size-5 shrink-0"
               aria-hidden="true"
             />
             <span>Profil</span>
           </Link>
 
-          <Link to="/dashboard/disukai" onClick={close} className={primaryRowClass}>
-            <Heart
-              className="size-5 shrink-0 text-foreground/85"
-              strokeWidth={1.85}
+          <Link
+            to="/dashboard/disukai"
+            onClick={close}
+            className={rowCls(pathname.startsWith("/dashboard/disukai"))}
+          >
+            <MetaHeartIcon
+              active={pathname.startsWith("/dashboard/disukai")}
+              className="size-5 shrink-0"
               aria-hidden="true"
             />
             <span>Disukai</span>
@@ -199,63 +221,80 @@ export function TerasSocialDrawerContent({
             to="/dashboard/pesanan"
             search={{ filter: "all" }}
             onClick={close}
-            className={primaryRowClass}
+            className={rowCls(pathname.startsWith("/dashboard/pesanan"))}
           >
-            <ReceiptText
-              className="size-5 shrink-0 text-foreground/85"
-              strokeWidth={1.85}
+            <MetaReceiptIcon
+              active={pathname.startsWith("/dashboard/pesanan")}
+              className="size-5 shrink-0"
               aria-hidden="true"
             />
             <span className="flex-1">Pesanan</span>
             {pendingOrdersCount > 0 ? (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-primary-foreground">
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#C6F432] px-1.5 text-[11px] font-bold tabular-nums text-[#08090A]">
                 {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
               </span>
             ) : null}
           </Link>
 
-          <Link to="/dashboard/produk-saya" onClick={close} className={primaryRowClass}>
-            <Download
-              className="size-5 shrink-0 text-foreground/85"
-              strokeWidth={1.85}
+          <Link
+            to="/dashboard/produk-saya"
+            onClick={close}
+            className={rowCls(pathname.startsWith("/dashboard/produk-saya"))}
+          >
+            <MetaDownloadIcon
+              active={pathname.startsWith("/dashboard/produk-saya")}
+              className="size-5 shrink-0"
               aria-hidden="true"
             />
             <span className="flex-1">Produk dibeli</span>
             {entitlements > 0 ? (
-              <span className="text-xs font-medium tabular-nums text-muted-foreground">
+              <span className="font-mono text-xs font-medium tabular-nums text-[#5B5E66] dark:text-[#8A8F98]">
                 {entitlements}
               </span>
             ) : null}
           </Link>
 
-          <Link to="/keranjang" onClick={close} className={primaryRowClass}>
-            <ShoppingBag
-              className="size-5 shrink-0 text-foreground/85"
-              strokeWidth={1.85}
+          <Link
+            to="/keranjang"
+            onClick={close}
+            className={rowCls(pathname.startsWith("/keranjang"))}
+          >
+            <MetaShopIcon
+              active={pathname.startsWith("/keranjang")}
+              className="size-5 shrink-0"
               aria-hidden="true"
             />
             <span className="flex-1">Keranjang</span>
             {cart.count > 0 ? (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-primary-foreground">
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#C6F432] px-1.5 text-[11px] font-bold tabular-nums text-[#08090A]">
                 {cart.count > 9 ? "9+" : cart.count}
               </span>
             ) : null}
           </Link>
 
-          <Link to="/seller" onClick={close} className={primaryRowClass}>
-            <Store
-              className="size-5 shrink-0 text-foreground/85"
-              strokeWidth={1.85}
+          <Link to="/terasppob" onClick={close} className={rowCls(pathname.startsWith("/terasppob"))}>
+            <MetaMobileIcon
+              active={pathname.startsWith("/terasppob")}
+              className="size-5 shrink-0"
+              aria-hidden="true"
+            />
+            <span>TerasPPOB 24 jam</span>
+          </Link>
+
+          <Link to="/seller" onClick={close} className={rowCls(pathname.startsWith("/seller"))}>
+            <MetaStoreIcon
+              active={pathname.startsWith("/seller")}
+              className="size-5 shrink-0"
               aria-hidden="true"
             />
             <span>{storeActive ? "Kelola Toko" : "Buka Toko"}</span>
           </Link>
 
           {isOperator ? (
-            <Link to="/operator" onClick={close} className={primaryRowClass}>
-              <ClipboardList
-                className="size-5 shrink-0 text-foreground/85"
-                strokeWidth={1.85}
+            <Link to="/operator" onClick={close} className={rowCls(pathname.startsWith("/operator"))}>
+              <MetaClipboardIcon
+                active={pathname.startsWith("/operator")}
+                className="size-5 shrink-0"
                 aria-hidden="true"
               />
               <span>Tugas operator</span>
@@ -263,63 +302,50 @@ export function TerasSocialDrawerContent({
           ) : null}
         </nav>
 
-        <div className="mx-3 my-2.5 border-t border-border/45" role="separator" />
+        <div
+          className="mx-3 my-3 border-t border-black/[0.08] dark:border-white/[0.08]"
+          role="separator"
+        />
 
         <nav aria-label="Jelajahi dan pengaturan" className="space-y-0.5">
           <Link to="/produk" onClick={close} className={secondaryRowClass}>
-            <Package
-              className="size-[18px] shrink-0 text-muted-foreground"
-              strokeWidth={1.85}
-              aria-hidden="true"
-            />
+            <MetaPackageIcon className="size-[18px] shrink-0" aria-hidden="true" />
             <span>Katalog Produk</span>
           </Link>
 
           <Link to="/layanan" onClick={close} className={secondaryRowClass}>
-            <Briefcase
-              className="size-[18px] shrink-0 text-muted-foreground"
-              strokeWidth={1.85}
-              aria-hidden="true"
-            />
+            <MetaBriefcaseIcon className="size-[18px] shrink-0" aria-hidden="true" />
             <span>Bantuan Tugas</span>
           </Link>
 
           <Link to="/dashboard/pengaturan" onClick={close} className={secondaryRowClass}>
-            <Settings
-              className="size-[18px] shrink-0 text-muted-foreground"
-              strokeWidth={1.85}
-              aria-hidden="true"
-            />
+            <MetaSettingsIcon className="size-[18px] shrink-0" aria-hidden="true" />
             <span>Pengaturan &amp; Privasi</span>
           </Link>
 
           <Link to="/bantuan" onClick={close} className={secondaryRowClass}>
-            <HelpCircle
-              className="size-[18px] shrink-0 text-muted-foreground"
-              strokeWidth={1.85}
-              aria-hidden="true"
-            />
+            <MetaHelpIcon className="size-[18px] shrink-0" aria-hidden="true" />
             <span>Pusat Bantuan</span>
           </Link>
         </nav>
       </div>
 
       {/* Footer laci: toggle Mode Gelap/Terang cepat + Keluar */}
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/45 px-3 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-black/[0.08] bg-[#F4F4F2]/75 px-3 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] dark:border-white/[0.08] dark:bg-[#0D0E10]">
         <button
           type="button"
           onClick={toggleTheme}
           aria-pressed={isDark}
-          className="ios-press inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-[13.5px] font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[0.12] bg-white px-3.5 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.14] dark:bg-[#16171A] dark:text-[#EDEDEF] dark:hover:bg-[#1E2024]"
         >
           {isDark ? (
             <>
-              <Sun className="size-[18px]" strokeWidth={1.9} aria-hidden="true" />
+              <MetaSunIcon className="size-4 text-[#C6F432]" active aria-hidden="true" />
               <span>Mode terang</span>
             </>
           ) : (
             <>
-              <Moon className="size-[18px]" strokeWidth={1.9} aria-hidden="true" />
+              <MetaMoonIcon className="size-4 text-[#0A0A0B]" active aria-hidden="true" />
               <span>Mode gelap</span>
             </>
           )}
@@ -328,9 +354,9 @@ export function TerasSocialDrawerContent({
         <button
           type="button"
           onClick={signOut}
-          className="ios-press inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#5B5E66] transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-[#8A8F98]"
         >
-          <LogOut className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
+          <MetaSignOutIcon className="size-4" aria-hidden="true" />
           <span>Keluar</span>
         </button>
       </div>

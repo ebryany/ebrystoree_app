@@ -1,20 +1,18 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  Clock3,
-  Eye,
-  EyeOff,
-  HelpCircle,
-  Plus,
-  ReceiptText,
-  ShieldCheck,
-  XCircle,
-  Zap,
-} from "lucide-react";
-
+  MetaCheckCircleIcon,
+  MetaChevronRightIcon,
+  MetaClockIcon,
+  MetaCloseIcon,
+  MetaEyeIcon,
+  MetaEyeSlashIcon,
+  MetaHelpIcon,
+  MetaInstantIcon,
+  MetaPlusIcon,
+  MetaReceiptIcon,
+  MetaShieldIcon,
+} from "@/components/icons/meta-icons";
 import walletMascotImg from "@/assets/terasppob/wallet-mascot.png";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -175,35 +173,29 @@ export function PpobHub({
     <div className="ppob-screen-back w-full min-w-0 px-3.5 pb-24 pt-3.5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-0 lg:pb-8 lg:pt-0">
       {/* KOLOM UTAMA (Mobile: 1 kolom lega | Desktop: 8 kolom cockpit kiri) */}
       <div className="min-w-0 space-y-3.5 lg:col-span-8 lg:space-y-6">
-        {/* 1. Floating Light iOS 18 Liquid Glassmorphism Wallet Card + Logo Aplikasi & Maskot */}
+        {/* 1. Dark Precision SaaS Wallet Command Card + Logo Aplikasi & Maskot */}
         <section
           aria-labelledby="ppob-hub-title"
-          className="ppob-hero relative w-full overflow-hidden rounded-[26px] p-[6px] lg:rounded-[28px] lg:p-[7px]"
+          className="ppob-hero relative w-full overflow-hidden rounded-[22px] p-1 lg:rounded-[24px] lg:p-1.5"
         >
-          <div className="ppob-glass-sheet relative overflow-hidden rounded-[21px] px-4 pb-3.5 pt-4 lg:rounded-[22px] lg:px-6 lg:pb-5 lg:pt-5">
-            {/* Specular highlight line di puncak panel kaca */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-5 top-0 h-[1.5px] rounded-full bg-white/95"
-            />
-
+          <div className="ppob-glass-sheet relative overflow-hidden rounded-[18px] px-4 pb-4 pt-4 lg:rounded-[20px] lg:px-6 lg:pb-5 lg:pt-5">
             {/* Header Kartu: Logo Aplikasi Ebrystore + Pill Status Live + Bantuan */}
             <div className="relative z-10 flex items-center justify-between gap-2">
               <h1
                 id="ppob-hub-title"
-                className="inline-flex min-w-0 shrink-0 items-center gap-2 font-display text-[16.5px] font-bold tracking-tight text-[#0F172A] lg:text-[18px]"
+                className="inline-flex min-w-0 shrink-0 items-center gap-2 font-display text-[17px] font-bold tracking-[-0.025em] text-[var(--ppob-text)] lg:text-[19px]"
               >
                 <EbryAppBadge size={28} />
                 <span className="truncate">TerasPPOB</span>
               </h1>
 
               <div className="flex shrink-0 items-center gap-1.5">
-                <span className="ppob-glass-pill inline-flex max-w-[165px] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] sm:max-w-none">
+                <span className="ppob-glass-pill inline-flex max-w-[165px] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--ppob-text)] sm:max-w-none">
                   <span
                     aria-hidden="true"
                     className={cn(
                       "size-[7px] shrink-0 rounded-full",
-                      serviceActive || loading ? "bg-[#111418]" : "bg-[#D97706]",
+                      serviceActive || loading ? "bg-[#C6F432]" : "bg-[var(--ppob-warn)]",
                     )}
                   />
                   <span className="truncate">{statusLabel}</span>
@@ -213,9 +205,9 @@ export function PpobHub({
                   type="button"
                   onClick={onOpenHelp}
                   aria-label="Pusat bantuan TerasPPOB"
-                  className="ppob-glass-pill grid size-9 shrink-0 place-items-center rounded-full text-[#334155] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                  className="ppob-glass-pill grid size-9 shrink-0 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
                 >
-                  <HelpCircle className="size-4" aria-hidden="true" />
+                  <MetaHelpIcon className="size-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -225,17 +217,17 @@ export function PpobHub({
               <div className="min-w-0 flex-1 pb-2.5 lg:pb-3.5">
                 {isLoggedIn ? (
                   <>
-                    <p className="truncate text-[12px] font-medium text-[#475569] lg:text-[13px]">
+                    <p className="truncate text-[12px] font-medium text-[var(--ppob-muted)] lg:text-[13px]">
                       Saldo Ebrystore · Biaya admin Rp0
                     </p>
-                    <div className="mt-1 flex items-center gap-1.5 sm:gap-2">
-                      <p className="flex min-w-0 items-baseline gap-1 font-display tabular-nums text-[#0F172A]">
-                        <span className="text-[14px] font-bold text-[#475569] lg:text-[16px]">
+                    <div className="mt-1.5 flex items-center gap-1.5 sm:gap-2">
+                      <p className="flex min-w-0 items-baseline gap-1 font-display tabular-nums text-[var(--ppob-text)]">
+                        <span className="text-[14px] font-bold text-[var(--ppob-muted)] lg:text-[16px]">
                           Rp
                         </span>
-                        <span className="truncate text-[2rem] font-extrabold leading-none tracking-[-0.03em] sm:text-[2.35rem] lg:text-[2.75rem]">
+                        <span className="truncate text-[2rem] font-extrabold leading-none tracking-[-0.035em] sm:text-[2.35rem] lg:text-[2.75rem]">
                           {balanceLoading ? (
-                            <span className="inline-block h-8 w-28 animate-pulse rounded-lg bg-[#0F172A]/10 align-middle" />
+                            <span className="inline-block h-8 w-28 animate-pulse rounded-lg bg-[var(--ppob-hover-strong)] align-middle" />
                           ) : (
                             <PpobSlidingRupiah value={userBalance} hidden={hideBalance} />
                           )}
@@ -246,22 +238,22 @@ export function PpobHub({
                         onClick={() => setHideBalance((v) => !v)}
                         aria-label={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
                         aria-pressed={hideBalance}
-                        className="grid size-9 shrink-0 place-items-center rounded-full text-[#334155] transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                        className="grid size-9 shrink-0 place-items-center rounded-full text-[var(--ppob-muted)] transition-colors hover:bg-[var(--ppob-hover)] hover:text-[var(--ppob-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
                       >
                         {hideBalance ? (
-                          <EyeOff className="size-[17px]" aria-hidden="true" />
+                          <MetaEyeSlashIcon className="size-[17px]" aria-hidden="true" />
                         ) : (
-                          <Eye className="size-[17px]" aria-hidden="true" />
+                          <MetaEyeIcon className="size-[17px]" aria-hidden="true" />
                         )}
                       </button>
                     </div>
                   </>
                 ) : (
                   <>
-                    <p className="font-display text-[1.2rem] font-bold leading-snug tracking-tight text-[#0F172A] sm:text-[1.45rem] lg:text-[1.7rem]">
+                    <p className="font-display text-[1.25rem] font-bold leading-snug tracking-[-0.03em] text-[var(--ppob-text)] sm:text-[1.5rem] lg:text-[1.75rem]">
                       Isi pulsa &amp; token dalam 1 ketuk
                     </p>
-                    <p className="mt-1 max-w-[34ch] text-xs leading-relaxed text-[#475569] lg:text-[13px]">
+                    <p className="mt-1 max-w-[36ch] text-xs leading-relaxed text-[var(--ppob-muted)] lg:text-[13px]">
                       Bayar pakai Saldo Ebrystore atau QRIS, SN &amp; Token PLN masuk otomatis ke
                       WhatsApp.
                     </p>
@@ -269,42 +261,42 @@ export function PpobHub({
                 )}
               </div>
 
-              {/* Maskot Karakter TerasPPOB di Atas Medali Emas + Bezel Kaca Frosted */}
+              {/* Maskot Karakter TerasPPOB di Atas Medali Electric Lime + Bezel Hairline */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none relative -mb-3 h-[108px] w-[108px] shrink-0 sm:h-[118px] sm:w-[118px] lg:-mb-3.5 lg:h-[140px] lg:w-[144px]"
               >
-                <div className="absolute right-0.5 top-2 size-[94px] rounded-full border-[1.5px] border-white/95 bg-white/65 shadow-[0_6px_18px_rgba(15,23,42,0.08)] sm:size-[102px] lg:size-[122px]" />
-                <div className="absolute right-[7px] top-[13px] size-[82px] rounded-full bg-[#F3C04B] shadow-[inset_0_2px_8px_rgba(255,255,255,0.45)] sm:size-[90px] lg:right-[8px] lg:top-[15px] lg:size-[108px]" />
+                <div className="absolute right-0.5 top-2 size-[94px] rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-field)] sm:size-[102px] lg:size-[122px]" />
+                <div className="absolute right-[7px] top-[13px] size-[82px] rounded-full bg-[#C6F432] sm:size-[90px] lg:right-[8px] lg:top-[15px] lg:size-[108px]" />
                 <img
                   src={walletMascotImg}
                   alt=""
                   width={144}
                   height={144}
                   decoding="async"
-                  className="relative z-10 size-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(15,23,42,0.12)]"
+                  className="relative z-10 size-full object-contain object-bottom"
                 />
               </div>
             </div>
 
-            {/* Bar Aksi Horizontal Monokrom Hitam + Kaca Frosted */}
+            {/* Bar Aksi Horizontal Dark Precision: Electric Lime CTA + Hairline Secondary */}
             <div className="relative z-20 flex items-center gap-2.5 lg:gap-3">
               {isLoggedIn ? (
                 <>
                   <button
                     type="button"
                     onClick={onOpenTopup}
-                    className="ppob-cta-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[14px] px-4 text-[13.5px] font-bold text-white transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2 lg:min-h-[46px] lg:text-sm"
+                    className="ppob-cta-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[13.5px] font-bold text-[var(--ppob-go-ink)] transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2 lg:min-h-[46px] lg:text-sm"
                   >
-                    <Plus className="size-4 shrink-0" strokeWidth={2.6} aria-hidden="true" />
+                    <MetaPlusIcon className="size-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">Top up saldo</span>
                   </button>
                   <button
                     type="button"
                     onClick={onOpenHistory}
-                    className="ppob-glass-secondary-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[14px] px-4 text-[13.5px] font-bold text-[#111418] transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] lg:min-h-[46px] lg:text-sm"
+                    className="ppob-glass-secondary-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[13.5px] font-bold text-[var(--ppob-text)] transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] lg:min-h-[46px] lg:text-sm"
                   >
-                    <Clock3 className="size-4 shrink-0 text-[#111418]" strokeWidth={2.1} aria-hidden="true" />
+                    <MetaClockIcon className="size-4 shrink-0 text-[var(--ppob-text)]" aria-hidden="true" />
                     <span className="truncate">Riwayat</span>
                   </button>
                 </>
@@ -313,14 +305,14 @@ export function PpobHub({
                   <Link
                     to="/auth"
                     search={nextAuth}
-                    className="ppob-cta-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[14px] px-4 text-[13.5px] font-bold text-white transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2 lg:min-h-[46px] lg:text-sm"
+                    className="ppob-cta-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-4 text-[13.5px] font-bold text-[var(--ppob-go-ink)] transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2 lg:min-h-[46px] lg:text-sm"
                   >
                     Masuk akun
                   </Link>
                   <button
                     type="button"
                     onClick={onOpenAllFeatures}
-                    className="ppob-glass-secondary-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[14px] px-4 text-[13.5px] font-bold text-[#111418] transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] lg:min-h-[46px] lg:text-sm"
+                    className="ppob-glass-secondary-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-4 text-[13.5px] font-bold text-[var(--ppob-text)] transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] lg:min-h-[46px] lg:text-sm"
                   >
                     Lihat layanan
                   </button>
@@ -328,22 +320,23 @@ export function PpobHub({
               )}
             </div>
 
-            {/* Kapsul Info Kaca Frosted di Kaki Kartu */}
+            {/* Strip Info Hairline di Kaki Kartu */}
             <button
               type="button"
               onClick={() => onOpenGroup("pulsa")}
               className="ppob-glass-footer relative z-20 mt-3 flex w-full items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
             >
               <span className="flex min-w-0 items-center gap-2">
-                <Zap
-                  className="size-3.5 shrink-0 fill-[#111418] text-[#111418]"
+                <MetaInstantIcon
+                  active
+                  className="size-3.5 shrink-0 text-[var(--ppob-go-text)]"
                   aria-hidden="true"
                 />
-                <span className="truncate text-[12px] font-semibold text-[#334155]">
+                <span className="truncate text-[12px] font-semibold text-[var(--ppob-text)]">
                   SN &amp; Token masuk otomatis ke WA dan struk
                 </span>
               </span>
-              <ChevronRight className="size-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+              <MetaChevronRightIcon className="size-4 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
             </button>
           </div>
         </section>
@@ -352,9 +345,9 @@ export function PpobHub({
         {announcement ? (
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-[18px] border border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)] px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#111418]"
+            className="flex items-start gap-2.5 rounded-[18px] border border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)] px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[var(--ppob-text)]"
           >
-            <Zap className="mt-0.5 size-4 shrink-0 text-[#111418]" aria-hidden="true" />
+            <MetaInstantIcon active className="mt-0.5 size-4 shrink-0 text-[var(--ppob-go-text)]" aria-hidden="true" />
             <span>{announcement}</span>
           </div>
         ) : null}
@@ -375,7 +368,7 @@ export function PpobHub({
                 Cek nama &amp; daya
               </span>
             </span>
-            <ChevronRight className="size-3.5 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
+            <MetaChevronRightIcon className="size-3.5 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
           </button>
 
           <Link
@@ -391,7 +384,7 @@ export function PpobHub({
                 Produk &amp; jasa
               </span>
             </span>
-            <ChevronRight className="size-3.5 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
+            <MetaChevronRightIcon className="size-3.5 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
           </Link>
         </div>
 
@@ -408,7 +401,7 @@ export function PpobHub({
               Layanan cepat
             </h2>
             {activeCategoryCount > 0 ? (
-              <span className="rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-green-tint)] px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[#111418]">
+              <span className="rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-green-tint)] px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[var(--ppob-go-text)]">
                 {activeCategoryCount} kategori aktif
               </span>
             ) : null}
@@ -489,7 +482,7 @@ export function PpobHub({
                   Layanan cepat
                 </h2>
                 {activeCategoryCount > 0 ? (
-                  <span className="rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-green-tint)] px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[#111418]">
+                  <span className="rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-green-tint)] px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[var(--ppob-go-text)]">
                     {activeCategoryCount} kategori aktif
                   </span>
                 ) : null}
@@ -501,10 +494,10 @@ export function PpobHub({
             <button
               type="button"
               onClick={onOpenAllFeatures}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3.5 py-1.5 text-xs font-semibold text-[#111418] transition-colors hover:border-[#111418]/30 hover:bg-[#111418] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-field)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-select)] hover:text-[var(--ppob-select-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
             >
               Semua fitur
-              <ChevronRight className="size-3.5" aria-hidden="true" />
+              <MetaChevronRightIcon className="size-3.5" aria-hidden="true" />
             </button>
           </div>
 
@@ -529,7 +522,7 @@ export function PpobHub({
                       <PpobFeatureIcon kind={entry.icon} className="size-8" />
                     </span>
                     {hasDeal ? (
-                      <span className="rounded-full bg-[#111418] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                      <span className="rounded-full bg-[var(--ppob-ribbon-green)] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ppob-ribbon-ink)]">
                         Hemat
                       </span>
                     ) : count > 0 ? (
@@ -644,7 +637,7 @@ export function PpobHub({
               <button
                 type="button"
                 onClick={() => onOpenGroup("pulsa")}
-                className="text-xs font-bold text-[#111418] hover:underline"
+                className="text-xs font-bold text-[var(--ppob-text)] hover:underline"
               >
                 Lihat semua
               </button>
@@ -662,7 +655,7 @@ export function PpobHub({
                     className="ppob-surface-card flex w-[228px] shrink-0 items-center justify-between gap-3 rounded-[20px] bg-[var(--ppob-panel)] p-3.5 text-left hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] lg:w-auto lg:bg-[var(--ppob-card)]"
                   >
                     <div className="min-w-0 flex-1">
-                      <span className="inline-flex rounded-full bg-[#111418] px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="inline-flex rounded-full bg-[var(--ppob-ribbon-green)] px-2 py-0.5 text-[10px] font-bold text-[var(--ppob-ribbon-ink)]">
                         Hemat {formatRupiah(p.savings)}
                       </span>
                       <span className="mt-1.5 block truncate font-display text-sm font-bold text-[var(--ppob-text)]">
@@ -710,7 +703,7 @@ export function PpobHub({
                       key={`${item.group}:${item.value}`}
                       type="button"
                       onClick={() => onOpenGroup(item.group, item.value)}
-                      className="flex w-full items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 py-2.5 text-left transition-colors hover:border-[#111418]/25 hover:bg-[var(--ppob-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                      className="flex w-full items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 py-2.5 text-left transition-colors hover:border-[var(--ppob-line-strong)] hover:bg-[var(--ppob-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
                     >
                       <OperatorBadge brand={item.brand} size={34} />
                       <div className="min-w-0 flex-1">
@@ -721,7 +714,7 @@ export function PpobHub({
                           {item.brand} · Beli lagi
                         </p>
                       </div>
-                      <ChevronRight className="size-4 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
+                      <MetaChevronRightIcon className="size-4 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
                     </button>
                   );
                 })
@@ -730,7 +723,7 @@ export function PpobHub({
                     key={q.label}
                     type="button"
                     onClick={() => onOpenGroup(q.group)}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 py-2.5 text-left transition-colors hover:border-[#111418]/25 hover:bg-[var(--ppob-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
+                    className="flex w-full items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 py-2.5 text-left transition-colors hover:border-[var(--ppob-line-strong)] hover:bg-[var(--ppob-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]"
                   >
                     <OperatorBadge brand={q.brand} size={34} />
                     <div className="min-w-0 flex-1">
@@ -739,7 +732,7 @@ export function PpobHub({
                       </p>
                       <p className="truncate text-[11px] text-[var(--ppob-muted)]">{q.sub}</p>
                     </div>
-                    <ChevronRight className="size-4 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
+                    <MetaChevronRightIcon className="size-4 shrink-0 text-[var(--ppob-muted)]" aria-hidden="true" />
                   </button>
                 ))}
           </div>
@@ -756,7 +749,7 @@ export function PpobHub({
                 <button
                   type="button"
                   onClick={onOpenHistory}
-                  className="text-xs font-bold text-[#111418] hover:underline"
+                  className="text-xs font-bold text-[var(--ppob-text)] hover:underline"
                 >
                   Lihat semua
                 </button>
@@ -770,7 +763,7 @@ export function PpobHub({
                         key={ord.orderId}
                         type="button"
                         onClick={() => onOpenOrder(ord.orderId)}
-                        className="flex w-full items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 py-2.5 text-left transition-colors hover:border-[#111418]/25 hover:bg-[var(--ppob-panel)]"
+                        className="flex w-full items-center gap-3 rounded-2xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 py-2.5 text-left transition-colors hover:border-[var(--ppob-line-strong)] hover:bg-[var(--ppob-panel)]"
                       >
                         <OperatorBadge brand={ord.brand || "pulsa"} size={32} />
                         <div className="min-w-0 flex-1">
@@ -789,18 +782,18 @@ export function PpobHub({
                             className={cn(
                               "inline-flex items-center gap-0.5 text-[10.5px] font-semibold",
                               st.tone === "ok"
-                                ? "text-[#111418]"
+                                ? "text-[var(--ppob-go-text)]"
                                 : st.tone === "err"
                                   ? "text-[var(--ppob-danger)]"
-                                  : "text-[#D97706]",
+                                  : "text-[var(--ppob-warn)]",
                             )}
                           >
                             {st.tone === "ok" ? (
-                              <CheckCircle2 className="size-3" aria-hidden="true" />
+                              <MetaCheckCircleIcon active className="size-3" aria-hidden="true" />
                             ) : st.tone === "err" ? (
-                              <XCircle className="size-3" aria-hidden="true" />
+                              <MetaCloseIcon className="size-3" aria-hidden="true" />
                             ) : (
-                              <Clock className="size-3" aria-hidden="true" />
+                              <MetaClockIcon className="size-3" aria-hidden="true" />
                             )}
                             {st.label}
                           </span>
@@ -810,8 +803,8 @@ export function PpobHub({
                   })}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-[var(--ppob-line)] bg-[var(--ppob-field)] px-4 py-5 text-center">
-                  <ReceiptText className="mx-auto size-7 text-[var(--ppob-muted)]" aria-hidden="true" />
+                <div className="rounded-2xl border border-dashed border-[var(--ppob-line-strong)] bg-[var(--ppob-field)] px-4 py-5 text-center">
+                  <MetaReceiptIcon className="mx-auto size-7 text-[var(--ppob-muted)]" aria-hidden="true" />
                   <p className="mt-2 text-xs font-semibold text-[var(--ppob-text)]">
                     Belum ada transaksi PPOB
                   </p>
@@ -828,22 +821,22 @@ export function PpobHub({
               </h2>
               <ul className="space-y-2 text-xs text-[var(--ppob-muted)]">
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-[#111418]" aria-hidden="true" />
+                  <MetaCheckCircleIcon active className="mt-0.5 size-3.5 shrink-0 text-[var(--ppob-go-text)]" aria-hidden="true" />
                   <span>Biaya admin Rp0 dengan harga langsung dari supplier</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-[#111418]" aria-hidden="true" />
+                  <MetaCheckCircleIcon active className="mt-0.5 size-3.5 shrink-0 text-[var(--ppob-go-text)]" aria-hidden="true" />
                   <span>SN &amp; Token PLN 20-digit tampil instan dan terkirim ke WA</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-[#111418]" aria-hidden="true" />
+                  <MetaCheckCircleIcon active className="mt-0.5 size-3.5 shrink-0 text-[var(--ppob-go-text)]" aria-hidden="true" />
                   <span>Auto-Refund 100% ke Saldo bila operator gagal permanen</span>
                 </li>
               </ul>
               <Link
                 to="/auth"
                 search={nextAuth}
-                className="ppob-cta-btn flex min-h-10 w-full items-center justify-center rounded-full text-xs font-bold text-white"
+                className="ppob-cta-btn flex min-h-10 w-full items-center justify-center rounded-full text-xs font-bold text-[var(--ppob-go-ink)]"
               >
                 Masuk ke Ebrystore
               </Link>
@@ -854,8 +847,8 @@ export function PpobHub({
         {/* Rail Card 3: Jaminan & Navigasi Cepat */}
         <section className="ppob-surface-panel space-y-2.5 rounded-[24px] p-4">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#111418] text-white">
-              <ShieldCheck className="size-4" aria-hidden="true" />
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]">
+              <MetaShieldIcon active className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="text-xs font-bold text-[var(--ppob-text)]">Sistem Otomatis 24 Jam</p>
@@ -868,14 +861,14 @@ export function PpobHub({
             <button
               type="button"
               onClick={onOpenHelp}
-              className="flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 text-xs font-semibold text-[#111418] transition-colors hover:border-[#111418]/30 hover:bg-[var(--ppob-panel)]"
+              className="flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-line-strong)] hover:bg-[var(--ppob-panel)]"
             >
-              <HelpCircle className="size-3.5 text-[#111418]" aria-hidden="true" />
+              <MetaHelpIcon className="size-3.5 text-[var(--ppob-text)]" aria-hidden="true" />
               Bantuan
             </button>
             <Link
               to="/"
-              className="flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 text-xs font-semibold text-[#111418] transition-colors hover:border-[#111418]/30 hover:bg-[var(--ppob-panel)]"
+              className="flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 text-xs font-semibold text-[var(--ppob-text)] transition-colors hover:border-[var(--ppob-line-strong)] hover:bg-[var(--ppob-panel)]"
             >
               <EbryAppBadge size={18} />
               Marketplace

@@ -153,7 +153,7 @@ export function PpobHistoryView({
 
       {!isLoggedIn ? (
         <section className="ppob-surface-panel mt-2 rounded-[22px] p-6 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#111418] text-white">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]">
             <ReceiptText className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-3 font-display text-base font-bold text-[var(--ppob-text)]">
@@ -165,7 +165,7 @@ export function PpobHistoryView({
           <Link
             to="/auth"
             search={{ next: "/terasppob?layar=riwayat" } as never}
-            className="ppob-cta-btn mt-4 inline-flex min-h-11 items-center justify-center rounded-full px-6 text-sm font-bold text-white"
+            className="ppob-cta-btn mt-4 inline-flex min-h-11 items-center justify-center rounded-full px-6 text-sm font-bold text-[var(--ppob-go-ink)]"
           >
             Masuk sekarang
           </Link>
@@ -190,7 +190,7 @@ export function PpobHistoryView({
                 className={cn(
                   "min-h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)]",
                   filter === pill.key
-                    ? "bg-[#111418] text-white shadow-[0_2px_8px_rgba(17,20,24,0.20)]"
+                    ? "bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]"
                     : "border border-[var(--ppob-line)] bg-[var(--ppob-panel)] text-[var(--ppob-muted)] hover:text-[var(--ppob-text)]",
                 )}
               >
@@ -255,7 +255,7 @@ export function PpobHistoryView({
                                           ? "text-[var(--ppob-go-text)]"
                                           : status.tone === "danger"
                                             ? "text-[var(--ppob-danger)]"
-                                            : "text-[#D97706]",
+                                            : "text-[var(--ppob-warn)]",
                                       )}
                                     >
                                       {status.tone === "success" ? (
@@ -306,7 +306,7 @@ export function PpobHistoryView({
                               <button
                                 type="button"
                                 onClick={() => onOpenOrder(item.orderId)}
-                                className="inline-flex min-h-8 items-center gap-0.5 rounded-full bg-[#111418] px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#222731]"
+                                className="inline-flex min-h-8 items-center gap-0.5 rounded-full bg-[var(--ppob-select)] px-3 text-[11.5px] font-semibold text-[var(--ppob-select-ink)] transition-opacity hover:opacity-90"
                               >
                                 Struk
                                 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -329,7 +329,7 @@ export function PpobHistoryView({
                     <button
                       type="button"
                       onClick={onBack}
-                      className="ppob-cta-btn mt-4 inline-flex min-h-10 items-center rounded-full px-5 text-xs font-bold text-white"
+                      className="ppob-cta-btn mt-4 inline-flex min-h-10 items-center rounded-full px-5 text-xs font-bold text-[var(--ppob-go-ink)]"
                     >
                       Mulai transaksi
                     </button>
@@ -357,7 +357,7 @@ export function PpobHistoryView({
                     <button
                       type="button"
                       onClick={onOpenTopup}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#111418] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ppob-text)] hover:underline"
                     >
                       <PlusCircle className="size-3.5" aria-hidden="true" />
                       Top up

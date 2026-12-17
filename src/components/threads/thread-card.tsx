@@ -3,25 +3,18 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  BadgeCheck,
   BarChart3,
-  Bookmark,
   Check,
-  Coins,
   ExternalLink,
   Flag,
   Gift,
-  Heart,
   Loader2,
   Lock,
-  MessageCircle,
   MessagesSquare,
   MoreHorizontal,
   Pin,
   Plus,
   Quote,
-  Repeat2,
-  Send,
   ShieldCheck,
   Store,
   Trash2,
@@ -30,6 +23,15 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  MetaBookmarkIcon,
+  MetaChatIcon,
+  MetaCoinsIcon,
+  MetaHeartIcon,
+  MetaRepostIcon,
+  MetaSealCheckIcon,
+  MetaShareIcon,
+} from "@/components/icons/meta-icons";
 import { pushSocialToast } from "./social-toast";
 
 import {
@@ -922,7 +924,7 @@ export const ThreadCard = memo(function ThreadCard({
       {/* Pure repost header */}
       {post.repostedBy ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-6 text-xs font-medium text-muted-foreground">
-          <Repeat2 className="size-3.5 shrink-0" aria-hidden="true" />
+          <MetaRepostIcon className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{post.repostedBy.displayName} memposting ulang</span>
         </div>
       ) : null}
@@ -1003,7 +1005,7 @@ export const ThreadCard = memo(function ThreadCard({
                     size="xs"
                   />
                 ) : post.author.verifiedStore ? (
-                  <BadgeCheck
+                  <MetaSealCheckIcon
                     className="size-3.5 shrink-0 text-primary"
                     aria-label="Toko terverifikasi"
                   />
@@ -1063,14 +1065,14 @@ export const ThreadCard = memo(function ThreadCard({
                       className="min-h-10 gap-2.5 rounded-lg"
                       onSelect={() => actions.onBookmark(post)}
                     >
-                      <Bookmark className="size-4" />
+                      <MetaBookmarkIcon active={post.viewerBookmarked} className="size-4" aria-hidden="true" />
                       {post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       className="min-h-10 gap-2.5 rounded-lg"
                       onSelect={handleShareClick}
                     >
-                      <Send className="size-4" /> Bagikan / Kartu PNG
+                      <MetaShareIcon className="size-4" aria-hidden="true" /> Bagikan / Kartu PNG
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/u/$handle" params={{ handle: post.author.handle }}>
@@ -1345,12 +1347,12 @@ export const ThreadCard = memo(function ThreadCard({
                   : "text-foreground/75 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-500",
               )}
             >
-              <Heart
+              <MetaHeartIcon
+                active={post.viewerLiked}
                 className={cn(
-                  "size-[17.5px] shrink-0 transition-transform sm:size-[19px]",
-                  post.viewerLiked && "threads-heart-pop fill-current",
+                  "size-[18px] shrink-0 transition-transform sm:size-[20px]",
+                  post.viewerLiked && "threads-heart-pop",
                 )}
-                strokeWidth={1.75}
                 aria-hidden="true"
               />
               {post.likesCount > 0 ? (
@@ -1386,9 +1388,9 @@ export const ThreadCard = memo(function ThreadCard({
                   : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
               )}
             >
-              <MessageCircle
-                className="size-[17.5px] shrink-0 sm:size-[19px]"
-                strokeWidth={1.75}
+              <MetaChatIcon
+                active={repliesExpanded}
+                className="size-[18px] shrink-0 sm:size-[20px]"
                 aria-hidden="true"
               />
               {effectiveRepliesCount > 0 ? (
@@ -1410,9 +1412,9 @@ export const ThreadCard = memo(function ThreadCard({
                         : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
                     )}
                   >
-                    <Repeat2
-                      className="size-[17.5px] shrink-0 sm:size-[19px]"
-                      strokeWidth={1.75}
+                    <MetaRepostIcon
+                      active={post.viewerReposted}
+                      className="size-[18px] shrink-0 sm:size-[20px]"
                       aria-hidden="true"
                     />
                     {totalReposts > 0 ? (
@@ -1425,7 +1427,7 @@ export const ThreadCard = memo(function ThreadCard({
                     className="min-h-10 gap-2.5 rounded-xl"
                     onSelect={() => actions.onRepost(post)}
                   >
-                    <Repeat2 className="size-4" />
+                    <MetaRepostIcon active={post.viewerReposted} className="size-4" aria-hidden="true" />
                     {post.viewerReposted ? "Batalkan posting ulang" : "Posting ulang"}
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -1444,9 +1446,8 @@ export const ThreadCard = memo(function ThreadCard({
               aria-label="Bagikan tautan dan kartu utas"
               className="ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] text-foreground/75 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[13px]"
             >
-              <Send
-                className="size-[16.5px] shrink-0 sm:size-[18px]"
-                strokeWidth={1.75}
+              <MetaShareIcon
+                className="size-[17.5px] shrink-0 sm:size-[19px]"
                 aria-hidden="true"
               />
             </button>
@@ -1472,9 +1473,9 @@ export const ThreadCard = memo(function ThreadCard({
                         : "text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground",
                     )}
                   >
-                    <Coins
-                      className="size-[16px] shrink-0 sm:size-[17px]"
-                      strokeWidth={1.8}
+                    <MetaCoinsIcon
+                      active={tipPanelOpen || Boolean(localTips?.viewerTipped)}
+                      className="size-[17px] shrink-0 sm:size-[18px]"
                       aria-hidden="true"
                     />
                     <span className="hidden sm:inline">Traktir</span>
@@ -1496,12 +1497,9 @@ export const ThreadCard = memo(function ThreadCard({
                     : "text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground",
                 )}
               >
-                <Bookmark
-                  className={cn(
-                    "size-[17px] shrink-0 sm:size-[18px]",
-                    post.viewerBookmarked && "fill-current",
-                  )}
-                  strokeWidth={1.75}
+                <MetaBookmarkIcon
+                  active={post.viewerBookmarked}
+                  className="size-[18px] shrink-0 sm:size-[19px]"
                   aria-hidden="true"
                 />
               </button>
@@ -1510,7 +1508,7 @@ export const ThreadCard = memo(function ThreadCard({
 
           {localTips && localTips.totalAmount > 0 ? (
             <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border/65 bg-foreground/[0.03] px-2.5 py-0.5 text-[11px] font-medium text-foreground/85 dark:bg-white/[0.04]">
-              <Coins className="size-3 text-primary" aria-hidden="true" />
+              <MetaCoinsIcon active className="size-3 text-primary" aria-hidden="true" />
               <span className="tabular-nums">
                 {formatRupiah(localTips.totalAmount)} traktir ({localTips.count})
               </span>
@@ -1620,7 +1618,7 @@ export const ThreadCard = memo(function ThreadCard({
                         {reply.author.verifiedStore &&
                           (!reply.author.verificationTier ||
                             reply.author.verificationTier === "none") ? (
-                          <BadgeCheck
+                          <MetaSealCheckIcon
                             className="size-3.5 text-accent"
                             aria-label="Toko terverifikasi"
                           />
@@ -1678,8 +1676,9 @@ export const ThreadCard = memo(function ThreadCard({
                               reply.viewerLiked && "text-rose-600 dark:text-rose-400",
                             )}
                           >
-                            <Heart
-                              className={cn("size-3.5", reply.viewerLiked && "fill-current")}
+                            <MetaHeartIcon
+                              active={reply.viewerLiked}
+                              className="size-3.5"
                               aria-hidden="true"
                             />
                             {reply.likesCount > 0 ? (

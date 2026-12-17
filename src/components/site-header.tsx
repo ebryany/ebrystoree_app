@@ -12,7 +12,6 @@ import {
   HelpCircle,
   LayoutDashboard,
   LogOut,
-  Menu,
   MessagesSquare,
   Package,
   Search,
@@ -21,6 +20,26 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import {
+  MetaArrowUpRightIcon,
+  MetaBellIcon,
+  MetaBriefcaseIcon,
+  MetaChatIcon,
+  MetaClipboardIcon,
+  MetaCloseIcon,
+  MetaDownloadIcon,
+  MetaHelpIcon,
+  MetaLayoutIcon,
+  MetaMenuIcon,
+  MetaMobileIcon,
+  MetaMoonIcon,
+  MetaPackageIcon,
+  MetaReceiptIcon,
+  MetaSearchIcon,
+  MetaSettingsIcon,
+  MetaSignOutIcon,
+  MetaSunIcon,
+} from "@/components/icons/meta-icons";
 import { motion, useReducedMotion } from "motion/react";
 import {
   useCallback,
@@ -111,6 +130,29 @@ export function SiteHeader({
   const [scrolled, setScrolled] = useState(false);
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
   const [term, setTerm] = useState("");
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains("dark"));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const next = !document.documentElement.classList.contains("dark");
+    document.documentElement.classList.toggle("dark", next);
+    setIsDark(next);
+    try {
+      window.localStorage.setItem("ebrystore.theme", next ? "dark" : "light");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const drawerId = useId();
   const drawerTitleId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -719,7 +761,7 @@ export function SiteHeader({
               aria-controls={drawerId}
               onClick={() => handleDrawerOpenChange(!open)}
             >
-              <Menu className="size-5" aria-hidden="true" />
+              <MetaMenuIcon className="size-5" weight="bold" aria-hidden="true" />
               {mobileMenuBadge ? (
                 <span
                   aria-hidden="true"
@@ -733,7 +775,7 @@ export function SiteHeader({
         </div>
       </div>
 
-      {/* Native top-layer Mobile Navigation Drawer */}
+      {/* Native top-layer Mobile Navigation Drawer (Dark Precision SaaS) */}
       <MobileNavDrawer
         id={drawerId}
         open={open}
@@ -754,24 +796,48 @@ export function SiteHeader({
             signOut={() => void handleSignOut()}
           />
         ) : (
-          <>
-            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5">
-              <h2
-                id={drawerTitleId}
-                className="min-w-0 truncate font-display text-base font-bold text-foreground"
-              >
-                {mobileDrawerTitle ?? brandName}
-              </h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="min-h-11 min-w-11 rounded-full"
+          <div className="flex h-full min-h-0 flex-col bg-[#FBFBFA] text-[#0A0A0B] dark:bg-[#08090A] dark:text-[#EDEDEF]">
+            {/* Header laci arsitektural */}
+            <div className="flex items-center justify-between gap-3 border-b border-black/[0.08] px-4 py-3.5 dark:border-white/[0.08]">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {logoUrl ? (
+                  <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-black/[0.08] bg-white dark:border-white/[0.1] dark:bg-[#111214]">
+                    <img
+                      src={optimizedMediaUrl(logoUrl, 96)}
+                      alt=""
+                      width={20}
+                      height={20}
+                      className="size-5 object-contain"
+                    />
+                  </span>
+                ) : (
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#0A0A0B] font-display text-xs font-bold text-[#FBFBFA] dark:bg-[#EDEDEF] dark:text-[#08090A]">
+                    e
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <h2
+                    id={drawerTitleId}
+                    className="truncate font-display text-[15px] font-bold tracking-[-0.025em] text-[#0A0A0B] dark:text-[#EDEDEF]"
+                  >
+                    {mobileDrawerTitle ?? brandName}
+                  </h2>
+                  {!mobileDrawer ? (
+                    <p className="truncate text-[11px] text-[#5B5E66] dark:text-[#8A8F98]">
+                      Teras, Marketplace &amp; PPOB
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.12] text-[#5B5E66] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.12] dark:text-[#8A8F98] dark:hover:bg-white/[0.06] dark:hover:text-[#EDEDEF]"
                 aria-label="Tutup menu"
                 autoFocus
                 onClick={() => handleDrawerOpenChange(false)}
               >
-                <X className="size-5" aria-hidden="true" />
-              </Button>
+                <MetaCloseIcon className="size-4" weight="bold" aria-hidden="true" />
+              </button>
             </div>
 
             {mobileDrawer ? (
@@ -781,202 +847,333 @@ export function SiteHeader({
               })
             ) : (
               <>
-                <div className="flex gap-2 px-4 pt-4">
-                  {showSearch ? (
-                    <Button
-                      variant="outline"
-                      className="min-h-11 flex-1 justify-start gap-2 rounded-control text-muted-foreground"
-                      onClick={() => {
-                        setInstantClose(true);
-                        setOpen(false);
-                        if (onOpenOmniSearch) onOpenOmniSearch();
-                        else setSearchOpen(true);
-                      }}
-                    >
-                      <Search className="size-4 shrink-0" aria-hidden="true" />
-                      Cari produk
-                    </Button>
-                  ) : null}
-                  {user ? (
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="icon"
-                      className="min-h-11 min-w-11 rounded-control"
-                      aria-label="Chat produk"
-                    >
-                      <Link to="/dashboard/chat" onClick={() => handleDrawerOpenChange(false)}>
-                        <MessagesSquare className="size-5" aria-hidden="true" />
+                <div className="flex-1 overflow-y-auto overscroll-contain">
+                  {/* Command Search Pill + Chat */}
+                  <div className="flex items-center gap-2 border-b border-black/[0.08] px-4 py-3.5 dark:border-white/[0.08]">
+                    {showSearch ? (
+                      <button
+                        type="button"
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-black/[0.14] bg-white px-3.5 text-left text-sm text-[#5B5E66] transition-colors hover:border-black/25 hover:text-[#0A0A0B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.14] dark:bg-[#111214] dark:text-[#8A8F98] dark:hover:border-white/25 dark:hover:text-[#EDEDEF]"
+                        onClick={() => {
+                          setInstantClose(true);
+                          setOpen(false);
+                          if (onOpenOmniSearch) onOpenOmniSearch();
+                          else setSearchOpen(true);
+                        }}
+                      >
+                        <MetaSearchIcon className="size-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Cari produk</span>
+                      </button>
+                    ) : null}
+                    {user ? (
+                      <Link
+                        to="/dashboard/chat"
+                        onClick={() => handleDrawerOpenChange(false)}
+                        aria-label="Chat produk"
+                        className="grid size-11 shrink-0 place-items-center rounded-full border border-black/[0.14] bg-white text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.14] dark:bg-[#111214] dark:text-[#EDEDEF] dark:hover:bg-white/[0.08]"
+                      >
+                        <MetaChatIcon className="size-5" aria-hidden="true" />
                       </Link>
-                    </Button>
-                  ) : null}
-                </div>
-
-                {user ? (
-                  <Link
-                    to="/dashboard"
-                    onClick={() => handleDrawerOpenChange(false)}
-                    className="mx-4 mt-4 flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                      {displayName.charAt(0).toUpperCase()}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-foreground">
-                        {displayName}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {user.email}
-                      </span>
-                    </span>
-                  </Link>
-                ) : (
-                  <p className="px-4 pt-4 text-sm text-muted-foreground">
-                    Masuk untuk memesan produk digital, jasa ber-escrow, dan chat toko.
-                  </p>
-                )}
-
-                {user && dashboardShell ? (
-                  <div className="mt-3">
-                    <TerasUtilityStrip />
+                    ) : null}
                   </div>
-                ) : null}
 
-                {user ? (
-                  <nav
-                    aria-label="Menu akun"
-                    className="mt-3 grid grid-cols-2 gap-2 border-b border-border px-4 pb-4"
-                  >
-                    <Button asChild variant="outline" className="min-h-11 rounded-control">
+                  {/* Strip Identitas / Sambutan tanpa kartu tebal */}
+                  {user ? (
+                    <Link
+                      to="/dashboard"
+                      onClick={() => handleDrawerOpenChange(false)}
+                      className="flex min-h-16 items-center gap-3 border-b border-black/[0.08] px-4 py-3 transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.08] dark:hover:bg-white/[0.04]"
+                    >
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt=""
+                          width={38}
+                          height={38}
+                          className="size-9 shrink-0 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/15"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#0A0A0B] font-display text-xs font-bold text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]">
+                          {displayName.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-[#0A0A0B] dark:text-[#EDEDEF]">
+                          {displayName}
+                        </span>
+                        <span className="block truncate text-xs text-[#5B5E66] dark:text-[#8A8F98]">
+                          {user.email}
+                        </span>
+                      </span>
+                      <MetaArrowUpRightIcon
+                        className="size-4 shrink-0 text-[#5B5E66] dark:text-[#8A8F98]"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  ) : (
+                    <p className="border-b border-black/[0.08] px-4 py-3.5 text-xs leading-relaxed text-[#5B5E66] dark:border-white/[0.08] dark:text-[#8A8F98]">
+                      Masuk untuk mengakses feed Teras, produk digital siap unduh, jasa ber-escrow,
+                      dan chat toko.
+                    </p>
+                  )}
+
+                  {user && dashboardShell ? (
+                    <div className="border-b border-black/[0.08] py-1.5 dark:border-white/[0.08]">
+                      <TerasUtilityStrip />
+                    </div>
+                  ) : null}
+
+                  {/* Grid Pintasan Akun 2x2 berbatas hairline */}
+                  {user ? (
+                    <nav
+                      aria-label="Menu akun"
+                      className="grid grid-cols-2 divide-x divide-y divide-black/[0.08] border-b border-black/[0.08] dark:divide-white/[0.08] dark:border-white/[0.08]"
+                    >
                       <Link
                         to="/dashboard/pesanan"
                         search={{ filter: "all" }}
                         onClick={() => handleDrawerOpenChange(false)}
+                        className="flex min-h-12 items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.05]"
                       >
-                        Pesanan
+                        <MetaReceiptIcon
+                          className="size-4 shrink-0 text-[#5B5E66] dark:text-[#8A8F98]"
+                          active={pathname.startsWith("/dashboard/pesanan")}
+                          aria-hidden="true"
+                        />
+                        <span>Pesanan</span>
                       </Link>
-                    </Button>
-                    <Button asChild variant="outline" className="min-h-11 rounded-control">
                       <Link
                         to="/dashboard/produk-saya"
                         onClick={() => handleDrawerOpenChange(false)}
+                        className="flex min-h-12 items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.05]"
                       >
-                        Produk dibeli
+                        <MetaDownloadIcon
+                          className="size-4 shrink-0 text-[#5B5E66] dark:text-[#8A8F98]"
+                          active={pathname.startsWith("/dashboard/produk-saya")}
+                          aria-hidden="true"
+                        />
+                        <span>Produk dibeli</span>
                       </Link>
-                    </Button>
-                    <Button asChild variant="ghost" className="min-h-11 rounded-control">
                       <Link
                         to="/dashboard/notifikasi"
                         onClick={() => handleDrawerOpenChange(false)}
+                        className="flex min-h-12 items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.05]"
                       >
-                        Notifikasi
+                        <MetaBellIcon
+                          className="size-4 shrink-0 text-[#5B5E66] dark:text-[#8A8F98]"
+                          active={pathname.startsWith("/dashboard/notifikasi")}
+                          aria-hidden="true"
+                        />
+                        <span>Notifikasi</span>
                       </Link>
-                    </Button>
-                    <Button asChild variant="ghost" className="min-h-11 rounded-control">
                       <Link
                         to="/dashboard/pengaturan"
                         onClick={() => handleDrawerOpenChange(false)}
+                        className="flex min-h-12 items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.05]"
                       >
-                        Pengaturan
+                        <MetaSettingsIcon
+                          className="size-4 shrink-0 text-[#5B5E66] dark:text-[#8A8F98]"
+                          active={pathname.startsWith("/dashboard/pengaturan")}
+                          aria-hidden="true"
+                        />
+                        <span>Pengaturan</span>
                       </Link>
-                    </Button>
-                  </nav>
-                ) : null}
+                    </nav>
+                  ) : null}
 
-                <nav aria-label="Teras dan marketplace" className="flex flex-col gap-0.5 p-3">
-                  <Link
-                    to="/dashboard"
-                    aria-current={threadsActive ? "page" : undefined}
-                    activeOptions={{ exact: true }}
-                    onClick={() => handleDrawerOpenChange(false)}
-                    className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-surface-selected aria-[current=page]:text-primary"
-                  >
-                    <TerasMark className="size-5 shrink-0 text-primary" />
-                    <span>Teras</span>
-                  </Link>
-                  {navItems
-                    .filter(({ url }) => url !== "/dashboard")
-                    .map((item) => {
-                      const meta = NAV_META[item.url];
-                      const Icon = meta?.icon ?? ChevronRight;
-                      return (
-                        <Link
-                          key={`${item.url}-${item.label}`}
-                          to={item.url as string}
-                          target={item.open_in_new_tab ? "_blank" : undefined}
-                          rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
-                          onClick={() => handleDrawerOpenChange(false)}
-                          className="flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          activeProps={{ className: "bg-surface-selected text-primary" }}
-                        >
-                          <Icon
-                            className="size-5 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-semibold text-foreground">
-                              {item.label}
-                            </span>
-                            {meta ? (
-                              <span className="block text-xs text-muted-foreground">
-                                {meta.description}
-                              </span>
-                            ) : null}
-                          </span>
-                        </Link>
-                      );
-                    })}
-                </nav>
-
-                <div className="mt-auto flex flex-col gap-2 border-t border-border p-4">
-                  {user ? (
-                    <>
-                      {isOperator ? (
-                        <Button
-                          asChild
-                          variant="outline"
-                          className="min-h-11 justify-start rounded-control"
-                        >
-                          <Link to="/operator" onClick={() => handleDrawerOpenChange(false)}>
-                            <ClipboardList className="size-4" aria-hidden="true" /> Tugas saya
-                          </Link>
-                        </Button>
+                  {/* Daftar Navigasi Utama (Meta-style Dual-State Icons) */}
+                  <nav aria-label="Teras dan marketplace" className="divide-y divide-black/[0.06] px-2 py-2 dark:divide-white/[0.06]">
+                    <Link
+                      to="/dashboard"
+                      aria-current={threadsActive ? "page" : undefined}
+                      activeOptions={{ exact: true }}
+                      onClick={() => handleDrawerOpenChange(false)}
+                      className={cn(
+                        "flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        threadsActive
+                          ? "bg-black/[0.05] text-[#0A0A0B] dark:bg-white/[0.07] dark:text-[#C6F432]"
+                          : "text-[#0A0A0B] hover:bg-black/[0.03] dark:text-[#EDEDEF] dark:hover:bg-white/[0.04]",
+                      )}
+                    >
+                      <TerasMark
+                        className={cn(
+                          "size-5 shrink-0",
+                          threadsActive
+                            ? "text-[#3B6300] dark:text-[#C6F432]"
+                            : "text-[#0A0A0B] dark:text-[#EDEDEF]",
+                        )}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block">Teras</span>
+                        <span className="block text-[11.5px] font-normal text-[#5B5E66] dark:text-[#8A8F98]">
+                          Feed sosial, Reels, &amp; etalase kreator
+                        </span>
+                      </span>
+                      {threadsActive ? (
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 shrink-0 rounded-full bg-[#3B6300] dark:bg-[#C6F432]"
+                        />
                       ) : null}
-                      <Button asChild className="min-h-11 justify-start rounded-control">
-                        <Link to="/dashboard" onClick={() => handleDrawerOpenChange(false)}>
-                          <LayoutDashboard className="size-4" aria-hidden="true" /> Akun saya
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="min-h-11 justify-start rounded-control"
-                        onClick={handleSignOut}
-                      >
-                        <LogOut className="size-4" aria-hidden="true" /> Keluar
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button asChild className="min-h-11 rounded-control">
+                    </Link>
+
+                    {[...primary, ...secondary]
+                      .filter(({ url }) => url !== "/dashboard")
+                      .map((item) => {
+                        const meta = NAV_META[item.url];
+                        const isItemActive =
+                          item.url === "/"
+                            ? pathname === "/"
+                            : pathname === item.url || pathname.startsWith(`${item.url}/`);
+                        const renderMetaIcon = () => {
+                          const cls = cn(
+                            "size-5 shrink-0",
+                            isItemActive
+                              ? "text-[#3B6300] dark:text-[#C6F432]"
+                              : "text-[#5B5E66] dark:text-[#8A8F98]",
+                          );
+                          if (item.url === "/produk") {
+                            return <MetaPackageIcon active={isItemActive} className={cls} aria-hidden="true" />;
+                          }
+                          if (item.url === "/layanan") {
+                            return <MetaBriefcaseIcon active={isItemActive} className={cls} aria-hidden="true" />;
+                          }
+                          if (item.url === "/terasppob") {
+                            return <MetaMobileIcon active={isItemActive} className={cls} aria-hidden="true" />;
+                          }
+                          if (item.url === "/bantuan") {
+                            return <MetaHelpIcon active={isItemActive} className={cls} aria-hidden="true" />;
+                          }
+                          return <MetaLayoutIcon active={isItemActive} className={cls} aria-hidden="true" />;
+                        };
+                        return (
+                          <Link
+                            key={`${item.url}-${item.label}`}
+                            to={item.url as string}
+                            target={item.open_in_new_tab ? "_blank" : undefined}
+                            rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
+                            aria-current={isItemActive ? "page" : undefined}
+                            onClick={() => handleDrawerOpenChange(false)}
+                            className={cn(
+                              "flex min-h-13 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                              isItemActive
+                                ? "bg-black/[0.05] text-[#0A0A0B] dark:bg-white/[0.07] dark:text-[#EDEDEF]"
+                                : "hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
+                            )}
+                          >
+                            {renderMetaIcon()}
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  "block text-sm font-semibold",
+                                  isItemActive
+                                    ? "text-[#0A0A0B] dark:text-[#C6F432]"
+                                    : "text-[#0A0A0B] dark:text-[#EDEDEF]",
+                                )}
+                              >
+                                {item.label}
+                              </span>
+                              {meta ? (
+                                <span className="block text-[11.5px] text-[#5B5E66] dark:text-[#8A8F98]">
+                                  {meta.description}
+                                </span>
+                              ) : null}
+                            </span>
+                            {isItemActive ? (
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 shrink-0 rounded-full bg-[#3B6300] dark:bg-[#C6F432]"
+                              />
+                            ) : null}
+                          </Link>
+                        );
+                      })}
+                  </nav>
+                </div>
+
+                {/* Footer laci: Pengalih Tema Light/Dark + Aksi Utama Electric Lime */}
+                <div className="mt-auto border-t border-black/[0.08] bg-[#F4F4F2]/75 px-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] pt-3 dark:border-white/[0.08] dark:bg-[#0D0E10]">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[#5B5E66] dark:text-[#8A8F98]">
+                      Tampilan
+                    </span>
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      aria-pressed={isDark}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[0.12] bg-white px-3.5 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.14] dark:bg-[#16171A] dark:text-[#EDEDEF] dark:hover:bg-[#1E2024]"
+                    >
+                      {isDark ? (
+                        <>
+                          <MetaSunIcon className="size-4 text-[#C6F432]" active aria-hidden="true" />
+                          <span>Mode terang</span>
+                        </>
+                      ) : (
+                        <>
+                          <MetaMoonIcon className="size-4 text-[#0A0A0B]" active aria-hidden="true" />
+                          <span>Mode gelap</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    {user ? (
+                      <>
+                        {isOperator ? (
+                          <Link
+                            to="/operator"
+                            onClick={() => handleDrawerOpenChange(false)}
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-black/[0.14] bg-white px-4 text-sm font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.14] dark:bg-[#16171A] dark:text-[#EDEDEF] dark:hover:bg-[#1E2024]"
+                          >
+                            <MetaClipboardIcon className="size-4" aria-hidden="true" />
+                            <span>Tugas saya</span>
+                          </Link>
+                        ) : null}
+                        <div className="grid grid-cols-2 gap-2">
+                          <Link
+                            to="/dashboard"
+                            onClick={() => handleDrawerOpenChange(false)}
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-sm font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <MetaLayoutIcon className="size-4" active aria-hidden="true" />
+                            <span>Akun saya</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={handleSignOut}
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-black/[0.14] bg-white px-4 text-sm font-semibold text-[#0A0A0B] transition-colors hover:border-destructive/40 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.14] dark:bg-[#16171A] dark:text-[#EDEDEF]"
+                          >
+                            <MetaSignOutIcon className="size-4" aria-hidden="true" />
+                            <span>Keluar</span>
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
                         <Link
                           to="/auth"
                           search={{ mode: "daftar" }}
                           onClick={() => handleDrawerOpenChange(false)}
+                          className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#C6F432] px-4 text-sm font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                           Daftar akun
                         </Link>
-                      </Button>
-                      <Button asChild variant="outline" className="min-h-11 rounded-control">
-                        <Link to="/auth" onClick={() => handleDrawerOpenChange(false)}>
+                        <Link
+                          to="/auth"
+                          onClick={() => handleDrawerOpenChange(false)}
+                          className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[0.14] bg-white px-4 text-sm font-semibold text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-white/[0.14] dark:bg-[#16171A] dark:text-[#EDEDEF] dark:hover:bg-[#1E2024]"
+                        >
                           Masuk
                         </Link>
-                      </Button>
-                    </>
-                  )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </>
             )}
-          </>
+          </div>
         )}
       </MobileNavDrawer>
 

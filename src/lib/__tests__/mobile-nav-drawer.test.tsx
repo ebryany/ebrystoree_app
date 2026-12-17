@@ -10,12 +10,14 @@ vi.mock("@tanstack/react-router", () => ({
     to,
     children,
     activeProps: _active,
+    activeOptions: _activeOptions,
     search: _search,
     ...props
   }: {
     to: string;
     children?: ReactNode;
     activeProps?: unknown;
+    activeOptions?: unknown;
     search?: unknown;
   }) => createElement("a", { ...props, href: to }, children),
 }));
@@ -23,9 +25,13 @@ vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: null }),
   useQueryClient: () => ({ cancelQueries: vi.fn(), clear: vi.fn() }),
 }));
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => vi.fn(),
-}));
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-start")>();
+  return {
+    ...actual,
+    useServerFn: () => vi.fn(),
+  };
+});
 vi.mock("@/lib/admin.functions", () => ({ getMyRoles: vi.fn() }));
 vi.mock("@/lib/admin-auth.functions", () => ({ adminPortalSignOut: vi.fn() }));
 vi.mock("@/lib/inquiries.functions", () => ({ listInquiryUnreadCounts: vi.fn() }));

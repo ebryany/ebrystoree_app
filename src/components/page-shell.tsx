@@ -9,7 +9,7 @@ export function PageShell({
   tone = "default",
 }: {
   children: ReactNode;
-  /** `ppob`: aplikasi TerasPPOB bertema terang (Light iOS 18 Liquid Glass) dengan navbar global Ebrystore dan tanpa footer marketplace. `precision`: identitas visual beranda (Dark Precision) untuk header, konten, footer, dan navigasi bawah. */
+  /** `ppob`: aplikasi TerasPPOB dengan identitas Dark Precision SaaS (Light & Dark), navbar global Ebrystore, dan tanpa footer marketplace. `precision`: identitas visual beranda (Dark Precision) untuk header, konten, footer, dan navigasi bawah. */
   tone?: "default" | "ppob" | "precision";
 }) {
   const isPpob = tone === "ppob";
@@ -17,7 +17,7 @@ export function PageShell({
     <div
       className={cn(
         "flex min-h-screen min-w-0 flex-col",
-        isPpob && "ppob-app ppob-canvas-pattern",
+        isPpob && "home-precision ppob-app ppob-canvas-pattern",
         tone === "precision" && "home-precision",
       )}
     >

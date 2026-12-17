@@ -291,14 +291,7 @@ function RootComponent() {
         />
         {/* Disembunyikan saat header dashboard terlihat: notifikasi tampil
             menempel di bawah header (components/ebry/inline-toasts.tsx). */}
-        {inlineToasts ? null : (
-          <div className={pathname.startsWith("/terasppob") ? "dark" : undefined}>
-            <Toaster
-              position="top-center"
-              theme={pathname.startsWith("/terasppob") ? "dark" : undefined}
-            />
-          </div>
-        )}
+        {inlineToasts ? null : <Toaster position="top-center" />}
         {/* Host snackbar sosial media native Teras (bottom-center inverted monochrome pill). */}
         <SocialSnackbarHost />
       </div>

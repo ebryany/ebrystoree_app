@@ -236,13 +236,13 @@ export function PpobConfirmSheet({
                 <Row label={`Harga ${spec.shortLabel.toLowerCase()}`} value={formatRupiah(price)} />
                 <div className="flex items-center justify-between gap-4 py-1.5">
                   <dt className="text-[13px] text-[var(--ppob-muted)]">Biaya admin</dt>
-                  <dd className="rounded-full bg-[var(--ppob-green-tint)] px-2.5 py-0.5 text-[11.5px] font-bold text-[#111418]">
+                  <dd className="rounded-full bg-[var(--ppob-green-tint)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--ppob-go-text)]">
                     Gratis
                   </dd>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-dashed border-[var(--ppob-line-strong)] pt-3">
                   <dt className="text-sm font-bold text-[var(--ppob-text)]">Total bayar</dt>
-                  <dd className="font-display text-xl font-extrabold tabular-nums tracking-tight text-[#111418]">
+                  <dd className="font-display text-xl font-extrabold tabular-nums tracking-tight text-[var(--ppob-text)]">
                     {formatRupiah(price)}
                   </dd>
                 </div>
@@ -250,18 +250,18 @@ export function PpobConfirmSheet({
             </section>
           </div>
 
-          {/* Dock Bawah: Strip Proteksi + Sumber Dana ber-Logo Aplikasi + CTA Hitam */}
+          {/* Dock Bawah: Strip Proteksi + Sumber Dana ber-Logo Aplikasi + CTA Electric Lime */}
           <div className="shrink-0">
             <div
-              className="-mb-4 flex items-center justify-between gap-3 rounded-t-[24px] border-t border-[var(--ppob-line)] px-4 pb-6 pt-3 text-[#0F172A]"
+              className="-mb-4 flex items-center justify-between gap-3 rounded-t-[24px] border-t border-[var(--ppob-line)] px-4 pb-6 pt-3 text-[var(--ppob-text)]"
               style={{ background: "var(--ppob-banner-grad)" }}
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#111418] text-white shadow-xs">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--ppob-select)] text-[var(--ppob-select-ink)]">
                   <ShieldCheck className="size-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[12.5px] font-bold leading-tight text-[#0F172A]">
+                  <p className="truncate text-[12.5px] font-bold leading-tight text-[var(--ppob-text)]">
                     Dilindungi Auto-Refund 100%
                   </p>
                   <p className="truncate text-[11px] font-medium text-[var(--ppob-muted)]">
@@ -269,8 +269,8 @@ export function PpobConfirmSheet({
                   </p>
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#111418]">
-                <span className="size-1.5 rounded-full bg-[#111418]" aria-hidden="true" />
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--ppob-line-strong)] bg-[var(--ppob-panel)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ppob-text)]">
+                <span className="size-1.5 rounded-full bg-[#C6F432]" aria-hidden="true" />
                 Aktif
               </span>
             </div>
@@ -324,7 +324,7 @@ export function PpobConfirmSheet({
                       <legend className="sr-only">Pilih metode pembayaran</legend>
                       <label
                         className={cn(
-                          "flex min-h-13 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 transition-colors hover:bg-[var(--ppob-hover)] has-[:checked]:border-[#111418]/25 has-[:checked]:bg-[var(--ppob-green-tint)]",
+                          "flex min-h-13 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 transition-colors hover:bg-[var(--ppob-hover)] has-[:checked]:border-[var(--ppob-select)]/40 has-[:checked]:bg-[var(--ppob-green-tint)]",
                           !canPayCredit && "cursor-not-allowed opacity-60",
                         )}
                       >
@@ -338,7 +338,7 @@ export function PpobConfirmSheet({
                             onPaymentModeChange("credit");
                             setMethodOpen(false);
                           }}
-                          className="size-4 shrink-0 accent-[#111418]"
+                          className="size-4 shrink-0 accent-[var(--ppob-select)]"
                         />
                         <EbryAppBadge size={32} />
                         <span className="min-w-0 flex-1">
@@ -355,7 +355,7 @@ export function PpobConfirmSheet({
                           </span>
                         </span>
                       </label>
-                      <label className="flex min-h-13 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 transition-colors hover:bg-[var(--ppob-hover)] has-[:checked]:border-[#111418]/25 has-[:checked]:bg-[var(--ppob-green-tint)]">
+                      <label className="flex min-h-13 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 transition-colors hover:bg-[var(--ppob-hover)] has-[:checked]:border-[var(--ppob-select)]/40 has-[:checked]:bg-[var(--ppob-green-tint)]">
                         <input
                           type="radio"
                           name="ppob_payment_mode"
@@ -365,7 +365,7 @@ export function PpobConfirmSheet({
                             onPaymentModeChange("gateway");
                             setMethodOpen(false);
                           }}
-                          className="size-4 shrink-0 accent-[#111418]"
+                          className="size-4 shrink-0 accent-[var(--ppob-select)]"
                         />
                         <QrisBrandBadge size={32} />
                         <span className="min-w-0 flex-1">
@@ -384,7 +384,7 @@ export function PpobConfirmSheet({
                             dialogRef.current?.close();
                             onOpenTopup();
                           }}
-                          className="flex min-h-10 w-full items-center justify-between rounded-xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 text-xs font-bold text-[#111418] transition-colors hover:bg-[var(--ppob-hover-strong)]"
+                          className="flex min-h-10 w-full items-center justify-between rounded-xl border border-[var(--ppob-line)] bg-[var(--ppob-field)] px-3 text-xs font-bold text-[var(--ppob-text)] transition-colors hover:bg-[var(--ppob-hover-strong)]"
                         >
                           <span>Isi Saldo Ebrystore sekarang</span>
                           <ChevronRight className="size-4" aria-hidden="true" />
@@ -395,13 +395,13 @@ export function PpobConfirmSheet({
                 </div>
               ) : null}
 
-              {/* Tombol CTA Pill Hitam Monokrom */}
+              {/* Tombol CTA Pill Electric Lime */}
               {isLoggedIn ? (
                 <button
                   type="button"
                   disabled={!serviceActive || submitting}
                   onClick={() => onPay(payWithCredit)}
-                  className="ppob-cta-btn flex min-h-[52px] w-full items-center justify-between gap-3 rounded-full px-6 text-white transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111418] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="ppob-cta-btn flex min-h-[52px] w-full items-center justify-between gap-3 rounded-full px-6 text-[var(--ppob-go-ink)] transition-transform duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   <span className="text-[15.5px] font-bold">
                     {serviceActive ? "Bayar sekarang" : "Layanan dijeda"}
@@ -415,7 +415,7 @@ export function PpobConfirmSheet({
                 <Link
                   to="/auth"
                   search={{ next: "/terasppob" } as never}
-                  className="ppob-cta-btn flex min-h-[52px] w-full items-center justify-between gap-3 rounded-full px-6 text-white transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111418] focus-visible:ring-offset-2"
+                  className="ppob-cta-btn flex min-h-[52px] w-full items-center justify-between gap-3 rounded-full px-6 text-[var(--ppob-go-ink)] transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ppob-select)] focus-visible:ring-offset-2"
                 >
                   <span className="text-[15.5px] font-bold">Masuk untuk bayar</span>
                   <span className="flex items-center gap-2.5 font-display text-[15.5px] font-bold tabular-nums">
