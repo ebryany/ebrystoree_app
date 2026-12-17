@@ -34,27 +34,29 @@ beforeEach(() => {
   state.settings = null;
 });
 
-describe("HomeHero (SaaS 3-Pilar: Teras, Marketplace Digital, Chat Toko)", () => {
-  it("renders one display heading, all 3 real pillars, guest CTAs, APK link, and honest fallback without fake metrics", () => {
+describe("HomeHero (Dark Precision)", () => {
+  it("renders one display heading, centered CTAs, real app window, QRIS strip, APK link, and honest fallback without fake metrics", () => {
     const html = renderToStaticMarkup(<HomeHero />);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain('aria-labelledby="hero-heading"');
-    expect(html).toContain("Satu ruang untuk konten,");
-    expect(html).toContain("Teras &amp; Klip");
-    expect(html).toContain("Marketplace");
-    expect(html).toContain("Chat Toko");
+    expect(html).toContain("Jualan digital, konten, dan chat pembeli. Satu tempat.");
     expect(html).toContain("ala WhatsApp");
     expect(html).toContain('href="/auth"');
+    expect(html).toContain("Mulai gratis");
     expect(html).toContain('href="#etalase-langsung"');
-    expect(html).toContain('href="#pilar-ekosistem"');
     expect(html).toContain('href="#download-app"');
+    expect(html).toContain('href="/terasppob"');
     expect(html).toContain("Unduh APK");
     expect(html).toContain("QRIS, Saldo &amp; escrow aktif");
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("Bayar lewat QRIS dari aplikasi apa pun");
+    expect(html).toContain('role="img"');
+    expect(html).toContain("hp-window");
+    expect(html).toContain("astryx-button");
+    expect(html).not.toContain("astryx-segmented-control");
     expect(html).not.toMatch(/2\.3M|98%|min-h-screen|h-screen|100vh|—/);
   });
 
-  it("renders real database catalog counts and authenticated Teras CTA when provided", () => {
+  it("renders real database catalog counts, real products in the app window without links, and authenticated CTA", () => {
     const html = renderToStaticMarkup(
       <HomeHero
         isAuthenticated
@@ -65,13 +67,32 @@ describe("HomeHero (SaaS 3-Pilar: Teras, Marketplace Digital, Chat Toko)", () =>
           publicThreadCount: 14,
           error: null,
         }}
-        stores={[{ name: "Studio Karya", slug: "studio-karya", logoUrl: null }]}
+        previewProducts={[
+          {
+            id: "p-1",
+            name: "Template UI Kit",
+            slug: "template-ui-kit",
+            thumbnail_url: null,
+            price: 90000,
+            discount_price: 75000,
+            sold_count: 5,
+            store_name: "Studio Karya",
+            store_slug: "studio-karya",
+            store_logo_url: null,
+            is_official: false,
+            store_rating: 4.9,
+            store_presence: { online: true, lastSeenAt: null },
+          },
+        ]}
       />,
     );
     expect(html).toContain("Buka Teras");
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain("25 produk &amp; jasa");
-    expect(html).toContain("dari 6 toko terverifikasi");
+    expect(html).toContain("dari 6 toko");
+    expect(html).toContain("Template UI Kit");
+    expect(html).toMatch(/75[.]000/);
+    expect(html).not.toContain('href="/produk/template-ui-kit"');
     expect(html).not.toContain("—");
   });
 
@@ -134,11 +155,9 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
     expect(routeSrc).not.toContain("<EcosystemStrip");
   });
 
-  it("renders PillarShowcase with accessible tabs and authentic UI cards without duplicating product links", () => {
+  it("renders PillarShowcase as asymmetric numbered rows with UI crops and no duplicated product links", () => {
     const html = renderToStaticMarkup(
       <PillarShowcase
-        activePillar="chat"
-        onSelectPillar={vi.fn()}
         sampleProduct={{
           id: "p-1",
           name: "Template UI Kit",
@@ -156,22 +175,25 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
         }}
       />,
     );
-    expect(html).toContain('role="tablist"');
-    expect(html).toContain('role="tabpanel"');
+    expect(html).toContain('id="pilar-ekosistem"');
+    expect(html).toContain("Dari kiriman Teras sampai dana cair");
+    expect(html).toContain("Teras &amp; Klip");
+    expect(html).toContain("Marketplace &amp; Escrow");
+    expect(html).toContain("Chat Toko");
     expect(html).toContain("Template UI Kit");
-    expect(html).toContain("Studio Karya");
     expect(html).toMatch(/75[.]000/);
-    expect(html).toContain("Chat toko real-time");
+    expect(html.match(/<li\b/g)?.length).toBeGreaterThanOrEqual(3);
     expect(html).not.toContain('href="/produk/template-ui-kit"');
     expect(html).not.toContain("—");
   });
 
-  it("renders EcosystemCapsules with real server counts or honest mechanism fallbacks", () => {
+  it("renders EcosystemCapsules as a borderless stat band with real counts or honest mechanism fallbacks", () => {
     const emptyHtml = renderToStaticMarkup(<EcosystemCapsules stats={null} />);
-    expect(emptyHtml).toContain("Kirim otomatis");
-    expect(emptyHtml).toContain("Escrow jasa");
-    expect(emptyHtml).toContain("Toko ditinjau");
-    expect(emptyHtml).toContain("QRIS &amp; Saldo");
+    expect(emptyHtml).toContain("Instan");
+    expect(emptyHtml).toContain("Escrow");
+    expect(emptyHtml).toContain("QRIS");
+    expect(emptyHtml).toContain("24/7");
+    expect(emptyHtml).not.toContain("astryx-card");
     expect(emptyHtml).not.toMatch(/98%|200\+|—/);
 
     const populatedHtml = renderToStaticMarkup(
@@ -185,28 +207,11 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
         }}
       />,
     );
-    expect(populatedHtml).toContain("42");
-    expect(populatedHtml).toContain("11");
+    expect(populatedHtml).toContain("53");
     expect(populatedHtml).toContain("9");
     expect(populatedHtml).toContain("27");
     expect(populatedHtml).toContain("<dl");
     expect(populatedHtml).not.toContain("—");
-  });
-
-  it("renders PillarShowcase teras and marketplace interactive workflows cleanly in SSR without decorative WebGL or em dashes", () => {
-    const terasHtml = renderToStaticMarkup(
-      <PillarShowcase activePillar="teras" onSelectPillar={vi.fn()} />,
-    );
-    expect(terasHtml).toContain("Putar ulang alur Auto-DM");
-    expect(terasHtml).not.toContain("Jeda animasi latar WebGL");
-    expect(terasHtml).not.toContain("—");
-
-    const marketHtml = renderToStaticMarkup(
-      <PillarShowcase activePillar="marketplace" onSelectPillar={vi.fn()} />,
-    );
-    expect(marketHtml).toContain("Produk Digital");
-    expect(marketHtml).toContain("Escrow Jasa");
-    expect(marketHtml).not.toContain("—");
   });
 
   it("renders TrackingPreviewSection, native details FaqSection, and SellerJoinSection cleanly in SSR", () => {
@@ -268,13 +273,17 @@ describe("ShimmerButton opt-in link composition", () => {
   });
 });
 
-describe("Home Unslop + Antislop Teras Editorial Craft Guards", () => {
-  it("strips trend-stacking grids, meshes, infinite BorderTrail, decorative WebGL, and footer watermark from Home", () => {
+describe("Home Astryx Full Redesign & Anti-Slop Craft Guards", () => {
+  it("uses real Astryx components and strips nested bezels, grids, meshes, infinite BorderTrail, decorative WebGL, and footer watermark", () => {
     const heroHtml = renderToStaticMarkup(<HomeHero />);
-    expect(heroHtml).toContain("saas-hero-canvas");
-    expect(heroHtml).toContain("saas-bezel-stage");
-    expect(heroHtml).toContain("saas-stage-card");
-    expect(heroHtml).toContain("saas-btn-primary");
+    expect(heroHtml).toContain("astryx-button");
+    expect(heroHtml).toContain("hp-window");
+    expect(heroHtml).toContain("hp-display");
+    expect(heroHtml).not.toContain("astryx-card");
+    expect(heroHtml).not.toContain("saas-hero-canvas");
+    expect(heroHtml).not.toContain("saas-bezel-stage");
+    expect(heroHtml).not.toContain("saas-stage-card");
+    expect(heroHtml).not.toContain("saas-btn-primary");
     expect(heroHtml).not.toContain("ebry-patterncraft-grid");
     expect(heroHtml).not.toContain("ebry-feral-mesh");
     expect(heroHtml).not.toContain("ebry-border-trail-beam");
@@ -287,13 +296,16 @@ describe("Home Unslop + Antislop Teras Editorial Craft Guards", () => {
     const etalaseHtml = renderToStaticMarkup(<SaasEtalaseHeader />);
     expect(etalaseHtml).toContain("TerasPPOB");
     expect(etalaseHtml).toContain('href="/terasppob"');
-    expect(etalaseHtml).toContain("home-ppob-panel");
+    expect(etalaseHtml).not.toContain("astryx-card");
+    expect(etalaseHtml).toContain("astryx-button");
+    expect(etalaseHtml).not.toContain("saas-bezel-stage");
     expect(etalaseHtml).not.toContain("ebry-patterncraft-grid");
     expect(etalaseHtml).not.toContain("backdrop-blur");
     expect(etalaseHtml).not.toContain("home-nexiron-dark");
 
     const sellerHtml = renderToStaticMarkup(<SellerJoinSection />);
-    expect(sellerHtml).toContain("home-studio-surface");
+    expect(sellerHtml).toContain("astryx-button");
+    expect(sellerHtml).not.toContain("saas-bezel-stage");
     expect(sellerHtml).not.toContain("ebry-patterncraft-grid");
     expect(sellerHtml).not.toContain("backdrop-blur");
     expect(sellerHtml).not.toContain("home-nexiron-dark");
@@ -309,6 +321,9 @@ describe("Home Unslop + Antislop Teras Editorial Craft Guards", () => {
 
     const homeFiles = [
       "src/routes/index.tsx",
+      "src/components/home/home-astryx.tsx",
+      "src/components/home/home-product-card.tsx",
+      "src/components/home/hero-app-window.tsx",
       "src/components/home/hero.tsx",
       "src/components/home/pillar-showcase.tsx",
       "src/components/home/ecosystem-capsules.tsx",
@@ -327,15 +342,27 @@ describe("Home Unslop + Antislop Teras Editorial Craft Guards", () => {
       expect(src, `${file} must not import Sparkles or Zap`).not.toMatch(/\b(Sparkles|Zap)\b/);
       expect(src, `${file} must not render EbryWebglSurface`).not.toContain("EbryWebglSurface");
       expect(src, `${file} must not hardcode pure black #111418`).not.toContain("#111418");
+      expect(src, `${file} must not nest bezels`).not.toContain("saas-bezel-stage");
     }
 
     const indexSrc = readFileSync("src/routes/index.tsx", "utf8");
+    expect(indexSrc).toContain("<HomeAstryxProvider>");
+    expect(indexSrc).toContain('<PageShell tone="precision">');
     expect(indexSrc).not.toContain("ReviewMarqueeSection");
-    expect(indexSrc.indexOf("<SaasEtalaseHeader")).toBeLessThan(indexSrc.indexOf("<PillarShowcase"));
+    expect(indexSrc).not.toContain("<TrackingPreviewSection");
+    expect(indexSrc.indexOf("<HomeHero")).toBeLessThan(indexSrc.indexOf("<PillarShowcase"));
+    expect(indexSrc.indexOf("<PillarShowcase")).toBeLessThan(indexSrc.indexOf("<SaasEtalaseHeader"));
 
     const footerSrc = readFileSync("src/components/site-footer.tsx", "utf8");
     expect(footerSrc).not.toContain("home-footer-watermark");
     expect(footerSrc).not.toContain("home-float-card");
+
+    const homeAstryxCss = readFileSync("src/components/home/home-astryx.css", "utf8");
+    expect(homeAstryxCss).toContain('@import "@astryxdesign/core/astryx.css"');
+    expect(homeAstryxCss).toContain('@import "@astryxdesign/theme-neutral/theme.css"');
+    expect(homeAstryxCss).toContain("forced-colors: active");
+    expect(homeAstryxCss).toContain(".home-precision");
+    expect(homeAstryxCss).toContain("#c6f432");
 
     const stylesSrc = readFileSync("src/styles.css", "utf8");
     expect(stylesSrc).toContain("animation-timeline: scroll(root block)");
@@ -343,8 +370,6 @@ describe("Home Unslop + Antislop Teras Editorial Craft Guards", () => {
     expect(stylesSrc).toContain(
       "@supports ((animation-timeline: view()) and (animation-range: entry))",
     );
-    expect(stylesSrc).toContain(".home-studio-surface");
-    expect(stylesSrc).toContain(".home-ppob-panel");
     expect(stylesSrc).not.toContain(".home-nexiron-dark");
   });
 });

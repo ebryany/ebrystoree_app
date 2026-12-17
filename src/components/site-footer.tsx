@@ -12,9 +12,7 @@ function FooterNav({ label, location }: { label: string; location: NavLocation }
   if (!items.length) return null;
   return (
     <nav aria-label={label} className="min-w-0">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-        {label}
-      </h2>
+      <h2 className="text-xs font-semibold tracking-[0.04em] text-muted-foreground">{label}</h2>
       <ul className="mt-3 space-y-0.5 text-sm">
         {items.map((item) => (
           <li key={`${item.url}-${item.label}`}>
@@ -22,7 +20,7 @@ function FooterNav({ label, location }: { label: string; location: NavLocation }
               to={item.url as string}
               target={item.open_in_new_tab ? "_blank" : undefined}
               rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
-              className="group inline-flex min-h-11 w-fit max-w-full items-center gap-1 rounded-md py-2 text-foreground/85 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="group inline-flex min-h-10 w-fit max-w-full items-center gap-1 rounded-md py-1.5 text-foreground/85 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span className="break-words underline-offset-4 group-hover:underline">
                 {item.label}
@@ -42,8 +40,8 @@ function FooterNav({ label, location }: { label: string; location: NavLocation }
 }
 
 /**
- * Footer editorial Ebrystore yang menapak langsung pada kanvas `bg-card`
- * tanpa kartu mengambang bershadow maupun watermark raksasa terpotong.
+ * Footer arsitektural minimalis Ebrystore:
+ * menapak rata pada kanvas tanpa kartu mengambang maupun watermark dekoratif.
  */
 export function SiteFooter() {
   const settings = useWebsiteSettings();
@@ -54,13 +52,13 @@ export function SiteFooter() {
     : null;
 
   return (
-    <footer className="pb-safe border-t border-border bg-card pb-16 pt-10 text-foreground sm:pt-12 lg:pb-10">
+    <footer className="pb-safe border-t border-border bg-background pb-16 pt-12 text-foreground sm:pt-14 lg:pb-12">
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 2xl:max-w-[88rem]">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)] lg:gap-14">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,2fr)] lg:gap-16">
           <div className="min-w-0">
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center gap-2.5 rounded-lg font-display text-xl font-bold tracking-[-0.03em] text-foreground transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center gap-2.5 rounded-lg font-display text-lg font-bold tracking-[-0.03em] text-foreground transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface">
                 {logoUrl ? (
@@ -80,59 +78,65 @@ export function SiteFooter() {
             </Link>
 
             {settings.site_tagline ? (
-              <p className="mt-2 text-sm font-medium text-foreground/85">
+              <p className="mt-2.5 text-sm font-medium text-foreground/85">
                 {String(settings.site_tagline)}
               </p>
             ) : null}
 
-            <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
               {settings.site_description
                 ? String(settings.site_description)
-                : "Ekosistem produk digital, jasa seller, Teras & Klip, TerasPPOB 24 jam, serta chat transaksi dalam satu platform terpadu."}
+                : "Satu ruang untuk konten Teras & Klip, produk digital siap unduh, jasa seller ber-escrow, TerasPPOB 24 jam, dan chat toko."}
             </p>
 
-            {/* Kontak dukungan bila diisi di pengaturan website */}
-            <div className="mt-5 space-y-1 border-t border-border pt-4 text-sm text-muted-foreground">
-              {settings.site_support_email ? (
-                <a
-                  className="inline-flex min-h-11 w-fit max-w-full items-center rounded-md font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  href={`mailto:${settings.site_support_email}`}
-                >
-                  <span className="break-all">{String(settings.site_support_email)}</span>
-                </a>
-              ) : null}
-              {settings.site_whatsapp ? (
-                <p className="break-words text-xs leading-relaxed">
-                  WhatsApp {String(settings.site_whatsapp)}
-                </p>
-              ) : null}
-              {settings.site_phone ? (
-                <p className="break-words text-xs leading-relaxed">
-                  Telepon {String(settings.site_phone)}
-                </p>
-              ) : null}
-              {settings.site_address ? (
-                <p className="break-words text-xs leading-relaxed">
-                  {String(settings.site_address)}
-                </p>
-              ) : null}
-              {settings.site_operating_hours ? (
-                <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
-                  {String(settings.site_operating_hours)}
-                </p>
-              ) : null}
-              {safeExternalHref(settings.site_help_url) ? (
-                <a
-                  href={safeExternalHref(settings.site_help_url)!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1 rounded-md text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <span>Pusat bantuan</span>
-                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                </a>
-              ) : null}
-            </div>
+            {(settings.site_support_email ||
+              settings.site_whatsapp ||
+              settings.site_phone ||
+              settings.site_address ||
+              settings.site_operating_hours ||
+              safeExternalHref(settings.site_help_url)) ? (
+              <div className="mt-5 space-y-1 border-t border-border pt-4 text-sm text-muted-foreground">
+                {settings.site_support_email ? (
+                  <a
+                    className="inline-flex min-h-10 w-fit max-w-full items-center rounded-md font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    href={`mailto:${settings.site_support_email}`}
+                  >
+                    <span className="break-all">{String(settings.site_support_email)}</span>
+                  </a>
+                ) : null}
+                {settings.site_whatsapp ? (
+                  <p className="break-words text-xs leading-relaxed">
+                    WhatsApp {String(settings.site_whatsapp)}
+                  </p>
+                ) : null}
+                {settings.site_phone ? (
+                  <p className="break-words text-xs leading-relaxed">
+                    Telepon {String(settings.site_phone)}
+                  </p>
+                ) : null}
+                {settings.site_address ? (
+                  <p className="break-words text-xs leading-relaxed">
+                    {String(settings.site_address)}
+                  </p>
+                ) : null}
+                {settings.site_operating_hours ? (
+                  <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
+                    {String(settings.site_operating_hours)}
+                  </p>
+                ) : null}
+                {safeExternalHref(settings.site_help_url) ? (
+                  <a
+                    href={safeExternalHref(settings.site_help_url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-md text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <span>Pusat bantuan</span>
+                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-4">
@@ -143,7 +147,6 @@ export function SiteFooter() {
           </div>
         </div>
 
-        {/* Lajur bawah: garis tipis + hak cipta & catatan transaksi */}
         <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs leading-relaxed text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p className="font-medium text-foreground/80">
             © {new Date().getFullYear()} {businessName}

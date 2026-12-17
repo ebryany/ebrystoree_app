@@ -1,14 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
-import {
-  PRODUCT_GRID,
-  ProductTile,
-  SeeAllLink,
-  type ProductTileItem,
-} from "@/components/ebry/product-shelf";
+import { SeeAllLink, type ProductTileItem } from "@/components/ebry/product-shelf";
 import { formatCategoryLabel } from "@/components/home/category-rail";
+import { HomeButton } from "@/components/home/home-astryx";
+import { HomeProductCard } from "@/components/home/home-product-card";
 import { ScrollRevealItem, ScrollRevealSection } from "@/components/home/scroll-choreography";
 import { SectionHeader } from "@/components/home/section-header";
 import { cn } from "@/lib/utils";
@@ -24,14 +21,15 @@ export type ProductTab = {
 
 const MAX_ITEMS = 12;
 
+/** Grid galeri produk beranda yang lebih lega (2 kolom HP -> 5 kolom layar lebar). */
+const HOME_PRODUCT_GRID =
+  "grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5";
+
 /**
- * Koleksi produk bertab satu baris dengan indikator spring dan transisi panel halus.
- * Mengikuti Modern Web Guidance (tabs & motion):
- * - Selalu satu baris horizontal dengan fade tepi (scroll-driven + fallback IntersectionObserver).
- * - Indikator tab aktif memakai garis bawah border 3px (terlihat di forced-colors)
- *   dan ukuran teks tetap konstan agar tab tidak melompat saat berpindah.
- * - AnimatePresence memakai initial={false} sehingga SSR selalu terlihat penuh tanpa opacity: 0.
- * - Tanpa aria-controls redundan; tab terpilih digulir masuk viewport tablist otomatis.
+ * Koleksi produk bertab bergaya Astryx hairline tab strip:
+ * - Selalu satu baris horizontal dengan fade tepi.
+ * - Indikator garis bawah 2px tegas dengan ukuran teks konstan (tanpa lompatan).
+ * - Memakai HomeProductCard galeri yang bersih dan lega, serta Astryx Button di footer.
  */
 export function ProductTabs({ tabs }: { tabs: ProductTab[] }) {
   const [active, setActive] = useState(0);
@@ -93,14 +91,18 @@ export function ProductTabs({ tabs }: { tabs: ProductTab[] }) {
     }
   }
 
+  const allProductsHref = current.kategori
+    ? `/produk?kategori=${encodeURIComponent(current.kategori)}`
+    : "/produk";
+
   return (
     <ScrollRevealSection>
       <section aria-labelledby={`${base}-heading`}>
         <ScrollRevealItem index={0}>
           <SectionHeader
             id={`${base}-heading`}
-            title="Jelajahi produk digital"
-            desc="Siap unduh otomatis di akun setelah pembayaran diverifikasi."
+            title="Produk digital"
+            desc="File langsung tersedia di akun setelah pembayaran terverifikasi."
             action={<SeeAllLink to="/produk" kategori={current.kategori} />}
           />
         </ScrollRevealItem>
@@ -110,7 +112,7 @@ export function ProductTabs({ tabs }: { tabs: ProductTab[] }) {
           role="tablist"
           aria-label="Koleksi produk"
           onKeyDown={onKey}
-          className="ebry-tab-scroller -mx-3 mb-5 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-border px-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+          className="ebry-tab-scroller -mx-3 mb-6 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-[var(--home-border)] px-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
         >
           {tabs.map((tab, i) => {
             const selected = tab.key === current.key;
@@ -127,29 +129,24 @@ export function ProductTabs({ tabs }: { tabs: ProductTab[] }) {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => selectTab(i, false)}
                 className={cn(
-                  "relative inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
-                  selected ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  "relative inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+                  selected
+                    ? "text-[var(--home-ink)]"
+                    : "text-[var(--home-ink-muted)] hover:text-[var(--home-ink)]",
                 )}
               >
                 <span>{formatCategoryLabel(tab.label)}</span>
-                <span
-                  className={cn(
-                    "rounded-md px-1.5 py-0.5 text-[11px] tabular-nums",
-                    selected
-                      ? "bg-surface-selected text-primary"
-                      : "bg-surface text-muted-foreground",
-                  )}
-                >
+                <span className="text-xs font-medium tabular-nums text-[var(--home-ink-muted)]">
                   {Math.min(tab.items.length, MAX_ITEMS)}
                 </span>
                 {selected ? (
                   <motion.span
                     layoutId="ebry-product-tab-indicator"
                     transition={
-                      reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 32 }
+                      reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }
                     }
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-2 bottom-0 border-b-[3px] border-primary"
+                    className="pointer-events-none absolute inset-x-2 bottom-0 border-b-2 border-[var(--home-accent)]"
                   />
                 ) : null}
               </button>
@@ -162,30 +159,28 @@ export function ProductTabs({ tabs }: { tabs: ProductTab[] }) {
             <motion.ul
               key={current.key}
               role="list"
-              initial={reduced ? false : { opacity: 0.72, y: 6 }}
+              initial={reduced ? false : { opacity: 0.8, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? undefined : { opacity: 0.72, y: -4 }}
-              transition={reduced ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className={PRODUCT_GRID}
+              exit={reduced ? undefined : { opacity: 0.8, y: -4 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className={HOME_PRODUCT_GRID}
             >
               {current.items.slice(0, MAX_ITEMS).map((item, i) => (
                 <li key={item.id} className="min-w-0">
-                  <ScrollRevealItem index={i % 6} stepDelay={0.045} yOffset={22} className="h-full">
-                    <ProductTile item={item} rank={current.ranked ? i + 1 : undefined} />
-                  </ScrollRevealItem>
+                  <HomeProductCard item={item} rank={current.ranked ? i + 1 : undefined} />
                 </li>
               ))}
             </motion.ul>
           </AnimatePresence>
 
-          <div className="mt-6 flex justify-center">
-            <Link
-              to="/produk"
-              search={current.kategori ? ({ kategori: current.kategori } as never) : undefined}
-              className="ebry-spring-lift inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-card px-6 text-sm font-semibold text-foreground shadow-[var(--elev-1)] transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Lihat semua produk
-            </Link>
+          <div className="mt-7 flex justify-center">
+            <HomeButton
+              variant="secondary"
+              size="md"
+              href={allProductsHref}
+              label="Lihat semua produk"
+              endContent={<ArrowRight className="size-4" aria-hidden="true" />}
+            />
           </div>
         </div>
       </section>

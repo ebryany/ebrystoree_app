@@ -11,9 +11,22 @@ import {
 } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, Check, ChevronDown, ChevronUp, MessageSquarePlus, ShieldCheck, Star, X } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Card } from "@astryxdesign/core/Card";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import {
+  BadgeCheck,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  MessageSquarePlus,
+  Star,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
+import { HomeButton } from "@/components/home/home-astryx";
 import { useSession } from "@/hooks/use-session";
 import {
   computePlatformRatingSummary,
@@ -84,73 +97,70 @@ function PlatformRatingCard({ item }: { item: PublicPlatformRating }) {
   const timeLabel = formatRelativeTimeId(item.updatedAt || item.createdAt);
 
   return (
-    <article className="flex h-full flex-col justify-between gap-3.5 rounded-2xl border border-border/85 bg-background/80 p-4 transition-colors hover:border-foreground/20 motion-reduce:transition-none sm:p-5">
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-full border border-border/80 bg-surface font-display text-xs font-bold text-foreground"
-            >
-              {initial}
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {item.reviewerName}
+    <Card padding={5} height="100%">
+      <article className="flex h-full flex-col justify-between gap-3.5">
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--home-surface-muted)] font-display text-xs font-bold text-[var(--home-ink)]"
+              >
+                {initial}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="truncate text-sm font-semibold text-[var(--home-ink)]">
+                    {item.reviewerName}
+                  </p>
+                  {item.isVerifiedBuyer ? (
+                    <Badge
+                      variant="teal"
+                      label="Terverifikasi"
+                      icon={<BadgeCheck className="size-3" aria-hidden="true" />}
+                    />
+                  ) : null}
+                </div>
+                <p className="truncate text-xs text-[var(--home-ink-muted)]">
+                  {item.reviewerRole ||
+                    (item.isVerifiedBuyer ? "Pembeli Ebrystore" : "Pengguna Ebrystore")}
                 </p>
-                {item.isVerifiedBuyer ? (
-                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/80 bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
-                    <BadgeCheck className="size-3 text-foreground" aria-hidden="true" />
-                    <span>Terverifikasi</span>
-                  </span>
-                ) : null}
               </div>
-              <p className="truncate text-xs text-muted-foreground">
-                {item.reviewerRole || (item.isVerifiedBuyer ? "Pembeli Ebrystore" : "Pengguna Ebrystore")}
-              </p>
             </div>
+
+            <span className="shrink-0 text-[11px] font-medium tabular-nums text-[var(--home-ink-muted)]">
+              {timeLabel}
+            </span>
           </div>
 
-          <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
-            {timeLabel}
-          </span>
+          <div className="flex items-center gap-2">
+            <span id={labelId} className="sr-only">
+              Penilaian {item.reviewerName}: {item.rating} dari 5 bintang
+            </span>
+            <RatingMeter value={item.rating} labelId={labelId} size="sm" />
+            <span className="text-xs font-semibold tabular-nums text-[var(--home-ink)]">
+              {item.rating}.0
+            </span>
+          </div>
+
+          {item.comment ? (
+            <blockquote className="text-sm leading-relaxed text-[var(--home-ink)]/90 [text-wrap:pretty]">
+              "{item.comment}"
+            </blockquote>
+          ) : (
+            <p className="text-xs italic text-[var(--home-ink-muted)]">
+              Memberikan rating {item.rating} bintang untuk Ebrystore.
+            </p>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span id={labelId} className="sr-only">
-            Penilaian {item.reviewerName}: {item.rating} dari 5 bintang
-          </span>
-          <RatingMeter value={item.rating} labelId={labelId} size="sm" />
-          <span className="text-xs font-semibold tabular-nums text-foreground">
-            {item.rating}.0
-          </span>
-        </div>
-
-        {item.comment ? (
-          <blockquote className="text-sm leading-relaxed text-foreground/90 [text-wrap:pretty]">
-            "{item.comment}"
-          </blockquote>
-        ) : (
-          <p className="text-xs italic text-muted-foreground">
-            Memberikan rating {item.rating} bintang untuk Ebrystore.
+        {item.tags.length > 0 ? (
+          <p className="border-t border-[var(--home-border)] pt-3 text-xs font-medium text-[var(--home-ink-muted)]">
+            {item.tags.map((tag) => PLATFORM_RATING_TAG_META[tag].label).join(" · ")}
           </p>
-        )}
-      </div>
-
-      {item.tags.length > 0 ? (
-        <ul role="list" className="flex flex-wrap gap-1.5 border-t border-border/65 pt-3">
-          {item.tags.map((tag) => (
-            <li
-              key={tag}
-              className="rounded-full border border-border/80 bg-surface/80 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-            >
-              {PLATFORM_RATING_TAG_META[tag].label}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </article>
+        ) : null}
+      </article>
+    </Card>
   );
 }
 
@@ -185,11 +195,12 @@ function PlatformRatingModal({
   const [reviewerName, setReviewerName] = useState(existingRating?.reviewerName ?? defaultName);
   const [reviewerRole, setReviewerRole] = useState(existingRating?.reviewerRole ?? "");
   const [comment, setComment] = useState(existingRating?.comment ?? "");
-  const [selectedTags, setSelectedTags] = useState<PlatformRatingTagKey[]>(existingRating?.tags ?? []);
+  const [selectedTags, setSelectedTags] = useState<PlatformRatingTagKey[]>(
+    existingRating?.tags ?? [],
+  );
   const [website, setWebsite] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Sinkronkan state saat modal dibuka
   useEffect(() => {
     if (!open) return;
     setRating(existingRating?.rating ?? 5);
@@ -201,7 +212,6 @@ function PlatformRatingModal({
     setFormError(null);
   }, [defaultName, existingRating, open]);
 
-  // Sinkronkan native <dialog> showModal / close
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -212,7 +222,6 @@ function PlatformRatingModal({
     }
   }, [open]);
 
-  // Hapus preview hover bintang jika jendela kehilangan fokus (Modern Web Guidance `rating`)
   useEffect(() => {
     if (!open) return;
     const clearPreview = () => {
@@ -303,14 +312,13 @@ function PlatformRatingModal({
   }
 
   const ratingLabel =
-    PLATFORM_RATING_LABELS[(Math.max(1, Math.min(5, rating)) as 1 | 2 | 3 | 4 | 5)] ??
+    PLATFORM_RATING_LABELS[Math.max(1, Math.min(5, rating)) as 1 | 2 | 3 | 4 | 5] ??
     "Sangat puas";
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      // Atribut standar light-dismiss (didukung fallback pointer di bawah untuk browser lama)
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={onClose}
       onPointerDown={(e) => {
@@ -322,42 +330,38 @@ function PlatformRatingModal({
         }
         pressedOutsideRef.current = false;
       }}
-      className="teras-sheet-dialog m-auto max-h-[92dvh] w-[min(34rem,calc(100dvw-1.25rem))] overflow-hidden rounded-3xl border border-border/85 bg-card p-0 text-card-foreground shadow-2xl"
+      className="teras-sheet-dialog m-auto max-h-[92dvh] w-[min(34rem,calc(100dvw-1.25rem))] overflow-hidden rounded-2xl border border-[var(--home-border-strong)] bg-[var(--home-surface)] p-0 text-[var(--home-ink)] shadow-2xl"
     >
       <div className="flex max-h-[92dvh] flex-col">
-        {/* Header modal */}
-        <div className="flex items-start justify-between gap-3 border-b border-border/80 bg-surface/55 px-5 py-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--home-border)] px-5 py-4 sm:px-6">
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="font-display text-lg font-bold tracking-tight text-foreground"
+              className="font-display text-lg font-bold tracking-tight text-[var(--home-ink)]"
             >
               {existingRating ? "Perbarui rating Ebrystore" : "Beri rating untuk Ebrystore"}
             </h2>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--home-ink-muted)]">
               {isAuthenticated
                 ? "Terhubung ke akun kamu. Riwayat order nyata otomatis memberi lencana Pembeli Terverifikasi."
                 : "Terbuka untuk publik tanpa harus masuk akun. Penilaianmu langsung tampil di beranda."}
             </p>
           </div>
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
+            size="sm"
+            label="Tutup jendela beri rating Ebrystore"
+            icon={<X className="size-4" aria-hidden="true" />}
             onClick={() => dialogRef.current?.close()}
-            aria-label="Tutup jendela beri rating Ebrystore"
-            className="grid size-10 shrink-0 place-items-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
+          />
         </div>
 
-        {/* Form body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto px-5 py-5 sm:px-6">
           <div className="space-y-5">
-            {/* Pemilih bintang semantik berbasis <input type="range"> (Modern Web Guidance `rating`) */}
-            <div className="rounded-2xl border border-border/80 bg-surface/65 p-4 text-center">
+            <div className="rounded-xl border border-[var(--home-border)] bg-[var(--home-bg-subtle)] p-4 text-center">
               <label
                 htmlFor={ratingInputId}
-                className="block text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
+                className="block text-xs font-semibold text-[var(--home-ink-muted)]"
               >
                 Seberapa puas kamu dengan Ebrystore?
               </label>
@@ -393,19 +397,21 @@ function PlatformRatingModal({
                 <output
                   htmlFor={ratingInputId}
                   aria-hidden="true"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-semibold text-foreground tabular-nums"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums text-[var(--home-ink)]"
                 >
                   <span>{rating}.0 / 5</span>
-                  <span className="text-border">·</span>
-                  <span className="text-muted-foreground">{ratingLabel}</span>
+                  <span className="text-[var(--home-ink-muted)]">·</span>
+                  <span className="font-medium text-[var(--home-ink-muted)]">{ratingLabel}</span>
                 </output>
               </div>
             </div>
 
-            {/* Sorotan cepat (maksimal 4) */}
             <div>
-              <p className="text-xs font-semibold text-foreground">
-                Hal yang paling kamu suka <span className="font-normal text-muted-foreground">(opsional, maks. 4)</span>
+              <p className="text-xs font-semibold text-[var(--home-ink)]">
+                Hal yang paling kamu suka{" "}
+                <span className="font-normal text-[var(--home-ink-muted)]">
+                  (opsional, maks. 4)
+                </span>
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {PLATFORM_RATING_TAG_KEYS.map((key) => {
@@ -419,10 +425,10 @@ function PlatformRatingModal({
                       disabled={disabled}
                       onClick={() => toggleTag(key)}
                       className={cn(
-                        "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45",
+                        "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45",
                         active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-card text-foreground hover:bg-surface",
+                          ? "border-[var(--home-accent)] bg-[var(--home-accent)] text-[var(--home-accent-ink)]"
+                          : "border-[var(--home-border)] bg-[var(--home-surface)] text-[var(--home-ink)] hover:bg-[var(--home-surface-muted)]",
                       )}
                     >
                       {active ? <Check className="size-3.5" aria-hidden="true" /> : null}
@@ -433,10 +439,12 @@ function PlatformRatingModal({
               </div>
             </div>
 
-            {/* Identitas tampilan */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label htmlFor={nameInputId} className="block text-xs font-semibold text-foreground">
+                <label
+                  htmlFor={nameInputId}
+                  className="block text-xs font-semibold text-[var(--home-ink)]"
+                >
                   Nama tampilan <span className="text-destructive">*</span>
                 </label>
                 <input
@@ -449,13 +457,17 @@ function PlatformRatingModal({
                   placeholder="Nama tampilan kamu"
                   value={reviewerName}
                   onChange={(e) => setReviewerName(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-11 w-full rounded-[10px] border border-[var(--home-border-strong)] bg-[var(--home-surface)] px-3.5 text-sm text-[var(--home-ink)] placeholder:text-[var(--home-ink-muted)]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor={roleInputId} className="block text-xs font-semibold text-foreground">
-                  Peran <span className="font-normal text-muted-foreground">(opsional)</span>
+                <label
+                  htmlFor={roleInputId}
+                  className="block text-xs font-semibold text-[var(--home-ink)]"
+                >
+                  Peran{" "}
+                  <span className="font-normal text-[var(--home-ink-muted)]">(opsional)</span>
                 </label>
                 <input
                   id={roleInputId}
@@ -464,19 +476,21 @@ function PlatformRatingModal({
                   placeholder="Mis. Mahasiswa, Kreator, Seller"
                   value={reviewerRole}
                   onChange={(e) => setReviewerRole(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-11 w-full rounded-[10px] border border-[var(--home-border-strong)] bg-[var(--home-surface)] px-3.5 text-sm text-[var(--home-ink)] placeholder:text-[var(--home-ink-muted)]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
             </div>
 
-            {/* Ulasan singkat */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor={commentInputId} className="block text-xs font-semibold text-foreground">
+                <label
+                  htmlFor={commentInputId}
+                  className="block text-xs font-semibold text-[var(--home-ink)]"
+                >
                   Pengalamanmu memakai Ebrystore{" "}
-                  <span className="font-normal text-muted-foreground">(opsional)</span>
+                  <span className="font-normal text-[var(--home-ink-muted)]">(opsional)</span>
                 </label>
-                <span className="text-[11px] tabular-nums text-muted-foreground">
+                <span className="text-[11px] tabular-nums text-[var(--home-ink-muted)]">
                   {comment.length}/500
                 </span>
               </div>
@@ -487,11 +501,10 @@ function PlatformRatingModal({
                 placeholder="Ceritakan singkat kesanmu soal kecepatan transaksi, escrow, Teras, atau TerasPPOB..."
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full resize-none rounded-[10px] border border-[var(--home-border-strong)] bg-[var(--home-surface)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--home-ink)] placeholder:text-[var(--home-ink-muted)]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
 
-            {/* Honeypot anti-bot tersembunyi */}
             <div className="sr-only" aria-hidden="true">
               <label htmlFor={`${ratingInputId}-hp`}>Website</label>
               <input
@@ -511,27 +524,26 @@ function PlatformRatingModal({
             ) : null}
 
             <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-              <button
-                type="button"
+              <HomeButton
+                variant="secondary"
+                size="md"
+                label="Batal"
                 onClick={() => dialogRef.current?.close()}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Batal
-              </button>
-              <button
+              />
+              <HomeButton
                 type="submit"
-                disabled={mutation.isPending}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <Star className="size-4 fill-current" aria-hidden="true" />
-                <span>
-                  {mutation.isPending
+                variant="primary"
+                size="md"
+                isLoading={mutation.isPending}
+                icon={<Star className="size-4 fill-current" aria-hidden="true" />}
+                label={
+                  mutation.isPending
                     ? "Menyimpan..."
                     : existingRating
                       ? "Simpan perubahan"
-                      : "Kirim rating"}
-                </span>
-              </button>
+                      : "Kirim rating"
+                }
+              />
             </div>
           </div>
         </form>
@@ -541,11 +553,10 @@ function PlatformRatingModal({
 }
 
 /**
- * Section Penilaian Publik Platform Ebrystore di halaman Home (`#rating-ebrystore`).
- * - Menampilkan rata-rata bintang semantik (`<meter class="ebry-rating">`), sebaran 5..1,
- *   lencana Pembeli Terverifikasi, dan kartu penilaian terbaru dari pengunjung & pembeli.
- * - Menyediakan tombol 1-klik "Beri Rating Ebrystore" berbasis modal `<dialog>` native
- *   dengan `<input type="range" class="ebry-rating">` yang terbuka untuk user publik.
+ * Section Penilaian Publik Platform Ebrystore di halaman Home (`#rating-ebrystore`):
+ * - Terbuka langsung di kanvas tanpa kotak raksasa pembungkus.
+ * - Menggunakan Astryx `<Card>`, `<SegmentedControl>`, `<Badge>`, dan `<Button>`
+ *   dengan rating semantik `<meter>` + `<input type="range">` di modal `<dialog>`.
  */
 export function PlatformRatingSection({
   initialData,
@@ -619,258 +630,212 @@ export function PlatformRatingSection({
     <section
       id="rating-ebrystore"
       aria-labelledby="rating-ebrystore-heading"
-      className="scroll-mt-20 rounded-[24px] border border-border bg-card p-5 shadow-[var(--elev-1)] sm:p-7 lg:p-9"
+      className="scroll-mt-20 space-y-6"
     >
-      {/* Baris header */}
-      <div className="flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 max-w-2xl">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2
               id="rating-ebrystore-heading"
-              className="font-display text-[clamp(1.4rem,1.1rem+1vw,2rem)] font-bold leading-tight tracking-[-0.03em] text-foreground [text-wrap:balance]"
+              className="hp-heading text-[clamp(1.6rem,1.2rem+1.4vw,2.25rem)]"
             >
               Rating pengguna untuk Ebrystore
             </h2>
             {summary.total > 0 ? (
-              <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-primary">
-                <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-                <span>{summary.average.toFixed(1)} / 5</span>
-              </span>
+              <Badge variant="teal" label={`${summary.average.toFixed(1)} / 5`} />
             ) : null}
           </div>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
-            Suara terbuka dari pengunjung dan pembeli. Bagikan penilaianmu secara langsung agar
-            orang lain tahu pengalaman nyata bertransaksi di Ebrystore.
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--home-ink-muted)] [text-wrap:pretty]">
+            Penilaian terbuka dari pengunjung dan pembeli. Bagikan pengalamanmu agar pengguna lain
+            mengetahui kualitas transaksi di Ebrystore.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={setupPending}
+        <div className="flex shrink-0 items-center">
+          <HomeButton
+            variant="primary"
+            size="md"
+            isDisabled={setupPending}
+            icon={<MessageSquarePlus className="size-4" aria-hidden="true" />}
+            label={myRating ? "Perbarui rating kamu" : "Beri rating Ebrystore"}
             onClick={() => setModalOpen(true)}
-            className="saas-btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <MessageSquarePlus className="size-4 shrink-0" aria-hidden="true" />
-            <span>{myRating ? "Perbarui rating kamu" : "Beri rating Ebrystore"}</span>
-          </button>
+          />
         </div>
       </div>
 
-      {/* Konten utama: Ringkasan skor (kiri) + Daftar rating publik (kanan) */}
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Panel skor agregat & distribusi bintang */}
-        <aside
-          aria-label="Ringkasan skor rating Ebrystore"
-          className="rounded-2xl border border-border/80 bg-surface/70 p-5 lg:col-span-4"
-        >
-          {summary.total > 0 ? (
-            <>
-              <div className="flex items-end justify-between gap-3">
-                <div>
-                  <p className="font-display text-4xl font-bold leading-none tracking-[-0.04em] tabular-nums text-foreground sm:text-[2.75rem]">
-                    {summary.average.toFixed(1)}
-                    <span className="ml-1 text-base font-medium text-muted-foreground">/ 5.0</span>
-                  </p>
-                  <p id={avgMeterLabelId} className="sr-only">
-                    Rata-rata rating Ebrystore {summary.average.toFixed(1)} dari 5 bintang
-                  </p>
-                  <div className="mt-2.5">
-                    <RatingMeter value={summary.average} labelId={avgMeterLabelId} size="lg" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <aside aria-label="Ringkasan skor rating Ebrystore" className="lg:col-span-4">
+          <Card variant="muted" padding={5}>
+            {summary.total > 0 ? (
+              <>
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="font-display text-4xl font-bold leading-none tracking-[-0.04em] tabular-nums text-[var(--home-ink)]">
+                      {summary.average.toFixed(1)}
+                      <span className="ml-1 text-base font-medium text-[var(--home-ink-muted)]">
+                        / 5.0
+                      </span>
+                    </p>
+                    <p id={avgMeterLabelId} className="sr-only">
+                      Rata-rata rating Ebrystore {summary.average.toFixed(1)} dari 5 bintang
+                    </p>
+                    <div className="mt-2.5">
+                      <RatingMeter value={summary.average} labelId={avgMeterLabelId} size="lg" />
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold tabular-nums text-[var(--home-ink)]">
+                      {summary.total} rating
+                    </p>
+                    {summary.verifiedCount > 0 ? (
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-[var(--home-ink-muted)]">
+                        <BadgeCheck
+                          className="size-3.5 text-[var(--home-accent-text)]"
+                          aria-hidden="true"
+                        />
+                        <span>{summary.verifiedCount} pembeli terverifikasi</span>
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 text-[11px] text-[var(--home-ink-muted)]">
+                        Penilaian publik
+                      </p>
+                    )}
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold tabular-nums text-foreground">
-                    {summary.total} rating
-                  </p>
-                  {summary.verifiedCount > 0 ? (
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground tabular-nums">
-                      <BadgeCheck className="size-3.5 text-foreground" aria-hidden="true" />
-                      <span>{summary.verifiedCount} pembeli terverifikasi</span>
-                    </p>
-                  ) : (
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">Penilaian publik</p>
-                  )}
-                </div>
-              </div>
 
-              {/* Sebaran 5 -> 1 bintang */}
-              <ul
-                role="list"
-                aria-label="Sebaran bintang penilaian Ebrystore"
-                className="mt-5 space-y-2 border-t border-border/75 pt-4"
-              >
-                {summary.distribution.map((bin) => (
-                  <li key={bin.star} className="flex items-center gap-2.5 text-xs">
-                    <span className="inline-flex w-9 shrink-0 items-center gap-1 font-semibold tabular-nums text-foreground">
-                      <span>{bin.star}</span>
-                      <Star
-                        className="size-3 fill-[#f59e0b] text-[#f59e0b]"
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-border/80"
-                    >
+                <ul
+                  role="list"
+                  aria-label="Sebaran bintang penilaian Ebrystore"
+                  className="mt-5 space-y-2 border-t border-[var(--home-border)] pt-4"
+                >
+                  {summary.distribution.map((bin) => (
+                    <li key={bin.star} className="flex items-center gap-2.5 text-xs">
+                      <span className="inline-flex w-9 shrink-0 items-center gap-1 font-semibold tabular-nums text-[var(--home-ink)]">
+                        <span>{bin.star}</span>
+                        <Star
+                          className="size-3 fill-amber-500 text-amber-500"
+                          aria-hidden="true"
+                        />
+                      </span>
                       <span
-                        className="block h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-                        style={{ width: `${bin.percent}%` }}
-                      />
-                    </span>
-                    <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">
-                      {bin.count}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <div className="space-y-3">
-              <span
-                aria-hidden="true"
-                className="grid size-11 place-items-center rounded-2xl border border-border/80 bg-card text-foreground"
-              >
-                <Star className="size-5 fill-[#f59e0b] text-[#f59e0b]" />
-              </span>
-              <div>
-                <p className="font-display text-base font-bold text-foreground">
-                  Belum ada rating publik
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Jadilah pengguna pertama yang menilai pengalaman memakai Ebrystore. Skor rata-rata
-                  akan dihitung otomatis dari penilaian nyata.
-                </p>
+                        aria-hidden="true"
+                        className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--home-border)]"
+                      >
+                        <span
+                          className="block h-full rounded-full bg-[var(--home-accent)] transition-[width] duration-300 motion-reduce:transition-none"
+                          style={{ width: `${bin.percent}%` }}
+                        />
+                      </span>
+                      <span className="w-8 shrink-0 text-right tabular-nums text-[var(--home-ink-muted)]">
+                        {bin.count}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <div className="space-y-3.5">
+                <Star className="size-6 fill-amber-500 text-amber-500" aria-hidden="true" />
+                <div>
+                  <p className="font-display text-base font-bold text-[var(--home-ink)]">
+                    Belum ada rating publik
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--home-ink-muted)]">
+                    Jadilah pengguna pertama yang menilai pengalaman memakai Ebrystore. Skor
+                    rata-rata dihitung otomatis dari penilaian nyata.
+                  </p>
+                </div>
+                <HomeButton
+                  variant="secondary"
+                  size="md"
+                  width="100%"
+                  isDisabled={setupPending}
+                  icon={<MessageSquarePlus className="size-4" aria-hidden="true" />}
+                  label="Tulis rating pertama"
+                  onClick={() => setModalOpen(true)}
+                />
               </div>
-              <button
-                type="button"
-                disabled={setupPending}
-                onClick={() => setModalOpen(true)}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-background disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <MessageSquarePlus className="size-3.5" aria-hidden="true" />
-                <span>Tulis rating pertama</span>
-              </button>
-            </div>
-          )}
+            )}
 
-          {/* Catatan transparansi */}
-          <p className="mt-4 border-t border-border/75 pt-3.5 text-[11px] leading-relaxed text-muted-foreground">
-            Akun yang pernah menyelesaikan pesanan di Ebrystore otomatis mendapat lencana{" "}
-            <strong className="font-semibold text-foreground">Terverifikasi</strong>.
-          </p>
+            <p className="mt-4 border-t border-[var(--home-border)] pt-3.5 text-[11px] leading-relaxed text-[var(--home-ink-muted)]">
+              Akun yang pernah menyelesaikan pesanan otomatis mendapat lencana{" "}
+              <strong className="font-semibold text-[var(--home-ink)]">Terverifikasi</strong>.
+            </p>
+          </Card>
         </aside>
 
-        {/* Daftar kartu penilaian */}
         <div className="min-w-0 lg:col-span-8">
           {items.length >= 3 ? (
-            <div
-              role="group"
-              aria-label="Filter penilaian Ebrystore"
-              className="mb-4 inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-surface p-1"
-            >
-              {(
-                [
-                  { key: "all", label: `Semua (${items.length})` },
-                  ...(summary.verifiedCount > 0
-                    ? [{ key: "verified" as const, label: `Pembeli terverifikasi (${summary.verifiedCount})` }]
-                    : []),
-                  {
-                    key: "five" as const,
-                    label: `5 Bintang (${summary.distribution[0]?.count ?? 0})`,
-                  },
-                ] as Array<{ key: FilterMode; label: string }>
-              ).map((tab) => {
-                const selected = filterMode === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setFilterMode(tab.key);
-                      setExpanded(false);
-                    }}
-                    className={cn(
-                      "min-h-10 rounded-lg px-3.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      selected
-                        ? "bg-card text-foreground shadow-[var(--elev-1)] ring-1 ring-border/75"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+            <div className="mb-4">
+              <SegmentedControl
+                label="Filter penilaian Ebrystore"
+                size="sm"
+                value={filterMode}
+                onChange={(val) => {
+                  setFilterMode(val as FilterMode);
+                  setExpanded(false);
+                }}
+              >
+                <SegmentedControlItem value="all" label={`Semua (${items.length})`} />
+                {summary.verifiedCount > 0 ? (
+                  <SegmentedControlItem
+                    value="verified"
+                    label={`Terverifikasi (${summary.verifiedCount})`}
+                  />
+                ) : null}
+                <SegmentedControlItem
+                  value="five"
+                  label={`5 Bintang (${summary.distribution[0]?.count ?? 0})`}
+                />
+              </SegmentedControl>
             </div>
           ) : null}
 
           {displayedItems.length > 0 ? (
             <>
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {displayedItems.map((item) => (
                   <PlatformRatingCard key={item.id} item={item} />
                 ))}
               </div>
 
               {filteredItems.length > 6 ? (
-                <div className="mt-4 flex justify-center">
-                  <button
-                    type="button"
+                <div className="mt-5 flex justify-center">
+                  <HomeButton
+                    variant="secondary"
+                    size="sm"
+                    label={
+                      expanded
+                        ? "Tampilkan lebih ringkas"
+                        : `Lihat semua ${filteredItems.length} penilaian`
+                    }
+                    endContent={
+                      expanded ? (
+                        <ChevronUp className="size-4" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="size-4" aria-hidden="true" />
+                      )
+                    }
                     onClick={() => setExpanded((prev) => !prev)}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border/85 bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {expanded ? (
-                      <>
-                        <span>Tampilkan lebih ringkas</span>
-                        <ChevronUp className="size-3.5" aria-hidden="true" />
-                      </>
-                    ) : (
-                      <>
-                        <span>Lihat semua {filteredItems.length} rating</span>
-                        <ChevronDown className="size-3.5" aria-hidden="true" />
-                      </>
-                    )}
-                  </button>
+                  />
                 </div>
               ) : null}
             </>
           ) : (
-            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-dashed border-border/90 bg-surface/40 p-5 sm:p-6">
-              <div>
-                <p className="font-display text-base font-bold text-foreground">
+            <Card variant="muted" padding={6}>
+              <div className="flex flex-col items-center justify-center py-4 text-center">
+                <p className="text-sm font-semibold text-[var(--home-ink)]">
                   {items.length > 0
-                    ? "Belum ada rating di filter ini"
-                    : "Bagaimana pengalamanmu di Ebrystore?"}
+                    ? "Belum ada rating yang cocok dengan filter ini."
+                    : "Suara pengguna akan tampil di sini."}
                 </p>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--home-ink-muted)]">
                   {items.length > 0
-                    ? "Pilih filter Semua untuk melihat seluruh penilaian publik."
-                    : "Beri bintang 1 sampai 5 dan pilih hal yang paling kamu rasakan. Penilaian terbuka untuk semua pengunjung dan langsung tampil di sini."}
+                    ? "Coba pilih filter Semua untuk melihat seluruh penilaian."
+                    : "Klik Beri rating Ebrystore untuk menulis penilaian singkatmu sekarang."}
                 </p>
               </div>
-              {items.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setFilterMode("all")}
-                  className="inline-flex min-h-10 items-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Tampilkan semua rating
-                </button>
-              ) : (
-                <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  <span className="rounded-full border border-border/80 bg-card px-3 py-1 font-medium text-foreground">
-                    1 sampai 5 bintang
-                  </span>
-                  <span className="rounded-full border border-border/80 bg-card px-3 py-1 font-medium text-foreground">
-                    Terbuka tanpa login
-                  </span>
-                  <span className="rounded-full border border-border/80 bg-card px-3 py-1 font-medium text-foreground">
-                    Langsung tampil di beranda
-                  </span>
-                </div>
-              )}
-            </div>
+            </Card>
           )}
         </div>
       </div>

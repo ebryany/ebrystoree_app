@@ -312,7 +312,7 @@ export function LiveOrderScrollToast() {
         }}
         className="ebry-order-toast pointer-events-auto"
       >
-        <div className="group relative flex items-center gap-3 rounded-2xl border border-border bg-card p-3 pr-2.5 text-card-foreground shadow-[var(--elev-3)]">
+        <div className="group relative flex items-center gap-3 rounded-xl border border-[var(--home-border-strong)] bg-[var(--home-surface)] p-3 pr-2.5 text-[var(--home-ink)] shadow-lg">
           {/* Thumbnail produk nyata atau lencana kategori ink-teal */}
           <div className="relative shrink-0">
             {showThumb ? (

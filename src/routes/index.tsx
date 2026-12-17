@@ -1,17 +1,25 @@
-import { Component, Suspense, useState, type ReactNode } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Component, Suspense, type ReactNode } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Briefcase, FileText, ListChecks, MessagesSquare, Wallet } from "lucide-react";
+import {
+  ArrowRight,
+  Briefcase,
+  FileText,
+  ListChecks,
+  MessagesSquare,
+  Wallet,
+} from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
 import { RouteError } from "@/components/route-fallback";
-import { HomeHero, type HomePillarKey } from "@/components/home/hero";
+import { HomeAstryxProvider, HomeButton } from "@/components/home/home-astryx";
+import { HomeHero } from "@/components/home/hero";
 import { PillarShowcase } from "@/components/home/pillar-showcase";
 import { EcosystemCapsules } from "@/components/home/ecosystem-capsules";
 import { SaasEtalaseHeader } from "@/components/home/saas-etalase-header";
 import { SellerJoinSection } from "@/components/home/home-hero";
 import { MobileAppDownloadSection } from "@/components/home/mobile-app-download";
-import { FaqSection, TrackingPreviewSection } from "@/components/home/sections";
+import { FaqSection } from "@/components/home/sections";
 import { LiveOrderScrollToast } from "@/components/home/live-order-scroll-toast";
 import {
   homePlatformRatingsQuery,
@@ -24,15 +32,13 @@ import {
 import { ServiceTile } from "@/components/home/service-tile";
 import { PlatformServiceCard, type PlatformServiceItem } from "@/components/home/catalog-cards";
 import { CardsSkeleton, SectionEmpty, SectionError } from "@/components/home/section-states";
-import { SeeAllLink } from "@/components/ebry/product-shelf";
 import { FeaturedSellers } from "@/components/home/featured-sellers";
 import { ProductTabs, type ProductTab } from "@/components/home/product-tabs";
 import { PromoDealsShelf } from "@/components/home/promo-deals-shelf";
 import { SectionHeader } from "@/components/home/section-header";
-import { ScrollRevealItem, ScrollRevealSection } from "@/components/home/scroll-choreography";
 import { ScrollProgressBar } from "@/components/home/motion-primitives";
-import { RecentlyViewedShelf } from "@/components/ebry/recently-viewed-shelf";
 import { priceDetails } from "@/lib/format";
+import { isRenderableImageUrl } from "@/lib/utils";
 import {
   getHomeEcosystemStats,
   listProductShelves,
@@ -152,11 +158,9 @@ export const Route = createFileRoute("/")({
   pendingMs: 200,
   pendingComponent: () => (
     <PageShell>
-      <div className="bg-surface">
-        <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
-          <div className="pt-8">
-            <CardsSkeleton count={6} />
-          </div>
+      <div className="bg-background">
+        <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <CardsSkeleton count={6} />
         </div>
       </div>
     </PageShell>
@@ -173,7 +177,6 @@ function Beranda() {
     initialShelves,
     initialPlatformRatings = null,
   } = Route.useLoaderData();
-  const [activePillar, setActivePillar] = useState<HomePillarKey>("teras");
   const showProducts = settings.storefront_show_products !== false;
   const showServices = settings.storefront_show_services !== false;
 
@@ -189,7 +192,25 @@ function Beranda() {
     ...shelvesQuery,
     initialData: initialShelves ?? undefined,
   });
-  const sampleProduct = shelvesPreview?.latest?.[0] ?? null;
+  const previewProducts = (() => {
+    const pool = [...(shelvesPreview?.latest ?? []), ...(shelvesPreview?.bestSellers ?? [])];
+    const seen = new Set<string>();
+    const withThumb: typeof pool = [];
+    const fallback: typeof pool = [];
+    for (const item of pool) {
+      const key = item.name.trim().toLowerCase() || item.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (isRenderableImageUrl(item.thumbnail_url)) {
+        withThumb.push(item);
+      } else {
+        fallback.push(item);
+      }
+      if (withThumb.length >= 6) break;
+    }
+    return [...withThumb, ...fallback].slice(0, 6);
+  })();
+  const sampleProduct = previewProducts[0] ?? shelvesPreview?.latest?.[0] ?? null;
 
   // Bukti toko untuk hero & CTA seller: diambil dari katalog jasa yang sudah dimuat homepage.
   const sellerServices = useSuspenseQuery(sellerServicesQuery);
@@ -205,99 +226,108 @@ function Beranda() {
   ).slice(0, 6);
 
   return (
-    <PageShell>
-      {/* Indikator progres gulir 1:1 berbasis CSS Scroll-Driven Animations */}
-      <ScrollProgressBar />
-      {/* Hero Modern SaaS 2 kolom: tipografi dua warna, bukti katalog, dan panggung 3 pilar */}
-      <HomeHero
-        isAuthenticated={Boolean(user)}
-        stats={ecosystemStats ?? null}
-        stores={proofStores.map((s) => ({
-          name: s.name,
-          slug: s.slug,
-          logoUrl: s.logo_url ?? null,
-        }))}
-        sampleProduct={sampleProduct}
-        activePillar={activePillar}
-        onSelectPillar={setActivePillar}
-        platformRating={
-          platformRatings?.summary.total
-            ? {
+    <PageShell tone="precision">
+      <HomeAstryxProvider>
+        {/* Indikator progres gulir 1:1 berbasis CSS Scroll-Driven Animations */}
+        <ScrollProgressBar />
+
+        {/* Hero: judul tengah, jendela aplikasi berisi produk asli, strip QRIS */}
+        <HomeHero
+          isAuthenticated={Boolean(user)}
+          stats={ecosystemStats ?? null}
+          sampleProduct={sampleProduct}
+          previewProducts={previewProducts}
+          platformRating={
+            platformRatings?.summary.total
+              ? {
                 average: platformRatings.summary.average,
                 total: platformRatings.summary.total,
               }
-            : null
-        }
-      />
+              : null
+          }
+        />
 
-      {/* Etalase langsung & TerasPPOB tepat setelah hero agar pengunjung langsung bisa belanja */}
-      <div
-        id="etalase-langsung"
-        className="scroll-mt-16 w-full border-b border-border bg-background px-4 py-12 sm:px-6 sm:py-16 lg:px-8"
-      >
-        <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
-          <SaasEtalaseHeader />
-          <RecentlyViewedShelf />
-          {showProducts ? (
-            <SectionSuspense
-              fallback={<CardsSkeleton count={6} />}
-              queryKey={shelvesQuery.queryKey}
-            >
-              <ProductShelves />
-            </SectionSuspense>
-          ) : null}
-        </div>
-      </div>
+        {/* Fitur asimetris: Teras, Marketplace & Escrow, Chat Toko */}
+        <PillarShowcase sampleProduct={sampleProduct} isAuthenticated={Boolean(user)} />
 
-      {/* Jasa di pita sendiri: alur jasa (brief, pengerjaan, serah terima)
-          berbeda dari produk instan, jadi dipisah secara visual. */}
-      {showServices ? (
-        <div className="w-full border-b border-border bg-card px-4 py-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_680px] sm:px-6 sm:py-16 lg:px-8">
-          <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
-            <section aria-labelledby="jasa-heading">
-              <SectionHeader
-                id="jasa-heading"
-                title="Jasa seller"
-                desc="Dikerjakan seller sesuai kesepakatan. Uangnya ditahan sampai hasilnya kamu terima."
-                action={<SeeAllLink to="/layanan" />}
-              />
+        {/* Pita angka katalog nyata */}
+        <EcosystemCapsules stats={ecosystemStats ?? null} />
+
+        {/* Etalase produk digital + TerasPPOB */}
+        <div id="etalase-langsung" className="hp-band scroll-mt-16">
+          <div className="hp-frame space-y-16 py-20 sm:py-24">
+            <SaasEtalaseHeader />
+            {showProducts ? (
               <SectionSuspense
-                fallback={<CardsSkeleton count={3} />}
-                queryKey={sellerServicesQuery.queryKey}
+                fallback={<CardsSkeleton count={6} />}
+                queryKey={shelvesQuery.queryKey}
               >
-                <SellerServicesSection />
+                <ProductShelves />
               </SectionSuspense>
-            </section>
-            {/* Layanan platform disembunyikan saat belum ada paket aktif. */}
-            <PlatformServicesSection />
+            ) : null}
           </div>
         </div>
-      ) : null}
 
-      {/* Pratinjau interaktif 3 pilar & ringkasan data katalog aktif */}
-      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_840px]">
-        <PillarShowcase
-          activePillar={activePillar}
-          onSelectPillar={setActivePillar}
-          sampleProduct={sampleProduct}
-          isAuthenticated={Boolean(user)}
-        />
-        <EcosystemCapsules stats={ecosystemStats ?? null} />
-      </div>
+        {/* Jasa seller & layanan tim */}
+        {showServices ? (
+          <div className="hp-band [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_640px]">
+            <div className="hp-frame space-y-16 py-20 sm:py-24">
+              <section aria-labelledby="jasa-heading">
+                <SectionHeader
+                  id="jasa-heading"
+                  title="Jasa seller"
+                  desc="Dikerjakan seller sesuai kesepakatan. Dana ditahan di escrow sampai hasilnya kamu terima."
+                  action={
+                    <HomeButton
+                      variant="ghost"
+                      size="sm"
+                      href="/layanan"
+                      label="Lihat semua jasa"
+                      endContent={<ArrowRight className="size-3.5" aria-hidden="true" />}
+                    />
+                  }
+                />
+                <SectionSuspense
+                  fallback={<CardsSkeleton count={3} />}
+                  queryKey={sellerServicesQuery.queryKey}
+                >
+                  <SellerServicesSection />
+                </SectionSuspense>
+              </section>
+              {/* Layanan platform disembunyikan saat belum ada paket aktif. */}
+              <PlatformServicesSection />
+            </div>
+          </div>
+        ) : null}
 
-      {/* Toko pilihan, penilaian publik, bukti testimoni, alur pesanan, FAQ, APK, dan ajakan seller */}
-      <div className="w-full bg-background px-4 pb-14 pt-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1400px] sm:px-6 sm:pb-18 sm:pt-16 lg:px-8">
-        <div className="mx-auto w-full max-w-7xl space-y-12 sm:space-y-16 2xl:max-w-[88rem]">
-          <FeaturedSellers />
-          <PlatformRatingSection initialData={initialPlatformRatings} />
-          <TestimonialProofSection />
-          {settings.feature_home_tracking_preview !== false ? <TrackingPreviewSection /> : null}
-          {settings.feature_home_faq !== false ? <FaqSection /> : null}
-          <MobileAppDownloadSection />
-          <SellerJoinSection stores={proofStores} />
+        {/* Bukti sosial: toko pilihan, rating publik, bukti testimoni */}
+        <div className="hp-band [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1100px]">
+          <div className="hp-frame space-y-20 py-20 sm:space-y-24 sm:py-24">
+            <FeaturedSellers />
+            <PlatformRatingSection initialData={initialPlatformRatings} />
+            <TestimonialProofSection />
+          </div>
         </div>
-      </div>
-      <LiveOrderScrollToast />
+
+        {settings.feature_home_faq !== false ? (
+          <div className="hp-band">
+            <div className="hp-frame py-20 sm:py-24">
+              <FaqSection />
+            </div>
+          </div>
+        ) : null}
+
+        <div className="hp-band">
+          <div className="hp-frame py-20 sm:py-24">
+            <MobileAppDownloadSection />
+          </div>
+        </div>
+
+        {/* Penutup: ajakan menjadi seller */}
+        <SellerJoinSection stores={proofStores} />
+
+        <LiveOrderScrollToast />
+      </HomeAstryxProvider>
     </PageShell>
   );
 }
@@ -358,8 +388,6 @@ function ProductShelves() {
         priceDetails(b.price, b.discount_price).discountPercent -
         priceDetails(a.price, a.discount_price).discountPercent,
     );
-  // Satu section bertab menggantikan rak bertumpuk. Tab kategori hanya untuk
-  // kategori yang cukup isi; sisanya tetap muncul di tab "Terbaru".
   const tabs: ProductTab[] = [
     { key: "latest", label: "Terbaru", items: latestItems },
     ...(data.bestSellers.length
@@ -370,7 +398,7 @@ function ProductShelves() {
       .map((s) => ({ key: `c-${s.slug}`, label: s.name, items: s.items, kategori: s.slug })),
   ];
   return (
-    <div className="space-y-8 sm:space-y-10">
+    <div className="space-y-10 sm:space-y-12">
       <PromoDealsShelf discounted={discountedItems} bestSellers={data.bestSellers} />
       <ProductTabs tabs={tabs} />
     </div>
@@ -382,8 +410,9 @@ const MIN_CATEGORY_TAB = 2;
 function SellerServicesSection() {
   const websiteSettings = useWebsiteSettings();
   const query = useSuspenseQuery(sellerServicesQuery);
-  if (query.data.error)
+  if (query.data.error) {
     return <SectionError message={query.data.error} onRetry={() => query.refetch()} />;
+  }
   if (!query.data.items.length) {
     return (
       <SectionEmpty
@@ -398,28 +427,22 @@ function SellerServicesSection() {
     websiteSettings.storefront_default_sort,
   );
   return (
-    <ScrollRevealSection>
-      <ul
-        role="list"
-        className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      >
-        {serviceItems.map((item, idx) => (
-          <li key={item.id} className="min-w-0">
-            <ScrollRevealItem index={idx} stepDelay={0.06} yOffset={24} className="h-full">
-              <ServiceTile item={item} />
-            </ScrollRevealItem>
-          </li>
-        ))}
-      </ul>
-    </ScrollRevealSection>
+    <ul
+      role="list"
+      className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+    >
+      {serviceItems.map((item) => (
+        <li key={item.id} className="min-w-0">
+          <ServiceTile item={item} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
 /**
  * Layanan platform (pendampingan akademik).
- *
- * Section ini hanya tampil bila ada paket aktif. Saat katalognya kosong, tidak
- * ada yang dirender sama sekali, bukan menampilkan keadaan kosong ke pengunjung.
+ * Section ini hanya tampil bila ada paket aktif.
  */
 function PlatformServicesSection() {
   const query = useSuspenseQuery(servicesQuery);
@@ -427,7 +450,7 @@ function PlatformServicesSection() {
   const [first, ...rest] = query.data.items as PlatformServiceItem[];
   return (
     <section aria-labelledby="layanan-heading">
-      <p className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-[var(--home-accent-text)]">
         <Briefcase className="size-4" aria-hidden="true" /> Layanan dari platform
       </p>
       <SectionHeader
@@ -435,7 +458,7 @@ function PlatformServicesSection() {
         title="Jasa dikerjakan tim Ebrystore"
         desc="Website, desain, IT, konten, sampai tugas akademik. Pilih paket, kirim brief, pantau progres."
       />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0 sm:col-span-2">
           <PlatformServiceCard item={first} featured />
         </div>
@@ -467,35 +490,31 @@ function OrderFlowPanel() {
   return (
     <aside
       aria-labelledby="alur-jasa-heading"
-      className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 sm:col-span-2 lg:col-span-1"
+      className="flex min-w-0 flex-col rounded-xl border border-[var(--home-border)] p-5 sm:col-span-2 lg:col-span-1"
     >
-      <h3 id="alur-jasa-heading" className="text-sm font-semibold">
+      <h3 id="alur-jasa-heading" className="font-display text-sm font-bold text-[var(--home-ink)]">
         Cara pesan jasa
       </h3>
-      <ol className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+      <ol className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-1">
         {ORDER_FLOW.map((step, i) => (
           <li key={step.title} className="flex min-w-0 gap-3">
-            <span className="relative grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface text-primary">
-              <step.icon className="size-4" aria-hidden="true" />
-              <span className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                {i + 1}
-              </span>
+            <span className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--home-accent-text)]">
+              0{i + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-medium">{step.title}</span>
-              <span className="block text-xs leading-relaxed text-muted-foreground">
+              <span className="block text-sm font-semibold text-[var(--home-ink)]">
+                {step.title}
+              </span>
+              <span className="block text-xs leading-relaxed text-[var(--home-ink-muted)]">
                 {step.desc}
               </span>
             </span>
           </li>
         ))}
       </ol>
-      <Link
-        to="/layanan"
-        className="mt-4 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-sm font-semibold hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:mt-auto"
-      >
-        Lihat semua jasa
-      </Link>
+      <div className="mt-5 lg:mt-auto lg:pt-5">
+        <HomeButton variant="secondary" size="md" width="100%" href="/layanan" label="Lihat semua jasa" />
+      </div>
     </aside>
   );
 }

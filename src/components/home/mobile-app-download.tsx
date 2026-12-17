@@ -1,47 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  BellRing,
-  Check,
-  Copy,
-  Download,
-  HardDrive,
-  Lock,
-  ReceiptText,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+import { Card } from "@astryxdesign/core/Card";
+import { Check, Copy, Download, ShieldCheck, Smartphone } from "lucide-react";
 
-import {
-  ScrollHairline,
-  ScrollLineMask,
-  ScrollRevealItem,
-  ScrollRevealSection,
-} from "@/components/home/scroll-choreography";
+import { HomeButton } from "@/components/home/home-astryx";
 import { ANDROID_APP_RELEASE } from "@/lib/mobile-app-release";
 import { cn } from "@/lib/utils";
-
-const APP_HIGHLIGHTS = [
-  {
-    icon: HardDrive,
-    title: "Ukuran kecil",
-    body: `APK untuk HP 64-bit berukuran ${ANDROID_APP_RELEASE.arm64.sizeLabel}.`,
-  },
-  {
-    icon: BellRing,
-    title: "Notifikasi pesanan dan chat",
-    body: "Kabar pesanan, pesan dari toko, dan top-up masuk ke HP, lengkap dengan suara.",
-  },
-  {
-    icon: ReceiptText,
-    title: "Bayar dan struk",
-    body: "Cara bayarnya sama dengan di website. Struk tersimpan di riwayat pesanan.",
-  },
-  {
-    icon: Lock,
-    title: "Izin aplikasi sedikit",
-    body: "Tidak meminta izin overlay, mikrofon, atau akses penyimpanan lama. Semua koneksi lewat HTTPS.",
-  },
-] as const;
 
 let lastCopyAnnouncement = "";
 
@@ -65,10 +28,9 @@ function legacyCopyText(text: string): boolean {
 }
 
 /**
- * Bagian unduh aplikasi resmi Android di beranda Ebrystore.
- * Mengikuti ritme arsitektural terbuka `SellerJoinSection` serta panduan Modern Web Guidance
- * (`copy-button` & `card`): `<article>` semantik tanpa nested controls, tombol salin SHA-256
- * yang tidak pernah di-disable saat feedback, serta live region `role="status"` terpisah di luar button.
+ * Bagian unduh aplikasi resmi Android di beranda Ebrystore (ringkas & tanpa nested bezel).
+ * Mengikuti Modern Web Guidance (`copy-button`): tombol salin SHA-256 tidak di-disable saat
+ * feedback dan memakai live region `role="status"` terpisah di luar button.
  */
 export function MobileAppDownloadSection() {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -129,236 +91,160 @@ export function MobileAppDownloadSection() {
     <section
       id="download-app"
       aria-labelledby="download-app-heading"
-      className="scroll-mt-20 relative overflow-hidden border-t border-border pt-14 sm:pt-20"
+      className="scroll-mt-20"
     >
-      <ScrollRevealSection className="pb-14">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-start lg:gap-12">
-          {/* Kolom Kiri: Headline + Aksi Unduh Utama */}
-          <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
-              <Smartphone className="size-4" aria-hidden="true" />
-              <span>Aplikasi Android {ANDROID_APP_RELEASE.appName}</span>
-            </p>
+      <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
+        {/* Kolom Kiri: Headline + Aksi Unduh Astryx */}
+        <div className="min-w-0 lg:col-span-6">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--home-accent-text)]">
+            <Smartphone className="size-4" aria-hidden="true" />
+            <span>Aplikasi Android {ANDROID_APP_RELEASE.appName}</span>
+          </p>
 
-            <ScrollLineMask>
-              <h2
-                id="download-app-heading"
-                className="mt-2.5 max-w-[21ch] font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.4rem]"
-              >
-                Teras, katalog, dan chat toko di HP Android
-              </h2>
-            </ScrollLineMask>
+          <h2
+            id="download-app-heading"
+            className="hp-heading mt-2.5 max-w-[20ch] text-[clamp(1.6rem,1.2rem+1.4vw,2.25rem)]"
+          >
+            Teras, katalog, dan chat toko di HP Android
+          </h2>
 
-            <ScrollRevealItem index={0} yOffset={18}>
-              <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                Masuk dengan akun Google atau OTP, terima notifikasi pesanan dan chat, lalu bayar
-                dengan QRIS atau Saldo Ebrystore. Akunnya sama dengan yang kamu pakai di website.
-              </p>
-            </ScrollRevealItem>
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-[var(--home-ink-muted)] sm:text-[15px]">
+            Masuk dengan akun Google atau OTP, terima notifikasi pesanan dan chat, lalu bayar dengan
+            QRIS atau Saldo Ebrystore memakai akun yang sama dengan website.
+          </p>
 
-            <ScrollRevealItem index={1} yOffset={18} className="mt-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <a
-                  href={ANDROID_APP_RELEASE.arm64.href}
-                  download={ANDROID_APP_RELEASE.arm64.fileName}
-                  className="saas-btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <Download className="size-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Unduh APK v{ANDROID_APP_RELEASE.version} ({ANDROID_APP_RELEASE.arm64.sizeLabel})
-                  </span>
-                </a>
+          <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <HomeButton
+              variant="primary"
+              size="md"
+              href={ANDROID_APP_RELEASE.arm64.href}
+              download={ANDROID_APP_RELEASE.arm64.fileName}
+              icon={<Download className="size-4" aria-hidden="true" />}
+              label={`Unduh APK v${ANDROID_APP_RELEASE.version} (${ANDROID_APP_RELEASE.arm64.sizeLabel})`}
+            />
 
-                <a
-                  href={ANDROID_APP_RELEASE.armeabiV7a.href}
-                  download={ANDROID_APP_RELEASE.armeabiV7a.fileName}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span>Versi 32-bit</span>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    ({ANDROID_APP_RELEASE.armeabiV7a.sizeLabel})
-                  </span>
-                </a>
-              </div>
-
-              <dl className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-                <div className="inline-flex items-center gap-1.5">
-                  <dt className="sr-only">Versi</dt>
-                  <dd className="font-mono font-semibold text-foreground">
-                    v{ANDROID_APP_RELEASE.version}
-                  </dd>
-                </div>
-                <span aria-hidden="true">·</span>
-                <div className="inline-flex items-center gap-1.5">
-                  <dt className="sr-only">Kebutuhan sistem</dt>
-                  <dd>{ANDROID_APP_RELEASE.minAndroid}</dd>
-                </div>
-                <span aria-hidden="true">·</span>
-                <div className="inline-flex items-center gap-1.5">
-                  <dt className="sr-only">Arsitektur</dt>
-                  <dd>{ANDROID_APP_RELEASE.arm64.abi} (rekomendasi)</dd>
-                </div>
-                <span aria-hidden="true">·</span>
-                <div className="inline-flex items-center gap-1.5">
-                  <dt className="sr-only">Keamanan koneksi</dt>
-                  <dd>APK bertanda tangan resmi</dd>
-                </div>
-              </dl>
-            </ScrollRevealItem>
+            <HomeButton
+              variant="secondary"
+              size="md"
+              href={ANDROID_APP_RELEASE.armeabiV7a.href}
+              download={ANDROID_APP_RELEASE.armeabiV7a.fileName}
+              label={`Versi 32-bit (${ANDROID_APP_RELEASE.armeabiV7a.sizeLabel})`}
+            />
           </div>
 
-          {/* Kolom Kanan: Recessed Bezel Verifikasi Integritas & Panduan Instalasi (`<article>` semantik) */}
-          <ScrollRevealItem index={2} yOffset={20} className="min-w-0">
-            <div className="saas-bezel-stage rounded-[24px] p-2.5">
-              <article
-                aria-labelledby="apk-verify-heading"
-                className="saas-stage-card rounded-2xl p-5 sm:p-6"
-              >
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
+          <dl className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--home-ink-muted)]">
+            <div>
+              <dt className="sr-only">Versi</dt>
+              <dd className="font-mono font-semibold text-[var(--home-ink)]">
+                v{ANDROID_APP_RELEASE.version}
+              </dd>
+            </div>
+            <span aria-hidden="true">·</span>
+            <div>
+              <dt className="sr-only">Kebutuhan sistem</dt>
+              <dd>{ANDROID_APP_RELEASE.minAndroid}</dd>
+            </div>
+            <span aria-hidden="true">·</span>
+            <div>
+              <dt className="sr-only">Arsitektur</dt>
+              <dd>{ANDROID_APP_RELEASE.arm64.abi}</dd>
+            </div>
+            <span aria-hidden="true">·</span>
+            <div>
+              <dt className="sr-only">Keamanan</dt>
+              <dd>APK bertanda tangan resmi</dd>
+            </div>
+          </dl>
+        </div>
+
+        {/* Kolom Kanan: Satu Astryx Card datar untuk cek keaslian SHA-256 & langkah pasang */}
+        <div className="min-w-0 lg:col-span-6">
+          <Card variant="muted" padding={5}>
+            <article aria-labelledby="apk-verify-heading" className="space-y-4">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--home-border)] pb-3.5">
                 <div className="flex items-center gap-2">
-                  <span
+                  <ShieldCheck
+                    className="size-4 text-[var(--home-accent-text)]"
                     aria-hidden="true"
-                    className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-selected text-primary"
-                  >
-                    <ShieldCheck className="size-4" />
-                  </span>
-                  <h3 id="apk-verify-heading" className="text-sm font-bold text-foreground">
+                  />
+                  <h3 id="apk-verify-heading" className="text-sm font-bold text-[var(--home-ink)]">
                     Cek keaslian APK
                   </h3>
                 </div>
-                <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+                <span className="font-mono text-[11px] font-medium text-[var(--home-ink-muted)]">
                   {ANDROID_APP_RELEASE.packageId}
                 </span>
               </header>
 
-              <div className="mt-4 space-y-4">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-foreground">
-                      SHA-256 file APK (arm64)
-                    </span>
-                    <span className="relative inline-flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleCopySha}
-                        data-copied={copyState === "copied" ? "" : undefined}
-                        data-failed={copyState === "failed" ? "" : undefined}
-                        className={cn(
-                          "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                          copyState === "copied" && "border-primary/50 text-primary",
-                        )}
-                      >
-                        {copyState === "copied" ? (
-                          <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <Copy className="size-3.5 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>
-                          Salin<span className="sr-only"> checksum SHA-256 file APK</span>
-                        </span>
-                      </button>
-                      <span
-                        role="status"
-                        aria-live="polite"
-                        className={cn(
-                          "pointer-events-none rounded-md bg-foreground px-2 py-0.5 text-[11px] font-medium text-background transition-opacity duration-150 motion-reduce:transition-none",
-                          announcement ? "opacity-100" : "sr-only opacity-0",
-                        )}
-                      >
-                        {announcement}
-                      </span>
-                    </span>
-                  </div>
-                  <code
-                    ref={shaCodeRef}
-                    id="apk-sha256-value"
-                    className="mt-1.5 block overflow-x-auto rounded-lg border border-border bg-surface px-3 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground select-all"
-                  >
-                    {ANDROID_APP_RELEASE.arm64.sha256}
-                  </code>
-                </div>
-
-                <ol className="space-y-2 text-xs leading-relaxed text-muted-foreground">
-                  <li className="flex gap-2.5">
-                    <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-surface-selected font-mono text-[10px] font-bold text-primary">
-                      1
-                    </span>
-                    <span>
-                      Unduh APK dari halaman ini, lalu buka berkas{" "}
-                      <span className="font-medium text-foreground">
-                        {ANDROID_APP_RELEASE.arm64.fileName}
-                      </span>
-                      .
-                    </span>
-                  </li>
-                  <li className="flex gap-2.5">
-                    <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-surface-selected font-mono text-[10px] font-bold text-primary">
-                      2
-                    </span>
-                    <span>
-                      Jika Android meminta izin pemasangan dari browser, aktifkan{" "}
-                      <span className="font-medium text-foreground">
-                        Izinkan dari sumber ini
-                      </span>
-                      .
-                    </span>
-                  </li>
-                  <li className="flex gap-2.5">
-                    <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-surface-selected font-mono text-[10px] font-bold text-primary">
-                      3
-                    </span>
-                    <span>
-                      Jika Google Play Protect menawarkan pemindaian rilis baru di luar Play Store,
-                      pilih <span className="font-medium text-foreground">Pindai aplikasi</span>{" "}
-                      untuk verifikasi aman. Pengguna beta v0.1.x perlu mencopot versi lama sekali
-                      sebelum memasang v{ANDROID_APP_RELEASE.version}.
-                    </span>
-                  </li>
-                </ol>
-              </div>
-            </article>
-            </div>
-          </ScrollRevealItem>
-        </div>
-
-        <ScrollHairline delay={0.12} className="mt-10" />
-
-        {/* 4 keunggulan aplikasi dalam grid terbuka tanpa kartu bertumpuk */}
-        <ol className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-          {APP_HIGHLIGHTS.map((item, i) => (
-            <li
-              key={item.title}
-              className={`py-6 sm:px-6 sm:py-8 ${i === 0 ? "sm:pl-0" : ""} ${
-                i >= 2 ? "sm:border-t sm:border-border lg:border-t-0" : ""
-              } ${i % 2 === 1 ? "sm:border-l sm:border-border" : ""} ${
-                i === APP_HIGHLIGHTS.length - 1 ? "lg:pr-0" : ""
-              }`}
-            >
-              <ScrollRevealItem index={i + 1} stepDelay={0.075} yOffset={24}>
+              <div>
                 <div className="flex items-center justify-between gap-2">
-                  <item.icon
-                    className="size-4 text-primary"
-                    aria-hidden="true"
-                    strokeWidth={1.75}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"
-                  >
-                    {String(i + 1).padStart(2, "0")}
+                  <span className="text-xs font-semibold text-[var(--home-ink)]">
+                    SHA-256 file APK (arm64)
+                  </span>
+                  <span className="relative inline-flex items-center gap-2">
+                    <HomeButton
+                      variant="secondary"
+                      size="sm"
+                      label="Salin checksum SHA-256 file APK"
+                      icon={
+                        copyState === "copied" ? (
+                          <Check className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Copy className="size-3.5" aria-hidden="true" />
+                        )
+                      }
+                      onClick={handleCopySha}
+                    >
+                      Salin
+                    </HomeButton>
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className={cn(
+                        "pointer-events-none rounded-md bg-[var(--home-ink)] px-2 py-0.5 text-[11px] font-medium text-[var(--home-bg)] transition-opacity duration-150 motion-reduce:transition-none",
+                        announcement ? "opacity-100" : "sr-only opacity-0",
+                      )}
+                    >
+                      {announcement}
+                    </span>
                   </span>
                 </div>
-                <p className="mt-4 font-display text-sm font-bold text-foreground sm:text-base">
-                  {item.title}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                  {item.body}
-                </p>
-              </ScrollRevealItem>
-            </li>
-          ))}
-        </ol>
-      </ScrollRevealSection>
+                <code
+                  ref={shaCodeRef}
+                  id="apk-sha256-value"
+                  className="mt-2 block overflow-x-auto rounded-lg border border-[var(--home-border)] bg-[var(--home-surface)] px-3 py-2 font-mono text-[11px] leading-relaxed text-[var(--home-ink-muted)] select-all"
+                >
+                  {ANDROID_APP_RELEASE.arm64.sha256}
+                </code>
+              </div>
+
+              <ol className="space-y-2 text-xs leading-relaxed text-[var(--home-ink-muted)]">
+                <li>
+                  <strong className="font-semibold text-[var(--home-ink)]">1.</strong> Unduh APK
+                  lalu buka berkas{" "}
+                  <span className="font-medium text-[var(--home-ink)]">
+                    {ANDROID_APP_RELEASE.arm64.fileName}
+                  </span>
+                  .
+                </li>
+                <li>
+                  <strong className="font-semibold text-[var(--home-ink)]">2.</strong> Bila Android
+                  meminta izin browser, aktifkan{" "}
+                  <span className="font-medium text-[var(--home-ink)]">
+                    Izinkan dari sumber ini
+                  </span>
+                  .
+                </li>
+                <li>
+                  <strong className="font-semibold text-[var(--home-ink)]">3.</strong> Pilih{" "}
+                  <span className="font-medium text-[var(--home-ink)]">Pindai aplikasi</span> jika
+                  Play Protect menawarkan pemindaian rilis di luar Play Store.
+                </li>
+              </ol>
+            </article>
+          </Card>
+        </div>
+      </div>
     </section>
   );
 }

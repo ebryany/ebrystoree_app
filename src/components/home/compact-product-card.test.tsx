@@ -56,6 +56,6 @@ describe("Homepage compact product rail", () => {
   it("keeps horizontal scrolling on the product tabs list without nesting overflow on grid", () => {
     const tabsSource = readFileSync("src/components/home/product-tabs.tsx", "utf8");
     expect(tabsSource).toMatch(/role="tablist"[\s\S]*overflow-x-auto/);
-    expect(tabsSource).toContain("<ProductTile item={item}");
+    expect(tabsSource).toContain("<HomeProductCard item={item}");
   });
 });

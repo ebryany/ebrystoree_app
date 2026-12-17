@@ -29,6 +29,7 @@ import {
   ScrollRevealItem,
   ScrollRevealSection,
 } from "@/components/home/scroll-choreography";
+import { HomeButton } from "@/components/home/home-astryx";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -530,73 +531,59 @@ export function FaqSection() {
   }
 
   return (
-    <section aria-labelledby="faq-heading" className="border-t border-border pt-14 sm:pt-20">
-      <ScrollRevealSection>
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.45fr)] lg:items-start lg:gap-16">
-          <div className="min-w-0 lg:sticky lg:top-24">
-            <ScrollLineMask>
-              <h2
-                id="faq-heading"
-                className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl"
-              >
-                Pertanyaan yang sering muncul
-              </h2>
-            </ScrollLineMask>
-            <ScrollRevealItem index={0} yOffset={20}>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                Ringkasan aturan pembayaran QRIS dan Saldo, unduhan produk digital, escrow jasa, dan
-                kebijakan refund.
-              </p>
+    <section aria-labelledby="faq-heading">
+      <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-14">
+        <div className="min-w-0 lg:sticky lg:top-24 lg:col-span-4">
+          <h2
+            id="faq-heading"
+            className="hp-heading text-[clamp(1.6rem,1.2rem+1.4vw,2.25rem)]"
+          >
+            Pertanyaan yang sering muncul
+          </h2>
+          <p className="mt-2.5 text-sm leading-relaxed text-[var(--home-ink-muted)]">
+            Ringkasan aturan pembayaran QRIS dan Saldo, unduhan produk digital, escrow jasa, dan
+            kebijakan refund.
+          </p>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={toggleAll}
-                  aria-expanded={allExpanded}
-                  className="inline-flex min-h-11 items-center rounded-control border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {allExpanded ? "Tutup semua" : "Buka semua"}
-                </button>
-                <Link
-                  to="/bantuan"
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Buka pusat bantuan
-                </Link>
-              </div>
-            </ScrollRevealItem>
-          </div>
-
-          {/* Non-exclusive native <details> accordion terbuka langsung di atas kanvas */}
-          <div>
-            <ScrollHairline delay={0.08} />
-            <div className="divide-y divide-border border-b border-border">
-              {faqs.map((faq, idx) => (
-                <ScrollRevealItem key={faq.q} index={idx + 1} stepDelay={0.055} yOffset={18}>
-                  <details
-                    ref={(el) => {
-                      detailsRefs.current[idx] = el;
-                    }}
-                    onToggle={syncExpandedState}
-                    className="ebry-faq-details group"
-                  >
-                    <summary className="flex min-h-13 cursor-pointer items-center gap-3 py-4 text-left text-sm font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:text-[15px]">
-                      <ChevronRight
-                        className="ebry-faq-chevron size-4 shrink-0 text-primary"
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 flex-1 leading-snug">{faq.q}</span>
-                    </summary>
-                    <div className="pb-4 pl-7 text-sm leading-relaxed text-muted-foreground">
-                      {faq.a}
-                    </div>
-                  </details>
-                </ScrollRevealItem>
-              ))}
-            </div>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <HomeButton
+              variant="secondary"
+              size="sm"
+              aria-expanded={allExpanded}
+              label={allExpanded ? "Tutup semua" : "Buka semua"}
+              onClick={toggleAll}
+            />
+            <HomeButton variant="ghost" size="sm" href="/bantuan" label="Buka pusat bantuan" />
           </div>
         </div>
-      </ScrollRevealSection>
+
+        {/* Non-exclusive native <details> accordion terbuka langsung di atas kanvas */}
+        <div className="min-w-0 lg:col-span-8">
+          <div className="divide-y divide-[var(--home-border)] border-y border-[var(--home-border)]">
+            {faqs.map((faq, idx) => (
+              <details
+                key={faq.q}
+                ref={(el) => {
+                  detailsRefs.current[idx] = el;
+                }}
+                onToggle={syncExpandedState}
+                className="home-faq-details group"
+              >
+                <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 py-4 text-left text-sm font-semibold text-[var(--home-ink)] transition-colors hover:text-[var(--home-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-[15px] [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    className="home-faq-chevron size-4 shrink-0 text-[var(--home-accent-text)]"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 leading-snug">{faq.q}</span>
+                </summary>
+                <div className="pb-4 pl-7 text-sm leading-relaxed text-[var(--home-ink-muted)]">
+                  {faq.a}
+                </div>
+              </details>
+            ))}
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

@@ -1,0 +1,329 @@
+/*
+ * Home (`/`) visual identity: "Dark Precision" (owner-selected concept A).
+ *
+ * - Prebuilt Astryx v0.7.12 core + neutral theme, scoped via `@scope ([data-astryx-theme="neutral"])`.
+ * - Near-black canvas with off-white ink and a single electric lime accent (#C6F432) in dark mode;
+ *   porcelain canvas with near-black ink and the same lime accent in light mode.
+ * - Structure comes from hairlines (1px), whitespace, and real product UI, not boxed card grids.
+ * - All text pairs verified with contrast-check.py (light 5.63:1 - 19.11:1, dark 5.41:1 - 17.04:1).
+ */
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+
+/* -------------------------------------------------------------------------
+ * Page-level skin applied on PageShell (`tone="precision"`), so the global
+ * header, footer, and mobile bottom nav follow the Home identity during SSR.
+ * ---------------------------------------------------------------------- */
+.home-precision {
+  --background: #fbfbfa;
+  --foreground: #0a0a0b;
+  --card: #ffffff;
+  --card-foreground: #0a0a0b;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0b;
+  --primary: #0a0a0b;
+  --primary-foreground: #fbfbfa;
+  --secondary: #efefec;
+  --secondary-foreground: #0a0a0b;
+  --muted: #f4f4f2;
+  --muted-foreground: #5b5e66;
+  --accent: #0a0a0b;
+  --accent-foreground: #fbfbfa;
+  --surface: #f4f4f2;
+  --surface-foreground: #0a0a0b;
+  --surface-raised: #ffffff;
+  --surface-selected: #efefec;
+  --selected: #efefec;
+  --border: #e6e6e3;
+  --input: #e6e6e3;
+  --ring: #0a0a0b;
+  --price: #0a0a0b;
+
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .home-precision {
+  --background: #08090a;
+  --foreground: #ededef;
+  --card: #0e0f11;
+  --card-foreground: #ededef;
+  --popover: #111214;
+  --popover-foreground: #ededef;
+  --primary: #c6f432;
+  --primary-foreground: #08090a;
+  --secondary: #18191c;
+  --secondary-foreground: #ededef;
+  --muted: #111214;
+  --muted-foreground: #8a8f98;
+  --accent: #c6f432;
+  --accent-foreground: #08090a;
+  --surface: #0e0f11;
+  --surface-foreground: #ededef;
+  --surface-raised: #111214;
+  --surface-selected: #18191c;
+  --selected: #18191c;
+  --border: #1f2125;
+  --input: #1f2125;
+  --ring: #c6f432;
+  --price: #ededef;
+}
+
+/* -------------------------------------------------------------------------
+ * Home-only tokens consumed by every Home section component.
+ * ---------------------------------------------------------------------- */
+.ebry-home-astryx {
+  --home-bg: #fbfbfa;
+  --home-bg-subtle: #f4f4f2;
+  --home-surface: #ffffff;
+  --home-surface-muted: #efefec;
+  --home-ink: #0a0a0b;
+  --home-ink-muted: #5b5e66;
+  --home-border: rgba(10, 10, 11, 0.08);
+  --home-border-strong: rgba(10, 10, 11, 0.16);
+  --home-accent: #c6f432;
+  --home-accent-hover: #b8e622;
+  --home-accent-text: #3b6300;
+  --home-accent-soft: #edf8c8;
+  --home-accent-ink: #0a0a0b;
+  --home-control-secondary: #f1f1ef;
+  --home-control-secondary-hover: #e7e7e4;
+  --home-glow: rgba(198, 244, 50, 0.28);
+  --home-window: #ffffff;
+  --home-window-chrome: #f4f4f2;
+  --home-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  background-color: var(--home-bg);
+  color: var(--home-ink);
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+
+.dark .ebry-home-astryx,
+.ebry-home-astryx[data-home-mode="dark"] {
+  --home-bg: #08090a;
+  --home-bg-subtle: #0d0e10;
+  --home-surface: #111214;
+  --home-surface-muted: #18191c;
+  --home-ink: #ededef;
+  --home-ink-muted: #8a8f98;
+  --home-border: rgba(255, 255, 255, 0.08);
+  --home-border-strong: rgba(255, 255, 255, 0.14);
+  --home-accent: #c6f432;
+  --home-accent-hover: #d4f95c;
+  --home-accent-text: #c6f432;
+  --home-accent-soft: rgba(198, 244, 50, 0.12);
+  --home-accent-ink: #08090a;
+  --home-control-secondary: #16171a;
+  --home-control-secondary-hover: #1e2024;
+  --home-glow: rgba(198, 244, 50, 0.1);
+  --home-window: #0e0f11;
+  --home-window-chrome: #111214;
+
+  color-scheme: dark;
+}
+
+/* Astryx Neutral token remap inside Home */
+.ebry-home-astryx [data-astryx-theme="neutral"] {
+  --font-family-heading: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-family-body: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-family-code: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  --size-element-sm: 34px;
+  --size-element-md: 40px;
+  --size-element-lg: 46px;
+
+  --radius-inner: 6px;
+  --radius-element: 9999px;
+  --radius-container: 14px;
+
+  --color-background-surface: var(--home-surface);
+  --color-background-body: var(--home-bg-subtle);
+  --color-background-card: var(--home-surface);
+  --color-background-popover: var(--home-surface);
+  --color-background-muted: var(--home-bg-subtle);
+
+  --color-accent: var(--home-accent);
+  --color-on-accent: var(--home-accent-ink);
+  --color-text-accent: var(--home-accent-text);
+  --color-icon-accent: var(--home-accent-text);
+
+  --color-neutral: var(--home-control-secondary);
+  --color-text-primary: var(--home-ink);
+  --color-text-secondary: var(--home-ink-muted);
+  --color-icon-primary: var(--home-ink);
+  --color-icon-secondary: var(--home-ink-muted);
+
+  --color-border: var(--home-border);
+  --color-border-emphasized: var(--home-border-strong);
+
+  --color-background-teal: var(--home-accent-soft);
+  --color-text-teal: var(--home-accent-text);
+  --color-icon-teal: var(--home-accent-text);
+  --color-border-teal: transparent;
+}
+
+.ebry-home-astryx .astryx-button {
+  font-family: var(--font-family-body);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border-radius: 9999px;
+}
+
+.ebry-home-astryx .astryx-button[data-size="lg"] {
+  padding-inline: 22px;
+  font-size: 0.9375rem;
+}
+
+.ebry-home-astryx .astryx-button[data-size="md"] {
+  padding-inline: 18px;
+  font-size: 0.875rem;
+}
+
+.ebry-home-astryx .astryx-button[data-size="sm"] {
+  padding-inline: 13px;
+  font-size: 0.8125rem;
+}
+
+.ebry-home-astryx .astryx-button[data-variant="secondary"] {
+  box-shadow: inset 0 0 0 1px var(--home-border-strong);
+}
+
+.ebry-home-astryx .astryx-card[data-variant="default"],
+.ebry-home-astryx .astryx-card[data-variant="muted"] {
+  border: 1px solid var(--home-border);
+  box-shadow: none;
+}
+
+/* -------------------------------------------------------------------------
+ * Structural frame: vertical hairlines bound the content column on desktop.
+ * ---------------------------------------------------------------------- */
+.hp-frame {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .hp-frame {
+    padding-inline: 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hp-frame {
+    padding-inline: 3rem;
+    border-inline: 1px solid var(--home-border);
+  }
+}
+
+.hp-band {
+  border-top: 1px solid var(--home-border);
+}
+
+/* Home uses Manrope for display text too (Sora is the rest of the site's display face) */
+.ebry-home-astryx .font-display {
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.hp-display {
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  color: var(--home-ink);
+  text-wrap: balance;
+}
+
+.hp-heading {
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  color: var(--home-ink);
+  text-wrap: balance;
+}
+
+/* Single soft glow behind the hero product window (one decorative layer only) */
+.hp-hero-glow {
+  background: radial-gradient(60% 55% at 50% 40%, var(--home-glow) 0%, transparent 70%);
+}
+
+/* Realistic product window */
+.hp-window {
+  background-color: var(--home-window);
+  border: 1px solid var(--home-border-strong);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.04) inset,
+    0 30px 80px -30px rgba(10, 10, 11, 0.35);
+  overflow: hidden;
+}
+
+.dark .hp-window,
+.ebry-home-astryx[data-home-mode="dark"] .hp-window {
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.05) inset,
+    0 40px 100px -30px rgba(0, 0, 0, 0.8);
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .hp-window-tilt {
+    transform: perspective(2200px) rotateX(7deg);
+    transform-origin: 50% 0%;
+  }
+}
+
+/* Fade the bottom of the window into the canvas */
+.hp-window-fade {
+  mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+}
+
+/* Gallery cards (product & service) without heavy frames */
+.home-gallery-card {
+  background-color: transparent;
+  transition: transform 220ms var(--home-ease);
+}
+
+.home-gallery-media {
+  border: 1px solid var(--home-border);
+  background-color: var(--home-surface-muted);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .home-gallery-card:hover .home-gallery-media {
+    border-color: var(--home-border-strong);
+  }
+}
+
+/* Native details FAQ row polish */
+.ebry-home-astryx .home-faq-details[open] .home-faq-chevron {
+  transform: rotate(90deg);
+}
+
+.ebry-home-astryx .home-faq-chevron {
+  transition: transform 180ms var(--home-ease);
+}
+
+@media (forced-colors: active) {
+  .ebry-home-astryx .home-gallery-media,
+  .ebry-home-astryx .hp-window,
+  .ebry-home-astryx .astryx-card,
+  .ebry-home-astryx .astryx-button {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .hp-hero-glow {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ebry-home-astryx .home-gallery-card,
+  .ebry-home-astryx .home-faq-chevron {
+    transition: none;
+  }
+}
