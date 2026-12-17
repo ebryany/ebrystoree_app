@@ -619,7 +619,7 @@ export function PlatformRatingSection({
     <section
       id="rating-ebrystore"
       aria-labelledby="rating-ebrystore-heading"
-      className="scroll-mt-20 rounded-2xl border border-border bg-card p-5 sm:p-7 lg:p-8"
+      className="scroll-mt-20 rounded-[24px] border border-border bg-card p-5 shadow-[var(--elev-1)] sm:p-7 lg:p-9"
     >
       {/* Baris header */}
       <div className="flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between">
@@ -649,7 +649,7 @@ export function PlatformRatingSection({
             type="button"
             disabled={setupPending}
             onClick={() => setModalOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="saas-btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <MessageSquarePlus className="size-4 shrink-0" aria-hidden="true" />
             <span>{myRating ? "Perbarui rating kamu" : "Beri rating Ebrystore"}</span>
@@ -767,7 +767,7 @@ export function PlatformRatingSection({
             <div
               role="group"
               aria-label="Filter penilaian Ebrystore"
-              className="mb-4 flex flex-wrap items-center gap-1.5"
+              className="mb-4 inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-surface p-1"
             >
               {(
                 [
@@ -792,10 +792,10 @@ export function PlatformRatingSection({
                       setExpanded(false);
                     }}
                     className={cn(
-                      "min-h-11 rounded-control px-3.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "min-h-10 rounded-lg px-3.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       selected
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-border bg-surface text-muted-foreground hover:text-foreground",
+                        ? "bg-card text-foreground shadow-[var(--elev-1)] ring-1 ring-border/75"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {tab.label}

@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+### Penyempurnaan Craft Modern SaaS pada Beranda (`/`) Bebas AI-Slop (`ebrystore-20261217-04`)
+
+- **Panggung Produk Modern SaaS Frame-Within-Frame & Permukaan Taktil ([hero.tsx](src/components/home/hero.tsx), [saas-etalase-header.tsx](src/components/home/saas-etalase-header.tsx), [pillar-showcase.tsx](src/components/home/pillar-showcase.tsx), [ecosystem-capsules.tsx](src/components/home/ecosystem-capsules.tsx), [platform-rating-section.tsx](src/components/home/platform-rating-section.tsx), [mobile-app-download.tsx](src/components/home/mobile-app-download.tsx), [home-hero.tsx](src/components/home/home-hero.tsx), [index.tsx](src/routes/index.tsx), [styles.css](src/styles.css))**:
+  - Menambahkan sistem permukaan arsitektural Modern SaaS (`saas-hero-canvas`, `saas-bezel-stage`, `saas-stage-card`, `saas-btn-primary`) dengan skylight radial `in oklab` (feature-detected via `--in-oklab` dengan fallback browser lama), bayangan multi-lapisan realistis hanya pada panggung produk & tombol utama (patuh `R-12` dan `modern-web-guidance` `visual-effects`), serta fallback `@media (forced-colors: active)`.
+  - Menghadirkan **panggung produk interaktif 3 pilar** (*Teras & Klip*, *Marketplace*, *Chat Toko*) lengkap dengan *segmented control tray* dan pratinjau produk nyata langsung di atas lipatan Hero, kartu produk **TerasPPOB** bergaya fintech SaaS dengan lembar verifikasi otomatis di bezel kanan, *recessed bezel* pada `PillarShowcase`, `EcosystemCapsules`, `MobileAppDownloadSection`, dan `SellerJoinSection`, serta *segmented filter tray* pada `PlatformRatingSection` tanpa warna hitam pekat, tanpa grid/mesh wallpaper, dan tanpa elemen AI-slop.
+- **Verifikasi & Status Rilis ([hero.test.tsx](src/components/home/hero.test.tsx))**:
+  - 12/12 pasangan kontras titik terburuk gradient Light & Dark lulus WCAG AA (`4,68:1`–`15,46:1` via `contrast-check.py`, `0` gagal), 12/12 suite Vitest (`95/95` tes lulus), `tsc --noEmit` (`0` error), dan Nitro production build (`NITRO_PRESET=node-server`, `exit code 0`).
+  - **Status rilis**: Push ke GitHub `main` dan deploy rilis `ebrystore-20261217-04` ke VPS produksi `43.156.83.235`.
+
 ### Redesain Beranda (`/`) & Footer Teras Editorial Bebas AI-Slop (Unslop + Antislop + Modern Web Guidance)
 
 - **Hero, Etalase Langsung & Pratinjau 3 Pilar ([index.tsx](src/routes/index.tsx), [hero.tsx](src/components/home/hero.tsx), [saas-etalase-header.tsx](src/components/home/saas-etalase-header.tsx), [pillar-showcase.tsx](src/components/home/pillar-showcase.tsx), [ecosystem-capsules.tsx](src/components/home/ecosystem-capsules.tsx))**:

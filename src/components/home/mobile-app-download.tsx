@@ -161,7 +161,7 @@ export function MobileAppDownloadSection() {
                 <a
                   href={ANDROID_APP_RELEASE.arm64.href}
                   download={ANDROID_APP_RELEASE.arm64.fileName}
-                  className="ebry-spring-lift inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="saas-btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <Download className="size-4 shrink-0" aria-hidden="true" />
                   <span>
@@ -207,12 +207,13 @@ export function MobileAppDownloadSection() {
             </ScrollRevealItem>
           </div>
 
-          {/* Kolom Kanan: Kartu Verifikasi Integritas & Panduan Instalasi (`<article>` semantik) */}
+          {/* Kolom Kanan: Recessed Bezel Verifikasi Integritas & Panduan Instalasi (`<article>` semantik) */}
           <ScrollRevealItem index={2} yOffset={20} className="min-w-0">
-            <article
-              aria-labelledby="apk-verify-heading"
-              className="rounded-2xl border border-border bg-card p-5 sm:p-6"
-            >
+            <div className="saas-bezel-stage rounded-[24px] p-2.5">
+              <article
+                aria-labelledby="apk-verify-heading"
+                className="saas-stage-card rounded-2xl p-5 sm:p-6"
+              >
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
                 <div className="flex items-center gap-2">
                   <span
@@ -316,6 +317,7 @@ export function MobileAppDownloadSection() {
                 </ol>
               </div>
             </article>
+            </div>
           </ScrollRevealItem>
         </div>
 

@@ -3104,40 +3104,181 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   box-shadow: var(--elev-2);
 }
 
-/* Light editorial architectural surfaces for Home showcase bands (SellerJoinSection & TerasPPOB strip).
-   Follows modern-web-guidance `color`: uses semantic design tokens mixed in `oklab`
-   (avoiding Chromium's `in oklch` low-chroma magenta hue drift), adapts cleanly to `.dark`,
-   and falls back to system borders under `@media (forced-colors: active)`. */
+/* Modern SaaS Architectural Surface System (Light & Dark, WCAG AA, safe oklab interpolation).
+   Follows modern-web-guidance `visual-effects` & `color`:
+   - Feature-detects gradient color interpolation space via `--in-oklab` with non-empty preamble.
+   - Multi-layered soft realistic depth shadows applied selectively to elevated SaaS product stages
+     and primary tactile actions (antislop R-12).
+   - Automatic `@media (forced-colors: active)` border fallback without shadow reliance. */
+:root {
+  --in-oklab: ;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+  }
+}
+
+.saas-hero-canvas {
+  background-color: var(--color-card);
+  background-image:
+    radial-gradient(72% 58% at 50% -12%,
+      color-mix(in oklab, var(--color-primary) 9%, transparent) 0%,
+      transparent 72%),
+    linear-gradient(to bottom var(--in-oklab),
+      color-mix(in oklab, var(--color-surface) 45%, var(--color-card)) 0%,
+      var(--color-card) 48%,
+      color-mix(in oklab, var(--color-surface) 35%, var(--color-card)) 100%);
+}
+
+.dark .saas-hero-canvas {
+  background-color: var(--color-card);
+  background-image:
+    radial-gradient(72% 58% at 50% -12%,
+      color-mix(in oklab, var(--color-primary) 16%, transparent) 0%,
+      transparent 72%),
+    linear-gradient(to bottom var(--in-oklab),
+      color-mix(in oklab, var(--color-surface-raised) 50%, var(--color-card)) 0%,
+      var(--color-card) 55%,
+      var(--color-background) 100%);
+}
+
+.saas-bezel-stage {
+  background-color: color-mix(in oklab, var(--color-surface) 92%, var(--color-border) 8%);
+  border: 1px solid color-mix(in oklab, var(--color-border) 92%, transparent);
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 72%);
+}
+
+.dark .saas-bezel-stage {
+  background-color: color-mix(in oklab, var(--color-background) 78%, var(--color-card) 22%);
+  border-color: oklch(1 0 0 / 12%);
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 6%);
+}
+
+.saas-stage-card {
+  background-color: var(--color-card);
+  border: 1px solid color-mix(in oklab, var(--color-border) 88%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 80%),
+    0 1px 2px rgb(7 31 33 / 5%),
+    0 8px 20px -8px rgb(7 31 33 / 10%),
+    0 20px 44px -20px rgb(7 31 33 / 14%);
+}
+
+.dark .saas-stage-card {
+  border-color: oklch(1 0 0 / 13%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 9%),
+    0 1px 2px rgb(0 0 0 / 35%),
+    0 12px 28px -10px rgb(0 0 0 / 48%),
+    0 24px 48px -20px rgb(0 0 0 / 55%);
+}
+
+.saas-btn-primary {
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 22%),
+    0 1px 2px rgb(0 63 66 / 20%),
+    0 8px 18px -8px rgb(0 63 66 / 38%);
+  transition:
+    opacity 150ms ease,
+    box-shadow 180ms ease;
+}
+
+.dark .saas-btn-primary {
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 30%),
+    0 1px 2px rgb(0 0 0 / 35%),
+    0 8px 18px -8px rgb(115 209 202 / 26%);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .saas-btn-primary {
+    transition:
+      transform 160ms var(--ease-ebry),
+      opacity 150ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .saas-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 26%),
+      0 2px 4px rgb(0 63 66 / 22%),
+      0 12px 24px -8px rgb(0 63 66 / 44%);
+  }
+
+  .saas-btn-primary:active {
+    transform: translateY(0);
+  }
+}
+
 .home-studio-surface {
   background-color: var(--color-card);
   color: var(--color-foreground);
-  background-image: linear-gradient(180deg,
-      color-mix(in oklab, var(--color-primary) 4%, var(--color-card)) 0%,
-      var(--color-card) 42%);
+  background-image:
+    radial-gradient(64% 56% at 18% 0%,
+      color-mix(in oklab, var(--color-primary) 11%, transparent) 0%,
+      transparent 72%),
+    linear-gradient(to bottom right var(--in-oklab),
+      color-mix(in oklab, var(--color-surface-selected) 58%, var(--color-card)) 0%,
+      var(--color-card) 58%,
+      var(--color-surface) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 82%),
+    0 1px 2px rgb(7 31 33 / 4%),
+    0 18px 40px -24px rgb(7 31 33 / 12%);
 }
 
 .dark .home-studio-surface {
-  background-image: linear-gradient(180deg,
-      color-mix(in oklab, var(--color-primary) 8%, var(--color-card)) 0%,
-      var(--color-card) 45%);
+  background-image:
+    radial-gradient(64% 56% at 18% 0%,
+      color-mix(in oklab, var(--color-primary) 16%, transparent) 0%,
+      transparent 72%),
+    linear-gradient(to bottom right var(--in-oklab),
+      color-mix(in oklab, var(--color-surface-selected) 45%, var(--color-card)) 0%,
+      var(--color-card) 60%,
+      var(--color-surface) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 8%),
+    0 20px 44px -22px rgb(0 0 0 / 50%);
 }
 
 .home-ppob-panel {
-  background-color: var(--color-surface);
+  background-color: var(--color-card);
   color: var(--color-foreground);
-  background-image: linear-gradient(135deg,
-      color-mix(in oklab, var(--color-primary) 5%, var(--color-surface)) 0%,
-      var(--color-surface) 60%);
+  background-image:
+    radial-gradient(68% 68% at 92% 8%,
+      color-mix(in oklab, var(--color-primary) 11%, transparent) 0%,
+      transparent 70%),
+    linear-gradient(to bottom right var(--in-oklab),
+      var(--color-card) 0%,
+      color-mix(in oklab, var(--color-surface-selected) 44%, var(--color-surface)) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 80%),
+    0 1px 2px rgb(7 31 33 / 4%),
+    0 14px 32px -20px rgb(7 31 33 / 12%);
 }
 
 .dark .home-ppob-panel {
-  background-image: linear-gradient(135deg,
-      color-mix(in oklab, var(--color-primary) 10%, var(--color-surface)) 0%,
-      var(--color-surface) 60%);
+  background-image:
+    radial-gradient(68% 68% at 92% 8%,
+      color-mix(in oklab, var(--color-primary) 18%, transparent) 0%,
+      transparent 70%),
+    linear-gradient(to bottom right var(--in-oklab),
+      var(--color-card) 0%,
+      color-mix(in oklab, var(--color-surface-selected) 40%, var(--color-surface)) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 8%),
+    0 16px 36px -20px rgb(0 0 0 / 48%);
 }
 
 @media (forced-colors: active) {
 
+  .saas-hero-canvas,
+  .saas-bezel-stage,
+  .saas-stage-card,
+  .saas-btn-primary,
   .home-studio-surface,
   .home-ppob-panel {
     background-image: none;

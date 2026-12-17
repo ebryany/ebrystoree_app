@@ -216,35 +216,36 @@ export function PillarShowcase({
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
                 to={resolvedCtaTo}
-                className="inline-flex min-h-11 items-center rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="saas-btn-primary inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {current.ctaLabel}
               </Link>
               <a
                 href="#etalase-langsung"
-                className="inline-flex min-h-11 items-center rounded-control border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-[var(--elev-1)] transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Lihat produk yang dijual
               </a>
             </div>
           </div>
 
-          {/* Kolom Kanan: Pratinjau Antarmuka Datar tanpa bingkai 3-titik maupun tilt 3D */}
+          {/* Kolom Kanan: Panggung Pratinjau Modern SaaS Frame-Within-Frame */}
           <ScrollRevealItem index={0} yOffset={16} className="min-w-0">
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
-              <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-3">
-                <span className="text-xs font-semibold text-foreground">
-                  Contoh tampilan · {current.title}
-                </span>
-                <span className="font-mono text-xs font-semibold tabular-nums text-primary">
-                  {current.index} / 03
-                </span>
-              </div>
+            <div className="saas-bezel-stage rounded-[24px] p-2.5 sm:p-3">
+              <div className="saas-stage-card overflow-hidden rounded-2xl">
+                <div className="flex items-center justify-between gap-3 border-b border-border bg-surface/70 px-5 py-3">
+                  <span className="text-xs font-semibold text-foreground">
+                    Contoh tampilan · {current.title}
+                  </span>
+                  <span className="font-mono text-xs font-semibold tabular-nums text-primary">
+                    {current.index} / 03
+                  </span>
+                </div>
 
-              <div
-                role="tabpanel"
-                aria-labelledby={`${baseId}-tab-${current.key}`}
-              >
+                <div
+                  role="tabpanel"
+                  aria-labelledby={`${baseId}-tab-${current.key}`}
+                >
               <AnimatePresence mode="wait" initial={false}>
                 {activePillar === "teras" ? (
                   <motion.div
@@ -581,7 +582,8 @@ export function PillarShowcase({
                     </div>
                   </motion.div>
                 ) : null}
-              </AnimatePresence>
+                </AnimatePresence>
+                </div>
               </div>
             </div>
           </ScrollRevealItem>

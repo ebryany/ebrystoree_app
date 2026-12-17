@@ -271,6 +271,10 @@ describe("ShimmerButton opt-in link composition", () => {
 describe("Home Unslop + Antislop Teras Editorial Craft Guards", () => {
   it("strips trend-stacking grids, meshes, infinite BorderTrail, decorative WebGL, and footer watermark from Home", () => {
     const heroHtml = renderToStaticMarkup(<HomeHero />);
+    expect(heroHtml).toContain("saas-hero-canvas");
+    expect(heroHtml).toContain("saas-bezel-stage");
+    expect(heroHtml).toContain("saas-stage-card");
+    expect(heroHtml).toContain("saas-btn-primary");
     expect(heroHtml).not.toContain("ebry-patterncraft-grid");
     expect(heroHtml).not.toContain("ebry-feral-mesh");
     expect(heroHtml).not.toContain("ebry-border-trail-beam");

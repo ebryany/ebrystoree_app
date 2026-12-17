@@ -208,7 +208,7 @@ function Beranda() {
     <PageShell>
       {/* Indikator progres gulir 1:1 berbasis CSS Scroll-Driven Animations */}
       <ScrollProgressBar />
-      {/* Hero editorial 2 kolom: judul, bukti katalog, dan pemilih tiga pilar */}
+      {/* Hero Modern SaaS 2 kolom: tipografi dua warna, bukti katalog, dan panggung 3 pilar */}
       <HomeHero
         isAuthenticated={Boolean(user)}
         stats={ecosystemStats ?? null}
@@ -217,6 +217,7 @@ function Beranda() {
           slug: s.slug,
           logoUrl: s.logo_url ?? null,
         }))}
+        sampleProduct={sampleProduct}
         activePillar={activePillar}
         onSelectPillar={setActivePillar}
         platformRating={
