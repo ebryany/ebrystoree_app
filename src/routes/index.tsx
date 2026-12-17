@@ -12,7 +12,6 @@ import { SaasEtalaseHeader } from "@/components/home/saas-etalase-header";
 import { SellerJoinSection } from "@/components/home/home-hero";
 import { MobileAppDownloadSection } from "@/components/home/mobile-app-download";
 import { FaqSection, TrackingPreviewSection } from "@/components/home/sections";
-import { ReviewMarqueeSection } from "@/components/home/review-marquee-section";
 import { LiveOrderScrollToast } from "@/components/home/live-order-scroll-toast";
 import {
   homePlatformRatingsQuery,
@@ -209,7 +208,7 @@ function Beranda() {
     <PageShell>
       {/* Indikator progres gulir 1:1 berbasis CSS Scroll-Driven Animations */}
       <ScrollProgressBar />
-      {/* Hero: tiga pilar dipilih di sini, lalu dijelaskan sekali di PillarShowcase */}
+      {/* Hero editorial 2 kolom: judul, bukti katalog, dan pemilih tiga pilar */}
       <HomeHero
         isAuthenticated={Boolean(user)}
         stats={ecosystemStats ?? null}
@@ -229,20 +228,11 @@ function Beranda() {
             : null
         }
       />
-      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_760px]">
-        <PillarShowcase
-          activePillar={activePillar}
-          onSelectPillar={setActivePillar}
-          sampleProduct={sampleProduct}
-          isAuthenticated={Boolean(user)}
-        />
-        <EcosystemCapsules stats={ecosystemStats ?? null} />
-      </div>
 
-      {/* Etalase produk dan jasa */}
+      {/* Etalase langsung & TerasPPOB tepat setelah hero agar pengunjung langsung bisa belanja */}
       <div
         id="etalase-langsung"
-        className="scroll-mt-16 w-full bg-surface/50 px-4 pb-14 pt-12 dark:bg-background sm:px-6 sm:pb-18 sm:pt-16 lg:px-8"
+        className="scroll-mt-16 w-full border-b border-border bg-background px-4 py-12 sm:px-6 sm:py-16 lg:px-8"
       >
         <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
           <SaasEtalaseHeader />
@@ -261,7 +251,7 @@ function Beranda() {
       {/* Jasa di pita sendiri: alur jasa (brief, pengerjaan, serah terima)
           berbeda dari produk instan, jadi dipisah secara visual. */}
       {showServices ? (
-        <div className="w-full border-y border-border bg-card px-3 py-10 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_680px] sm:px-6 sm:py-14 lg:px-8">
+        <div className="w-full border-b border-border bg-card px-4 py-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_680px] sm:px-6 sm:py-16 lg:px-8">
           <div className="mx-auto w-full max-w-7xl space-y-10 sm:space-y-12 2xl:max-w-[88rem]">
             <section aria-labelledby="jasa-heading">
               <SectionHeader
@@ -283,12 +273,23 @@ function Beranda() {
         </div>
       ) : null}
 
-      <div className="w-full bg-surface/55 px-3 pb-14 pt-10 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1400px] dark:bg-background sm:px-6 sm:pb-18 sm:pt-14 lg:px-8">
+      {/* Pratinjau interaktif 3 pilar & ringkasan data katalog aktif */}
+      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_840px]">
+        <PillarShowcase
+          activePillar={activePillar}
+          onSelectPillar={setActivePillar}
+          sampleProduct={sampleProduct}
+          isAuthenticated={Boolean(user)}
+        />
+        <EcosystemCapsules stats={ecosystemStats ?? null} />
+      </div>
+
+      {/* Toko pilihan, penilaian publik, bukti testimoni, alur pesanan, FAQ, APK, dan ajakan seller */}
+      <div className="w-full bg-background px-4 pb-14 pt-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1400px] sm:px-6 sm:pb-18 sm:pt-16 lg:px-8">
         <div className="mx-auto w-full max-w-7xl space-y-12 sm:space-y-16 2xl:max-w-[88rem]">
           <FeaturedSellers />
           <PlatformRatingSection initialData={initialPlatformRatings} />
           <TestimonialProofSection />
-          <ReviewMarqueeSection />
           {settings.feature_home_tracking_preview !== false ? <TrackingPreviewSection /> : null}
           {settings.feature_home_faq !== false ? <FaqSection /> : null}
           <MobileAppDownloadSection />

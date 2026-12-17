@@ -193,12 +193,12 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
     expect(populatedHtml).not.toContain("—");
   });
 
-  it("renders PillarShowcase teras and marketplace interactive workflows cleanly in SSR without em dashes", () => {
+  it("renders PillarShowcase teras and marketplace interactive workflows cleanly in SSR without decorative WebGL or em dashes", () => {
     const terasHtml = renderToStaticMarkup(
       <PillarShowcase activePillar="teras" onSelectPillar={vi.fn()} />,
     );
     expect(terasHtml).toContain("Putar ulang alur Auto-DM");
-    expect(terasHtml).toContain("Jeda animasi latar WebGL");
+    expect(terasHtml).not.toContain("Jeda animasi latar WebGL");
     expect(terasHtml).not.toContain("—");
 
     const marketHtml = renderToStaticMarkup(
@@ -228,7 +228,7 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
     );
     expect(sellerHtml).toContain("Punya produk digital atau jasa untuk");
     expect(sellerHtml).toContain("Studio Karya");
-    expect(sellerHtml).toContain("Jeda animasi latar WebGL");
+    expect(sellerHtml).not.toContain("Jeda animasi latar WebGL");
     expect(sellerHtml).not.toContain("—");
 
     const etalaseHeaderHtml = renderToStaticMarkup(<SaasEtalaseHeader />);
@@ -268,13 +268,32 @@ describe("ShimmerButton opt-in link composition", () => {
   });
 });
 
-describe("Modern SaaS Home Motion System (PatternCraft, FeralUI, Motion Primitives & CSS Scroll-Driven)", () => {
-  it("renders PatternCraft grid, FeralUI mesh, BorderTrail, ScrollProgressBar, and SSR-safe SlidingNumber without em dashes", () => {
+describe("Home Unslop + Antislop Teras Editorial Craft Guards", () => {
+  it("strips trend-stacking grids, meshes, infinite BorderTrail, decorative WebGL, and footer watermark from Home", () => {
     const heroHtml = renderToStaticMarkup(<HomeHero />);
-    expect(heroHtml).toContain("ebry-patterncraft-grid");
-    expect(heroHtml).toContain("ebry-feral-mesh");
-    expect(heroHtml).toContain("ebry-border-trail-beam");
-    expect(heroHtml).toContain("ebry-spotlight-surface");
+    expect(heroHtml).not.toContain("ebry-patterncraft-grid");
+    expect(heroHtml).not.toContain("ebry-feral-mesh");
+    expect(heroHtml).not.toContain("ebry-border-trail-beam");
+    expect(heroHtml).not.toContain("ebry-spotlight-surface");
+    expect(heroHtml).not.toContain("home-sticky-note");
+    expect(heroHtml).not.toContain("home-studio-dots");
+    expect(heroHtml).not.toContain("text-muted-foreground/75");
+    expect(heroHtml).toContain('href="/terasppob"');
+
+    const etalaseHtml = renderToStaticMarkup(<SaasEtalaseHeader />);
+    expect(etalaseHtml).toContain("TerasPPOB");
+    expect(etalaseHtml).toContain('href="/terasppob"');
+    expect(etalaseHtml).toContain("home-ppob-panel");
+    expect(etalaseHtml).not.toContain("ebry-patterncraft-grid");
+    expect(etalaseHtml).not.toContain("backdrop-blur");
+    expect(etalaseHtml).not.toContain("home-nexiron-dark");
+
+    const sellerHtml = renderToStaticMarkup(<SellerJoinSection />);
+    expect(sellerHtml).toContain("home-studio-surface");
+    expect(sellerHtml).not.toContain("ebry-patterncraft-grid");
+    expect(sellerHtml).not.toContain("backdrop-blur");
+    expect(sellerHtml).not.toContain("home-nexiron-dark");
+    expect(sellerHtml).not.toContain("—");
 
     const progressHtml = renderToStaticMarkup(<ScrollProgressBar />);
     expect(progressHtml).toContain("ebry-scroll-progress-bar");
@@ -284,52 +303,44 @@ describe("Modern SaaS Home Motion System (PatternCraft, FeralUI, Motion Primitiv
     );
     expect(numHtml).toContain("Total 1.250 produk");
 
+    const homeFiles = [
+      "src/routes/index.tsx",
+      "src/components/home/hero.tsx",
+      "src/components/home/pillar-showcase.tsx",
+      "src/components/home/ecosystem-capsules.tsx",
+      "src/components/home/saas-etalase-header.tsx",
+      "src/components/home/featured-sellers.tsx",
+      "src/components/home/home-hero.tsx",
+      "src/components/home/mobile-app-download.tsx",
+      "src/components/home/platform-rating-section.tsx",
+      "src/components/home/testimonial-proof-section.tsx",
+      "src/components/home/live-order-scroll-toast.tsx",
+      "src/components/site-footer.tsx",
+    ];
+    for (const file of homeFiles) {
+      const src = readFileSync(file, "utf8");
+      expect(src, `${file} must not contain em dash`).not.toContain("\u2014");
+      expect(src, `${file} must not import Sparkles or Zap`).not.toMatch(/\b(Sparkles|Zap)\b/);
+      expect(src, `${file} must not render EbryWebglSurface`).not.toContain("EbryWebglSurface");
+      expect(src, `${file} must not hardcode pure black #111418`).not.toContain("#111418");
+    }
+
+    const indexSrc = readFileSync("src/routes/index.tsx", "utf8");
+    expect(indexSrc).not.toContain("ReviewMarqueeSection");
+    expect(indexSrc.indexOf("<SaasEtalaseHeader")).toBeLessThan(indexSrc.indexOf("<PillarShowcase"));
+
+    const footerSrc = readFileSync("src/components/site-footer.tsx", "utf8");
+    expect(footerSrc).not.toContain("home-footer-watermark");
+    expect(footerSrc).not.toContain("home-float-card");
+
     const stylesSrc = readFileSync("src/styles.css", "utf8");
     expect(stylesSrc).toContain("animation-timeline: scroll(root block)");
     expect(stylesSrc).toContain("animation-timeline: view(block)");
     expect(stylesSrc).toContain(
       "@supports ((animation-timeline: view()) and (animation-range: entry))",
     );
-    expect(stylesSrc).toContain(".ebry-patterncraft-grid");
-    expect(stylesSrc).toContain(".ebry-feral-mesh");
-    expect(stylesSrc).toContain(".ebry-transition-card");
-
-    const primitivesSrc = readFileSync("src/components/home/motion-primitives.tsx", "utf8");
-    const choreoSrc = readFileSync("src/components/home/scroll-choreography.tsx", "utf8");
-    const marqueeSectionSrc = readFileSync(
-      "src/components/home/review-marquee-section.tsx",
-      "utf8",
-    );
-    expect(primitivesSrc).not.toContain("\u2014");
-    expect(choreoSrc).not.toContain("\u2014");
-    expect(marqueeSectionSrc).toContain("Jeda ulasan");
-    expect(marqueeSectionSrc).toContain("Putar ulasan");
-  });
-
-  it("renders studio aesthetic tokens, TerasPPOB integration, isolated dark CTA, and Nexiron footer watermark", () => {
-    const heroHtml = renderToStaticMarkup(<HomeHero />);
-    expect(heroHtml).not.toContain("home-studio-dots");
-    expect(heroHtml).toContain("home-squircle-icon");
-    expect(heroHtml).toContain("home-float-card");
-    expect(heroHtml).toContain('href="/terasppob"');
-
-    const etalaseHtml = renderToStaticMarkup(<SaasEtalaseHeader />);
-    expect(etalaseHtml).toContain("TerasPPOB");
-    expect(etalaseHtml).toContain('href="/terasppob"');
-    expect(etalaseHtml).toContain("home-float-card");
-    expect(etalaseHtml).toContain("home-ppob-panel");
-    expect(etalaseHtml).not.toContain("home-nexiron-dark");
-
-    const sellerHtml = renderToStaticMarkup(<SellerJoinSection />);
-    expect(sellerHtml).toContain("home-studio-surface");
-    expect(sellerHtml).not.toContain("home-nexiron-dark");
-    expect(sellerHtml).not.toContain("—");
-
-    const stylesSrc = readFileSync("src/styles.css", "utf8");
-    expect(stylesSrc).toContain(".home-studio-dots");
     expect(stylesSrc).toContain(".home-studio-surface");
     expect(stylesSrc).toContain(".home-ppob-panel");
     expect(stylesSrc).not.toContain(".home-nexiron-dark");
-    expect(stylesSrc).toContain(".home-footer-watermark");
   });
 });

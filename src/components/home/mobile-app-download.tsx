@@ -4,11 +4,11 @@ import {
   Check,
   Copy,
   Download,
+  HardDrive,
   Lock,
   ReceiptText,
   ShieldCheck,
   Smartphone,
-  Zap,
 } from "lucide-react";
 
 import {
@@ -22,24 +22,24 @@ import { cn } from "@/lib/utils";
 
 const APP_HIGHLIGHTS = [
   {
-    icon: Zap,
-    title: "Ringan & instan",
-    body: "Ukuran ringkas sekitar 14 MB dengan native splash screen, transisi mulus, dan cache cepat.",
+    icon: HardDrive,
+    title: "Ukuran kecil",
+    body: `APK untuk HP 64-bit berukuran ${ANDROID_APP_RELEASE.arm64.sizeLabel}.`,
   },
   {
     icon: BellRing,
-    title: "Push notifikasi Firebase",
-    body: "Kabar pesanan, chat toko, dan top-up masuk real-time lengkap dengan suara notifikasi.",
+    title: "Notifikasi pesanan dan chat",
+    body: "Kabar pesanan, pesan dari toko, dan top-up masuk ke HP, lengkap dengan suara.",
   },
   {
     icon: ReceiptText,
-    title: "QRIS, Saldo & struk resmi",
-    body: "Alur checkout identik dengan website beserta top-up 3 langkah dan struk digital otomatis.",
+    title: "Bayar dan struk",
+    body: "Cara bayarnya sama dengan di website. Struk tersimpan di riwayat pesanan.",
   },
   {
     icon: Lock,
-    title: "Izin minimal & HTTPS-only",
-    body: "Ditandatangani sertifikat rilis produksi tanpa izin overlay, mikrofon, atau penyimpanan lama.",
+    title: "Izin aplikasi sedikit",
+    body: "Tidak meminta izin overlay, mikrofon, atau akses penyimpanan lama. Semua koneksi lewat HTTPS.",
   },
 ] as const;
 
@@ -135,7 +135,7 @@ export function MobileAppDownloadSection() {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-start lg:gap-12">
           {/* Kolom Kiri: Headline + Aksi Unduh Utama */}
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
               <Smartphone className="size-4" aria-hidden="true" />
               <span>Aplikasi Android {ANDROID_APP_RELEASE.appName}</span>
             </p>
@@ -145,16 +145,14 @@ export function MobileAppDownloadSection() {
                 id="download-app-heading"
                 className="mt-2.5 max-w-[21ch] font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.4rem]"
               >
-                Teras, katalog, dan chat kini{" "}
-                <span className="text-primary">lebih cepat di HP Android.</span>
+                Teras, katalog, dan chat toko di HP Android
               </h2>
             </ScrollLineMask>
 
             <ScrollRevealItem index={0} yOffset={18}>
               <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                Pasang aplikasi Android resmi {ANDROID_APP_RELEASE.appName} untuk pengalaman native
-                ringan dengan login Google &amp; OTP EbryStore, push notifikasi Firebase real-time,
-                transaksi QRIS &amp; Saldo MyPay, serta struk digital instan.
+                Masuk dengan akun Google atau OTP, terima notifikasi pesanan dan chat, lalu bayar
+                dengan QRIS atau Saldo Ebrystore. Akunnya sama dengan yang kamu pakai di website.
               </p>
             </ScrollRevealItem>
 
@@ -203,7 +201,7 @@ export function MobileAppDownloadSection() {
                 <span aria-hidden="true">·</span>
                 <div className="inline-flex items-center gap-1.5">
                   <dt className="sr-only">Keamanan koneksi</dt>
-                  <dd>Signed Release &amp; HTTPS-only</dd>
+                  <dd>APK bertanda tangan resmi</dd>
                 </div>
               </dl>
             </ScrollRevealItem>
@@ -213,7 +211,7 @@ export function MobileAppDownloadSection() {
           <ScrollRevealItem index={2} yOffset={20} className="min-w-0">
             <article
               aria-labelledby="apk-verify-heading"
-              className="home-float-card rounded-[24px] p-5 sm:p-6"
+              className="rounded-2xl border border-border bg-card p-5 sm:p-6"
             >
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
                 <div className="flex items-center gap-2">
@@ -224,7 +222,7 @@ export function MobileAppDownloadSection() {
                     <ShieldCheck className="size-4" />
                   </span>
                   <h3 id="apk-verify-heading" className="text-sm font-bold text-foreground">
-                    Verifikasi Keaslian &amp; Play Protect
+                    Cek keaslian APK
                   </h3>
                 </div>
                 <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
@@ -236,7 +234,7 @@ export function MobileAppDownloadSection() {
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-foreground">
-                      SHA-256 File APK (arm64)
+                      SHA-256 file APK (arm64)
                     </span>
                     <span className="relative inline-flex items-center gap-2">
                       <button
@@ -285,7 +283,7 @@ export function MobileAppDownloadSection() {
                       1
                     </span>
                     <span>
-                      Unduh APK resmi langsung dari halaman ini lalu buka berkas{" "}
+                      Unduh APK dari halaman ini, lalu buka berkas{" "}
                       <span className="font-medium text-foreground">
                         {ANDROID_APP_RELEASE.arm64.fileName}
                       </span>

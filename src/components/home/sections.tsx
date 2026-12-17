@@ -117,7 +117,7 @@ const trackingStates = [
   },
   {
     label: "Diproses",
-    note: "Akses produk digital terbit otomatis, atau pesanan jasa mulai dikerjakan dengan dana di escrow.",
+    note: "File produk digital terbuka di akun, atau seller mulai mengerjakan jasa sementara uangnya ditahan di escrow.",
     icon: Package,
     badge: "Berjalan",
     tone: "warning" as const,
@@ -229,7 +229,7 @@ export function TrackingPreviewSection() {
                 id="tracking-preview-heading"
                 className="font-display text-2xl font-bold leading-[1.12] tracking-[-0.028em] text-foreground sm:text-3xl lg:text-[2.25rem]"
               >
-                Pantau pesanan tanpa <span className="text-primary">menebak-nebak</span>
+                Pantau pesanan tanpa menebak-nebak
               </h2>
             </ScrollLineMask>
             <ScrollRevealItem index={0} yOffset={20}>
@@ -302,10 +302,9 @@ export function TrackingPreviewSection() {
               </ul>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Button asChild className="ebry-spring-lift min-h-11 rounded-control">
+                <Button asChild className="min-h-11 rounded-control">
                   <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
                     Buka pesanan saya
-                    <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />
                   </Link>
                 </Button>
 
@@ -489,15 +488,15 @@ export function TrustSection() {
 const faqs = [
   {
     q: "Bagaimana cara membayar di Ebrystore?",
-    a: "Kamu bisa membayar langsung memakai QRIS, Saldo Ebrystore, atau kanal transfer yang aktif pada halaman pembayaran. Total pesanan selalu dihitung di sisi server agar nominal persis.",
+    a: "Kamu bisa membayar memakai QRIS, Saldo Ebrystore, atau kanal transfer yang aktif di halaman pembayaran. Total pesanan dihitung oleh sistem, jadi nominalnya selalu sama dengan tagihan.",
   },
   {
     q: "Kapan produk digital bisa diunduh?",
-    a: "Setelah pembayaran terkonfirmasi lewat QRIS atau Saldo, akses produk digital langsung terbit otomatis di menu Produk Saya. Untuk transfer manual, akses aktif begitu tim keuangan memverifikasi bukti bayar.",
+    a: "Begitu pembayaran QRIS atau Saldo terkonfirmasi, file produk digital muncul di menu Produk Saya. Untuk transfer manual, file terbuka setelah tim keuangan memeriksa bukti bayar.",
   },
   {
     q: "Bagaimana cara kerja Teras dan chat toko?",
-    a: "Di Teras, kreator dan seller bisa mengunggah utas atau video Klip yang menautkan produk katalog secara langsung. Kamu bisa langsung bertanya lewat chat bergaya WhatsApp atau menekan tombol Beli tanpa keluar aplikasi.",
+    a: "Di Teras, kreator dan seller mengunggah utas atau video Klip yang menautkan produk dari katalog. Kamu bisa bertanya lewat chat bergaya WhatsApp atau menekan tombol Beli tanpa keluar aplikasi.",
   },
   {
     q: "Bagaimana keamanan dana saat memesan jasa seller?",

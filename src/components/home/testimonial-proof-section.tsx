@@ -6,7 +6,6 @@ import {
   ChevronRight,
   MessageCircle,
   ReceiptText,
-  Sparkles,
   Star,
   Store,
   X,
@@ -82,13 +81,13 @@ function ProofCard({
 
         {/* Lencana sumber bukti & pilihan */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border/75 bg-background/92 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-xs backdrop-blur-md">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground">
             <ChannelIcon channel={item.channel} />
             <span>{TESTIMONIAL_CHANNEL_META[item.channel].label}</span>
           </span>
           {item.isFeatured ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-aurora px-2.5 py-1 text-[10.5px] font-bold text-aurora-foreground shadow-xs">
-              <Sparkles className="size-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-md bg-aurora px-2.5 py-1 text-[11px] font-bold text-aurora-foreground">
+              <BadgeCheck className="size-3" aria-hidden="true" />
               Pilihan
             </span>
           ) : null}
@@ -96,10 +95,10 @@ function ProofCard({
 
         {/* Petunjuk perbesar */}
         <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
-          <span className="truncate rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+          <span className="truncate rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white">
             {TESTIMONIAL_CATEGORY_META[item.category].label}
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-neutral-900 shadow-xs transition-transform group-hover:scale-105 motion-reduce:transition-none">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground">
             <ZoomIn className="size-3.5" aria-hidden="true" />
             Perbesar
           </span>
@@ -426,29 +425,23 @@ export function TestimonialProofSection() {
       id="bukti-testimoni"
       aria-labelledby="bukti-testimoni-heading"
       aria-roledescription={useCarousel ? "carousel" : undefined}
-      className="scroll-mt-20 rounded-3xl border border-border/80 bg-surface/55 p-4 sm:p-6 lg:p-8"
+      className="scroll-mt-20 rounded-2xl border border-border bg-card p-5 sm:p-7 lg:p-8"
     >
       {/* Header editorial & kontrol kategori */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-background px-3 py-1 text-xs font-semibold text-foreground shadow-xs">
-            <BadgeCheck className="size-3.5 text-success" aria-hidden="true" />
-            <span>Bukti Testimoni Resmi</span>
-            <span aria-hidden="true" className="text-border">
-              ·
-            </span>
-            <span className="inline-flex items-center gap-0.5 tabular-nums">
-              <Star className="size-3 fill-aurora text-aurora" aria-hidden="true" />
-              {avgRating}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2
+              id="bukti-testimoni-heading"
+              className="font-display text-[clamp(1.4rem,1.1rem+1vw,2rem)] font-bold leading-tight tracking-[-0.03em] text-foreground [text-wrap:balance]"
+            >
+              Bukti Testimoni Ebrystore
+            </h2>
+            <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-foreground">
+              <Star className="size-3.5 fill-warning text-warning" aria-hidden="true" />
+              <span>{avgRating}</span>
             </span>
           </div>
-
-          <h2
-            id="bukti-testimoni-heading"
-            className="mt-3 font-display text-[clamp(1.4rem,1.15rem+1vw,2rem)] font-bold leading-tight tracking-[-0.03em] text-foreground [text-wrap:balance]"
-          >
-            Bukti Testimoni Ebrystore
-          </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
             {allItems.length} tangkapan layar asli chat pelanggan dan bukti transaksi selesai. Ketuk
             kartu untuk melihat gambar penuh secara jelas.

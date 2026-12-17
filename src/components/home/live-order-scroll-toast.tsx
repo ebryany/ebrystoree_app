@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Briefcase, CheckCircle2, Package, X, Zap } from "lucide-react";
+import { ArrowUpRight, Briefcase, CheckCircle2, Package, Smartphone, X } from "lucide-react";
 
 import {
   formatRelativeTimeId,
@@ -30,7 +30,7 @@ const KIND_META: Record<
 > = {
   product: { label: "Produk Digital", icon: Package },
   service: { label: "Jasa Seller", icon: Briefcase },
-  ppob: { label: "TerasPPOB", icon: Zap },
+  ppob: { label: "TerasPPOB", icon: Smartphone },
 };
 
 function hasOpenModalDialog(): boolean {
@@ -312,8 +312,8 @@ export function LiveOrderScrollToast() {
         }}
         className="ebry-order-toast pointer-events-auto"
       >
-        <div className="group relative flex items-center gap-3 rounded-2xl border border-border/90 bg-card/95 p-3 pr-2.5 text-card-foreground shadow-[0_18px_42px_-16px_rgba(15,23,42,0.24),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-border dark:bg-card/95 dark:shadow-[0_22px_46px_-14px_rgba(0,0,0,0.65)]">
-          {/* Thumbnail produk nyata atau lencana kategori monokrom */}
+        <div className="group relative flex items-center gap-3 rounded-2xl border border-border bg-card p-3 pr-2.5 text-card-foreground shadow-[var(--elev-3)]">
+          {/* Thumbnail produk nyata atau lencana kategori ink-teal */}
           <div className="relative shrink-0">
             {showThumb ? (
               <img
@@ -323,19 +323,19 @@ export function LiveOrderScrollToast() {
                 height={44}
                 loading="lazy"
                 decoding="async"
-                className="size-11 rounded-xl border border-border/75 object-cover bg-surface"
+                className="size-11 rounded-xl border border-border object-cover bg-surface"
               />
             ) : (
               <span
                 aria-hidden="true"
-                className="grid size-11 place-items-center rounded-xl border border-border/75 bg-[#111418] text-white dark:bg-foreground dark:text-background"
+                className="grid size-11 place-items-center rounded-xl border border-primary/25 bg-surface-selected text-primary"
               >
                 <KindIcon className="size-4.5" strokeWidth={2} />
               </span>
             )}
             <span
               aria-hidden="true"
-              className="absolute -bottom-1 -right-1 grid size-4.5 place-items-center rounded-full border-2 border-card bg-[#111418] text-white dark:bg-foreground dark:text-background"
+              className="absolute -bottom-1 -right-1 grid size-4.5 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"
             >
               <CheckCircle2 className="size-2.5" strokeWidth={2.6} />
             </span>

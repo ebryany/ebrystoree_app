@@ -328,12 +328,12 @@ function PlatformRatingModal({
         {/* Header modal */}
         <div className="flex items-start justify-between gap-3 border-b border-border/80 bg-surface/55 px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <h1
+            <h2
               id={titleId}
               className="font-display text-lg font-bold tracking-tight text-foreground"
             >
               {existingRating ? "Perbarui rating Ebrystore" : "Beri rating untuk Ebrystore"}
-            </h1>
+            </h2>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               {isAuthenticated
                 ? "Terhubung ke akun kamu. Riwayat order nyata otomatis memberi lencana Pembeli Terverifikasi."
@@ -421,8 +421,8 @@ function PlatformRatingModal({
                       className={cn(
                         "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45",
                         active
-                          ? "border-[#111418] bg-[#111418] text-white dark:border-foreground dark:bg-foreground dark:text-background"
-                          : "border-border/85 bg-card text-foreground hover:bg-surface",
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-foreground hover:bg-surface",
                       )}
                     >
                       {active ? <Check className="size-3.5" aria-hidden="true" /> : null}
@@ -446,7 +446,7 @@ function PlatformRatingModal({
                   minLength={2}
                   maxLength={60}
                   autoComplete="name"
-                  placeholder="Contoh: Raka Pratama"
+                  placeholder="Nama tampilan kamu"
                   value={reviewerName}
                   onChange={(e) => setReviewerName(e.target.value)}
                   className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -521,7 +521,7 @@ function PlatformRatingModal({
               <button
                 type="submit"
                 disabled={mutation.isPending}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#111418] px-5 text-sm font-semibold text-white shadow-xs transition-opacity hover:opacity-92 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-foreground dark:text-background"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <Star className="size-4 fill-current" aria-hidden="true" />
                 <span>
@@ -619,30 +619,25 @@ export function PlatformRatingSection({
     <section
       id="rating-ebrystore"
       aria-labelledby="rating-ebrystore-heading"
-      className="scroll-mt-20 rounded-3xl border border-border/85 bg-card p-5 shadow-[var(--elev-1)] sm:p-7 lg:p-9"
+      className="scroll-mt-20 rounded-2xl border border-border bg-card p-5 sm:p-7 lg:p-8"
     >
       {/* Baris header */}
-      <div className="flex flex-col gap-4 border-b border-border/75 pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-border/85 bg-surface px-3 py-1 text-xs font-semibold text-foreground">
-            <ShieldCheck className="size-3.5 text-foreground" aria-hidden="true" />
-            <span>Penilaian Publik Ebrystore</span>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2
+              id="rating-ebrystore-heading"
+              className="font-display text-[clamp(1.4rem,1.1rem+1vw,2rem)] font-bold leading-tight tracking-[-0.03em] text-foreground [text-wrap:balance]"
+            >
+              Rating pengguna untuk Ebrystore
+            </h2>
             {summary.total > 0 ? (
-              <>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <span className="tabular-nums">{summary.average.toFixed(1)} / 5</span>
-              </>
+              <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-primary">
+                <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+                <span>{summary.average.toFixed(1)} / 5</span>
+              </span>
             ) : null}
           </div>
-
-          <h2
-            id="rating-ebrystore-heading"
-            className="mt-3 font-display text-[clamp(1.45rem,1.15rem+1.1vw,2.1rem)] font-bold leading-tight tracking-[-0.03em] text-foreground [text-wrap:balance]"
-          >
-            Rating pengguna untuk Ebrystore
-          </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
             Suara terbuka dari pengunjung dan pembeli. Bagikan penilaianmu secara langsung agar
             orang lain tahu pengalaman nyata bertransaksi di Ebrystore.
@@ -654,7 +649,7 @@ export function PlatformRatingSection({
             type="button"
             disabled={setupPending}
             onClick={() => setModalOpen(true)}
-            className="home-studio-lift inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#111418] px-5 text-sm font-semibold text-white shadow-xs transition-opacity hover:opacity-92 disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-foreground dark:text-background"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <MessageSquarePlus className="size-4 shrink-0" aria-hidden="true" />
             <span>{myRating ? "Perbarui rating kamu" : "Beri rating Ebrystore"}</span>
@@ -719,7 +714,7 @@ export function PlatformRatingSection({
                       className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-border/80"
                     >
                       <span
-                        className="block h-full rounded-full bg-[#111418] transition-[width] duration-300 dark:bg-foreground motion-reduce:transition-none"
+                        className="block h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
                         style={{ width: `${bin.percent}%` }}
                       />
                     </span>
@@ -797,10 +792,10 @@ export function PlatformRatingSection({
                       setExpanded(false);
                     }}
                     className={cn(
-                      "min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "min-h-11 rounded-control px-3.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       selected
-                        ? "bg-[#111418] text-white dark:bg-foreground dark:text-background"
-                        : "border border-border/80 bg-surface/65 text-muted-foreground hover:text-foreground",
+                        ? "bg-primary text-primary-foreground"
+                        : "border border-border bg-surface text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {tab.label}

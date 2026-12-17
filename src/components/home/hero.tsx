@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowRight,
-  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -11,11 +9,9 @@ import {
   ShoppingBag,
   Smartphone,
   Star,
-  Zap,
 } from "lucide-react";
 
 import { TerasMark } from "@/components/threads/teras-brand";
-import { BorderTrail, SlidingNumber, SpotlightCard } from "@/components/home/motion-primitives";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import type { HomeEcosystemStats } from "@/lib/catalog.functions";
 import { ANDROID_APP_RELEASE } from "@/lib/mobile-app-release";
@@ -309,11 +305,11 @@ export function PromoBannerCarousel({
 }
 
 /**
- * Hero beranda editorial bergaya studio (ChronoTask + Frame):
- * - Kanvas terang bertekstur micro-dot dengan emblem squircle melayang di poros tengah.
- * - Judul display dua nada + subjudul inline ber-chip interaktif (Teras, Marketplace, Chat, TerasPPOB).
- * - Empat mini-widget taktil dekoratif di sudut desktop (`xl:block`, `aria-hidden="true"` tanpa kontrol fokus)
- *   serta dock 3-pilar elevasi di dasar hero untuk mobile & desktop.
+ * Hero beranda Teras Editorial (asimetris, datar, dan langsung pada fungsi):
+ * - Kolom kiri: judul display penuh kontras, ringkasan 1 paragraf, dua aksi utama,
+ *   serta baris bukti nyata dari database (jumlah katalog/toko, rating publik, APK Android).
+ * - Kolom kanan: pemilih tiga pilar (Teras & Klip, Marketplace, Chat Toko) tanpa grid latar,
+ *   mesh dekoratif, kartu tempelan miring, maupun animasi border tak berujung.
  */
 export function HomeHero({
   isAuthenticated = false,
@@ -347,154 +343,82 @@ export function HomeHero({
   return (
     <section
       aria-labelledby="hero-heading"
-      className="relative overflow-x-clip border-b border-border bg-surface/55 dark:bg-background xl:px-5 xl:py-5"
+      className="border-b border-border bg-card"
     >
-      <div className="relative mx-auto w-full max-w-[92rem] overflow-hidden bg-card xl:rounded-[32px] xl:border xl:border-border/80 xl:shadow-[0_24px_64px_-38px_rgba(15,23,42,0.16)]">
-        {/* Latar hero: grid tipis + mesh lembut (dua lapis saja, sesuai DESIGN.md) */}
-        <div
-          aria-hidden="true"
-          className="ebry-patterncraft-grid pointer-events-none absolute inset-0 opacity-35"
-        />
-        <div
-          aria-hidden="true"
-          className="ebry-feral-mesh pointer-events-none absolute inset-0 opacity-75"
-        />
-
-        <div className="relative z-10 mx-auto w-full max-w-[84rem] px-4 pb-10 pt-10 sm:px-6 sm:pb-14 sm:pt-14 lg:px-10 lg:pb-16 lg:pt-16">
-          {/* Dua catatan sudut desktop (aria-hidden, tanpa elemen fokus): escrow dan TerasPPOB */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-6 top-8 hidden h-[26.5rem] xl:block 2xl:inset-x-10"
-          >
-            {/* Kiri Atas: Catatan Escrow + Lencana Centang Melayang */}
-            <div className="absolute left-0 top-1 w-52 -rotate-3 select-none">
-              <div className="home-sticky-note relative rounded-2xl p-4">
-                <span className="absolute left-1/2 top-2 size-2 -translate-x-1/2 rounded-full bg-destructive/75 shadow-xs" />
-                <p className="mt-1.5 text-[11px] font-semibold leading-relaxed">
-                  Uang pesanan jasa ditahan di escrow sampai hasilnya kamu terima.
-                </p>
-              </div>
-              <div className="home-squircle-icon -mt-5 ml-4 grid size-12 rotate-6 place-items-center rounded-[16px]">
-                <span className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-                  <Check className="size-4" strokeWidth={2.5} />
-                </span>
-              </div>
-            </div>
-
-            {/* Kanan Atas: Kartu TerasPPOB 24 Jam + Ikon Instan */}
-            <div className="absolute right-0 top-2 w-56 rotate-3 select-none">
-              <div className="home-float-card rounded-2xl p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-foreground">TerasPPOB</span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 text-[10px] font-semibold text-success">
-                    <span className="size-1.5 rounded-full bg-success" />
-                    24 Jam
-                  </span>
-                </div>
-                <div className="mt-2.5 rounded-xl border border-border/70 bg-surface/80 p-2.5">
-                  <p className="text-[11px] font-semibold text-foreground">
-                    Pulsa, Data &amp; Token PLN
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">
-                    Gagal, uang kembali ke Saldo
-                  </p>
-                </div>
-              </div>
-              <div className="home-squircle-icon -ml-5 -mt-12 grid size-12 -rotate-6 place-items-center rounded-[16px] text-primary">
-                <Zap className="size-5" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-
-          {/* Poros tengah: emblem, judul dua nada, ringkasan, aksi utama */}
-          <div className="relative z-10 mx-auto max-w-[42rem] text-center">
-            {/* Emblem logo */}
-            <div className="home-squircle-icon mx-auto mb-6 grid size-15 place-items-center rounded-[20px] sm:mb-7 sm:size-[4.5rem] sm:rounded-[22px]">
-              {logoUrl ? (
-                <img
-                  src={optimizedMediaUrl(logoUrl, 128)}
-                  alt={`Logo ${brandName}`}
-                  width={36}
-                  height={36}
-                  fetchPriority="high"
-                  decoding="async"
-                  className="size-9 object-contain sm:size-10"
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="grid grid-cols-2 gap-1.5"
-                >
-                  <span className="size-3 rounded-full bg-primary" />
-                  <span className="size-3 rounded-full bg-foreground" />
-                  <span className="size-3 rounded-full bg-foreground" />
-                  <span className="size-3 rounded-full bg-accent" />
-                </span>
-              )}
+      <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16 2xl:max-w-[88rem]">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+          {/* Kolom Kiri: Headline penuh kontras, aksi utama, dan bukti katalog nyata */}
+          <div className="min-w-0 lg:col-span-7">
+            <div className="mb-4 flex items-center gap-2.5 text-sm font-semibold text-foreground">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface">
+                {logoUrl ? (
+                  <img
+                    src={optimizedMediaUrl(logoUrl, 96)}
+                    alt={`Logo ${brandName}`}
+                    width={22}
+                    height={22}
+                    fetchPriority="high"
+                    decoding="async"
+                    className="size-5.5 object-contain"
+                  />
+                ) : (
+                  <TerasMark className="size-4 text-primary" />
+                )}
+              </span>
+              <span>{brandName}</span>
             </div>
 
             <h1
               id="hero-heading"
-              className="text-balance font-display text-[clamp(2.1rem,1.35rem+2.55vw,3.6rem)] font-bold leading-[1.07] tracking-[-0.04em] text-foreground"
+              className="max-w-[19ch] text-balance font-display text-[clamp(2rem,1.25rem+2.5vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.038em] text-foreground"
             >
-              Satu ruang untuk konten,
-              <span className="mt-1 block text-muted-foreground/75 dark:text-muted-foreground/85">
-                jual beli digital, dan chat toko
-              </span>
+              Satu ruang untuk konten, jual beli digital, dan chat toko
             </h1>
 
-            <p className="mx-auto mt-5 max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground sm:mt-6 sm:text-[15px]">
-              Unggah karya di Teras, jual produk digital dan jasa, lalu jawab pembeli lewat chat
-              toko. Pulsa, paket data, dan token PLN ada di{" "}
+            <p className="mt-4 max-w-[54ch] text-pretty text-sm leading-relaxed text-muted-foreground sm:mt-5 sm:text-base">
+              Unggah karya di Teras, jual produk digital dan jasa ber-escrow, lalu jawab pembeli
+              lewat chat toko. Pulsa, paket data, dan token PLN tersedia 24 jam di{" "}
               <Link
                 to="/terasppob"
                 className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 TerasPPOB
               </Link>
-              . Semua dengan satu akun.
+              . Semua berjalan dalam satu akun.
             </p>
 
-            {/* Aksi utama dan sekunder */}
-            <div className="mt-7 grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:mt-8 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
+            {/* Dua aksi utama: tegas, datar, dan berjarak rapi */}
+            <div className="mt-7 flex flex-col gap-2.5 min-[400px]:flex-row min-[400px]:flex-wrap min-[400px]:items-center sm:mt-8 sm:gap-3">
               {isAuthenticated ? (
                 <Link
                   to="/dashboard"
-                  className="home-studio-lift group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_12px_26px_-10px_color-mix(in_oklch,var(--color-primary)_65%,transparent)] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-11 items-center justify-center rounded-control bg-primary px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <span>Buka Teras</span>
-                  <ArrowRight
-                    className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                    aria-hidden="true"
-                  />
+                  Buka Teras
                 </Link>
               ) : (
                 <Link
                   to="/auth"
                   search={{ mode: "daftar" }}
-                  className="home-studio-lift group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_12px_26px_-10px_color-mix(in_oklch,var(--color-primary)_65%,transparent)] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-11 items-center justify-center rounded-control bg-primary px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <span>Daftar gratis</span>
-                  <ArrowRight
-                    className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                    aria-hidden="true"
-                  />
+                  Daftar gratis
                 </Link>
               )}
 
               <a
                 href="#etalase-langsung"
-                className="ebry-transition-card inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-card/95 px-5 text-sm font-semibold text-foreground shadow-xs hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-background px-5 text-sm font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Jelajahi katalog
               </a>
             </div>
 
-            {/* Bukti katalog dari database + tautan APK Android */}
-            <div className="mt-6 flex flex-col items-center justify-center gap-2.5 text-xs text-muted-foreground sm:mt-7 sm:flex-row sm:flex-wrap sm:gap-x-5 sm:gap-y-2">
+            {/* Baris bukti nyata dari database + rating publik + tautan APK Android */}
+            <div className="mt-7 flex flex-col gap-3 border-t border-border pt-5 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2.5">
               <a
                 href="#etalase-langsung"
-                className="inline-flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 items-center gap-2.5 rounded-lg transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {visibleStores.length > 0 ? (
                   <span className="flex -space-x-2" aria-hidden="true">
@@ -525,17 +449,11 @@ export function HomeHero({
                   {catalogTotal > 0 ? (
                     <>
                       <strong className="font-semibold text-foreground">
-                        <SlidingNumber value={catalogTotal} suffix=" produk & jasa" />
+                        {catalogTotal.toLocaleString("id-ID")} produk &amp; jasa
                       </strong>
-                      {activeStores > 0 ? (
-                        <SlidingNumber
-                          value={activeStores}
-                          prefix=" dari "
-                          suffix=" toko terverifikasi"
-                        />
-                      ) : (
-                        " siap dipesan lewat QRIS & Saldo"
-                      )}
+                      {activeStores > 0
+                        ? ` dari ${activeStores.toLocaleString("id-ID")} toko terverifikasi`
+                        : " siap dipesan lewat QRIS & Saldo"}
                     </>
                   ) : (
                     <>
@@ -548,16 +466,15 @@ export function HomeHero({
                 </span>
               </a>
 
-              <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
-
               {platformRating && platformRating.total > 0 ? (
                 <>
+                  <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
                   <a
                     href="#rating-ebrystore"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <Star
-                      className="size-3.5 shrink-0 fill-[#f59e0b] text-[#f59e0b]"
+                      className="size-3.5 shrink-0 fill-warning text-warning"
                       aria-hidden="true"
                     />
                     <span className="tabular-nums">
@@ -567,151 +484,115 @@ export function HomeHero({
                       ({platformRating.total} rating Ebrystore)
                     </span>
                   </a>
-                  <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
                 </>
               ) : null}
 
-              <div className="flex w-full max-w-sm items-center justify-between gap-2.5 rounded-xl border border-border bg-surface/75 px-3 py-1.5 text-left sm:w-auto sm:max-w-none sm:border-0 sm:bg-transparent sm:p-0 sm:text-center">
+              <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={ANDROID_APP_RELEASE.arm64.href}
+                  download={ANDROID_APP_RELEASE.arm64.fileName}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-primary/35 bg-surface-selected px-3 text-xs font-semibold text-primary transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <Download className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>Unduh APK</span>
+                </a>
                 <a
                   href="#download-app"
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:hidden"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1.5 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <Smartphone className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-foreground tabular-nums">
-                      Android v{ANDROID_APP_RELEASE.version} ({ANDROID_APP_RELEASE.arm64.sizeLabel})
-                    </span>
-                    <span className="block text-xs font-medium text-primary">
-                      Info &amp; SHA-256
-                    </span>
+                  <Smartphone className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    v{ANDROID_APP_RELEASE.version} ({ANDROID_APP_RELEASE.arm64.sizeLabel}) · SHA-256
                   </span>
                 </a>
-                <span className="hidden min-w-0 items-center gap-2 tabular-nums sm:inline-flex">
-                  <Smartphone className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span>
-                    Android v{ANDROID_APP_RELEASE.version} ({ANDROID_APP_RELEASE.arm64.sizeLabel})
-                  </span>
-                </span>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <a
-                    href={ANDROID_APP_RELEASE.arm64.href}
-                    download={ANDROID_APP_RELEASE.arm64.fileName}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary/30 bg-surface-selected/75 px-3 text-xs font-semibold text-primary transition-colors hover:border-primary/55 hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <Download className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>Unduh APK</span>
-                  </a>
-                  <a
-                    href="#download-app"
-                    className="hidden min-h-11 items-center rounded-xl px-1.5 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
-                  >
-                    SHA-256
-                  </a>
-                </div>
               </div>
             </div>
           </div>
 
-          {/* Pemilih tiga pilar: satu-satunya tempat pilar dipilih di hero */}
-          <SpotlightCard className="home-float-card mx-auto mt-10 max-w-5xl rounded-[24px] sm:mt-12 xl:mt-16">
-            <BorderTrail size={84} />
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-surface/65 px-4 py-2.5 sm:px-6">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-card shadow-2xs">
-                  {logoUrl ? (
-                    <img
-                      src={optimizedMediaUrl(logoUrl, 128)}
-                      alt=""
-                      width={20}
-                      height={20}
-                      decoding="async"
-                      className="size-5 object-contain"
-                    />
-                  ) : (
-                    <ShoppingBag className="size-3.5 text-primary" aria-hidden="true" />
-                  )}
-                </span>
+          {/* Kolom Kanan: Pemilih 3 Pilar yang tenang, terstruktur, dan fungsional */}
+          <div className="min-w-0 lg:col-span-5">
+            <div className="overflow-hidden rounded-2xl border border-border bg-background">
+              <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 sm:px-5">
                 <p className="truncate text-xs font-semibold text-foreground">
                   Tiga pilar {brandName}
                 </p>
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  Pilih salah satu untuk melihat contohnya di bawah
-                </span>
+                <a
+                  href="#pilar-ekosistem"
+                  className="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Lihat contoh
+                </a>
               </div>
 
-              <a
-                href="#pilar-ekosistem"
-                className="group inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <span>Lihat contoh</span>
-              </a>
-            </div>
+              <div className="divide-y divide-border">
+                {HERO_PILLARS.map((pillar) => {
+                  const selected = activePillar === pillar.key;
+                  const isChat = pillar.key === "chat";
+                  const isTeras = pillar.key === "teras";
 
-            <div className="relative z-10 grid grid-cols-1 divide-y divide-border/80 md:grid-cols-3 md:divide-x md:divide-y-0">
-              {HERO_PILLARS.map((pillar) => {
-                const selected = activePillar === pillar.key;
-                const isChat = pillar.key === "chat";
-                const isTeras = pillar.key === "teras";
-
-                return (
-                  <button
-                    key={pillar.key}
-                    type="button"
-                    onClick={() => handlePickPillar(pillar.key)}
-                    aria-pressed={selected}
-                    className={cn(
-                      "group relative flex w-full min-w-0 flex-col items-start px-5 py-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring motion-reduce:transition-none sm:px-6 sm:py-5",
-                      selected ? "bg-surface-selected/55" : "bg-card/90 hover:bg-surface/65",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
+                  return (
+                    <button
+                      key={pillar.key}
+                      type="button"
+                      onClick={() => handlePickPillar(pillar.key)}
+                      aria-pressed={selected}
                       className={cn(
-                        "pointer-events-none absolute inset-x-0 top-0 h-0.5 transition-colors duration-150 motion-reduce:transition-none",
-                        selected ? "bg-primary" : "bg-transparent group-hover:bg-border",
+                        "group relative flex w-full min-w-0 items-start gap-3.5 px-4 py-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring motion-reduce:transition-none sm:px-5",
+                        selected ? "bg-surface-selected/65" : "bg-card hover:bg-surface/70",
                       )}
-                    />
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "pointer-events-none absolute inset-y-0 left-0 w-[3px] transition-colors duration-150 motion-reduce:transition-none",
+                          selected ? "bg-primary" : "bg-transparent group-hover:bg-border",
+                        )}
+                      />
 
-                    <div className="flex w-full items-center justify-between gap-2">
                       <span
                         className={cn(
-                          "grid size-10 shrink-0 place-items-center rounded-xl border border-border/60 shadow-2xs transition-transform duration-150 group-hover:scale-[1.03] motion-reduce:transition-none",
+                          "mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border border-border",
                           isChat
                             ? "bg-chat-out text-wa-brand"
                             : isTeras
                               ? "bg-surface-selected text-primary"
-                              : "bg-primary/10 text-accent",
+                              : "bg-surface text-primary",
                         )}
                       >
                         <PillarIcon pillar={pillar.key} />
                       </span>
 
-                      <span className="flex items-center gap-2">
-                        {selected ? (
-                          <span className="rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                            Aktif
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-display text-sm font-bold text-foreground transition-colors group-hover:text-primary sm:text-[15px]">
+                            {pillar.label}
                           </span>
-                        ) : null}
-                        <span
-                          aria-hidden="true"
-                          className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"
-                        >
-                          {pillar.index}
+                          <span className="flex items-center gap-2">
+                            {selected ? (
+                              <span className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
+                                Aktif
+                              </span>
+                            ) : null}
+                            <span
+                              aria-hidden="true"
+                              className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"
+                            >
+                              {pillar.index}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                          {pillar.description}
                         </span>
                       </span>
-                    </div>
-
-                    <span className="mt-3.5 block font-display text-sm font-bold text-foreground transition-colors group-hover:text-primary sm:text-base">
-                      {pillar.label}
-                    </span>
-                    <span className="mt-1 block text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                      {pillar.description}
-                    </span>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </SpotlightCard>
+          </div>
         </div>
       </div>
     </section>
