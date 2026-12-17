@@ -15,40 +15,40 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Ban,
-  BellOff,
-  BriefcaseBusiness,
-  Check,
-  CheckCheck,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Copy,
-  FileText,
-  ImageIcon,
-  Info,
-  Loader2,
-  Lock,
-  Mail,
-  MapPin,
-  Mic,
-  MoreVertical,
-  Package,
-  Pencil,
-  Pin,
-  PinOff,
-  Plus,
-  RefreshCw,
-  Reply,
-  Search,
-  SendHorizontal,
-  ShieldAlert,
-  ShoppingBag,
-  Trash2,
-  Wifi,
-  WifiOff,
-  X,
-} from "lucide-react";
+  MetaBanIcon as Ban,
+  MetaBellSlashIcon as BellOff,
+  MetaBriefcaseIcon as BriefcaseBusiness,
+  MetaCaretDownIcon as ChevronDown,
+  MetaCaretUpIcon as ChevronUp,
+  MetaCheckIcon as Check,
+  MetaChecksIcon as CheckCheck,
+  MetaCopyIcon as Copy,
+  MetaDotsThreeVerticalIcon as MoreVertical,
+  MetaFileTextIcon as FileText,
+  MetaImagePlusIcon as ImageIcon,
+  MetaInfoIcon as Info,
+  MetaLockIcon as Lock,
+  MetaMailIcon as Mail,
+  MetaMapPinIcon as MapPin,
+  MetaMicIcon as Mic,
+  MetaPackageIcon as Package,
+  MetaPencilIcon as Pencil,
+  MetaPinIcon as Pin,
+  MetaPinSlashIcon as PinOff,
+  MetaPlusIcon as Plus,
+  MetaRefreshIcon as RefreshCw,
+  MetaReplyIcon as Reply,
+  MetaSearchIcon as Search,
+  MetaSendIcon as SendHorizontal,
+  MetaShieldWarningIcon as ShieldAlert,
+  MetaShopIcon as ShoppingBag,
+  MetaSpinnerIcon as Loader2,
+  MetaTimeIcon as Clock,
+  MetaTrashIcon as Trash2,
+  MetaWifiIcon as Wifi,
+  MetaWifiSlashIcon as WifiOff,
+  MetaCloseIcon as X,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -2346,46 +2346,46 @@ function Composer({
                 aria-label="Lampirkan"
                 className="grid size-11 shrink-0 place-items-center rounded-full text-[var(--wa-in-meta)] transition-colors hover:bg-black/5 hover:text-[var(--wa-in-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
               >
-                <Plus className="size-6" strokeWidth={2.25} aria-hidden="true" />
+                <Plus className="size-5" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" className="w-60 rounded-2xl p-2">
+            <DropdownMenuContent side="top" align="start" className="w-60 rounded-xl border border-border bg-card p-1.5 shadow-[0_14px_36px_-14px_rgba(10,10,11,0.22)] dark:shadow-[0_16px_42px_-14px_rgba(0,0,0,0.72)]">
               <DropdownMenuItem
-                className="min-h-11 gap-3 rounded-xl"
+                className="min-h-11 gap-3 rounded-lg"
                 onSelect={() => imageRef.current?.click()}
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400">
-                  <ImageIcon className="size-4" aria-hidden="true" />
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-foreground">
+                  <ImageIcon active className="size-4" aria-hidden="true" />
                 </span>
                 <span>Foto & Galeri (maks 4)</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                className="min-h-11 gap-3 rounded-xl"
+                className="min-h-11 gap-3 rounded-lg"
                 onSelect={() => fileRef.current?.click()}
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                  <FileText className="size-4" aria-hidden="true" />
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-foreground">
+                  <FileText active className="size-4" aria-hidden="true" />
                 </span>
                 <span>Dokumen</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                className="min-h-11 gap-3 rounded-xl"
+                className="min-h-11 gap-3 rounded-lg"
                 onSelect={() =>
                   onOpenLocationPicker ? onOpenLocationPicker() : onAttach({ kind: "location" })
                 }
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-                  <MapPin className="size-4" aria-hidden="true" />
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-[#3B6300] dark:text-[#C6F432]">
+                  <MapPin active className="size-4" aria-hidden="true" />
                 </span>
                 <span>Lokasi (dengan peta)</span>
               </DropdownMenuItem>
               {onOpenCatalog ? (
                 <DropdownMenuItem
-                  className="min-h-11 gap-3 rounded-xl"
+                  className="min-h-11 gap-3 rounded-lg"
                   onSelect={onOpenCatalog}
                 >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400">
-                    <ShoppingBag className="size-4" aria-hidden="true" />
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-foreground">
+                    <ShoppingBag active className="size-4" aria-hidden="true" />
                   </span>
                   <span>Produk / Jasa</span>
                 </DropdownMenuItem>

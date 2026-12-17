@@ -2,35 +2,33 @@ import { memo, useCallback, useEffect, useRef, useState, type FormEvent } from "
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  BarChart3,
-  Check,
-  ExternalLink,
-  Flag,
-  Gift,
-  Loader2,
-  Lock,
-  MessagesSquare,
-  MoreHorizontal,
-  Pin,
-  Plus,
-  Quote,
-  ShieldCheck,
-  Store,
-  Trash2,
-  Unlock,
-  UserCheck,
-  UserPlus,
-} from "lucide-react";
 import { toast } from "sonner";
 import {
+  MetaArrowUpRightIcon,
   MetaBookmarkIcon,
+  MetaChartBarIcon,
   MetaChatIcon,
+  MetaChatsCircleIcon,
+  MetaCheckIcon,
   MetaCoinsIcon,
+  MetaDotsThreeIcon,
+  MetaFlagIcon,
+  MetaGiftIcon,
   MetaHeartIcon,
+  MetaLockIcon,
+  MetaLockOpenIcon,
+  MetaPinIcon,
+  MetaPlusIcon,
+  MetaQuotesIcon,
   MetaRepostIcon,
   MetaSealCheckIcon,
   MetaShareIcon,
+  MetaShieldIcon,
+  MetaSpinnerIcon,
+  MetaStoreIcon,
+  MetaTrashIcon,
+  MetaUserCheckIcon,
+  MetaUserPlusIcon,
 } from "@/components/icons/meta-icons";
 import { pushSocialToast } from "./social-toast";
 
@@ -173,7 +171,7 @@ export function AuthorAvatar({
           aria-label={`Ikuti ${displayName}`}
           className="absolute -bottom-0.5 -right-0.5 grid size-[17px] place-items-center rounded-full border-[1.5px] border-white bg-foreground text-background transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-[#0a0a0a]"
         >
-          <Plus className="size-2.5" strokeWidth={3} aria-hidden="true" />
+          <MetaPlusIcon className="size-2.5" aria-hidden="true" />
         </button>
       ) : null}
     </span>
@@ -469,7 +467,7 @@ function ThreadPollWidget({
     <div className="mt-2.5 space-y-1.5 rounded-2xl border border-border/85 bg-surface/50 p-3">
       <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <BarChart3 className="size-3.5 text-accent" aria-hidden="true" />
+          <MetaChartBarIcon active className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
           <span>Polling Komunitas</span>
         </span>
         <span className="tabular-nums">
@@ -506,7 +504,7 @@ function ThreadPollWidget({
               ) : null}
               <span className="relative z-[1] flex min-w-0 items-center gap-1.5">
                 {chosen ? (
-                  <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                  <MetaCheckIcon className="size-3.5 shrink-0 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                 ) : null}
                 <span className="truncate">{opt.label}</span>
               </span>
@@ -541,13 +539,13 @@ function ThreadFreebieCard({
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border/80 bg-card text-primary">
           {unlocked ? (
-            <Unlock className="size-4" aria-hidden="true" />
+            <MetaLockOpenIcon active className="size-4" aria-hidden="true" />
           ) : (
-            <Gift className="size-4" aria-hidden="true" />
+            <MetaGiftIcon active className="size-4" aria-hidden="true" />
           )}
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-primary">
+          <p className="text-[11px] font-semibold text-[#3B6300] dark:text-[#C6F432]">
             {unlocked ? "File gratis terbuka" : "Bonus gratis kreator"}
           </p>
           <p className="truncate text-xs font-semibold text-foreground">{title}</p>
@@ -559,28 +557,28 @@ function ThreadFreebieCard({
           href={safeExternalHref(url)!}
           target="_blank"
           rel="noopener noreferrer"
-          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#C6F432] px-3.5 text-xs font-semibold text-[#08090A] hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>Buka</span>
-          <ExternalLink className="size-3.5" aria-hidden="true" />
+          <MetaArrowUpRightIcon className="size-3.5" aria-hidden="true" />
         </a>
       ) : unlocked ? (
         <span className="text-xs font-medium text-muted-foreground">Tautan tidak valid</span>
       ) : readOnly ? (
         <Link
           to="/auth"
-          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#C6F432] px-3.5 text-xs font-semibold text-[#08090A] hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Lock className="size-3" aria-hidden="true" />
+          <MetaLockIcon active className="size-3" aria-hidden="true" />
           <span>Masuk untuk buka</span>
         </Link>
       ) : (
         <button
           type="button"
           onClick={onFollowUnlock}
-          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#C6F432] px-3.5 text-xs font-semibold text-[#08090A] hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Lock className="size-3" aria-hidden="true" />
+          <MetaLockIcon active className="size-3" aria-hidden="true" />
           <span>Ikuti &amp; buka</span>
         </button>
       )}
@@ -914,7 +912,7 @@ export const ThreadCard = memo(function ThreadCard({
       {/* Pinned / Official Notice header */}
       {post.isPinned ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-6 text-xs font-medium text-muted-foreground">
-          <Pin className="size-3.5 shrink-0" aria-hidden="true" />
+          <MetaPinIcon active className="size-3.5 shrink-0" aria-hidden="true" />
           <span>
             {post.isOfficialNotice ? "Pengumuman Resmi Ebrystore" : "Disematkan di Teras"}
           </span>
@@ -1054,12 +1052,12 @@ export const ThreadCard = memo(function ThreadCard({
                       aria-label="Opsi utas"
                       className="-my-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground/80 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <MoreHorizontal className="size-[18px]" aria-hidden="true" />
+                      <MetaDotsThreeIcon className="size-[18px]" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
-                    className="w-52 rounded-xl border border-border/80 bg-card p-1.5 shadow-[var(--elev-3)]"
+                    className="w-52 rounded-xl border border-border bg-card p-1.5 shadow-[0_14px_36px_-14px_rgba(10,10,11,0.2)] dark:shadow-[0_16px_42px_-14px_rgba(0,0,0,0.72)]"
                   >
                     <DropdownMenuItem
                       className="min-h-10 gap-2.5 rounded-lg"
@@ -1076,13 +1074,13 @@ export const ThreadCard = memo(function ThreadCard({
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/u/$handle" params={{ handle: post.author.handle }}>
-                        <UserCheck className="size-4" /> Profil @{post.author.handle}
+                        <MetaUserCheckIcon className="size-4" aria-hidden="true" /> Profil @{post.author.handle}
                       </Link>
                     </DropdownMenuItem>
                     {post.author.verifiedStore ? (
                       <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                         <Link to="/toko/$slug" params={{ slug: post.author.verifiedStore.slug }}>
-                          <Store className="size-4" /> Kunjungi toko
+                          <MetaStoreIcon className="size-4" aria-hidden="true" /> Kunjungi toko
                         </Link>
                       </DropdownMenuItem>
                     ) : null}
@@ -1093,11 +1091,11 @@ export const ThreadCard = memo(function ThreadCard({
                       >
                         {post.author.isFollowedByMe ? (
                           <>
-                            <UserCheck className="size-4" /> Berhenti mengikuti
+                            <MetaUserCheckIcon active className="size-4" aria-hidden="true" /> Berhenti mengikuti
                           </>
                         ) : (
                           <>
-                            <UserPlus className="size-4" /> Ikuti @{post.author.handle}
+                            <MetaUserPlusIcon className="size-4" aria-hidden="true" /> Ikuti @{post.author.handle}
                           </>
                         )}
                       </DropdownMenuItem>
@@ -1108,14 +1106,14 @@ export const ThreadCard = memo(function ThreadCard({
                         className="min-h-10 gap-2.5 rounded-lg text-destructive focus:text-destructive"
                         onSelect={() => setConfirmDeleteOpen(true)}
                       >
-                        <Trash2 className="size-4" /> Hapus utas
+                        <MetaTrashIcon className="size-4" aria-hidden="true" /> Hapus utas
                       </DropdownMenuItem>
                     ) : actions.onReport ? (
                       <DropdownMenuItem
                         className="min-h-10 gap-2.5 rounded-lg text-destructive focus:text-destructive"
                         onSelect={() => actions.onReport?.(post.targetPostId, "spam")}
                       >
-                        <Flag className="size-4" /> Laporkan utas
+                        <MetaFlagIcon className="size-4" aria-hidden="true" /> Laporkan utas
                       </DropdownMenuItem>
                     ) : null}
                   </DropdownMenuContent>
@@ -1134,13 +1132,13 @@ export const ThreadCard = memo(function ThreadCard({
                   title={`Toko terverifikasi: ${post.author.verifiedStore.name}`}
                   className="inline-flex min-w-0 max-w-[220px] items-center gap-1 rounded-xs font-medium text-muted-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Store className="size-3 shrink-0 text-muted-foreground/75" aria-hidden="true" />
+                  <MetaStoreIcon className="size-3 shrink-0 text-muted-foreground/75" aria-hidden="true" />
                   <span className="truncate">{post.author.verifiedStore.name}</span>
                 </Link>
               ) : null}
               {post.isVerifiedBuyer ? (
-                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success">
-                  <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
+                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[#3B6300] dark:text-[#C6F432]">
+                  <MetaShieldIcon active className="size-3 shrink-0" aria-hidden="true" />
                   <span>Pembeli Terverifikasi</span>
                 </span>
               ) : null}
@@ -1161,10 +1159,10 @@ export const ThreadCard = memo(function ThreadCard({
               onClick={handleAutoDmShortcut}
               className="ios-press mt-2.5 inline-flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-surface/75 px-3.5 py-2.5 text-left text-xs text-foreground transition-colors hover:border-primary/45 hover:bg-surface-selected/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <MessagesSquare className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <MetaChatsCircleIcon active className="size-3.5 shrink-0 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
               <span>
                 Balas{" "}
-                <strong className="font-mono font-semibold uppercase text-primary">
+                <strong className="font-mono font-semibold uppercase text-[#3B6300] dark:text-[#C6F432]">
                   {post.autoDm.keyword}
                 </strong>{" "}
                 untuk terima tautan otomatis di Chat
@@ -1434,7 +1432,7 @@ export const ThreadCard = memo(function ThreadCard({
                     className="min-h-10 gap-2.5 rounded-xl"
                     onSelect={() => actions.onQuote(post)}
                   >
-                    <Quote className="size-4" /> Kutip utas
+                    <MetaQuotesIcon className="size-4" aria-hidden="true" /> Kutip utas
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1452,7 +1450,7 @@ export const ThreadCard = memo(function ThreadCard({
               />
             </button>
 
-            <div className="ml-auto flex items-center gap-0.5">
+            <div className="ml-auto flex items-center gap-1.5">
               {!readOnly && !post.author.isSelf ? (
                 <>
                   <ThreadHypeButton
@@ -1467,15 +1465,15 @@ export const ThreadCard = memo(function ThreadCard({
                     aria-label={`Traktir saldo untuk @${post.author.handle}`}
                     title="Traktir Saldo Ebrystore"
                     className={cn(
-                      "ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[12.5px]",
+                      "ios-press inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-full border px-2 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-2.5 sm:text-[12px]",
                       tipPanelOpen || localTips?.viewerTipped
-                        ? "bg-foreground/[0.08] font-semibold text-foreground dark:bg-white/[0.12]"
-                        : "text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground",
+                        ? "border-[#3B6300]/25 bg-[#EDF8C8] text-[#3B6300] dark:border-[#C6F432]/35 dark:bg-[#C6F432]/15 dark:text-[#C6F432]"
+                        : "border-border bg-card text-foreground/80 hover:border-foreground/30 hover:bg-surface hover:text-foreground",
                     )}
                   >
                     <MetaCoinsIcon
                       active={tipPanelOpen || Boolean(localTips?.viewerTipped)}
-                      className="size-[17px] shrink-0 sm:size-[18px]"
+                      className="size-[15px] shrink-0 sm:size-[16px]"
                       aria-hidden="true"
                     />
                     <span className="hidden sm:inline">Traktir</span>
@@ -1491,15 +1489,15 @@ export const ThreadCard = memo(function ThreadCard({
                 aria-label={post.viewerBookmarked ? "Hapus dari tersimpan" : "Simpan utas"}
                 aria-pressed={post.viewerBookmarked}
                 className={cn(
-                  "ios-press -mr-1 inline-flex h-8 min-w-7 items-center justify-center rounded-full px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mr-0 sm:h-9 sm:min-w-9 sm:px-2",
+                  "ios-press inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   post.viewerBookmarked
-                    ? "text-primary"
-                    : "text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground",
+                    ? "border-[#0A0A0B] bg-[#0A0A0B] text-[#C6F432] dark:border-[#C6F432]/35 dark:bg-[#C6F432]/15 dark:text-[#C6F432]"
+                    : "border-border bg-card text-foreground/75 hover:border-foreground/30 hover:bg-surface hover:text-foreground",
                 )}
               >
                 <MetaBookmarkIcon
                   active={post.viewerBookmarked}
-                  className="size-[18px] shrink-0 sm:size-[19px]"
+                  className="size-[15px] shrink-0 sm:size-[16px]"
                   aria-hidden="true"
                 />
               </button>
@@ -1571,7 +1569,7 @@ export const ThreadCard = memo(function ThreadCard({
                 <span className="h-6 w-[2px] rounded-full bg-border" aria-hidden="true" />
               </div>
               <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                <MetaSpinnerIcon className="size-3.5 animate-spin" aria-hidden="true" />
                 <span>Memuat balasan...</span>
               </div>
             </div>
@@ -1624,8 +1622,8 @@ export const ThreadCard = memo(function ThreadCard({
                           />
                         ) : null}
                         {reply.isVerifiedBuyer ? (
-                          <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-success">
-                            <ShieldCheck className="size-3" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-[#3B6300] dark:text-[#C6F432]">
+                            <MetaShieldIcon active className="size-3" aria-hidden="true" />
                             Pembeli
                           </span>
                         ) : null}
@@ -1738,7 +1736,7 @@ export const ThreadCard = memo(function ThreadCard({
                       className="ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {sendingInline ? (
-                        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                        <MetaSpinnerIcon className="size-3.5 animate-spin" aria-hidden="true" />
                       ) : (
                         <span>Kirim</span>
                       )}
@@ -1756,7 +1754,7 @@ export const ThreadCard = memo(function ThreadCard({
         <AlertDialogContent className="max-w-[380px] rounded-2xl border border-border/80 bg-card p-5 shadow-[var(--elev-3)]">
           <AlertDialogHeader className="space-y-2 text-left">
             <span className="grid size-10 place-items-center rounded-xl border border-destructive/20 bg-destructive/10 text-destructive">
-              <Trash2 className="size-4" aria-hidden="true" />
+              <MetaTrashIcon active className="size-4" aria-hidden="true" />
             </span>
             <AlertDialogTitle className="font-display text-[16px] font-bold tracking-[-0.02em] text-foreground">
               Hapus utas ini?

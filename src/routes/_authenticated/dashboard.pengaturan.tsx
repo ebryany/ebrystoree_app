@@ -3,28 +3,28 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowUpRight,
-  BellRing,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Eye,
-  EyeOff,
-  Heart,
-  KeyRound,
-  LifeBuoy,
-  Lock,
-  LogOut,
-  Mail,
-  MessageSquarePlus,
-  MessagesSquare,
-  Pencil,
-  Phone,
-  ReceiptText,
-  UserRound,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+  MetaArrowUpRightIcon as ArrowUpRight,
+  MetaBellIcon as BellRing,
+  MetaChatDotsIcon as MessageSquarePlus,
+  MetaChatsCircleIcon as MessagesSquare,
+  MetaChevronLeftIcon as ChevronLeft,
+  MetaChevronRightIcon as ChevronRight,
+  MetaDownloadIcon as Download,
+  MetaEyeIcon as Eye,
+  MetaEyeSlashIcon as EyeOff,
+  MetaHeartIcon as Heart,
+  MetaKeyIcon as KeyRound,
+  MetaLifebuoyIcon as LifeBuoy,
+  MetaLockIcon as Lock,
+  MetaMailIcon as Mail,
+  MetaPencilIcon as Pencil,
+  MetaPhoneIcon as Phone,
+  MetaReceiptIcon as ReceiptText,
+  MetaSignOutIcon as LogOut,
+  MetaUserIcon as UserRound,
+  MetaWalletIcon as Wallet,
+  type MetaIconComponent,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { AuthorAvatar } from "@/components/threads/thread-card";
@@ -82,30 +82,30 @@ export const Route = createFileRoute("/_authenticated/dashboard/pengaturan")({
   component: PengaturanTerasPage,
 });
 
-/** Wadah ikon monokrom iOS squircle tanpa gradasi neon. */
+/** Ikon aksen bersih bergaya Dark Precision SaaS (tanpa kotak dekoratif berat). */
 function IosIconChip({
   icon: Icon,
   tone = "neutral",
 }: {
-  icon: LucideIcon;
+  icon: MetaIconComponent;
   tone?: "neutral" | "danger";
 }) {
   return (
     <span
       className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-xl border",
+        "grid size-8 shrink-0 place-items-center rounded-lg",
         tone === "danger"
-          ? "border-destructive/20 bg-destructive/10 text-destructive"
-          : "border-border/70 bg-surface text-primary",
+          ? "bg-destructive/10 text-destructive"
+          : "bg-surface text-foreground/85",
       )}
     >
-      <Icon className="size-[16px]" strokeWidth={1.9} aria-hidden="true" />
+      <Icon className="size-[17px]" aria-hidden="true" />
     </span>
   );
 }
 
 const IOS_ROW =
-  "ios-press flex min-h-[56px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.05] dark:hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "ios-press flex min-h-[56px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-surface/80 active:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function SettingsGroup({
   id,
@@ -120,16 +120,16 @@ function SettingsGroup({
 }) {
   return (
     <section aria-labelledby={id} className="space-y-2">
-      <div className="flex items-center justify-between gap-3 px-2">
+      <div className="flex items-center justify-between gap-3 px-1">
         <h2
           id={id}
-          className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/85"
+          className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground"
         >
           {label}
         </h2>
         {trailing}
       </div>
-      <div className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card">{children}</div>
+      <div className="teras-ios-glass-card overflow-hidden">{children}</div>
     </section>
   );
 }
@@ -142,7 +142,7 @@ function InfoRow({
   onEdit,
   trailing,
 }: {
-  icon: LucideIcon;
+  icon: MetaIconComponent;
   label: string;
   value: string | null | undefined;
   placeholder?: string;
@@ -200,7 +200,7 @@ function MenuRow({
   trailing,
   tone,
 }: {
-  icon: LucideIcon;
+  icon: MetaIconComponent;
   label: string;
   hint?: string;
   to?: string;
@@ -380,7 +380,7 @@ function PengaturanTerasPage() {
   });
 
   async function handleSignOut() {
-    await runPortalSignOut({}).catch(() => {});
+    await runPortalSignOut({}).catch(() => { });
     clearUserBrowserStorage();
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -417,7 +417,7 @@ function PengaturanTerasPage() {
     closeInlineEditor();
   }
 
-  const shortcuts: { to: string; icon: LucideIcon; label: string; meta?: string }[] = [
+  const shortcuts: { to: string; icon: MetaIconComponent; label: string; meta?: string }[] = [
     {
       to: "/dashboard/pesanan",
       icon: ReceiptText,
@@ -446,7 +446,7 @@ function PengaturanTerasPage() {
   return (
     <div className="mx-auto w-full max-w-[740px] space-y-5 pb-8">
       {/* Sticky Header Bar selaras dengan Notifikasi & Beranda */}
-      <header className="teras-ios-glass-bar sticky top-[56px] z-20 -mx-4 flex items-center gap-3 border-b border-border/80 px-4 py-3 md:static md:mx-0 md:rounded-2xl md:border md:border-border/80 md:bg-card md:px-4 md:py-3.5">
+      <header className="teras-ios-glass-bar sticky top-[56px] z-20 -mx-4 flex items-center gap-3 border-b border-border px-4 py-3 md:static md:mx-0 md:rounded-xl md:border md:border-border md:bg-card md:px-4 md:py-3.5">
         {activeEdit ? (
           <button
             type="button"
@@ -456,7 +456,7 @@ function PengaturanTerasPage() {
                 ? "Kembali ke profil Teras"
                 : "Kembali ke Pengaturan"
             }
-            className="ios-press grid size-9 shrink-0 place-items-center rounded-xl border border-border/80 bg-surface/65 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
@@ -464,7 +464,7 @@ function PengaturanTerasPage() {
           <Link
             to="/dashboard/profil"
             aria-label="Kembali ke profil Teras"
-            className="ios-press grid size-9 shrink-0 place-items-center rounded-xl border border-border/80 bg-surface/65 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
           </Link>
@@ -687,17 +687,17 @@ function PengaturanTerasPage() {
             <button
               type="submit"
               disabled={passwordMutation.isPending}
-              className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:opacity-92 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#C6F432] px-6 text-sm font-semibold text-[#08090A] hover:bg-[#B8E622] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {passwordMutation.isPending ? "Memperbarui..." : "Perbarui kata sandi"}
             </button>
           </div>
         </form>
       ) : (
-        /* Tampilan utama Pengaturan bergaya Teras x Apple iOS Settings Frosted Glass */
+        /* Tampilan utama Pengaturan Dark Precision SaaS */
         <>
           {/* Kartu Identitas Teras */}
-          <section aria-labelledby="teras-profile-card-heading" className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card">
+          <section aria-labelledby="teras-profile-card-heading" className="teras-ios-glass-card overflow-hidden">
             {isRenderableImageUrl(banner) ? (
               <div className="h-24 w-full overflow-hidden border-b border-border/70 bg-surface sm:h-28">
                 <img
@@ -743,9 +743,9 @@ function PengaturanTerasPage() {
                     data-profile-editor-trigger
                     onClick={() => openInlineEditor("profil")}
                     disabled={creatorQ.isPending}
-                    className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#0A0A0B] px-3.5 text-xs font-semibold text-[#FBFBFA] transition-colors hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#C6F432] dark:text-[#08090A] dark:hover:bg-[#B8E622]"
                   >
-                    <Pencil className="size-3.5 text-primary" aria-hidden="true" />
+                    <Pencil active className="size-3.5" aria-hidden="true" />
                     <span>Edit profil</span>
                   </button>
                 </div>
@@ -854,7 +854,7 @@ function PengaturanTerasPage() {
                     <li key={s.to} className="min-w-0">
                       <Link
                         to={s.to}
-                        className="teras-ios-glass-card ios-press flex h-full min-h-[82px] flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-3.5 transition-colors hover:border-primary/35 hover:bg-surface/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="teras-ios-glass-card ios-press flex h-full min-h-[82px] flex-col justify-between gap-2.5 p-3.5 transition-colors hover:border-foreground/30 hover:bg-surface/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <IosIconChip icon={s.icon} />
                         <span className="min-w-0">
@@ -933,7 +933,7 @@ function PengaturanTerasPage() {
                 </ul>
               </SettingsGroup>
 
-              <div className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card">
+              <div className="teras-ios-glass-card overflow-hidden">
                 <ul>
                   <MenuRow
                     icon={LogOut}

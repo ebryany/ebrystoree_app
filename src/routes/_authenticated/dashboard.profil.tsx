@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2 } from "lucide-react";
+import { MetaSpinnerIcon } from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { pushSocialToast } from "@/components/threads/social-toast";
@@ -79,8 +79,8 @@ function MyThreadsProfilePage() {
   if (bootstrapQ.isPending || (Boolean(handle) && profileQ.isPending)) {
     return (
       <div className="flex w-full min-w-0 items-start gap-6">
-        <div className="threads-stage-column teras-center-stage flex min-h-[24rem] w-full min-w-0 flex-1 items-center justify-center text-xs text-muted-foreground md:rounded-2xl md:border md:border-border/80">
-          <Loader2 className="mr-2 size-4 animate-spin text-primary" aria-hidden="true" />
+        <div className="threads-stage-column teras-center-stage flex min-h-[24rem] w-full min-w-0 flex-1 items-center justify-center text-xs text-muted-foreground md:rounded-xl md:border md:border-border">
+          <MetaSpinnerIcon className="mr-2 size-4 animate-spin text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
           Memuat profil Teras...
         </div>
       </div>
@@ -90,14 +90,12 @@ function MyThreadsProfilePage() {
   const creator = profileQ.data?.creator ?? bootstrapQ.data?.me ?? null;
   if (!creator) {
     return (
-      <div className="threads-stage-column teras-center-stage space-y-3 p-10 text-center md:rounded-2xl md:border md:border-border/80">
-        <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-          <TerasMark className="size-5" />
-        </span>
+      <div className="threads-stage-column teras-center-stage space-y-3 p-10 text-center md:rounded-xl md:border md:border-border">
+        <TerasMark className="mx-auto size-7 text-foreground/70" />
         <p className="font-display text-sm font-bold text-foreground">Profil belum tersedia</p>
         <Link
           to="/dashboard"
-          className="ios-press inline-flex min-h-10 items-center rounded-control bg-primary px-5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+          className="ios-press inline-flex min-h-10 items-center rounded-full bg-[#C6F432] px-5 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622]"
         >
           Kembali ke Beranda
         </Link>

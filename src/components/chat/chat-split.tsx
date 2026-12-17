@@ -3,17 +3,17 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ChevronDown,
-  ChevronLeft,
-  Mail,
-  MessageSquare,
-  MoreVertical,
-  Pin,
-  PinOff,
-  RefreshCw,
-  Search,
-  X,
-} from "lucide-react";
+  MetaCaretDownIcon as ChevronDown,
+  MetaChatsCircleIcon as MessageSquare,
+  MetaChevronLeftIcon as ChevronLeft,
+  MetaCloseIcon as X,
+  MetaDotsThreeVerticalIcon as MoreVertical,
+  MetaMailIcon as Mail,
+  MetaPinIcon as Pin,
+  MetaPinSlashIcon as PinOff,
+  MetaRefreshIcon as RefreshCw,
+  MetaSearchIcon as Search,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import {

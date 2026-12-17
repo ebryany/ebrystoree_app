@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
-import { ShoppingCart } from "lucide-react";
+import { MetaCartIcon } from "@/components/icons/meta-icons";
 
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
@@ -30,11 +30,11 @@ export function CartButton({ className }: { className?: string }) {
       className={`relative min-h-11 min-w-11 ${className ?? ""}`}
     >
       <Link to="/keranjang" aria-label={count > 0 ? `Keranjang, ${count} item` : "Keranjang"}>
-        <ShoppingCart className="size-5" aria-hidden="true" />
+        <MetaCartIcon active={count > 0} className="size-5" aria-hidden="true" />
         {count > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground"
+            className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-[#0A0A0B] px-1 text-[10px] font-bold leading-4 text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]"
           >
             {count > 9 ? "9+" : count}
           </span>

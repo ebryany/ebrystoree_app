@@ -3,18 +3,18 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowUpRight,
-  BadgeCheck,
-  BriefcaseBusiness,
-  Loader2,
-  Package,
-  PanelRightClose,
-  PanelRightOpen,
-  ReceiptText,
-  Send,
-  ShoppingCart,
-  Store,
-} from "lucide-react";
+  MetaArrowUpRightIcon as ArrowUpRight,
+  MetaBriefcaseIcon as BriefcaseBusiness,
+  MetaCartIcon as ShoppingCart,
+  MetaPackageIcon as Package,
+  MetaPanelRightIcon as PanelRightClose,
+  MetaPanelRightIcon as PanelRightOpen,
+  MetaReceiptIcon as ReceiptText,
+  MetaSealCheckIcon as BadgeCheck,
+  MetaSendIcon as Send,
+  MetaSpinnerIcon as Loader2,
+  MetaStoreIcon as Store,
+} from "@/components/icons/meta-icons";
 
 import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";
 import { formatRupiah } from "@/lib/format";
@@ -186,7 +186,7 @@ export function ChatStoreContextPanel({
                         <span className="truncate font-mono text-[11px] font-semibold text-foreground">
                           {order.orderNumber}
                         </span>
-                        <span className="shrink-0 rounded-md bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                        <span className="shrink-0 rounded-full bg-[#EDF8C8] px-2 py-0.5 text-[10px] font-semibold text-[#3B6300] dark:bg-[#C6F432]/15 dark:text-[#C6F432]">
                           {statusLabel}
                         </span>
                       </div>
@@ -214,9 +214,9 @@ export function ChatStoreContextPanel({
                             }
                             title="Kirim nomor pesanan ke chat"
                             aria-label={`Kirim info pesanan ${order.orderNumber} ke chat`}
-                            className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#0A0A0B] text-[#FBFBFA] transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#C6F432] dark:text-[#08090A]"
                           >
-                            <Send className="size-3.5" aria-hidden="true" />
+                            <Send active className="size-3.5" aria-hidden="true" />
                           </button>
                         ) : null}
                       </div>
@@ -278,9 +278,9 @@ export function ChatStoreContextPanel({
                               storeName: store?.name ?? null,
                             })
                           }
-                          className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-primary px-2 text-[11px] font-semibold text-primary-foreground hover:opacity-95"
+                          className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-full bg-[#C6F432] px-2.5 text-[11px] font-semibold text-[#08090A] hover:bg-[#B8E622]"
                         >
-                          <ShoppingCart className="size-3" aria-hidden="true" />
+                          <ShoppingCart active className="size-3" aria-hidden="true" />
                           <span>Beli cepat</span>
                         </button>
                         {!disabled ? (
@@ -318,7 +318,7 @@ export function ChatStoreContextPanel({
                       <Link
                         to="/jasa/$id"
                         params={{ id: svc.id }}
-                        className="inline-flex min-h-8 flex-1 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-semibold text-primary-foreground hover:opacity-95"
+                        className="inline-flex min-h-8 flex-1 items-center justify-center rounded-full bg-[#C6F432] px-2.5 text-[11px] font-semibold text-[#08090A] hover:bg-[#B8E622]"
                       >
                         Lihat jasa
                       </Link>

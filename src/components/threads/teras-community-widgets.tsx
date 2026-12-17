@@ -2,7 +2,13 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowBigUp, Check, ChevronRight, Flame, Loader2, Users } from "lucide-react";
+import {
+  MetaCheckIcon,
+  MetaChevronRightIcon,
+  MetaFlameIcon,
+  MetaSpinnerIcon,
+  MetaUsersIcon,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import {
@@ -46,15 +52,15 @@ export function ThreadHypeButton({
       }
       title={hyped ? "Sudah diberi Hype" : "Dorong utas (maks 3x Hype per minggu)"}
       className={cn(
-        "ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[12.5px]",
+        "ios-press inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-full border px-2 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default sm:h-8 sm:px-2.5 sm:text-[12px]",
         hyped
-          ? "bg-foreground/[0.08] font-semibold text-foreground dark:bg-white/[0.12]"
-          : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
+          ? "border-[#3B6300]/25 bg-[#EDF8C8] text-[#3B6300] dark:border-[#C6F432]/35 dark:bg-[#C6F432]/15 dark:text-[#C6F432]"
+          : "border-border bg-card text-foreground/80 hover:border-foreground/30 hover:bg-surface hover:text-foreground",
       )}
     >
-      <ArrowBigUp
-        className={cn("size-[17.5px] shrink-0 sm:size-[19px]", hyped && "fill-current")}
-        strokeWidth={1.8}
+      <MetaFlameIcon
+        active={hyped}
+        className="size-[15px] shrink-0 sm:size-[16px]"
         aria-hidden="true"
       />
       {count > 0 ? (
@@ -87,7 +93,7 @@ export function TerasWeeklyHypeSpotlight() {
           id="teras-hype-spotlight-heading"
           className="inline-flex items-center gap-1.5 font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground"
         >
-          <Flame className="size-3.5 text-primary" aria-hidden="true" />
+          <MetaFlameIcon active className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
           <span>Hype minggu ini</span>
         </h2>
         <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
@@ -101,9 +107,9 @@ export function TerasWeeklyHypeSpotlight() {
             <Link
               to="/dashboard/thread/$id"
               params={{ id: item.postId }}
-              className="group -mx-2 flex items-start gap-2.5 rounded-control px-2 py-2 transition-colors hover:bg-surface/85 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              className="group -mx-2 flex items-start gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
             >
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-foreground/[0.06] text-[11px] font-bold tabular-nums text-foreground dark:bg-white/[0.08]">
+              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border border-border bg-surface text-[11px] font-bold tabular-nums text-foreground">
                 {idx + 1}
               </span>
               <div className="min-w-0 flex-1">
@@ -113,12 +119,12 @@ export function TerasWeeklyHypeSpotlight() {
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span className="truncate">@{item.authorHandle}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="shrink-0 font-semibold tabular-nums text-foreground/80">
+                  <span className="shrink-0 font-semibold tabular-nums text-foreground/85">
                     {item.hypeCount} Hype
                   </span>
                 </p>
               </div>
-              <ChevronRight
+              <MetaChevronRightIcon
                 className="mt-1 size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
@@ -197,7 +203,7 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
           id={compact ? "teras-starter-packs-mobile" : "teras-starter-packs-desktop"}
           className="inline-flex items-center gap-1.5 font-display text-[13.5px] font-bold tracking-[-0.01em] text-foreground"
         >
-          <Users className="size-3.5 text-primary" aria-hidden="true" />
+          <MetaUsersIcon active className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
           <span>Starter Packs Teras</span>
         </h2>
         <span className="text-[11px] text-muted-foreground">Ikuti 1-klik</span>
@@ -271,14 +277,14 @@ export function TerasStarterPacksPanel({ compact = false }: { compact?: boolean 
                   className={cn(
                     "ios-press inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-65",
                     allFollowed
-                      ? "border border-border/80 bg-transparent text-muted-foreground"
-                      : "bg-primary text-primary-foreground hover:opacity-92",
+                      ? "border border-border bg-transparent text-muted-foreground"
+                      : "bg-[#C6F432] text-[#08090A] hover:bg-[#B8E622]",
                   )}
                 >
                   {busy ? (
-                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                    <MetaSpinnerIcon className="size-3 animate-spin" aria-hidden="true" />
                   ) : allFollowed ? (
-                    <Check className="size-3" aria-hidden="true" />
+                    <MetaCheckIcon className="size-3" aria-hidden="true" />
                   ) : null}
                   <span>{allFollowed ? "Diikuti" : "Ikuti semua"}</span>
                 </button>

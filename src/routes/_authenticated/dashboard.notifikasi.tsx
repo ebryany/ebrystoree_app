@@ -3,14 +3,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  CheckCheck,
-  ChevronRight,
-  Heart,
-  PackageCheck,
-  ReceiptText,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+  MetaChecksIcon,
+  MetaChevronRightIcon,
+  MetaHeartIcon,
+  MetaPackageIcon,
+  MetaReceiptIcon,
+  MetaVolumeOffIcon,
+  MetaVolumeOnIcon,
+} from "@/components/icons/meta-icons";
 
 import { AdminError } from "@/components/admin/admin-ui";
 import { WebPushQuickBanner } from "@/components/ebry/web-push-panel";
@@ -122,42 +122,42 @@ function orderStatusPill(status: string): { label: string; toneClass: string } {
   if (s === "completed") {
     return {
       label: "Selesai",
-      toneClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+      toneClass: "border border-[#3B6300]/20 bg-[#EDF8C8] text-[#3B6300] dark:border-[#C6F432]/25 dark:bg-[#C6F432]/14 dark:text-[#C6F432]",
     };
   }
   if (s === "paid") {
     return {
       label: "Berhasil",
-      toneClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+      toneClass: "border border-[#3B6300]/20 bg-[#EDF8C8] text-[#3B6300] dark:border-[#C6F432]/25 dark:bg-[#C6F432]/14 dark:text-[#C6F432]",
     };
   }
   if (s === "in_progress" || s === "academic_review" || s === "waiting_assignment") {
     return {
       label: "Diproses",
-      toneClass: "bg-primary/12 text-primary",
+      toneClass: "border border-border bg-surface text-foreground",
     };
   }
   if (s === "pending_payment" || s === "awaiting_verification") {
     return {
       label: "Menunggu",
-      toneClass: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+      toneClass: "border border-warning/30 bg-warning/15 text-warning-foreground dark:text-warning",
     };
   }
   if (s === "refund_requested" || s === "refund_processing" || s === "refunded") {
     return {
       label: s === "refunded" ? "Direfund" : "Refund",
-      toneClass: "bg-destructive/12 text-destructive",
+      toneClass: "border border-destructive/20 bg-destructive/10 text-destructive",
     };
   }
   if (s === "cancelled" || s === "expired") {
     return {
       label: s === "expired" ? "Kedaluwarsa" : "Batal",
-      toneClass: "bg-destructive/12 text-destructive",
+      toneClass: "border border-destructive/20 bg-destructive/10 text-destructive",
     };
   }
   return {
     label: "Aktif",
-    toneClass: "bg-muted text-muted-foreground",
+    toneClass: "border border-border bg-surface text-muted-foreground",
   };
 }
 
@@ -382,7 +382,7 @@ function Notifikasi() {
   return (
     <div className="min-w-0 space-y-4">
       {/* Header Domain Switcher: Memisahkan Pesanan Marketplace vs Sosial Media Teras */}
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
           <div className="min-w-0">
             <h1 className="font-display text-[19px] font-bold tracking-[-0.025em] text-foreground sm:text-[21px]">
@@ -399,12 +399,12 @@ function Notifikasi() {
               onClick={sound.toggle}
               aria-label={sound.enabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
               title={sound.enabled ? "Suara aktif" : "Suara senyap"}
-              className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ios-press inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {sound.enabled ? (
-                <Volume2 className="size-3.5 text-foreground" aria-hidden="true" />
+                <MetaVolumeOnIcon className="size-3.5 text-foreground" aria-hidden="true" />
               ) : (
-                <VolumeX className="size-3.5" aria-hidden="true" />
+                <MetaVolumeOffIcon className="size-3.5" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">{sound.enabled ? "Suara aktif" : "Senyap"}</span>
             </button>
@@ -413,9 +413,9 @@ function Notifikasi() {
               <button
                 type="button"
                 onClick={() => void handleReadDomain(activeDomain)}
-                className="ios-press inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="ios-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#C6F432] px-3.5 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <CheckCheck className="size-3.5" aria-hidden="true" />
+                <MetaChecksIcon className="size-3.5" weight="bold" aria-hidden="true" />
                 <span>
                   {activeDomain === "pesanan" ? "Baca semua pesanan" : "Baca semua Teras"}
                 </span>
@@ -429,7 +429,7 @@ function Notifikasi() {
           role="tablist"
           aria-label="Domain notifikasi"
           onKeyDown={handleDomainKeyDown}
-          className="flex items-stretch border-t border-border/70 px-3 sm:px-5"
+          className="flex items-stretch border-t border-border px-3 sm:px-5"
         >
           <button
             type="button"
@@ -446,10 +446,10 @@ function Notifikasi() {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
+            <MetaPackageIcon active={activeDomain === "pesanan"} className="size-4 shrink-0" aria-hidden="true" />
             <span>Pesanan &amp; Transaksi</span>
             {unreadOrders > 0 ? (
-              <span className="rounded-md bg-primary px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-primary-foreground">
+              <span className="rounded-full bg-[#0A0A0B] px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]">
                 {unreadOrders > 99 ? "99+" : unreadOrders}
               </span>
             ) : null}
@@ -470,10 +470,10 @@ function Notifikasi() {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Heart className="size-4 shrink-0" aria-hidden="true" />
+            <MetaHeartIcon active={activeDomain === "sosial"} className="size-4 shrink-0" aria-hidden="true" />
             <span>Aktivitas Teras</span>
             {unreadSocial > 0 ? (
-              <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-primary">
+              <span className="rounded-full bg-[#EDF8C8] px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums text-[#3B6300] dark:bg-[#C6F432]/15 dark:text-[#C6F432]">
                 {unreadSocial > 99 ? "99+" : unreadSocial}
               </span>
             ) : null}
@@ -505,10 +505,10 @@ function Notifikasi() {
           aria-labelledby="notif-domain-tab-pesanan"
         >
           {/* Desktop (lg+): Inbox Marketplace kiri + Struk Tiket Marketplace kanan */}
-          <div className="hidden overflow-hidden rounded-2xl border border-border/80 bg-card lg:grid lg:min-h-[calc(100dvh-13.5rem)] lg:grid-cols-[minmax(350px,0.96fr)_minmax(390px,1.04fr)]">
+          <div className="hidden overflow-hidden rounded-xl border border-border bg-card lg:grid lg:min-h-[calc(100dvh-13.5rem)] lg:grid-cols-[minmax(350px,0.96fr)_minmax(390px,1.04fr)]">
             <section aria-label="Daftar notifikasi pesanan dan transaksi" className="flex min-w-0 flex-col">
               {/* Sub-filter transaksi */}
-              <div className="flex items-center justify-between gap-2 border-b border-border/75 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
                 <div
                   role="tablist"
                   aria-label="Filter transaksi"
@@ -579,9 +579,8 @@ function Notifikasi() {
                   </div>
                 ) : orderGroups.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center px-6 py-16 text-center">
-                    <ReceiptText
+                    <MetaReceiptIcon
                       className="size-7 text-muted-foreground/50"
-                      strokeWidth={1.6}
                       aria-hidden="true"
                     />
                     <p className="mt-3 text-sm font-semibold text-foreground">
@@ -596,7 +595,7 @@ function Notifikasi() {
                       <button
                         type="button"
                         onClick={() => setUnreadOnly(false)}
-                        className="mt-3 text-xs font-semibold text-primary hover:underline"
+                        className="mt-3 text-xs font-semibold text-[#3B6300] hover:underline dark:text-[#C6F432]"
                       >
                         Tampilkan semua transaksi
                       </button>
@@ -604,7 +603,7 @@ function Notifikasi() {
                       <Link
                         to="/dashboard/pesanan"
                         search={{ filter: "all" }}
-                        className="ios-press mt-4 inline-flex min-h-9 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-92"
+                        className="ios-press mt-4 inline-flex min-h-9 items-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] hover:bg-[#B8E622]"
                       >
                         Buka Pesanan Saya
                       </Link>
@@ -637,7 +636,7 @@ function Notifikasi() {
                                 className={cn(
                                   "group flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                   isSelected
-                                    ? "border-primary/35 bg-surface-selected/65"
+                                    ? "border-foreground/20 bg-surface"
                                     : "border-transparent hover:bg-surface/75",
                                 )}
                               >
@@ -648,7 +647,7 @@ function Notifikasi() {
                                   )}
                                   aria-hidden="true"
                                 >
-                                  <ToneIcon className="size-4" strokeWidth={1.9} />
+                                  <ToneIcon className="size-4" aria-hidden="true" />
                                 </span>
 
                                 <div className="min-w-0 flex-1">
@@ -656,7 +655,7 @@ function Notifikasi() {
                                     <div className="flex min-w-0 items-center gap-1.5">
                                       {isUnread ? (
                                         <span
-                                          className="size-1.5 shrink-0 rounded-full bg-primary"
+                                          className="size-1.5 shrink-0 rounded-full bg-[#3B6300] dark:bg-[#C6F432]"
                                           aria-label="Belum dibaca"
                                         />
                                       ) : null}
@@ -709,7 +708,7 @@ function Notifikasi() {
                                         className={cn(
                                           "text-xs font-bold tabular-nums",
                                           item.creditReceipt.amount >= 0
-                                            ? "text-emerald-700 dark:text-emerald-400"
+                                            ? "text-[#3B6300] dark:text-[#C6F432]"
                                             : "text-foreground",
                                         )}
                                       >
@@ -746,9 +745,8 @@ function Notifikasi() {
                 />
               ) : (
                 <div className="my-auto flex flex-col items-center px-6 py-16 text-center">
-                  <ReceiptText
+                  <MetaReceiptIcon
                     className="size-8 text-muted-foreground/45"
-                    strokeWidth={1.6}
                     aria-hidden="true"
                   />
                   <p className="mt-3 text-sm font-semibold text-foreground">
@@ -823,10 +821,9 @@ function Notifikasi() {
                 ))}
               </div>
             ) : orderGroups.length === 0 ? (
-              <div className="rounded-[20px] border border-border/75 bg-card px-5 py-12 text-center">
-                <ReceiptText
+              <div className="rounded-xl border border-border bg-card px-5 py-12 text-center">
+                <MetaReceiptIcon
                   className="mx-auto size-7 text-muted-foreground/50"
-                  strokeWidth={1.6}
                   aria-hidden="true"
                 />
                 <p className="mt-3 text-sm font-semibold text-foreground">
@@ -841,7 +838,7 @@ function Notifikasi() {
                   <button
                     type="button"
                     onClick={() => setUnreadOnly(false)}
-                    className="mt-3 min-h-10 text-xs font-semibold text-primary"
+                    className="mt-3 min-h-10 text-xs font-semibold text-[#3B6300] dark:text-[#C6F432]"
                   >
                     Lihat semua transaksi
                   </button>
@@ -849,7 +846,7 @@ function Notifikasi() {
                   <Link
                     to="/dashboard/pesanan"
                     search={{ filter: "all" }}
-                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-92"
+                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] hover:bg-[#B8E622]"
                   >
                     Buka Pesanan Saya
                   </Link>
@@ -878,9 +875,9 @@ function Notifikasi() {
                               if (isUnread) void handleRead(item.id);
                             }}
                             className={cn(
-                              "ios-press flex w-full items-start gap-3 rounded-[20px] border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "ios-press flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               isUnread
-                                ? "border-border bg-card shadow-[0_1px_3px_oklch(0.18_0.03_205/5%)]"
+                                ? "border-border bg-card"
                                 : "border-border/65 bg-card/85",
                             )}
                           >
@@ -891,7 +888,7 @@ function Notifikasi() {
                               )}
                               aria-hidden="true"
                             >
-                              <ToneIcon className="size-[18px]" strokeWidth={1.9} />
+                              <ToneIcon className="size-[18px]" aria-hidden="true" />
                             </span>
 
                             <div className="min-w-0 flex-1">
@@ -899,7 +896,7 @@ function Notifikasi() {
                                 <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                                   {isUnread ? (
                                     <span
-                                      className="size-1.5 shrink-0 rounded-full bg-primary"
+                                      className="size-1.5 shrink-0 rounded-full bg-[#3B6300] dark:bg-[#C6F432]"
                                       aria-hidden="true"
                                     />
                                   ) : null}
@@ -948,8 +945,8 @@ function Notifikasi() {
                               ) : null}
                             </div>
 
-                            <ChevronRight
-                              className="mt-3 size-4 shrink-0 text-muted-foreground/45"
+                            <MetaChevronRightIcon
+                              className="mt-3 size-4 shrink-0 text-muted-foreground/50"
                               aria-hidden="true"
                             />
                           </button>

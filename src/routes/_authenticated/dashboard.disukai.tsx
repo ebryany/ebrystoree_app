@@ -2,7 +2,14 @@ import { useState, type KeyboardEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUpRight, BadgeCheck, Heart, ShoppingBag, Store, Users } from "lucide-react";
+import {
+  MetaArrowUpRightIcon,
+  MetaHeartIcon,
+  MetaSealCheckIcon,
+  MetaShopIcon,
+  MetaStoreIcon,
+  MetaUsersIcon,
+} from "@/components/icons/meta-icons";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { MarketplaceProductCard } from "@/components/home/catalog-cards";
@@ -70,8 +77,8 @@ function DisukaiPage() {
 
   return (
     <div className="min-w-0 space-y-5">
-      {/* Header SaaS selaras dengan Notifikasi & Beranda */}
-      <header className="overflow-hidden rounded-2xl border border-border/80 bg-card">
+      {/* Header SaaS Dark Precision selaras dengan Notifikasi & Beranda */}
+      <header className="overflow-hidden rounded-xl border border-border/80 bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
           <div className="min-w-0">
             <h1 className="font-display text-[19px] font-bold tracking-[-0.025em] text-foreground sm:text-[21px]">
@@ -83,9 +90,9 @@ function DisukaiPage() {
           </div>
           <Link
             to="/produk"
-            className="ios-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="ios-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-surface/65 px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <ShoppingBag className="size-3.5 text-primary" aria-hidden="true" />
+            <MetaShopIcon className="size-3.5 text-foreground" aria-hidden="true" />
             <span>Jelajahi Katalog</span>
           </Link>
         </div>
@@ -114,8 +121,10 @@ function DisukaiPage() {
                 <span>{t.label}</span>
                 <span
                   className={cn(
-                    "rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
-                    active ? "bg-primary/12 text-primary" : "bg-surface text-muted-foreground",
+                    "rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
+                    active
+                      ? "bg-[#EDF8C8] text-[#3B6300] dark:bg-[#192211] dark:text-[#C6F432]"
+                      : "bg-surface text-muted-foreground",
                   )}
                 >
                   {t.count}
@@ -142,7 +151,7 @@ function DisukaiPage() {
                   id="kreator-diikuti"
                   className="inline-flex items-center gap-2 font-display text-[15px] font-bold tracking-[-0.015em] text-foreground"
                 >
-                  <Users className="size-4 text-primary" aria-hidden="true" />
+                  <MetaUsersIcon className="size-4 text-foreground" aria-hidden="true" />
                   <span>Kreator Teras diikuti</span>
                   <span className="text-xs font-medium tabular-nums text-muted-foreground">
                     ({creators.length})
@@ -150,18 +159,15 @@ function DisukaiPage() {
                 </h2>
                 <Link
                   to="/dashboard"
-                  className="text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="text-xs font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Temukan di Teras
                 </Link>
               </div>
 
               {creators.length === 0 ? (
-                <div className="rounded-2xl border border-border/80 bg-card px-6 py-10 text-center">
-                  <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-                    <Users className="size-5" aria-hidden="true" />
-                  </span>
-                  <p className="mt-3 font-display text-sm font-bold text-foreground">
+                <div className="rounded-xl border border-border/80 bg-card px-6 py-10 text-center">
+                  <p className="font-display text-sm font-bold text-foreground">
                     Belum ada kreator Teras yang diikuti
                   </p>
                   <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
@@ -170,7 +176,7 @@ function DisukaiPage() {
                   </p>
                   <Link
                     to="/dashboard"
-                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622]"
                   >
                     Buka Beranda Teras
                   </Link>
@@ -180,7 +186,7 @@ function DisukaiPage() {
                   {creators.map((c) => (
                     <li
                       key={c.id}
-                      className="rounded-2xl border border-border/80 bg-card p-3.5 transition-colors hover:border-primary/35"
+                      className="rounded-xl border border-border/80 bg-card p-3.5 transition-colors hover:border-foreground/30"
                     >
                       <Link
                         to="/u/$handle"
@@ -205,16 +211,16 @@ function DisukaiPage() {
                                 size="xs"
                               />
                             ) : c.verifiedStore ? (
-                              <BadgeCheck
-                                className="size-3.5 shrink-0 text-primary"
+                              <MetaSealCheckIcon
+                                className="size-3.5 shrink-0 text-[#3B6300] dark:text-[#C6F432]"
                                 aria-hidden="true"
                               />
                             ) : null}
                           </div>
                           <p className="truncate text-xs text-muted-foreground">@{c.handle}</p>
                         </div>
-                        <ArrowUpRight
-                          className="size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+                        <MetaArrowUpRightIcon
+                          className="size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
                           aria-hidden="true"
                         />
                       </Link>
@@ -232,18 +238,15 @@ function DisukaiPage() {
                 id="toko-diikuti"
                 className="inline-flex items-center gap-2 px-0.5 font-display text-[15px] font-bold tracking-[-0.015em] text-foreground"
               >
-                <Store className="size-4 text-primary" aria-hidden="true" />
+                <MetaStoreIcon className="size-4 text-foreground" aria-hidden="true" />
                 <span>Toko diikuti</span>
                 <span className="text-xs font-medium tabular-nums text-muted-foreground">
                   ({stores.length})
                 </span>
               </h2>
               {stores.length === 0 ? (
-                <div className="rounded-2xl border border-border/80 bg-card px-6 py-10 text-center">
-                  <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-                    <Store className="size-5" aria-hidden="true" />
-                  </span>
-                  <p className="mt-3 font-display text-sm font-bold text-foreground">
+                <div className="rounded-xl border border-border/80 bg-card px-6 py-10 text-center">
+                  <p className="font-display text-sm font-bold text-foreground">
                     Belum ada toko yang diikuti
                   </p>
                   <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
@@ -251,7 +254,7 @@ function DisukaiPage() {
                   </p>
                   <Link
                     to="/produk"
-                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622]"
                   >
                     Cari produk &amp; toko
                   </Link>
@@ -261,7 +264,7 @@ function DisukaiPage() {
                   {stores.map((s) => (
                     <li
                       key={s.id}
-                      className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5 transition-colors hover:border-primary/35"
+                      className="flex items-center gap-3 rounded-xl border border-border/80 bg-card p-3.5 transition-colors hover:border-foreground/30"
                     >
                       <Link
                         to="/toko/$slug"
@@ -269,7 +272,7 @@ function DisukaiPage() {
                         className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <span className="relative shrink-0">
-                          <span className="grid size-11 place-items-center overflow-hidden rounded-full border border-border/75 bg-surface font-display text-sm font-bold text-primary">
+                          <span className="grid size-11 place-items-center overflow-hidden rounded-full border border-border/80 bg-surface font-display text-sm font-bold text-foreground">
                             {s.logo_url ? (
                               <img
                                 src={optimizedMediaUrl(s.logo_url, 96)}
@@ -290,8 +293,8 @@ function DisukaiPage() {
                           <span className="flex items-center gap-1 truncate text-[13.5px] font-semibold text-foreground group-hover:underline">
                             <span className="truncate">{s.name}</span>
                             {s.is_platform ? (
-                              <BadgeCheck
-                                className="size-4 shrink-0 text-primary"
+                              <MetaSealCheckIcon
+                                className="size-4 shrink-0 text-[#3B6300] dark:text-[#C6F432]"
                                 aria-label="Toko resmi"
                               />
                             ) : null}
@@ -314,18 +317,15 @@ function DisukaiPage() {
                 id="produk-disukai"
                 className="inline-flex items-center gap-2 px-0.5 font-display text-[15px] font-bold tracking-[-0.015em] text-foreground"
               >
-                <Heart className="size-4 text-primary" aria-hidden="true" />
+                <MetaHeartIcon active className="size-4 text-foreground" aria-hidden="true" />
                 <span>Produk disukai</span>
                 <span className="text-xs font-medium tabular-nums text-muted-foreground">
                   ({products.length})
                 </span>
               </h2>
               {products.length === 0 ? (
-                <div className="rounded-2xl border border-border/80 bg-card px-6 py-10 text-center">
-                  <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-                    <Heart className="size-5" aria-hidden="true" />
-                  </span>
-                  <p className="mt-3 font-display text-sm font-bold text-foreground">
+                <div className="rounded-xl border border-border/80 bg-card px-6 py-10 text-center">
+                  <p className="font-display text-sm font-bold text-foreground">
                     Belum ada produk yang disukai
                   </p>
                   <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
@@ -333,7 +333,7 @@ function DisukaiPage() {
                   </p>
                   <Link
                     to="/produk"
-                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+                    className="ios-press mt-4 inline-flex min-h-10 items-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622]"
                   >
                     Ke katalog produk
                   </Link>

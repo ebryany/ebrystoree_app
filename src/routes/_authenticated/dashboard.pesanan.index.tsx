@@ -4,18 +4,18 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { z } from "zod";
 import {
-  AlertTriangle,
-  ArrowRight,
-  ChevronRight,
-  Clock,
-  GraduationCap,
-  Package,
-  Receipt,
-  RefreshCw,
-  Search,
-  Store,
-  X,
-} from "lucide-react";
+  MetaArrowRightIcon as ArrowRight,
+  MetaChevronRightIcon as ChevronRight,
+  MetaCloseIcon as X,
+  MetaGraduationCapIcon as GraduationCap,
+  MetaPackageIcon as Package,
+  MetaReceiptIcon as Receipt,
+  MetaRefreshIcon as RefreshCw,
+  MetaSearchIcon as Search,
+  MetaStoreIcon as Store,
+  MetaTimeIcon as Clock,
+  MetaWarningTriangleIcon as AlertTriangle,
+} from "@/components/icons/meta-icons";
 
 import { Pager } from "@/components/admin/admin-ui";
 import { StatusPill } from "@/components/ebry/status";
@@ -233,10 +233,8 @@ function EmptyState({
 }) {
   if (query) {
     return (
-      <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-        <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface text-muted-foreground">
-          <Search className="size-5" aria-hidden="true" />
-        </span>
+      <div className="rounded-xl border border-border bg-card px-6 py-12 text-center">
+        <Search className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
         <h2 className="mt-4 text-base font-semibold text-foreground [text-wrap:balance]">
           Tidak ada pesanan yang cocok
         </h2>
@@ -248,7 +246,7 @@ function EmptyState({
           <Button
             type="button"
             size="sm"
-            className="min-h-11 rounded-xl"
+            className="min-h-11 rounded-full bg-[#C6F432] px-5 font-semibold text-[#08090A] hover:bg-[#B8E622]"
             onClick={onResetSearch}
           >
             Hapus pencarian
@@ -258,7 +256,7 @@ function EmptyState({
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11 rounded-xl"
+              className="min-h-11 rounded-full px-5"
               onClick={onShowAll}
             >
               Lihat semua pesanan
@@ -273,10 +271,8 @@ function EmptyState({
   const isFiltered = filter !== "all";
 
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-      <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface text-muted-foreground">
-        <Receipt className="size-5" aria-hidden="true" />
-      </span>
+    <div className="rounded-xl border border-border bg-card px-6 py-12 text-center">
+      <Receipt className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
       <h2 className="mt-4 text-base font-semibold text-foreground [text-wrap:balance]">
         {copy.title}
       </h2>
@@ -289,17 +285,17 @@ function EmptyState({
             type="button"
             size="sm"
             variant="outline"
-            className="min-h-11 rounded-xl"
+            className="min-h-11 rounded-full px-5"
             onClick={onShowAll}
           >
             Lihat semua pesanan
           </Button>
         ) : (
           <>
-            <Button asChild size="sm" className="min-h-11 rounded-xl">
+            <Button asChild size="sm" className="min-h-11 rounded-full bg-[#C6F432] px-5 font-semibold text-[#08090A] hover:bg-[#B8E622]">
               <Link to="/produk">Jelajahi produk digital</Link>
             </Button>
-            <Button asChild size="sm" variant="outline" className="min-h-11 rounded-xl">
+            <Button asChild size="sm" variant="outline" className="min-h-11 rounded-full px-5">
               <Link to="/layanan">Lihat layanan &amp; jasa</Link>
             </Button>
           </>

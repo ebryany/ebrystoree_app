@@ -2013,38 +2013,30 @@ html:has(.ppob-app) {
   }
 }
 
-/* Permukaan iOS / iPhone Liquid Glass monokrom untuk Pengaturan Teras (tanpa gradien neon AI) */
+/* Permukaan Dark Precision SaaS untuk Pengaturan Teras & kartu berlapis tipis */
 .teras-ios-glass-card {
-  border-radius: 1.375rem;
-  border: 1px solid oklch(0.2 0.01 205 / 9%);
-  background-color: oklch(1 0 0 / 82%);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 72%),
-    0 1px 2px oklch(0.15 0.01 205 / 4%),
-    0 10px 28px -18px oklch(0.15 0.01 205 / 14%);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-radius: 0.875rem;
+  border: 1px solid #e6e6e3;
+  background-color: #ffffff;
+  box-shadow: none;
 }
 
 .dark .teras-ios-glass-card {
-  border-color: oklch(1 0 0 / 10%);
-  background-color: oklch(0.19 0.012 205 / 76%);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 8%),
-    0 1px 2px oklch(0 0 0 / 28%),
-    0 12px 32px -18px oklch(0 0 0 / 50%);
+  border-color: #1f2125;
+  background-color: #0e0f11;
+  box-shadow: none;
 }
 
 .teras-ios-glass-bar {
-  background-color: oklch(0.99 0.002 95 / 80%);
-  border-bottom: 1px solid oklch(0.2 0.01 205 / 7%);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  background-color: rgba(251, 251, 250, 0.94);
+  border-bottom: 1px solid #e6e6e3;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .dark .teras-ios-glass-bar {
-  background-color: oklch(0.12 0.008 205 / 80%);
-  border-bottom-color: oklch(1 0 0 / 8%);
+  background-color: rgba(8, 9, 10, 0.92);
+  border-bottom-color: #1f2125;
 }
 
 @supports not (backdrop-filter: blur(1px)) {
@@ -2059,24 +2051,18 @@ html:has(.ppob-app) {
   border-color: var(--color-destructive);
 }
 
-/* Gelembung catatan Teras Notes 24 Jam & pil Reaction Wheel bergaya iOS Frosted Glass */
+/* Gelembung catatan Teras Notes 24 Jam & pil Reaction Wheel Dark Precision */
 .teras-note-bubble {
-  border-radius: 1rem;
-  border: 1px solid oklch(0.2 0.01 205 / 10%);
-  background-color: oklch(1 0 0 / 88%);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 75%),
-    0 2px 10px -6px oklch(0.15 0.01 205 / 16%);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border-radius: 0.875rem;
+  border: 1px solid #e6e6e3;
+  background-color: #ffffff;
+  box-shadow: 0 2px 8px -4px rgba(10, 10, 11, 0.08);
 }
 
 .dark .teras-note-bubble {
-  border-color: oklch(1 0 0 / 12%);
-  background-color: oklch(0.21 0.012 205 / 84%);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 10%),
-    0 4px 14px -8px oklch(0 0 0 / 55%);
+  border-color: #262930;
+  background-color: #141518;
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.55);
 }
 
 .teras-note-bubble::after {
@@ -2088,31 +2074,25 @@ html:has(.ppob-app) {
   height: 7px;
   transform: translateX(-50%);
   border-radius: 9999px;
-  border: 1px solid oklch(0.2 0.01 205 / 10%);
+  border: 1px solid #e6e6e3;
   background-color: inherit;
 }
 
 .dark .teras-note-bubble::after {
-  border-color: oklch(1 0 0 / 12%);
+  border-color: #262930;
 }
 
 .teras-reaction-wheel {
   border-radius: 9999px;
-  border: 1px solid oklch(0.2 0.01 205 / 11%);
-  background-color: oklch(1 0 0 / 90%);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 80%),
-    0 8px 24px -10px oklch(0.15 0.01 205 / 26%);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid #e6e6e3;
+  background-color: #ffffff;
+  box-shadow: 0 12px 28px -12px rgba(10, 10, 11, 0.18);
 }
 
 .dark .teras-reaction-wheel {
-  border-color: oklch(1 0 0 / 13%);
-  background-color: oklch(0.18 0.012 205 / 88%);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 10%),
-    0 10px 28px -10px oklch(0 0 0 / 65%);
+  border-color: #262930;
+  background-color: #141518;
+  box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.72);
 }
 
 @supports not (backdrop-filter: blur(1px)) {
@@ -2143,33 +2123,32 @@ html:has(.ppob-app) {
     0 12px 32px -14px oklch(0.18 0.03 205 / 22%);
 }
 
-/* Apple macOS/iOS translucent vibrancy surface exclusively for elevated notification overlays */
+/* Permukaan panel notifikasi Dark Precision SaaS (1px architectural hairline, netral bersih) */
 .apple-notif-surface {
-  background-color: var(--color-card);
-  border: 1px solid color-mix(in oklch, var(--color-border) 85%, transparent);
+  background-color: #ffffff;
+  border: 1px solid #e6e6e3;
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 70%),
-    0 20px 48px -18px oklch(0.16 0.03 205 / 26%),
-    0 4px 12px -4px oklch(0.16 0.03 205 / 10%);
+    0 16px 40px -18px rgba(10, 10, 11, 0.16),
+    0 2px 8px -2px rgba(10, 10, 11, 0.06);
 }
 
 .dark .apple-notif-surface {
-  border-color: color-mix(in oklch, var(--color-border) 90%, transparent);
+  background-color: #111214;
+  border-color: #24262c;
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 10%),
-    0 24px 54px -16px oklch(0 0 0 / 68%),
-    0 4px 14px -4px oklch(0 0 0 / 40%);
+    0 24px 54px -16px rgba(0, 0, 0, 0.72),
+    0 4px 14px -4px rgba(0, 0, 0, 0.45);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .apple-notif-surface {
-    background-color: color-mix(in oklch, var(--color-card) 86%, transparent);
-    backdrop-filter: saturate(190%) blur(24px);
-    -webkit-backdrop-filter: saturate(190%) blur(24px);
+    background-color: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
   .dark .apple-notif-surface {
-    background-color: color-mix(in oklch, var(--color-card) 80%, transparent);
+    background-color: rgba(17, 18, 20, 0.94);
   }
 }
 
@@ -2220,8 +2199,8 @@ html:has(.ppob-app) {
 }
 
 .teras-sticky-surface {
-  background-color: color-mix(in oklch, var(--color-card) 96%, transparent);
-  border-bottom: 1px solid color-mix(in oklch, var(--color-border) 62%, transparent);
+  background-color: rgba(255, 255, 255, 0.97);
+  border-bottom: 1px solid #e6e6e3;
   transition:
     background-color 220ms ease,
     border-color 220ms ease,
@@ -2229,33 +2208,36 @@ html:has(.ppob-app) {
 }
 
 .dark .teras-sticky-surface {
-  background-color: color-mix(in oklch, var(--color-card) 94%, transparent);
+  background-color: rgba(14, 15, 17, 0.96);
+  border-bottom-color: #1f2125;
 }
 
 @container teras-header scroll-state(stuck: top) {
   .teras-sticky-surface {
-    background-color: color-mix(in oklch, var(--color-card) 90%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-bottom-color: color-mix(in oklch, var(--color-border) 78%, transparent);
-    box-shadow: 0 6px 20px -14px oklch(0.2 0.03 205 / 18%);
+    background-color: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom-color: #d8d8d4;
+    box-shadow: 0 6px 20px -14px rgba(10, 10, 11, 0.14);
   }
 
   .dark .teras-sticky-surface {
-    background-color: color-mix(in oklch, var(--color-card) 86%, transparent);
+    background-color: rgba(14, 15, 17, 0.92);
+    border-bottom-color: #262930;
   }
 }
 
 .teras-sticky-shell.is-stuck .teras-sticky-surface {
-  background-color: color-mix(in oklch, var(--color-card) 90%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom-color: color-mix(in oklch, var(--color-border) 78%, transparent);
-  box-shadow: 0 6px 20px -14px oklch(0.2 0.03 205 / 18%);
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: #d8d8d4;
+  box-shadow: 0 6px 20px -14px rgba(10, 10, 11, 0.14);
 }
 
 .dark .teras-sticky-shell.is-stuck .teras-sticky-surface {
-  background-color: color-mix(in oklch, var(--color-card) 86%, transparent);
+  background-color: rgba(14, 15, 17, 0.92);
+  border-bottom-color: #262930;
 }
 
 @supports not (backdrop-filter: blur(1px)) {
@@ -3392,6 +3374,57 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   --precision-lime-ink: #0a0a0b;
   --precision-lime-text: #3b6300;
   --precision-lime-soft: #edf8c8;
+  /* Chat Toko Dark Precision SaaS Light (terverifikasi WCAG AA 6.35:1 - 17.77:1) */
+  --chat-out: #edf8c8;
+  --chat-out-foreground: #0a0a0b;
+  --chat-wallpaper: #fbfbfa;
+  --wa-chrome: #fbfbfa;
+  --wa-panel: #ffffff;
+  --wa-panel-hover: #f4f4f2;
+  --wa-panel-active: #efefec;
+  --wa-input: #f4f4f2;
+  --wa-search: #f4f4f2;
+  --wa-border: #e6e6e3;
+  --wa-brand: #0a0a0b;
+  --wa-brand-fg: #fbfbfa;
+  --wa-action: #0a0a0b;
+  --wa-action-fg: #fbfbfa;
+  --wa-unread: #0a0a0b;
+  --wa-unread-fg: #fbfbfa;
+  --wa-pill-active: #edf8c8;
+  --wa-pill-active-fg: #3b6300;
+  --wa-in: #ffffff;
+  --wa-in-fg: #0a0a0b;
+  --wa-in-meta: #5b5e66;
+  --wa-out-meta: #43474f;
+  --wa-notice: #f4f4f2;
+  --wa-notice-fg: #5b5e66;
+  --wa-tick-read: #3b6300;
+  --color-chat-out: #edf8c8;
+  --color-chat-out-foreground: #0a0a0b;
+  --color-chat-wallpaper: #fbfbfa;
+  --color-wa-chrome: #fbfbfa;
+  --color-wa-panel: #ffffff;
+  --color-wa-panel-hover: #f4f4f2;
+  --color-wa-panel-active: #efefec;
+  --color-wa-input: #f4f4f2;
+  --color-wa-search: #f4f4f2;
+  --color-wa-border: #e6e6e3;
+  --color-wa-brand: #0a0a0b;
+  --color-wa-brand-fg: #fbfbfa;
+  --color-wa-action: #0a0a0b;
+  --color-wa-action-fg: #fbfbfa;
+  --color-wa-unread: #0a0a0b;
+  --color-wa-unread-fg: #fbfbfa;
+  --color-wa-pill-active: #edf8c8;
+  --color-wa-pill-active-fg: #3b6300;
+  --color-wa-in: #ffffff;
+  --color-wa-in-fg: #0a0a0b;
+  --color-wa-in-meta: #5b5e66;
+  --color-wa-out-meta: #43474f;
+  --color-wa-notice: #f4f4f2;
+  --color-wa-notice-fg: #5b5e66;
+  --color-wa-tick-read: #3b6300;
 
   background-color: var(--background);
   color: var(--foreground);
@@ -3449,6 +3482,107 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   --precision-lime-ink: #08090a;
   --precision-lime-text: #c6f432;
   --precision-lime-soft: rgba(198, 244, 50, 0.12);
+  /* Chat Toko Dark Precision SaaS Dark (terverifikasi WCAG AA 7.46:1 - 15.55:1) */
+  --chat-out: #192211;
+  --chat-out-foreground: #ededef;
+  --chat-wallpaper: #08090a;
+  --wa-chrome: #0b0c0e;
+  --wa-panel: #0e0f11;
+  --wa-panel-hover: #141518;
+  --wa-panel-active: #18191c;
+  --wa-input: #141518;
+  --wa-search: #141518;
+  --wa-border: #1f2125;
+  --wa-brand: #0e0f11;
+  --wa-brand-fg: #ededef;
+  --wa-action: #c6f432;
+  --wa-action-fg: #08090a;
+  --wa-unread: #c6f432;
+  --wa-unread-fg: #08090a;
+  --wa-pill-active: rgba(198, 244, 50, 0.14);
+  --wa-pill-active-fg: #c6f432;
+  --wa-in: #141518;
+  --wa-in-fg: #ededef;
+  --wa-in-meta: #8a8f98;
+  --wa-out-meta: #a6b39a;
+  --wa-notice: #141518;
+  --wa-notice-fg: #8a8f98;
+  --wa-tick-read: #c6f432;
+  --color-chat-out: #192211;
+  --color-chat-out-foreground: #ededef;
+  --color-chat-wallpaper: #08090a;
+  --color-wa-chrome: #0b0c0e;
+  --color-wa-panel: #0e0f11;
+  --color-wa-panel-hover: #141518;
+  --color-wa-panel-active: #18191c;
+  --color-wa-input: #141518;
+  --color-wa-search: #141518;
+  --color-wa-border: #1f2125;
+  --color-wa-brand: #0e0f11;
+  --color-wa-brand-fg: #ededef;
+  --color-wa-action: #c6f432;
+  --color-wa-action-fg: #08090a;
+  --color-wa-unread: #c6f432;
+  --color-wa-unread-fg: #08090a;
+  --color-wa-pill-active: rgba(198, 244, 50, 0.14);
+  --color-wa-pill-active-fg: #c6f432;
+  --color-wa-in: #141518;
+  --color-wa-in-fg: #ededef;
+  --color-wa-in-meta: #8a8f98;
+  --color-wa-out-meta: #a6b39a;
+  --color-wa-notice: #141518;
+  --color-wa-notice-fg: #8a8f98;
+  --color-wa-tick-read: #c6f432;
+}
+
+.home-precision .buyer-chat {
+  --wa-panel: #ffffff;
+  --wa-panel-hover: #f4f4f2;
+  --wa-panel-active: #efefec;
+  --wa-chrome: #fbfbfa;
+  --wa-input: #f4f4f2;
+  --wa-search: #f4f4f2;
+  --wa-border: #e6e6e3;
+  --wa-action: #0a0a0b;
+  --wa-action-fg: #fbfbfa;
+  --wa-unread: #0a0a0b;
+  --wa-unread-fg: #fbfbfa;
+  --wa-pill-active: #edf8c8;
+  --wa-pill-active-fg: #3b6300;
+  --wa-in: #ffffff;
+  --wa-in-fg: #0a0a0b;
+  --wa-in-meta: #5b5e66;
+  --wa-out-meta: #43474f;
+  --wa-notice: #f4f4f2;
+  --wa-notice-fg: #5b5e66;
+  --wa-tick-read: #3b6300;
+  --chat-out: #edf8c8;
+  --chat-out-foreground: #0a0a0b;
+}
+
+.dark .home-precision .buyer-chat {
+  --wa-panel: #0e0f11;
+  --wa-panel-hover: #141518;
+  --wa-panel-active: #18191c;
+  --wa-chrome: #0b0c0e;
+  --wa-input: #141518;
+  --wa-search: #141518;
+  --wa-border: #1f2125;
+  --wa-action: #c6f432;
+  --wa-action-fg: #08090a;
+  --wa-unread: #c6f432;
+  --wa-unread-fg: #08090a;
+  --wa-pill-active: rgba(198, 244, 50, 0.14);
+  --wa-pill-active-fg: #c6f432;
+  --wa-in: #141518;
+  --wa-in-fg: #ededef;
+  --wa-in-meta: #8a8f98;
+  --wa-out-meta: #a6b39a;
+  --wa-notice: #141518;
+  --wa-notice-fg: #8a8f98;
+  --wa-tick-read: #c6f432;
+  --chat-out: #192211;
+  --chat-out-foreground: #ededef;
 }
 
 .home-precision .font-display {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast, useSonner, type Action, type ToastT } from "sonner";
-import { X } from "lucide-react";
+import { MetaCloseIcon } from "@/components/icons/meta-icons";
 
 import { toastIcons } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
@@ -88,8 +88,8 @@ function InlineToast({ t }: { t: ToastT }) {
         className={cn(
           "ios-press inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           primary
-            ? "bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
-            : "bg-surface text-muted-foreground hover:text-foreground",
+            ? "bg-[#0A0A0B] text-[#FBFBFA] hover:opacity-90 dark:bg-[#C6F432] dark:text-[#08090A]"
+            : "bg-[#F4F4F2] text-[#5B5E66] hover:text-[#0A0A0B] dark:bg-[#18191C] dark:text-[#8A8F98] dark:hover:text-[#EDEDEF]",
         )}
       >
         {a.label}
@@ -105,7 +105,7 @@ function InlineToast({ t }: { t: ToastT }) {
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
       }}
-      className="apple-notif-surface flex items-start gap-2.5 rounded-[18px] px-4 py-3 animate-in fade-in slide-in-from-top-2 duration-300 motion-reduce:animate-none"
+      className="apple-notif-surface flex items-start gap-2.5 rounded-2xl px-4 py-3 animate-in fade-in slide-in-from-top-2 duration-300 motion-reduce:animate-none"
     >
       {icon ? <span className="mt-0.5 shrink-0">{icon}</span> : null}
       <div className="min-w-0 flex-1 py-0.5">
@@ -131,7 +131,7 @@ function InlineToast({ t }: { t: ToastT }) {
           onClick={() => toast.dismiss(t.id)}
           className="-m-1.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X className="size-4" aria-hidden="true" />
+          <MetaCloseIcon className="size-4" weight="bold" aria-hidden="true" />
         </button>
       ) : null}
     </div>

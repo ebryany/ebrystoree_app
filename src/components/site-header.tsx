@@ -2,29 +2,15 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowRight,
-  BookOpen,
-  Briefcase,
-  ChevronDown,
-  ChevronRight,
-  ClipboardList,
-  Download,
-  HelpCircle,
-  LayoutDashboard,
-  LogOut,
-  MessagesSquare,
-  Package,
-  Search,
-  ShoppingBag,
-  Smartphone,
-  UserRound,
-  X,
-} from "lucide-react";
-import {
+  MetaArrowRightIcon,
   MetaArrowUpRightIcon,
   MetaBellIcon,
+  MetaBookOpenIcon,
   MetaBriefcaseIcon,
+  MetaCaretDownIcon,
   MetaChatIcon,
+  MetaChatsCircleIcon,
+  MetaChevronRightIcon,
   MetaClipboardIcon,
   MetaCloseIcon,
   MetaDownloadIcon,
@@ -37,8 +23,11 @@ import {
   MetaReceiptIcon,
   MetaSearchIcon,
   MetaSettingsIcon,
+  MetaShopIcon,
   MetaSignOutIcon,
   MetaSunIcon,
+  MetaUserIcon,
+  type MetaIconComponent,
 } from "@/components/icons/meta-icons";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -79,12 +68,12 @@ import { cn, optimizedMediaUrl } from "@/lib/utils";
 // Match Tailwind's lg breakpoint, where mobile drawer controls are hidden.
 const DESKTOP_NAV_QUERY = "(min-width: 64rem)";
 
-const NAV_META: Record<string, { description: string; icon: typeof Package }> = {
-  "/produk": { description: "Produk digital siap unduh otomatis", icon: Package },
-  "/layanan": { description: "Jasa seller & tim dengan perlindungan escrow", icon: Briefcase },
-  "/terasppob": { description: "Pulsa, paket data, token PLN, dan e-wallet otomatis", icon: Smartphone },
-  "/bantuan": { description: "Panduan pemesanan, QRIS, escrow, dan refund", icon: HelpCircle },
-  "/artikel": { description: "Catatan produk dan panduan dari Ebrystore", icon: BookOpen },
+const NAV_META: Record<string, { description: string; icon: MetaIconComponent }> = {
+  "/produk": { description: "Produk digital siap unduh otomatis", icon: MetaPackageIcon },
+  "/layanan": { description: "Jasa seller & tim dengan perlindungan escrow", icon: MetaBriefcaseIcon },
+  "/terasppob": { description: "Pulsa, paket data, token PLN, dan e-wallet otomatis", icon: MetaMobileIcon },
+  "/bantuan": { description: "Panduan pemesanan, QRIS, escrow, dan refund", icon: MetaHelpIcon },
+  "/artikel": { description: "Catatan produk dan panduan dari Ebrystore", icon: MetaBookOpenIcon },
 };
 
 export type SiteHeaderProps = {
@@ -301,7 +290,7 @@ export function SiteHeader({
     : { type: "spring" as const, stiffness: 420, damping: 32 };
 
   const navItemClass =
-    "relative inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:after:pointer-events-none aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-3 aria-[current=page]:after:-bottom-1 aria-[current=page]:after:border-b-2 aria-[current=page]:after:border-primary";
+    "relative inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-[#5B5E66] transition-colors hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#8A8F98] dark:hover:text-[#EDEDEF] aria-[current=page]:font-semibold aria-[current=page]:text-[#0A0A0B] dark:aria-[current=page]:text-[#EDEDEF] aria-[current=page]:after:pointer-events-none aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-3 aria-[current=page]:after:-bottom-1 aria-[current=page]:after:border-b-2 aria-[current=page]:after:border-[#0A0A0B] dark:aria-[current=page]:after:border-[#C6F432]";
 
   return (
     <header
@@ -315,12 +304,12 @@ export function SiteHeader({
     >
       <div
         className={cn(
-          "relative mx-auto w-full text-foreground backdrop-blur-md transition-[max-width,border-radius,background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none",
+          "relative mx-auto w-full text-[#0A0A0B] backdrop-blur-md transition-[max-width,border-radius,background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none dark:text-[#EDEDEF]",
           floatingDesktop
-            ? "border-b border-border/80 bg-card/90 lg:max-w-6xl lg:rounded-2xl lg:border lg:border-border/90 lg:bg-card/88 lg:shadow-[0_14px_38px_-18px_oklch(0.18_0.04_205/20%)] lg:backdrop-blur-xl dark:lg:shadow-[0_16px_40px_-18px_oklch(0_0_0/55%)]"
+            ? "border-b border-black/[0.08] bg-[#FBFBFA]/92 dark:border-white/[0.08] dark:bg-[#08090A]/92 lg:max-w-6xl lg:rounded-2xl lg:border lg:border-black/[0.1] lg:bg-[#FFFFFF]/92 lg:shadow-[0_14px_38px_-18px_rgba(10,10,11,0.16)] lg:backdrop-blur-xl dark:lg:border-white/[0.1] dark:lg:bg-[#0E0F11]/92 dark:lg:shadow-[0_18px_44px_-18px_rgba(0,0,0,0.65)]"
             : socialMobileHeader
-              ? "border-b border-border/60 bg-card/95 md:border-b md:border-border/80 md:bg-card/90"
-              : "border-b border-border/80 bg-card/90",
+              ? "border-b border-black/[0.08] bg-[#FBFBFA]/96 dark:border-white/[0.08] dark:bg-[#08090A]/96 md:bg-[#FBFBFA]/92 dark:md:bg-[#08090A]/92"
+              : "border-b border-black/[0.08] bg-[#FBFBFA]/92 dark:border-white/[0.08] dark:bg-[#08090A]/92",
         )}
       >
         {/* Top bar mobile modern baru khusus Teras (< md): ramah jempol, ringkas, akses cepat Cari + Notifikasi */}
@@ -377,9 +366,9 @@ export function SiteHeader({
                   }
                 }}
                 aria-label="Cari di Teras dan katalog"
-                className="ios-press grid size-11 place-items-center rounded-full text-foreground/85 transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press grid size-11 place-items-center rounded-full text-[#0A0A0B]/85 transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#EDEDEF]/85 dark:hover:bg-white/[0.06] dark:hover:text-[#EDEDEF]"
               >
-                <Search className="size-[19px]" strokeWidth={2} aria-hidden="true" />
+                <MetaSearchIcon className="size-[20px]" weight="bold" aria-hidden="true" />
               </button>
               {user ? (
                 <NotificationBell className="text-foreground/90 hover:bg-surface hover:text-foreground" />
@@ -414,8 +403,8 @@ export function SiteHeader({
                 className="size-8 shrink-0 object-contain"
               />
             ) : (
-              <span className="grid size-8 shrink-0 place-items-center rounded-control bg-primary text-primary-foreground">
-                <ShoppingBag className="size-4" aria-hidden="true" />
+              <span className="grid size-8 shrink-0 place-items-center rounded-control bg-[#0A0A0B] text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]">
+                <MetaShopIcon className="size-4" active aria-hidden="true" />
               </span>
             )}
             <span className="truncate">{brandName}</span>
@@ -443,7 +432,7 @@ export function SiteHeader({
                   className="pointer-events-none absolute inset-0 rounded-lg bg-surface"
                 />
               ) : null}
-              <TerasMark className="relative z-10 size-4 text-primary" />
+              <TerasMark className="relative z-10 size-4 text-[#0A0A0B] dark:text-[#C6F432]" />
               <span className="relative z-10">Teras</span>
             </Link>
 
@@ -490,7 +479,7 @@ export function SiteHeader({
                       />
                     ) : null}
                     <span className="relative z-10">Lainnya</span>
-                    <ChevronDown
+                    <MetaCaretDownIcon
                       className={cn(
                         "relative z-10 size-3.5 transition-transform duration-200 motion-reduce:transition-none",
                         moreOpen && "rotate-180",
@@ -503,11 +492,12 @@ export function SiteHeader({
                   align="center"
                   sideOffset={12}
                   aria-label="Tautan lainnya"
-                  className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-2xl border border-border bg-card/98 p-2 shadow-[var(--elev-2)] backdrop-blur-xl motion-reduce:animate-none"
+                  className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl border border-black/[0.1] bg-[#FFFFFF]/98 p-1.5 text-[#0A0A0B] shadow-[0_16px_40px_-16px_rgba(10,10,11,0.18)] backdrop-blur-xl motion-reduce:animate-none dark:border-white/[0.1] dark:bg-[#0E0F11]/98 dark:text-[#EDEDEF] dark:shadow-[0_18px_48px_-16px_rgba(0,0,0,0.7)]"
                 >
                   {secondary.map((item) => {
                     const meta = NAV_META[item.url];
-                    const Icon = meta?.icon ?? ChevronRight;
+                    const Icon = meta?.icon ?? MetaChevronRightIcon;
+                    const activeItem = pathname === item.url || pathname.startsWith(`${item.url}/`);
                     return (
                       <Link
                         key={`${item.url}-${item.label}`}
@@ -515,18 +505,24 @@ export function SiteHeader({
                         target={item.open_in_new_tab ? "_blank" : undefined}
                         rel={item.open_in_new_tab ? "noopener noreferrer" : undefined}
                         onClick={() => setMoreOpen(false)}
-                        className="group flex min-h-12 items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-surface-selected/60"
+                        className="group flex min-h-12 items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-black/[0.05] dark:hover:bg-white/[0.05] dark:aria-[current=page]:bg-white/[0.07]"
                       >
                         <Icon
-                          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                          active={activeItem}
+                          className={cn(
+                            "mt-0.5 size-4 shrink-0 transition-colors",
+                            activeItem
+                              ? "text-[#3B6300] dark:text-[#C6F432]"
+                              : "text-[#5B5E66] group-hover:text-[#0A0A0B] dark:text-[#8A8F98] dark:group-hover:text-[#C6F432]",
+                          )}
                           aria-hidden="true"
                         />
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-foreground">
+                          <span className="block text-sm font-semibold text-[#0A0A0B] dark:text-[#EDEDEF]">
                             {item.label}
                           </span>
                           {meta ? (
-                            <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+                            <span className="mt-0.5 block text-xs leading-snug text-[#5B5E66] dark:text-[#8A8F98]">
                               {meta.description}
                             </span>
                           ) : null}
@@ -551,11 +547,11 @@ export function SiteHeader({
                     ? "Cari produk, Teras, kreator, atau chat (Ctrl+K)"
                     : "Cari produk di marketplace (Ctrl+K)"
                 }
-                className="inline-flex h-10 items-center gap-2.5 rounded-full border border-border bg-surface/80 pl-3 pr-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-10 items-center gap-2.5 rounded-full border border-black/[0.1] bg-[#FFFFFF] pl-3 pr-2 text-xs font-medium text-[#5B5E66] transition-colors hover:border-black/25 hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/[0.1] dark:bg-[#111214] dark:text-[#8A8F98] dark:hover:border-white/25 dark:hover:text-[#EDEDEF]"
               >
-                <Search className="size-3.5 shrink-0" aria-hidden="true" />
+                <MetaSearchIcon className="size-3.5 shrink-0" weight="bold" aria-hidden="true" />
                 <span className="hidden xl:inline">Cari...</span>
-                <kbd className="rounded-full border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                <kbd className="rounded-full border border-black/[0.09] bg-[#F4F4F2] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B5E66] dark:border-white/[0.1] dark:bg-[#18191C] dark:text-[#8A8F98]">
                   Ctrl K
                 </kbd>
               </button>
@@ -571,15 +567,19 @@ export function SiteHeader({
                       asChild
                       variant="ghost"
                       size="icon"
-                      className="relative min-h-10 min-w-10 rounded-full"
+                      className="relative min-h-10 min-w-10 rounded-full text-[#0A0A0B]/80 hover:bg-black/[0.04] hover:text-[#0A0A0B] dark:text-[#EDEDEF]/80 dark:hover:bg-white/[0.06] dark:hover:text-[#EDEDEF]"
                       aria-label={chatUnread ? `Pesan, ${chatUnread} belum dibaca` : "Pesan"}
                     >
                       <Link to="/dashboard/chat">
-                        <MessagesSquare className="size-[18px]" aria-hidden="true" />
+                        <MetaChatsCircleIcon
+                          active={pathname.startsWith("/dashboard/chat") || chatUnread > 0}
+                          className="size-[20px]"
+                          aria-hidden="true"
+                        />
                         {chatUnread > 0 ? (
                           <span
                             aria-hidden="true"
-                            className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground"
+                            className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-[#0A0A0B] px-1 text-[10px] font-bold leading-4 text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]"
                           >
                             {chatUnread > 9 ? "9+" : chatUnread}
                           </span>
@@ -601,7 +601,7 @@ export function SiteHeader({
                     <button
                       type="button"
                       aria-label="Akun saya"
-                      className="ml-0.5 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-surface/75 py-1 pl-1 pr-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="ml-0.5 inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[0.1] bg-[#FFFFFF] py-1 pl-1 pr-2.5 text-sm font-medium text-[#0A0A0B] transition-colors hover:border-black/25 hover:bg-[#F4F4F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/[0.1] dark:bg-[#111214] dark:text-[#EDEDEF] dark:hover:border-white/25 dark:hover:bg-[#18191C]"
                     >
                       {avatarUrl ? (
                         <img
@@ -615,7 +615,7 @@ export function SiteHeader({
                       ) : (
                         <span
                           aria-hidden="true"
-                          className="grid size-7 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+                          className="grid size-7 place-items-center rounded-full bg-[#0A0A0B] text-xs font-bold text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]"
                         >
                           {displayName.charAt(0).toUpperCase()}
                         </span>
@@ -623,46 +623,46 @@ export function SiteHeader({
                       <span className="hidden max-w-24 truncate text-xs font-semibold xl:inline">
                         {firstName}
                       </span>
-                      <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      <MetaCaretDownIcon className="size-3.5 text-[#5B5E66] dark:text-[#8A8F98]" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
                     sideOffset={10}
-                    className="w-60 rounded-2xl border border-border p-1.5 shadow-[var(--elev-2)]"
+                    className="w-60 rounded-xl border border-black/[0.1] bg-[#FFFFFF] p-1.5 text-[#0A0A0B] shadow-[0_16px_40px_-16px_rgba(10,10,11,0.18)] dark:border-white/[0.1] dark:bg-[#0E0F11] dark:text-[#EDEDEF] dark:shadow-[0_18px_48px_-16px_rgba(0,0,0,0.72)]"
                   >
                     <DropdownMenuLabel className="px-2.5 py-2">
-                      <span className="block truncate text-sm font-semibold text-foreground">
+                      <span className="block truncate text-sm font-semibold text-[#0A0A0B] dark:text-[#EDEDEF]">
                         {displayName}
                       </span>
                       {user.email ? (
-                        <span className="block truncate text-xs font-normal text-muted-foreground">
+                        <span className="block truncate text-xs font-normal text-[#5B5E66] dark:text-[#8A8F98]">
                           {user.email}
                         </span>
                       ) : null}
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/dashboard/profil">
-                        <UserRound aria-hidden="true" /> Profil saya
+                        <MetaUserIcon className="size-4" aria-hidden="true" /> Profil saya
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
-                        <ClipboardList aria-hidden="true" /> Pesanan saya
+                        <MetaReceiptIcon className="size-4" aria-hidden="true" /> Pesanan saya
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
+                    <DropdownMenuItem asChild className="min-h-10 gap-2.5 rounded-lg">
                       <Link to="/dashboard/produk-saya">
-                        <Download aria-hidden="true" /> Produk dibeli
+                        <MetaDownloadIcon className="size-4" aria-hidden="true" /> Produk dibeli
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onSelect={() => void handleSignOut()}
-                      className="min-h-10 rounded-xl"
+                      className="min-h-10 gap-2.5 rounded-lg text-destructive focus:text-destructive"
                     >
-                      <LogOut aria-hidden="true" /> Keluar
+                      <MetaSignOutIcon className="size-4" aria-hidden="true" /> Keluar
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -671,17 +671,17 @@ export function SiteHeader({
               <div className="ml-1 flex items-center gap-1.5">
                 <Link
                   to="/auth"
-                  className="inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold text-[#5B5E66] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#8A8F98] dark:hover:bg-white/[0.06] dark:hover:text-[#EDEDEF]"
                 >
                   Masuk
                 </Link>
                 <Link
                   to="/auth"
                   search={{ mode: "daftar" }}
-                  className="ebry-spring-lift inline-flex min-h-10 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-[var(--elev-1)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-sm font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>Daftar</span>
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                  <MetaArrowRightIcon className="size-3.5" weight="bold" aria-hidden="true" />
                 </Link>
               </div>
             )}
@@ -697,9 +697,9 @@ export function SiteHeader({
                 aria-label={
                   onOpenOmniSearch ? "Buka pencarian cepat" : "Cari produk di marketplace"
                 }
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.06]"
               >
-                <Search className="size-5 shrink-0" aria-hidden="true" />
+                <MetaSearchIcon className="size-5 shrink-0" weight="bold" aria-hidden="true" />
               </button>
             ) : null}
 
@@ -713,13 +713,17 @@ export function SiteHeader({
                   <Link
                     to={chatTo}
                     aria-label={chatUnread ? `Chat, ${chatUnread} belum dibaca` : "Chat"}
-                    className="relative grid min-h-11 min-w-11 place-items-center rounded-full text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="relative grid min-h-11 min-w-11 place-items-center rounded-full text-[#0A0A0B] hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.06]"
                   >
-                    <MessagesSquare className="size-5" aria-hidden="true" />
+                    <MetaChatsCircleIcon
+                      active={pathname.startsWith("/dashboard/chat") || chatUnread > 0}
+                      className="size-5"
+                      aria-hidden="true"
+                    />
                     {chatUnread ? (
                       <span
                         aria-hidden="true"
-                        className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground shadow-sm"
+                        className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-[#0A0A0B] px-1 text-[10px] font-bold leading-4 text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]"
                       >
                         {chatUnread > 9 ? "9+" : chatUnread}
                       </span>
@@ -740,7 +744,7 @@ export function SiteHeader({
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                      <span className="grid size-8 place-items-center rounded-full bg-[#0A0A0B] text-sm font-semibold text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]">
                         {displayName.charAt(0).toUpperCase()}
                       </span>
                     )}
@@ -1180,11 +1184,11 @@ export function SiteHeader({
       {/* Dialog Pencarian Cepat (Desktop Ctrl+K & Mobile tap search) */}
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent
-          className="top-0 left-0 flex h-[100dvh] max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 [&>button]:hidden sm:left-1/2 sm:top-[16%] sm:h-auto sm:max-h-[75dvh] sm:max-w-lg sm:-translate-x-1/2 sm:rounded-2xl sm:border sm:border-border sm:shadow-[var(--elev-2)]"
+          className="top-0 left-0 flex h-[100dvh] max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-[#FFFFFF] p-0 text-[#0A0A0B] [&>button]:hidden dark:bg-[#0E0F11] dark:text-[#EDEDEF] sm:left-1/2 sm:top-[16%] sm:h-auto sm:max-h-[75dvh] sm:max-w-lg sm:-translate-x-1/2 sm:rounded-xl sm:border sm:border-black/[0.1] sm:shadow-[0_24px_60px_-20px_rgba(10,10,11,0.28)] dark:sm:border-white/[0.1] dark:sm:shadow-[0_28px_68px_-20px_rgba(0,0,0,0.8)]"
           aria-describedby={undefined}
           onCloseAutoFocus={restoreSearchOverlayFocus}
         >
-          <div className="flex items-center gap-2 border-b border-border px-3.5 py-3">
+          <div className="flex items-center gap-2 border-b border-black/[0.08] px-3.5 py-3 dark:border-white/[0.08]">
             <DialogTitle className="sr-only">Cari produk atau halaman</DialogTitle>
             <form
               onSubmit={searchProducts}
@@ -1192,7 +1196,7 @@ export function SiteHeader({
               aria-label="Cari produk di marketplace"
               className="flex min-w-0 flex-1 items-center gap-2"
             >
-              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <MetaSearchIcon className="size-4 shrink-0 text-[#5B5E66] dark:text-[#8A8F98]" weight="bold" aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -1203,9 +1207,9 @@ export function SiteHeader({
                 placeholder="Cari produk digital atau ketik kata kunci..."
                 aria-label="Cari produk digital"
                 enterKeyHint="search"
-                className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
+                className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#5B5E66] dark:placeholder:text-[#8A8F98] sm:text-sm"
               />
-              <Button type="submit" size="sm" className="min-h-10 shrink-0 rounded-control px-3.5">
+              <Button type="submit" size="sm" className="min-h-10 shrink-0 rounded-full bg-[#C6F432] px-4 font-semibold text-[#08090A] hover:bg-[#B8E622]">
                 Cari
               </Button>
             </form>
@@ -1216,34 +1220,34 @@ export function SiteHeader({
               aria-label="Tutup pencarian"
               onClick={() => setSearchOpen(false)}
             >
-              <X className="size-5" aria-hidden="true" />
+              <MetaCloseIcon className="size-5" weight="bold" aria-hidden="true" />
             </Button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
-            <p className="px-1 text-xs font-semibold text-muted-foreground">Pintasan cepat</p>
+            <p className="px-1 text-xs font-semibold text-[#5B5E66] dark:text-[#8A8F98]">Pintasan cepat</p>
             <div className="mt-2.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
               <Link
                 to="/dashboard"
                 onClick={() => setSearchOpen(false)}
-                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.05]"
               >
-                <TerasMark className="size-4 shrink-0 text-primary" />
+                <TerasMark className="size-4 shrink-0 text-[#0A0A0B] dark:text-[#C6F432]" />
                 <span className="truncate">Teras &amp; Reels</span>
               </Link>
               {navItems
                 .filter(({ url }) => url !== "/dashboard")
                 .map((item) => {
                   const meta = NAV_META[item.url];
-                  const Icon = meta?.icon ?? ChevronRight;
+                  const Icon = meta?.icon ?? MetaChevronRightIcon;
                   return (
                     <Link
                       key={`search-${item.url}-${item.label}`}
                       to={item.url as string}
                       onClick={() => setSearchOpen(false)}
-                      className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#0A0A0B] transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#EDEDEF] dark:hover:bg-white/[0.05]"
                     >
-                      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <Icon className="size-4 shrink-0 text-[#5B5E66] dark:text-[#8A8F98]" aria-hidden="true" />
                       <span className="truncate">{item.label}</span>
                     </Link>
                   );

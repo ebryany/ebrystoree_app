@@ -2,7 +2,11 @@ import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Briefcase, Plus, ShieldCheck } from "lucide-react";
+import {
+  MetaBriefcaseIcon as Briefcase,
+  MetaPlusIcon as Plus,
+  MetaShieldIcon as ShieldCheck,
+} from "@/components/icons/meta-icons";
 
 import { Button } from "@/components/ui/button";
 import { AdminLoading } from "@/components/admin/admin-ui";
@@ -45,14 +49,18 @@ function DashboardJasaPenawaranPage() {
             Ebrystore.
           </p>
         </div>
-        <Button type="button" onClick={() => setBriefOpen(true)} className="min-h-11 w-fit gap-1.5">
+        <Button
+          type="button"
+          onClick={() => setBriefOpen(true)}
+          className="min-h-11 w-fit gap-1.5 rounded-full bg-[#C6F432] px-5 font-semibold text-[#08090A] hover:bg-[#B8E622]"
+        >
           <Plus className="size-4" aria-hidden="true" />
           Ajukan Brief Baru
         </Button>
       </div>
 
-      <div className="flex items-start gap-2.5 rounded-2xl border border-border/80 bg-surface/60 p-4 text-xs text-muted-foreground">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
+        <ShieldCheck active className="mt-0.5 size-4 shrink-0 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
         <p className="leading-relaxed">
           Alur standar marketplace: <strong className="text-foreground">1) Kirim Brief Rp0</strong>{" "}
           → <strong className="text-foreground">2) Terima Penawaran & Deal</strong> →{" "}
@@ -65,10 +73,8 @@ function DashboardJasaPenawaranPage() {
       {isPending ? (
         <AdminLoading label="Memuat daftar penawaran jasa..." />
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground">
-            <Briefcase className="size-5" aria-hidden="true" />
-          </span>
+        <div className="flex flex-col items-center rounded-xl border border-border bg-card px-6 py-12 text-center">
+          <Briefcase className="size-6 text-muted-foreground/60" aria-hidden="true" />
           <h2 className="mt-3 font-display text-base font-semibold text-foreground">
             Belum ada pengajuan jasa
           </h2>
@@ -76,7 +82,11 @@ function DashboardJasaPenawaranPage() {
             Butuh pembuatan proposal, makalah, project website, aplikasi Android, atau jasa seller
             kustom? Ajukan brief terlebih dahulu tanpa biaya di muka.
           </p>
-          <Button type="button" onClick={() => setBriefOpen(true)} className="mt-4 min-h-11">
+          <Button
+            type="button"
+            onClick={() => setBriefOpen(true)}
+            className="mt-4 min-h-11 rounded-full bg-[#C6F432] px-5 font-semibold text-[#08090A] hover:bg-[#B8E622]"
+          >
             Ajukan Brief Gratis
           </Button>
         </div>

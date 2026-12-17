@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Check,
-  CheckCircle2,
-  Clock,
-  Copy,
-  Download,
-  RotateCcw,
-  XCircle,
-} from "lucide-react";
+  MetaCheckCircleIcon,
+  MetaCheckIcon,
+  MetaCopyIcon,
+  MetaDownloadIcon,
+  MetaTimeIcon,
+  MetaUndoIcon,
+  MetaWarningIcon,
+} from "@/components/icons/meta-icons";
 
 import type { EnrichedNotificationDTO } from "@/lib/notifications.functions";
 import {
@@ -228,12 +228,12 @@ function OrderNumberCopyRow({ label, value }: { label: string; value: string }) 
         >
           {state === "copied" ? (
             <>
-              <Check className="size-3.5 text-primary" aria-hidden="true" />
+              <MetaCheckIcon className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
               <span>Disalin</span>
             </>
           ) : (
             <>
-              <Copy className="size-3.5 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+              <MetaCopyIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>Salin</span>
             </>
           )}
@@ -404,11 +404,11 @@ export function OrderReceiptNotificationCard({
   const StatusGlyph =
     orderMeta.tone === "danger"
       ? /refund/i.test(item.type)
-        ? RotateCcw
-        : XCircle
+        ? MetaUndoIcon
+        : MetaWarningIcon
       : orderMeta.tone === "pending"
-        ? Clock
-        : CheckCircle2;
+        ? MetaTimeIcon
+        : MetaCheckCircleIcon;
 
   const heroAmount = order
     ? formatRupiah(order.total)
@@ -454,10 +454,10 @@ export function OrderReceiptNotificationCard({
                   ? "text-destructive"
                   : orderMeta.tone === "pending"
                     ? "text-amber-700 dark:text-amber-400"
-                    : "text-primary",
+                    : "text-[#3B6300] dark:text-[#C6F432]",
               )}
             >
-              <StatusGlyph className="size-4 shrink-0" strokeWidth={2.1} aria-hidden="true" />
+              <StatusGlyph active className="size-4 shrink-0" aria-hidden="true" />
               <span>{orderMeta.statusLabel}</span>
             </span>
           </div>
@@ -582,7 +582,7 @@ export function OrderReceiptNotificationCard({
         </div>
       </div>
 
-      {/* Tombol Aksi Utama & Sekunder (selaras palet ink-teal SaaS) */}
+      {/* Tombol Aksi Utama & Sekunder (Dark Precision SaaS) */}
       <div className="mt-4 flex flex-col gap-2">
         {href ? (
           <Link
@@ -591,7 +591,7 @@ export function OrderReceiptNotificationCard({
             onClick={() => {
               if (!item.read_at && onMarkRead) onMarkRead(item.id);
             }}
-            className="ios-press inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#C6F432] px-4 text-[13.5px] font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {primaryCtaLabel(item, staff)}
           </Link>
@@ -600,9 +600,9 @@ export function OrderReceiptNotificationCard({
         <button
           type="button"
           onClick={() => printReceiptPdf(item, brandName, brandLogo)}
-          className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border/80 bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Download className="size-4 text-muted-foreground" aria-hidden="true" />
+          <MetaDownloadIcon className="size-4 text-muted-foreground" aria-hidden="true" />
           <span>Unduh Struk PDF</span>
         </button>
       </div>

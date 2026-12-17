@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Maximize2, Send } from "lucide-react";
+import {
+  MetaArrowLeftIcon as ArrowLeft,
+  MetaMaximizeIcon as Maximize2,
+  MetaSendIcon as Send,
+  MetaSpinnerIcon as Loader2,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { pushSocialToast } from "@/components/threads/social-toast";
@@ -469,13 +474,13 @@ function ThreadDetailPage() {
   return (
     <div className="flex w-full min-w-0 items-start gap-6">
       <div className="w-full min-w-0 flex-1">
-        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full teras-center-stage md:min-h-[calc(100dvh-6rem)] md:rounded-2xl md:border md:border-border/80">
-          <header className="teras-ios-glass-bar sticky top-[56px] z-20 flex items-center justify-between gap-3 border-b border-border/75 px-4 py-3 sm:px-5 md:rounded-t-2xl lg:top-[64px]">
+        <div className="threads-stage-column min-h-[calc(100dvh-5rem)] min-w-0 max-w-full teras-center-stage md:min-h-[calc(100dvh-6rem)] md:rounded-xl md:border md:border-border">
+          <header className="teras-ios-glass-bar sticky top-[56px] z-20 flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5 md:rounded-t-xl lg:top-[64px]">
             <div className="flex items-center gap-3">
               <Link
                 to="/dashboard"
                 aria-label="Kembali ke Teras"
-                className="ios-press grid size-9 place-items-center rounded-xl border border-border/80 bg-surface/65 text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press grid size-9 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
               </Link>
@@ -486,9 +491,9 @@ function ThreadDetailPage() {
             {realtimeStatusQ.data === "subscribed" ? (
               <span
                 title="Pembaruan langsung aktif"
-                className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/75 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground/85"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground/85"
               >
-                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                <span className="size-1.5 rounded-full bg-[#3B6300] dark:bg-[#C6F432]" aria-hidden="true" />
                 Live
               </span>
             ) : null}
@@ -531,7 +536,7 @@ function ThreadDetailPage() {
               </p>
               <Link
                 to="/dashboard"
-                className="inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+                className="inline-flex min-h-10 items-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622]"
               >
                 Kembali ke Linimasa
               </Link>
@@ -618,12 +623,12 @@ function ThreadDetailPage() {
                         <button
                           type="submit"
                           disabled={sendingInlineReply || inlineReplyDraft.trim().length === 0}
-                          className="ios-press inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="ios-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {sendingInlineReply ? (
                             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                           ) : (
-                            <Send className="size-3.5" aria-hidden="true" />
+                            <Send active className="size-3.5" aria-hidden="true" />
                           )}
                           <span>Balas</span>
                         </button>

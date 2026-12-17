@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, ImagePlus, Trash2 } from "lucide-react";
+import { MetaCameraIcon, MetaImagePlusIcon, MetaTrashIcon } from "@/components/icons/meta-icons";
 
 import { supabase } from "@/integrations/supabase/client";
 import { updateMySocialProfile } from "@/lib/social-threads.functions";
@@ -167,11 +167,11 @@ export function TerasProfileEditorInline({
       </h2>
 
       {/* Kartu media profil: foto & sampul Teras */}
-      <fieldset disabled={saving} className="teras-ios-glass-card overflow-hidden rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
+      <fieldset disabled={saving} className="teras-ios-glass-card overflow-hidden p-4 sm:p-5">
         <legend className="sr-only">Foto dan sampul profil Teras</legend>
 
         <div className="relative pb-9">
-          <div className="relative aspect-[3/1] overflow-hidden rounded-2xl border border-border/60 bg-foreground/[0.04] dark:bg-white/[0.05]">
+          <div className="relative aspect-[3/1] overflow-hidden rounded-xl border border-border bg-surface">
             {bannerSrc ? (
               <img
                 src={bannerSrc}
@@ -180,7 +180,7 @@ export function TerasProfileEditorInline({
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <div className="flex size-full items-center justify-center px-4 text-center text-xs font-medium text-muted-foreground/80">
+              <div className="flex size-full items-center justify-center px-4 text-center text-xs font-medium text-muted-foreground">
                 Sampul profil opsional
               </div>
             )}
@@ -188,9 +188,9 @@ export function TerasProfileEditorInline({
             <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
               <label
                 htmlFor={`${prefix}-banner`}
-                className="ios-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/55 px-3 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/75 has-focus-visible:ring-2 has-focus-visible:ring-white"
+                className="ios-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-[#08090A]/80 px-3 text-xs font-semibold text-white transition-colors hover:bg-[#08090A] has-focus-visible:ring-2 has-focus-visible:ring-white"
               >
-                <ImagePlus className="size-3.5" aria-hidden="true" />
+                <MetaImagePlusIcon className="size-3.5" aria-hidden="true" />
                 <span>{bannerSrc ? "Ganti sampul" : "Tambah sampul"}</span>
                 <input
                   id={`${prefix}-banner`}
@@ -216,9 +216,9 @@ export function TerasProfileEditorInline({
                     setRemoveBanner(true);
                     if (fileError?.kind === "banner") setFileError(undefined);
                   }}
-                  className="ios-press grid size-9 place-items-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="ios-press grid size-9 place-items-center rounded-full border border-white/20 bg-[#08090A]/80 text-white transition-colors hover:bg-[#08090A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <MetaTrashIcon className="size-3.5" aria-hidden="true" />
                 </button>
               ) : null}
             </div>
@@ -226,7 +226,7 @@ export function TerasProfileEditorInline({
 
           <label
             htmlFor={`${prefix}-avatar`}
-            className="ios-press absolute bottom-0 left-3 grid size-[76px] cursor-pointer place-items-center rounded-full border-[3px] border-background bg-surface-selected text-xl font-bold text-foreground shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            className="ios-press absolute bottom-0 left-3 grid size-[76px] cursor-pointer place-items-center rounded-full border-[3px] border-card bg-surface text-xl font-bold text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
           >
             {avatarSrc ? (
               <img
@@ -238,8 +238,8 @@ export function TerasProfileEditorInline({
             ) : (
               creator.displayName.trim()[0]?.toUpperCase()
             )}
-            <span className="absolute -bottom-0.5 -right-0.5 grid size-7 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xs">
-              <Camera className="size-3.5" aria-hidden="true" />
+            <span className="absolute -bottom-0.5 -right-0.5 grid size-7 place-items-center rounded-full border-2 border-card bg-[#C6F432] text-[#08090A]">
+              <MetaCameraIcon active className="size-3.5" aria-hidden="true" />
             </span>
             <span className="sr-only">Ganti foto profil Teras</span>
             <input
@@ -395,7 +395,7 @@ export function TerasProfileEditorInline({
           disabled={saving}
           onClick={onCancel}
           className={cn(
-            "ios-press inline-flex min-h-11 items-center justify-center rounded-xl border border-border/80 bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "ios-press inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
           Batal
@@ -403,7 +403,7 @@ export function TerasProfileEditorInline({
         <button
           type="submit"
           disabled={saving}
-          className="ios-press inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="ios-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#C6F432] px-6 text-sm font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {saving ? "Menyimpan profil..." : "Simpan perubahan"}
         </button>

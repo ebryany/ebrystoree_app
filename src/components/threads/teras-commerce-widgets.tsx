@@ -3,17 +3,17 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  BriefcaseBusiness,
-  Clock,
-  Coins,
-  Loader2,
-  Package,
-  SearchCheck,
-  ShoppingBag,
-  Tag,
-  Wallet,
-  X,
-} from "lucide-react";
+  MetaBinocularsIcon,
+  MetaBriefcaseIcon,
+  MetaCloseIcon,
+  MetaCoinsIcon,
+  MetaPackageIcon,
+  MetaShopIcon,
+  MetaSpinnerIcon,
+  MetaTagIcon,
+  MetaTimeIcon,
+  MetaWalletIcon,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";
@@ -155,9 +155,9 @@ export function ThreadPhotoHotspotsOverlay({
                 className="size-full object-cover"
               />
             ) : activePin.item.kind === "product" ? (
-              <Package className="size-4" aria-hidden="true" />
+              <MetaPackageIcon className="size-4" aria-hidden="true" />
             ) : (
-              <BriefcaseBusiness className="size-4" aria-hidden="true" />
+              <MetaBriefcaseIcon className="size-4" aria-hidden="true" />
             )}
           </div>
 
@@ -178,9 +178,9 @@ export function ThreadPhotoHotspotsOverlay({
             <button
               type="button"
               onClick={() => handleBuyHotspot(activePin)}
-              className="ios-press inline-flex min-h-8 shrink-0 items-center gap-1 rounded-xl bg-foreground px-3 text-[11.5px] font-semibold text-background hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-[#C6F432] px-3 text-[11.5px] font-semibold text-[#08090A] hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ShoppingBag className="size-3" aria-hidden="true" />
+              <MetaShopIcon active className="size-3" aria-hidden="true" />
               <span>Beli</span>
             </button>
           ) : (
@@ -191,7 +191,7 @@ export function ThreadPhotoHotspotsOverlay({
                   ? { slug: activePin.item.slug }
                   : { id: activePin.item.id }
               }
-              className="ios-press inline-flex min-h-8 shrink-0 items-center rounded-xl bg-foreground px-3 text-[11.5px] font-semibold text-background"
+              className="ios-press inline-flex min-h-8 shrink-0 items-center rounded-full bg-[#0A0A0B] px-3 text-[11.5px] font-semibold text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]"
             >
               Lihat
             </Link>
@@ -213,7 +213,7 @@ export function ThreadPhotoHotspotsOverlay({
         aria-pressed={pinsVisible}
         className="pointer-events-auto ios-press absolute bottom-2.5 left-2.5 inline-flex h-7 items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2.5 text-[11px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
-        <Tag className="size-3" aria-hidden="true" />
+        <MetaTagIcon active className="size-3" aria-hidden="true" />
         <span className="tabular-nums">{hotspots.length} produk</span>
       </button>
     </div>
@@ -245,18 +245,18 @@ export function ThreadBountyCard({
     <div className="teras-ios-glass-card mt-2.5 space-y-2.5 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-2.5 py-0.5 text-[10.5px] font-semibold text-background">
-            <SearchCheck className="size-3" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#0A0A0B] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#C6F432] dark:bg-[#C6F432] dark:text-[#08090A]">
+            <MetaBinocularsIcon active className="size-3" aria-hidden="true" />
             <span>Dicari</span>
           </span>
-          <span className="rounded-full border border-border/75 bg-background/75 px-2.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+          <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
             {BOUNTY_CATEGORY_LABEL[bounty.category]}
           </span>
         </div>
 
         {bounty.deadlineDays ? (
           <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-            <Clock className="size-3" aria-hidden="true" />
+            <MetaTimeIcon className="size-3" aria-hidden="true" />
             <span>Target {bounty.deadlineDays} hari</span>
           </span>
         ) : null}
@@ -280,9 +280,9 @@ export function ThreadBountyCard({
           <button
             type="button"
             onClick={onPitchOffer}
-            className="ios-press inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#C6F432] px-3.5 text-xs font-semibold text-[#08090A] hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ShoppingBag className="size-3.5" aria-hidden="true" />
+            <MetaShopIcon active className="size-3.5" aria-hidden="true" />
             <span>Ajukan penawaran</span>
           </button>
         </div>
@@ -379,16 +379,16 @@ export function ThreadTipInlinePanel({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          <Coins className="size-3.5 text-primary" aria-hidden="true" />
+          <MetaCoinsIcon active className="size-4 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
           <span>Traktir @{authorHandle} dari Saldo</span>
         </span>
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup panel traktir"
-          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X className="size-3.5" aria-hidden="true" />
+          <MetaCloseIcon className="size-3.5" weight="bold" aria-hidden="true" />
         </button>
       </div>
 
@@ -407,10 +407,10 @@ export function ThreadTipInlinePanel({
               aria-checked={active}
               onClick={() => setAmount(tier)}
               className={cn(
-                "ios-press min-h-9 rounded-xl border px-2.5 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "ios-press min-h-9 rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 active
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border/75 bg-background/80 text-foreground hover:bg-surface",
+                  ? "border-[#0A0A0B] bg-[#0A0A0B] text-[#FBFBFA] dark:border-[#C6F432] dark:bg-[#C6F432] dark:text-[#08090A]"
+                  : "border-border bg-surface text-foreground hover:border-foreground/30",
               )}
             >
               {formatRupiah(tier)}
@@ -427,12 +427,12 @@ export function ThreadTipInlinePanel({
         onChange={(e) => setNote(e.target.value)}
         placeholder="Catatan apresiasi singkat (opsional)..."
         aria-label="Catatan apresiasi opsional"
-        className="min-h-10 w-full rounded-xl border border-border/75 bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-foreground/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs"
+        className="min-h-10 w-full rounded-lg border border-border bg-surface/60 px-3 text-base text-foreground placeholder:text-muted-foreground/75 focus:border-foreground/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-xs"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          <Wallet className="size-3.5 text-primary" aria-hidden="true" />
+          <MetaWalletIcon className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
           <span>
             Saldo:{" "}
             <strong className="font-semibold tabular-nums text-foreground">
@@ -444,7 +444,7 @@ export function ThreadTipInlinePanel({
         {insufficient ? (
           <Link
             to="/dashboard/saldo"
-            className="ios-press inline-flex min-h-8 items-center rounded-full border border-border/80 bg-background px-3 text-xs font-semibold text-foreground hover:bg-surface"
+            className="ios-press inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface"
           >
             Top up saldo
           </Link>
@@ -452,9 +452,9 @@ export function ThreadTipInlinePanel({
           <button
             type="submit"
             disabled={sending || creditQ.isPending}
-            className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {sending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+            {sending ? <MetaSpinnerIcon className="size-3.5 animate-spin" aria-hidden="true" /> : null}
             <span>Kirim {formatRupiah(amount)}</span>
           </button>
         )}

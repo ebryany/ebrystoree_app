@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ChevronRight, X } from "lucide-react";
+import { MetaChevronRightIcon, MetaCloseIcon } from "@/components/icons/meta-icons";
 
 import { notificationDomain, notificationTone } from "@/components/ebry/notification-meta";
 import { isAdminBroadcastType } from "@/components/ebry/announcement-popup";
@@ -87,14 +87,14 @@ function NotificationToastCard({
   const dotAccentClass = isBroadcast
     ? type === "promo" || type === "maintenance"
       ? "bg-amber-500"
-      : "bg-primary"
+      : "bg-[#0A0A0B] dark:bg-[#C6F432]"
     : isSocial
       ? "bg-rose-500"
       : /reject|failed|gagal|cancel|refund/i.test(type ?? "")
         ? "bg-destructive"
         : /pending|waiting/i.test(type ?? "")
           ? "bg-amber-500"
-          : "bg-emerald-600";
+          : "bg-[#3B6300] dark:bg-[#C6F432]";
 
   const sourceLabel = isBroadcast
     ? `Ebrystore · ${tone.label}`
@@ -113,27 +113,27 @@ function NotificationToastCard({
             : tone.wrap,
         )}
       >
-        <Icon className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
+        <Icon className="size-[17px]" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1 pr-7">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#5B5E66] dark:text-[#8A8F98]">
           <span className={cn("size-1.5 shrink-0 rounded-full", dotAccentClass)} aria-hidden="true" />
-          <span className="truncate font-semibold text-foreground/85">{sourceLabel}</span>
+          <span className="truncate font-semibold text-[#0A0A0B] dark:text-[#EDEDEF]">{sourceLabel}</span>
           <span aria-hidden="true">·</span>
           <span className="shrink-0 tabular-nums">{nowLabel()}</span>
         </div>
-        <p className="mt-0.5 line-clamp-1 text-[13.5px] font-semibold leading-snug tracking-[-0.015em] text-foreground">
+        <p className="mt-0.5 line-clamp-1 text-[13.5px] font-semibold leading-snug tracking-[-0.015em] text-[#0A0A0B] dark:text-[#EDEDEF]">
           {title}
         </p>
         {message ? (
-          <p className="mt-0.5 line-clamp-2 text-pretty text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-0.5 line-clamp-2 text-pretty text-xs leading-relaxed text-[#5B5E66] dark:text-[#8A8F98]">
             {renderMessage(message)}
           </p>
         ) : null}
         {href && actionLabel ? (
-          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-primary">
+          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-[#3B6300] dark:text-[#C6F432]">
             {actionLabel}
-            <ChevronRight className="size-3" aria-hidden="true" />
+            <MetaChevronRightIcon className="size-3" weight="bold" aria-hidden="true" />
           </span>
         ) : null}
       </div>
@@ -158,7 +158,7 @@ function NotificationToastCard({
         }}
         className="ios-press absolute right-2.5 top-2.5 z-10 grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <X className="size-3.5" aria-hidden="true" />
+        <MetaCloseIcon className="size-3.5" weight="bold" aria-hidden="true" />
       </button>
 
       {href ? (

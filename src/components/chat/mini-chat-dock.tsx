@@ -1,6 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Loader2, Maximize2, MessagesSquare, Minus, X } from "lucide-react";
+import {
+  MetaChatsCircleIcon as MessagesSquare,
+  MetaCloseIcon as X,
+  MetaMaximizeIcon as Maximize2,
+  MetaMinusIcon as Minus,
+  MetaSpinnerIcon as Loader2,
+} from "@/components/icons/meta-icons";
 
 const LazyInquiryThread = lazy(() =>
   import("@/components/inquiry/inquiry-thread").then((mod) => ({ default: mod.InquiryThread })),
@@ -63,15 +69,15 @@ export function MiniChatDock() {
   return (
     <aside
       aria-label="Jendela chat ringkas"
-      className="fixed bottom-4 right-4 z-40 hidden w-[380px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--elev-3)] lg:flex"
+      className="fixed bottom-4 right-4 z-40 hidden w-[380px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_20px_54px_-18px_rgba(10,10,11,0.28)] dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.78)] lg:flex"
     >
-      <div className="flex min-h-11 items-center justify-between gap-2 border-b border-border bg-primary px-3 text-primary-foreground">
+      <div className="flex min-h-11 items-center justify-between gap-2 border-b border-border bg-[#0A0A0B] px-3 text-[#FBFBFA] dark:bg-[#141518] dark:text-[#EDEDEF]">
         <button
           type="button"
           onClick={() => setMinimized((m) => !m)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground rounded"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded text-left text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432]"
         >
-          <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
+          <MessagesSquare active className="size-4 shrink-0 text-[#C6F432]" aria-hidden="true" />
           <span className="truncate">{active.title || "Chat Toko"}</span>
         </button>
 
@@ -82,7 +88,7 @@ export function MiniChatDock() {
             onClick={() => setActive(null)}
             aria-label="Buka percakapan layar penuh"
             title="Buka di halaman Chat"
-            className="grid size-8 place-items-center rounded-lg text-primary-foreground/90 transition-colors hover:bg-primary-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+            className="grid size-8 place-items-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432]"
           >
             <Maximize2 className="size-3.5" aria-hidden="true" />
           </Link>
@@ -91,7 +97,7 @@ export function MiniChatDock() {
             onClick={() => setMinimized((m) => !m)}
             aria-label={minimized ? "Tampilkan jendela chat" : "Minimalkan jendela chat"}
             title={minimized ? "Tampilkan" : "Minimalkan"}
-            className="grid size-8 place-items-center rounded-lg text-primary-foreground/90 transition-colors hover:bg-primary-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+            className="grid size-8 place-items-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432]"
           >
             <Minus className="size-4" aria-hidden="true" />
           </button>
@@ -100,7 +106,7 @@ export function MiniChatDock() {
             onClick={() => setActive(null)}
             aria-label="Tutup jendela chat ringkas"
             title="Tutup"
-            className="grid size-8 place-items-center rounded-lg text-primary-foreground/90 transition-colors hover:bg-primary-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+            className="grid size-8 place-items-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432]"
           >
             <X className="size-4" aria-hidden="true" />
           </button>

@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BriefcaseBusiness, ChevronLeft, Package } from "lucide-react";
+import {
+  MetaBriefcaseIcon as BriefcaseBusiness,
+  MetaChevronLeftIcon as ChevronLeft,
+  MetaPackageIcon as Package,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { AdminLoading } from "@/components/admin/admin-ui";

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { ChevronRight, Package } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import { InlineToasts } from "@/components/ebry/inline-toasts";
 import { StatusPill } from "@/components/ebry/status";
@@ -295,7 +295,7 @@ export function InlineEmpty({
   to,
   search,
 }: {
-  icon: LucideIcon;
+  icon: ComponentType<{ className?: string }>;
   text: string;
   actionLabel?: string;
   to?: string;

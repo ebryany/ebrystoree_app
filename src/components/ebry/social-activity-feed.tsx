@@ -3,14 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  AtSign,
-  CheckCheck,
-  Heart,
-  MessageCircle,
-  Repeat2,
-  UserCheck,
-  UserPlus,
-} from "lucide-react";
+  MetaAtSignIcon,
+  MetaChatIcon,
+  MetaChecksIcon,
+  MetaHeartIcon,
+  MetaRepostIcon,
+  MetaUserCheckIcon,
+  MetaUserPlusIcon,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { pushSocialToast } from "@/components/threads/social-toast";
@@ -80,34 +80,34 @@ function SocialActionBadge({
   if (action === "like") {
     return (
       <span className="grid size-[19px] place-items-center rounded-full bg-rose-500 text-white ring-2 ring-card">
-        <Heart className="size-2.5 fill-current" aria-hidden="true" />
+        <MetaHeartIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   if (action === "follow") {
     return (
-      <span className="grid size-[19px] place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-        <UserPlus className="size-2.5" aria-hidden="true" />
+      <span className="grid size-[19px] place-items-center rounded-full bg-[#0A0A0B] text-[#FBFBFA] ring-2 ring-card dark:bg-[#C6F432] dark:text-[#08090A]">
+        <MetaUserPlusIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   if (action === "repost") {
     return (
-      <span className="grid size-[19px] place-items-center rounded-full bg-teal-600 text-white ring-2 ring-card">
-        <Repeat2 className="size-2.5" aria-hidden="true" />
+      <span className="grid size-[19px] place-items-center rounded-full bg-[#3B6300] text-white ring-2 ring-card dark:bg-[#C6F432] dark:text-[#08090A]">
+        <MetaRepostIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   if (action === "mention") {
     return (
-      <span className="grid size-[19px] place-items-center rounded-full bg-amber-500 text-white ring-2 ring-card">
-        <AtSign className="size-2.5" aria-hidden="true" />
+      <span className="grid size-[19px] place-items-center rounded-full bg-[#0A0A0B] text-[#C6F432] ring-2 ring-card dark:bg-[#EDEDEF] dark:text-[#08090A]">
+        <MetaAtSignIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   return (
-    <span className="grid size-[19px] place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-      <MessageCircle className="size-2.5 fill-current" aria-hidden="true" />
+    <span className="grid size-[19px] place-items-center rounded-full bg-[#0A0A0B] text-[#FBFBFA] ring-2 ring-card dark:bg-[#C6F432] dark:text-[#08090A]">
+      <MetaChatIcon active className="size-2.5" aria-hidden="true" />
     </span>
   );
 }
@@ -232,9 +232,9 @@ export function SocialActivityFeed({
   }
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-border/80 bg-card">
+    <div className="w-full overflow-hidden rounded-xl border border-border bg-card">
       {/* Header Aktivitas Teras */}
-      <div className="flex items-center justify-between gap-3 border-b border-border/75 px-5 py-3.5">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
         <div className="min-w-0">
           <h2 className="font-display text-[16px] font-semibold tracking-[-0.02em] text-foreground">
             Aktivitas Teras
@@ -249,9 +249,9 @@ export function SocialActivityFeed({
           <button
             type="button"
             onClick={onMarkAllSocialRead}
-            className="ios-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/80 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ios-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <CheckCheck className="size-3.5" aria-hidden="true" />
+            <MetaChecksIcon className="size-3.5" aria-hidden="true" />
             <span>Tandai dibaca</span>
           </button>
         ) : null}
@@ -289,7 +289,7 @@ export function SocialActivityFeed({
             >
               <span>{t.label}</span>
               {badge > 0 ? (
-                <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums text-primary">
+                <span className="rounded-full bg-[#EDF8C8] px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums text-[#3B6300] dark:bg-[#C6F432]/15 dark:text-[#C6F432]">
                   {badge > 99 ? "99+" : badge}
                 </span>
               ) : null}
@@ -325,7 +325,7 @@ export function SocialActivityFeed({
             </p>
             <Link
               to="/dashboard"
-              className="ios-press mt-4 inline-flex min-h-10 items-center justify-center rounded-control bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+              className="ios-press mt-4 inline-flex min-h-10 items-center justify-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622]"
             >
               Buka Beranda Teras
             </Link>
@@ -463,15 +463,15 @@ export function SocialActivityFeed({
                             }}
                             disabled={followMut.isPending && followMut.variables === actorId}
                             className={cn(
-                              "ios-press inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               isFollowing
-                                ? "border border-border/80 bg-surface/65 text-foreground hover:bg-surface"
-                                : "bg-primary text-primary-foreground hover:opacity-92",
+                                ? "border border-border bg-card text-foreground hover:bg-surface"
+                                : "bg-[#C6F432] text-[#08090A] hover:bg-[#B8E622]",
                             )}
                           >
                             {isFollowing ? (
                               <>
-                                <UserCheck className="size-3.5" aria-hidden="true" />
+                                <MetaUserCheckIcon active className="size-3.5" aria-hidden="true" />
                                 <span>Mengikuti</span>
                               </>
                             ) : (
@@ -497,7 +497,7 @@ export function SocialActivityFeed({
 
                         {isUnread ? (
                           <span
-                            className="size-2 shrink-0 rounded-full bg-primary"
+                            className="size-2 shrink-0 rounded-full bg-[#3B6300] dark:bg-[#C6F432]"
                             aria-label="Belum dibaca"
                           />
                         ) : null}

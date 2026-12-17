@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Bookmark,
-  Check,
-  Flag,
-  Link2,
-  MessageCircle,
-  Repeat2,
-  Send,
-  Trash2,
-  UserCheck,
-  UserMinus,
-  X,
-} from "lucide-react";
+  MetaBookmarkIcon,
+  MetaChatIcon,
+  MetaCheckIcon,
+  MetaCloseIcon,
+  MetaFlagIcon,
+  MetaLinkIcon,
+  MetaRepostIcon,
+  MetaSendIcon,
+  MetaTrashIcon,
+  MetaUserCheckIcon,
+  MetaUserMinusIcon,
+} from "@/components/icons/meta-icons";
 
 import { cn, isRenderableImageUrl } from "@/lib/utils";
 
@@ -175,33 +175,33 @@ function SocialPillLeading({ item }: { item: InternalSocialToast }) {
   const iconClass = "size-4 shrink-0 opacity-90";
   switch (item.kind) {
     case "follow":
-      return <UserCheck className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaUserCheckIcon active className={iconClass} aria-hidden="true" />;
     case "unfollow":
-      return <UserMinus className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaUserMinusIcon className={iconClass} aria-hidden="true" />;
     case "repost":
     case "unrepost":
-      return <Repeat2 className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaRepostIcon active={item.kind === "repost"} className={iconClass} aria-hidden="true" />;
     case "bookmark":
     case "unbookmark":
       return (
-        <Bookmark
-          className={cn(iconClass, item.kind === "bookmark" && "fill-current")}
-          strokeWidth={2}
+        <MetaBookmarkIcon
+          active={item.kind === "bookmark"}
+          className={iconClass}
           aria-hidden="true"
         />
       );
     case "copy":
-      return <Link2 className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaLinkIcon className={iconClass} aria-hidden="true" />;
     case "reply":
-      return <MessageCircle className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaChatIcon active className={iconClass} aria-hidden="true" />;
     case "post":
-      return <Send className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaSendIcon active className={iconClass} aria-hidden="true" />;
     case "delete":
-      return <Trash2 className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaTrashIcon className={iconClass} aria-hidden="true" />;
     case "report":
-      return <Flag className={iconClass} strokeWidth={2} aria-hidden="true" />;
+      return <MetaFlagIcon className={iconClass} aria-hidden="true" />;
     default:
-      return <Check className={iconClass} strokeWidth={2.2} aria-hidden="true" />;
+      return <MetaCheckIcon className={iconClass} aria-hidden="true" />;
   }
 }
 
@@ -233,8 +233,8 @@ function SocialSnackbarItem({
       }}
       className={cn(
         "social-snackbar-pill pointer-events-auto flex w-fit max-w-[min(calc(100vw-1.5rem),26rem)] flex-wrap items-center gap-2.5 rounded-full border px-3.5 py-2 text-[13px] font-medium leading-snug tracking-[-0.01em]",
-        "border-white/12 bg-[#141414]/96 text-white shadow-[0_10px_28px_rgba(0,0,0,0.28)] backdrop-blur-md",
-        "dark:border-black/10 dark:bg-[#F4F4F5]/96 dark:text-[#0F1115] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]",
+        "border-white/12 bg-[#0A0A0B]/96 text-[#FBFBFA] shadow-[0_12px_32px_rgba(0,0,0,0.3)] backdrop-blur-md",
+        "dark:border-white/12 dark:bg-[#141518]/96 dark:text-[#EDEDEF] dark:shadow-[0_12px_32px_rgba(0,0,0,0.65)]",
         "animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none",
       )}
     >
@@ -248,7 +248,7 @@ function SocialSnackbarItem({
             to={item.action.to as never}
             params={item.action.params as never}
             onClick={() => dismissSocialToast(item.id)}
-            className="ml-0.5 inline-flex min-h-7 shrink-0 items-center rounded-full px-2 text-xs font-semibold text-white/90 underline-offset-2 transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 dark:text-[#0F1115] dark:hover:bg-black/10 dark:focus-visible:ring-black/50"
+            className="ml-0.5 inline-flex min-h-7 shrink-0 items-center rounded-full px-2 text-xs font-semibold text-[#C6F432] underline-offset-2 transition-colors hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             {item.action.label}
           </Link>
@@ -260,7 +260,7 @@ function SocialSnackbarItem({
               dismissSocialToast(item.id);
               void fn?.();
             }}
-            className="ml-0.5 inline-flex min-h-7 shrink-0 items-center rounded-full px-2 text-xs font-semibold text-white/90 transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 dark:text-[#0F1115] dark:hover:bg-black/10 dark:focus-visible:ring-black/50"
+            className="ml-0.5 inline-flex min-h-7 shrink-0 items-center rounded-full px-2 text-xs font-semibold text-[#C6F432] transition-colors hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             {item.action.label}
           </button>
@@ -271,9 +271,9 @@ function SocialSnackbarItem({
         type="button"
         aria-label="Tutup notifikasi"
         onClick={() => onManualClose(item)}
-        className="-mr-1 grid size-7 shrink-0 place-items-center rounded-full text-white/55 transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 dark:text-[#0F1115]/55 dark:hover:bg-black/10 dark:hover:text-[#0F1115] dark:focus-visible:ring-black/50"
+        className="-mr-1 grid size-7 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
       >
-        <X className="size-3.5" aria-hidden="true" />
+        <MetaCloseIcon className="size-3.5" weight="bold" aria-hidden="true" />
       </button>
     </div>
   );

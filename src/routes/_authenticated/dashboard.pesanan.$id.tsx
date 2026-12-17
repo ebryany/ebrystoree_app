@@ -4,16 +4,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
-  Banknote,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Loader2,
-  Package,
-  QrCode,
-  Wallet,
-} from "lucide-react";
+  MetaArrowLeftIcon as ArrowLeft,
+  MetaBanknoteIcon as Banknote,
+  MetaCaretDownIcon as ChevronDown,
+  MetaCheckCircleIcon as CheckCircle2,
+  MetaPackageIcon as Package,
+  MetaQrCodeIcon as QrCode,
+  MetaSpinnerIcon as Loader2,
+  MetaTimeIcon as Clock,
+  MetaWalletIcon as Wallet,
+} from "@/components/icons/meta-icons";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import {
@@ -634,10 +634,10 @@ function DetailPesanan() {
                   className={cn(
                     "rounded-xl border px-3.5 py-2.5",
                     st.status === "paid"
-                      ? "border-[#16A34A]/35 bg-[#16A34A]/8"
+                      ? "border-[#3B6300]/25 bg-[#EDF8C8]/75 dark:border-[#C6F432]/30 dark:bg-[#C6F432]/12"
                       : st.status === "payable"
-                        ? "border-primary/45 bg-primary/5"
-                        : "border-border/80 bg-surface/50",
+                        ? "border-foreground/30 bg-surface"
+                        : "border-border bg-surface/50",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
@@ -957,7 +957,7 @@ function DetailPesanan() {
           <aside
             aria-label="Struk resmi pesanan dan data produk"
             className={cn(
-              "order-1 min-w-0 rounded-[22px] border border-border/65 bg-[#F5F5F5] p-4 dark:bg-[#0A0A0A] sm:p-5 lg:sticky lg:top-20",
+              "order-1 min-w-0 rounded-2xl border border-border bg-[#F4F4F2] p-4 dark:bg-[#08090A] sm:p-5 lg:sticky lg:top-20",
               order.order_type === "digital_product" ? "lg:order-1" : "lg:order-2",
             )}
           >

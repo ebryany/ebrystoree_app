@@ -3,7 +3,10 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowRight, MessageSquarePlus } from "lucide-react";
+import {
+  MetaArrowRightIcon as ArrowRight,
+  MetaChatDotsIcon as MessageSquarePlus,
+} from "@/components/icons/meta-icons";
 
 import { AdminLoading } from "@/components/admin/admin-ui";
 import { EmptyState, ErrorState } from "@/components/ebry/states";
@@ -21,12 +24,12 @@ import { createPoRequest, listMyPoRequests } from "@/lib/po.functions";
 export const Route = createFileRoute("/_authenticated/dashboard/po/")({
   head: () => ({
     meta: [
-      { title: "Pesan Produk Custom (PO) — Ebrystore" },
+      { title: "Pesan Produk Custom (PO) | Ebrystore" },
       {
         name: "description",
         content: "Ajukan permintaan produk custom lewat sistem PO Ebrystore: diskusi, penawaran, DP, lalu pelunasan.",
       },
-      { property: "og:title", content: "Pesan Produk Custom (PO) — Ebrystore" },
+      { property: "og:title", content: "Pesan Produk Custom (PO) | Ebrystore" },
       { property: "og:description", content: "Kirim permintaan custom dan diskusi langsung dengan tim." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -90,24 +93,30 @@ function PoListPage() {
 
   return (
     <div className="space-y-6">
-      <header className="overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-accent/10 via-card to-card p-5">
+      <header className="overflow-hidden rounded-xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-bold sm:text-2xl">Pesan produk custom (PO)</h1>
+            <h1 className="font-display text-xl font-bold tracking-[-0.025em] text-foreground sm:text-2xl">
+              Pesan produk custom (PO)
+            </h1>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
               Ceritakan kebutuhan Anda, tim kami balas lewat chat dan kirim penawaran. Bayar DP dulu, lunasi setelah
               hasil dikirim.
             </p>
           </div>
-          <Button size="sm" onClick={() => setOpen((v) => !v)}>
-            <MessageSquarePlus className="mr-1.5 size-4" aria-hidden="true" />
+          <Button
+            size="sm"
+            onClick={() => setOpen((v) => !v)}
+            className="min-h-11 rounded-full bg-[#C6F432] px-4 font-semibold text-[#08090A] hover:bg-[#B8E622]"
+          >
+            <MessageSquarePlus active className="mr-1.5 size-4" aria-hidden="true" />
             {open ? "Tutup formulir" : "Ajukan PO baru"}
           </Button>
         </div>
       </header>
 
       {open ? (
-        <section className="rounded-2xl border border-border/70 bg-card p-5">
+        <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="text-sm font-semibold">Detail permintaan</h2>
           <div className="mt-3 space-y-3">
             <div>
@@ -138,7 +147,11 @@ function PoListPage() {
               <Label htmlFor="po-ref">Tautan referensi (opsional)</Label>
               <Input id="po-ref" value={referenceUrl} onChange={(e) => setReferenceUrl(e.target.value)} placeholder="https://" />
             </div>
-            <Button disabled={busy} onClick={() => void submit()}>
+            <Button
+              disabled={busy}
+              onClick={() => void submit()}
+              className="min-h-11 rounded-full bg-[#C6F432] px-5 font-semibold text-[#08090A] hover:bg-[#B8E622]"
+            >
               Kirim permintaan
             </Button>
           </div>
@@ -153,23 +166,31 @@ function PoListPage() {
         <EmptyState
           title="Belum ada permintaan PO"
           description="Ajukan permintaan produk custom dan diskusikan langsung dengan tim Ebrystore."
-          action={<Button size="sm" onClick={() => setOpen(true)}>Ajukan PO baru</Button>}
+          action={
+            <Button
+              size="sm"
+              onClick={() => setOpen(true)}
+              className="min-h-11 rounded-full bg-[#C6F432] px-5 font-semibold text-[#08090A] hover:bg-[#B8E622]"
+            >
+              Ajukan PO baru
+            </Button>
+          }
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {items.map((item) => (
-            <li key={item.id} className="rounded-2xl border border-border/70 bg-card p-5">
+            <li key={item.id} className="p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">{item.request_number}</p>
-                  <p className="mt-1 truncate font-semibold">{item.title}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="font-mono text-xs text-muted-foreground">{item.request_number}</p>
+                  <p className="mt-1 truncate font-semibold text-foreground">{item.title}</p>
+                  <p className="mt-1 text-sm tabular-nums text-muted-foreground">
                     {item.quoted_total ? `Penawaran ${formatRupiah(item.quoted_total)}` : "Menunggu penawaran tim"}
                   </p>
                 </div>
                 <StatusPill value={item.status} label={PO_STATUS_LABEL[item.status] ?? item.status} />
               </div>
-              <Button asChild size="sm" variant="outline" className="mt-4 w-full">
+              <Button asChild size="sm" variant="outline" className="mt-4 min-h-10 w-full rounded-full">
                 <Link to="/dashboard/po/$id" params={{ id: item.id }}>
                   Buka diskusi
                   <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />

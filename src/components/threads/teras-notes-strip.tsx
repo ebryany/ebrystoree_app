@@ -3,15 +3,15 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  BadgeCheck,
-  Clock,
-  Loader2,
-  MessageSquareText,
-  Plus,
-  Store,
-  Trash2,
-  X,
-} from "lucide-react";
+  MetaChatTextIcon,
+  MetaCloseIcon,
+  MetaPlusIcon,
+  MetaSealCheckIcon,
+  MetaSpinnerIcon,
+  MetaStoreIcon,
+  MetaTimeIcon,
+  MetaTrashIcon,
+} from "@/components/icons/meta-icons";
 
 import {
   deleteMyTerasNote,
@@ -184,9 +184,9 @@ export function TerasNotesStrip({
             {!myNote ? (
               <span
                 aria-hidden="true"
-                className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"
+                className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full border-2 border-card bg-[#C6F432] text-[#08090A]"
               >
-                <Plus className="size-2.5" strokeWidth={2.8} />
+                <MetaPlusIcon className="size-2.5" aria-hidden="true" />
               </span>
             ) : null}
           </span>
@@ -238,8 +238,8 @@ export function TerasNotesStrip({
                     />
                   </span>
                 ) : note.author.verifiedStore ? (
-                  <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-card ring-1 ring-border/70">
-                    <BadgeCheck className="size-3 text-primary" aria-hidden="true" />
+                  <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-card ring-1 ring-border">
+                    <MetaSealCheckIcon className="size-3 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                   </span>
                 ) : null}
               </span>
@@ -286,7 +286,7 @@ export function TerasNotesStrip({
                   aria-label="Tutup editor catatan"
                   className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X className="size-3.5" aria-hidden="true" />
+                  <MetaCloseIcon className="size-3.5" weight="bold" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -340,7 +340,7 @@ export function TerasNotesStrip({
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-                <Clock className="size-3" aria-hidden="true" />
+                <MetaTimeIcon className="size-3" aria-hidden="true" />
                 {myNote
                   ? `Aktif · ${formatNoteRemainingTime(myNote.expiresAt)}`
                   : "Otomatis terhapus dalam 24 jam"}
@@ -354,7 +354,7 @@ export function TerasNotesStrip({
                     onClick={() => void handleDeleteNote()}
                     className="ios-press inline-flex min-h-9 items-center gap-1 rounded-full border border-destructive/30 px-3 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    <MetaTrashIcon className="size-3.5" aria-hidden="true" />
                     <span>Hapus</span>
                   </button>
                 ) : null}
@@ -362,9 +362,9 @@ export function TerasNotesStrip({
                 <button
                   type="submit"
                   disabled={saving || deleting || draftBody.trim().length === 0}
-                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+                  {saving ? <MetaSpinnerIcon className="size-3.5 animate-spin" aria-hidden="true" /> : null}
                   <span>Bagikan</span>
                 </button>
               </div>
@@ -419,7 +419,7 @@ export function TerasNotesStrip({
                 aria-label="Tutup pratinjau catatan"
                 className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-3.5" aria-hidden="true" />
+                <MetaCloseIcon className="size-3.5" aria-hidden="true" />
               </button>
             </div>
 
@@ -435,9 +435,9 @@ export function TerasNotesStrip({
                     onReplyToNote(selectedNote);
                     setSelectedNote(null);
                   }}
-                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#C6F432] px-3.5 text-xs font-semibold text-[#08090A] hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <MessageSquareText className="size-3.5" aria-hidden="true" />
+                  <MetaChatTextIcon active className="size-3.5" aria-hidden="true" />
                   <span>Tanggapi di Teras</span>
                 </button>
               ) : null}
@@ -446,9 +446,9 @@ export function TerasNotesStrip({
                 <Link
                   to="/toko/$slug"
                   params={{ slug: selectedNote.author.verifiedStore.slug }}
-                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-background/70 px-3 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Store className="size-3.5" aria-hidden="true" />
+                  <MetaStoreIcon className="size-3.5" aria-hidden="true" />
                   <span>Toko</span>
                 </Link>
               ) : null}

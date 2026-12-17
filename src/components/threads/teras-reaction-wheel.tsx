@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SmilePlus } from "lucide-react";
+import { MetaSmileyIcon } from "@/components/icons/meta-icons";
 
 import {
   THREAD_REACTIONS,
@@ -78,8 +78,8 @@ export function ThreadReactionWheelTrigger({
         className={cn(
           "ios-press inline-flex h-8 min-w-7 items-center justify-center gap-0.5 rounded-full px-1 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:h-9 sm:min-w-9 sm:gap-1 sm:px-2 sm:text-[13px]",
           activeMeta
-            ? "bg-foreground/[0.06] font-medium text-foreground dark:bg-white/[0.09]"
-            : "text-foreground/75 hover:bg-foreground/[0.06] hover:text-foreground",
+            ? "border border-[#3B6300]/25 bg-[#EDF8C8] font-semibold text-[#3B6300] dark:border-[#C6F432]/30 dark:bg-[#C6F432]/15 dark:text-[#C6F432]"
+            : "text-foreground/75 hover:bg-surface hover:text-foreground",
         )}
       >
         {activeMeta ? (
@@ -87,9 +87,8 @@ export function ThreadReactionWheelTrigger({
             {activeMeta.emoji}
           </span>
         ) : (
-          <SmilePlus
-            className="size-[17px] shrink-0 sm:size-[18px]"
-            strokeWidth={1.75}
+          <MetaSmileyIcon
+            className="size-[17.5px] shrink-0 sm:size-[19px]"
             aria-hidden="true"
           />
         )}
@@ -117,7 +116,7 @@ export function ThreadReactionWheelTrigger({
                 }}
                 className={cn(
                   "ios-press grid size-10 place-items-center rounded-full text-[19px] leading-none transition-transform duration-150 hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                  selected && "bg-foreground/[0.1] ring-1 ring-foreground/20 dark:bg-white/[0.15]",
+                  selected && "bg-[#EDF8C8] ring-1 ring-[#3B6300]/30 dark:bg-[#C6F432]/20 dark:ring-[#C6F432]/40",
                 )}
               >
                 <span aria-hidden="true">{item.emoji}</span>
@@ -171,8 +170,8 @@ export function ThreadReactionSummaryPills({
             className={cn(
               "ios-press inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
               mine
-                ? "border-foreground/35 bg-foreground/[0.08] text-foreground dark:bg-white/[0.12]"
-                : "border-border/65 bg-foreground/[0.025] text-muted-foreground hover:border-border hover:text-foreground dark:bg-white/[0.035]",
+                ? "border-[#3B6300]/25 bg-[#EDF8C8] text-[#3B6300] dark:border-[#C6F432]/30 dark:bg-[#C6F432]/15 dark:text-[#C6F432]"
+                : "border-border bg-surface/65 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
             )}
           >
             <span className="text-[13px] leading-none" aria-hidden="true">

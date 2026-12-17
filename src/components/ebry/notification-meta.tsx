@@ -1,93 +1,102 @@
 import {
-  AtSign,
-  Bell,
-  BadgeCheck,
-  CreditCard,
-  Heart,
-  Megaphone,
-  MessageCircle,
-  MessageSquare,
-  PackageCheck,
-  Repeat2,
-  RotateCcw,
-  Store,
-  TriangleAlert,
-  UserPlus,
-  Wallet,
-  Wrench,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+  MetaAtSignIcon,
+  MetaBellIcon,
+  MetaChatIcon,
+  MetaChatsCircleIcon,
+  MetaCreditCardIcon,
+  MetaHeartIcon,
+  MetaMegaphoneIcon,
+  MetaPackageIcon,
+  MetaRepostIcon,
+  MetaSealCheckIcon,
+  MetaStoreIcon,
+  MetaUndoIcon,
+  MetaUserPlusIcon,
+  MetaWalletIcon,
+  MetaWarningTriangleIcon,
+  MetaWrenchIcon,
+  type MetaIconComponent,
+} from "@/components/icons/meta-icons";
 
 export type NotificationTone = {
-  icon: LucideIcon;
+  icon: MetaIconComponent;
   label: string;
   /** kelas warna untuk wadah ikon */
   wrap: string;
 };
 
+const NEUTRAL_WRAP =
+  "border border-black/[0.09] bg-[#F4F4F2] text-[#0A0A0B] dark:border-white/[0.1] dark:bg-[#141518] dark:text-[#EDEDEF]";
+const ACCENT_WRAP =
+  "border border-[#3B6300]/20 bg-[#EDF8C8] text-[#3B6300] dark:border-[#C6F432]/25 dark:bg-[#C6F432]/12 dark:text-[#C6F432]";
+const DANGER_WRAP =
+  "border border-destructive/20 bg-destructive/10 text-destructive";
+const LIKE_WRAP =
+  "border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400";
+
 const MAP: Array<{ match: RegExp; tone: NotificationTone }> = [
   {
     match: /payment|pembayaran|invoice|bayar/i,
     tone: {
-      icon: CreditCard,
+      icon: MetaCreditCardIcon,
       label: "Pembayaran",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: ACCENT_WRAP,
     },
   },
   {
     match: /refund/i,
     tone: {
-      icon: RotateCcw,
+      icon: MetaUndoIcon,
       label: "Refund",
-      wrap: "bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/15",
+      wrap: DANGER_WRAP,
     },
   },
   {
     match: /order|pesanan|delivery|pengiriman/i,
     tone: {
-      icon: PackageCheck,
+      icon: MetaPackageIcon,
       label: "Pesanan",
-      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+      wrap: NEUTRAL_WRAP,
     },
   },
   {
     match: /po|chat|message|pesan/i,
     tone: {
-      icon: MessageSquare,
+      icon: MetaChatsCircleIcon,
       label: "Diskusi",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: NEUTRAL_WRAP,
     },
   },
   {
     match: /maintenance/i,
     tone: {
-      icon: Wrench,
+      icon: MetaWrenchIcon,
       label: "Pemeliharaan",
-      wrap: "bg-surface text-muted-foreground ring-1 ring-inset ring-border/80",
+      wrap: NEUTRAL_WRAP,
     },
   },
   {
     match: /announcement|promo|info/i,
     tone: {
-      icon: Megaphone,
+      icon: MetaMegaphoneIcon,
       label: "Pengumuman",
-      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+      wrap: ACCENT_WRAP,
     },
   },
   {
     match: /verified|approved|selesai|complete/i,
     tone: {
-      icon: BadgeCheck,
+      icon: MetaSealCheckIcon,
       label: "Selesai",
-      wrap: "bg-success/12 text-success ring-1 ring-inset ring-success/18",
+      wrap: ACCENT_WRAP,
     },
   },
   {
     match: /reject|failed|gagal|ditolak|expired/i,
     tone: {
-      icon: TriangleAlert,
+      icon: MetaWarningTriangleIcon,
       label: "Perhatian",
-      wrap: "bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/15",
+      wrap: DANGER_WRAP,
     },
   },
 ];
@@ -97,129 +106,129 @@ const PREFIX_TONE: Array<[RegExp, NotificationTone]> = [
   [
     /^(credit|payout)/,
     {
-      icon: Wallet,
+      icon: MetaWalletIcon,
       label: "Saldo",
-      wrap: "bg-success/12 text-success ring-1 ring-inset ring-success/18",
+      wrap: ACCENT_WRAP,
     },
   ],
   [
     /^social\.like/,
     {
-      icon: Heart,
+      icon: MetaHeartIcon,
       label: "Suka",
-      wrap: "bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20",
+      wrap: LIKE_WRAP,
     },
   ],
   [
     /^social\.follow/,
     {
-      icon: UserPlus,
+      icon: MetaUserPlusIcon,
       label: "Pengikut baru",
-      wrap: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 ring-1 ring-inset ring-indigo-500/20",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^social\.repost/,
     {
-      icon: Repeat2,
+      icon: MetaRepostIcon,
       label: "Repost",
-      wrap: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20",
+      wrap: ACCENT_WRAP,
     },
   ],
   [
     /^social\.mention/,
     {
-      icon: AtSign,
+      icon: MetaAtSignIcon,
       label: "Sebutan",
-      wrap: "bg-amber-500/12 text-amber-700 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^social\.story_react/,
     {
-      icon: Heart,
+      icon: MetaHeartIcon,
       label: "Reaksi Story",
-      wrap: "bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20",
+      wrap: LIKE_WRAP,
     },
   ],
   [
     /^social\.story_reply/,
     {
-      icon: MessageCircle,
+      icon: MetaChatIcon,
       label: "Balasan Story",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^(social\.reply|social\.quote|social_thread)/,
     {
-      icon: MessageCircle,
+      icon: MetaChatIcon,
       label: "Balasan Teras",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^social/,
     {
-      icon: MessageCircle,
+      icon: MetaChatIcon,
       label: "Teras",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^product_inquiry/,
     {
-      icon: MessageSquare,
+      icon: MetaChatsCircleIcon,
       label: "Chat",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^admin_seller\.(status_rejected|status_suspended|compliance_flagged)/,
     {
-      icon: TriangleAlert,
+      icon: MetaWarningTriangleIcon,
       label: "Seller",
-      wrap: "bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/15",
+      wrap: DANGER_WRAP,
     },
   ],
   [
     /^admin_seller\.(status_approved|status_reactivated|auto_approved)/,
     {
-      icon: BadgeCheck,
+      icon: MetaSealCheckIcon,
       label: "Seller",
-      wrap: "bg-success/12 text-success ring-1 ring-inset ring-success/18",
+      wrap: ACCENT_WRAP,
     },
   ],
   [
     /^admin_seller\./,
     {
-      icon: Store,
+      icon: MetaStoreIcon,
       label: "Seller",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^seller\./,
     {
-      icon: Store,
+      icon: MetaStoreIcon,
       label: "Toko",
-      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+      wrap: NEUTRAL_WRAP,
     },
   ],
   [
     /^store\.new_product/,
     {
-      icon: Store,
+      icon: MetaStoreIcon,
       label: "Toko diikuti",
-      wrap: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15",
+      wrap: ACCENT_WRAP,
     },
   ],
   [
     /^service\./,
     {
-      icon: PackageCheck,
+      icon: MetaPackageIcon,
       label: "Pesanan jasa",
-      wrap: "bg-accent/12 text-accent ring-1 ring-inset ring-accent/15",
+      wrap: NEUTRAL_WRAP,
     },
   ],
 ];
@@ -229,9 +238,9 @@ export function notificationTone(type?: string | null): NotificationTone {
   for (const [re, tone] of PREFIX_TONE) if (re.test(value)) return tone;
   for (const entry of MAP) if (entry.match.test(value)) return entry.tone;
   return {
-    icon: Bell,
+    icon: MetaBellIcon,
     label: "Notifikasi",
-    wrap: "bg-surface text-muted-foreground ring-1 ring-inset ring-border/80",
+    wrap: NEUTRAL_WRAP,
   };
 }
 
@@ -288,16 +297,16 @@ export type NotificationCategory =
 export const NOTIFICATION_CATEGORIES: Array<{
   key: NotificationCategory;
   label: string;
-  icon: LucideIcon;
+  icon: MetaIconComponent;
 }> = [
-  { key: "pesanan", label: "Pesanan", icon: PackageCheck },
-  { key: "pembayaran", label: "Pembayaran", icon: CreditCard },
-  { key: "saldo", label: "Saldo & penarikan", icon: Wallet },
-  { key: "komunitas", label: "Teras", icon: MessageSquare },
-  { key: "chat", label: "Chat", icon: MessageSquare },
-  { key: "toko", label: "Toko", icon: Store },
-  { key: "lainnya", label: "Lainnya", icon: Megaphone },
-];
+    { key: "pesanan", label: "Pesanan", icon: MetaPackageIcon },
+    { key: "pembayaran", label: "Pembayaran", icon: MetaCreditCardIcon },
+    { key: "saldo", label: "Saldo & penarikan", icon: MetaWalletIcon },
+    { key: "komunitas", label: "Teras", icon: MetaChatIcon },
+    { key: "chat", label: "Chat", icon: MetaChatsCircleIcon },
+    { key: "toko", label: "Toko", icon: MetaStoreIcon },
+    { key: "lainnya", label: "Lainnya", icon: MetaMegaphoneIcon },
+  ];
 
 export function notificationCategory(type?: string | null): NotificationCategory {
   const t = type ?? "";

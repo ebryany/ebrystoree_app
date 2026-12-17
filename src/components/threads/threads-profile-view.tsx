@@ -4,22 +4,22 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "motion/react";
 import {
-  AtSign,
-  BadgeCheck,
-  Bookmark,
-  Check,
-  ChevronRight,
-  Copy,
-  ImagePlus,
-  Loader2,
-  MessageCircle,
-  Package,
-  Pencil,
-  Plus,
-  Settings,
-  Share2,
-  Store,
-} from "lucide-react";
+  MetaAtSignIcon as AtSign,
+  MetaBookmarkIcon as Bookmark,
+  MetaChatIcon as MessageCircle,
+  MetaCheckIcon as Check,
+  MetaChevronRightIcon as ChevronRight,
+  MetaCopyIcon as Copy,
+  MetaImagePlusIcon as ImagePlus,
+  MetaPackageIcon as Package,
+  MetaPencilIcon as Pencil,
+  MetaPlusIcon as Plus,
+  MetaSealCheckIcon as BadgeCheck,
+  MetaSettingsIcon as Settings,
+  MetaShareIcon as Share2,
+  MetaSpinnerIcon as Loader2,
+  MetaStoreIcon as Store,
+} from "@/components/icons/meta-icons";
 import { toast } from "sonner";
 
 import { TopupBottomSheet } from "@/components/ebry/topup-sheet-dialog";
@@ -472,18 +472,18 @@ export function ThreadsProfileView({
 
   const tabs: Array<{ id: ProfileTab; label: string }> = creator.isSelf
     ? [
-        { id: "threads", label: "Kiriman" },
-        { id: "replies", label: "Balasan" },
-        { id: "reels", label: "Reels" },
-        ...(catalogCount > 0 ? [{ id: "catalog" as const, label: "Etalase" }] : []),
-        { id: "bookmarks", label: "Tersimpan" },
-      ]
+      { id: "threads", label: "Kiriman" },
+      { id: "replies", label: "Balasan" },
+      { id: "reels", label: "Reels" },
+      ...(catalogCount > 0 ? [{ id: "catalog" as const, label: "Etalase" }] : []),
+      { id: "bookmarks", label: "Tersimpan" },
+    ]
     : [
-        { id: "threads", label: "Kiriman" },
-        { id: "replies", label: "Balasan" },
-        { id: "reels", label: "Reels" },
-        { id: "catalog", label: `Etalase${catalogCount > 0 ? ` (${catalogCount})` : ""}` },
-      ];
+      { id: "threads", label: "Kiriman" },
+      { id: "replies", label: "Balasan" },
+      { id: "reels", label: "Reels" },
+      { id: "catalog", label: `Etalase${catalogCount > 0 ? ` (${catalogCount})` : ""}` },
+    ];
 
   // Selection by activation untuk tab profil (modern-web-guidance: tabs)
   const handleProfileTabKeyDown = useCallback((e: KeyboardEvent<HTMLElement>) => {
@@ -544,9 +544,9 @@ export function ThreadsProfileView({
           type="button"
           aria-label="Edit foto profil"
           onClick={openInlineProfileEditor}
-          className="ios-press absolute -bottom-0.5 -right-0.5 z-20 grid size-7 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ios-press absolute -bottom-0.5 -right-0.5 z-20 grid size-7 place-items-center rounded-full border-2 border-card bg-[#C6F432] text-[#08090A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Pencil className="size-3.5" aria-hidden="true" />
+          <Pencil active className="size-3.5" aria-hidden="true" />
         </button>
       </div>
     ) : (
@@ -565,8 +565,8 @@ export function ThreadsProfileView({
           avatarUrl={creator.avatarUrl}
           size="profile"
         />
-        <span className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xs sm:size-7">
-          <Pencil className="size-3 sm:size-3.5" aria-hidden="true" />
+        <span className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full border-2 border-card bg-[#C6F432] text-[#08090A] sm:size-7">
+          <Pencil active className="size-3 sm:size-3.5" aria-hidden="true" />
         </span>
       </button>
     )
@@ -667,7 +667,7 @@ export function ThreadsProfileView({
       </div>
 
       {creator.verificationTier === "ebrystore_official" ||
-      creator.verificationTier === "official_brand" ? (
+        creator.verificationTier === "official_brand" ? (
         <div className="mt-2">
           <SocialVerificationBadge
             tier={creator.verificationTier}
@@ -688,17 +688,17 @@ export function ThreadsProfileView({
         creator.isSelf || fullWidth ? "flex-1" : "mx-auto max-w-[720px]",
       )}
     >
-      {/* Kolom profil SaaS selaras dengan Beranda & Notifikasi */}
+      {/* Kolom profil Dark Precision SaaS selaras dengan Beranda & Notifikasi */}
       <div
         className={cn(
-          "threads-stage-column teras-center-stage min-h-[calc(100dvh-5rem)] overflow-hidden md:min-h-[calc(100dvh-6rem)] md:rounded-2xl md:border md:border-border/80",
-          !creator.isSelf && !fullWidth && "border-y border-border/80",
+          "threads-stage-column teras-center-stage min-h-[calc(100dvh-5rem)] overflow-hidden md:min-h-[calc(100dvh-6rem)] md:rounded-xl md:border md:border-border",
+          !creator.isSelf && !fullWidth && "border-y border-border",
         )}
       >
         {topBar}
-        {/* Banner opsional: hanya muncul bila user mengunggah banner (hilangkan kotak wash kosong) */}
+        {/* Banner opsional: hanya muncul bila user mengunggah banner */}
         {banner ? (
-          <div className="relative h-32 w-full overflow-hidden border-b border-border/55 bg-surface sm:h-44">
+          <div className="relative h-32 w-full overflow-hidden border-b border-border bg-surface sm:h-44">
             <img
               src={banner}
               alt=""
@@ -710,7 +710,7 @@ export function ThreadsProfileView({
               <button
                 type="button"
                 onClick={openInlineProfileEditor}
-                className="ios-press absolute right-3 top-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-black/60 px-3 text-xs font-semibold text-white transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="ios-press absolute right-3 top-3 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/20 bg-[#08090A]/80 px-3 text-xs font-semibold text-white transition-colors hover:bg-[#08090A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ImagePlus className="size-3.5" aria-hidden="true" />
                 <span>Ganti banner</span>
@@ -793,18 +793,18 @@ export function ThreadsProfileView({
                 <button
                   type="button"
                   onClick={openInlineProfileEditor}
-                  className="ios-press inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl border border-border/80 bg-surface/65 px-2.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 sm:text-[13.5px]"
+                  className="ios-press inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full bg-[#0A0A0B] px-3 text-[13px] font-semibold text-[#FBFBFA] transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#C6F432] dark:text-[#08090A] dark:hover:bg-[#B8E622] sm:px-4 sm:text-[13.5px]"
                 >
                   Edit profil
                 </button>
                 <button
                   type="button"
                   onClick={handleShareProfile}
-                  className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-border/80 bg-surface/65 px-2.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 sm:text-[13.5px]"
+                  className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-3 text-[13px] font-semibold text-foreground transition-colors hover:border-foreground/30 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 sm:text-[13.5px]"
                 >
                   {copiedBio ? (
                     <>
-                      <Check className="size-4 text-primary" aria-hidden="true" />
+                      <Check className="size-4 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                       <span>Tersalin</span>
                     </>
                   ) : (
@@ -818,7 +818,7 @@ export function ThreadsProfileView({
                   to="/dashboard/pengaturan"
                   aria-label="Pengaturan akun"
                   title="Pengaturan akun"
-                  className="ios-press grid size-10 shrink-0 place-items-center rounded-xl border border-border/80 bg-surface/65 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ios-press grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Settings className="size-[18px]" aria-hidden="true" />
                 </Link>
@@ -829,10 +829,10 @@ export function ThreadsProfileView({
                   type="button"
                   onClick={() => void handleFollowToggle()}
                   className={cn(
-                    "ios-press inline-flex min-h-10 items-center justify-center rounded-xl px-4 text-[13.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "ios-press inline-flex min-h-10 items-center justify-center rounded-full px-4 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isFollowed
-                      ? "border border-border/80 bg-surface/65 text-foreground hover:bg-surface"
-                      : "bg-primary text-primary-foreground hover:opacity-92",
+                      ? "border border-border bg-card text-foreground hover:bg-surface"
+                      : "bg-[#C6F432] text-[#08090A] hover:bg-[#B8E622]",
                   )}
                 >
                   {isFollowed ? "Mengikuti" : "Ikuti"}
@@ -843,12 +843,12 @@ export function ThreadsProfileView({
                       type="button"
                       disabled={openingChat}
                       onClick={() => void handleChatCreator()}
-                      className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                      className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:border-foreground/30 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                     >
                       {openingChat ? (
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                       ) : (
-                        <MessageCircle className="size-4 text-primary" aria-hidden="true" />
+                        <MessageCircle active className="size-4 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                       )}
                       <span>Chat Toko</span>
                     </button>
@@ -857,10 +857,10 @@ export function ThreadsProfileView({
                       onClick={handleShareProfile}
                       aria-label={`Salin tautan profil @${creator.handle}`}
                       title={`Salin tautan /u/${creator.handle}`}
-                      className="ios-press grid size-10 shrink-0 place-items-center rounded-xl border border-border/80 bg-surface/65 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="ios-press grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {copiedBio ? (
-                        <Check className="size-[18px] text-primary" aria-hidden="true" />
+                        <Check className="size-[18px] text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                       ) : (
                         <Share2 className="size-[18px]" aria-hidden="true" />
                       )}
@@ -870,11 +870,11 @@ export function ThreadsProfileView({
                   <button
                     type="button"
                     onClick={handleShareProfile}
-                    className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="ios-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:border-foreground/30 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {copiedBio ? (
                       <>
-                        <Check className="size-4 text-primary" aria-hidden="true" />
+                        <Check className="size-4 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                         <span>Tersalin</span>
                       </>
                     ) : (
@@ -1034,7 +1034,7 @@ export function ThreadsProfileView({
                 setQuoteTarget(null);
                 setComposeOpen(true);
               }}
-              className="ios-press inline-flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex h-9 shrink-0 items-center rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Posting
             </button>
@@ -1045,10 +1045,8 @@ export function ThreadsProfileView({
         {tab === "catalog" ? (
           <div className="space-y-3 p-4 sm:p-5">
             {catalogCount === 0 ? (
-              <div className="space-y-2.5 py-14 text-center">
-                <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-                  <Package className="size-5" aria-hidden="true" />
-                </span>
+              <div className="space-y-2 py-14 text-center">
+                <Package className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
                 <p className="font-display text-sm font-bold text-foreground">Belum ada katalog</p>
                 <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
                   Produk digital dan jasa dari @{creator.handle} akan tampil di sini.
@@ -1067,10 +1065,8 @@ export function ThreadsProfileView({
           </div>
         ) : tab === "reels" ? (
           reels.length === 0 ? (
-            <div className="space-y-2.5 px-6 py-14 text-center">
-              <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-                <TerasReelsIcon className="size-5" />
-              </span>
+            <div className="space-y-2 px-6 py-14 text-center">
+              <TerasReelsIcon className="mx-auto size-6 text-muted-foreground/60" />
               <p className="font-display text-sm font-bold text-foreground">Belum ada video Reels</p>
               <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
                 Video demo produk atau jasa pendek akan muncul di tab ini.
@@ -1091,10 +1087,8 @@ export function ThreadsProfileView({
           )
         ) : tab === "replies" ? (
           replies.length === 0 ? (
-            <div className="space-y-2.5 px-6 py-14 text-center">
-              <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-                <MessageCircle className="size-5" aria-hidden="true" />
-              </span>
+            <div className="space-y-2 px-6 py-14 text-center">
+              <MessageCircle className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
               <p className="font-display text-sm font-bold text-foreground">Belum ada balasan</p>
               <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
                 Balasan yang dikirim pada utas orang lain akan tampil di sini.
@@ -1117,14 +1111,12 @@ export function ThreadsProfileView({
         ) : tab === "bookmarks" ? (
           bookmarksQ.isPending ? (
             <div className="flex items-center justify-center py-14 text-xs text-muted-foreground">
-              <Loader2 className="mr-2 size-4 animate-spin text-primary" aria-hidden="true" />
+              <Loader2 className="mr-2 size-4 animate-spin text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
               Memuat utas tersimpan...
             </div>
           ) : (bookmarksQ.data?.items?.length ?? 0) === 0 ? (
-            <div className="space-y-2.5 px-6 py-14 text-center">
-              <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-                <Bookmark className="size-5" aria-hidden="true" />
-              </span>
+            <div className="space-y-2 px-6 py-14 text-center">
+              <Bookmark className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
               <p className="font-display text-sm font-bold text-foreground">
                 Belum ada utas tersimpan
               </p>
@@ -1141,9 +1133,7 @@ export function ThreadsProfileView({
           )
         ) : threads.length === 0 ? (
           <div className="space-y-2.5 px-6 py-14 text-center">
-            <span className="mx-auto grid size-11 place-items-center rounded-xl border border-border bg-surface text-primary">
-              <AtSign className="size-5" aria-hidden="true" />
-            </span>
+            <AtSign className="mx-auto size-6 text-muted-foreground/60" aria-hidden="true" />
             <p className="font-display text-sm font-bold text-foreground">Belum ada kiriman</p>
             <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
               {creator.isSelf
@@ -1154,7 +1144,7 @@ export function ThreadsProfileView({
               <button
                 type="button"
                 onClick={() => setComposeOpen(true)}
-                className="ios-press mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#C6F432] px-5 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 <span>Tulis kiriman pertama</span>

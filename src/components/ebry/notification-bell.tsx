@@ -3,18 +3,18 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  AtSign,
-  Bell,
-  CheckCheck,
-  ChevronRight,
-  Heart,
-  MessageCircle,
-  PackageCheck,
-  Repeat2,
-  UserPlus,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+  MetaAtSignIcon,
+  MetaBellIcon,
+  MetaChatIcon,
+  MetaChecksIcon,
+  MetaChevronRightIcon,
+  MetaHeartIcon,
+  MetaPackageIcon,
+  MetaRepostIcon,
+  MetaUserPlusIcon,
+  MetaVolumeOffIcon,
+  MetaVolumeOnIcon,
+} from "@/components/icons/meta-icons";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -72,34 +72,34 @@ function MiniSocialBadge({
   if (action === "like") {
     return (
       <span className="grid size-4 place-items-center rounded-full bg-rose-500 text-white ring-2 ring-card">
-        <Heart className="size-2.5 fill-current" aria-hidden="true" />
+        <MetaHeartIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   if (action === "follow") {
     return (
-      <span className="grid size-4 place-items-center rounded-full bg-indigo-600 text-white ring-2 ring-card">
-        <UserPlus className="size-2.5" aria-hidden="true" />
+      <span className="grid size-4 place-items-center rounded-full bg-[#0A0A0B] text-[#FBFBFA] ring-2 ring-card dark:bg-[#C6F432] dark:text-[#08090A]">
+        <MetaUserPlusIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   if (action === "repost") {
     return (
-      <span className="grid size-4 place-items-center rounded-full bg-emerald-600 text-white ring-2 ring-card">
-        <Repeat2 className="size-2.5" aria-hidden="true" />
+      <span className="grid size-4 place-items-center rounded-full bg-[#3B6300] text-white ring-2 ring-card dark:bg-[#C6F432] dark:text-[#08090A]">
+        <MetaRepostIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   if (action === "mention") {
     return (
-      <span className="grid size-4 place-items-center rounded-full bg-amber-500 text-white ring-2 ring-card">
-        <AtSign className="size-2.5" aria-hidden="true" />
+      <span className="grid size-4 place-items-center rounded-full bg-[#0A0A0B] text-[#C6F432] ring-2 ring-card dark:bg-[#EDEDEF] dark:text-[#08090A]">
+        <MetaAtSignIcon active className="size-2.5" aria-hidden="true" />
       </span>
     );
   }
   return (
-    <span className="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-      <MessageCircle className="size-2.5 fill-current" aria-hidden="true" />
+    <span className="grid size-4 place-items-center rounded-full bg-[#0A0A0B] text-[#FBFBFA] ring-2 ring-card dark:bg-[#C6F432] dark:text-[#08090A]">
+      <MetaChatIcon active className="size-2.5" aria-hidden="true" />
     </span>
   );
 }
@@ -296,16 +296,16 @@ export function NotificationBell({ className }: { className?: string }) {
             className,
           )}
         >
-          <Bell
+          <MetaBellIcon
+            active={open || totalUnread > 0}
             className={cn(
               "size-[20px] transition-transform duration-200 motion-reduce:transition-none",
               pulse && "scale-110 text-foreground",
             )}
-            strokeWidth={1.85}
             aria-hidden="true"
           />
           {unreadBadge ? (
-            <span className="absolute right-1.5 top-2 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none tabular-nums text-destructive-foreground ring-2 ring-card">
+            <span className="absolute right-1.5 top-2 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-[#0A0A0B] px-1 text-[9px] font-bold leading-none tabular-nums text-[#FBFBFA] ring-2 ring-card dark:bg-[#C6F432] dark:text-[#08090A]">
               {unreadBadge}
             </span>
           ) : null}
@@ -316,14 +316,14 @@ export function NotificationBell({ className }: { className?: string }) {
         alignOffset={0}
         sideOffset={8}
         collisionPadding={12}
-        className="apple-notif-surface w-[min(24.5rem,calc(100vw-1.25rem))] overflow-hidden rounded-[24px] p-0"
+        className="apple-notif-surface w-[min(24.5rem,calc(100vw-1.25rem))] overflow-hidden rounded-2xl p-0"
       >
         <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
           <div className="flex min-w-0 items-baseline gap-2">
-            <p className="font-display text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+            <p className="font-display text-[15px] font-semibold tracking-[-0.02em] text-[#0A0A0B] dark:text-[#EDEDEF]">
               Notifikasi
             </p>
-            <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="text-xs tabular-nums text-[#5B5E66] dark:text-[#8A8F98]">
               {activeUnread > 0 ? `${activeUnread} baru` : "Terbaca"}
             </span>
           </div>
@@ -333,21 +333,21 @@ export function NotificationBell({ className }: { className?: string }) {
               onClick={sound.toggle}
               aria-label={sound.enabled ? "Matikan suara notifikasi" : "Nyalakan suara notifikasi"}
               title={sound.enabled ? "Suara aktif" : "Suara senyap"}
-              className="ios-press grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press grid size-8 place-items-center rounded-lg text-[#5B5E66] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#8A8F98] dark:hover:bg-white/[0.06] dark:hover:text-[#EDEDEF]"
             >
               {sound.enabled ? (
-                <Volume2 className="size-4" aria-hidden="true" />
+                <MetaVolumeOnIcon className="size-4" aria-hidden="true" />
               ) : (
-                <VolumeX className="size-4" aria-hidden="true" />
+                <MetaVolumeOffIcon className="size-4" aria-hidden="true" />
               )}
             </button>
             {activeUnread > 0 ? (
               <button
                 type="button"
                 onClick={() => void handleReadActiveDomain()}
-                className="ios-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#5B5E66] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#8A8F98] dark:hover:bg-white/[0.06] dark:hover:text-[#EDEDEF]"
               >
-                <CheckCheck className="size-3.5" aria-hidden="true" />
+                <MetaChecksIcon className="size-3.5" aria-hidden="true" />
                 <span>Baca semua</span>
               </button>
             ) : null}
@@ -359,7 +359,7 @@ export function NotificationBell({ className }: { className?: string }) {
           role="tablist"
           aria-label="Pilih kategori notifikasi"
           onKeyDown={handleTabKeyDown}
-          className="grid grid-cols-2 border-b border-border/75 px-3"
+          className="grid grid-cols-2 border-b border-black/[0.08] px-3 dark:border-white/[0.08]"
         >
           <button
             type="button"
@@ -370,14 +370,14 @@ export function NotificationBell({ className }: { className?: string }) {
             className={cn(
               "ebry-saas-tab inline-flex h-10 items-center justify-center gap-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               activeTab === "pesanan"
-                ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                ? "text-[#0A0A0B] dark:text-[#EDEDEF]"
+                : "text-[#5B5E66] hover:text-[#0A0A0B] dark:text-[#8A8F98] dark:hover:text-[#EDEDEF]",
             )}
           >
-            <PackageCheck className="size-3.5 shrink-0" aria-hidden="true" />
+            <MetaPackageIcon active={activeTab === "pesanan"} className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Pesanan</span>
             {unreadOrders > 0 ? (
-              <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-white">
+              <span className="rounded-full bg-[#0A0A0B] px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]">
                 {unreadOrders > 99 ? "99+" : unreadOrders}
               </span>
             ) : null}
@@ -392,11 +392,11 @@ export function NotificationBell({ className }: { className?: string }) {
             className={cn(
               "ebry-saas-tab inline-flex h-10 items-center justify-center gap-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               activeTab === "sosial"
-                ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                ? "text-[#0A0A0B] dark:text-[#EDEDEF]"
+                : "text-[#5B5E66] hover:text-[#0A0A0B] dark:text-[#8A8F98] dark:hover:text-[#EDEDEF]",
             )}
           >
-            <Heart className="size-3.5 shrink-0" aria-hidden="true" />
+            <MetaHeartIcon active={activeTab === "sosial"} className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Teras</span>
             {unreadSocial > 0 ? (
               <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-white">
@@ -410,15 +410,13 @@ export function NotificationBell({ className }: { className?: string }) {
           {visibleItems.length === 0 ? (
             <div className="px-6 py-11 text-center">
               {activeTab === "pesanan" ? (
-                <PackageCheck
-                  className="mx-auto size-5 text-muted-foreground/50"
-                  strokeWidth={1.6}
+                <MetaPackageIcon
+                  className="mx-auto size-5 text-[#5B5E66]/60 dark:text-[#8A8F98]/60"
                   aria-hidden="true"
                 />
               ) : (
-                <Heart
-                  className="mx-auto size-5 text-muted-foreground/50"
-                  strokeWidth={1.6}
+                <MetaHeartIcon
+                  className="mx-auto size-5 text-[#5B5E66]/60 dark:text-[#8A8F98]/60"
                   aria-hidden="true"
                 />
               )}
@@ -500,14 +498,14 @@ export function NotificationBell({ className }: { className?: string }) {
                             )}
                             aria-hidden="true"
                           >
-                            <ToneIcon className="size-4" strokeWidth={1.9} />
+                            <ToneIcon className="size-4" aria-hidden="true" />
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline justify-between gap-2">
                               <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                                 {isUnread ? (
                                   <span
-                                    className="size-1.5 shrink-0 rounded-full bg-emerald-600"
+                                    className="size-1.5 shrink-0 rounded-full bg-[#3B6300] dark:bg-[#C6F432]"
                                     aria-hidden="true"
                                   />
                                 ) : null}
@@ -542,8 +540,8 @@ export function NotificationBell({ className }: { className?: string }) {
                             </p>
                           </div>
                           {actionHref ? (
-                            <ChevronRight
-                              className="mt-3 size-3.5 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                            <MetaChevronRightIcon
+                              className="mt-3 size-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
                               aria-hidden="true"
                             />
                           ) : null}
@@ -553,10 +551,10 @@ export function NotificationBell({ className }: { className?: string }) {
                   );
 
                 const itemClass = cn(
-                  "group block w-full rounded-[16px] border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "group block w-full rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isUnread
-                    ? "border-border/80 bg-card shadow-[0_1px_2px_oklch(0.18_0.03_205/5%)] hover:bg-surface/65"
-                    : "border-transparent bg-transparent hover:bg-surface/65",
+                    ? "border-black/[0.09] bg-[#F4F4F2]/75 hover:bg-[#F4F4F2] dark:border-white/[0.09] dark:bg-[#141518] dark:hover:bg-[#18191C]"
+                    : "border-transparent bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
                 );
 
                 return (

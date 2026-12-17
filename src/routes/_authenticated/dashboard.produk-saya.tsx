@@ -4,18 +4,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  ArrowUpRight,
-  CalendarClock,
-  Download,
-  FileArchive,
-  KeyRound,
-  Loader2,
-  ReceiptText,
-  Search,
-  ShieldOff,
-  TimerOff,
-  X,
-} from "lucide-react";
+  MetaArrowUpRightIcon,
+  MetaCalendarIcon,
+  MetaCloseIcon,
+  MetaDownloadIcon,
+  MetaFileArchiveIcon,
+  MetaHourglassIcon,
+  MetaKeyIcon,
+  MetaReceiptIcon,
+  MetaSearchIcon,
+  MetaShieldSlashIcon,
+  MetaSpinnerIcon,
+} from "@/components/icons/meta-icons";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { InlineEmpty } from "@/components/ebry/cards";
@@ -199,9 +199,14 @@ function ProdukSaya() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="min-h-11 rounded-xl sm:min-h-10">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 rounded-full border-border/80 bg-card px-4 text-xs font-semibold sm:min-h-9"
+          >
             <Link to="/dashboard/pesanan" search={{ filter: "all" }}>
-              <ReceiptText className="size-4" aria-hidden="true" />
+              <MetaReceiptIcon className="size-4" aria-hidden="true" />
               <span>Pesanan saya</span>
             </Link>
           </Button>
@@ -209,11 +214,11 @@ function ProdukSaya() {
             asChild
             variant="outline"
             size="sm"
-            className="hidden min-h-10 rounded-xl sm:inline-flex"
+            className="hidden min-h-9 rounded-full border-border/80 bg-card px-4 text-xs font-semibold sm:inline-flex"
           >
             <Link to="/produk">
               <span>Katalog</span>
-              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              <MetaArrowUpRightIcon className="size-3.5" aria-hidden="true" />
             </Link>
           </Button>
         </div>
@@ -221,21 +226,27 @@ function ProdukSaya() {
 
       {/* Ringkasan Pustaka 3-segmen hairline untuk mode Desktop (md+) */}
       {!isPending && !error && !data?.error && enriched.length > 0 ? (
-        <div className="hidden overflow-hidden rounded-2xl border border-border/65 bg-card md:grid md:grid-cols-3 md:divide-x md:divide-border/60">
+        <div className="hidden overflow-hidden rounded-xl border border-border/80 bg-card md:grid md:grid-cols-3 md:divide-x md:divide-border/70">
           <div className="px-5 py-3.5">
-            <p className="text-xs font-medium text-muted-foreground">Total aset tersimpan</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+              Total aset tersimpan
+            </p>
             <p className="mt-1 font-display text-xl font-bold tabular-nums text-foreground">
               {counts.all}
             </p>
           </div>
           <div className="px-5 py-3.5">
-            <p className="text-xs font-medium text-muted-foreground">Siap diakses</p>
-            <p className="mt-1 font-display text-xl font-bold tabular-nums text-primary">
+            <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+              Siap diakses
+            </p>
+            <p className="mt-1 font-display text-xl font-bold tabular-nums text-[#3B6300] dark:text-[#C6F432]">
               {counts.active}
             </p>
           </div>
           <div className="px-5 py-3.5">
-            <p className="text-xs font-medium text-muted-foreground">Komposisi pustaka</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+              Komposisi pustaka
+            </p>
             <p className="mt-1 font-display text-sm font-semibold tabular-nums text-foreground">
               {counts.file} berkas · {counts.code} kode &amp; akun
             </p>
@@ -250,9 +261,9 @@ function ProdukSaya() {
       ) : data.error ? (
         <AdminError message={data.error} />
       ) : enriched.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-10">
+        <div className="rounded-xl border border-border/80 bg-card px-6 py-10">
           <InlineEmpty
-            icon={FileArchive}
+            icon={MetaFileArchiveIcon}
             text="Belum ada produk digital yang bisa diunduh."
             actionLabel="Ke katalog"
             to="/dashboard/produk"
@@ -309,7 +320,7 @@ function ProdukSaya() {
               <label htmlFor="my-products-search" className="sr-only">
                 Cari nama produk di pustaka Anda
               </label>
-              <Search
+              <MetaSearchIcon
                 className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground lg:top-[calc(50%-4px)]"
                 aria-hidden="true"
               />
@@ -320,16 +331,16 @@ function ProdukSaya() {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Cari produk di pustaka..."
                 autoComplete="off"
-                className="min-h-11 w-full rounded-xl border border-input bg-card pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm lg:min-h-9 [&::-webkit-search-cancel-button]:appearance-none"
+                className="min-h-11 w-full rounded-full border border-border/80 bg-card pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm lg:min-h-9 [&::-webkit-search-cancel-button]:appearance-none"
               />
               {searchTerm ? (
                 <button
                   type="button"
                   onClick={() => setSearchTerm("")}
                   aria-label="Hapus pencarian"
-                  className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:top-[calc(50%-4px)]"
+                  className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:top-[calc(50%-4px)]"
                 >
-                  <X className="size-4" aria-hidden="true" />
+                  <MetaCloseIcon className="size-4" aria-hidden="true" />
                 </button>
               ) : null}
             </div>
@@ -338,7 +349,7 @@ function ProdukSaya() {
           {/* Panel Daftar Aset */}
           <div role="tabpanel" aria-labelledby={`library-tab-${filter}`}>
             {filteredItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
+              <div className="rounded-xl border border-border/80 bg-card px-6 py-12 text-center">
                 <p className="text-sm font-semibold text-foreground">
                   Tidak ada produk yang cocok
                 </p>
@@ -349,7 +360,7 @@ function ProdukSaya() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="mt-4 min-h-10 rounded-xl"
+                  className="mt-4 min-h-10 rounded-full border-border/80 px-4 text-xs font-semibold"
                   onClick={() => {
                     setFilter("all");
                     setSearchTerm("");
@@ -359,18 +370,18 @@ function ProdukSaya() {
                 </Button>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-border/65 bg-card">
+              <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
                 {/* Header Kolom Desktop (lg+) */}
                 <div
                   aria-hidden="true"
-                  className="hidden border-b border-border/60 bg-surface/55 px-5 py-2.5 text-[11.5px] font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(230px,1fr)_minmax(220px,auto)] lg:items-center lg:gap-5"
+                  className="hidden border-b border-border/70 bg-surface/60 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(230px,1fr)_minmax(220px,auto)] lg:items-center lg:gap-5"
                 >
                   <span>Produk &amp; masa berlaku</span>
                   <span>Akses &amp; kuota</span>
                   <span className="text-right">Tindakan</span>
                 </div>
 
-                <ul className="divide-y divide-border/60">
+                <ul className="divide-y divide-border/70">
                   {filteredItems.map((item, index) => {
                     const {
                       raw: e,
@@ -409,9 +420,9 @@ function ProdukSaya() {
                                   className="size-full object-cover"
                                 />
                               ) : isCode ? (
-                                <KeyRound className="size-5" aria-hidden="true" />
+                                <MetaKeyIcon className="size-5" aria-hidden="true" />
                               ) : (
-                                <FileArchive className="size-5" aria-hidden="true" />
+                                <MetaFileArchiveIcon className="size-5" aria-hidden="true" />
                               )}
                             </span>
 
@@ -427,16 +438,16 @@ function ProdukSaya() {
                                       ? "bg-destructive/10 text-destructive"
                                       : expired || quotaExhausted
                                         ? "bg-muted text-muted-foreground"
-                                        : "bg-primary/10 text-primary",
+                                        : "bg-[#EDF8C8] text-[#3B6300] dark:bg-[#192211] dark:text-[#C6F432]",
                                   )}
                                 >
                                   {revoked ? (
                                     <>
-                                      <ShieldOff className="size-3" aria-hidden="true" /> Dicabut
+                                      <MetaShieldSlashIcon className="size-3" aria-hidden="true" /> Dicabut
                                     </>
                                   ) : expired ? (
                                     <>
-                                      <TimerOff className="size-3" aria-hidden="true" /> Kedaluwarsa
+                                      <MetaHourglassIcon className="size-3" aria-hidden="true" /> Kedaluwarsa
                                     </>
                                   ) : quotaExhausted ? (
                                     "Kuota habis"
@@ -450,7 +461,7 @@ function ProdukSaya() {
                                 <span>{isCode ? "Kode / Akun" : "Berkas unduhan"}</span>
                                 <span aria-hidden="true">·</span>
                                 <span className="inline-flex items-center gap-1">
-                                  <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+                                  <MetaCalendarIcon className="size-3.5 shrink-0" aria-hidden="true" />
                                   {e.valid_until
                                     ? `Berlaku s/d ${new Date(e.valid_until).toLocaleDateString("id-ID", { dateStyle: "medium" })}`
                                     : "Tanpa batas waktu"}
@@ -489,7 +500,7 @@ function ProdukSaya() {
                                         ? "bg-destructive"
                                         : remaining <= 1
                                           ? "bg-warning"
-                                          : "bg-primary",
+                                          : "bg-[#0A0A0B] dark:bg-[#C6F432]",
                                     )}
                                     style={{ width: `${usedPct}%` }}
                                   />
@@ -505,18 +516,18 @@ function ProdukSaya() {
                             {!isCode ? (
                               <Button
                                 size="sm"
-                                className="min-h-11 gap-1.5 rounded-xl font-semibold lg:min-h-9"
+                                className="min-h-11 gap-1.5 rounded-full bg-[#C6F432] px-4 font-semibold text-[#08090A] hover:bg-[#B8E622] lg:min-h-9"
                                 disabled={busyId === e.id || locked}
                                 onClick={() => handleDownload(e.id)}
                               >
                                 {busyId === e.id ? (
                                   <>
-                                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                                    <MetaSpinnerIcon className="size-4 animate-spin" aria-hidden="true" />
                                     <span>Menyiapkan...</span>
                                   </>
                                 ) : (
                                   <>
-                                    <Download className="size-4" aria-hidden="true" />
+                                    <MetaDownloadIcon className="size-4" aria-hidden="true" />
                                     <span>Unduh</span>
                                   </>
                                 )}
@@ -526,7 +537,7 @@ function ProdukSaya() {
                               asChild
                               variant="outline"
                               size="sm"
-                              className="min-h-11 rounded-xl lg:min-h-9"
+                              className="min-h-11 rounded-full border-border/80 px-3.5 text-xs font-semibold lg:min-h-9"
                             >
                               <Link to="/dashboard/pesanan/$id" params={{ id: e.order_id }}>
                                 Pesanan
@@ -537,7 +548,7 @@ function ProdukSaya() {
                                 asChild
                                 variant="ghost"
                                 size="sm"
-                                className="min-h-11 shrink-0 rounded-xl lg:min-h-9"
+                                className="min-h-11 shrink-0 rounded-full px-3 text-xs font-semibold lg:min-h-9"
                               >
                                 <Link to="/produk/$slug" params={{ slug: product.slug }}>
                                   Detail
