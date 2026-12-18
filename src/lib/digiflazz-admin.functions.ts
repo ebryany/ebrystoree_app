@@ -91,7 +91,7 @@ const digiflazzCommandSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("bulk_apply_pricing"),
-      skuCodes: z.array(z.string().trim().min(1).max(80)).min(1).max(300),
+      skuCodes: z.array(z.string().trim().min(1).max(80)).min(1).max(1500),
       marginMode: z.enum(["fixed", "percent"]),
       marginValue: z.number().min(0).max(10_000_000),
       roundTo: z.union([z.literal(1), z.literal(100), z.literal(500), z.literal(1000)]),
@@ -553,11 +553,13 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
       }
 
       if (data.action === "toggle_connection") {
+        const { clearServerCache } = await import("./server-cache.server");
         const { error } = await sb.rpc("digiflazz_save_control", {
           _actor_id: actorId,
           _enabled: data.enabled,
         });
         if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
         return {
           ok: true as const,
           message: data.enabled ? "Koneksi Digiflazz diaktifkan." : "Koneksi Digiflazz dinonaktifkan.",
@@ -565,20 +567,24 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
       }
 
       if (data.action === "clear_keys") {
+        const { clearServerCache } = await import("./server-cache.server");
         const { error } = await sb.rpc("digiflazz_save_control", {
           _actor_id: actorId,
           _clear_keys: true,
         });
         if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
         return { ok: true as const, message: "Seluruh kredensial Digiflazz telah dihapus." };
       }
 
       if (data.action === "pause") {
+        const { clearServerCache } = await import("./server-cache.server");
         const { error } = await sb.rpc("digiflazz_set_paused", {
           _actor_id: actorId,
           _paused: data.paused,
         });
         if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
         return {
           ok: true as const,
           message: data.paused
@@ -588,6 +594,7 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
       }
 
       if (data.action === "save_policy") {
+        const { clearServerCache } = await import("./server-cache.server");
         const { error } = await sb.rpc("digiflazz_save_control", {
           _actor_id: actorId,
           _auto_refund_on_permanent_fail: data.autoRefundOnPermanentFail,
@@ -598,6 +605,7 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
           _cost_buffer_percent: data.costBufferPercent,
         });
         if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
         return { ok: true as const, message: "Kebijakan margin & auto-refund berhasil diperbarui." };
       }
 
@@ -636,16 +644,20 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
         const { syncDigiflazzPrepaidCatalog } = await import("./digiflazz-runtime.server");
         const res = await syncDigiflazzPrepaidCatalog(actorId);
         if (!res.ok) return fail(res.error);
-        const repriceNote =
-          res.repricedCount > 0 ? ` (${res.repricedCount} SKU ikut diperbarui harganya)` : "";
+        const notes: string[] = [];
+        if (res.prunedCount > 0) notes.push(`${res.prunedCount} SKU lama dibersihkan`);
+        if (res.deactivatedCount > 0) notes.push(`${res.deactivatedCount} SKU nonaktif Digiflazz dimatikan`);
+        if (res.repricedCount > 0) notes.push(`${res.repricedCount} SKU diperbarui harganya`);
+        const suffix = notes.length > 0 ? ` (${notes.join(", ")})` : "";
         return {
           ok: true as const,
-          message: `Sinkronisasi selesai: ${res.syncedCount} SKU Prabayar disimpan${repriceNote}.`,
+          message: `Sinkronisasi selesai: ${res.syncedCount} SKU Prabayar aktif dari Digiflazz${suffix}. Cache /terasppob disegarkan.`,
           syncedCount: res.syncedCount,
         };
       }
 
       if (data.action === "upsert_offering") {
+        const { clearServerCache } = await import("./server-cache.server");
         if (data.maxCostIdr > data.sellingPriceIdr) {
           return fail("Batas modal maksimum tidak boleh melebihi harga jual.");
         }
@@ -662,10 +674,15 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
           _sort_order: data.sortOrder ?? 0,
         });
         if (error) return fail(mapRpcError(error));
-        return { ok: true as const, message: `SKU ${data.buyerSkuCode} berhasil diperbarui.` };
+        clearServerCache("terasppob");
+        return {
+          ok: true as const,
+          message: `SKU ${data.buyerSkuCode} berhasil diperbarui dan cache /terasppob disegarkan.`,
+        };
       }
 
       if (data.action === "bulk_apply_pricing") {
+        const { clearServerCache } = await import("./server-cache.server");
         const { data: affected, error } = await sb.rpc("digiflazz_bulk_apply_pricing", {
           _actor_id: actorId,
           _sku_codes: data.skuCodes,
@@ -676,10 +693,11 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
           _activate: data.activate,
         });
         if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
         const count = typeof affected === "number" ? affected : data.skuCodes.length;
         return {
           ok: true as const,
-          message: `${count} SKU berhasil diterapkan skema harga & kurasi untuk /terasppob.`,
+          message: `${count} SKU berhasil diterapkan skema harga & kurasi untuk /terasppob (cache disegarkan).`,
         };
       }
 

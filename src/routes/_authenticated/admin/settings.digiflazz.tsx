@@ -117,6 +117,8 @@ function DigiflazzSupplierPage() {
       if (res.ok) {
         if ("message" in res && res.message) toast.success(res.message);
         void queryClient.invalidateQueries({ queryKey: ["admin-digiflazz"] });
+        void queryClient.invalidateQueries({ queryKey: ["admin-terasppob-overview"] });
+        void queryClient.invalidateQueries({ queryKey: ["terasppob-catalog"] });
       } else {
         toast.error(res.error);
       }

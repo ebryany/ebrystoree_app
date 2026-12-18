@@ -45,7 +45,79 @@ interface CatalogTabProps {
   onCommand: (cmd: DigiflazzAdminCommand) => Promise<{ ok: boolean; message?: string; error?: string }>;
 }
 
-type CatalogFilter = "all" | "active_offer" | "available" | "cutoff" | "unavailable";
+type CatalogFilter =
+  | "all"
+  | "active_offer"
+  | "unpublished"
+  | "available"
+  | "cutoff"
+  | "buyer_off"
+  | "unavailable";
+
+type SkuHealthCode =
+  | "ready"
+  | "buyer_off"
+  | "seller_off"
+  | "out_of_stock"
+  | "zero_price"
+  | "cost_exceeds_max";
+
+function getSkuHealth(sku: DigiflazzCatalogRow): {
+  code: SkuHealthCode;
+  label: string;
+  detail: string | null;
+  storefrontReady: boolean;
+} {
+  const cost = parseIntSafe(sku.price_idr, 0);
+  const maxCost = sku.offering_max_cost_idr ? parseIntSafe(sku.offering_max_cost_idr, 0) : null;
+
+  if (!sku.buyer_product_status) {
+    return {
+      code: "buyer_off",
+      label: "Nonaktif Digiflazz",
+      detail: "Dimatikan di panel Buyer Digiflazz",
+      storefrontReady: false,
+    };
+  }
+  if (!sku.seller_product_status) {
+    return {
+      code: "seller_off",
+      label: "Gangguan Seller",
+      detail: "Gangguan di sisi supplier Digiflazz",
+      storefrontReady: false,
+    };
+  }
+  if (!sku.unlimited_stock && sku.stock <= 0) {
+    return {
+      code: "out_of_stock",
+      label: "Stok Habis",
+      detail: "Stok supplier saat ini 0",
+      storefrontReady: false,
+    };
+  }
+  if (cost <= 0) {
+    return {
+      code: "zero_price",
+      label: "Modal Rp0",
+      detail: "Harga modal supplier tidak valid",
+      storefrontReady: false,
+    };
+  }
+  if (sku.offering_active && maxCost !== null && maxCost > 0 && cost > maxCost) {
+    return {
+      code: "cost_exceeds_max",
+      label: "Modal > Max Cost",
+      detail: "Perbarui harga / max_price agar tayang normal",
+      storefrontReady: false,
+    };
+  }
+  return {
+    code: "ready",
+    label: "Siap Jual",
+    detail: null,
+    storefrontReady: true,
+  };
+}
 
 interface EditDraft {
   sku: DigiflazzCatalogRow;
@@ -105,17 +177,26 @@ export function DigiflazzCatalogTab({
 
   const counts = useMemo(() => {
     let activeOffer = 0;
+    let unpublished = 0;
     let available = 0;
     let cutoff = 0;
+    let buyerOff = 0;
     let unavailable = 0;
     for (const item of catalog) {
-      const ok = item.buyer_product_status && item.seller_product_status;
-      if (item.offering_active) activeOffer += 1;
-      if (ok) available += 1;
-      else unavailable += 1;
+      const health = getSkuHealth(item);
+      if (item.offering_active && item.buyer_product_status) activeOffer += 1;
+      if (health.storefrontReady) {
+        available += 1;
+        if (!item.offering_active) unpublished += 1;
+      }
+      if (health.code === "buyer_off") {
+        buyerOff += 1;
+      } else if (!health.storefrontReady) {
+        unavailable += 1;
+      }
       if (isWithinDigiflazzCutOff(item.start_cut_off, item.end_cut_off)) cutoff += 1;
     }
-    return { all: catalog.length, activeOffer, available, cutoff, unavailable };
+    return { all: catalog.length, activeOffer, unpublished, available, cutoff, buyerOff, unavailable };
   }, [catalog]);
 
   const filtered = useMemo(() => {
@@ -123,12 +204,14 @@ export function DigiflazzCatalogTab({
     return catalog.filter((item) => {
       if (category !== "ALL" && item.category !== category) return false;
       if (brand !== "ALL" && item.brand !== brand) return false;
-      const ok = item.buyer_product_status && item.seller_product_status;
+      const health = getSkuHealth(item);
       const inCutoff = isWithinDigiflazzCutOff(item.start_cut_off, item.end_cut_off);
-      if (filter === "active_offer" && !item.offering_active) return false;
-      if (filter === "available" && !ok) return false;
+      if (filter === "active_offer" && !(item.offering_active && item.buyer_product_status)) return false;
+      if (filter === "unpublished" && !(health.storefrontReady && !item.offering_active)) return false;
+      if (filter === "available" && !health.storefrontReady) return false;
       if (filter === "cutoff" && !inCutoff) return false;
-      if (filter === "unavailable" && ok) return false;
+      if (filter === "buyer_off" && health.code !== "buyer_off") return false;
+      if (filter === "unavailable" && (health.storefrontReady || health.code === "buyer_off")) return false;
       if (!q) return true;
       return (
         item.buyer_sku_code.toLowerCase().includes(q) ||
@@ -258,16 +341,25 @@ export function DigiflazzCatalogTab({
     });
   };
 
+  const bulkEligibleCodes = useMemo(
+    () =>
+      filtered
+        .filter((item) => {
+          if (parseIntSafe(item.price_idr, 0) <= 0) return false;
+          if (bulkActivate && !item.buyer_product_status) return false;
+          return true;
+        })
+        .slice(0, 1500)
+        .map((item) => item.buyer_sku_code),
+    [filtered, bulkActivate],
+  );
+
   const handleBulkApply = () => {
-    const eligibleCodes = filtered
-      .filter((item) => parseIntSafe(item.price_idr, 0) > 0)
-      .slice(0, 300)
-      .map((item) => item.buyer_sku_code);
-    if (eligibleCodes.length === 0) return;
+    if (bulkEligibleCodes.length === 0) return;
 
     void onCommand({
       action: "bulk_apply_pricing",
-      skuCodes: eligibleCodes,
+      skuCodes: bulkEligibleCodes,
       marginMode: bulkMode,
       marginValue: parseFloatSafe(bulkValue, 1500),
       roundTo: bulkRound,
@@ -317,7 +409,7 @@ export function DigiflazzCatalogTab({
         <div className="lg:col-span-7">
           <DetailCard
             title="Terapkan Margin Massal ke Hasil Filter"
-            description={`Terapkan margin & status kurasi ${control.storefront_path} sekaligus (maks 300 SKU per eksekusi).`}
+            description={`Terapkan margin & status kurasi ${control.storefront_path} sekaligus (maks 1.500 SKU per eksekusi). SKU nonaktif di Buyer Digiflazz otomatis dilewati saat aktivasi.`}
           >
             <div className="grid gap-3 sm:grid-cols-5">
               <select
@@ -366,12 +458,12 @@ export function DigiflazzCatalogTab({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={busy || filtered.length === 0}
+                disabled={busy || bulkEligibleCodes.length === 0}
                 className="min-h-11 gap-1.5"
                 onClick={handleBulkApply}
               >
                 <Calculator className="size-4" aria-hidden="true" />
-                Terapkan ({Math.min(300, filtered.length)})
+                Terapkan ({bulkEligibleCodes.length})
               </Button>
             </div>
             <div className="mt-2.5 flex items-center gap-2 text-xs text-muted-foreground">
@@ -389,6 +481,28 @@ export function DigiflazzCatalogTab({
         </div>
       </div>
 
+      {/* Info ringkas SKU baru yang belum ditayangkan */}
+      {counts.unpublished > 0 && filter !== "unpublished" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/35 bg-accent/10 px-4 py-2.5 text-xs text-foreground">
+          <span>
+            Ada <strong className="tabular-nums">{counts.unpublished} SKU siap jual</strong> dari
+            Digiflazz yang belum diaktifkan di etalase <code>{control.storefront_path}</code>.
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs"
+            onClick={() => {
+              setFilter("unpublished");
+              setPage(1);
+            }}
+          >
+            Lihat SKU Belum Tayang
+          </Button>
+        </div>
+      ) : null}
+
       {/* Filter & Pencarian */}
       <div className="space-y-3">
         <StatusTabs
@@ -401,9 +515,11 @@ export function DigiflazzCatalogTab({
           options={[
             { value: "all", label: "Semua", count: counts.all },
             { value: "active_offer", label: `Aktif ${control.storefront_path}`, count: counts.activeOffer },
+            { value: "unpublished", label: "Belum Tayang", count: counts.unpublished },
             { value: "available", label: "Stok Siap", count: counts.available },
             { value: "cutoff", label: "Sedang Cut-Off", count: counts.cutoff },
-            { value: "unavailable", label: "Gangguan / Nonaktif", count: counts.unavailable },
+            { value: "buyer_off", label: "Nonaktif Digiflazz", count: counts.buyerOff },
+            { value: "unavailable", label: "Gangguan Seller / Stok", count: counts.unavailable },
           ]}
         />
 
@@ -494,8 +610,14 @@ export function DigiflazzCatalogTab({
                   : null;
                 const profit = sell !== null ? sell - cost : null;
                 const isLoss = profit !== null && profit < 0;
-                const providerReady = sku.buyer_product_status && sku.seller_product_status;
+                const health = getSkuHealth(sku);
                 const inCutoff = isWithinDigiflazzCutOff(sku.start_cut_off, sku.end_cut_off);
+                const healthBadgeClass =
+                  health.code === "ready"
+                    ? "border-success/35 bg-success/10 text-success"
+                    : health.code === "buyer_off" || health.code === "cost_exceeds_max"
+                      ? "border-warning/40 bg-warning/15 text-warning-foreground dark:text-warning"
+                      : "border-destructive/35 bg-destructive/10 text-destructive";
 
                 return (
                   <tr key={sku.buyer_sku_code} className="transition-colors hover:bg-muted/25">
@@ -546,15 +668,8 @@ export function DigiflazzCatalogTab({
                     </td>
                     <td className="px-3 py-3 align-top">
                       <div className="flex flex-wrap gap-1.5">
-                        <Badge
-                          variant="outline"
-                          className={
-                            providerReady
-                              ? "border-success/35 bg-success/10 text-success"
-                              : "border-destructive/35 bg-destructive/10 text-destructive"
-                          }
-                        >
-                          {providerReady ? "Aktif" : "Gangguan"}
+                        <Badge variant="outline" className={healthBadgeClass}>
+                          {health.label}
                         </Badge>
                         {inCutoff ? (
                           <Badge
@@ -565,6 +680,9 @@ export function DigiflazzCatalogTab({
                           </Badge>
                         ) : null}
                       </div>
+                      {health.detail ? (
+                        <p className="mt-1 text-[11px] text-muted-foreground">{health.detail}</p>
+                      ) : null}
                       {sku.start_cut_off && sku.end_cut_off ? (
                         <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                           <Clock className="size-3" aria-hidden="true" />
@@ -576,8 +694,8 @@ export function DigiflazzCatalogTab({
                       <div className="inline-flex items-center justify-end gap-2">
                         <Switch
                           aria-label={`Aktifkan ${sku.buyer_sku_code} di ${control.storefront_path}`}
-                          checked={Boolean(sku.offering_active)}
-                          disabled={busy || cost <= 0}
+                          checked={Boolean(sku.offering_active && sku.buyer_product_status)}
+                          disabled={busy || cost <= 0 || (!sku.buyer_product_status && !sku.offering_active)}
                           onCheckedChange={(checked) => handleQuickToggle(sku, checked)}
                         />
                         <Button
@@ -755,6 +873,15 @@ export function DigiflazzCatalogTab({
                   </span>
                 </div>
               </div>
+
+              {parseIntSafe(editDraft.sku.price_idr, 0) > parseIntSafe(editDraft.maxCost, 0) ? (
+                <p className="rounded-lg border border-warning/40 bg-warning/15 px-3 py-2 text-xs text-warning-foreground dark:text-warning">
+                  Modal Digiflazz saat ini ({formatRupiah(editDraft.sku.price_idr)}) melebihi batas{" "}
+                  <code>max_price</code> ({formatRupiah(editDraft.maxCost)}). Naikkan{" "}
+                  <code>max_price</code> agar produk tidak tampil Gangguan di{" "}
+                  <code>{control.storefront_path}</code>.
+                </p>
+              ) : null}
 
               <div className="flex items-center justify-between rounded-lg border border-border px-3.5 py-2.5">
                 <Label htmlFor="df-edit-active" className="text-sm font-medium">

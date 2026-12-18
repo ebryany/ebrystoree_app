@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptSecret, encryptionReady } from "./crypto.server";
 import { DIGIFLAZZ_WEBHOOK_PUBLIC_PATH, classifyDigiflazzRc, getPriceListCooldownRemainingSeconds, isWithinDigiflazzStatusWindow } from "./digiflazz";
 import { PORTAL_HOSTS } from "./portal-domains";
+import { clearServerCache } from "./server-cache.server";
 import {
   createDigiflazzClient,
   DigiflazzApiError,
@@ -197,10 +198,16 @@ export async function syncDigiflazzPrepaidCatalog(actorId: string | null) {
   if (error) {
     return { ok: false as const, error: "Snapshot katalog gagal disimpan ke database." };
   }
+
+  clearServerCache("terasppob");
+
   const summary = z
     .object({
       synced_count: z.number().int().nonnegative(),
       repriced_count: z.number().int().nonnegative(),
+      pruned_count: z.number().int().nonnegative().optional(),
+      pruned_offerings_count: z.number().int().nonnegative().optional(),
+      deactivated_count: z.number().int().nonnegative().optional(),
     })
     .safeParse(data);
 
@@ -208,6 +215,9 @@ export async function syncDigiflazzPrepaidCatalog(actorId: string | null) {
     ok: true as const,
     syncedCount: summary.data?.synced_count ?? normalized.length,
     repricedCount: summary.data?.repriced_count ?? 0,
+    prunedCount: summary.data?.pruned_count ?? 0,
+    prunedOfferingsCount: summary.data?.pruned_offerings_count ?? 0,
+    deactivatedCount: summary.data?.deactivated_count ?? 0,
   };
 }
 

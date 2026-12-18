@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Perbaikan Sinkronisasi Katalog Digiflazz, Pruning SKU Basi & Invalidasi Cache `/terasppob` (`ebrystore-20261218-09`)
+
+- **Migrasi SQL Sinkronisasi & Pruning SKU Digiflazz ([20261218100000_fix_digiflazz_catalog_sync_and_pruning.sql](supabase/migrations/20261218100000_fix_digiflazz_catalog_sync_and_pruning.sql))**:
+  - Memperbarui `digiflazz_save_catalog_snapshot` agar deduplikasi SKU incoming, membersihkan otomatis SKU lama yang sudah tidak ada di respons `/v1/price-list` Digiflazz (dengan guard anti-wipe bila respons kosong), menonaktifkan otomatis `sku_offerings` yang dimatikan pemilik di panel Buyer Digiflazz (`buyer_product_status = false`), serta menyinkronkan `category`, `brand`, dan `display_name` standar.
+  - Memperbarui `digiflazz_bulk_apply_pricing` agar ikut menyinkronkan `category`/`brand` dan tidak mengaktifkan SKU nonaktif Buyer Digiflazz saat aktivasi massal.
+  - Menyamakan metrik `catalog_available` / `provider_available` di `digiflazz_admin_state` serta menambahkan filter `cat.buyer_product_status = true` di `digiflazz_public_catalog` dan `digiflazz_catalog_for_user` agar etalase `/terasppob` 1:1 dengan status katalog Digiflazz.
+  - Membersihkan satu kali secara idempoten SKU cache basi dari snapshot lama (> 10 menit lebih tua dari sinkronisasi terakhir) dan offering yang sudah dimatikan di Buyer Digiflazz.
+- **Invalidasi Cache Valkey L2/L1 `/terasppob` & Peningkatan UI Katalog Admin ([digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts), [digiflazz-admin.functions.ts](src/lib/digiflazz-admin.functions.ts), [settings.digiflazz.tsx](src/routes/_authenticated/admin/settings.digiflazz.tsx), [catalog-tab.tsx](src/components/admin/digiflazz/catalog-tab.tsx))**:
+  - Memanggil `clearServerCache("terasppob")` pada setiap aksi sinkronisasi katalog, update SKU, margin massal, jeda/aktifkan, toggle koneksi, dan simpan kebijakan serta menginvalidasi query `terasppob-catalog` & `admin-terasppob-overview` di React Query agar perubahan langsung terlihat di `/terasppob`.
+  - Memisahkan status **Nonaktif Digiflazz** (`buyer_product_status = false`), **Gangguan Seller** (`seller_product_status = false`), **Stok Habis**, dan **Modal > Max Cost** di tabel katalog `/admin/settings/digiflazz`, menambahkan tab filter **Belum Tayang** + **Nonaktif Digiflazz**, serta menaikkan batas terapkan margin massal dari 300 menjadi 1.500 SKU.
+- **Status Rilis**: Migrasi Supabase live `20261218100000`, Nitro production build (`NITRO_PRESET=node-server`), push ke GitHub `main`, dan deploy rilis `ebrystore-20261218-09` ke VPS produksi `43.156.83.235`.
+
 ### Perbaikan Overflow Modal AI SEO Fixer (`/see/seo`), Error Detail Composio MCP & Auto-Selector Properti GSC (`ebrystore-20261218-08`)
 
 - **Perbaikan Overflow Horizontal Modal Dialog ([dialog.tsx](src/components/ui/dialog.tsx), [seo.tsx](src/routes/see/_dashboard/seo.tsx), [founder-os-outreach-tab.tsx](src/components/studio/founder-os-outreach-tab.tsx))**:
