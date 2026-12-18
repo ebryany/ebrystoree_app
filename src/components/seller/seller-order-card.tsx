@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { MetaCaretDownIcon } from "@/components/icons/meta-icons";
 
 import { StatusPill } from "@/components/ebry/status";
 import type { OrderMonitoring } from "@/lib/order-monitoring.functions";
@@ -101,7 +101,7 @@ export function SellerOrderCard({
               <span
                 className={cn(
                   "text-xs font-semibold",
-                  item.ready ? "text-primary" : "text-destructive",
+                  item.ready ? "text-[var(--precision-lime-text)]" : "text-destructive",
                 )}
               >
                 {item.ready ? "Siap diakses" : "Belum siap"}
@@ -153,10 +153,10 @@ export function SellerOrderCard({
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             >
               Rincian dana
-              <ChevronDown
+              <MetaCaretDownIcon
                 className={cn(
                   "size-3.5 transition-transform motion-reduce:transition-none",
                   open && "rotate-180",
@@ -169,7 +169,7 @@ export function SellerOrderCard({
       </div>
 
       {funds && open ? (
-        <div className="mt-3 border-t border-border/70 bg-surface/40 px-4 py-3.5">
+        <div className="mt-3 rounded-xl border border-border bg-surface/60 px-4 py-3.5">
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
               ["Nilai item toko", funds.item_total],

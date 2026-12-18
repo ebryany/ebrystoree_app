@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileText, RefreshCw } from "lucide-react";
+import { MetaFileTextIcon, MetaRefreshIcon } from "@/components/icons/meta-icons";
 
 import {
   SellerAlertBanner,
@@ -90,16 +90,16 @@ function SellerServiceOrders() {
         description="Kerjakan dari tab Perlu tindakan. Dana ditahan sampai pembeli menerima hasil pekerjaan."
         actions={
           <>
-            <Button asChild variant="ghost" size="sm" className="min-h-11 rounded-lg">
+            <Button asChild variant="ghost" size="sm" className="min-h-11 rounded-full px-4">
               <Link to="/seller/jasa">Kelola jasa saya</Link>
             </Button>
             <Button
               variant="outline"
-              className="min-h-11 rounded-lg"
+              className="min-h-11 rounded-full px-4"
               disabled={isFetching}
               onClick={() => void refetch()}
             >
-              <RefreshCw
+              <MetaRefreshIcon
                 className={isFetching ? "size-4 animate-spin" : "size-4"}
                 aria-hidden="true"
               />
@@ -148,7 +148,7 @@ function SellerServiceOrders() {
           role="tablist"
           aria-label="Filter status pesanan jasa"
           data-cols="5"
-          className="seller-queue-grid border-y border-border/80"
+          className="seller-queue-grid overflow-hidden rounded-2xl border border-border"
         >
           {SERVICE_ORDER_TABS.map((entry) => {
             const active = tab === entry.key;
@@ -162,13 +162,13 @@ function SellerServiceOrders() {
                 aria-selected={active}
                 onClick={() => setTab(entry.key)}
                 className={cn(
-                  "seller-queue-tab flex min-h-[76px] flex-col items-start justify-between gap-1.5 bg-background px-3.5 py-3.5 text-left transition-colors hover:bg-surface/65 active:bg-surface sm:min-h-[88px] sm:gap-2 sm:px-4 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  active && "bg-surface/80 hover:bg-surface/80",
+                  "seller-queue-tab flex min-h-[78px] flex-col items-start justify-between gap-1.5 bg-card px-4 py-3.5 text-left transition-colors hover:bg-surface active:bg-secondary sm:min-h-[88px] sm:gap-2 sm:px-5 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  active && "bg-surface hover:bg-surface",
                 )}
               >
                 <span
                   className={cn(
-                    "font-display text-xl font-semibold leading-none tracking-tight tabular-nums sm:text-2xl",
+                    "font-display text-xl font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-2xl",
                     urgent ? "text-destructive" : "text-foreground",
                   )}
                 >
@@ -201,14 +201,14 @@ function SellerServiceOrders() {
         />
       ) : data && filtered.length === 0 ? (
         <EmptyState
-          icon={FileText}
+          icon={MetaFileTextIcon}
           title={tab === "all" ? "Belum ada pesanan jasa" : "Tidak ada pesanan di filter ini"}
           description={EMPTY_HINT[tab]}
         />
       ) : data ? (
         <section
           aria-label="Daftar pesanan jasa"
-          className="divide-y divide-border/80 border-t border-border/80"
+          className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card px-4 sm:px-5"
         >
           {filtered.map((row, index) => (
             <ServiceOrderCard

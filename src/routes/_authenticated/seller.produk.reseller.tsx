@@ -10,9 +10,10 @@ import {
   Repeat,
   Search,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from "lucide-react";
+
+import { MetaInstantIcon } from "@/components/icons/meta-icons";
 
 import {
   SellerAlertBanner,
@@ -436,7 +437,7 @@ function ResellerProductPage() {
                   )}
                 >
                   {tab.id === "auto" ? (
-                    <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+                    <MetaInstantIcon active={selectedTab} className="size-4 shrink-0" aria-hidden="true" />
                   ) : (
                     <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
                   )}
@@ -445,8 +446,8 @@ function ResellerProductPage() {
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] tabular-nums",
                       selectedTab
-                        ? "bg-primary/12 font-semibold text-primary"
-                        : "bg-muted text-muted-foreground",
+                        ? "bg-[var(--precision-lime-soft)] font-semibold text-[var(--precision-lime-text)]"
+                        : "bg-surface text-muted-foreground",
                     )}
                   >
                     {badge}

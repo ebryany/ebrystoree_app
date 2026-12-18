@@ -453,14 +453,14 @@ export function SellerOnboarding() {
             headingId="apply-preview-heading"
             className="hidden lg:block"
           >
-            <div className="overflow-hidden rounded-xl border border-border/80 bg-background">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
               <div
-                className="ebry-saas-hero-wash h-20 w-full border-b border-border/70 bg-surface"
+                className="h-20 w-full border-b border-border bg-surface"
                 aria-hidden="true"
               />
               <div className="px-4 pb-4">
                 <div className="-mt-7 flex items-end justify-between gap-3">
-                  <span className="grid size-14 shrink-0 place-items-center rounded-xl border-2 border-background bg-surface font-display text-base font-semibold text-foreground">
+                  <span className="grid size-14 shrink-0 place-items-center rounded-2xl border-2 border-card bg-surface font-display text-base font-semibold text-foreground ring-1 ring-border">
                     {initials || (
                       <Store className="size-6 text-muted-foreground" aria-hidden="true" />
                     )}

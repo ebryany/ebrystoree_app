@@ -604,7 +604,7 @@ export function BankListRow({
   search,
   className,
 }: {
-  icon: LucideIcon;
+  icon: ComponentType<{ className?: string }>;
   title: string;
   subtitle?: string;
   value?: ReactNode;
@@ -616,8 +616,8 @@ export function BankListRow({
 }) {
   const inner = (
     <>
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-selected text-accent">
-        <Icon className="size-[18px]" aria-hidden="true" strokeWidth={1.85} />
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-selected text-foreground dark:text-primary">
+        <Icon className="size-[18px]" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="line-clamp-1 text-sm font-semibold leading-snug text-foreground">{title}</p>

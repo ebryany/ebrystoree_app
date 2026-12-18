@@ -4,45 +4,42 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import {
-  ArrowUpRight,
-  BarChart3,
-  BriefcaseBusiness,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  Clock,
-  Copy,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  FileText,
-  MessageSquare,
-  Package,
-  PackagePlus,
-  PackageX,
-  ReceiptText,
-  RefreshCw,
-  Repeat,
-  RotateCcw,
-  Share2,
-  ShieldCheck,
-  ShoppingBag,
-  Star,
-  TrendingUp,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-
-const LazySellerTrendChart = lazy(() => import("@/components/seller/seller-trend-chart"));
 
 import { ErrorState } from "@/components/ebry/states";
 import { StatusPill } from "@/components/ebry/status";
+import {
+  MetaArrowUpRightIcon,
+  MetaBriefcaseIcon,
+  MetaCaretDownIcon,
+  MetaChartBarIcon,
+  MetaChatIcon,
+  MetaCheckCircleIcon,
+  MetaCheckIcon,
+  MetaCircleIcon,
+  MetaCopyIcon,
+  MetaEyeIcon,
+  MetaEyeSlashIcon,
+  MetaFileTextIcon,
+  MetaPackageIcon,
+  MetaPlusIcon,
+  MetaReceiptIcon,
+  MetaRefreshIcon,
+  MetaRepostIcon,
+  MetaShareIcon,
+  MetaShieldIcon,
+  MetaShopIcon,
+  MetaStarIcon,
+  MetaTimeIcon,
+  MetaTrendUpIcon,
+  MetaUndoIcon,
+  MetaWalletIcon,
+  MetaWarningTriangleIcon,
+  type MetaIconComponent,
+} from "@/components/icons/meta-icons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSession } from "@/hooks/use-session";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
+import { useSession } from "@/hooks/use-session";
 import { formatRupiah } from "@/lib/format";
 import { listSellerInquiries } from "@/lib/inquiries.functions";
 import { listMyServiceOrders } from "@/lib/marketplace-service.functions";
@@ -50,6 +47,8 @@ import { listOrderMonitoring, type OrderMonitoring } from "@/lib/order-monitorin
 import { countServiceOrders } from "@/lib/seller-service-order-ui";
 import { getMyInventorySummary, getMyStore, getSellerSummary } from "@/lib/seller.functions";
 import { cn } from "@/lib/utils";
+
+const LazySellerTrendChart = lazy(() => import("@/components/seller/seller-trend-chart"));
 
 export const Route = createFileRoute("/_authenticated/seller/")({
   head: () => ({
@@ -128,7 +127,7 @@ function TrendChart({
 function SellerOverviewSkeleton() {
   return (
     <div className="space-y-5 lg:space-y-6" aria-busy="true" aria-label="Memuat ringkasan toko">
-      <div className="space-y-2.5 border-b border-border/75 pb-4 sm:pb-5">
+      <div className="space-y-2.5 border-b border-border pb-4 sm:pb-5">
         <Skeleton className="h-7 w-56 rounded-lg" />
         <Skeleton className="h-4 w-80 max-w-full rounded-md" />
       </div>
@@ -140,7 +139,7 @@ function SellerOverviewSkeleton() {
           <Skeleton className="seller-metric-wide-mobile h-24 rounded-2xl sm:h-32" />
         </div>
       </div>
-      <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
         <Skeleton className="h-4 w-44 rounded-md" />
         <div className="seller-queue-grid mt-4">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -162,7 +161,7 @@ function SellerOverviewSkeleton() {
 type TodoItem = {
   label: string;
   value: number | null;
-  icon: LucideIcon;
+  icon: MetaIconComponent;
   to: string;
   /** Angka > 0 menandakan antrean kerja yang perlu segera ditindak seller. */
   urgent?: boolean;
@@ -171,7 +170,7 @@ type TodoItem = {
 type QuickActionItem = {
   label: string;
   hint: string;
-  icon: LucideIcon;
+  icon: MetaIconComponent;
   to: string;
   badge?: string;
 };
@@ -196,14 +195,14 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
   return (
     <section
       aria-labelledby="todo-heading"
-      className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5"
+      className="rounded-2xl border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2
               id="todo-heading"
-              className="seller-heading font-display text-sm font-semibold tracking-tight text-foreground sm:text-base"
+              className="seller-heading font-display text-sm font-semibold tracking-[-0.02em] text-foreground sm:text-base"
             >
               Yang perlu dikerjakan
             </h2>
@@ -212,13 +211,13 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
                 "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums",
                 urgentTotal > 0
                   ? "bg-destructive/10 text-destructive"
-                  : "bg-success/12 text-foreground",
+                  : "bg-[var(--precision-lime-soft)] text-[var(--precision-lime-text)]",
               )}
             >
               <span
                 className={cn(
                   "size-1.5 rounded-full",
-                  urgentTotal > 0 ? "bg-destructive" : "bg-success",
+                  urgentTotal > 0 ? "bg-destructive" : "bg-[var(--precision-lime-text)]",
                 )}
                 aria-hidden="true"
               />
@@ -233,7 +232,7 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
         <div
           role="group"
           aria-label="Filter antrean operasional"
-          className="inline-flex rounded-xl border border-border/80 bg-surface/70 p-0.5"
+          className="inline-flex rounded-full border border-border bg-surface p-0.5"
         >
           {(
             [
@@ -249,9 +248,9 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
                 aria-pressed={selected}
                 onClick={() => setFilter(opt.key)}
                 className={cn(
-                  "ios-press seller-touch-target min-h-11 rounded-[10px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9",
+                  "ios-press seller-touch-target min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                   selected
-                    ? "bg-card text-foreground shadow-xs"
+                    ? "bg-card text-foreground ring-1 ring-border"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -263,9 +262,9 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-surface/45 px-4 py-6 text-center">
-          <span className="grid size-10 place-items-center rounded-full bg-success/12 text-success">
-            <CheckCircle2 className="size-5" aria-hidden="true" />
+        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface/60 px-4 py-6 text-center">
+          <span className="grid size-10 place-items-center rounded-full bg-[var(--precision-lime-soft)] text-[var(--precision-lime-text)]">
+            <MetaCheckCircleIcon active className="size-5" aria-hidden="true" />
           </span>
           <p className="mt-2.5 text-sm font-semibold text-foreground">
             Tidak ada antrean mendesak saat ini
@@ -283,26 +282,26 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
                 <Link
                   to={t.to}
                   className={cn(
-                    "seller-interactive-card group flex h-full min-h-[84px] flex-col justify-between gap-2.5 rounded-xl border p-3.5 sm:px-4 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "seller-interactive-card group flex h-full min-h-[86px] flex-col justify-between gap-2.5 rounded-xl border p-3.5 sm:px-4 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active
                       ? "border-destructive/35 bg-destructive/[0.04] hover:border-destructive/55"
-                      : "border-border/75 bg-background hover:border-foreground/20 hover:bg-surface/40",
+                      : "border-border bg-background hover:bg-surface/60",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
+                        "grid size-8 shrink-0 place-items-center rounded-lg border transition-colors",
                         active
-                          ? "bg-destructive/12 text-destructive"
-                          : "bg-surface text-muted-foreground group-hover:text-foreground",
+                          ? "border-destructive/25 bg-destructive/12 text-destructive"
+                          : "border-border bg-card text-muted-foreground group-hover:text-foreground",
                       )}
                     >
-                      <t.icon className="size-4" aria-hidden="true" />
+                      <t.icon active={active} className="size-4" aria-hidden="true" />
                     </span>
                     <span
                       className={cn(
-                        "font-display text-2xl font-semibold leading-none tracking-tight tabular-nums",
+                        "font-display text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums",
                         active ? "text-destructive" : "text-foreground",
                       )}
                     >
@@ -313,7 +312,7 @@ function OperationalQueue({ items, urgentTotal }: { items: TodoItem[]; urgentTot
                     <span className="min-w-0 break-words text-xs font-medium leading-snug text-muted-foreground transition-colors group-hover:text-foreground sm:text-[13px]">
                       {t.label}
                     </span>
-                    <ArrowUpRight
+                    <MetaArrowUpRightIcon
                       className="size-3.5 shrink-0 text-muted-foreground/55 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
                       aria-hidden="true"
                     />
@@ -344,23 +343,23 @@ function StoreReadinessCard({
   return (
     <section
       aria-labelledby="readiness-heading"
-      className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5"
+      className="rounded-2xl border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2
               id="readiness-heading"
-              className="seller-heading font-display text-sm font-semibold tracking-tight text-foreground sm:text-base"
+              className="seller-heading font-display text-sm font-semibold tracking-[-0.02em] text-foreground sm:text-base"
             >
               {allDone ? "Toko siap berjualan 100%" : "Langkah biar toko makin ramai"}
             </h2>
-            <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-foreground">
+            <span className="rounded-full bg-[var(--precision-lime-soft)] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--precision-lime-text)]">
               {completedCount}/{steps.length} selesai
             </span>
           </div>
           <div
-            className="mt-2 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface"
+            className="mt-2.5 h-1.5 w-full max-w-md overflow-hidden rounded-full bg-surface"
             role="progressbar"
             aria-valuenow={pct}
             aria-valuemin={0}
@@ -378,10 +377,10 @@ function StoreReadinessCard({
           type="button"
           onClick={onToggle}
           aria-expanded={!collapsed}
-          className="ios-press seller-touch-target inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/65 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
+          className="ios-press seller-touch-target inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
         >
           <span>{collapsed ? "Lihat langkah" : "Sembunyikan"}</span>
-          <ChevronDown
+          <MetaCaretDownIcon
             className={cn(
               "size-3.5 transition-transform duration-200 motion-reduce:transition-none",
               !collapsed && "rotate-180",
@@ -400,19 +399,21 @@ function StoreReadinessCard({
                   <span
                     className={cn(
                       "grid size-7 shrink-0 place-items-center rounded-full",
-                      step.done ? "bg-success/15 text-success" : "bg-surface text-muted-foreground",
+                      step.done
+                        ? "bg-[var(--precision-lime-soft)] text-[var(--precision-lime-text)]"
+                        : "border border-border bg-card text-muted-foreground",
                     )}
                   >
                     {step.done ? (
-                      <Check className="size-4" strokeWidth={2.4} aria-hidden="true" />
+                      <MetaCheckIcon className="size-3.5" aria-hidden="true" />
                     ) : (
-                      <Circle className="size-3.5" aria-hidden="true" />
+                      <MetaCircleIcon className="size-3.5" aria-hidden="true" />
                     )}
                   </span>
                   <span
                     className={cn(
                       "text-[11px] font-semibold",
-                      step.done ? "text-success" : "text-primary",
+                      step.done ? "text-[var(--precision-lime-text)]" : "text-foreground",
                     )}
                   >
                     {step.done ? "Selesai" : step.actionLabel}
@@ -436,9 +437,7 @@ function StoreReadinessCard({
 
             const cardCls = cn(
               "seller-interactive-card flex h-full min-h-[104px] w-full flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              step.done
-                ? "border-border/60 bg-surface/40"
-                : "border-border/80 bg-background hover:border-primary/40",
+              step.done ? "border-border/70 bg-surface/50" : "border-border bg-background",
             );
 
             return (
@@ -625,41 +624,41 @@ function SellerOverview() {
     {
       label: "Pesanan perlu tindakan",
       value: counts?.delivery_blocked ?? null,
-      icon: ReceiptText,
+      icon: MetaReceiptIcon,
       to: "/seller/pesanan",
       urgent: true,
     },
     {
       label: "Pesanan jasa",
       value: serviceCounts?.needs_action ?? null,
-      icon: FileText,
+      icon: MetaFileTextIcon,
       to: "/seller/jasa-pesanan",
       urgent: true,
     },
     {
       label: "Chat belum dijawab",
       value: openChats,
-      icon: MessageSquare,
+      icon: MetaChatIcon,
       to: "/seller/chat",
       urgent: true,
     },
     {
       label: "Stok habis",
       value: inv?.out_of_stock ?? null,
-      icon: PackageX,
+      icon: MetaWarningTriangleIcon,
       to: "/seller/produk",
       urgent: true,
     },
     {
       label: "Menunggu konfirmasi",
       value: counts?.awaiting_receipt ?? null,
-      icon: Clock,
+      icon: MetaTimeIcon,
       to: "/seller/pesanan",
     },
     {
       label: "Refund aktif",
       value: counts?.refund_active ?? null,
-      icon: RotateCcw,
+      icon: MetaUndoIcon,
       to: "/seller/pesanan",
       urgent: true,
     },
@@ -739,7 +738,7 @@ function SellerOverview() {
     {
       label: "Tambah produk",
       hint: "Unggah berkas atau stok kode",
-      icon: PackagePlus,
+      icon: MetaPlusIcon,
       to: "/seller/produk/baru",
     },
     ...(isReseller
@@ -747,7 +746,7 @@ function SellerOverview() {
           {
             label: "Tambah produk otomatis",
             hint: "Impor katalog siap jual tanpa stok manual",
-            icon: Repeat,
+            icon: MetaRepostIcon,
             to: "/seller/produk/reseller",
             badge: "Reseller",
           },
@@ -756,27 +755,27 @@ function SellerOverview() {
     {
       label: "Kelola jasa",
       hint: "Buat atau perbarui penawaran jasa",
-      icon: BriefcaseBusiness,
+      icon: MetaBriefcaseIcon,
       to: "/seller/jasa",
     },
     {
       label: "Tarik saldo",
       hint: "Pencairan ke rekening terdaftar",
-      icon: Wallet,
+      icon: MetaWalletIcon,
       to: "/seller/keuangan",
     },
     {
       label: "Performa & ulasan",
       hint: "Pantau rating dan ulasan pembeli",
-      icon: Star,
+      icon: MetaStarIcon,
       to: "/seller/performa",
     },
   ];
 
   return (
     <div className="space-y-5 sm:space-y-6 lg:space-y-7">
-      {/* Header ringkas operasional dengan status toko dan utilitas 1 ketukan */}
-      <header className="space-y-3.5 border-b border-border/75 pb-4 sm:pb-5">
+      {/* Header komando Dark Precision dengan status toko dan utilitas 1 ketukan */}
+      <header className="space-y-3.5 border-b border-border pb-4 sm:pb-5">
         <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -784,16 +783,22 @@ function SellerOverview() {
                 urgentTotal > 0 ? (
                   <StatusPill value="waiting" kind="raw" label={`${urgentTotal} perlu ditindak`} />
                 ) : (
-                  <StatusPill value="success" kind="raw" label="Antrean terkendali" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+                    <span
+                      className="size-1.5 rounded-full bg-[var(--precision-lime)] ring-1 ring-border"
+                      aria-hidden="true"
+                    />
+                    Antrean terkendali
+                  </span>
                 )
               ) : null}
               {isReseller ? (
-                <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                <span className="inline-flex items-center rounded-full bg-[var(--precision-lime-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--precision-lime-text)]">
                   Reseller Aktif
                 </span>
               ) : null}
             </div>
-            <h1 className="seller-heading mt-2 font-display text-[clamp(1.35rem,1.15rem+0.8vw,1.9rem)] font-semibold leading-tight tracking-[-0.03em] text-foreground">
+            <h1 className="seller-heading mt-2 font-display text-[clamp(1.4rem,1.15rem+0.85vw,1.95rem)] font-semibold leading-[1.12] tracking-[-0.035em] text-foreground">
               {store?.name ? `Dashboard ${store.name}` : "Ringkasan Toko"}
             </h1>
             <p className="seller-prose mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
@@ -806,12 +811,15 @@ function SellerOverview() {
               <button
                 type="button"
                 onClick={() => void handleCopyStoreLink()}
-                className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
+                className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
               >
                 {copiedLink ? (
-                  <Check className="size-3.5 text-success" aria-hidden="true" />
+                  <MetaCheckIcon
+                    className="size-3.5 text-[var(--precision-lime-text)]"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Copy className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <MetaCopyIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 )}
                 <span>{copiedLink ? "Link tersalin" : "Salin link toko"}</span>
               </button>
@@ -823,9 +831,9 @@ function SellerOverview() {
               disabled={refreshing}
               aria-label="Segarkan data ringkasan toko"
               title="Segarkan data"
-              className="ios-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <RefreshCw
+              <MetaRefreshIcon
                 className={cn("size-4", refreshing && "animate-spin motion-reduce:animate-none")}
                 aria-hidden="true"
               />
@@ -835,16 +843,19 @@ function SellerOverview() {
             {isActiveStore ? (
               <div className="hidden items-center gap-2 lg:flex">
                 {isReseller ? (
-                  <Button asChild variant="outline" className="ios-press min-h-11 rounded-xl">
+                  <Button asChild variant="outline" className="ios-press min-h-11 rounded-full px-4">
                     <Link to="/seller/produk/reseller">
-                      <Repeat className="size-4 text-primary" aria-hidden="true" />
+                      <MetaRepostIcon
+                        className="size-4 text-[var(--precision-lime-text)]"
+                        aria-hidden="true"
+                      />
                       Produk otomatis
                     </Link>
                   </Button>
                 ) : null}
-                <Button asChild className="ios-press min-h-11 rounded-xl">
+                <Button asChild className="ios-press min-h-11 rounded-full px-5">
                   <Link to="/seller/produk/baru">
-                    <PackagePlus className="size-4" aria-hidden="true" />
+                    <MetaPlusIcon className="size-4" aria-hidden="true" />
                     Tambah produk
                   </Link>
                 </Button>
@@ -854,14 +865,18 @@ function SellerOverview() {
         </div>
       </header>
 
-      {/* Kartu Saldo Utama (Band Horisontal Penuh) + 3 Metrik Sekunder Subgrid Proporsional */}
+      {/* Obsidian Balance Vault (Titik Fokus Tunggal) + 3 Metrik Sekunder Subgrid */}
       <section aria-label="Ringkasan keuangan dan katalog" className="space-y-3 sm:space-y-4">
-        {/* Balance Vault: kontras tinggi (> 11:1) di mode terang maupun gelap */}
-        <article className="seller-vault-surface seller-vault-layout min-w-0 rounded-2xl border border-sidebar-border/80 p-4 shadow-xs sm:p-6">
+        {/* Balance Vault: permukaan obsidian presisi tinggi (> 16:1) dengan CTA Electric Lime */}
+        <article className="seller-vault-surface seller-vault-layout min-w-0 rounded-2xl border p-5 sm:p-6">
           <div className="min-w-0 space-y-3.5">
             <div className="flex items-center justify-between gap-3">
-              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.09em] text-sidebar-foreground/80">
-                <Wallet className="size-3.5 shrink-0" aria-hidden="true" />
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.11em] text-white/75">
+                <span
+                  className="size-2 rounded-full bg-[#C6F432]"
+                  aria-hidden="true"
+                />
+                <MetaWalletIcon active className="size-3.5 shrink-0 text-white/80" aria-hidden="true" />
                 Saldo siap tarik
               </p>
               <button
@@ -870,33 +885,29 @@ function SellerOverview() {
                 aria-pressed={hideBalance}
                 aria-label={hideBalance ? "Tampilkan nominal saldo" : "Sembunyikan nominal saldo"}
                 title={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
-                className="ios-press seller-touch-target grid size-11 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-sidebar-foreground transition-colors hover:bg-white/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring sm:size-9"
+                className="ios-press seller-touch-target grid size-11 shrink-0 place-items-center rounded-full border border-white/15 bg-white/[0.08] text-white transition-colors hover:bg-white/[0.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432] sm:size-9"
               >
                 {hideBalance ? (
-                  <EyeOff className="size-4" aria-hidden="true" />
+                  <MetaEyeSlashIcon className="size-4" aria-hidden="true" />
                 ) : (
-                  <Eye className="size-4" aria-hidden="true" />
+                  <MetaEyeIcon className="size-4" aria-hidden="true" />
                 )}
               </button>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-5 sm:gap-y-2.5">
-              <p className="break-words font-display text-[clamp(1.75rem,1.4rem+1.1vw,2.35rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums text-sidebar-foreground">
+              <p className="break-words font-display text-[clamp(1.85rem,1.45rem+1.2vw,2.5rem)] font-semibold leading-none tracking-[-0.035em] tabular-nums text-white">
                 {formatMoney(s.balance)}
               </p>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/14 bg-white/10 px-2.5 py-1 text-xs tabular-nums text-sidebar-foreground/90">
-                  <span className="text-sidebar-foreground/75">Ditahan</span>
-                  <strong className="font-semibold text-sidebar-foreground">
-                    {formatMoney(s.held)}
-                  </strong>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.07] px-3 py-1 text-xs tabular-nums text-white/90">
+                  <span className="text-white/65">Ditahan</span>
+                  <strong className="font-semibold text-white">{formatMoney(s.held)}</strong>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/14 bg-white/10 px-2.5 py-1 text-xs tabular-nums text-sidebar-foreground/90">
-                  <span className="text-sidebar-foreground/75">Refund</span>
-                  <strong className="font-semibold text-sidebar-foreground">
-                    {formatMoney(s.reserved)}
-                  </strong>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.07] px-3 py-1 text-xs tabular-nums text-white/90">
+                  <span className="text-white/65">Refund</span>
+                  <strong className="font-semibold text-white">{formatMoney(s.reserved)}</strong>
                 </span>
               </div>
             </div>
@@ -905,44 +916,44 @@ function SellerOverview() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               to="/seller/keuangan"
-              className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sidebar-foreground px-4 text-xs font-semibold text-sidebar transition-opacity hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring sm:flex-none sm:px-5"
+              className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#C6F432] px-5 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex-none"
             >
               Tarik saldo
-              <ArrowUpRight className="size-4" aria-hidden="true" />
+              <MetaArrowUpRightIcon className="size-4" aria-hidden="true" />
             </Link>
             {isActiveStore && store?.slug ? (
               <Link
                 to="/toko/$slug"
                 params={{ slug: store.slug }}
-                className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/18 bg-white/10 px-3.5 text-xs font-semibold text-sidebar-foreground transition-colors hover:bg-white/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring sm:flex-none sm:px-4"
+                className="ios-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-white/16 bg-white/[0.06] px-4 text-xs font-semibold text-white transition-colors hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432] sm:flex-none"
               >
                 Lihat etalase
-                <ExternalLink className="size-3.5" aria-hidden="true" />
+                <MetaArrowUpRightIcon className="size-3.5" aria-hidden="true" />
               </Link>
             ) : null}
           </div>
         </article>
 
-        {/* 3 kartu metrik sekunder: lebar lega, sejajar subgrid, tanpa ruang kosong berlebihan */}
+        {/* 3 kartu metrik sekunder: hairline 1px presisi, sejajar subgrid */}
         <div className="seller-metrics-row">
-          <article className="seller-metric-card-wrap flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
+          <article className="seller-metric-card-wrap flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border bg-card p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-success/12 text-success">
-                  <ShoppingBag className="size-4" aria-hidden="true" />
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl border border-border bg-surface text-foreground">
+                  <MetaShopIcon className="size-4" aria-hidden="true" />
                 </span>
                 <p className="truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
                   Pendapatan dilepas
                 </p>
               </div>
               {recent7dTotal > 0 ? (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-success/12 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-foreground">
-                  <TrendingUp className="size-3 text-success" aria-hidden="true" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--precision-lime-soft)] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-[var(--precision-lime-text)]">
+                  <MetaTrendUpIcon className="size-3" aria-hidden="true" />
                   7H aktif
                 </span>
               ) : null}
             </div>
-            <p className="break-words font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
+            <p className="break-words font-display text-lg font-semibold leading-tight tracking-[-0.03em] tabular-nums text-foreground sm:text-2xl">
               {formatMoney(s.salesTotal)}
             </p>
             <p className="self-end text-[11.5px] leading-snug text-muted-foreground tabular-nums sm:text-xs">
@@ -954,24 +965,24 @@ function SellerOverview() {
 
           <Link
             to="/seller/produk"
-            className="seller-interactive-card seller-metric-card-wrap group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="seller-interactive-card seller-metric-card-wrap group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border bg-card p-4 sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <article className="contents">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <Package className="size-4" aria-hidden="true" />
+                  <span className="grid size-8 shrink-0 place-items-center rounded-xl border border-border bg-surface text-foreground">
+                    <MetaPackageIcon className="size-4" aria-hidden="true" />
                   </span>
                   <p className="truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
                     Katalog aktif
                   </p>
                 </div>
-                <ArrowUpRight
+                <MetaArrowUpRightIcon
                   className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
                   aria-hidden="true"
                 />
               </div>
-              <p className="font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
+              <p className="font-display text-lg font-semibold leading-tight tracking-[-0.03em] tabular-nums text-foreground sm:text-2xl">
                 {s.productPublished}
                 <span className="text-sm font-normal text-muted-foreground sm:text-base">
                   {" "}
@@ -998,35 +1009,36 @@ function SellerOverview() {
 
           <Link
             to="/seller/performa"
-            className="seller-interactive-card seller-metric-wide-mobile seller-metric-card-wrap group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="seller-interactive-card seller-metric-wide-mobile seller-metric-card-wrap group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border bg-card p-4 sm:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <article className="contents">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-warning/20 text-warning-foreground dark:text-warning">
-                    <Star className="size-4 fill-current" aria-hidden="true" />
+                  <span className="grid size-8 shrink-0 place-items-center rounded-xl border border-border bg-surface text-warning-foreground dark:text-warning">
+                    <MetaStarIcon active className="size-4" aria-hidden="true" />
                   </span>
                   <p className="truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
                     Reputasi toko
                   </p>
                 </div>
-                <ArrowUpRight
+                <MetaArrowUpRightIcon
                   className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
                   aria-hidden="true"
                 />
               </div>
-              <p className="font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
+              <p className="font-display text-lg font-semibold leading-tight tracking-[-0.03em] tabular-nums text-foreground sm:text-2xl">
                 {s.ratingCount > 0 ? `${s.rating} / 5` : "Belum ada"}
               </p>
               <div className="flex flex-wrap items-center gap-2 self-end">
                 <span className="flex shrink-0 items-center gap-0.5" aria-hidden="true">
                   {[1, 2, 3, 4, 5].map((starIdx) => (
-                    <Star
+                    <MetaStarIcon
                       key={starIdx}
+                      active={s.ratingCount > 0 && starIdx <= Math.round(s.rating)}
                       className={cn(
                         "size-3.5",
                         s.ratingCount > 0 && starIdx <= Math.round(s.rating)
-                          ? "fill-warning text-warning"
+                          ? "text-warning"
                           : "text-muted-foreground/30",
                       )}
                     />
@@ -1048,25 +1060,31 @@ function SellerOverview() {
         <div className="grid grid-cols-2 gap-2.5 lg:hidden">
           <Link
             to="/seller/produk/baru"
-            className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-xs hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
+            className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
           >
-            <PackagePlus className="size-4 shrink-0" aria-hidden="true" />
+            <MetaPlusIcon className="size-4 shrink-0" aria-hidden="true" />
             <span className="truncate">Tambah produk</span>
           </Link>
           {isReseller ? (
             <Link
               to="/seller/produk/reseller"
-              className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-3.5 text-xs font-semibold text-foreground hover:bg-primary/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
+              className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
             >
-              <Repeat className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <MetaRepostIcon
+                className="size-4 shrink-0 text-[var(--precision-lime-text)]"
+                aria-hidden="true"
+              />
               <span className="truncate">Produk otomatis</span>
             </Link>
           ) : (
             <Link
               to="/seller/pesanan"
-              className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border/90 bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
+              className="ios-press flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:text-sm"
             >
-              <ReceiptText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <MetaReceiptIcon
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
               <span className="truncate">Pesanan</span>
               {pendingOrdersAction > 0 ? (
                 <span className="grid min-w-5 place-items-center rounded-full bg-destructive px-1.5 text-[11px] font-bold leading-5 text-destructive-foreground tabular-nums">
@@ -1094,15 +1112,19 @@ function SellerOverview() {
           {/* Grafik interaktif dengan pengalih rentang 7H / 14H / 30H */}
           <section
             aria-labelledby="tren-heading"
-            className="min-w-0 rounded-2xl border border-border/80 bg-card p-4 sm:p-5"
+            className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
           >
-            <div className="flex flex-col gap-3 border-b border-border/75 pb-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <h2
                   id="tren-heading"
-                  className="seller-heading flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-foreground sm:text-base"
+                  className="seller-heading flex items-center gap-2 font-display text-sm font-semibold tracking-[-0.02em] text-foreground sm:text-base"
                 >
-                  <BarChart3 className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <MetaChartBarIcon
+                    active
+                    className="size-4 shrink-0 text-foreground dark:text-primary"
+                    aria-hidden="true"
+                  />
                   <span>Tren pendapatan dilepas</span>
                 </h2>
                 <p className="seller-prose mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -1113,7 +1135,7 @@ function SellerOverview() {
               <div
                 role="group"
                 aria-label="Rentang grafik pendapatan"
-                className="inline-flex shrink-0 self-start rounded-xl border border-border/80 bg-surface/75 p-0.5"
+                className="inline-flex shrink-0 self-start rounded-full border border-border bg-surface p-0.5"
               >
                 {RANGE_OPTIONS.map((opt) => {
                   const selected = rangeDays === opt.days;
@@ -1124,7 +1146,7 @@ function SellerOverview() {
                       aria-pressed={selected}
                       onClick={() => setRangeDays(opt.days)}
                       className={cn(
-                        "seller-touch-target relative min-h-11 rounded-[10px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9",
+                        "seller-touch-target relative min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                         selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                       )}
                     >
@@ -1132,14 +1154,14 @@ function SellerOverview() {
                         reduced ? (
                           <span
                             aria-hidden="true"
-                            className="absolute inset-0 rounded-[10px] bg-card shadow-xs"
+                            className="absolute inset-0 rounded-full bg-card ring-1 ring-border"
                           />
                         ) : (
                           <motion.span
                             layoutId="seller-trend-range-pill"
                             aria-hidden="true"
                             transition={{ type: "spring", stiffness: 450, damping: 34 }}
-                            className="absolute inset-0 rounded-[10px] bg-card shadow-xs"
+                            className="absolute inset-0 rounded-full bg-card ring-1 ring-border"
                           />
                         )
                       ) : null}
@@ -1150,8 +1172,8 @@ function SellerOverview() {
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-xl bg-surface/65 px-3.5 py-2.5">
+            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
+              <div className="bg-surface/70 px-3.5 py-2.5">
                 <p className="text-[11px] font-medium text-muted-foreground">
                   Total {rangeDays} hari
                 </p>
@@ -1159,13 +1181,13 @@ function SellerOverview() {
                   {formatMoney(rangeTotal)}
                 </p>
               </div>
-              <div className="rounded-xl bg-surface/65 px-3.5 py-2.5">
+              <div className="bg-surface/70 px-3.5 py-2.5">
                 <p className="text-[11px] font-medium text-muted-foreground">Hari bertransaksi</p>
                 <p className="mt-0.5 font-display text-base font-semibold tabular-nums text-foreground">
                   {activeSaleDays} / {rangeDays} hari
                 </p>
               </div>
-              <div className="col-span-2 rounded-xl bg-surface/65 px-3.5 py-2.5 sm:col-span-1">
+              <div className="col-span-2 bg-surface/70 px-3.5 py-2.5 sm:col-span-1">
                 <p className="text-[11px] font-medium text-muted-foreground">Hari tertinggi</p>
                 <p className="mt-0.5 truncate font-display text-base font-semibold tabular-nums text-foreground">
                   {peakDay
@@ -1178,7 +1200,7 @@ function SellerOverview() {
             <div className="pt-4">
               <TrendChart data={visibleTrend} masked={hideBalance} />
               {rangeTotal === 0 ? (
-                <p className="mt-3 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+                <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
                   Belum ada dana dilepas dalam {rangeDays} hari terakhir. Penjualan yang
                   dikonfirmasi pembeli akan tampil di grafik ini.
                 </p>
@@ -1189,13 +1211,13 @@ function SellerOverview() {
           {/* Feed live aktivitas pesanan terbaru */}
           <section
             aria-labelledby="activity-heading"
-            className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5"
+            className="rounded-2xl border border-border bg-card p-4 sm:p-5"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-border/75 pb-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-border pb-3.5">
               <div className="min-w-0">
                 <h2
                   id="activity-heading"
-                  className="seller-heading font-display text-sm font-semibold tracking-tight text-foreground sm:text-base"
+                  className="seller-heading font-display text-sm font-semibold tracking-[-0.02em] text-foreground sm:text-base"
                 >
                   Aktivitas pesanan terbaru
                 </h2>
@@ -1205,15 +1227,15 @@ function SellerOverview() {
               </div>
               <Link
                 to="/seller/pesanan"
-                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Semua pesanan
-                <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                <MetaArrowUpRightIcon className="size-3.5" aria-hidden="true" />
               </Link>
             </div>
 
             {recentOrders.length === 0 ? (
-              <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl bg-surface/55 p-4 sm:flex-row sm:items-center">
+              <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-border bg-surface/60 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">
                     Belum ada antrean pesanan aktif
@@ -1226,15 +1248,15 @@ function SellerOverview() {
                   <button
                     type="button"
                     onClick={() => void handleCopyStoreLink()}
-                    className="ios-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="ios-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Share2 className="size-3.5" aria-hidden="true" />
+                    <MetaShareIcon className="size-3.5" aria-hidden="true" />
                     {copiedLink ? "Link tersalin" : "Bagikan toko"}
                   </button>
                 ) : null}
               </div>
             ) : (
-              <ul className="mt-2 divide-y divide-border/70">
+              <ul className="mt-2 divide-y divide-border">
                 {recentOrders.map((order) => {
                   const meta = QUEUE_META[order.queue] ?? QUEUE_META.other;
                   const firstItem = order.items[0]?.name ?? "Produk digital";
@@ -1247,7 +1269,7 @@ function SellerOverview() {
                     <li key={order.order_id}>
                       <Link
                         to="/seller/pesanan"
-                        className="group flex min-h-14 items-center justify-between gap-3 py-3 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="group flex min-h-14 items-center justify-between gap-3 py-3 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1266,9 +1288,9 @@ function SellerOverview() {
                           <p className="text-xs font-semibold tabular-nums text-foreground">
                             {formatMoney(orderTotal)}
                           </p>
-                          <span className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-muted-foreground group-hover:text-primary">
+                          <span className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-muted-foreground group-hover:text-foreground">
                             Proses
-                            <ArrowUpRight className="size-3" aria-hidden="true" />
+                            <MetaArrowUpRightIcon className="size-3" aria-hidden="true" />
                           </span>
                         </div>
                       </Link>
@@ -1283,30 +1305,30 @@ function SellerOverview() {
         <div className="space-y-5 sm:space-y-6">
           <section
             aria-labelledby="aksi-heading"
-            className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5"
+            className="rounded-2xl border border-border bg-card p-4 sm:p-5"
           >
             <h2
               id="aksi-heading"
-              className="seller-heading border-b border-border/75 pb-3 font-display text-sm font-semibold tracking-tight text-foreground sm:text-base"
+              className="seller-heading border-b border-border pb-3 font-display text-sm font-semibold tracking-[-0.02em] text-foreground sm:text-base"
             >
               Aksi cepat
             </h2>
-            <ul className="divide-y divide-border/70">
+            <ul className="divide-y divide-border">
               {quickActions.map((a) => (
                 <li key={a.label}>
                   <Link
                     to={a.to}
-                    className="ios-press group flex min-h-13 items-center justify-between gap-3 py-2.5 text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="ios-press group flex min-h-13 items-center justify-between gap-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-surface text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                         <a.icon className="size-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold leading-snug text-foreground group-hover:text-primary">
+                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold leading-snug text-foreground">
                           <span className="truncate">{a.label}</span>
                           {a.badge ? (
-                            <span className="rounded-md bg-primary/[0.09] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-primary">
+                            <span className="rounded-full bg-[var(--precision-lime-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--precision-lime-text)]">
                               {a.badge}
                             </span>
                           ) : null}
@@ -1314,8 +1336,8 @@ function SellerOverview() {
                         <p className="truncate text-xs text-muted-foreground">{a.hint}</p>
                       </div>
                     </div>
-                    <ArrowUpRight
-                      className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+                    <MetaArrowUpRightIcon
+                      className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
                       aria-hidden="true"
                     />
                   </Link>
@@ -1326,16 +1348,20 @@ function SellerOverview() {
 
           <section
             aria-labelledby="dana-heading"
-            className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5"
+            className="rounded-2xl border border-border bg-card p-4 sm:p-5"
           >
             <h2
               id="dana-heading"
-              className="seller-heading flex items-center gap-2 border-b border-border/75 pb-3 font-display text-sm font-semibold tracking-tight text-foreground sm:text-base"
+              className="seller-heading flex items-center gap-2 border-b border-border pb-3 font-display text-sm font-semibold tracking-[-0.02em] text-foreground sm:text-base"
             >
-              <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <MetaShieldIcon
+                active
+                className="size-4 shrink-0 text-foreground dark:text-primary"
+                aria-hidden="true"
+              />
               <span>Dana &amp; katalog</span>
             </h2>
-            <dl className="divide-y divide-border/70 text-sm">
+            <dl className="divide-y divide-border text-sm">
               {[
                 ["Ditahan (menunggu penerimaan)", formatMoney(s.held)],
                 ["Cadangan refund", formatMoney(s.reserved)],
@@ -1349,13 +1375,13 @@ function SellerOverview() {
                 </div>
               ))}
             </dl>
-            <div className="mt-3 border-t border-border/75 pt-3">
+            <div className="mt-3 border-t border-border pt-3">
               <Link
                 to="/seller/keuangan"
-                className="ios-press group inline-flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press group inline-flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Buka saldo &amp; penarikan
-                <ArrowUpRight
+                <MetaArrowUpRightIcon
                   className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
                   aria-hidden="true"
                 />

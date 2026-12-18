@@ -3,7 +3,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ExternalLink, ImagePlus, Loader2, Store } from "lucide-react";
+import {
+  MetaArrowUpRightIcon,
+  MetaImagePlusIcon,
+  MetaSpinnerIcon,
+  MetaStoreIcon,
+} from "@/components/icons/meta-icons";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { SellerField, SellerPageHeader, SellerSectionCard } from "@/components/seller/seller-ui";
@@ -113,19 +118,24 @@ function AssetUploader({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-full px-4"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
           >
             {busy ? (
-              <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+              <MetaSpinnerIcon className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
             ) : (
-              <ImagePlus className="mr-1.5 size-4" aria-hidden="true" />
+              <MetaImagePlusIcon className="mr-1.5 size-4" aria-hidden="true" />
             )}
             {busy ? "Mengunggah..." : value ? "Ganti gambar" : "Unggah gambar"}
           </Button>
           {value ? (
-            <Button type="button" variant="ghost" className="min-h-11" onClick={() => onChange("")}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11 rounded-full px-4"
+              onClick={() => onChange("")}
+            >
               Hapus
             </Button>
           ) : null}
@@ -208,9 +218,9 @@ function SellerSettings() {
         description={`Perbarui tampilan etalase publik dan informasi kontak untuk alamat tetap /toko/${store.slug}.`}
         actions={
           store.status === "active" ? (
-            <Button asChild variant="outline" className="min-h-11 rounded-lg">
+            <Button asChild variant="outline" className="min-h-11 rounded-full px-4">
               <Link to="/toko/$slug" params={{ slug: store.slug }}>
-                <ExternalLink className="size-4" aria-hidden="true" />
+                <MetaArrowUpRightIcon className="size-4" aria-hidden="true" />
                 Lihat etalase
               </Link>
             </Button>
@@ -224,8 +234,8 @@ function SellerSettings() {
         description="Perubahan tampil langsung di bawah ini. Klik Simpan perubahan agar diterapkan ke halaman publik."
         headingId="preview-store-heading"
       >
-        <div className="overflow-hidden rounded-xl border border-border/80 bg-background">
-          <div className="ebry-saas-hero-wash relative h-28 w-full overflow-hidden border-b border-border/70 bg-surface sm:h-36">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="relative h-28 w-full overflow-hidden border-b border-border bg-surface sm:h-36">
             {bannerUrl ? (
               <img
                 src={bannerUrl}
@@ -236,7 +246,7 @@ function SellerSettings() {
             ) : null}
           </div>
           <div className="flex flex-wrap items-end gap-3.5 px-4 pb-4 sm:px-5">
-            <span className="-mt-8 block h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-background bg-surface text-foreground sm:-mt-10 sm:h-20 sm:w-20">
+            <span className="-mt-8 block h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-card bg-surface text-foreground ring-1 ring-border sm:-mt-10 sm:h-20 sm:w-20">
               {logoUrl ? (
                 <img
                   src={logoUrl}
@@ -245,7 +255,7 @@ function SellerSettings() {
                 />
               ) : (
                 <span className="grid h-full w-full place-items-center text-muted-foreground">
-                  <Store className="size-7 sm:size-8" aria-hidden="true" />
+                  <MetaStoreIcon className="size-7 sm:size-8" aria-hidden="true" />
                 </span>
               )}
             </span>
@@ -324,7 +334,7 @@ function SellerSettings() {
         <SellerSectionCard
           title="Identitas & kontak"
           description="Informasi ini ditampilkan di halaman publik toko dan digunakan saat koordinasi."
-          icon={Store}
+          icon={MetaStoreIcon}
           headingId="identity-store-heading"
           footer={
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -334,7 +344,7 @@ function SellerSettings() {
               </p>
               <Button
                 type="submit"
-                className="min-h-11 w-full rounded-lg sm:w-auto"
+                className="min-h-11 w-full rounded-full px-6 sm:w-auto"
                 disabled={mutation.isPending}
               >
                 {mutation.isPending ? "Menyimpan..." : "Simpan perubahan"}

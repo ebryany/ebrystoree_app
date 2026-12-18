@@ -1364,7 +1364,7 @@ dialog.ebry-mobile-drawer[open]:where(:not([data-closing]))::backdrop {
   }
 }
 
-.seller-queue-grid {
+.seller-queue-grid[data-cols] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
@@ -1372,7 +1372,7 @@ dialog.ebry-mobile-drawer[open]:where(:not([data-closing]))::backdrop {
 }
 
 @container seller-main (min-width: 34rem) {
-  .seller-queue-grid {
+  .seller-queue-grid[data-cols] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -3588,6 +3588,78 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
 .home-precision .font-display {
   font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
   letter-spacing: -0.025em;
+}
+
+/* ==========================================================================
+   Seller Workspace Dark Precision SaaS Skin
+   - Elevates Dashboard Seller (/seller/*) into the same Astryx Neutral +
+     Electric Lime (#C6F432) architectural language as Home & Teras.
+   - Crisp obsidian Balance Vault focal anchor, 1px hairline surfaces, zero
+     decorative dot-grid or drop-shadow soup, full WCAG AA light + dark.
+   ========================================================================== */
+
+.home-precision .seller-vault-surface {
+  background-color: #0a0a0b;
+  color: #fbfbfa;
+  border-color: #1f2125;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.035) 0%,
+    rgba(255, 255, 255, 0) 42%
+  );
+  background-size: 100% 100%;
+  box-shadow: none;
+}
+
+.dark .home-precision .seller-vault-surface {
+  background-color: #111214;
+  color: #ededef;
+  border-color: #26292e;
+  background-image: linear-gradient(
+    180deg,
+    rgba(198, 244, 50, 0.05) 0%,
+    rgba(198, 244, 50, 0) 36%
+  );
+}
+
+.home-precision .seller-bottom-dock {
+  background-color: rgba(251, 251, 250, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: none;
+}
+
+.dark .home-precision .seller-bottom-dock {
+  background-color: rgba(8, 9, 10, 0.9);
+  box-shadow: none;
+}
+
+.home-precision .seller-interactive-card {
+  transition:
+    border-color 160ms ease-out,
+    background-color 160ms ease-out,
+    transform 160ms var(--ease-ebry);
+}
+
+@media (hover: hover) {
+  .home-precision .seller-interactive-card:hover {
+    transform: translateY(-1px);
+    box-shadow: none;
+    border-color: rgba(10, 10, 11, 0.22);
+  }
+
+  .dark .home-precision .seller-interactive-card:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.home-precision .seller-kpi-grid {
+  background-color: var(--color-border);
+}
+
+.home-precision .seller-tab[aria-selected="true"]::after,
+.home-precision .seller-queue-tab[aria-selected="true"]::after {
+  border-block-end: 2px solid var(--color-primary);
 }
 
 /* ==========================================================================

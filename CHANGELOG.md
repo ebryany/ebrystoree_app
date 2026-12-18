@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Redesain Dashboard Seller ke Tema Dark Precision SaaS (Astryx Neutral + Electric Lime & Ikon Meta) (`ebrystore-20261219-01`)
+
+- **Fondasi Tema Dark Precision SaaS & Shell Seller ([seller.tsx](src/routes/_authenticated/seller.tsx), [seller-sidebar.tsx](src/components/seller/seller-sidebar.tsx), [seller-bottom-nav.tsx](src/components/seller/seller-bottom-nav.tsx), [seller-ui.tsx](src/components/seller/seller-ui.tsx), [meta-icons.tsx](src/components/icons/meta-icons.tsx), [styles.css](src/styles.css))**:
+  - Membungkus seluruh rute `/seller/*` dengan `HomeAstryxProvider` dan kelas `.home-precision` sehingga Dashboard Seller selaras 1:1 dengan tema SaaS modern Home & Teras (Porcelain `#FBFBFA` / Obsidian `#08090A`, permukaan hairline `1px`, tipografi `Manrope Variable` ketat + `tabular-nums`, serta aksen tunggal Electric Lime `#C6F432` dengan varian teks aman `#3B6300` pada mode terang).
+  - Mengganti seluruh ikon navigasi sidebar desktop, drawer hamburger mobile, tab tablet, bottom dock 5-slot, dan Quick-Create sheet dengan ikon library Meta (`@phosphor-icons/react` dual-state outline → solid fill saat aktif via `Meta*Icon`).
+  - Memperbaiki bentrok aturan CSS `.seller-queue-grid` (memisahkan matriks tab 1px `[data-cols]` dari grid kartu antrean) serta memperbarui `.seller-vault-surface` (Obsidian Balance Vault bebas dot-grid) dan `.seller-bottom-dock` (frosted porcelain/obsidian bebas bayangan teal).
+- **Cockpit Ringkasan Toko, Grafik Omzet & Penyelarasan Halaman Operasional ([seller.index.tsx](src/routes/_authenticated/seller.index.tsx), [seller-trend-chart.tsx](src/components/seller/seller-trend-chart.tsx), [seller.keuangan.tsx](src/routes/_authenticated/seller.keuangan.tsx), [seller.pesanan.tsx](src/routes/_authenticated/seller.pesanan.tsx), [seller-order-card.tsx](src/components/seller/seller-order-card.tsx), [seller.jasa-pesanan.tsx](src/routes/_authenticated/seller.jasa-pesanan.tsx), [seller.produk.index.tsx](src/routes/_authenticated/seller.produk.index.tsx), [seller.produk.reseller.tsx](src/routes/_authenticated/seller.produk.reseller.tsx), [seller.performa.tsx](src/routes/_authenticated/seller.performa.tsx), [seller.pengaturan.tsx](src/routes/_authenticated/seller.pengaturan.tsx), [marketplace-service-catalog.tsx](src/components/seller/marketplace-service-catalog.tsx), [seller-onboarding.tsx](src/components/seller/seller-onboarding.tsx))**:
+  - Menghadirkan Obsidian Balance Vault (`#0A0A0B` / `#111214`) dengan tombol CTA pil Electric Lime `#C6F432` (`Tarik saldo`, kontras `> 16:1`), toggle privasi saldo, metrik sekunder subgrid 1px hairline, grafik tren pendapatan Dark Precision, kartu katalog & pesanan hairline presisi, serta menghapus sisa `Sparkles`, em-dash, dan `ebry-saas-hero-wash`.
+- **Verifikasi & Status Rilis**:
+  - Lulus uji kontrak Seller (`seller-system-design.test.ts`, `seller-pesanan-redesign.test.ts`, `seller-service-order-ui.test.ts`, seluruh kontrak UI Seller pada `seller-dashboard-finances-and-reseller-gate.test.ts`), Nitro production build (`NITRO_PRESET=node-server`), push ke GitHub `main`, dan deploy rilis `ebrystore-20261219-01` ke VPS produksi `43.156.83.235`.
+
 ### Paket 6 Fitur Anti-Boncos Digiflazz (Tiered Pricing Rules, Hard Profit Floor, Cap Modal, Deposit Guard + WA Alert, Auto-Sync Cron 20 Menit + Price Spike Guard, Fallback MDR & `multi: false` Guard) (`ebrystore-20261218-10`)
 
 - **Migrasi Database Anti-Boncos ([20261218110000_digiflazz_anti_boncos_suite.sql](supabase/migrations/20261218110000_digiflazz_anti_boncos_suite.sql))**:

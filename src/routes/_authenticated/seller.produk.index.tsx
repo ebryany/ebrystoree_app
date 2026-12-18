@@ -2,7 +2,13 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Package, PackagePlus, Repeat, Search, X } from "lucide-react";
+import {
+  MetaCloseIcon,
+  MetaPackageIcon,
+  MetaPlusIcon,
+  MetaRepostIcon,
+  MetaSearchIcon,
+} from "@/components/icons/meta-icons";
 
 import { AdminError } from "@/components/admin/admin-ui";
 import {
@@ -163,16 +169,19 @@ function SellerProducts() {
         actions={
           <div className="flex flex-wrap gap-2">
             {resellerEnabled ? (
-              <Button asChild variant="outline" className="min-h-11 rounded-lg">
+              <Button asChild variant="outline" className="min-h-11 rounded-full px-4">
                 <Link to="/seller/produk/reseller">
-                  <Repeat className="size-4" aria-hidden="true" />
+                  <MetaRepostIcon
+                    className="size-4 text-[var(--precision-lime-text)]"
+                    aria-hidden="true"
+                  />
                   Tambahkan Produk Reseller Otomatis
                 </Link>
               </Button>
             ) : null}
-            <Button asChild className="min-h-11 rounded-lg">
+            <Button asChild className="min-h-11 rounded-full px-5">
               <Link to="/seller/produk/baru">
-                <PackagePlus className="size-4" aria-hidden="true" />
+                <MetaPlusIcon className="size-4" aria-hidden="true" />
                 Tambah produk
               </Link>
             </Button>
@@ -193,33 +202,34 @@ function SellerProducts() {
       ) : null}
 
       <div className="space-y-5">
-        <div className="flex flex-col gap-3 border-b border-border/80 pb-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 pb-1 lg:flex-row lg:items-center lg:justify-between">
           <SellerFilterTabs<TabKey>
             ariaLabel="Filter status produk"
             value={tab}
             onChange={setTab}
+            className="flex-1"
             items={TABS.map((t) => ({ key: t.key, label: t.label, count: counts[t.key] }))}
           />
           <label className="relative block shrink-0 lg:w-64">
             <span className="sr-only">Cari produk</span>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            <MetaSearchIcon
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari nama produk..."
-              className="min-h-11 rounded-lg pl-9 pr-9"
+              className="min-h-11 rounded-full border-border bg-card pl-10 pr-9"
             />
             {q ? (
               <button
                 type="button"
                 aria-label="Hapus pencarian"
                 onClick={() => setQ("")}
-                className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-3.5" aria-hidden="true" />
+                <MetaCloseIcon className="size-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </label>
@@ -232,8 +242,8 @@ function SellerProducts() {
             <AdminError message={data?.error ?? undefined} />
           ) : visible.length === 0 ? (
             <EmptyState
-              icon={PackagePlus}
-              className="border-0"
+              icon={MetaPackageIcon}
+              className="border-border bg-card"
               title={items.length === 0 ? "Belum ada produk" : "Tidak ada produk di filter ini"}
               description={
                 items.length === 0
@@ -243,13 +253,16 @@ function SellerProducts() {
               action={
                 items.length === 0 ? (
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Button asChild className="min-h-11 rounded-lg">
+                    <Button asChild className="min-h-11 rounded-full px-5">
                       <Link to="/seller/produk/baru">Tambah produk</Link>
                     </Button>
                     {resellerEnabled ? (
-                      <Button asChild variant="outline" className="min-h-11 rounded-lg">
+                      <Button asChild variant="outline" className="min-h-11 rounded-full px-4">
                         <Link to="/seller/produk/reseller">
-                          <Repeat className="size-4" aria-hidden="true" />
+                          <MetaRepostIcon
+                            className="size-4 text-[var(--precision-lime-text)]"
+                            aria-hidden="true"
+                          />
                           Produk otomatis
                         </Link>
                       </Button>
@@ -258,7 +271,7 @@ function SellerProducts() {
                 ) : (
                   <Button
                     variant="outline"
-                    className="min-h-11 rounded-lg"
+                    className="min-h-11 rounded-full px-5"
                     onClick={() => {
                       setTab("all");
                       setQ("");
@@ -295,9 +308,9 @@ function ProductCard({ p, index }: { p: Product; index: number }) {
       <Link
         to="/seller/produk/$id"
         params={{ id: p.id }}
-        className="group flex w-full flex-row items-stretch gap-3 overflow-hidden rounded-xl border border-border/80 bg-background p-3 transition-colors hover:border-foreground/30 hover:bg-surface/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:gap-0 sm:p-0"
+        className="seller-interactive-card group flex w-full flex-row items-stretch gap-3 overflow-hidden rounded-2xl border border-border bg-card p-3 transition-colors hover:bg-surface/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:gap-0 sm:p-0"
       >
-        <span className="relative block size-20 shrink-0 overflow-hidden rounded-lg border border-border/70 bg-surface sm:aspect-[4/3] sm:size-auto sm:w-full sm:rounded-none sm:border-0 sm:border-b sm:border-border/80">
+        <span className="relative block size-20 shrink-0 overflow-hidden rounded-xl border border-border bg-surface sm:aspect-[4/3] sm:size-auto sm:w-full sm:rounded-none sm:border-0 sm:border-b sm:border-border">
           {p.thumbnail_url ? (
             <img
               src={optimizedMediaUrl(p.thumbnail_url, 480)}
@@ -308,26 +321,28 @@ function ProductCard({ p, index }: { p: Product; index: number }) {
             />
           ) : (
             <span className="grid size-full place-items-center text-muted-foreground">
-              <Package className="size-6 sm:size-7" aria-hidden="true" />
+              <MetaPackageIcon className="size-6 sm:size-7" aria-hidden="true" />
             </span>
           )}
           <span
             className={cn(
-              "absolute left-1.5 top-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold sm:left-2.5 sm:top-2.5 sm:px-2 sm:text-[11px]",
+              "absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold sm:left-2.5 sm:top-2.5 sm:px-2.5 sm:text-[11px]",
               p.status === "published"
-                ? "bg-success text-success-foreground"
-                : "bg-foreground/85 text-background",
+                ? "bg-[#C6F432] text-[#0A0A0B]"
+                : "bg-[#0A0A0B]/85 text-white",
             )}
           >
             {statusText}
           </span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-1.5 sm:p-3.5">
-          <span className="line-clamp-2 font-display text-sm font-semibold leading-snug tracking-tight text-foreground sm:min-h-[2.5rem]">
+        <span className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-1.5 sm:p-4">
+          <span className="line-clamp-2 font-display text-sm font-semibold leading-snug tracking-[-0.02em] text-foreground sm:min-h-[2.5rem]">
             {p.name}
           </span>
           {p.reseller_catalog_id ? (
-            <span className="text-[11px] font-medium text-muted-foreground">Reseller otomatis</span>
+            <span className="inline-flex w-fit rounded-full bg-[var(--precision-lime-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--precision-lime-text)]">
+              Reseller otomatis
+            </span>
           ) : null}
           <span className="flex flex-wrap items-baseline gap-1.5">
             <span className="font-display text-sm font-semibold tabular-nums text-foreground">
@@ -347,7 +362,7 @@ function ProductCard({ p, index }: { p: Product; index: number }) {
               label={modLabel}
               className="px-2 py-0.5 text-[11px]"
             />
-            <span className="shrink-0 text-xs font-semibold text-primary opacity-85 group-hover:opacity-100">
+            <span className="shrink-0 text-xs font-semibold text-foreground opacity-80 group-hover:opacity-100">
               Kelola
             </span>
           </span>

@@ -1,6 +1,5 @@
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
 import { Inbox, RotateCcw, TriangleAlert } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,7 +11,7 @@ export function EmptyState({
   action,
   className,
 }: {
-  icon?: LucideIcon;
+  icon?: ComponentType<{ className?: string }>;
   title: string;
   description?: string;
   action?: ReactNode;

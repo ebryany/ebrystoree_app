@@ -1,16 +1,24 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { Link } from "@tanstack/react-router";
 import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  ArrowUpRight,
-  CheckCircle2,
-  Info,
-  type LucideIcon,
-} from "lucide-react";
+  useEffect,
+  useRef,
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Link } from "@tanstack/react-router";
 
+import {
+  MetaArrowLeftIcon,
+  MetaArrowUpRightIcon,
+  MetaCheckCircleIcon,
+  MetaInfoIcon,
+  MetaWarningIcon,
+  MetaWarningTriangleIcon,
+} from "@/components/icons/meta-icons";
 import { cn } from "@/lib/utils";
+
+type SellerIconComponent = ComponentType<{ className?: string }>;
 
 /**
  * Fallback IntersectionObserver untuk `.ebry-tab-scroller` ketika browser
@@ -58,7 +66,7 @@ export function slugifyStoreName(raw: string): string {
     .slice(0, 60);
 }
 
-/** Header halaman standar di seluruh workspace Seller (editorial SaaS unboxed + hairline). */
+/** Header halaman standar di seluruh workspace Seller (Dark Precision SaaS unboxed + hairline). */
 export function SellerPageHeader({
   title,
   description,
@@ -77,20 +85,20 @@ export function SellerPageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("space-y-2 border-b border-border/80 pb-5", className)}>
+    <header className={cn("space-y-2 border-b border-border pb-5", className)}>
       {backTo && backLabel ? (
         <Link
           to={backTo}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+          <MetaArrowLeftIcon className="size-4 shrink-0" aria-hidden="true" />
           {backLabel}
         </Link>
       ) : null}
       <div className="flex flex-col gap-3.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="seller-heading font-display text-[clamp(1.45rem,1.2rem+0.9vw,1.95rem)] font-semibold leading-tight tracking-[-0.03em] text-foreground">
+            <h1 className="seller-heading font-display text-[clamp(1.45rem,1.2rem+0.9vw,1.95rem)] font-semibold leading-[1.12] tracking-[-0.035em] text-foreground">
               {title}
             </h1>
             {badge}
@@ -124,14 +132,17 @@ export function SellerMobileSegment({
   ariaLabel: string;
 }) {
   return (
-    <nav aria-label={ariaLabel} className="grid grid-cols-2 border-b border-border/80 lg:hidden">
+    <nav
+      aria-label={ariaLabel}
+      className="grid grid-cols-2 rounded-full border border-border bg-surface p-1 lg:hidden"
+    >
       {items.map((item) => (
         <Link
           key={item.to}
           to={item.to}
-          className="relative flex min-h-11 items-center justify-center gap-1.5 border-b-2 border-transparent px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative flex min-h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           activeProps={{
-            className: "border-primary text-foreground",
+            className: "bg-card text-foreground ring-1 ring-border",
             "aria-current": "page",
           }}
         >
@@ -147,7 +158,7 @@ export function SellerMobileSegment({
   );
 }
 
-/** Bagian terstruktur unboxed bergaya SaaS 2026 (tanpa outer card tebal atau shadow). */
+/** Bagian terstruktur bergaya Dark Precision SaaS (hairline bersih tanpa shadow berlebih). */
 export function SellerSectionCard({
   title,
   description,
@@ -161,7 +172,7 @@ export function SellerSectionCard({
 }: {
   title?: string;
   description?: string;
-  icon?: LucideIcon;
+  icon?: SellerIconComponent;
   action?: ReactNode;
   footer?: ReactNode;
   headingId?: string;
@@ -175,11 +186,11 @@ export function SellerSectionCard({
       className={cn("min-w-0", className)}
     >
       {title ? (
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-3.5">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3.5">
           <div className="min-w-0 flex-1">
             <h2
               id={headingId}
-              className="flex items-center gap-2 font-display text-base font-semibold leading-snug tracking-tight text-foreground"
+              className="flex items-center gap-2 font-display text-base font-semibold leading-snug tracking-[-0.02em] text-foreground"
             >
               {Icon ? (
                 <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -194,12 +205,12 @@ export function SellerSectionCard({
         </div>
       ) : null}
       <div className={cn(title ? "pt-4" : "", bodyClassName)}>{children}</div>
-      {footer ? <div className="mt-4 border-t border-border/80 pt-3">{footer}</div> : null}
+      {footer ? <div className="mt-4 border-t border-border pt-3">{footer}</div> : null}
     </section>
   );
 }
 
-/** Strip KPI responsif berbasis container query (.seller-kpi-grid) dengan batas hairline 1px. */
+/** Strip KPI responsif berbasis container query (.seller-kpi-grid) dengan bingkai hairline 1px. */
 export function SellerKpiGrid({
   children,
   className,
@@ -208,11 +219,18 @@ export function SellerKpiGrid({
   className?: string;
 }) {
   return (
-    <div className={cn("seller-kpi-grid border-y border-border/80", className)}>{children}</div>
+    <div
+      className={cn(
+        "seller-kpi-grid overflow-hidden rounded-2xl border border-border",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
-/** Sel metrik utama Seller tanpa kotak mengambang atau box ikon berwarna. */
+/** Sel metrik utama Seller dengan tipografi tabular tegas dan hairline bersih. */
 export function SellerKpiCard({
   icon: Icon,
   label,
@@ -221,7 +239,7 @@ export function SellerKpiCard({
   tone = "accent",
   to,
 }: {
-  icon: LucideIcon;
+  icon: SellerIconComponent;
   label: string;
   value: string | number;
   hint?: string;
@@ -229,9 +247,9 @@ export function SellerKpiCard({
   to?: string;
 }) {
   const iconTone = {
-    accent: "text-primary",
+    accent: "text-foreground dark:text-primary",
     success: "text-success",
-    warning: "text-warning-foreground",
+    warning: "text-warning-foreground dark:text-warning",
     muted: "text-muted-foreground",
   }[tone];
 
@@ -239,18 +257,18 @@ export function SellerKpiCard({
     <>
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Icon className={cn("size-3.5 shrink-0", iconTone)} aria-hidden="true" strokeWidth={2} />
+          <Icon className={cn("size-4 shrink-0", iconTone)} aria-hidden="true" />
           <span className="truncate">{label}</span>
         </span>
         {to ? (
-          <ArrowUpRight
+          <MetaArrowUpRightIcon
             className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
             aria-hidden="true"
           />
         ) : null}
       </div>
-      <div className="mt-2.5 min-w-0">
-        <p className="break-words font-display text-xl font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
+      <div className="mt-3 min-w-0">
+        <p className="break-words font-display text-xl font-semibold leading-tight tracking-[-0.03em] tabular-nums text-foreground sm:text-2xl">
           {value}
         </p>
         {hint ? <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{hint}</p> : null}
@@ -259,9 +277,9 @@ export function SellerKpiCard({
   );
 
   const cellClass = cn(
-    "group flex min-w-0 flex-col justify-between bg-background px-3.5 py-4 transition-colors sm:px-5 sm:py-5",
+    "group flex min-w-0 flex-col justify-between bg-card px-4 py-4 transition-colors sm:px-5 sm:py-5",
     to &&
-      "hover:bg-surface/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      "hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
   );
 
   if (to) {
@@ -335,7 +353,7 @@ export function SellerFilterTabs<T extends string | number>({
       role="tablist"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={cn("ebry-tab-scroller flex items-center gap-4", className)}
+      className={cn("ebry-tab-scroller flex items-center gap-5 border-b border-border", className)}
     >
       {items.map((item) => {
         const active = item.key === value;
@@ -349,18 +367,18 @@ export function SellerFilterTabs<T extends string | number>({
             title={item.hint}
             onClick={(e) => selectAndReveal(item.key, e.currentTarget)}
             className={cn(
-              "seller-tab flex min-h-11 shrink-0 snap-start items-center gap-1.5 px-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "font-semibold text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+              "seller-tab flex min-h-11 shrink-0 snap-start items-center gap-2 px-0.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <span>{item.label}</span>
             {typeof item.count === "number" ? (
               <span
                 className={cn(
-                  "text-xs tabular-nums",
-                  active ? "font-semibold text-primary" : "text-muted-foreground/80",
+                  "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                  active
+                    ? "bg-[var(--precision-lime-soft)] text-[var(--precision-lime-text)]"
+                    : "bg-surface text-muted-foreground",
                 )}
               >
                 {item.count.toLocaleString("id-ID")}
@@ -373,7 +391,7 @@ export function SellerFilterTabs<T extends string | number>({
   );
 }
 
-/** Banner pemberitahuan semantik bergaya arsitektural (garis kiri semantik + permukaan tenang). */
+/** Banner pemberitahuan semantik bergaya Dark Precision (garis kiri semantik + kartu hairline). */
 export function SellerAlertBanner({
   tone = "info",
   title,
@@ -389,23 +407,23 @@ export function SellerAlertBanner({
 }) {
   const styles = {
     info: {
-      wrap: "border-y-border/80 border-l-info bg-info/5",
-      icon: Info,
+      wrap: "border-border border-l-info bg-card",
+      icon: MetaInfoIcon,
       iconClass: "text-info",
     },
     warning: {
-      wrap: "border-y-warning/40 border-l-warning bg-warning/8",
-      icon: AlertTriangle,
-      iconClass: "text-warning-foreground",
+      wrap: "border-border border-l-warning bg-card",
+      icon: MetaWarningTriangleIcon,
+      iconClass: "text-warning-foreground dark:text-warning",
     },
     danger: {
-      wrap: "border-y-destructive/30 border-l-destructive bg-destructive/5",
-      icon: AlertCircle,
+      wrap: "border-destructive/30 border-l-destructive bg-destructive/[0.04]",
+      icon: MetaWarningIcon,
       iconClass: "text-destructive",
     },
     success: {
-      wrap: "border-y-success/35 border-l-success bg-success/6",
-      icon: CheckCircle2,
+      wrap: "border-border border-l-success bg-card",
+      icon: MetaCheckCircleIcon,
       iconClass: "text-success",
     },
   }[tone];
@@ -416,12 +434,12 @@ export function SellerAlertBanner({
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cn(
-        "flex flex-wrap items-start gap-3 border-y border-l-2 px-4 py-3.5 text-sm",
+        "flex flex-wrap items-start gap-3 rounded-xl border border-l-[3px] px-4 py-3.5 text-sm",
         styles.wrap,
         className,
       )}
     >
-      <Icon className={cn("mt-0.5 size-4 shrink-0", styles.iconClass)} aria-hidden="true" />
+      <Icon className={cn("mt-0.5 size-4 shrink-0", styles.iconClass)} active aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-0.5">
         {title ? <p className="font-semibold text-foreground">{title}</p> : null}
         <div className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{children}</div>
@@ -487,7 +505,7 @@ export function SellerField({
           role="alert"
           className="flex items-start gap-1.5 text-xs font-medium text-destructive"
         >
-          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <MetaWarningIcon className="mt-0.5 size-3.5 shrink-0" active aria-hidden="true" />
           <span>{error}</span>
         </p>
       ) : null}

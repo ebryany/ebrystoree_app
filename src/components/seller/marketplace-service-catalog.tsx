@@ -1,7 +1,15 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, FileText, Info, Plus, RefreshCw, Video } from "lucide-react";
+import { Video } from "lucide-react";
+
+import {
+  MetaCaretDownIcon,
+  MetaFileTextIcon,
+  MetaInfoIcon,
+  MetaPlusIcon,
+  MetaRefreshIcon,
+} from "@/components/icons/meta-icons";
 
 import {
   SellerFilterTabs,
@@ -141,23 +149,23 @@ export function MarketplaceServiceCatalog() {
           <>
             {data?.categories.length && editing === undefined ? (
               <Button
-                className="min-h-11 rounded-lg"
+                className="min-h-11 rounded-full px-5"
                 onClick={() => {
                   setFeedback("");
                   setEditing(null);
                 }}
               >
-                <Plus className="size-4" aria-hidden="true" />
+                <MetaPlusIcon className="size-4" aria-hidden="true" />
                 Tambahkan Jasa
               </Button>
             ) : null}
             <Button
               variant="outline"
-              className="min-h-11 rounded-lg"
+              className="min-h-11 rounded-full px-4"
               disabled={isFetching}
               onClick={() => void refetch()}
             >
-              <RefreshCw
+              <MetaRefreshIcon
                 className={isFetching ? "size-4 animate-spin" : "size-4"}
                 aria-hidden="true"
               />
@@ -167,23 +175,26 @@ export function MarketplaceServiceCatalog() {
         }
       />
 
-      <details className="group border-y border-border/80 text-sm">
+      <details className="group rounded-xl border border-border bg-card px-4 text-sm">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className="flex-1 font-medium">Aturan tayang &amp; edit jasa</span>
-          <ChevronDown
+          <MetaInfoIcon
+            className="size-4 shrink-0 text-foreground dark:text-primary"
+            aria-hidden="true"
+          />
+          <span className="flex-1 font-medium text-foreground">Aturan tayang &amp; edit jasa</span>
+          <MetaCaretDownIcon
             className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
             aria-hidden="true"
           />
         </summary>
-        <p className="border-t border-border/70 py-3 leading-relaxed text-muted-foreground">
+        <p className="border-t border-border py-3 leading-relaxed text-muted-foreground">
           Jasa yang disetujui dapat dipesan selama toko dan kategori aktif serta checkout diaktifkan
           admin. Mengedit jasa mengembalikannya ke draft; arsip menghapusnya dari katalog. Pesanan
           yang sudah dibuat tetap mengikuti kesepakatan tersimpan.
         </p>
       </details>
 
-      <div className="border-b border-border/80 pb-1">
+      <div>
         <SellerFilterTabs<TabKey>
           ariaLabel="Filter status jasa"
           value={tab}
@@ -226,7 +237,7 @@ export function MarketplaceServiceCatalog() {
         />
       ) : data && filtered.length === 0 ? (
         <EmptyState
-          icon={FileText}
+          icon={MetaFileTextIcon}
           title={tab === "all" ? "Belum ada jasa" : "Tidak ada jasa di filter ini"}
           description={
             tab === "all"
@@ -236,13 +247,13 @@ export function MarketplaceServiceCatalog() {
           action={
             tab === "all" && data.categories.length ? (
               <Button
-                className="min-h-11"
+                className="min-h-11 rounded-full px-5"
                 onClick={() => {
                   setFeedback("");
                   setEditing(null);
                 }}
               >
-                <Plus className="size-4" aria-hidden="true" />
+                <MetaPlusIcon className="size-4" aria-hidden="true" />
                 Tambahkan Jasa
               </Button>
             ) : undefined

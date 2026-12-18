@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ReceiptText, RefreshCw } from "lucide-react";
+import { MetaReceiptIcon, MetaRefreshIcon } from "@/components/icons/meta-icons";
 
 import { AdminLoading, AdminError } from "@/components/admin/admin-ui";
 import { SellerMobileSegment, SellerPageHeader } from "@/components/seller/seller-ui";
@@ -104,11 +104,11 @@ function SellerOrders() {
         actions={
           <Button
             variant="outline"
-            className="min-h-11 rounded-lg"
+            className="min-h-11 rounded-full px-4"
             disabled={query.isFetching}
             onClick={() => void query.refetch()}
           >
-            <RefreshCw
+            <MetaRefreshIcon
               className={query.isFetching ? "size-4 animate-spin" : "size-4"}
               aria-hidden="true"
             />
@@ -117,13 +117,13 @@ function SellerOrders() {
         }
       />
 
-      {/* Tab status sebagai strip metrik 1px hairline tanpa kotak mengambang. */}
+      {/* Tab status sebagai strip metrik 1px hairline bergaya Dark Precision */}
       <div className="space-y-2.5">
         <div
           role="tablist"
           aria-label="Filter status pesanan"
           data-cols="4"
-          className="seller-queue-grid border-y border-border/80"
+          className="seller-queue-grid overflow-hidden rounded-2xl border border-border"
         >
           {TABS.map((entry) => {
             const active = tab === entry.key;
@@ -143,13 +143,13 @@ function SellerOrders() {
                 aria-selected={active}
                 onClick={() => switchTab(entry.key)}
                 className={cn(
-                  "seller-queue-tab flex min-h-[76px] flex-col items-start justify-between gap-1.5 bg-background px-3.5 py-3.5 text-left transition-colors hover:bg-surface/65 active:bg-surface sm:min-h-[88px] sm:gap-2 sm:px-4 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  active && "bg-surface/80 hover:bg-surface/80",
+                  "seller-queue-tab flex min-h-[78px] flex-col items-start justify-between gap-1.5 bg-card px-4 py-3.5 text-left transition-colors hover:bg-surface active:bg-secondary sm:min-h-[88px] sm:gap-2 sm:px-5 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  active && "bg-surface hover:bg-surface",
                 )}
               >
                 <span
                   className={cn(
-                    "font-display text-xl font-semibold leading-none tracking-tight tabular-nums sm:text-2xl",
+                    "font-display text-xl font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-2xl",
                     urgent ? "text-destructive" : "text-foreground",
                   )}
                 >
@@ -189,14 +189,14 @@ function SellerOrders() {
         <AdminError message={query.error.message} />
       ) : data && items.length === 0 ? (
         <EmptyState
-          icon={ReceiptText}
+          icon={MetaReceiptIcon}
           title={EMPTY_HINT[tab]}
           description={tab === "all" ? undefined : "Buka tab Semua untuk melihat riwayat pesanan."}
           action={
             tab === "all" ? undefined : (
               <Button
                 variant="outline"
-                className="min-h-11 rounded-lg"
+                className="min-h-11 rounded-full px-5"
                 onClick={() => switchTab("all")}
               >
                 Lihat semua pesanan
@@ -209,7 +209,7 @@ function SellerOrders() {
           <section
             aria-label="Daftar pesanan"
             className={cn(
-              "divide-y divide-border/80 border-t border-border/80 transition-opacity",
+              "divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card px-4 transition-opacity sm:px-5",
               query.isPlaceholderData && "opacity-60",
             )}
           >
@@ -222,14 +222,14 @@ function SellerOrders() {
               />
             ))}
           </section>
-          <footer className="flex flex-col gap-3 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <footer className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs tabular-nums text-muted-foreground">
               {data.total} pesanan · Halaman {page} dari {totalPages}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:flex">
               <Button
                 variant="outline"
-                className="min-h-11 rounded-lg"
+                className="min-h-11 rounded-full px-4"
                 disabled={page === 1 || query.isFetching}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
@@ -237,7 +237,7 @@ function SellerOrders() {
               </Button>
               <Button
                 variant="outline"
-                className="min-h-11 rounded-lg"
+                className="min-h-11 rounded-full px-4"
                 disabled={page >= totalPages || query.isFetching}
                 onClick={() => setPage((p) => p + 1)}
               >

@@ -3,16 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronDown,
-  Clock,
-  Info,
-  ReceiptText,
-  RefreshCw,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+  MetaArrowDownLeftIcon,
+  MetaArrowUpRightIcon,
+  MetaCaretDownIcon,
+  MetaInfoIcon,
+  MetaReceiptIcon,
+  MetaRefreshIcon,
+  MetaTimeIcon,
+  MetaTrendUpIcon,
+  MetaWalletIcon,
+} from "@/components/icons/meta-icons";
 
 import {
   SellerFilterTabs,
@@ -135,11 +135,11 @@ function SellerFinance() {
         actions={
           <Button
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-full px-4"
             disabled={isFetching}
             onClick={() => void refetch()}
           >
-            <RefreshCw
+            <MetaRefreshIcon
               className={isFetching ? "size-4 animate-spin" : "size-4"}
               aria-hidden="true"
             />
@@ -148,19 +148,20 @@ function SellerFinance() {
         }
       />
 
-      {/* Ringkasan posisi dana bergaya fintech SaaS unboxed */}
-      <section aria-label="Ringkasan posisi dana toko" className="border-y border-border/80">
-        <div className="py-6 sm:py-7">
+      {/* Obsidian Balance Vault + 3 kolom breakdown hairline 1px */}
+      <section aria-label="Ringkasan posisi dana toko" className="space-y-3.5">
+        <div className="seller-vault-surface rounded-2xl border p-5 sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                <Wallet className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.11em] text-white/75">
+                <span className="size-2 rounded-full bg-[#C6F432]" aria-hidden="true" />
+                <MetaWalletIcon active className="size-3.5 shrink-0 text-white/80" aria-hidden="true" />
                 Saldo tersedia untuk ditarik
               </p>
-              <p className="mt-2 truncate font-display text-[clamp(2rem,1.5rem+1.6vw,2.75rem)] font-bold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+              <p className="mt-2.5 truncate font-display text-[clamp(2rem,1.5rem+1.6vw,2.75rem)] font-semibold leading-none tracking-[-0.035em] tabular-nums text-white">
                 {formatRupiah(balance)}
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-2.5 text-xs leading-relaxed text-white/70">
                 {balance > 0
                   ? "Dana sudah dilepas dan siap diajukan ke rekening terdaftar."
                   : "Saldo akan bertambah otomatis setelah pembeli mengonfirmasi penerimaan pesanan."}
@@ -169,40 +170,40 @@ function SellerFinance() {
             <div className="grid grid-cols-2 gap-2.5 sm:flex">
               <a
                 href="#tarik-saldo"
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#C6F432] px-5 text-sm font-semibold text-[#0A0A0B] transition-colors hover:bg-[#B8E622] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                <ArrowUpRight className="size-4" aria-hidden="true" />
+                <MetaArrowUpRightIcon className="size-4" aria-hidden="true" />
                 Tarik saldo
               </a>
               <a
                 href="#mutasi-heading"
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-border/90 bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="ios-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/16 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432]"
               >
-                <ReceiptText className="size-4" aria-hidden="true" />
+                <MetaReceiptIcon className="size-4" aria-hidden="true" />
                 Mutasi
               </a>
             </div>
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-px border-t border-border/80 bg-border/80 sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
           {[
             {
-              icon: Clock,
+              icon: MetaTimeIcon,
               label: "Dana ditahan",
               value: held,
               hint: "Estimasi neto menunggu konfirmasi penerimaan pembeli.",
               spanClass: "",
             },
             {
-              icon: Info,
+              icon: MetaInfoIcon,
               label: "Cadangan refund",
               value: reserved,
               hint: "Dibekukan selama proses refund aktif.",
               spanClass: "",
             },
             {
-              icon: TrendingUp,
+              icon: MetaTrendUpIcon,
               label: "Total pendapatan dilepas",
               value: releasedTotal,
               hint: `Akumulasi neto penjualan (${items.length.toLocaleString("id-ID")} mutasi terakhir).`,
@@ -211,30 +212,36 @@ function SellerFinance() {
           ].map((k) => (
             <div
               key={k.label}
-              className={`min-w-0 bg-background px-3.5 py-4 sm:px-5 sm:py-5 ${k.spanClass}`}
+              className={`min-w-0 bg-card px-4 py-4 sm:px-5 sm:py-5 ${k.spanClass}`}
             >
               <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground sm:text-xs">
-                <k.icon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <k.icon
+                  className="size-3.5 shrink-0 text-foreground dark:text-primary"
+                  aria-hidden="true"
+                />
                 <span className="truncate">{k.label}</span>
               </dt>
-              <dd className="mt-1.5 break-words font-display text-lg font-semibold tabular-nums text-foreground sm:text-xl">
+              <dd className="mt-2 break-words font-display text-lg font-semibold tracking-[-0.025em] tabular-nums text-foreground sm:text-xl">
                 {formatRupiah(k.value)}
               </dd>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{k.hint}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{k.hint}</p>
             </div>
           ))}
         </dl>
 
-        <details className="ebry-faq-details group border-t border-border/80 text-xs text-muted-foreground">
+        <details className="ebry-faq-details group rounded-xl border border-border bg-card px-4 text-xs text-muted-foreground">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 font-medium text-foreground [&::-webkit-details-marker]:hidden">
-            <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <MetaInfoIcon
+              className="size-4 shrink-0 text-foreground dark:text-primary"
+              aria-hidden="true"
+            />
             <span>Bagaimana alur pelepasan dana bekerja?</span>
-            <ChevronDown
+            <MetaCaretDownIcon
               className="ml-auto size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
               aria-hidden="true"
             />
           </summary>
-          <p className="pb-4 leading-relaxed">
+          <p className="border-t border-border py-3.5 leading-relaxed">
             Pembayaran pembeli terlebih dahulu masuk ke status <strong>Dana ditahan</strong> sampai
             pembeli mengonfirmasi penerimaan. Jika ada pengajuan refund, nominal terkait berpindah
             ke <strong>Cadangan refund</strong> sampai keputusan selesai. Hanya saldo yang sudah
@@ -259,7 +266,7 @@ function SellerFinance() {
           className="lg:order-1"
           bodyClassName="pt-0"
         >
-          <div className="border-b border-border/80 py-2">
+          <div className="pt-2">
             <SellerFilterTabs<LedgerFilter>
               ariaLabel="Filter jenis mutasi"
               value={filter}
@@ -275,7 +282,7 @@ function SellerFinance() {
           {visibleItems.length === 0 ? (
             <div className="py-6">
               <InlineEmpty
-                icon={Wallet}
+                icon={MetaWalletIcon}
                 text={
                   items.length === 0
                     ? "Belum ada mutasi saldo."
@@ -292,7 +299,7 @@ function SellerFinance() {
                   <BankListRow
                     key={e.id}
                     className={index >= 6 ? "cv-row" : undefined}
-                    icon={credit ? ArrowDownLeft : ArrowUpRight}
+                    icon={credit ? MetaArrowDownLeftIcon : MetaArrowUpRightIcon}
                     title={e.note ? `${baseLabel}: ${e.note}` : baseLabel}
                     subtitle={shortDateTime(e.created_at)}
                     value={`${credit ? "+" : "-"}${formatRupiah(Number(e.amount))}`}

@@ -1,14 +1,17 @@
 import type { ComponentProps } from "react";
 import {
   AddressBook,
+  Archive,
   ArrowBendUpLeft,
   ArrowCounterClockwise,
+  ArrowDownLeft,
   ArrowFatUp,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
   ArrowsClockwise,
+  ArrowsLeftRight,
   ArrowsOutSimple,
   At,
   Bell,
@@ -31,6 +34,7 @@ import {
   Check,
   CheckCircle,
   Checks,
+  Circle,
   ClipboardText,
   Clock,
   ClockCounterClockwise,
@@ -84,6 +88,7 @@ import {
   Phone,
   Play,
   Plus,
+  PlusCircle,
   Prohibit,
   PushPin,
   PushPinSlash,
@@ -106,12 +111,14 @@ import {
   SpeakerSlash,
   SpinnerGap,
   SquaresFour,
+  Star,
   Storefront,
   Sun,
   Tag,
   TextAa,
   Ticket,
   Trash,
+  TrendUp,
   UserCheck,
   UserCircle,
   UserMinus,
@@ -634,4 +641,32 @@ export function MetaBinocularsIcon({ active, weight, ...props }: MetaIconProps) 
 
 export function MetaSpinnerIcon({ className, ...props }: MetaIconProps) {
   return <SpinnerGap weight="bold" className={className} {...props} />;
+}
+
+export function MetaArrowsLeftRightIcon({ active, weight, ...props }: MetaIconProps) {
+  return <ArrowsLeftRight weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+}
+
+export function MetaTrendUpIcon({ active, weight, ...props }: MetaIconProps) {
+  return <TrendUp weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+}
+
+export function MetaStarIcon({ active, weight, ...props }: MetaIconProps) {
+  return <Star weight={resolveWeight(active, weight)} {...props} />;
+}
+
+export function MetaArrowDownLeftIcon({ active, weight, ...props }: MetaIconProps) {
+  return <ArrowDownLeft weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+}
+
+export function MetaPlusCircleIcon({ active, weight, ...props }: MetaIconProps) {
+  return <PlusCircle weight={resolveWeight(active, weight)} {...props} />;
+}
+
+export function MetaCircleIcon({ active, weight, ...props }: MetaIconProps) {
+  return <Circle weight={resolveWeight(active, weight)} {...props} />;
+}
+
+export function MetaArchiveIcon({ active, weight, ...props }: MetaIconProps) {
+  return <Archive weight={resolveWeight(active, weight)} {...props} />;
 }

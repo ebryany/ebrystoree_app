@@ -2,7 +2,12 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { MessageSquareText, Package, ShoppingBag, Star } from "lucide-react";
+import {
+  MetaChatTextIcon,
+  MetaPackageIcon,
+  MetaShopIcon,
+  MetaStarIcon,
+} from "@/components/icons/meta-icons";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import {
@@ -53,12 +58,10 @@ function Stars({ value, size = "size-3.5" }: { value: number; size?: string }) {
   return (
     <span className="flex items-center gap-0.5" aria-label={`${value} dari 5`}>
       {[1, 2, 3, 4, 5].map((i) => (
-        <Star
+        <MetaStarIcon
           key={i}
-          className={cn(
-            size,
-            i <= value ? "fill-warning text-warning" : "text-muted-foreground/40",
-          )}
+          active={i <= value}
+          className={cn(size, i <= value ? "text-warning" : "text-muted-foreground/40")}
           aria-hidden="true"
         />
       ))}
@@ -109,27 +112,27 @@ function SellerPerformance() {
 
       <SellerKpiGrid>
         <SellerKpiCard
-          icon={ShoppingBag}
+          icon={MetaShopIcon}
           label="Total terjual"
           value={s ? s.soldCount.toLocaleString("id-ID") : "-"}
           hint="Produk digital terselesaikan"
         />
         <SellerKpiCard
-          icon={Package}
+          icon={MetaPackageIcon}
           label="Produk tayang"
           value={s ? `${s.productPublished}/${s.productTotal}` : "-"}
           hint="Aktif dibanding total katalog"
           to="/seller/produk"
         />
         <SellerKpiCard
-          icon={Star}
+          icon={MetaStarIcon}
           label="Ulasan positif (4-5)"
           value={items.length ? `${positive}%` : "-"}
           hint="Dari ulasan terbaru yang dimuat"
           tone="warning"
         />
         <SellerKpiCard
-          icon={MessageSquareText}
+          icon={MetaChatTextIcon}
           label="Ulasan bertulisan"
           value={withText.toLocaleString("id-ID")}
           hint="Menyertakan judul atau komentar"
@@ -139,10 +142,10 @@ function SellerPerformance() {
 
       <section
         aria-label="Ringkasan rating toko"
-        className="grid gap-px border-y border-border/80 bg-border/80 md:grid-cols-[240px_minmax(0,1fr)]"
+        className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-[240px_minmax(0,1fr)]"
       >
-        <div className="flex flex-col items-center justify-center bg-background p-6 text-center">
-          <p className="font-display text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+        <div className="flex flex-col items-center justify-center bg-card p-6 text-center">
+          <p className="font-display text-4xl font-semibold tracking-[-0.03em] tabular-nums text-foreground">
             {ratingCount > 0 ? rating.toFixed(1) : "-"}
             <span className="text-base font-medium text-muted-foreground"> / 5</span>
           </p>
@@ -154,7 +157,7 @@ function SellerPerformance() {
           </p>
         </div>
         <ul
-          className="space-y-1 bg-background p-4 sm:p-5"
+          className="space-y-1 bg-card p-4 sm:p-5"
           aria-label="Distribusi rating, klik untuk filter"
         >
           {([5, 4, 3, 2, 1] as const).map((n) => {
@@ -168,15 +171,15 @@ function SellerPerformance() {
                   onClick={() => setStar(selected ? "all" : n)}
                   aria-pressed={selected}
                   className={cn(
-                    "flex min-h-9 w-full items-center gap-3 rounded-lg px-2 text-xs transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected && "bg-surface font-semibold",
+                    "flex min-h-9 w-full items-center gap-3 rounded-xl px-2.5 text-xs transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected && "bg-secondary font-semibold",
                   )}
                 >
                   <span className="flex w-9 shrink-0 items-center gap-1 tabular-nums text-foreground">
                     {n}
-                    <Star className="size-3 fill-warning text-warning" aria-hidden="true" />
+                    <MetaStarIcon active className="size-3 text-warning" aria-hidden="true" />
                   </span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">
                     <span
                       className="block h-full rounded-full bg-warning transition-[width] duration-300 motion-reduce:transition-none"
                       style={{ width: `${pct}%` }}
@@ -198,7 +201,7 @@ function SellerPerformance() {
         headingId="ulasan-heading"
         bodyClassName="pt-0"
       >
-        <div className="border-b border-border/80 py-2">
+        <div className="pt-2">
           <SellerFilterTabs<StarFilter>
             ariaLabel="Filter bintang ulasan"
             value={star}
@@ -216,8 +219,8 @@ function SellerPerformance() {
 
         {visible.length === 0 ? (
           <EmptyState
-            icon={Star}
-            className="border-0 py-10"
+            icon={MetaStarIcon}
+            className="mt-4 border-border bg-card py-10"
             title={items.length === 0 ? "Belum ada ulasan" : "Tidak ada ulasan di filter ini"}
             description={
               items.length === 0
@@ -226,7 +229,7 @@ function SellerPerformance() {
             }
           />
         ) : (
-          <ul className="divide-y divide-border/80">
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card px-4 sm:px-5">
             {visible.map((r, index) => (
               <li key={r.id} className={cn("py-4", index >= 6 && "cv-row")}>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -254,7 +257,7 @@ function SellerPerformance() {
                   </p>
                 ) : null}
                 <p className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
-                  <Package className="size-3.5 shrink-0" aria-hidden="true" />
+                  <MetaPackageIcon className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{r.digital_products?.name ?? "Produk"}</span>
                 </p>
               </li>
