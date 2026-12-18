@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### Deteksi Bahasa Otomatis Sesuai Lokasi Pengunjung (48 Bahasa Dunia + RTL) & API Terjemahan 3-Lapis Ber-Cache Valkey/9Router (`ebrystore-20261218-03`)
+
+- **Katalog 48 Bahasa Dunia & Pemetaan Geo Cloudflare ([i18n-catalog.ts](src/lib/i18n-catalog.ts))**:
+  - Menambahkan katalog 48 bahasa lengkap (termasuk skrip RTL `ar`, `he`, `fa`, `ur`), pemetaan 160+ negara ISO 3166-1 alpha-2 dari header `CF-IPCountry`, prioritas `Accept-Language` untuk negara multinasional (`SG`, `CH`, `BE`, `CA`, `IN`, `PH`, `ZA`), glosarium inti instan (`0 ms`, `$0`) untuk 9 bahasa populer, serta proteksi nama brand dan data finansial/teknis (`Ebrystore`, `Teras`, `TerasPPOB`, `QRIS`, `Escrow`, `ShopeePay`, nominal `Rp`, nomor order `ORD-`/`PAY-`, token PLN 20 digit, email, URL, `@handle`).
+- **API Deteksi Locale & Batch Terjemahan 3-Lapis Hardened ([i18n-translate.server.ts](src/lib/i18n-translate.server.ts), [locale.ts](src/routes/api/public/i18n/locale.ts), [translate.ts](src/routes/api/public/i18n/translate.ts), [rate-limit.server.ts](src/lib/rate-limit.server.ts), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Menyediakan `GET/POST /api/public/i18n/locale` dengan cookie `ebry_lang` (`SameSite=Lax; Secure`, validasi Zod `.strict()`, dukungan reset `"auto"`) dan `POST /api/public/i18n/translate` dengan 3 lapis cache (glosarium instan -> LRU L1 4.000 entri -> Valkey L2 batch `mget`/`pipeline.set` TTL 30 hari lintas worker -> 9Router `/chat/completions`).
+  - Menerapkan guard SSRF fail-closed (`!verifiedBase || !verifiedBase.ok`), batas konkurensi maks 3 paralel, timeout 15 detik, validasi JSON array 1:1, sanitasi tag HTML/control character, batas payload `24 KB` / 40 teks per batch, serta rate limit fail-closed `i18n.translate` (35 req/menit per IP).
+- **Engine DOM Aman React 19 & Pengalih Bahasa Dark Precision ([visitor-i18n.tsx](src/lib/visitor-i18n.tsx), [language-switcher.tsx](src/components/ebry/language-switcher.tsx), [__root.tsx](src/routes/__root.tsx), [site-header.tsx](src/components/site-header.tsx))**:
+  - Memasang `<VisitorI18nProvider>` di `__root.tsx` (mempertahankan kontrak SSR `<html lang={lang}>` untuk kunci keamanan P1) yang hanya memutasi `Text.nodeValue` dan atribut aman (`placeholder`, `aria-label`, `title`) dengan pelacakan `WeakMap` + cache `localStorage` terbatasi (`800` entri/bahasa) dan sinkronisasi `dir="rtl"`/`"ltr"`, sambil melewati auto-translate pada portal internal (`/admin/*`, `/as/*`, `/see/*`) kecuali dipilih manual.
+  - Menambahkan `<LanguageSwitcher />` bergaya Dark Precision (ikon `MetaGlobeIcon`, pencarian 48 bahasa + opsi `"Otomatis sesuai lokasi"`, `translate="no"`, properti logis RTL, viewport-aware popover tanpa fake `role="menu"`) di toolbar desktop dan drawer hamburger mobile `SiteHeader`.
+- **Verifikasi & Status Rilis**:
+  - Verifikasi TypeScript terarah pada 11 file termasuk `routeTree.gen.ts` (`0` error), 6 suite regresi Vitest lulus penuh `45/45` tes ([visitor-i18n.test.ts](src/lib/__tests__/visitor-i18n.test.ts) `8/8`, `site-header.test.tsx` `3/3`, `p1-security-hardening.test.ts` `8/8`, `api-security-monitoring.test.ts` `13/13`, `mobile-nav-drawer.test.tsx` `2/2`, `shopeepay-qris.test.ts` `11/11`), serta Nitro production build (`NITRO_PRESET=node-server`, `exit code 0`). Push ke GitHub `main` lalu deploy rilis `ebrystore-20261218-03` ke VPS produksi `43.156.83.235`.
+
 ### Integrasi Payment Gateway ShopeePay QRIS Mutasi (0% MDR UMI <= Rp500.000) + Auto-Failover & Panel Rotasi Token Live (`ebrystore-20261218-02`)
 
 - **Migrasi Database Additive & Anti-Kolisi Kode Unik ([20261218010000_shopeepay_qris_mutation_gateway.sql](supabase/migrations/20261218010000_shopeepay_qris_mutation_gateway.sql))**:

@@ -42,6 +42,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { CartButton } from "@/components/ebry/cart-button";
+import { LanguageSwitcher } from "@/components/ebry/language-switcher";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
 import { SocialMenuIcon, TerasMark, TerasWordmark } from "@/components/threads/teras-brand";
@@ -556,6 +557,8 @@ export function SiteHeader({
                 </kbd>
               </button>
             ) : null}
+
+            <LanguageSwitcher variant="header" />
 
             <CartButton />
 
@@ -1096,8 +1099,13 @@ export function SiteHeader({
                   </nav>
                 </div>
 
-                {/* Footer laci: Pengalih Tema Light/Dark + Aksi Utama Electric Lime */}
+                {/* Footer laci: Pengalih Bahasa, Tema Light/Dark + Aksi Utama Electric Lime */}
                 <div className="mt-auto border-t border-black/[0.08] bg-[#F4F4F2]/75 px-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] pt-3 dark:border-white/[0.08] dark:bg-[#0D0E10]">
+                  <LanguageSwitcher
+                    variant="drawer"
+                    onSelected={() => handleDrawerOpenChange(false)}
+                    className="mb-2.5"
+                  />
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-[#5B5E66] dark:text-[#8A8F98]">
                       Tampilan

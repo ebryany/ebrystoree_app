@@ -26,6 +26,7 @@ import {
 } from "@/lib/error-page";
 import { ogImageUrl, SITE_ORIGIN } from "@/lib/seo-url";
 import { clearUserBrowserStorage } from "@/lib/utils";
+import { VisitorI18nProvider } from "@/lib/visitor-i18n";
 import { useStorePresenceHeartbeat } from "@/hooks/use-store-presence-heartbeat";
 
 /** Origin Supabase dari environment: hindari hardcode saat pindah project. */
@@ -263,38 +264,40 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div
-        style={
-          customAccent
-            ? ({ "--accent": customAccent, "--ring": customAccent } as React.CSSProperties)
-            : undefined
-        }
-      >
-        <NavProgress />
-        <MaintenanceGate settings={settingsValues}>
-          {isDeterrentPath ? (
-            <SecurityErrorView status={404} description={SECURITY_DETERRENT_404_DESCRIPTION} />
-          ) : (
-            /* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */
-            <Outlet />
-          )}
-        </MaintenanceGate>
-        {/* richColors sengaja dilepas: permukaan frosted netral + ikon semantik
-            diatur terpusat di components/ui/sonner.tsx untuk semua toast. */}
-        {/* Live region DOM cadangan global untuk pembaca layar bila ariaNotify belum didukung */}
-        <p className="sr-only">Pengumuman notifikasi</p>
+      <VisitorI18nProvider>
         <div
-          id="ebry-notif-live-global"
-          aria-live="polite"
-          aria-atomic="true"
-          className="sr-only"
-        />
-        {/* Disembunyikan saat header dashboard terlihat: notifikasi tampil
-            menempel di bawah header (components/ebry/inline-toasts.tsx). */}
-        {inlineToasts ? null : <Toaster position="top-center" />}
-        {/* Host snackbar sosial media native Teras (bottom-center inverted monochrome pill). */}
-        <SocialSnackbarHost />
-      </div>
+          style={
+            customAccent
+              ? ({ "--accent": customAccent, "--ring": customAccent } as React.CSSProperties)
+              : undefined
+          }
+        >
+          <NavProgress />
+          <MaintenanceGate settings={settingsValues}>
+            {isDeterrentPath ? (
+              <SecurityErrorView status={404} description={SECURITY_DETERRENT_404_DESCRIPTION} />
+            ) : (
+              /* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */
+              <Outlet />
+            )}
+          </MaintenanceGate>
+          {/* richColors sengaja dilepas: permukaan frosted netral + ikon semantik
+              diatur terpusat di components/ui/sonner.tsx untuk semua toast. */}
+          {/* Live region DOM cadangan global untuk pembaca layar bila ariaNotify belum didukung */}
+          <p className="sr-only">Pengumuman notifikasi</p>
+          <div
+            id="ebry-notif-live-global"
+            aria-live="polite"
+            aria-atomic="true"
+            className="sr-only"
+          />
+          {/* Disembunyikan saat header dashboard terlihat: notifikasi tampil
+              menempel di bawah header (components/ebry/inline-toasts.tsx). */}
+          {inlineToasts ? null : <Toaster position="top-center" />}
+          {/* Host snackbar sosial media native Teras (bottom-center inverted monochrome pill). */}
+          <SocialSnackbarHost />
+        </div>
+      </VisitorI18nProvider>
     </QueryClientProvider>
   );
 }

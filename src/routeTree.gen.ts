@@ -180,6 +180,8 @@ import { Route as ApiMobileV1SplatRouteImport } from './routes/api/mobile/v1/$'
 import { Route as ApiPublicAnalyticsTrackRouteImport } from './routes/api/public/analytics/track'
 import { Route as ApiPublicAnalyticsVitalsRouteImport } from './routes/api/public/analytics/vitals'
 import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/public/catalog-image.$'
+import { Route as ApiPublicI18nLocaleRouteImport } from './routes/api/public/i18n/locale'
+import { Route as ApiPublicI18nTranslateRouteImport } from './routes/api/public/i18n/translate'
 import { Route as ApiPublicJobsDigiflazzReconcileRouteImport } from './routes/api/public/jobs/digiflazz-reconcile'
 import { Route as ApiPublicJobsDigitalpediaReconcileRouteImport } from './routes/api/public/jobs/digitalpedia-reconcile'
 import { Route as ApiPublicJobsEmailDispatchRouteImport } from './routes/api/public/jobs/email-dispatch'
@@ -1183,6 +1185,16 @@ const ApiPublicCatalogImageSplatRoute =
     path: '/api/public/catalog-image/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicI18nLocaleRoute = ApiPublicI18nLocaleRouteImport.update({
+  id: '/api/public/i18n/locale',
+  path: '/api/public/i18n/locale',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicI18nTranslateRoute = ApiPublicI18nTranslateRouteImport.update({
+  id: '/api/public/i18n/translate',
+  path: '/api/public/i18n/translate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsDigiflazzReconcileRoute =
   ApiPublicJobsDigiflazzReconcileRouteImport.update({
     id: '/api/public/jobs/digiflazz-reconcile',
@@ -1725,6 +1737,8 @@ export interface FileRoutesByFullPath {
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/analytics/vitals': typeof ApiPublicAnalyticsVitalsRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/i18n/locale': typeof ApiPublicI18nLocaleRoute
+  '/api/public/i18n/translate': typeof ApiPublicI18nTranslateRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
@@ -1952,6 +1966,8 @@ export interface FileRoutesByTo {
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/analytics/vitals': typeof ApiPublicAnalyticsVitalsRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/i18n/locale': typeof ApiPublicI18nLocaleRoute
+  '/api/public/i18n/translate': typeof ApiPublicI18nTranslateRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
@@ -2195,6 +2211,8 @@ export interface FileRoutesById {
   '/api/public/analytics/track': typeof ApiPublicAnalyticsTrackRoute
   '/api/public/analytics/vitals': typeof ApiPublicAnalyticsVitalsRoute
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
+  '/api/public/i18n/locale': typeof ApiPublicI18nLocaleRoute
+  '/api/public/i18n/translate': typeof ApiPublicI18nTranslateRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
@@ -2438,6 +2456,8 @@ export interface FileRouteTypes {
     | '/api/public/analytics/track'
     | '/api/public/analytics/vitals'
     | '/api/public/catalog-image/$'
+    | '/api/public/i18n/locale'
+    | '/api/public/i18n/translate'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
@@ -2665,6 +2685,8 @@ export interface FileRouteTypes {
     | '/api/public/analytics/track'
     | '/api/public/analytics/vitals'
     | '/api/public/catalog-image/$'
+    | '/api/public/i18n/locale'
+    | '/api/public/i18n/translate'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
@@ -2907,6 +2929,8 @@ export interface FileRouteTypes {
     | '/api/public/analytics/track'
     | '/api/public/analytics/vitals'
     | '/api/public/catalog-image/$'
+    | '/api/public/i18n/locale'
+    | '/api/public/i18n/translate'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
@@ -3035,6 +3059,8 @@ export interface RootRouteChildren {
   ApiPublicAnalyticsTrackRoute: typeof ApiPublicAnalyticsTrackRoute
   ApiPublicAnalyticsVitalsRoute: typeof ApiPublicAnalyticsVitalsRoute
   ApiPublicCatalogImageSplatRoute: typeof ApiPublicCatalogImageSplatRoute
+  ApiPublicI18nLocaleRoute: typeof ApiPublicI18nLocaleRoute
+  ApiPublicI18nTranslateRoute: typeof ApiPublicI18nTranslateRoute
   ApiPublicJobsDigiflazzReconcileRoute: typeof ApiPublicJobsDigiflazzReconcileRoute
   ApiPublicJobsDigitalpediaReconcileRoute: typeof ApiPublicJobsDigitalpediaReconcileRoute
   ApiPublicJobsEmailDispatchRoute: typeof ApiPublicJobsEmailDispatchRoute
@@ -4261,6 +4287,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCatalogImageSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/i18n/locale': {
+      id: '/api/public/i18n/locale'
+      path: '/api/public/i18n/locale'
+      fullPath: '/api/public/i18n/locale'
+      preLoaderRoute: typeof ApiPublicI18nLocaleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/i18n/translate': {
+      id: '/api/public/i18n/translate'
+      path: '/api/public/i18n/translate'
+      fullPath: '/api/public/i18n/translate'
+      preLoaderRoute: typeof ApiPublicI18nTranslateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/digiflazz-reconcile': {
       id: '/api/public/jobs/digiflazz-reconcile'
       path: '/api/public/jobs/digiflazz-reconcile'
@@ -5320,6 +5360,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAnalyticsTrackRoute: ApiPublicAnalyticsTrackRoute,
   ApiPublicAnalyticsVitalsRoute: ApiPublicAnalyticsVitalsRoute,
   ApiPublicCatalogImageSplatRoute: ApiPublicCatalogImageSplatRoute,
+  ApiPublicI18nLocaleRoute: ApiPublicI18nLocaleRoute,
+  ApiPublicI18nTranslateRoute: ApiPublicI18nTranslateRoute,
   ApiPublicJobsDigiflazzReconcileRoute: ApiPublicJobsDigiflazzReconcileRoute,
   ApiPublicJobsDigitalpediaReconcileRoute:
     ApiPublicJobsDigitalpediaReconcileRoute,

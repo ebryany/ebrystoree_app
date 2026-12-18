@@ -93,6 +93,7 @@ const DEFAULT_POLICIES = {
   "admin.runtime.queue_retry": { limit: 15, windowSeconds: 300 },
   "admin.terasppob.config_write": { limit: 20, windowSeconds: 300 },
   "admin.mobile_release.write": { limit: 15, windowSeconds: 300 },
+  "i18n.translate": { limit: 35, windowSeconds: 60 },
 } as const;
 
 export type RateLimitBucket = keyof typeof DEFAULT_POLICIES;
@@ -144,6 +145,7 @@ const FAIL_CLOSED_BUCKETS = new Set<RateLimitBucket>([
   "push.web_test",
   "social.tip",
   "platform.rating.public",
+  "i18n.translate",
 ]);
 
 export function getFailClosedRateLimitBuckets(): RateLimitBucket[] {
